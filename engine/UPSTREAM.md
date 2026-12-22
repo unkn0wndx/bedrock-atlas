@@ -9,6 +9,10 @@
 | Licencia | MIT (ver `vendor/cubiomes-bedrock/LICENSE`) |
 | Versión más nueva soportada | 26.60 (`MC_NEWEST`) |
 
+## Última revisión de upstream
+
+2026-12-22: `master` sigue en `b790b76` y `MC_NEWEST` sigue en 26.60 (Bedrock 26.70 aún no está). Hay dos pull requests abiertos de otra persona, sin fusionar: #2 (posiciones de mansiones) y #3 (templos del desierto y de la selva, y monumentos). No se aplican: solo se copia lo que está en `master`.
+
 ## Por qué está copiado y no como submódulo
 
 Lo mantiene una sola persona. Si el repositorio desaparece o cambia de forma incompatible, la app tiene que seguir compilando. Copiarlo también fija exactamente qué código se usa.

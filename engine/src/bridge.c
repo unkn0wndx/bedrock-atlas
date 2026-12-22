@@ -16,8 +16,10 @@
 
 #define API EMSCRIPTEN_KEEPALIVE
 
-// Versión del puente. Súbela cuando cambie la firma de alguna función.
-API int eng_bridge_version(void) { return 1; }
+// Versión del puente. Súbela cuando cambie la firma o el resultado de alguna función.
+// 2: eng_strongholds y eng_structure_y; eng_village_strongholds ya no devuelve
+//    una cuarta fortaleza de más; eng_structures(Stronghold) incluye las de aldeas.
+API int eng_bridge_version(void) { return 2; }
 
 // --- Versiones y nombres -----------------------------------------------------
 
@@ -44,11 +46,17 @@ API unsigned char *eng_biome_colors(void)
 
 // --- Generador ---------------------------------------------------------------
 
+// Bedrock pone 3 fortalezas junto a aldeas; el arreglo deja margen por si una
+// versión futura del motor cambia ese número.
+#define VILLAGE_SH_MAX 8
+
 typedef struct
 {
     Generator g;
     SurfaceNoise sn; // solo para validar End Cities
     int sn_ready;
+    Pos vsh[VILLAGE_SH_MAX]; // fortalezas junto a aldeas (se calculan una vez por seed)
+    int vsh_n;               // cuántas hay; -1 = todavía no se calcularon
 } Engine;
 
 API Engine *eng_create(int mc)
@@ -56,6 +64,7 @@ API Engine *eng_create(int mc)
     Engine *e = (Engine *) calloc(1, sizeof(Engine));
     if (!e) return NULL;
     setupGenerator(&e->g, mc, 0);
+    e->vsh_n = -1;
     return e;
 }
 
@@ -65,6 +74,7 @@ API void eng_destroy(Engine *e) { free(e); }
 API void eng_apply_seed(Engine *e, int dim, uint64_t seed)
 {
     applySeed(&e->g, dim, seed);
+    e->vsh_n = -1;
     e->sn_ready = 0;
     if (dim == DIM_END)
     {
@@ -111,6 +121,97 @@ API int eng_struct_dim(int stype, int mc)
     return sc.dim;
 }
 
+// --- Fortalezas ----------------------------------------------------------------
+//
+// Bedrock las pone de dos formas (finders.c del motor):
+//  1. Junto a aldeas (nextVillageStronghold): desde un ángulo al azar y a
+//     40-55 chunks del origen, busca una aldea en una ventana de 16x16 chunks;
+//     si la encuentra pone la fortaleza 4 bloques al noroeste de ella y avanza
+//     0.6*pi y 8 chunks; si no, avanza 0.25*pi y 4 chunks. Son 3.
+//  2. En una cuadrícula de 200x200 chunks (getStaticStronghold): en cada celda,
+//     un intento en los 100x100 chunks del centro, con 25 % de probabilidad.
+
+enum { SH_KIND_VILLAGE = 0, SH_KIND_GRID = 1 };
+
+// Calcula (una sola vez por seed) las fortalezas junto a aldeas.
+static int village_strongholds(Engine *e)
+{
+    if (e->vsh_n >= 0) return e->vsh_n;
+    e->vsh_n = 0;
+    if (e->g.dim != DIM_OVERWORLD) return 0;
+    StrongholdIter sh;
+    memset(&sh, 0, sizeof sh);
+    while (e->vsh_n < VILLAGE_SH_MAX)
+    {
+        // Devuelve cuántas quedan contando la recién encontrada. Con 0 o menos
+        // la búsqueda ya se pasó del total y esa posición no es una fortaleza.
+        int left = nextVillageStronghold(&sh, &e->g);
+        if (left <= 0) break;
+        e->vsh[e->vsh_n++] = sh.pos;
+        if (left == 1) break; // era la última: no hace falta buscar otra
+    }
+    return e->vsh_n;
+}
+
+static int is_village_stronghold(Engine *e, int x, int z)
+{
+    int n = village_strongholds(e);
+    for (int i = 0; i < n; i++)
+        if (e->vsh[i].x == x && e->vsh[i].z == z) return 1;
+    return 0;
+}
+
+// Escribe en out las fortalezas del rectángulo, de a `stride` enteros:
+// (x, z) y, si stride >= 3, el tipo (SH_KIND_*). Devuelve cuántas escribió.
+static int collect_strongholds(Engine *e, int x0, int z0, int x1, int z1,
+                               int *out, int stride, int max_out)
+{
+    Generator *g = &e->g;
+    StructureConfig sc;
+    if (g->dim != DIM_OVERWORLD || !getStructureConfig(Stronghold, g->mc, &sc))
+        return 0;
+
+    int n = 0;
+    int nv = village_strongholds(e);
+    for (int i = 0; i < nv && n < max_out; i++)
+    {
+        Pos p = e->vsh[i];
+        if (p.x < x0 || p.x > x1 || p.z < z0 || p.z > z1) continue;
+        out[stride*n] = p.x;
+        out[stride*n+1] = p.z;
+        if (stride >= 3) out[stride*n+2] = SH_KIND_VILLAGE;
+        n++;
+    }
+
+    int reg = sc.regionSize * 16;
+    int rx0 = bridge_floordiv(x0, reg) - 1, rz0 = bridge_floordiv(z0, reg) - 1;
+    int rx1 = bridge_floordiv(x1, reg) + 1, rz1 = bridge_floordiv(z1, reg) + 1;
+    for (int rx = rx0; rx <= rx1 && n < max_out; rx++)
+    {
+        for (int rz = rz0; rz <= rz1 && n < max_out; rz++)
+        {
+            Pos p;
+            if (!getStructurePos(Stronghold, g->mc, g->seed, rx, rz, &p)) continue;
+            if (p.x < x0 || p.x > x1 || p.z < z0 || p.z > z1) continue;
+            if (is_village_stronghold(e, p.x, p.z)) continue; // ya se escribió
+            out[stride*n] = p.x;
+            out[stride*n+1] = p.z;
+            if (stride >= 3) out[stride*n+2] = SH_KIND_GRID;
+            n++;
+        }
+    }
+    return n;
+}
+
+// Todas las fortalezas del rectángulo de bloques [x0,x1] x [z0,z1]. Escribe
+// tríos (x, z, tipo) en out, hasta max_out tríos; tipo 0 = junto a aldea,
+// 1 = de la cuadrícula. Devuelve cuántas encontró (0 fuera del Overworld).
+API int eng_strongholds(Engine *e, int x0, int z0, int x1, int z1,
+                        int *out, int max_out)
+{
+    return collect_strongholds(e, x0, z0, x1, z1, out, 3, max_out);
+}
+
 // Estructuras de un tipo dentro del rectángulo de bloques [x0,x1] x [z0,z1].
 // Escribe pares (x, z) en out, hasta max_out pares. Devuelve cuántos encontró,
 // -1 si la versión no tiene ese tipo, -2 si no es de esta dimensión.
@@ -121,6 +222,9 @@ API int eng_structures(Engine *e, int stype, int x0, int z0, int x1, int z1,
     StructureConfig sc;
     if (!getStructureConfig(stype, g->mc, &sc)) return -1;
     if (sc.dim != g->dim) return -2;
+
+    if (stype == Stronghold)
+        return collect_strongholds(e, x0, z0, x1, z1, out, 2, max_out);
 
     int n = 0;
 
@@ -167,24 +271,94 @@ API int eng_structures(Engine *e, int stype, int x0, int z0, int x1, int z1,
     return n;
 }
 
-// Bedrock pone las primeras fortalezas cerca de aldeas. Escribe hasta
-// max_out pares (x, z) y devuelve cuántos.
+// Fortalezas que Bedrock pone junto a aldeas (3), en el orden en que las
+// coloca. Escribe hasta max_out pares (x, z) y devuelve cuántos.
 API int eng_village_strongholds(Engine *e, int *out, int max_out)
 {
-    Generator *g = &e->g;
-    if (g->dim != DIM_OVERWORLD) return 0;
-    StrongholdIter sh;
-    memset(&sh, 0, sizeof sh);
-    int n = 0;
-    while (n < max_out)
+    int n = village_strongholds(e);
+    if (n > max_out) n = max_out;
+    for (int i = 0; i < n; i++)
     {
-        int left = nextVillageStronghold(&sh, g);
-        out[2*n] = sh.pos.x;
-        out[2*n+1] = sh.pos.z;
-        n++;
-        if (left <= 0) break;
+        out[2*i] = e->vsh[i].x;
+        out[2*i+1] = e->vsh[i].z;
     }
     return n;
+}
+
+// --- Altura (Y) ----------------------------------------------------------------
+
+enum { Y_NONE = 0, Y_START_PIECE = 1, Y_END_PORTAL = 2 };
+
+static int same_region_pos(Engine *e, int stype, int x, int z)
+{
+    StructureConfig sc;
+    if (!getStructureConfig(stype, e->g.mc, &sc)) return 0;
+    int reg = sc.regionSize * 16;
+    Pos p;
+    if (!getStructurePos(stype, e->g.mc, e->g.seed,
+                         bridge_floordiv(x, reg), bridge_floordiv(z, reg), &p))
+        return 0;
+    return p.x == x && p.z == z;
+}
+
+// Altura de una estructura ya predicha en (x, z), solo para los tipos en que
+// sale del RNG y no del terreno. Escribe (x, y, z) del punto al que se refiere
+// la altura y devuelve qué es:
+//   1 = trial chambers: pieza inicial (Y entre -40 y -20)
+//   2 = fortaleza: centro del portal del End (el bloque de los marcos)
+//   0 = no se sabe (otro tipo, otra dimensión o (x, z) no es una predicción)
+API int eng_structure_y(Engine *e, int stype, int x, int z, int *out)
+{
+    Generator *g = &e->g;
+    StructureConfig sc;
+    if (!getStructureConfig(stype, g->mc, &sc) || sc.dim != g->dim) return Y_NONE;
+
+    if (stype == Trial_Chambers)
+    {
+        if (!same_region_pos(e, stype, x, z)) return Y_NONE;
+        StructureVariant sv;
+        if (!getVariant(&sv, stype, g->mc, g->seed, x, z, -1)) return Y_NONE;
+        out[0] = x;
+        out[1] = sv.y;
+        out[2] = z;
+        return Y_START_PIECE;
+    }
+
+    if (stype == Stronghold)
+    {
+        if (!is_village_stronghold(e, x, z) && !same_region_pos(e, stype, x, z))
+            return Y_NONE;
+        StrongholdLayout *sh = (StrongholdLayout *) malloc(sizeof(StrongholdLayout));
+        if (!sh) return Y_NONE;
+        int kind = Y_NONE;
+        if (getStrongholdLayout(sh, g->mc, g->seed, x >> 4, z >> 4) > 0)
+        {
+            StrongholdPortalFrame fr[12];
+            if (getStrongholdPortalFrames(fr, sh) == 12)
+            {
+                // Los 12 marcos rodean el portal de 3x3: su promedio es el centro.
+                int sx = 0, sz = 0;
+                for (int i = 0; i < 12; i++) { sx += fr[i].pos.x; sz += fr[i].pos.z; }
+                out[0] = bridge_floordiv(sx, 12);
+                out[1] = fr[0].pos.y;
+                out[2] = bridge_floordiv(sz, 12);
+                kind = Y_END_PORTAL;
+            }
+            else
+            {
+                // Sin cuarto del portal: la escalera de caracol de la entrada.
+                const Piece *p = &sh->pieces[0];
+                out[0] = (p->bb.minX + p->bb.maxX) / 2;
+                out[1] = p->bb.minY;
+                out[2] = (p->bb.minZ + p->bb.maxZ) / 2;
+                kind = Y_START_PIECE;
+            }
+        }
+        free(sh);
+        return kind;
+    }
+
+    return Y_NONE;
 }
 
 // Punto de aparición aproximado (rápido). Escribe (x, z) en out.

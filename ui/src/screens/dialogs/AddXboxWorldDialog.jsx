@@ -1,10 +1,12 @@
 // Agregar mundo de Xbox (docs/design/canvas/AgregarXbox.dc.html).
 // En Xbox no hay acceso a archivos: el usuario copia nombre, semilla y versión desde el juego.
+// La semilla puede ser el número que muestra el juego o el texto con que se creó el
+// mundo; el texto se convierte en número como lo hace Bedrock (core/worlds/seed.mjs).
 
 import { useId, useRef, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
 import { gameVersionChoices, genForGame } from '../../api/generations.js';
-import { parseSeed, parseWorldName } from '../../api/validate.js';
+import { parseSeedInput, parseWorldName } from '../../api/validate.js';
 import Icon from '../../components/Icon.jsx';
 import Modal from '../../components/Modal.jsx';
 
@@ -46,10 +48,13 @@ function XboxForm({ onClose, onAdded, genVersions, newestGenVersion, busy, setBu
   const seedRef = useRef(null);
 
   const gen = genVersions?.length ? genForGame(genVersions, version) : null;
+  // Se muestra mientras escribe, para que vea qué número se va a usar.
+  const textSeed = seed.trim() ? parseSeedInput(seed) : null;
+  const showTextSeed = textSeed?.ok && textSeed.kind === 'text';
 
   function validate() {
     const n = parseWorldName(name);
-    const s = parseSeed(seed);
+    const s = parseSeedInput(seed);
     const next = {};
     if (!n.ok) next.name = n.error;
     if (!s.ok) next.seed = s.error;
@@ -114,17 +119,24 @@ function XboxForm({ onClose, onAdded, genVersions, newestGenVersion, busy, setBu
           id={ids.seed}
           className="input input-mono"
           type="text"
-          inputMode="numeric"
           value={seed}
           autoComplete="off"
           spellCheck={false}
           aria-invalid={errors.seed ? true : undefined}
-          aria-describedby={`${ids.seed}-help${errors.seed ? ` ${ids.seed}-error` : ''}`}
+          aria-describedby={`${ids.seed}-help${showTextSeed ? ` ${ids.seed}-text` : ''}${errors.seed ? ` ${ids.seed}-error` : ''}`}
           onChange={(e) => setSeed(e.target.value)}
           onBlur={() => errors.seed && validate()}
         />
         <span id={`${ids.seed}-help`} className="field-help">
-          En el juego: Editar mundo → Juego → Semilla. Puede ser negativa.
+          En el juego: Editar mundo → Juego → Semilla. Puede ser negativa, o el texto que escribiste al crear el mundo.
+        </span>
+        <span id={`${ids.seed}-text`} className="field-help" role="status" hidden={!showTextSeed}>
+          {showTextSeed && (
+            <>
+              La seed de texto “{textSeed.text}” equivale a <span className="input-mono">{textSeed.seed}</span>. Si el mundo se creó antes de la
+              versión 1.18.30, mejor copia el número que muestra el juego.
+            </>
+          )}
         </span>
         {fieldError('seed')}
       </div>

@@ -31,10 +31,10 @@ const world = engine.world({ version: version.name, seed: args.seed ?? '0', dim 
 const types = world.structureTypesHere();
 
 const found = [];
-for (const t of types) found.push(...world.structures(t, area));
-if (dim === DIM.overworld) {
-  for (const s of world.villageStrongholds()) {
-    if (Math.abs(s.x - cx) <= radius && Math.abs(s.z - cz) <= radius) found.push({ ...s, type: 'stronghold (aldea)' });
+for (const t of types) {
+  for (const s of world.structures(t, area)) {
+    // Las fortalezas se separan por cómo las pone Bedrock: junto a aldeas o en la cuadrícula.
+    found.push(s.source ? { ...s, type: `${s.type} (${s.source === 'village' ? 'aldea' : 'cuadrícula'})` } : s);
   }
 }
 found.sort((a, b) => Math.hypot(a.x - cx, a.z - cz) - Math.hypot(b.x - cx, b.z - cz));
@@ -50,7 +50,9 @@ for (const s of found) (byType[s.type] ??= []).push(s);
 for (const [t, list] of Object.entries(byType)) {
   console.log(`\n${t} (${list.length})`);
   for (const s of list.slice(0, Number(args.limit ?? 8))) {
-    console.log(`  ${String(s.x).padStart(7)} ${String(s.z).padStart(7)}   dist ${Math.round(Math.hypot(s.x - cx, s.z - cz))}`);
+    const y = s.source ? world.structureY('stronghold', s.x, s.z) : null;
+    const extra = y ? `   portal ${y.x} ${y.y} ${y.z}` : '';
+    console.log(`  ${String(s.x).padStart(7)} ${String(s.z).padStart(7)}   dist ${Math.round(Math.hypot(s.x - cx, s.z - cz))}${extra}`);
   }
 }
 

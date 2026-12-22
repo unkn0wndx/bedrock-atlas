@@ -18,12 +18,15 @@ export function compareVersions(a, b) {
   return 0;
 }
 
-/** Convierte cualquier seed (número, texto numérico o BigInt) a BigInt de 64 bits con signo. */
+/**
+ * Convierte cualquier seed (número, texto numérico o BigInt) a BigInt de 64 bits con signo.
+ * Una seed de texto ("mi mundo") se convierte antes con seedFromInput() de core/worlds/seed.mjs.
+ */
 export function toSeed(value) {
   if (typeof value === 'bigint') return BigInt.asIntN(64, value);
   const s = String(value).trim();
   if (/^-?\d+$/.test(s)) return BigInt.asIntN(64, BigInt(s));
-  throw new Error(`Seed no numérica: "${s}". Las seeds de texto aún no están soportadas.`);
+  throw new Error(`Seed no numérica: "${s}". Si es una seed de texto, conviértela antes con seedFromInput() (core/worlds/seed.mjs).`);
 }
 
 export async function loadEngine() {
@@ -126,10 +129,12 @@ class WorldGen {
   }
 
   /**
-   * Estructuras de un tipo dentro de un rectángulo de bloques.
+   * Estructuras de un tipo dentro de un rectángulo de bloques (bordes incluidos).
+   * Para 'stronghold' devuelve todas las fortalezas, igual que strongholds().
    * @returns {{type: string, x: number, z: number}[]} o [] si no aplica a esta dimensión/versión.
    */
   structures(typeName, { x0, z0, x1, z1 }, maxOut = 4096) {
+    if (typeName === 'stronghold') return this.strongholds({ x0, z0, x1, z1 }, maxOut);
     const M = this.engine.M;
     const id = this.engine.structureId(typeName);
     if (id < 0) return [];
@@ -154,7 +159,55 @@ class WorldGen {
       .map((t) => t.name);
   }
 
-  /** Fortalezas que Bedrock coloca junto a aldeas (las más cercanas al origen). */
+  /**
+   * Todas las fortalezas de un rectángulo de bloques (bordes incluidos), solo en el Overworld.
+   * Bedrock las pone de dos formas y `source` dice cuál:
+   *  - 'village': las 3 que busca junto a aldeas, en espiral desde unos 640-880 bloques del origen.
+   *  - 'grid': una por celda de 200×200 chunks (3200 bloques) con 25 % de probabilidad,
+   *    dentro de los 100×100 chunks del centro de la celda.
+   * @returns {{type: 'stronghold', x: number, z: number, source: 'village'|'grid'}[]}
+   */
+  strongholds({ x0, z0, x1, z1 }, maxOut = 4096) {
+    const M = this.engine.M;
+    const buf = M._malloc(12 * maxOut);
+    try {
+      const n = M._eng_strongholds(this.ptr, x0, z0, x1, z1, buf, maxOut);
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const k = (buf >> 2) + 3 * i;
+        out.push({ type: 'stronghold', x: M.HEAP32[k], z: M.HEAP32[k + 1], source: M.HEAP32[k + 2] === 0 ? 'village' : 'grid' });
+      }
+      return out;
+    } finally {
+      M._free(buf);
+    }
+  }
+
+  /**
+   * Altura (Y) de una estructura ya predicha en (x, z), solo donde sale del RNG y no
+   * del terreno: 'trial_chambers' (pieza inicial) y 'stronghold' (portal del End).
+   * `x` y `z` del resultado son el punto al que se refiere la altura: en las fortalezas,
+   * el centro del portal, que puede quedar a decenas de bloques de la marca del mapa.
+   * Aún no se comparó contra el juego: tómala como aproximada.
+   * @returns {{x: number, y: number, z: number, ref: 'start_piece'|'end_portal'} | null}
+   *   null si el tipo no se sabe calcular o (x, z) no es una predicción del motor.
+   */
+  structureY(typeName, x, z) {
+    const M = this.engine.M;
+    const id = this.engine.structureId(typeName);
+    if (id < 0) return null;
+    const buf = M._malloc(12);
+    try {
+      const kind = M._eng_structure_y(this.ptr, id, x, z, buf);
+      if (!kind) return null;
+      const k = buf >> 2;
+      return { x: M.HEAP32[k], y: M.HEAP32[k + 1], z: M.HEAP32[k + 2], ref: kind === 2 ? 'end_portal' : 'start_piece' };
+    } finally {
+      M._free(buf);
+    }
+  }
+
+  /** Las 3 fortalezas que Bedrock coloca junto a aldeas, en el orden en que las busca. */
   villageStrongholds(maxOut = 8) {
     const M = this.engine.M;
     const buf = M._malloc(8 * maxOut);

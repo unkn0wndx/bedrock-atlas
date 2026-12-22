@@ -56,6 +56,107 @@ for (const file of readdirSync(fixturesDir).filter((f) => f.endsWith('.json'))) 
   }
 }
 
+// Fortalezas: todavía no están en la fixture porque no se han comparado contra
+// Chunkbase. Estas pruebas revisan las reglas de colocación, no posiciones.
+const floorDiv = (a, b) => Math.floor(a / b);
+
+test('las fortalezas junto a aldeas son 3 y aparecen en strongholds() y structures()', () => {
+  for (const [seed, version] of [['4242', '1.21.60'], ['-899768065723880815', '26.60']]) {
+    const world = engine.world({ version, seed });
+    try {
+      const village = world.villageStrongholds();
+      assert.equal(village.length, 3, `seed ${seed}`);
+      for (const v of village) {
+        const area = { x0: v.x - 1, z0: v.z - 1, x1: v.x + 1, z1: v.z + 1 };
+        assert.deepEqual(world.strongholds(area), [{ type: 'stronghold', x: v.x, z: v.z, source: 'village' }]);
+        assert.deepEqual(world.structures('stronghold', area), world.strongholds(area));
+        // Quedan 4 bloques al noroeste del centro del chunk de la aldea.
+        assert.equal(((v.x % 16) + 16) % 16, 4);
+        assert.equal(((v.z % 16) + 16) % 16, 4);
+      }
+      // Se calculan una vez por generador: pedirlas otra vez da lo mismo.
+      assert.deepEqual(world.villageStrongholds(), village);
+      assert.deepEqual(world.villageStrongholds(2), village.slice(0, 2));
+    } finally {
+      world.dispose();
+    }
+  }
+});
+
+test('las fortalezas de la cuadrícula siguen las reglas de Bedrock', () => {
+  const world = engine.world({ version: '1.21.60', seed: '-899768065723880815' });
+  try {
+    const area = { x0: -20000, z0: -20000, x1: 20000, z1: 20000 };
+    const all = world.strongholds(area);
+    const grid = all.filter((s) => s.source === 'grid');
+    assert.ok(grid.length > 10, `pocas fortalezas de cuadrícula: ${grid.length}`);
+    assert.equal(all.filter((s) => s.source === 'village').length, 3);
+    const cells = new Set();
+    for (const s of grid) {
+      assert.ok(s.x >= area.x0 && s.x <= area.x1 && s.z >= area.z0 && s.z <= area.z1);
+      // Celdas de 200x200 chunks; la fortaleza cae en los 100x100 chunks del centro.
+      const [chx, chz] = [floorDiv(s.x, 16), floorDiv(s.z, 16)];
+      const [cx, cz] = [floorDiv(chx, 200), floorDiv(chz, 200)];
+      for (const off of [chx - 200 * cx, chz - 200 * cz]) assert.ok(off >= 50 && off < 150, `${s.x},${s.z} fuera del centro de su celda`);
+      assert.equal(((s.x % 16) + 16) % 16, 4);
+      const key = `${cx},${cz}`;
+      assert.ok(!cells.has(key), `dos fortalezas en la celda ${key}`);
+      cells.add(key);
+    }
+    // Ninguna queda a menos de 800 bloques de los ejes que pasan por el origen.
+    for (const s of grid) assert.ok(Math.abs(s.x) > 800 && Math.abs(s.z) > 800);
+    // Más o menos 1 de cada 4 celdas tiene fortaleza.
+    const ratio = grid.length / (Math.ceil(40000 / 3200) + 1) ** 2;
+    assert.ok(ratio > 0.1 && ratio < 0.4, `proporción rara: ${ratio}`);
+    // Un área partida en dos da las mismas fortalezas que entera.
+    const left = world.strongholds({ ...area, x1: 0 });
+    const right = world.strongholds({ ...area, x0: 1 });
+    const key = (s) => `${s.x},${s.z}`;
+    assert.deepEqual(new Set([...left, ...right].map(key)), new Set(all.map(key)));
+    assert.equal(left.length + right.length, all.length);
+  } finally {
+    world.dispose();
+  }
+});
+
+test('no hay fortalezas fuera del Overworld', () => {
+  const world = engine.world({ version: '1.21.60', seed: '4242', dim: DIM.nether });
+  try {
+    const area = { x0: -5000, z0: -5000, x1: 5000, z1: 5000 };
+    assert.deepEqual(world.strongholds(area), []);
+    assert.deepEqual(world.structures('stronghold', area), []);
+    assert.deepEqual(world.villageStrongholds(), []);
+  } finally {
+    world.dispose();
+  }
+});
+
+test('structureY da la altura de trial chambers y del portal de las fortalezas', () => {
+  const world = engine.world({ version: '1.21.60', seed: '-899768065723880815' });
+  try {
+    for (const t of world.structures('trial_chambers', { x0: -1500, z0: -1500, x1: 1500, z1: 1500 })) {
+      const y = world.structureY('trial_chambers', t.x, t.z);
+      assert.equal(y.ref, 'start_piece');
+      assert.deepEqual([y.x, y.z], [t.x, t.z]);
+      assert.ok(y.y >= -40 && y.y <= -20, `trial chambers en Y ${y.y}`);
+    }
+    for (const s of world.strongholds({ x0: -6000, z0: -6000, x1: 6000, z1: 6000 })) {
+      const y = world.structureY('stronghold', s.x, s.z);
+      assert.equal(y.ref, 'end_portal', `${s.x},${s.z}`);
+      assert.ok(y.y >= -60 && y.y < 63, `portal en Y ${y.y}`);
+      assert.ok(Math.hypot(y.x - s.x, y.z - s.z) < 300, `portal muy lejos de ${s.x},${s.z}`);
+      assert.deepEqual(world.structureY('stronghold', s.x, s.z), y);
+    }
+    // Solo para posiciones que el motor predice y tipos que sabe calcular.
+    assert.equal(world.structureY('stronghold', 0, 0), null);
+    assert.equal(world.structureY('trial_chambers', 73, 72), null);
+    assert.equal(world.structureY('village', 120, 168), null);
+    assert.equal(world.structureY('no_existe', 0, 0), null);
+  } finally {
+    world.dispose();
+  }
+});
+
 test('el mapa de biomas es determinista', () => {
   const a = engine.world({ version: '1.21.60', seed: 123n });
   const b = engine.world({ version: '1.21.60', seed: '123' });

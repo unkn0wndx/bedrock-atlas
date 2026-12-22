@@ -1,5 +1,7 @@
 // Validaciones de lo que escribe el usuario. Sin DOM ni Node.
 
+import { seedFromInput } from '../../../core/worlds/seed.mjs';
+
 const MIN_SEED = -(2n ** 63n);
 const MAX_SEED = 2n ** 63n - 1n;
 
@@ -20,6 +22,27 @@ export function parseSeed(input) {
     return { ok: false, error: 'La semilla es demasiado grande. Revisa que la copiaste completa y sin números de más.' };
   }
   return { ok: true, seed: value.toString() };
+}
+
+/**
+ * Revisa la semilla del mundo tal como la escribe el usuario: el número que muestra
+ * el juego o el texto con que se creó el mundo. Bedrock convierte el texto en número
+ * igual que Java (core/worlds/seed.mjs); aquí se hace lo mismo.
+ * Lo que parece un número sigue las reglas de parseSeed(): se le quitan los espacios
+ * de en medio y, si no cabe en 64 bits, es un error (lo más probable es que esté mal copiado).
+ * @param {string} input
+ * @returns {{ ok: true, seed: string, kind: 'number'|'text', text?: string } | { ok: false, error: string }}
+ *   text: el texto que se convirtió (solo si kind es 'text').
+ */
+export function parseSeedInput(input) {
+  const raw = String(input ?? '');
+  if (/^[-+]?\d+$/.test(raw.replace(/\s+/g, ''))) {
+    const n = parseSeed(raw);
+    return n.ok ? { ...n, kind: 'number' } : n;
+  }
+  const r = seedFromInput(raw);
+  if (!r) return { ok: false, error: 'Escribe la semilla del mundo.' };
+  return { ok: true, seed: r.seed, kind: r.kind, text: r.text };
 }
 
 /**

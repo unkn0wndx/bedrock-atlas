@@ -71,6 +71,9 @@ npm run probe -- --seed=<seed> --game=<versión del juego> [--dim=nether] [--rad
 - Su versión más nueva es 26.60. Bedrock 26.70 (cuevas de hielo) todavía no está soportado.
 - Algunas estructuras pueden marcarse donde no existen (pirámides, templos de selva, mansiones dependen de la altura del terreno, que el motor solo aproxima). Por eso existe la verificación manual.
 - Geodas, lagos de lava y barrancos se pueden calcular, pero son poco confiables: la app no debe mostrarlos por defecto.
+- Fortalezas del Overworld (strongholds): Bedrock pone 3 junto a aldeas (en espiral desde unos 640-880 bloques del origen) y además una por celda de 200×200 chunks con 25 % de probabilidad, en los 100×100 chunks del centro de la celda (nunca a menos de 800 bloques de los ejes). `structures('stronghold', área)` y `strongholds(área)` dan las dos; `source` dice cuál es. Las de la cuadrícula todavía no se compararon con Chunkbase.
+- Altura (Y): `structureY()` solo la da donde sale del RNG y no del terreno: trial chambers (pieza inicial, de -40 a -20) y el portal del End de las fortalezas. Sin comparar contra el juego. Lo de la superficie (aldeas, templos, etc.) depende del terreno, que el motor solo aproxima.
+- Seeds de texto: Bedrock (desde 1.18.30) las convierte como Java, con `String.hashCode()`. Se hace en `core/worlds/seed.mjs` (ADR 0006); `toSeed()` sigue aceptando solo números.
 
 ## Dónde están los mundos de Bedrock en Windows
 
