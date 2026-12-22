@@ -1,4 +1,4 @@
-# 0006. Las seeds de texto se convierten como en Java (String.hashCode)
+# 0008. Las seeds de texto se convierten como en Java (String.hashCode)
 
 Fecha: 2026-12-22. Estado: aceptada.
 

@@ -14,7 +14,7 @@
 //     ese int32 extendido a 64 bits, así que siempre queda entre -2³¹ y 2³¹-1.
 //
 // Los mundos creados antes de 1.18.30 pueden haber convertido el texto de otra
-// forma. Detalles y fuentes: docs/decisions/0006-seeds-de-texto.md.
+// forma. Detalles y fuentes: docs/decisions/0008-seeds-de-texto.md.
 
 const INT64_MIN = -(2n ** 63n);
 const INT64_MAX = 2n ** 63n - 1n;
