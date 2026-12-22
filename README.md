@@ -33,10 +33,13 @@ npm start             # compila la interfaz y abre la app
 npm run dev           # la app con recarga en vivo mientras programas
 npm test              # todas las pruebas (no necesita compilar: engine/dist ya viene en el repo)
 npm run smoke         # abre la app oculta con datos temporales y revisa las cinco pantallas
+npm run dist          # instalador de Windows en release/ (no publica nada)
 npm run probe -- --seed=-899768065723880815 --game=1.21.132 --radius=1500
 ```
 
 Para recompilar el motor necesitas Emscripten: ver [`docs/engine-update.md`](docs/engine-update.md).
+
+Para publicar una versión (sube la versión, crea el tag `v*` y GitHub Actions arma el instalador): ver [`docs/release.md`](docs/release.md).
 
 ## Documentación
 

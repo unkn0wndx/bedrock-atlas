@@ -4,14 +4,18 @@
 // - En desarrollo carga el servidor de Vite (ATLAS_DEV_SERVER_URL); si no, la UI compilada
 //   de dist-ui/ por el protocolo app://atlas (así fetch, WASM y workers tienen un origen propio).
 // - Responde cada método de core/api/contract.mjs por IPC con los servicios de
-//   platform/desktop/services.mjs. Mientras ese archivo no exista, usa la versión en memoria.
+//   platform/desktop/services.mjs. Solo en desarrollo, si ese archivo no carga, usa la versión
+//   en memoria; la app instalada nunca (ADR 0005).
+// - Los diálogos, el Explorador y las actualizaciones (app/electron/updater.mjs) los responde
+//   este proceso: MAIN_HANDLERS.
 // - Al cerrar, llama a services.onQuit() (respaldo automático) con un tiempo máximo.
 //
 // Modos:
 //   npm run dev     ATLAS_DEV_SERVER_URL=http://localhost:5173/  (lo pone app/electron/dev.mjs)
 //   npm run start   UI compilada
 //   npm run smoke   --smoke: ventana oculta, revisa window.atlas y sale con 0 o 1
-//   ATLAS_MOCK=1    fuerza los datos de ejemplo en memoria
+//   npm run dist    instalador en release/; la app instalada corre desde resources/app.asar
+//   ATLAS_MOCK=1    fuerza los datos de ejemplo en memoria (solo en desarrollo)
 
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from 'electron';
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
@@ -20,6 +24,7 @@ import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { API_METHODS } from '../../core/api/contract.mjs';
+import { createUpdater } from './updater.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
@@ -33,6 +38,9 @@ const FORCE_MOCK = process.env.ATLAS_MOCK === '1';
 
 const APP_SCHEME = 'app';
 const APP_ORIGIN = 'app://atlas';
+// Igual que appId en electron-builder.yml: los accesos directos del instalador lo llevan, y así
+// Windows agrupa la ventana abierta con el ícono anclado en la barra de tareas.
+const APP_USER_MODEL_ID = 'io.github.unkn0wndx.bedrockatlas';
 const QUIT_TIMEOUT_MS = 10_000;
 const SMOKE_TIMEOUT_MS = 45_000;
 
@@ -65,11 +73,15 @@ protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } },
 ]);
 
+if (process.platform === 'win32' && app.isPackaged) app.setAppUserModelId(APP_USER_MODEL_ID);
+
 /** @type {any} */
 let services = null;
 let servicesKind = 'none';
 /** @type {BrowserWindow|null} */
 let mainWindow = null;
+/** @type {ReturnType<typeof createUpdater>|null} */
+let updater = null;
 
 if (!SMOKE && !app.requestSingleInstanceLock()) {
   // Ya hay una ventana abierta: la otra instancia la trae al frente.
@@ -97,6 +109,14 @@ async function start() {
 
   const dataDir = app.getPath('userData');
   ({ services, kind: servicesKind } = await loadServices(dataDir));
+  updater = createUpdater({
+    currentVersion: app.getVersion(),
+    // Solo la app instalada se actualiza; la prueba de humo nunca busca versiones.
+    supported: app.isPackaged && !SMOKE,
+    autoCheckEnabled: async () => (await services?.settings?.get?.())?.checkUpdates !== false,
+    prepareQuit,
+    cancelQuit,
+  });
   registerIpc();
 
   mainWindow = createWindow();
@@ -108,19 +128,28 @@ async function start() {
     await runSmoke(mainWindow, url);
     return;
   }
+  // La búsqueda de versiones nuevas espera a que la ventana se vea y no la bloquea.
+  mainWindow.once('ready-to-show', () => updater?.scheduleStartupCheck());
   mainWindow.loadURL(url).catch((err) => console.error('[atlas] No se pudo cargar la interfaz:', err));
 }
 
 // ---------- servicios ----------
 
 async function loadServices(dataDir) {
+  if (app.isPackaged) {
+    // La app instalada no trae la API en memoria (ui/src/api/mock.js no se empaqueta):
+    // si los servicios no cargan, falla con un error visible (ADR 0005).
+    if (FORCE_MOCK) console.warn('[atlas] ATLAS_MOCK=1 no aplica en la app instalada.');
+    const mod = await import(pathToFileURL(SERVICES_FILE).href);
+    return { services: await mod.createServices({ dataDir }), kind: 'desktop' };
+  }
   if (!FORCE_MOCK && existsSync(SERVICES_FILE)) {
     try {
       const mod = await import(pathToFileURL(SERVICES_FILE).href);
       return { services: await mod.createServices({ dataDir }), kind: 'desktop' };
     } catch (err) {
       // Mientras se arma la app, un módulo que falta no debe impedir abrirla en desarrollo.
-      if (err?.code !== 'ERR_MODULE_NOT_FOUND' || app.isPackaged) throw err;
+      if (err?.code !== 'ERR_MODULE_NOT_FOUND') throw err;
       console.error(`[atlas] platform/desktop/services.mjs no se pudo cargar (${err.message}). Se usan datos de ejemplo en memoria.`);
     }
   } else if (FORCE_MOCK) {
@@ -154,14 +183,21 @@ function registerIpc() {
   }
 }
 
-// Lo que responde el proceso principal (MAIN_PROCESS_METHODS del contrato). Las actualizaciones
-// se agregan aquí también cuando exista el actualizador.
+// Lo que responde el proceso principal (MAIN_PROCESS_METHODS del contrato).
 const MAIN_HANDLERS = {
   'dialog.pickFolder': (event) => pickFolder(event),
   'dialog.saveFile': (event, options) => saveFile(event, options),
   'dialog.openFile': (event, options) => openFile(event, options),
   'app.showInFolder': (_event, filePath) => showInFolder(filePath),
+  'updates.status': () => requireUpdater().status(),
+  'updates.check': () => requireUpdater().check(),
+  'updates.install': () => requireUpdater().install(),
 };
+
+function requireUpdater() {
+  if (!updater) throw new Error('Las actualizaciones todavía no están listas.');
+  return updater;
+}
 
 async function dispatch(name, args, event) {
   if (MAIN_HANDLERS[name]) return MAIN_HANDLERS[name](event, ...args);
@@ -312,20 +348,38 @@ function registerAppProtocol() {
 
 // ---------- cierre ----------
 
+let quitDone = false; // el cierre normal (respaldo) ya corrió: la app puede salir
+let quitRequested = false; // before-quit está esperando el respaldo para salir
+/** @type {Promise<void>|null} */
+let quitPromise = null;
+
+/** Corre el cierre normal una sola vez. Lo usan cerrar la app y "Reiniciar e instalar". */
+function prepareQuit() {
+  quitPromise ??= runQuitHook().finally(() => {
+    quitDone = true;
+  });
+  return quitPromise;
+}
+
+/** El instalador de la actualización no arrancó: la app sigue abierta y al cerrar vuelve a respaldar. */
+function cancelQuit() {
+  quitDone = false;
+  quitPromise = null;
+}
+
 function setupQuit() {
   if (SMOKE) {
     // La prueba de humo sale con app.exit() y nunca corre onQuit: no debe escribir respaldos.
     app.on('window-all-closed', () => {});
     return;
   }
-  let quitState = 'running'; // running → saving → done
   app.on('before-quit', (event) => {
-    if (quitState === 'done') return;
+    if (quitDone) return;
     event.preventDefault();
-    if (quitState === 'saving') return;
-    quitState = 'saving';
-    runQuitHook().finally(() => {
-      quitState = 'done';
+    if (quitRequested) return;
+    quitRequested = true;
+    prepareQuit().then(() => {
+      quitRequested = false;
       app.quit();
     });
   });
@@ -375,10 +429,18 @@ async function runSmoke(win, url) {
 
   try {
     await win.loadURL(url);
-    const probe = await win.webContents.executeJavaScript(`(${smokeProbe.toString()})()`, true);
+    const options = { wasmUrl: findUiWasmUrl() };
+    const probe = await win.webContents.executeJavaScript(`(${smokeProbe.toString()})(${JSON.stringify(options)})`, true);
     clearTimeout(timer);
     const screensOk = probe.screens.length >= 5 && probe.screens.every((s) => s.ok);
-    const ok = probe.hasAtlas && !!probe.info?.version && Array.isArray(probe.worlds) && probe.shell && screensOk && consoleErrors.length === 0;
+    const ok =
+      probe.hasAtlas &&
+      !!probe.info?.version &&
+      Array.isArray(probe.worlds) &&
+      probe.shell &&
+      screensOk &&
+      probe.engineWasm !== false &&
+      consoleErrors.length === 0;
     finishSmoke({ ok, services: servicesKind, ...probe, consoleErrors });
   } catch (err) {
     clearTimeout(timer);
@@ -430,8 +492,22 @@ function removeOldSmokeDirs() {
   }
 }
 
+/**
+ * URL del WASM del motor dentro de la UI compilada (el nombre lleva un hash de Vite), para que la
+ * prueba de humo revise que el motor también carga en la ventana por app:// (y desde app.asar).
+ */
+function findUiWasmUrl() {
+  if (DEV_URL) return null;
+  try {
+    const name = readdirSync(join(DIST_UI, 'assets')).find((f) => f.endsWith('.wasm'));
+    return name ? `${APP_ORIGIN}/assets/${name}` : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Corre dentro de la página (se serializa con toString). */
-async function smokeProbe() {
+async function smokeProbe({ wasmUrl } = {}) {
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
   const until = async (fn, ms = 10_000) => {
     const t0 = Date.now();
@@ -463,6 +539,16 @@ async function smokeProbe() {
       });
     }
   }
+  // El motor en la ventana: el .wasm llega por app:// con su tipo y compila (null si no hay .wasm).
+  let engineWasm = null;
+  if (wasmUrl) {
+    try {
+      const module = await WebAssembly.compileStreaming(fetch(wasmUrl));
+      engineWasm = WebAssembly.Module.exports(module).length > 0;
+    } catch {
+      engineWasm = false;
+    }
+  }
   return {
     hasAtlas: true,
     methods: methods.length,
@@ -470,5 +556,6 @@ async function smokeProbe() {
     worlds: worlds.map((w) => ({ name: w.name, platform: w.platform, seed: w.seed, genVersion: w.genVersion })),
     shell: !!nav,
     screens,
+    engineWasm,
   };
 }

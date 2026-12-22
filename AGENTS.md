@@ -37,6 +37,7 @@ docs/
   architecture.md       Capas, modelo de datos, respaldos, sincronización
   engine-update.md      Procedimiento para actualizar el motor
   roadmap.md            Fases y criterios de "terminado"
+  release.md            Instalador, actualizaciones y cómo publicar una versión
   decisions/            Registro de decisiones (ADR). Agrega uno por cada decisión grande
   design/               Pantallas del prototipo (canvas/) y guía de estilo
 ```
@@ -48,6 +49,7 @@ npm test                     # todas las pruebas; siempre antes de hacer commit
 npm run smoke                # la app real, oculta y con datos temporales; también antes de commit si tocas la UI o Electron
 npm run dev                  # la app con Vite y recarga en vivo (ATLAS_MOCK=1 usa datos de ejemplo en memoria)
 npm start                    # compila la UI y abre la app como la usará el usuario
+npm run dist                 # instalador de Windows en release/; publicar una versión: tag v* (docs/release.md)
 npm run build:engine         # requiere Emscripten activo (docs/engine-update.md)
 npm run probe -- --seed=<seed> --game=<versión del juego> [--dim=nether] [--radius=1500] [--png=out.png]
 ```

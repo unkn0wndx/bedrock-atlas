@@ -3,6 +3,7 @@
 import Icon from './Icon.jsx';
 import WorldThumbnail from './WorldThumbnail.jsx';
 import { PLATFORM_LABELS, capitalize, folderPlace, formatTimeAgo, keepText } from './format.js';
+import { useUpdateStatus } from './update-status.js';
 
 export const NAV_ITEMS = [
   { id: 'map', label: 'Mapa', icon: 'map' },
@@ -67,8 +68,27 @@ export default function Sidebar({ screen, world, backupStatus, settings, onNavig
         ))}
       </ul>
 
+      <UpdateNotice />
       <BackupCard status={backupStatus} settings={settings} onOpen={() => onNavigate('backups')} />
     </nav>
+  );
+}
+
+/** Aviso pequeño cuando ya se descargó una versión nueva (solo en la app instalada). */
+function UpdateNotice() {
+  const { status, install } = useUpdateStatus();
+  if (status?.state !== 'ready') return null;
+  return (
+    <div className="update-notice" role="status">
+      <span className="update-notice-headline">
+        <span className="status-dot" data-state="ok" aria-hidden="true" />
+        Actualización lista
+      </span>
+      {status.version && <span className="update-notice-detail">Versión {status.version}</span>}
+      <button type="button" className="btn btn-primary btn-sm update-notice-button" onClick={install} disabled={!!status.installing}>
+        {status.installing ? 'Cerrando…' : 'Reiniciar e instalar'}
+      </button>
+    </div>
   );
 }
 
