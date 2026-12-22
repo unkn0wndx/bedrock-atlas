@@ -85,6 +85,8 @@ export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restor
  * @property {string|null} snippet
  * @property {string} [markerId]
  * @property {string} [type]
+ * @property {number} [predX]            Solo en estructuras: la llave para seleccionarla (x, z es donde está).
+ * @property {number} [predZ]
  *
  * @typedef {object} Snapshot            Foto de cómo se veía el mapa.
  * @property {string} id
@@ -135,11 +137,11 @@ export const API = {
   'worlds.get': '(id) => World|null',
   'worlds.detectLocal': '() => DetectedWorld[]',
   'worlds.add': '({ name, seed, platform, gameVersion, genVersion?, sourceFolder?, isCustomMap? }) => World  // sin genVersion, se calcula con el motor',
-  'worlds.update': '(id, { name?, genVersion?, isCustomMap?, lastOpenedAt? }) => World  // cambiar genVersion hace antes un respaldo pre-gen-change',
+  'worlds.update': '(id, { name?, gameVersion?, genVersion?, isCustomMap?, lastOpenedAt? }) => World  // cambiar genVersion hace antes un respaldo pre-gen-change',
   'worlds.remove': '(id) => void',
 
   'marks.list': '(worldId, dim) => StructureMark[]',
-  'marks.set': '(worldId, { dim, type, predX, predZ, status, realX?, realY?, realZ?, note?, genVersion }) => StructureMark',
+  'marks.set': '(worldId, { dim, type, predX, predZ, status, realX?, realY?, realZ?, note?, genVersion }) => StructureMark  // lo opcional que no viene se conserva; null lo borra',
   'marks.clear': '(worldId, { dim, type, predX, predZ }) => void  // vuelve a "unchecked"',
 
   'markers.list': '(worldId, dim?) => Marker[]',
