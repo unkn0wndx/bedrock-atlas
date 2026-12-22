@@ -1,0 +1,705 @@
+// Vista del mapa: lienzo con los cuadros de biomas, pines de estructuras y de
+// marcadores, arrastre, rueda, teclado, coordenadas bajo el cursor y barra de escala.
+//
+// La vista (centro y acercamiento) vive aquí para que mover el mapa no vuelva a
+// dibujar toda la pantalla. Afuera se avisa con onViewChange, como mucho cada 200 ms.
+
+import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Glyph, Icon, MarkerShape } from './icons.jsx';
+import { STATUS_INFO, statusLabel, typeInfo } from './structure-types.mjs';
+import { LruCache } from './tile-cache.mjs';
+import {
+  SCALES,
+  blockAt,
+  centerOn,
+  clampBpp,
+  inRect,
+  niceScaleBar,
+  panBy,
+  pickScale,
+  tileKey,
+  tileScreenRect,
+  tileSpan,
+  tilesForRect,
+  visibleRect,
+  worldToScreen,
+  zoomAt,
+} from './view.mjs';
+
+/** Cuadros que se guardan en memoria (128×128 px cada uno, ~64 KB). */
+export const TILE_CACHE_SIZE = 768;
+const MAX_SCALE = SCALES[SCALES.length - 1];
+const MAP_BG = '#0B0F0D'; // --map-bg
+const KEY_PAN_PX = 80;
+const nf = new Intl.NumberFormat('es-MX');
+
+export function createTileStore() {
+  return new LruCache(TILE_CACHE_SIZE, (bmp) => bmp?.close?.());
+}
+
+export function worldKeyOf(world) {
+  return `${world.genVersion}|${world.seed}`;
+}
+
+const pickView = (v) => ({ cx: v.cx, cz: v.cz, bpp: v.bpp });
+
+async function toBitmap(res) {
+  const data = new ImageData(res.pixels, res.width, res.height);
+  if (typeof createImageBitmap === 'function') return createImageBitmap(data);
+  const c = document.createElement('canvas');
+  c.width = res.width;
+  c.height = res.height;
+  c.getContext('2d').putImageData(data, 0, 0);
+  return c;
+}
+
+/** Colores de cada estado leídos de tokens.css ([data-status]), para dibujar la foto del mapa. */
+function readStatusColors(host) {
+  const out = {};
+  for (const { key } of STATUS_INFO) {
+    const el = document.createElement('span');
+    el.dataset.status = key;
+    host.appendChild(el);
+    const cs = getComputedStyle(el);
+    out[key] = {
+      ring: cs.getPropertyValue('--st-ring').trim(),
+      bg: cs.getPropertyValue('--st-bg').trim(),
+      fg: cs.getPropertyValue('--st-fg').trim(),
+      dashed: cs.getPropertyValue('--st-border').trim() === 'dashed',
+    };
+    el.remove();
+  }
+  return out;
+}
+
+function drawBadge(ctx, x, y, c, glyph) {
+  ctx.save();
+  ctx.translate(Math.round(x) - 12, Math.round(y) - 12);
+  ctx.beginPath();
+  ctx.roundRect(1, 1, 22, 22, 6);
+  ctx.fillStyle = c.bg;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = c.ring;
+  if (c.dashed) ctx.setLineDash([3, 2]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.translate(5, 5);
+  ctx.scale(14 / 24, 14 / 24);
+  ctx.strokeStyle = c.fg;
+  ctx.lineWidth = 2.4;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.stroke(new Path2D(glyph));
+  ctx.restore();
+}
+
+function samePin(a, b) {
+  return (
+    a.left === b.left &&
+    a.top === b.top &&
+    a.selected === b.selected &&
+    a.onPick === b.onPick &&
+    a.item.key === b.item.key &&
+    a.item.status === b.item.status &&
+    a.item.orphan === b.item.orphan
+  );
+}
+
+const StructurePin = memo(function StructurePin({ item, left, top, selected, onPick }) {
+  const info = typeInfo(item.type);
+  const label = `${info.label}, ${statusLabel(item.status)}${item.orphan ? ', marca huérfana' : ''}`;
+  return (
+    <button
+      type="button"
+      className="map-pin"
+      style={{ left, top }}
+      aria-label={label}
+      aria-pressed={selected}
+      data-orphan={item.orphan ? 'true' : undefined}
+      onClick={() => onPick(item)}
+    >
+      <span className="map-pin-face" data-status={item.status}>
+        <Glyph d={info.glyph} size={16} />
+      </span>
+    </button>
+  );
+}, samePin);
+
+const MarkerPin = memo(function MarkerPin({ marker, left, top, selected, onPick }) {
+  return (
+    <button
+      type="button"
+      className="map-marker"
+      style={{ left, top }}
+      aria-label={`Mi marcador: ${marker.name}`}
+      aria-pressed={selected}
+      onClick={() => onPick(marker)}
+    >
+      <MarkerShape />
+      <span className="map-marker-label" aria-hidden="true">
+        {marker.name}
+      </span>
+    </button>
+  );
+});
+
+/**
+ * @param {object} props
+ * @param {import('./engine-client.mjs').EngineClient|null} props.client
+ * @param {{ seed: string, genVersion: string }} props.world
+ * @param {'overworld'|'nether'|'end'} props.dim
+ * @param {LruCache} props.tileStore
+ * @param {{cx: number, cz: number, bpp: number}} [props.initialView]
+ * @param {import('./marks.mjs').StructureItem[]} props.items
+ * @param {import('../../../core/api/contract.mjs').Marker[]} props.markers
+ * @param {{x: number, z: number, label: string}|null} props.spawn
+ * @param {{kind: 'structure', key: string}|{kind: 'marker', id: string}|null} props.selection
+ */
+export default function MapView({
+  ref,
+  client,
+  world,
+  dim,
+  tileStore,
+  initialView,
+  items,
+  markers,
+  spawn,
+  selection,
+  onSelect,
+  showChunkGrid = false,
+  onViewChange,
+  onCenterSpawn,
+  onGoTo,
+  onSnapshot,
+  label = 'Mapa de la seed',
+  children,
+}) {
+  const sectionRef = useRef(null);
+  const canvasRef = useRef(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const [view, setView] = useState(() => ({
+    cx: initialView?.cx ?? 0,
+    cz: initialView?.cz ?? 0,
+    bpp: clampBpp(initialView?.bpp ?? 2),
+  }));
+  const [cursorPx, setCursorPx] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const fullView = useMemo(() => ({ ...view, ...size }), [view, size]);
+  const viewRef = useRef(fullView);
+  const sizeRef = useRef(size);
+  const propsRef = useRef(null);
+  propsRef.current = { client, world, dim, tileStore, showChunkGrid, items, markers };
+  const onViewChangeRef = useRef(onViewChange);
+  onViewChangeRef.current = onViewChange;
+  const disposedRef = useRef(false);
+  const loadingRef = useRef(false);
+  const rafRef = useRef(0);
+  const panRef = useRef({ dx: 0, dy: 0, raf: 0 });
+  const cursorRafRef = useRef({ raf: 0, pos: null });
+  const dragRef = useRef(null);
+  const anchorRef = useRef(null);
+
+  useEffect(() => {
+    disposedRef.current = false;
+    return () => {
+      disposedRef.current = true;
+      cancelAnimationFrame(rafRef.current);
+      cancelAnimationFrame(panRef.current.raf);
+      cancelAnimationFrame(cursorRafRef.current.raf);
+    };
+  }, []);
+
+  // Tamaño del lienzo.
+  useLayoutEffect(() => {
+    const el = sectionRef.current;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      const next = { width: Math.round(r.width), height: Math.round(r.height) };
+      sizeRef.current = next;
+      setSize((s) => (s.width === next.width && s.height === next.height ? s : next));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // --- Dibujo -----------------------------------------------------------------
+
+  const requestTiles = useCallback((v, scale, targets, missing) => {
+    const { client: c, world: w, dim: d, tileStore: store } = propsRef.current;
+    if (!c || !w) return;
+    const wk = worldKeyOf(w);
+    const worldArg = { seed: w.seed, genVersion: w.genVersion };
+    const keep = new Set();
+    const ask = (s, tx, tz, priority) => {
+      const key = tileKey(wk, d, s, tx, tz);
+      const jobKey = `t|${key}`;
+      if (keep.has(jobKey)) return;
+      keep.add(jobKey);
+      if (store.has(key)) return;
+      if (c.has(jobKey)) {
+        c.reprioritize(jobKey, priority);
+        return;
+      }
+      c.call('tile', { world: worldArg, dim: d, scale: s, tx, tz }, { priority, key: jobKey })
+        .then((res) => (res ? toBitmap(res) : null))
+        .then((bmp) => {
+          if (!bmp) return;
+          if (disposedRef.current) {
+            bmp.close?.();
+            return;
+          }
+          store.set(key, bmp);
+          requestDrawRef.current();
+        })
+        .catch(() => {
+          // Los fallos del motor se avisan con client.onFailure.
+        });
+    };
+    const rect = visibleRect(v);
+    // Si falta mucho, primero un mapa más grueso (16 veces menos trabajo por área).
+    if (missing > 2 && scale * 4 <= MAX_SCALE) {
+      for (const t of tilesForRect(rect, scale * 4)) ask(scale * 4, t.tx, t.tz, -1 + t.d * 0.01);
+    }
+    for (const t of targets) ask(scale, t.tx, t.tz, t.d);
+    // Un cuadro de margen alrededor, con menos prioridad, para que arrastrar no muestre huecos.
+    const span = tileSpan(scale);
+    const ring = { x0: rect.x0 - span, z0: rect.z0 - span, x1: rect.x1 + span, z1: rect.z1 + span };
+    for (const t of tilesForRect(ring, scale)) ask(scale, t.tx, t.tz, 1000 + t.d);
+    c.retain('t|', keep);
+  }, []);
+
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current;
+    const v = viewRef.current;
+    if (!canvas || !v.width || !v.height) return;
+    const { world: w, dim: d, tileStore: store, showChunkGrid: grid } = propsRef.current;
+    const dpr = window.devicePixelRatio || 1;
+    const W = Math.round(v.width * dpr);
+    const H = Math.round(v.height * dpr);
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W;
+      canvas.height = H;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = MAP_BG;
+    ctx.fillRect(0, 0, W, H);
+    if (!w) return;
+    const wk = worldKeyOf(w);
+    const scale = pickScale(v.bpp);
+    const rect = visibleRect(v);
+    const targets = tilesForRect(rect, scale);
+    let missing = 0;
+    for (const t of targets) if (!store.has(tileKey(wk, d, scale, t.tx, t.tz))) missing++;
+
+    if (missing) {
+      // Mientras llegan los cuadros de esta escala, se ven los de otras ya calculados.
+      for (const s of [scale * 16, scale * 4]) {
+        if (s > MAX_SCALE) continue;
+        for (const t of tilesForRect(rect, s)) {
+          const bmp = store.peek(tileKey(wk, d, s, t.tx, t.tz));
+          if (!bmp) continue;
+          const r = tileScreenRect(v, s, t.tx, t.tz, dpr);
+          ctx.drawImage(bmp, r.x, r.y, r.w, r.h);
+        }
+      }
+      const fine = scale / 4;
+      if (fine >= 1) {
+        const list = tilesForRect(rect, fine);
+        if (list.length <= 600) {
+          for (const t of list) {
+            const bmp = store.peek(tileKey(wk, d, fine, t.tx, t.tz));
+            if (!bmp) continue;
+            const r = tileScreenRect(v, fine, t.tx, t.tz, dpr);
+            ctx.drawImage(bmp, r.x, r.y, r.w, r.h);
+          }
+        }
+      }
+    }
+    for (const t of targets) {
+      const bmp = store.get(tileKey(wk, d, scale, t.tx, t.tz));
+      if (!bmp) continue;
+      const r = tileScreenRect(v, scale, t.tx, t.tz, dpr);
+      ctx.drawImage(bmp, r.x, r.y, r.w, r.h);
+    }
+
+    // Cuadrícula de chunks (cada 16 bloques) cuando se distingue.
+    if (grid && v.bpp <= 1) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(230, 236, 232, 0.16)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = Math.floor(rect.x0 / 16) * 16; x <= rect.x1; x += 16) {
+        const sx = Math.round(worldToScreen(v, x, 0).sx * dpr) + 0.5;
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx, H);
+      }
+      for (let z = Math.floor(rect.z0 / 16) * 16; z <= rect.z1; z += 16) {
+        const sy = Math.round(worldToScreen(v, 0, z).sy * dpr) + 0.5;
+        ctx.moveTo(0, sy);
+        ctx.lineTo(W, sy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const isLoading = missing > 0;
+    if (isLoading !== loadingRef.current) {
+      loadingRef.current = isLoading;
+      setLoading(isLoading);
+    }
+    requestTiles(v, scale, targets, missing);
+  }, [requestTiles]);
+
+  const requestDrawRef = useRef(() => {});
+  requestDrawRef.current = () => {
+    if (rafRef.current) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = 0;
+      if (!disposedRef.current) draw();
+    });
+  };
+
+  useLayoutEffect(() => {
+    viewRef.current = fullView;
+    draw();
+  }, [fullView, world?.seed, world?.genVersion, dim, showChunkGrid, client, draw]);
+
+  // Avisa afuera qué área se ve (para pedir estructuras y contar el progreso).
+  const notifyRef = useRef({ last: 0, timer: 0 });
+  useEffect(() => {
+    if (!fullView.width) return;
+    const n = notifyRef.current;
+    const fire = () => {
+      n.last = performance.now();
+      const v = viewRef.current;
+      onViewChangeRef.current?.({
+        rect: visibleRect(v, 160),
+        viewRect: visibleRect(v),
+        bpp: v.bpp,
+        cx: v.cx,
+        cz: v.cz,
+      });
+    };
+    clearTimeout(n.timer);
+    const wait = 200 - (performance.now() - n.last);
+    if (wait <= 0) fire();
+    else n.timer = setTimeout(fire, wait);
+    return () => clearTimeout(n.timer);
+  }, [fullView]);
+
+  // --- Movimiento ---------------------------------------------------------------
+
+  const queuePan = useCallback((dx, dy) => {
+    const p = panRef.current;
+    p.dx += dx;
+    p.dy += dy;
+    if (p.raf) return;
+    p.raf = requestAnimationFrame(() => {
+      p.raf = 0;
+      const { dx: ax, dy: ay } = p;
+      p.dx = 0;
+      p.dy = 0;
+      setView((v) => pickView(panBy(v, ax, ay)));
+    });
+  }, []);
+
+  const zoomAround = useCallback((factor, sx, sy) => {
+    setView((v) => {
+      const s = sizeRef.current;
+      return pickView(zoomAt({ ...v, ...s }, factor, sx ?? s.width / 2, sy ?? s.height / 2));
+    });
+  }, []);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      getView: () => pickView(viewRef.current),
+      setView: (v) => setView({ cx: v.cx, cz: v.cz, bpp: clampBpp(v.bpp) }),
+      centerOn: (x, z, bpp) => setView((v) => pickView(centerOn(v, x, z, bpp ?? v.bpp))),
+      zoomBy: (factor) => zoomAround(factor),
+      snapshot: () => takeSnapshot(),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [zoomAround],
+  );
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    function onWheel(e) {
+      if (e.target.closest?.('[data-map-overlay]')) return;
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? r.height : 1;
+      const factor = Math.pow(2, (-e.deltaY * unit) / 300);
+      zoomAround(factor, e.clientX - r.left, e.clientY - r.top);
+    }
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [zoomAround]);
+
+  function localPoint(e) {
+    const r = sectionRef.current.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  function onPointerDown(e) {
+    if (e.button !== 0 || e.target.closest('button, a, input, textarea, select, [data-map-overlay]')) return;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Sin captura el arrastre sigue funcionando mientras el puntero esté sobre el mapa.
+    }
+    dragRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
+    canvasRef.current?.focus({ preventScroll: true });
+  }
+
+  function onPointerMove(e) {
+    const d = dragRef.current;
+    if (d && d.id === e.pointerId) {
+      const dx = e.clientX - d.x;
+      const dy = e.clientY - d.y;
+      d.x = e.clientX;
+      d.y = e.clientY;
+      if (Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) > 4) d.moved = true;
+      if (dx || dy) queuePan(dx, dy);
+    }
+    const c = cursorRafRef.current;
+    c.pos = localPoint(e);
+    if (!c.raf) {
+      c.raf = requestAnimationFrame(() => {
+        c.raf = 0;
+        setCursorPx(c.pos);
+      });
+    }
+  }
+
+  function onPointerUp(e) {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    dragRef.current = null;
+    // Un clic sin arrastrar sobre el mapa vacío quita la selección.
+    if (!d.moved) onSelect?.(null);
+  }
+
+  function onPointerLeave() {
+    if (!dragRef.current) {
+      cancelAnimationFrame(cursorRafRef.current.raf);
+      cursorRafRef.current.raf = 0;
+      setCursorPx(null);
+    }
+  }
+
+  function onDoubleClick(e) {
+    if (e.target.closest('button, a, input, [data-map-overlay]')) return;
+    const p = localPoint(e);
+    zoomAround(2, p.x, p.y);
+  }
+
+  function onKeyDown(e) {
+    switch (e.key) {
+      case 'ArrowLeft':
+        queuePan(KEY_PAN_PX, 0);
+        break;
+      case 'ArrowRight':
+        queuePan(-KEY_PAN_PX, 0);
+        break;
+      case 'ArrowUp':
+        queuePan(0, KEY_PAN_PX);
+        break;
+      case 'ArrowDown':
+        queuePan(0, -KEY_PAN_PX);
+        break;
+      case '+':
+      case '=':
+        zoomAround(2);
+        break;
+      case '-':
+      case '_':
+        zoomAround(0.5);
+        break;
+      case 'Home':
+        onCenterSpawn?.();
+        break;
+      case 'Escape':
+        onSelect?.(null);
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+  }
+
+  // --- Pines ----------------------------------------------------------------------
+
+  // Los pines se ubican respecto a un punto fijo; al arrastrar solo se mueve el contenedor.
+  if (!anchorRef.current || anchorRef.current.bpp !== fullView.bpp) {
+    anchorRef.current = { x: Math.round(fullView.cx), z: Math.round(fullView.cz), bpp: fullView.bpp };
+  }
+  const anchor = anchorRef.current;
+  const origin = worldToScreen(fullView, anchor.x, anchor.z);
+  const px = (x) => (x + 0.5 - anchor.x) / fullView.bpp;
+  const pz = (z) => (z + 0.5 - anchor.z) / fullView.bpp;
+  const pinRect = fullView.width ? visibleRect(fullView, 40) : null;
+
+  const pickStructure = useCallback((item) => onSelect?.({ kind: 'structure', key: item.key, item }), [onSelect]);
+  const pickMarker = useCallback((m) => onSelect?.({ kind: 'marker', id: m.id }), [onSelect]);
+
+  const visibleItems = pinRect ? items.filter((it) => inRect(pinRect, it.x, it.z) || (it.moved && inRect(pinRect, it.predX, it.predZ))) : [];
+  const visibleMarkers = pinRect ? markers.filter((m) => inRect(pinRect, m.x, m.z)) : [];
+  const movedItems = visibleItems.filter((it) => it.moved);
+  const selectedItem =
+    selection?.kind === 'structure' ? visibleItems.find((it) => it.key === selection.key) ?? null : null;
+
+  async function takeSnapshot() {
+    const v = viewRef.current;
+    const src = canvasRef.current;
+    const out = document.createElement('canvas');
+    out.width = Math.max(1, Math.round(v.width));
+    out.height = Math.max(1, Math.round(v.height));
+    const ctx = out.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(src, 0, 0, out.width, out.height);
+    const rect = visibleRect(v);
+    const colors = readStatusColors(sectionRef.current);
+    for (const m of propsRef.current.markers) {
+      if (!inRect(rect, m.x, m.z)) continue;
+      const p = worldToScreen(v, m.x + 0.5, m.z + 0.5);
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#F4B740';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#3A2C10';
+      ctx.stroke();
+    }
+    for (const it of propsRef.current.items) {
+      if (!inRect(rect, it.x, it.z)) continue;
+      const p = worldToScreen(v, it.x + 0.5, it.z + 0.5);
+      drawBadge(ctx, p.sx, p.sy, colors[it.status] ?? colors.unchecked, typeInfo(it.type).glyph);
+    }
+    const blob = await new Promise((resolve) => out.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('No se pudo crear la imagen');
+    return {
+      png: new Uint8Array(await blob.arrayBuffer()),
+      rect: { x0: Math.floor(rect.x0), z0: Math.floor(rect.z0), x1: Math.ceil(rect.x1), z1: Math.ceil(rect.z1) },
+      bpp: v.bpp,
+    };
+  }
+
+  // --- Información ----------------------------------------------------------------
+
+  const here = cursorPx && fullView.width ? blockAt(fullView, cursorPx.x, cursorPx.y) : { x: Math.floor(fullView.cx), z: Math.floor(fullView.cz) };
+  const bar = niceScaleBar(fullView.bpp, 110);
+
+  return (
+    <section
+      ref={sectionRef}
+      className="map-section"
+      aria-label={label}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerUp}
+      onPointerLeave={onPointerLeave}
+      onDoubleClick={onDoubleClick}
+    >
+      <canvas
+        ref={canvasRef}
+        className="map-canvas"
+        tabIndex={0}
+        role="img"
+        aria-label="Mapa de biomas. Arrastra para moverte y usa la rueda para acercar. Con el teclado: flechas para moverte, más y menos para acercar o alejar, Inicio para volver al spawn. Las estructuras de esta zona están en el panel."
+        onKeyDown={onKeyDown}
+      />
+
+      <div className="map-pins" style={{ transform: `translate3d(${origin.sx}px, ${origin.sy}px, 0)` }}>
+        {movedItems.length > 0 && (
+          <svg className="map-moved-lines" width="1" height="1" aria-hidden="true" focusable="false">
+            {movedItems.map((it) => (
+              <g key={it.key}>
+                <line x1={px(it.predX)} y1={pz(it.predZ)} x2={px(it.x)} y2={pz(it.z)} />
+                <circle cx={px(it.predX)} cy={pz(it.predZ)} r="4" />
+              </g>
+            ))}
+          </svg>
+        )}
+        {spawn && inRect(pinRect ?? { x0: 0, z0: 0, x1: 0, z1: 0 }, spawn.x, spawn.z) && (
+          <span className="map-spawn" role="img" aria-label={spawn.label} style={{ left: px(spawn.x), top: pz(spawn.z) }}>
+            <Glyph d="M12 2v5M12 17v5M2 12h5M17 12h5M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" size={26} strokeWidth={2.2} />
+          </span>
+        )}
+        {visibleMarkers.map((m) => (
+          <MarkerPin
+            key={m.id}
+            marker={m}
+            left={px(m.x)}
+            top={pz(m.z)}
+            selected={selection?.kind === 'marker' && selection.id === m.id}
+            onPick={pickMarker}
+          />
+        ))}
+        {visibleItems.map((it) => (
+          <StructurePin
+            key={it.key}
+            item={it}
+            left={px(it.x)}
+            top={pz(it.z)}
+            selected={selection?.kind === 'structure' && selection.key === it.key}
+            onPick={pickStructure}
+          />
+        ))}
+        {selectedItem && (
+          <span className="map-pin-label" style={{ left: px(selectedItem.x), top: pz(selectedItem.z) }} aria-hidden="true">
+            {typeInfo(selectedItem.type).label} · {selectedItem.orphan ? 'Huérfana' : statusLabel(selectedItem.status)}
+          </span>
+        )}
+      </div>
+
+      {children}
+
+      <div className="map-info" data-map-overlay>
+        <span className="map-coords" aria-live="off">
+          X {here.x} · Z {here.z}
+        </span>
+        <span className="map-scale">
+          <span className="map-scale-bar" style={{ width: `${bar.px}px` }} aria-hidden="true" />
+          {nf.format(bar.blocks)} {bar.blocks === 1 ? 'bloque' : 'bloques'}
+        </span>
+        {STATUS_INFO.map((s) => (
+          <span key={s.key} className="map-legend-item">
+            <span className="map-swatch" data-status={s.key} aria-hidden="true" />
+            {s.label}
+          </span>
+        ))}
+        {loading && <span className="map-loading">Calculando el mapa…</span>}
+      </div>
+
+      <div className="map-controls" data-map-overlay>
+        <button type="button" aria-label="Acercar" title="Acercar" onClick={() => zoomAround(2)}>
+          <Icon name="plus" size={20} />
+        </button>
+        <button type="button" aria-label="Alejar" title="Alejar" onClick={() => zoomAround(0.5)}>
+          <Icon name="minus" size={20} />
+        </button>
+        <button type="button" aria-label="Centrar en el spawn" title="Centrar en el spawn" onClick={onCenterSpawn}>
+          <Icon name="spawn" size={18} />
+        </button>
+        <button type="button" aria-label="Ir a coordenadas" title="Ir a coordenadas" onClick={onGoTo}>
+          <Icon name="goto" size={18} />
+        </button>
+        {onSnapshot && (
+          <button type="button" aria-label="Guardar foto del mapa" title="Guardar foto del mapa" onClick={onSnapshot}>
+            <Icon name="camera" size={18} />
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}

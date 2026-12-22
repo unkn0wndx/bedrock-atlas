@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { buildItems, coordsText, indexMarks, markKey, markPayload, orphanMarks, parseCoord, progressOf, toItem } from './marks.mjs';
+
+const mark = (type, predX, predZ, status, extra = {}) => ({
+  dim: 'overworld',
+  type,
+  predX,
+  predZ,
+  status,
+  realX: null,
+  realY: null,
+  realZ: null,
+  note: null,
+  genVersion: '1.21.60',
+  updatedAt: '2026-12-21T12:00:00.000Z',
+  ...extra,
+});
+
+const rect = { x0: -1000, z0: -1000, x1: 1000, z1: 1000 };
+const all = new Set(['village', 'igloo', 'mineshaft']);
+
+test('la llave es tipo + posición predicha', () => {
+  assert.equal(markKey('village', 136, -264), 'village|136|-264');
+  const idx = indexMarks([mark('village', 136, -264, 'found')]);
+  assert.equal(idx.get('village|136|-264').status, 'found');
+});
+
+test('las predicciones toman el estado de su marca', () => {
+  const marks = indexMarks([mark('village', 136, -264, 'completed')]);
+  const items = buildItems({
+    predictions: [{ type: 'village', x: 136, z: -264 }, { type: 'igloo', x: 72, z: 152 }],
+    marks,
+    orphanKeys: new Set(),
+    predictedTypes: all,
+    markedTypes: all,
+    rect,
+  });
+  assert.equal(items.length, 2);
+  assert.equal(items.find((i) => i.type === 'village').status, 'completed');
+  assert.equal(items.find((i) => i.type === 'igloo').status, 'unchecked');
+});
+
+test('una estructura movida se dibuja en su posición real y guarda la predicha', () => {
+  const marks = indexMarks([mark('village', -200, -856, 'moved', { realX: -168, realZ: -904 })]);
+  const [it] = buildItems({
+    predictions: [{ type: 'village', x: -200, z: -856 }],
+    marks,
+    orphanKeys: new Set(),
+    predictedTypes: all,
+    markedTypes: all,
+    rect,
+  });
+  assert.equal(it.moved, true);
+  assert.deepEqual([it.x, it.z, it.predX, it.predZ], [-168, -904, -200, -856]);
+  // "Movida" sin coordenadas reales todavía se dibuja en la predicha.
+  assert.equal(toItem('village', 1, 2, mark('village', 1, 2, 'moved')).moved, false);
+});
+
+test('las marcas salen aunque esa capa esté demasiado lejos para predecir', () => {
+  const marks = indexMarks([mark('mineshaft', 40, 40, 'found')]);
+  const items = buildItems({ predictions: [], marks, orphanKeys: new Set(), predictedTypes: new Set(), markedTypes: all, rect });
+  assert.equal(items.length, 1);
+  assert.equal(items[0].orphan, false);
+  const off = buildItems({ predictions: [], marks, orphanKeys: new Set(), predictedTypes: new Set(), markedTypes: new Set(['village']), rect });
+  assert.equal(off.length, 0, 'con la capa apagada no sale');
+});
+
+test('las huérfanas siempre se listan y nunca se pierden', () => {
+  const m = mark('village', 152, -248, 'found', { genVersion: '1.21.50', note: 'vieja' });
+  const marks = indexMarks([m, mark('igloo', 72, 152, 'found')]);
+  const orphanKeys = new Set([markKey('village', 152, -248)]);
+  const items = buildItems({ predictions: [{ type: 'igloo', x: 72, z: 152 }], marks, orphanKeys, predictedTypes: all, markedTypes: new Set(), rect });
+  const orphan = items.find((i) => i.type === 'village');
+  assert.equal(orphan.orphan, true);
+  assert.equal(orphan.mark.note, 'vieja');
+  assert.deepEqual(orphanMarks(marks, orphanKeys), [m]);
+});
+
+test('el progreso cuenta las predichas del área, no las huérfanas', () => {
+  const items = [
+    toItem('village', 0, 0, mark('village', 0, 0, 'completed')),
+    toItem('igloo', 10, 10, null),
+    toItem('igloo', 20, 20, mark('igloo', 20, 20, 'missing')),
+    toItem('village', 30, 30, mark('village', 30, 30, 'found'), true),
+    toItem('village', 5000, 0, mark('village', 5000, 0, 'found')),
+  ];
+  const p = progressOf(items, rect);
+  assert.equal(p.total, 3);
+  assert.equal(p.checked, 2);
+  assert.equal(p.counts.completed, 1);
+  assert.equal(p.counts.missing, 1);
+  assert.equal(p.counts.unchecked, 1);
+  assert.equal(p.pct, 67);
+  assert.equal(progressOf([], rect).pct, 0);
+});
+
+test('markPayload conserva la nota al cambiar el estado y usa la generación del mundo', () => {
+  const it = toItem('village', 136, -264, mark('village', 136, -264, 'found', { note: 'herrero', genVersion: '1.21.50' }));
+  const p = markPayload(it, { status: 'completed' }, { dim: 'overworld', genVersion: '1.21.60' });
+  assert.equal(p.status, 'completed');
+  assert.equal(p.note, 'herrero');
+  assert.equal(p.genVersion, '1.21.60');
+  assert.equal(p.predX, 136);
+  assert.equal(p.dim, 'overworld');
+});
+
+test('una huérfana conserva la generación con la que se hizo', () => {
+  const it = toItem('village', 152, -248, mark('village', 152, -248, 'found', { genVersion: '1.21.50' }), true);
+  const p = markPayload(it, { note: 'sigo sin encontrarla' }, { dim: 'overworld', genVersion: '1.21.60' });
+  assert.equal(p.genVersion, '1.21.50');
+});
+
+test('pasar a "Movida" parte de la posición predicha', () => {
+  const it = toItem('igloo', 72, 152, null);
+  const p = markPayload(it, { status: 'moved' }, { dim: 'overworld', genVersion: '1.21.60' });
+  assert.deepEqual([p.realX, p.realY, p.realZ], [72, null, 152]);
+  const q = markPayload(it, { status: 'moved', realX: 80, realZ: 140 }, { dim: 'overworld', genVersion: '1.21.60' });
+  assert.deepEqual([q.realX, q.realZ], [80, 140]);
+});
+
+test('coordenadas: texto para copiar y lectura de campos', () => {
+  assert.equal(coordsText(136, null, -264), '136 ~ -264');
+  assert.equal(coordsText(136, 64, -264), '136 64 -264');
+  assert.equal(parseCoord(''), null);
+  assert.equal(parseCoord('  -904 '), -904);
+  assert.equal(parseCoord('+12'), 12);
+  assert.ok(Number.isNaN(parseCoord('12.5')));
+  assert.ok(Number.isNaN(parseCoord('abc')));
+  assert.ok(Number.isNaN(parseCoord('99999999999')));
+});

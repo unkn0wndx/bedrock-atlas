@@ -1,0 +1,96 @@
+// Hooks que piden datos al motor (en el worker) para la pantalla del mapa.
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { LruCache } from './tile-cache.mjs';
+import { structureTilesForRect } from './view.mjs';
+
+/** Más cuadros de estructuras que esto en pantalla y no se piden (vista demasiado alejada). */
+const MAX_STRUCTURE_TILES = 120;
+
+/**
+ * Estructuras predichas del área, pedidas por cuadros de STRUCTURE_TILE bloques y
+ * guardadas por (generación, seed, dimensión, tipo, cuadro).
+ * @param {import('./engine-client.mjs').EngineClient|null} client
+ * @param {{ seed: string, genVersion: string }|null} world
+ * @param {string} dim
+ * @param {Set<string>} types
+ * @param {import('./view.mjs').Rect|null} rect
+ * @returns {{ type: string, x: number, z: number }[]}
+ */
+export function useStructurePredictions(client, world, dim, types, rect) {
+  const cacheRef = useRef(null);
+  if (!cacheRef.current) cacheRef.current = new LruCache(6000);
+  const [version, setVersion] = useState(0);
+
+  const worldKey = world ? `${world.genVersion}|${world.seed}` : '';
+  const typeList = useMemo(() => [...types].sort(), [types]);
+  const typesKey = typeList.join(',');
+  const tiles = useMemo(() => {
+    if (!rect) return [];
+    const list = structureTilesForRect(rect);
+    return list.length > MAX_STRUCTURE_TILES ? [] : list;
+  }, [rect]);
+  const tilesKey = tiles.map((t) => `${t.sx},${t.sz}`).join(';');
+
+  useEffect(() => {
+    if (!client || !worldKey || !tiles.length || !typeList.length) return;
+    const cache = cacheRef.current;
+    const worldArg = { seed: world.seed, genVersion: world.genVersion };
+    for (const t of tiles) {
+      const missing = typeList.filter((type) => !cache.has(`${worldKey}|${dim}|${type}|${t.sx}|${t.sz}`));
+      if (!missing.length) continue;
+      const rectArg = { x0: t.x0, z0: t.z0, x1: t.x1, z1: t.z1 };
+      client
+        .call('structures', { world: worldArg, dim, types: missing, rect: rectArg }, {
+          priority: -100,
+          key: `s|${worldKey}|${dim}|${t.sx}|${t.sz}|${missing.join(',')}`,
+        })
+        .then((res) => {
+          if (!res) return;
+          for (const type of missing) cache.set(`${worldKey}|${dim}|${type}|${t.sx}|${t.sz}`, res[type] ?? []);
+          setVersion((v) => v + 1);
+        })
+        .catch(() => {});
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client, worldKey, dim, typesKey, tilesKey]);
+
+  return useMemo(() => {
+    const cache = cacheRef.current;
+    const out = [];
+    for (const t of tiles) {
+      for (const type of typeList) {
+        const list = cache.get(`${worldKey}|${dim}|${type}|${t.sx}|${t.sz}`);
+        if (list) for (const p of list) out.push({ type, x: p.x, z: p.z });
+      }
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version, worldKey, dim, typesKey, tilesKey]);
+}
+
+/**
+ * Resultado de una llamada al motor que depende de unas llaves. Mientras llega el
+ * nuevo se conserva el anterior (así las capas no parpadean al cambiar de dimensión).
+ * @template T
+ * @param {() => Promise<T>|null} fn
+ * @param {any[]} deps
+ * @returns {{ value: T|null, error: Error|null }}
+ */
+export function useEngineValue(fn, deps) {
+  const [state, setState] = useState({ value: null, error: null });
+  useEffect(() => {
+    let alive = true;
+    const p = fn();
+    if (!p) return undefined;
+    p.then(
+      (value) => alive && setState({ value, error: null }),
+      (error) => alive && setState({ value: null, error }),
+    );
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps);
+  return state;
+}
