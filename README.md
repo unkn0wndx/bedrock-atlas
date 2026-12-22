@@ -25,7 +25,7 @@ El detalle de cada fase está en [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Cómo correrlo
 
-Requisitos: Node 22 o más nuevo.
+Requisitos: Node 24 o más nuevo (el mismo que trae Electron 45).
 
 ```powershell
 npm test              # todas las pruebas (no necesita compilar: engine/dist ya viene en el repo)

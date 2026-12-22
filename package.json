@@ -5,7 +5,7 @@
   "description": "Mapa de seeds de Minecraft Bedrock con marcadores, verificación de estructuras y respaldos locales.",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "scripts": {
     "test": "node --disable-warning=ExperimentalWarning --test \"engine/test/*.test.mjs\" \"core/**/*.test.mjs\" \"platform/**/*.test.mjs\"",
