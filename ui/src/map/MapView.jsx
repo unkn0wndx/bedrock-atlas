@@ -8,6 +8,7 @@ import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, use
 import { Glyph, Icon, MarkerShape } from './icons.jsx';
 import { STATUS_INFO, statusLabel, typeInfo } from './structure-types.mjs';
 import { LruCache } from './tile-cache.mjs';
+import { isSlimeChunk } from '../../../core/tools/slime.mjs';
 import {
   SCALES,
   blockAt,
@@ -169,6 +170,7 @@ export default function MapView({
   selection,
   onSelect,
   showChunkGrid = false,
+  showSlimeChunks = false,
   onViewChange,
   onCenterSpawn,
   onGoTo,
@@ -191,7 +193,7 @@ export default function MapView({
   const viewRef = useRef(fullView);
   const sizeRef = useRef(size);
   const propsRef = useRef(null);
-  propsRef.current = { client, world, dim, tileStore, showChunkGrid, items, markers };
+  propsRef.current = { client, world, dim, tileStore, showChunkGrid, showSlimeChunks, items, markers };
   const onViewChangeRef = useRef(onViewChange);
   onViewChangeRef.current = onViewChange;
   const disposedRef = useRef(false);
@@ -277,7 +279,7 @@ export default function MapView({
     const canvas = canvasRef.current;
     const v = viewRef.current;
     if (!canvas || !v.width || !v.height) return;
-    const { world: w, dim: d, tileStore: store, showChunkGrid: grid } = propsRef.current;
+    const { world: w, dim: d, tileStore: store, showChunkGrid: grid, showSlimeChunks: slimes } = propsRef.current;
     const dpr = window.devicePixelRatio || 1;
     const W = Math.round(v.width * dpr);
     const H = Math.round(v.height * dpr);
@@ -329,6 +331,28 @@ export default function MapView({
       ctx.drawImage(bmp, r.x, r.y, r.w, r.h);
     }
 
+    // Chunks de slimes (iguales en todos los mundos de Bedrock) cuando cada chunk se ve.
+    if (slimes && v.bpp <= 2) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(87, 211, 140, 0.30)';
+      ctx.strokeStyle = 'rgba(87, 211, 140, 0.75)';
+      ctx.lineWidth = Math.max(1, dpr);
+      for (let cx = Math.floor(rect.x0 / 16); cx * 16 <= rect.x1; cx++) {
+        for (let cz = Math.floor(rect.z0 / 16); cz * 16 <= rect.z1; cz++) {
+          if (!isSlimeChunk(cx, cz)) continue;
+          const a = worldToScreen(v, cx * 16, cz * 16);
+          const b = worldToScreen(v, cx * 16 + 16, cz * 16 + 16);
+          const x = Math.round(a.sx * dpr);
+          const y = Math.round(a.sy * dpr);
+          const w2 = Math.round(b.sx * dpr) - x;
+          const h2 = Math.round(b.sy * dpr) - y;
+          ctx.fillRect(x, y, w2, h2);
+          ctx.strokeRect(x + 0.5, y + 0.5, w2 - 1, h2 - 1);
+        }
+      }
+      ctx.restore();
+    }
+
     // Cuadrícula de chunks (cada 16 bloques) cuando se distingue.
     if (grid && v.bpp <= 1) {
       ctx.save();
@@ -369,7 +393,7 @@ export default function MapView({
   useLayoutEffect(() => {
     viewRef.current = fullView;
     draw();
-  }, [fullView, world?.seed, world?.genVersion, dim, showChunkGrid, client, draw]);
+  }, [fullView, world?.seed, world?.genVersion, dim, showChunkGrid, showSlimeChunks, client, draw]);
 
   // Avisa afuera qué área se ve (para pedir estructuras y contar el progreso).
   const notifyRef = useRef({ last: 0, timer: 0 });

@@ -10,34 +10,37 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 
 ## Fase 1: app base
 
-- [ ] Esqueleto Electron + Vite + React (JavaScript con JSDoc, ver ADR 0003), con `core/` separado de `platform/desktop/`.
-- [ ] SQLite con migraciones (esquema en `docs/architecture.md`), respaldo antes de migrar.
+- [x] Esqueleto Electron + Vite + React (JavaScript con JSDoc, ver ADR 0003), con `core/` separado de `platform/desktop/`.
+- [x] SQLite con migraciones (esquema en `docs/architecture.md`), respaldo antes de migrar. (`core/db/`, ADR 0004)
 - [x] Detectar mundos de la PC (ruta nueva y ruta UWP vieja), leer nombre, seed y versión de `level.dat`. Solo lectura. (`core/worlds/leveldat.mjs`, `platform/desktop/bedrock-worlds.mjs`)
-- [ ] Pantalla para importar los mundos detectados.
-- [ ] Agregar mundo de Xbox a mano (nombre, seed, versión).
-- [ ] Mapa: cuadros de biomas generados en un Web Worker con caché, pan, zoom, ir a coordenadas, coordenadas bajo el cursor.
-- [ ] Estructuras del área visible con íconos por tipo, filtro por tipo, cambio de dimensión.
+- [x] Pantalla para importar los mundos detectados.
+- [x] Agregar mundo de Xbox a mano (nombre, seed, versión).
+- [x] Mapa: cuadros de biomas generados en un Web Worker con caché, pan, zoom, ir a coordenadas, coordenadas bajo el cursor.
+- [x] Estructuras del área visible con íconos por tipo, filtro por tipo, cambio de dimensión.
 
 **Terminado cuando:** se importan los mundos de la PC, se ve el mapa de cualquiera y coincide con la fixture de pruebas.
 
 ## Fase 2: verificación y marcadores
 
-- [ ] Estados por estructura: sin revisar, encontrada, completada, no existe, movida (con X/Y/Z real) y nota.
+- [x] Estados por estructura: sin revisar, encontrada, completada, no existe, movida (con X/Y/Z real) y nota.
 - [ ] Filtros por estado ("ocultar completadas", "solo sin revisar").
-- [ ] Marcadores propios con categoría, color, ícono, nota y contenido.
-- [ ] Búsqueda de texto (FTS5) que lleva el mapa al resultado.
-- [ ] Conversión de coordenadas Overworld ↔ Nether (÷8).
-- [ ] Herramientas: atajo por el Nether (dónde poner cada portal y dónde sales) y chunks de slimes.
+- [x] Marcadores propios con categoría, nota y contenido (se crean desde el mapa).
+- [ ] Editar y borrar marcadores desde el mapa (la API ya lo permite: `markers.update`, `markers.remove`).
+- [x] Búsqueda de texto (FTS5) que lleva el mapa al resultado.
+- [x] Conversión de coordenadas Overworld ↔ Nether (÷8). (`core/tools/coords.mjs`)
+- [x] Herramientas: atajo por el Nether (dónde poner cada portal y dónde sales) y chunks de slimes, también como capa del mapa. (`core/tools/`, `docs/tools.md`)
+- [ ] Probar en el juego el atajo por el Nether y un par de chunks de slimes.
 
 **Terminado cuando:** una marca o marcador sobrevive reinicios y se encuentra con la búsqueda.
 
 ## Fase 3: respaldos
 
-- [ ] Respaldo automático diario y al cerrar, a la carpeta elegida (por defecto OneDrive). Rotación de 30.
-- [ ] Lista de respaldos, restaurar con confirmación (respaldando antes el estado actual).
+- [x] Respaldo automático diario y al cerrar, a la carpeta elegida (por defecto OneDrive). Rotación de 30.
+- [x] Lista de respaldos, restaurar con confirmación (respaldando antes el estado actual).
 - [ ] Exportar e importar un mundo (`.atlas.json`).
-- [ ] Capturas del mapa con fecha y versión de generación.
-- [ ] Barra de estado con "Último respaldo".
+- [x] Capturas del mapa con fecha y versión de generación.
+- [x] Barra de estado con "Último respaldo".
+- [ ] "Exportar" a una carpeta que elija el usuario (hoy hace un respaldo manual en la carpeta de respaldos).
 
 **Terminado cuando:** se borra la base, se restaura desde OneDrive y no falta nada.
 
@@ -57,3 +60,4 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [ ] Soportar Bedrock 26.70 cuando upstream lo agregue.
 - [ ] Seeds de texto (hash como lo hace Bedrock).
 - [ ] Altura aproximada de estructuras (Y) donde el motor la pueda dar.
+- [ ] Fortalezas en cualquier zona (hoy el motor solo da las que están junto a aldeas).

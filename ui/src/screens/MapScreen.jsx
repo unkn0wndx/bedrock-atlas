@@ -450,6 +450,7 @@ function WorldMap({ world, settings, client, tileStore, engineError }) {
             selection={selection}
             onSelect={select}
             showChunkGrid={Boolean(settings?.showChunkGrid)}
+            showSlimeChunks={Boolean(settings?.showSlimeChunks) && dim === 'overworld'}
             onViewChange={setViewInfo}
             onCenterSpawn={centerSpawn}
             onGoTo={() => setGoTo(centerOfView())}

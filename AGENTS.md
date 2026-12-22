@@ -18,11 +18,20 @@ engine/                 Motor de generación (C → WebAssembly) y su API en JS
   test/                 Pruebas (node:test), fixtures comparadas contra Chunkbase, probe.mjs
 core/                   Dominio sin dependencias de plataforma (corre igual en escritorio y teléfono)
   api/contract.mjs      Contrato entre la UI (window.atlas) y los servicios. Cámbialo aquí primero
+  db/                   Esquema, migraciones y repositorios de SQLite (reciben la conexión ya abierta)
+  backup/               Nombres, rotación y horario de los respaldos (lógica pura)
+  tools/                Coordenadas, atajo por el Nether y chunks de slimes (ver docs/tools.md)
   worlds/leveldat.mjs   Lector de level.dat (NBT little-endian) → nombre, seed, versión
+app/electron/           Proceso principal, preload (expone window.atlas) y lanzador de desarrollo
 ui/                     Interfaz en React (Vite). Solo usa window.atlas, el motor y core/tools
-  src/styles/tokens.css Colores y tipos del diseño
+  src/App.jsx           Barra lateral y cambio de pantalla
+  src/api/              Cliente de window.atlas y la API en memoria con datos de ejemplo (mock.js)
+  src/map/              Mapa: cuadros de biomas en un worker, caché, capas y cálculos de la vista
+  src/screens/          Una pantalla por archivo (props en src/screens/README.md) y sus partes
+  src/styles/tokens.css Colores y tipos del diseño (tema oscuro y claro)
 platform/
   desktop/              Adaptadores de Node/Electron
+    services.mjs        Implementa el contrato: abre la base, respaldos, mundos de la PC
     bedrock-worlds.mjs  Busca los mundos de Bedrock en esta PC (solo lectura)
 docs/
   architecture.md       Capas, modelo de datos, respaldos, sincronización
@@ -36,6 +45,9 @@ docs/
 
 ```powershell
 npm test                     # todas las pruebas; siempre antes de hacer commit
+npm run smoke                # la app real, oculta y con datos temporales; también antes de commit si tocas la UI o Electron
+npm run dev                  # la app con Vite y recarga en vivo (ATLAS_MOCK=1 usa datos de ejemplo en memoria)
+npm start                    # compila la UI y abre la app como la usará el usuario
 npm run build:engine         # requiere Emscripten activo (docs/engine-update.md)
 npm run probe -- --seed=<seed> --game=<versión del juego> [--dim=nether] [--radius=1500] [--png=out.png]
 ```

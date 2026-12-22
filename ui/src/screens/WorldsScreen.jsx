@@ -169,6 +169,7 @@ export default function WorldsScreen({ worlds, currentWorldId, onOpenWorld, onWo
 
 function WorldCard({ world, current, pending, justChanged, onOpen, onReview }) {
   const progress = reviewProgress(world.stats);
+  const completed = Number(world.stats?.marks?.completed) || 0;
   const markers = world.stats?.markers ?? 0;
   const opened = world.lastOpenedAt ? `abierto ${formatDaysAgo(world.lastOpenedAt)}` : 'todavía sin abrir';
   const seedText = world.platform === 'xbox' ? 'seed escrita a mano' : `seed ${world.seed}`;
@@ -197,26 +198,16 @@ function WorldCard({ world, current, pending, justChanged, onOpen, onReview }) {
           {world.isCustomMap && <span className="warn-text">Mapa descargado: las estructuras predichas pueden no coincidir</span>}
         </div>
 
-        {progress.total > 0 && (
-          <div className="stack-6">
-            <div className="progress-row">
-              <span id={progressLabelId}>Estructuras revisadas</span>
-              <span>
-                {progress.revised} de {progress.total}
-              </span>
-            </div>
-            <div
-              className="progress"
-              role="progressbar"
-              aria-labelledby={progressLabelId}
-              aria-valuemin={0}
-              aria-valuemax={progress.total}
-              aria-valuenow={progress.revised}
-              aria-valuetext={`${progress.revised} de ${progress.total}`}
-            >
-              <span style={{ width: `${progress.percent}%` }} />
-            </div>
-          </div>
+        {progress.revised > 0 && (
+          // El total de estructuras de un mundo no tiene fin, así que no hay barra de avance:
+          // el avance por zona está en el mapa.
+          <p className="progress-row" id={progressLabelId}>
+            <span>Estructuras revisadas</span>
+            <span>
+              {progress.revised}
+              {completed > 0 && ` · ${completed} ${completed === 1 ? 'completada' : 'completadas'}`}
+            </span>
+          </p>
         )}
 
         {pending && (

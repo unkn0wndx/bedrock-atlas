@@ -4,6 +4,10 @@
 
 import { DIM } from '../../../engine/index.mjs';
 import { loadSharedEngine } from '../api/generations.js';
+import { buildPalette, paintIds } from '../map/palette.mjs';
+
+// Misma paleta suavizada que el mapa interactivo, para que miniaturas y fotos se vean igual.
+let palette = null;
 
 /**
  * Colores de biomas de un área, como RGBA.
@@ -15,16 +19,8 @@ export function biomeRgba(engine, { seed, genVersion, dim = 'overworld', x0, z0,
   const world = engine.world({ version: genVersion, seed, dim: DIM[dim] });
   try {
     const ids = world.biomes({ scale, x: Math.floor(x0 / scale), z: Math.floor(z0 / scale), w: width, h: height });
-    const colors = engine.biomeColors;
-    const rgba = new Uint8ClampedArray(width * height * 4);
-    for (let i = 0; i < ids.length; i++) {
-      const c = (ids[i] & 255) * 3;
-      rgba[i * 4] = colors[c];
-      rgba[i * 4 + 1] = colors[c + 1];
-      rgba[i * 4 + 2] = colors[c + 2];
-      rgba[i * 4 + 3] = 255;
-    }
-    return rgba;
+    palette ??= buildPalette(engine.biomeColors);
+    return paintIds(ids, palette);
   } finally {
     world.dispose();
   }
