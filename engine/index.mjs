@@ -18,12 +18,15 @@ export function compareVersions(a, b) {
   return 0;
 }
 
-/** Convierte cualquier seed (número, texto numérico o BigInt) a BigInt de 64 bits con signo. */
+/**
+ * Convierte cualquier seed (número, texto numérico o BigInt) a BigInt de 64 bits con signo.
+ * Una seed de texto ("mi mundo") se convierte antes con seedFromInput() de core/worlds/seed.mjs.
+ */
 export function toSeed(value) {
   if (typeof value === 'bigint') return BigInt.asIntN(64, value);
   const s = String(value).trim();
   if (/^-?\d+$/.test(s)) return BigInt.asIntN(64, BigInt(s));
-  throw new Error(`Seed no numérica: "${s}". Las seeds de texto aún no están soportadas.`);
+  throw new Error(`Seed no numérica: "${s}". Si es una seed de texto, conviértela antes con seedFromInput() (core/worlds/seed.mjs).`);
 }
 
 export async function loadEngine() {
