@@ -319,7 +319,12 @@
   place-items: center;
   cursor: pointer;
 }
+/* El ícono de la estructura trae sus propios colores, así que el estado va en el
+   aro (color + sólido o punteado), en un fondo oscuro teñido de ese color y, para
+   Completada, No existe y Movida, en una insignia en la esquina (✓, ✕, →).
+   El halo oscuro de afuera separa el aro de los biomas claros (nieve, desierto). */
 .map-pin-face {
+  position: relative;
   width: 28px;
   height: 28px;
   box-sizing: border-box;
@@ -327,13 +332,43 @@
   place-items: center;
   border-radius: 8px;
   border: 2px var(--st-border, solid) var(--st-ring, var(--muted));
-  background: var(--st-bg, var(--surface));
+  background: color-mix(in srgb, var(--st-ring, var(--muted)) 20%, #0b0f0d);
   color: var(--st-fg, var(--text));
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 0 1px rgba(5, 8, 7, 0.85), 0 1px 4px rgba(0, 0, 0, 0.6);
   transition: transform 0.12s;
 }
-.map-pin-face[data-status='missing'] {
-  opacity: 0.6;
+.map-pin-face::after {
+  content: '';
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid #0b0f0d;
+  background: var(--st-ring) center / 9px 9px no-repeat;
+  display: none;
+}
+.map-pin-face[data-status='completed']::after {
+  display: block;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1.4 4.3l1.7 1.7 3.5-3.9' fill='none' stroke='%230b120e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.map-pin-face[data-status='missing']::after {
+  display: block;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M2 2l4 4M6 2L2 6' fill='none' stroke='%232a0d0a' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+.map-pin-face[data-status='moved']::after {
+  display: block;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1.3 4h5M4.3 1.8L6.5 4 4.3 6.2' fill='none' stroke='%232a1f08' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+.map-pin-face .structure-icon {
+  display: block;
+}
+/* No existe: el ícono queda gris y tenue; el aro y la insignia roja siguen claros. */
+.map-pin-face[data-status='missing'] .structure-icon {
+  filter: grayscale(1);
+  opacity: 0.55;
 }
 .map-pin:hover .map-pin-face {
   transform: scale(1.12);
@@ -359,6 +394,13 @@
   height: 24px;
   border-radius: 7px;
   box-shadow: none;
+}
+.map-pin-face-sm::after {
+  top: -4px;
+  right: -4px;
+  width: 11px;
+  height: 11px;
+  background-size: 7px 7px;
 }
 
 .map-pin-label {

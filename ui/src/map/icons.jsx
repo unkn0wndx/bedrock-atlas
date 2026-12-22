@@ -1,7 +1,32 @@
-// Íconos de trazo (SVG en línea, sin emoji ni arte del juego), como en el diseño.
+// Íconos de la interfaz: trazos (SVG en línea, sin emoji) para los botones y
+// pixel art propio para las estructuras (pixel-icons.mjs).
 // Siempre decorativos: el texto o el aria-label del botón dice qué hacen.
 
-/** Ícono de un tipo de estructura (trazo de structure-types.mjs). */
+import { ICON_GRID, iconLayers } from './pixel-icons.mjs';
+
+/**
+ * Ícono en pixel art de un tipo de estructura. Se ve nítido en múltiplos de 16 px
+ * (16, 32); en otros tamaños los pixeles quedan un poco desparejos.
+ */
+export function StructureIcon({ type, size = 16 }) {
+  return (
+    <svg
+      className="structure-icon"
+      width={size}
+      height={size}
+      viewBox={`0 0 ${ICON_GRID} ${ICON_GRID}`}
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {iconLayers(type).map((l) => (
+        <path key={l.key} fill={l.color} d={l.d} />
+      ))}
+    </svg>
+  );
+}
+
+/** Ícono de trazo en una caja de 24×24 (los de ICONS y el trazo de cada tipo en structure-types.mjs). */
 export function Glyph({ d, size = 16, strokeWidth = 2 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinejoin="round" strokeLinecap="round" aria-hidden="true" focusable="false">
