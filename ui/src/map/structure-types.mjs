@@ -2,8 +2,9 @@
 //
 // La llave siempre es el nombre del motor ("village"), nunca su id numérico
 // (los ids cambian entre versiones del motor; ver AGENTS.md, regla 3).
-// Los íconos son trazos en una caja de 24×24 (los del diseño en Main.dc.html
-// y otros hechos con el mismo estilo).
+// En el mapa, el panel y la lista de la zona cada tipo se dibuja con su ícono
+// en pixel art (pixel-icons.mjs, misma llave). "glyph" es el trazo de 24×24 del
+// diseño en Main.dc.html; queda para la búsqueda del encabezado y como respaldo.
 
 const GENERIC_GLYPH = 'M5 5h14v14H5zM9 9h6v6H9z';
 

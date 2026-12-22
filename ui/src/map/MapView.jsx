@@ -5,7 +5,8 @@
 // dibujar toda la pantalla. Afuera se avisa con onViewChange, como mucho cada 200 ms.
 
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Glyph, Icon, MarkerShape } from './icons.jsx';
+import { Glyph, Icon, MarkerShape, StructureIcon } from './icons.jsx';
+import { ICON_GRID, PALETTE, iconRuns, pixelIconFor } from './pixel-icons.mjs';
 import { STATUS_INFO, statusLabel, typeInfo } from './structure-types.mjs';
 import { LruCache } from './tile-cache.mjs';
 import { isSlimeChunk } from '../../../core/tools/slime.mjs';
@@ -73,25 +74,71 @@ function readStatusColors(host) {
   return out;
 }
 
-function drawBadge(ctx, x, y, c, glyph) {
+/** Tamaño del ícono dentro de la cara de 28 px del pin (map.css, .map-pin-face). */
+const PIN_ICON_PX = 20;
+const PIN_FACE_BASE = 0x0b0f0d; // mismo fondo que color-mix() en .map-pin-face
+
+/** Insignias de la esquina del pin (las mismas de map.css), en una caja de 8×8. */
+const STATUS_MARKS = {
+  completed: { d: 'M1.4 4.3l1.7 1.7 3.5-3.9', color: '#0b120e' },
+  missing: { d: 'M2 2l4 4M6 2L2 6', color: '#2a0d0a' },
+  moved: { d: 'M1.3 4h5M4.3 1.8L6.5 4 4.3 6.2', color: '#2a1f08' },
+};
+
+/** Fondo de la cara del pin: 20 % del color del aro sobre el fondo oscuro. */
+function pinFaceColor(ring) {
+  const m = /^#([0-9a-f]{6})$/i.exec(ring);
+  if (!m) return '#0b0f0d';
+  const a = parseInt(m[1], 16);
+  const ch = (shift) => Math.round(((a >> shift) & 255) * 0.2 + ((PIN_FACE_BASE >> shift) & 255) * 0.8);
+  return `rgb(${ch(16)}, ${ch(8)}, ${ch(0)})`;
+}
+
+/** Pin de estructura para la foto del mapa: igual que en pantalla (aro, ícono e insignia). */
+function drawPin(ctx, x, y, c, status, type) {
   ctx.save();
-  ctx.translate(Math.round(x) - 12, Math.round(y) - 12);
+  ctx.translate(Math.round(x) - 14, Math.round(y) - 14);
   ctx.beginPath();
-  ctx.roundRect(1, 1, 22, 22, 6);
-  ctx.fillStyle = c.bg;
+  ctx.roundRect(1, 1, 26, 26, 7);
+  ctx.fillStyle = pinFaceColor(c.ring);
   ctx.fill();
   ctx.lineWidth = 2;
   ctx.strokeStyle = c.ring;
   if (c.dashed) ctx.setLineDash([3, 2]);
   ctx.stroke();
   ctx.setLineDash([]);
-  ctx.translate(5, 5);
-  ctx.scale(14 / 24, 14 / 24);
-  ctx.strokeStyle = c.fg;
-  ctx.lineWidth = 2.4;
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  ctx.stroke(new Path2D(glyph));
+
+  // Cada pixel del dibujo se redondea a pixeles enteros para que no se vea borroso.
+  const off = (28 - PIN_ICON_PX) / 2;
+  const at = (v) => off + Math.round((v * PIN_ICON_PX) / ICON_GRID);
+  if (status === 'missing') {
+    ctx.filter = 'grayscale(1)';
+    ctx.globalAlpha = 0.55;
+  }
+  for (const r of iconRuns(pixelIconFor(type))) {
+    ctx.fillStyle = PALETTE[r.key];
+    ctx.fillRect(at(r.x), at(r.y), at(r.x + r.w) - at(r.x), at(r.y + 1) - at(r.y));
+  }
+  ctx.filter = 'none';
+  ctx.globalAlpha = 1;
+
+  const mark = STATUS_MARKS[status];
+  if (mark) {
+    ctx.beginPath();
+    ctx.arc(25.5, 2.5, 5.75, 0, Math.PI * 2);
+    ctx.fillStyle = c.ring;
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#0b0f0d';
+    ctx.stroke();
+    ctx.translate(21, -2);
+    ctx.scale(9 / 8, 9 / 8);
+    ctx.strokeStyle = mark.color;
+    ctx.lineWidth = 1.6;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.stroke(new Path2D(mark.d));
+  }
   ctx.restore();
 }
 
@@ -121,7 +168,7 @@ const StructurePin = memo(function StructurePin({ item, left, top, selected, onP
       onClick={() => onPick(item)}
     >
       <span className="map-pin-face" data-status={item.status}>
-        <Glyph d={info.glyph} size={16} />
+        <StructureIcon type={item.type} size={PIN_ICON_PX} />
       </span>
     </button>
   );
@@ -620,7 +667,7 @@ export default function MapView({
     for (const it of propsRef.current.items) {
       if (!inRect(rect, it.x, it.z)) continue;
       const p = worldToScreen(v, it.x + 0.5, it.z + 0.5);
-      drawBadge(ctx, p.sx, p.sy, colors[it.status] ?? colors.unchecked, typeInfo(it.type).glyph);
+      drawPin(ctx, p.sx, p.sy, colors[it.status] ?? colors.unchecked, colors[it.status] ? it.status : 'unchecked', it.type);
     }
     const blob = await new Promise((resolve) => out.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('No se pudo crear la imagen');

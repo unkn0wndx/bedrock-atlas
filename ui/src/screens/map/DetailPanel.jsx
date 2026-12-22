@@ -3,7 +3,7 @@
 // que hay en la zona (alternativa en texto al mapa) y las marcas huérfanas.
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Glyph, Icon, MarkerShape } from '../../map/icons.jsx';
+import { Icon, MarkerShape, StructureIcon } from '../../map/icons.jsx';
 import { coordsText, parseCoord } from '../../map/marks.mjs';
 import { MARKER_CATEGORY_LABELS, STATUS_INFO, statusLabel, typeInfo } from '../../map/structure-types.mjs';
 import { distance } from '../../map/view.mjs';
@@ -103,7 +103,7 @@ function StructureDetail({ item, genVersion, spawn, onSave, onClearMark, onCopy,
     <>
       <div className="map-detail-head">
         <span className="map-detail-icon">
-          <Glyph d={info.glyph} size={22} strokeWidth={1.8} />
+          <StructureIcon type={item.type} size={32} />
         </span>
         <div className="map-detail-title">
           <h2>{info.label}</h2>
@@ -273,7 +273,7 @@ function ItemButton({ item, selected, onPick, center }) {
   return (
     <button type="button" className="map-zone-item" aria-pressed={selected} onClick={() => onPick(item)}>
       <span className="map-pin-face map-pin-face-sm" data-status={item.status} aria-hidden="true">
-        <Glyph d={info.glyph} size={14} />
+        <StructureIcon type={item.type} size={16} />
       </span>
       <span className="map-zone-text">
         <span className="map-zone-name">{info.label}</span>
