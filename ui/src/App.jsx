@@ -1,6 +1,218 @@
-// Marcador de posición: el armazón de la app (barra lateral, navegación, pantallas) va aquí.
+// Armazón de la app: barra lateral, cambio de pantalla (sin router), mundo actual y ajustes.
+// Cada pantalla recibe las props de ui/src/screens/README.md y se dibuja dentro de <main>.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { atlas } from './api/atlas.js';
+import ScreenErrorBoundary from './components/ScreenErrorBoundary.jsx';
+import Sidebar, { NAV_ITEMS } from './components/Sidebar.jsx';
+import BackupsScreen from './screens/BackupsScreen.jsx';
 import MapScreen from './screens/MapScreen.jsx';
+import SettingsScreen from './screens/SettingsScreen.jsx';
+import ToolsScreen from './screens/ToolsScreen.jsx';
+import WorldsScreen from './screens/WorldsScreen.jsx';
+import './styles/app.css';
+
+const TITLES = Object.fromEntries(NAV_ITEMS.map((item) => [item.id, item.label]));
+const STORAGE_WORLD = 'atlas.currentWorldId';
+const STORAGE_THEME = 'atlas.theme';
+
+function readStorage(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    if (value == null) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
+  } catch {
+    // sin almacenamiento local no pasa nada grave
+  }
+}
+
+const prefersLight = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches;
+
+/** Pone el tema en <html data-theme>. "system" sigue al sistema operativo. */
+function applyTheme(theme) {
+  const resolved = theme === 'light' || theme === 'dark' ? theme : prefersLight() ? 'light' : 'dark';
+  document.documentElement.dataset.theme = resolved;
+}
+
+// El último tema elegido se aplica antes de dibujar, para no ver un destello del otro tema.
+applyTheme(readStorage(STORAGE_THEME) ?? 'dark');
 
 export default function App() {
-  return <MapScreen />;
+  const [screen, setScreen] = useState(null);
+  const [params, setParams] = useState(null);
+  const [worlds, setWorlds] = useState([]);
+  const [currentWorldId, setCurrentWorldId] = useState(() => readStorage(STORAGE_WORLD));
+  const [settings, setSettings] = useState(null);
+  const [backupStatus, setBackupStatus] = useState(null);
+  const [loadError, setLoadError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+  const mainRef = useRef(null);
+  const openedThisSession = useRef(new Set());
+
+  const loadWorlds = useCallback(async () => {
+    const list = await atlas.worlds.list();
+    setWorlds(list);
+    return list;
+  }, []);
+
+  const refreshBackupStatus = useCallback(async () => {
+    try {
+      setBackupStatus(await atlas.backups.status());
+    } catch (err) {
+      setBackupStatus({ lastBackupAt: null, lastResult: 'error', lastError: err.message, folder: '' });
+    }
+  }, []);
+
+  // Carga inicial: ajustes y mundos. Los ajustes se cargan una vez y se pasan a las pantallas.
+  useEffect(() => {
+    let alive = true;
+    setLoadError(null);
+    Promise.all([atlas.settings.get(), atlas.worlds.list()])
+      .then(([s, list]) => {
+        if (!alive) return;
+        setSettings(s);
+        setWorlds(list);
+        setScreen((prev) => prev ?? (list.length ? 'map' : 'worlds'));
+      })
+      .catch((err) => alive && setLoadError(err.message));
+    return () => {
+      alive = false;
+    };
+  }, [attempt]);
+
+  // Estado del respaldo: al abrir, al cambiar de pantalla y cada minuto (el "hace 2 h" se mueve).
+  useEffect(() => {
+    refreshBackupStatus();
+  }, [screen, refreshBackupStatus]);
+  useEffect(() => {
+    const timer = setInterval(refreshBackupStatus, 60_000);
+    return () => clearInterval(timer);
+  }, [refreshBackupStatus]);
+
+  // Tema
+  const theme = settings?.theme;
+  useEffect(() => {
+    if (!theme) return undefined;
+    writeStorage(STORAGE_THEME, theme);
+    applyTheme(theme);
+    if (theme !== 'system' || !window.matchMedia) return undefined;
+    const query = window.matchMedia('(prefers-color-scheme: light)');
+    const onChange = () => applyTheme('system');
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, [theme]);
+
+  // Mundo actual: el recordado, o el último abierto.
+  const currentWorld = useMemo(() => worlds.find((w) => w.id === currentWorldId) ?? worlds[0] ?? null, [worlds, currentWorldId]);
+  const currentId = currentWorld?.id ?? null;
+  useEffect(() => {
+    if (settings) writeStorage(STORAGE_WORLD, currentId);
+  }, [currentId, settings]);
+
+  // Abrir el mapa de un mundo cuenta como "abierto" (una vez por sesión).
+  useEffect(() => {
+    if (screen !== 'map' || !currentId || openedThisSession.current.has(currentId)) return;
+    openedThisSession.current.add(currentId);
+    atlas.worlds
+      .update(currentId, { lastOpenedAt: new Date().toISOString() })
+      .then(loadWorlds)
+      .catch(() => {});
+  }, [screen, currentId, loadWorlds]);
+
+  const navigate = useCallback((next, nextParams = null) => {
+    if (!TITLES[next]) return;
+    if (nextParams?.worldId) setCurrentWorldId(nextParams.worldId);
+    setScreen(next);
+    setParams(nextParams);
+  }, []);
+
+  const openWorld = useCallback((id) => {
+    setCurrentWorldId(id);
+    openedThisSession.current.delete(id); // vuelve a anotar la fecha de apertura
+    setScreen('map');
+    setParams(null);
+  }, []);
+
+  const onSettingsChanged = useCallback(
+    (next) => {
+      setSettings(next);
+      refreshBackupStatus(); // la carpeta pudo cambiar
+    },
+    [refreshBackupStatus],
+  );
+
+  const onDataRestored = useCallback(async () => {
+    await Promise.allSettled([loadWorlds(), refreshBackupStatus()]);
+  }, [loadWorlds, refreshBackupStatus]);
+
+  // Al cambiar de pantalla, el foco va al contenido (salvo que se haya usado la barra lateral).
+  useEffect(() => {
+    if (!screen) return;
+    document.title = `${TITLES[screen]} · Bedrock Atlas`;
+    const active = document.activeElement;
+    if (mainRef.current && !active?.closest?.('nav')) mainRef.current.focus({ preventScroll: true });
+  }, [screen]);
+
+  if (loadError) {
+    return (
+      <div className="app-message" role="alert">
+        <p className="strong">No se pudieron abrir tus datos.</p>
+        <p className="muted">{loadError}</p>
+        <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>
+          Reintentar
+        </button>
+      </div>
+    );
+  }
+
+  if (!settings || !screen) {
+    return (
+      <div className="app-message" aria-busy="true">
+        <p className="muted">Abriendo Bedrock Atlas…</p>
+      </div>
+    );
+  }
+
+  function renderScreen() {
+    switch (screen) {
+      case 'map':
+        return <MapScreen world={currentWorld} settings={settings} onNavigate={navigate} params={params} />;
+      case 'tools':
+        return <ToolsScreen world={currentWorld} onNavigate={navigate} params={params} />;
+      case 'worlds':
+        return <WorldsScreen worlds={worlds} currentWorldId={currentId} onOpenWorld={openWorld} onNavigate={navigate} onWorldsChanged={loadWorlds} />;
+      case 'backups':
+        return (
+          <BackupsScreen
+            onNavigate={navigate}
+            world={currentWorld}
+            settings={settings}
+            onBackupsChanged={refreshBackupStatus}
+            onDataRestored={onDataRestored}
+          />
+        );
+      case 'settings':
+        return <SettingsScreen settings={settings} onSettingsChanged={onSettingsChanged} onNavigate={navigate} />;
+      default:
+        return null;
+    }
+  }
+
+  return (
+    <div className="app">
+      <Sidebar screen={screen} world={currentWorld} backupStatus={backupStatus} settings={settings} onNavigate={navigate} />
+      <main ref={mainRef} className="app-main" tabIndex={-1}>
+        <ScreenErrorBoundary key={screen} screenName={TITLES[screen]}>
+          {renderScreen()}
+        </ScreenErrorBoundary>
+      </main>
+    </div>
+  );
 }
