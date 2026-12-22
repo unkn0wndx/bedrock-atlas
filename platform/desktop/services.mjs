@@ -318,6 +318,17 @@ export async function createServices({
         exclusive(async () => {
           r().worlds.remove(id);
         }),
+
+      // Pendiente: exportar e importar un mundo (.atlas.json).
+      export: async () => {
+        throw new Error('Exportar un mundo todavía no está listo');
+      },
+      previewImport: async () => {
+        throw new Error('Importar un mundo todavía no está listo');
+      },
+      import: async () => {
+        throw new Error('Importar un mundo todavía no está listo');
+      },
     },
 
     marks: {

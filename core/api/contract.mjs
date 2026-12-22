@@ -17,7 +17,11 @@ export const STRUCTURE_STATUS = /** @type {const} */ (['unchecked', 'found', 'co
 export const DIMENSIONS = /** @type {const} */ (['overworld', 'nether', 'end']);
 export const PLATFORMS = /** @type {const} */ (['pc', 'xbox', 'otro']);
 export const MARKER_CATEGORIES = /** @type {const} */ (['base', 'storage', 'portal', 'farm', 'other']);
-export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restore', 'pre-migration', 'pre-gen-change']);
+export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restore', 'pre-migration', 'pre-gen-change', 'pre-import']);
+
+/** Versión del formato de archivo `.atlas.json` (exportar e importar un mundo). */
+export const WORLD_FILE_FORMAT = 1;
+export const WORLD_FILE_EXTENSION = '.atlas.json';
 
 /**
  * @typedef {'unchecked'|'found'|'completed'|'missing'|'moved'} StructureStatus
@@ -103,7 +107,7 @@ export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restor
  *
  * @typedef {object} Backup
  * @property {string} id                 Nombre del archivo, sin carpeta.
- * @property {'auto'|'manual'|'pre-restore'|'pre-migration'|'pre-gen-change'} kind
+ * @property {'auto'|'manual'|'pre-restore'|'pre-migration'|'pre-gen-change'|'pre-import'} kind
  * @property {string} createdAt
  * @property {number} sizeBytes
  * @property {{ worlds: number, markers: number, marks: number, snapshots: number }} summary
@@ -123,6 +127,34 @@ export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restor
  * @property {boolean} showChunkGrid
  * @property {boolean} showSlimeChunks
  * @property {boolean} checkUpdates
+ *
+ * @typedef {object} WorldExport          Resultado de exportar un mundo.
+ * @property {string} file                Ruta completa del `.atlas.json` escrito.
+ * @property {number} sizeBytes
+ * @property {{ marks: number, markers: number, snapshots: number }} counts
+ *
+ * @typedef {object} WorldFilePreview     Lo que trae un `.atlas.json`, antes de importarlo.
+ * @property {number} format
+ * @property {string} exportedAt
+ * @property {{ name: string, seed: string, platform: string, gameVersion: string|null, genVersion: string }} world
+ * @property {{ marks: number, markers: number, snapshots: number }} counts
+ * @property {Array<{ id: string, name: string }>} sameSeed   Mundos de esta app con la misma seed (para unir).
+ *
+ * @typedef {object} WorldImport          Resultado de importar.
+ * @property {World} world
+ * @property {'new'|'merge'} mode
+ * @property {{ marks: number, markers: number, snapshots: number }} added
+ * @property {{ marks: number, markers: number }} updated   Solo al unir: se queda la versión más reciente.
+ * @property {string|null} safetyBackupId                    Respaldo pre-import hecho antes de tocar nada.
+ *
+ * @typedef {object} UpdateStatus
+ * @property {'unsupported'|'disabled'|'idle'|'checking'|'none'|'available'|'downloading'|'ready'|'error'} state
+ *   unsupported: la app no está instalada (desarrollo); disabled: el usuario apagó checkUpdates.
+ * @property {string} currentVersion
+ * @property {string|null} version        Versión nueva, si hay.
+ * @property {number|null} progress       0-100 mientras descarga.
+ * @property {string|null} checkedAt
+ * @property {string|null} error
  */
 
 /**
@@ -133,6 +165,11 @@ export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restor
  */
 export const API = {
   'app.info': '() => { version, newestGenVersion, dataDir }',
+  'app.showInFolder': '(filePath) => void  // abre el Explorador con el archivo seleccionado; solo escritorio',
+
+  'updates.status': '() => UpdateStatus',
+  'updates.check': '() => UpdateStatus  // busca ahora (si checkUpdates está apagado también, a pedido del usuario)',
+  'updates.install': '() => void  // cierra la app (con su respaldo al cerrar) e instala la versión descargada',
 
   'worlds.list': '() => World[]',
   'worlds.get': '(id) => World|null',
@@ -140,6 +177,9 @@ export const API = {
   'worlds.add': '({ name, seed, platform, gameVersion, genVersion?, sourceFolder?, isCustomMap? }) => World  // sin genVersion, se calcula con el motor',
   'worlds.update': '(id, { name?, gameVersion?, genVersion?, isCustomMap?, lastOpenedAt? }) => World  // cambiar genVersion hace antes un respaldo pre-gen-change',
   'worlds.remove': '(id) => void',
+  'worlds.export': '(id, filePath) => WorldExport  // escribe un .atlas.json con el mundo, sus marcas, marcadores y fotos',
+  'worlds.previewImport': '(filePath) => WorldFilePreview  // lee y valida el archivo sin cambiar nada',
+  'worlds.import': '(filePath, { mode: "new"|"merge", targetWorldId? }) => WorldImport  // nunca borra marcas ni marcadores; antes respalda (pre-import)',
 
   'marks.list': '(worldId, dim) => StructureMark[]',
   'marks.set': '(worldId, { dim, type, predX, predZ, status, realX?, realY?, realZ?, note?, genVersion }) => StructureMark  // lo opcional que no viene se conserva; null lo borra',
@@ -165,6 +205,22 @@ export const API = {
   'settings.set': '(patch) => Settings',
 
   'dialog.pickFolder': '() => string|null  // solo escritorio',
+  'dialog.saveFile': '({ title?, defaultName?, filters? }) => string|null  // solo escritorio',
+  'dialog.openFile': '({ title?, filters? }) => string|null  // solo escritorio',
 };
 
 export const API_METHODS = Object.keys(API);
+
+/**
+ * Métodos que responde el proceso principal de Electron y no `createServices()`:
+ * diálogos del sistema, el Explorador y las actualizaciones de la app instalada.
+ */
+export const MAIN_PROCESS_METHODS = /** @type {const} */ ([
+  'dialog.pickFolder',
+  'dialog.saveFile',
+  'dialog.openFile',
+  'app.showInFolder',
+  'updates.status',
+  'updates.check',
+  'updates.install',
+]);

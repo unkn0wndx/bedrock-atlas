@@ -138,6 +138,21 @@ export function createMockAtlas(options = {}) {
           dataDir: options.dataDir ?? '(en memoria: datos de ejemplo)',
         };
       },
+      async showInFolder() {
+        // En el navegador no hay Explorador: no hace nada.
+      },
+    },
+
+    updates: {
+      async status() {
+        return { state: 'unsupported', currentVersion: options.version ?? '0.1.0', version: null, progress: null, checkedAt: null, error: null };
+      },
+      async check() {
+        return { state: 'unsupported', currentVersion: options.version ?? '0.1.0', version: null, progress: null, checkedAt: null, error: null };
+      },
+      async install() {
+        throw new Error('Las actualizaciones solo funcionan en la app instalada');
+      },
     },
 
     worlds: {
@@ -225,6 +240,17 @@ export function createMockAtlas(options = {}) {
         state.marks = state.marks.filter((m) => m.worldId !== id);
         state.markers = state.markers.filter((m) => m.worldId !== id);
         state.snapshots = state.snapshots.filter((s) => s.worldId !== id);
+      },
+
+      // Pendiente: exportar e importar un mundo (.atlas.json).
+      async export() {
+        throw new Error('Exportar un mundo todavía no está listo');
+      },
+      async previewImport() {
+        throw new Error('Importar un mundo todavía no está listo');
+      },
+      async import() {
+        throw new Error('Importar un mundo todavía no está listo');
       },
     },
 
@@ -426,6 +452,12 @@ export function createMockAtlas(options = {}) {
       async pickFolder() {
         // En el navegador no hay selector de carpetas: se simula uno.
         return 'D:\\Respaldos\\Bedrock Atlas';
+      },
+      async saveFile({ defaultName } = {}) {
+        return `D:\\Exportados\\${defaultName ?? 'mundo.atlas.json'}`;
+      },
+      async openFile() {
+        return null;
       },
     },
   };

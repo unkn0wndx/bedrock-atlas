@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
-import { API_METHODS } from '../../core/api/contract.mjs';
+import { API_METHODS, MAIN_PROCESS_METHODS } from '../../core/api/contract.mjs';
 import { LATEST_SCHEMA_VERSION, MIGRATIONS, getSchemaVersion } from '../../core/db/index.mjs';
 import { TAG } from '../../core/worlds/leveldat.mjs';
 import { loadEngine } from '../../engine/index.mjs';
@@ -38,11 +38,11 @@ const sampleWorld = (extra = {}) => ({ name: 'Mundo de prueba', seed: '4242', pl
 
 const byKind = (list, kind) => list.filter((b) => b.kind === kind);
 
-test('implementa cada método del contrato (menos el diálogo, que es del proceso principal)', async (t) => {
+test('implementa cada método del contrato (menos los del proceso principal)', async (t) => {
   const { services } = await setup();
   t.after(() => services.close());
   for (const name of API_METHODS) {
-    if (name === 'dialog.pickFolder') continue;
+    if (MAIN_PROCESS_METHODS.includes(name)) continue;
     const [group, method] = name.split('.');
     assert.equal(typeof services[group]?.[method], 'function', name);
   }

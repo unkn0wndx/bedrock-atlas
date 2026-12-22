@@ -154,8 +154,17 @@ function registerIpc() {
   }
 }
 
+// Lo que responde el proceso principal (MAIN_PROCESS_METHODS del contrato). Las actualizaciones
+// se agregan aquí también cuando exista el actualizador.
+const MAIN_HANDLERS = {
+  'dialog.pickFolder': (event) => pickFolder(event),
+  'dialog.saveFile': (event, options) => saveFile(event, options),
+  'dialog.openFile': (event, options) => openFile(event, options),
+  'app.showInFolder': (_event, filePath) => showInFolder(filePath),
+};
+
 async function dispatch(name, args, event) {
-  if (name === 'dialog.pickFolder') return pickFolder(event);
+  if (MAIN_HANDLERS[name]) return MAIN_HANDLERS[name](event, ...args);
   const [ns, fn] = name.split('.');
   const target = services?.[ns];
   if (typeof target?.[fn] !== 'function') throw new Error(`Esta función todavía no está disponible (${name}).`);
@@ -170,6 +179,41 @@ async function pickFolder(event) {
     properties: ['openDirectory', 'createDirectory', 'promptToCreate'],
   });
   return res.canceled || !res.filePaths.length ? null : res.filePaths[0];
+}
+
+/** Filtros de archivo que llegan de la UI: solo nombres y extensiones simples. */
+function cleanFilters(filters) {
+  if (!Array.isArray(filters)) return undefined;
+  return filters
+    .filter((x) => x && typeof x.name === 'string' && Array.isArray(x.extensions))
+    .map((x) => ({ name: x.name.slice(0, 80), extensions: x.extensions.filter((e) => /^[a-z0-9.*]{1,20}$/i.test(e)) }));
+}
+
+async function saveFile(event, { title, defaultName, filters } = {}) {
+  const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
+  const name = typeof defaultName === 'string' ? defaultName.replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120) : undefined;
+  const res = await dialog.showSaveDialog(win, {
+    title: typeof title === 'string' ? title : 'Guardar',
+    defaultPath: name ? join(app.getPath('documents'), name) : undefined,
+    filters: cleanFilters(filters),
+    properties: ['createDirectory', 'showOverwriteConfirmation'],
+  });
+  return res.canceled || !res.filePath ? null : res.filePath;
+}
+
+async function openFile(event, { title, filters } = {}) {
+  const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
+  const res = await dialog.showOpenDialog(win, {
+    title: typeof title === 'string' ? title : 'Abrir',
+    filters: cleanFilters(filters),
+    properties: ['openFile'],
+  });
+  return res.canceled || !res.filePaths.length ? null : res.filePaths[0];
+}
+
+function showInFolder(filePath) {
+  if (typeof filePath !== 'string' || !filePath) throw new Error('Falta la ruta del archivo');
+  shell.showItemInFolder(resolve(filePath));
 }
 
 // ---------- ventana y seguridad ----------
