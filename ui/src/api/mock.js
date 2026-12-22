@@ -622,8 +622,8 @@ function buildMarker(base, input, timestamp) {
 
 function backupFileName(iso, kind, existing) {
   const stamp = iso.slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
-  let name = `bedrock-atlas-${stamp}-${kind}.zip`;
-  for (let n = 2; existing.some((b) => b.id === name); n++) name = `bedrock-atlas-${stamp}-${kind}-${n}.zip`;
+  let name = `bedrock-atlas-${stamp}-${kind}.db`;
+  for (let n = 2; existing.some((b) => b.id === name); n++) name = `bedrock-atlas-${stamp}-${kind}-${n}.db`;
   return name;
 }
 

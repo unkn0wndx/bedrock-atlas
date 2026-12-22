@@ -234,7 +234,7 @@ test('respaldos: crear, listar y restaurar con copia de seguridad antes', async 
   const initial = await atlas.backups.list();
   assert.equal(initial.length, 5);
   assert.deepEqual(initial.map((b) => b.kind), ['auto', 'manual', 'auto', 'pre-gen-change', 'auto']);
-  assert.ok(initial.every((b) => b.id.endsWith('.zip') && b.sizeBytes > 0));
+  assert.ok(initial.every((b) => b.id.endsWith('.db') && b.sizeBytes > 0));
   assert.equal(initial[0].data, undefined, 'no expone los datos internos');
 
   const manual = await atlas.backups.create();
@@ -257,7 +257,7 @@ test('respaldos: crear, listar y restaurar con copia de seguridad antes', async 
   // La copia de antes de restaurar sirve para deshacer.
   await atlas.backups.restore(safetyBackupId);
   assert.equal((await atlas.markers.list('world-principal')).length, 5);
-  await assert.rejects(atlas.backups.restore('nada.zip'), /No encontramos/);
+  await assert.rejects(atlas.backups.restore('nada.db'), /No encontramos/);
   await assert.rejects(atlas.backups.create('semanal'), /Tipo/);
 });
 

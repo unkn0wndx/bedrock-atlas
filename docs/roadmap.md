@@ -37,27 +37,31 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 
 - [x] Respaldo automático diario y al cerrar, a la carpeta elegida (por defecto OneDrive). Rotación de 30.
 - [x] Lista de respaldos, restaurar con confirmación (respaldando antes el estado actual).
-- [ ] Exportar e importar un mundo (`.atlas.json`).
+- [x] Exportar e importar un mundo (`.atlas.json`): unir con un mundo de la misma seed o agregarlo como nuevo, sin borrar nada y con respaldo antes. (ADR 0006)
 - [x] Capturas del mapa con fecha y versión de generación.
 - [x] Barra de estado con "Último respaldo".
-- [ ] "Exportar" a una carpeta que elija el usuario (hoy hace un respaldo manual en la carpeta de respaldos).
+- [x] Exportar un mundo a la carpeta que elija el usuario. En Ajustes, "Guardar copia de todo" deja un respaldo manual en la carpeta de respaldos.
 
 **Terminado cuando:** se borra la base, se restaura desde OneDrive y no falta nada.
 
 ## Fase 4: distribución y actualizaciones
 
-- [ ] Instalador NSIS con electron-builder.
-- [ ] Actualización automática con electron-updater desde GitHub Releases.
-- [ ] GitHub Actions: pruebas en cada push, compilar el motor y publicar el instalador al crear un tag.
+- [x] Instalador NSIS con electron-builder (`npm run dist`, ver `docs/release.md` y ADR 0007).
+- [x] Actualización automática con electron-updater desde GitHub Releases (busca al abrir y desde Ajustes).
+- [x] GitHub Actions: pruebas en cada push, compilar el motor y armar el instalador como borrador de release al crear un tag `v*`.
+- [ ] Decidir dónde se publican las versiones: el repo es privado y la app instalada no puede leer sus releases (opciones en `docs/release.md`).
+- [ ] Firmar el instalador (opcional; sin firma, Windows SmartScreen avisa la primera vez).
 
 ## Fase 5: teléfono (idea)
 
 - [ ] Misma UI como app web instalable (PWA) o empaquetada con Capacitor.
 - [ ] Sincronización por la carpeta de OneDrive con registro de operaciones (ver `docs/architecture.md`).
+- [x] Base: el archivo `.atlas.json` se une sin borrar nada y repetir la importación no cambia nada (sirve hoy para pasar datos a mano).
+- [ ] Llevar la cuenta de lo que se borra, para que un borrado también viaje entre dispositivos (ADR 0006).
 
 ## Pendientes del motor
 
-- [ ] Soportar Bedrock 26.70 cuando upstream lo agregue.
-- [ ] Seeds de texto (hash como lo hace Bedrock).
-- [ ] Altura aproximada de estructuras (Y) donde el motor la pueda dar.
-- [ ] Fortalezas en cualquier zona (hoy el motor solo da las que están junto a aldeas).
+- [ ] Soportar Bedrock 26.70 cuando upstream lo agregue (revisado el 2026-12-22: upstream sigue en 26.60).
+- [x] Seeds de texto (hash como lo hace Bedrock desde 1.18.30). (ADR 0008)
+- [x] Altura (Y) donde sale del RNG: trial chambers y portal del End de las fortalezas. Lo demás depende del terreno.
+- [x] Fortalezas en cualquier zona (junto a aldeas y por cuadrícula), comparadas contra Chunkbase.

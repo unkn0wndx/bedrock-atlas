@@ -81,7 +81,7 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
       const backup = await atlas.backups.create('manual');
       setExported(backup);
     } catch (err) {
-      setError(`No se pudo exportar: ${err.message}`);
+      setError(`No se pudo guardar la copia: ${err.message}`);
     } finally {
       setExporting(false);
     }
@@ -223,17 +223,17 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
             <div className="setting-label">
               <span className="strong">Tus datos</span>
               <span className="setting-help">
-                Exporta todo en un solo archivo .zip. Queda en tu carpeta de respaldos y de ahí lo puedes copiar a donde quieras.
+                Guarda una copia de todos tus mundos (marcadores, estructuras revisadas y fotos del mapa) en tu carpeta de respaldos. Para pasar un solo mundo a otra PC, usa Exportar en Mis mundos.
               </span>
               {info?.dataDir && <span className="setting-help small">La app guarda sus datos en {info.dataDir}</span>}
               {exported && (
                 <span className="setting-help ok-text" role="status">
-                  Listo: {exported.id} quedó en {friendlyFolder(current.backupFolder)}.
+                  Listo: la copia quedó en {friendlyFolder(current.backupFolder)}.
                 </span>
               )}
             </div>
             <button type="button" className="btn" onClick={exportAll} disabled={exporting}>
-              {exporting ? 'Exportando…' : 'Exportar (.zip)'}
+              {exporting ? 'Guardando…' : 'Guardar copia de todo'}
             </button>
           </div>
         </section>
