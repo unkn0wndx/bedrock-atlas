@@ -1,0 +1,430 @@
+// Proceso principal de Electron.
+//
+// - Abre una sola ventana segura (contextIsolation, sandbox, sin nodeIntegration).
+// - En desarrollo carga el servidor de Vite (ATLAS_DEV_SERVER_URL); si no, la UI compilada
+//   de dist-ui/ por el protocolo app://atlas (así fetch, WASM y workers tienen un origen propio).
+// - Responde cada método de core/api/contract.mjs por IPC con los servicios de
+//   platform/desktop/services.mjs. Mientras ese archivo no exista, usa la versión en memoria.
+// - Al cerrar, llama a services.onQuit() (respaldo automático) con un tiempo máximo.
+//
+// Modos:
+//   npm run dev     ATLAS_DEV_SERVER_URL=http://localhost:5173/  (lo pone app/electron/dev.mjs)
+//   npm run start   UI compilada
+//   npm run smoke   --smoke: ventana oculta, revisa window.atlas y sale con 0 o 1
+//   ATLAS_MOCK=1    fuerza los datos de ejemplo en memoria
+
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from 'electron';
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { extname, join, resolve, sep } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { API_METHODS } from '../../core/api/contract.mjs';
+
+const HERE = fileURLToPath(new URL('.', import.meta.url));
+const ROOT = resolve(HERE, '..', '..');
+const DIST_UI = join(ROOT, 'dist-ui');
+const SERVICES_FILE = join(ROOT, 'platform', 'desktop', 'services.mjs');
+const PRELOAD = join(HERE, 'preload.cjs');
+
+const DEV_URL = process.env.ATLAS_DEV_SERVER_URL || null;
+const SMOKE = process.argv.includes('--smoke');
+const FORCE_MOCK = process.env.ATLAS_MOCK === '1';
+
+const APP_SCHEME = 'app';
+const APP_ORIGIN = 'app://atlas';
+const QUIT_TIMEOUT_MS = 10_000;
+const SMOKE_TIMEOUT_MS = 45_000;
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.wasm': 'application/wasm',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+// La prueba de humo nunca toca los datos reales: usa una carpeta temporal.
+const SMOKE_PREFIX = 'bedrock-atlas-smoke-';
+const smokeDataDir = SMOKE ? mkdtempSync(join(tmpdir(), SMOKE_PREFIX)) : null;
+if (smokeDataDir) {
+  app.setPath('userData', smokeDataDir);
+  removeOldSmokeDirs();
+}
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, codeCache: true } },
+]);
+
+/** @type {any} */
+let services = null;
+let servicesKind = 'none';
+/** @type {BrowserWindow|null} */
+let mainWindow = null;
+
+if (!SMOKE && !app.requestSingleInstanceLock()) {
+  // Ya hay una ventana abierta: la otra instancia la trae al frente.
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+  hardenWebContents();
+  setupQuit();
+  app.whenReady().then(start).catch((err) => fatal(err));
+}
+
+async function start() {
+  if (!DEV_URL) Menu.setApplicationMenu(null);
+  registerAppProtocol();
+  restrictPermissions();
+
+  const url = DEV_URL ?? `${APP_ORIGIN}/index.html`;
+  if (!DEV_URL && !existsSync(join(DIST_UI, 'index.html'))) {
+    throw new Error('No existe dist-ui/index.html. Compila la interfaz con "npm run build:ui".');
+  }
+
+  const dataDir = app.getPath('userData');
+  ({ services, kind: servicesKind } = await loadServices(dataDir));
+  registerIpc();
+
+  mainWindow = createWindow();
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+
+  if (SMOKE) {
+    await runSmoke(mainWindow, url);
+    return;
+  }
+  mainWindow.loadURL(url).catch((err) => console.error('[atlas] No se pudo cargar la interfaz:', err));
+}
+
+// ---------- servicios ----------
+
+async function loadServices(dataDir) {
+  if (!FORCE_MOCK && existsSync(SERVICES_FILE)) {
+    try {
+      const mod = await import(pathToFileURL(SERVICES_FILE).href);
+      return { services: await mod.createServices({ dataDir }), kind: 'desktop' };
+    } catch (err) {
+      // Mientras se arma la app, un módulo que falta no debe impedir abrirla en desarrollo.
+      if (err?.code !== 'ERR_MODULE_NOT_FOUND' || app.isPackaged) throw err;
+      console.error(`[atlas] platform/desktop/services.mjs no se pudo cargar (${err.message}). Se usan datos de ejemplo en memoria.`);
+    }
+  } else if (FORCE_MOCK) {
+    console.warn('[atlas] ATLAS_MOCK=1: se usan datos de ejemplo en memoria. Nada se guarda.');
+  } else {
+    console.warn('[atlas] Todavía no existe platform/desktop/services.mjs: se usan datos de ejemplo en memoria. Nada se guarda.');
+  }
+  const { createMockAtlas } = await import('../../ui/src/api/mock.js');
+  return { services: createMockAtlas({ version: app.getVersion(), dataDir }), kind: 'mock' };
+}
+
+// ---------- IPC ----------
+
+function registerIpc() {
+  ipcMain.on('atlas:methods', (event) => {
+    event.returnValue = isTrustedFrame(event.senderFrame) ? API_METHODS : [];
+  });
+
+  for (const name of API_METHODS) {
+    ipcMain.handle(name, async (event, ...args) => {
+      if (!isTrustedFrame(event.senderFrame)) {
+        return { ok: false, error: { message: 'Origen no permitido.' } };
+      }
+      try {
+        return { ok: true, value: await dispatch(name, args, event) };
+      } catch (err) {
+        console.error(`[atlas] ${name} falló:`, err);
+        return { ok: false, error: { message: err?.message || String(err) } };
+      }
+    });
+  }
+}
+
+async function dispatch(name, args, event) {
+  if (name === 'dialog.pickFolder') return pickFolder(event);
+  const [ns, fn] = name.split('.');
+  const target = services?.[ns];
+  if (typeof target?.[fn] !== 'function') throw new Error(`Esta función todavía no está disponible (${name}).`);
+  return target[fn](...args);
+}
+
+async function pickFolder(event) {
+  const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
+  const res = await dialog.showOpenDialog(win, {
+    title: 'Elige una carpeta',
+    buttonLabel: 'Elegir carpeta',
+    properties: ['openDirectory', 'createDirectory', 'promptToCreate'],
+  });
+  return res.canceled || !res.filePaths.length ? null : res.filePaths[0];
+}
+
+// ---------- ventana y seguridad ----------
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 840,
+    minWidth: 720,
+    minHeight: 520,
+    show: false,
+    backgroundColor: '#0E1311', // igual que --bg: sin destello blanco al abrir
+    title: 'Bedrock Atlas',
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: PRELOAD,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      spellcheck: false,
+    },
+  });
+  if (!SMOKE) win.once('ready-to-show', () => win.show());
+  return win;
+}
+
+/** ¿La URL es de la propia app? Solo la UI de la app puede navegar o hablar por IPC. */
+function isAppUrl(url) {
+  if (typeof url !== 'string') return false;
+  if (DEV_URL) {
+    try {
+      return new URL(url).origin === new URL(DEV_URL).origin;
+    } catch {
+      return false;
+    }
+  }
+  return url.startsWith(`${APP_ORIGIN}/`);
+}
+
+function isTrustedFrame(frame) {
+  return !!frame && frame.parent === null && isAppUrl(frame.url);
+}
+
+function hardenWebContents() {
+  app.on('web-contents-created', (_event, contents) => {
+    const block = (event, url) => {
+      if (!isAppUrl(url)) {
+        event.preventDefault();
+        console.warn(`[atlas] Navegación bloqueada: ${url}`);
+      }
+    };
+    contents.on('will-navigate', block);
+    contents.on('will-redirect', block);
+    contents.on('will-attach-webview', (event) => event.preventDefault());
+    contents.setWindowOpenHandler(({ url }) => {
+      // Nunca se abren ventanas nuevas. Un enlace https externo se abre en el navegador del sistema.
+      if (/^https:\/\//i.test(url) && !isAppUrl(url)) shell.openExternal(url).catch(() => {});
+      return { action: 'deny' };
+    });
+  });
+}
+
+function restrictPermissions() {
+  const allowed = new Set(['clipboard-sanitized-write']); // copiar coordenadas
+  session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => callback(allowed.has(permission)));
+  session.defaultSession.setPermissionCheckHandler((_wc, permission) => allowed.has(permission));
+}
+
+function registerAppProtocol() {
+  protocol.handle(APP_SCHEME, async (request) => {
+    const url = new URL(request.url);
+    if (url.host !== 'atlas') return new Response('No encontrado', { status: 404 });
+    let pathname;
+    try {
+      pathname = decodeURIComponent(url.pathname);
+    } catch {
+      return new Response('Ruta no válida', { status: 400 });
+    }
+    if (pathname === '/' || pathname === '') pathname = '/index.html';
+    const file = resolve(DIST_UI, `.${pathname}`);
+    if (!file.startsWith(DIST_UI + sep)) return new Response('Prohibido', { status: 403 });
+    try {
+      const body = await readFile(file);
+      return new Response(body, {
+        headers: {
+          'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream',
+          'x-content-type-options': 'nosniff',
+        },
+      });
+    } catch {
+      return new Response('No encontrado', { status: 404 });
+    }
+  });
+}
+
+// ---------- cierre ----------
+
+function setupQuit() {
+  if (SMOKE) {
+    // La prueba de humo sale con app.exit() y nunca corre onQuit: no debe escribir respaldos.
+    app.on('window-all-closed', () => {});
+    return;
+  }
+  let quitState = 'running'; // running → saving → done
+  app.on('before-quit', (event) => {
+    if (quitState === 'done') return;
+    event.preventDefault();
+    if (quitState === 'saving') return;
+    quitState = 'saving';
+    runQuitHook().finally(() => {
+      quitState = 'done';
+      app.quit();
+    });
+  });
+  app.on('window-all-closed', () => app.quit());
+}
+
+async function runQuitHook() {
+  if (typeof services?.onQuit !== 'function') return;
+  let timer;
+  const timeout = new Promise((done) => {
+    timer = setTimeout(() => {
+      console.warn(`[atlas] El respaldo al cerrar tardó más de ${QUIT_TIMEOUT_MS / 1000} s; la app se cierra sin esperarlo.`);
+      done();
+    }, QUIT_TIMEOUT_MS);
+  });
+  try {
+    await Promise.race([Promise.resolve().then(() => services.onQuit()), timeout]);
+  } catch (err) {
+    console.error('[atlas] Falló el respaldo al cerrar:', err);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function fatal(err) {
+  console.error('[atlas] No se pudo abrir la app:', err);
+  if (SMOKE) {
+    finishSmoke({ ok: false, error: err?.message || String(err) });
+    return;
+  }
+  dialog.showErrorBox('No se pudo abrir Bedrock Atlas', err?.message || String(err));
+  app.exit(1);
+}
+
+// ---------- prueba de humo ----------
+
+async function runSmoke(win, url) {
+  const timer = setTimeout(() => finishSmoke({ ok: false, error: `Tiempo agotado (${SMOKE_TIMEOUT_MS / 1000} s)` }), SMOKE_TIMEOUT_MS);
+  const consoleErrors = [];
+  win.webContents.on('console-message', (details) => {
+    if (details.level === 'error') consoleErrors.push(String(details.message));
+  });
+  win.webContents.on('preload-error', (_e, _path, err) => consoleErrors.push(`preload: ${err?.message ?? err}`));
+  win.webContents.on('render-process-gone', (_e, details) =>
+    finishSmoke({ ok: false, error: `La ventana se cerró sola (${details.reason})` }),
+  );
+
+  try {
+    await win.loadURL(url);
+    const probe = await win.webContents.executeJavaScript(`(${smokeProbe.toString()})()`, true);
+    clearTimeout(timer);
+    const screensOk = probe.screens.length >= 5 && probe.screens.every((s) => s.ok);
+    const ok = probe.hasAtlas && !!probe.info?.version && Array.isArray(probe.worlds) && probe.shell && screensOk && consoleErrors.length === 0;
+    finishSmoke({ ok, services: servicesKind, ...probe, consoleErrors });
+  } catch (err) {
+    clearTimeout(timer);
+    finishSmoke({ ok: false, services: servicesKind, error: err?.message || String(err), consoleErrors });
+  }
+}
+
+let smokeFinished = false;
+function finishSmoke(result) {
+  if (smokeFinished) return;
+  smokeFinished = true;
+  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  try {
+    mainWindow?.destroy();
+  } catch {
+    // la ventana ya no existe
+  }
+  setTimeout(() => {
+    if (smokeDataDir) {
+      try {
+        rmSync(smokeDataDir, { recursive: true, force: true, maxRetries: 2 });
+      } catch {
+        // Chromium puede tener archivos abiertos todavía; es una carpeta temporal.
+      }
+    }
+    // app.exit no corre onQuit: la prueba no debe escribir respaldos.
+    app.exit(result.ok ? 0 : 1);
+  }, 200);
+}
+
+/**
+ * Borra carpetas de pruebas anteriores (al salir, Chromium a veces todavía tiene archivos abiertos).
+ * Solo las de hace más de 10 minutos, por si hay otra prueba corriendo al mismo tiempo.
+ */
+function removeOldSmokeDirs() {
+  const limit = Date.now() - 10 * 60_000;
+  try {
+    for (const name of readdirSync(tmpdir())) {
+      if (!name.startsWith(SMOKE_PREFIX)) continue;
+      const dir = join(tmpdir(), name);
+      try {
+        if (dir !== smokeDataDir && statSync(dir).mtimeMs < limit) rmSync(dir, { recursive: true, force: true });
+      } catch {
+        // sigue con las demás
+      }
+    }
+  } catch {
+    // no es grave: son carpetas temporales
+  }
+}
+
+/** Corre dentro de la página (se serializa con toString). */
+async function smokeProbe() {
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  const until = async (fn, ms = 10_000) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      const v = fn();
+      if (v) return v;
+      await wait(50);
+    }
+    return null;
+  };
+  const atlas = window.atlas;
+  if (!atlas) return { hasAtlas: false, info: null, worlds: null, shell: false, screens: [] };
+  const methods = Object.entries(atlas).flatMap(([ns, group]) => Object.keys(group).map((fn) => `${ns}.${fn}`));
+  const info = await atlas.app.info();
+  const worlds = await atlas.worlds.list();
+
+  const nav = await until(() => document.querySelector('nav[aria-label="Principal"]'));
+  const screens = [];
+  if (nav) {
+    for (const button of nav.querySelectorAll('[data-screen]')) {
+      button.click();
+      await until(() => button.getAttribute('aria-current') === 'page', 3000);
+      await wait(300);
+      const main = document.querySelector('main');
+      screens.push({
+        screen: button.dataset.screen,
+        ok: !!main && main.textContent.trim().length > 0 && !main.querySelector('[data-screen-error]'),
+        title: main?.querySelector('h1')?.textContent?.trim() ?? null,
+      });
+    }
+  }
+  return {
+    hasAtlas: true,
+    methods: methods.length,
+    info,
+    worlds: worlds.map((w) => ({ name: w.name, platform: w.platform, seed: w.seed, genVersion: w.genVersion })),
+    shell: !!nav,
+    screens,
+  };
+}
