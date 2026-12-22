@@ -1,4 +1,511 @@
-// Marcador de posición: la pantalla del mapa (ver docs/design/canvas/Main.dc.html).
-export default function MapScreen() {
-  return <main style={{ padding: 24, color: 'var(--text)', background: 'var(--bg)', minHeight: '100vh' }}>Mapa</main>;
+// Pantalla del mapa (diseño: docs/design/canvas/Main.dc.html).
+//
+// Props: { world, settings, onNavigate } (ver ui/src/screens/README.md).
+// - El mapa se calcula siempre con world.genVersion, nunca con la versión más nueva
+//   del motor (AGENTS.md, regla 4).
+// - Las marcas del usuario se leen y guardan con window.atlas.marks; las que ya no
+//   coinciden con ninguna predicción se muestran como huérfanas (regla 5).
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createEngineClient } from '../map/engine-client.mjs';
+import { Icon } from '../map/icons.jsx';
+import MapView, { createTileStore } from '../map/MapView.jsx';
+import { buildItems, coordsText, indexMarks, markKey, markPayload, orphanMarks, progressOf, toItem } from '../map/marks.mjs';
+import { DIM_LABELS, activeTypes, defaultLayers, groupsForTypes } from '../map/structure-types.mjs';
+import { useEngineValue, useStructurePredictions } from '../map/use-structures.mjs';
+import { inRect } from '../map/view.mjs';
+import DetailPanel from './map/DetailPanel.jsx';
+import { GoToDialog, MarkerDialog } from './map/Dialogs.jsx';
+import LayerChips from './map/LayerChips.jsx';
+import MapHeader from './map/MapHeader.jsx';
+import './map/map.css';
+
+const DEFAULT_BPP = 2;
+const FOCUS_BPP = 1;
+const EMPTY_PROGRESS = { total: 0, checked: 0, counts: {}, pct: 0 };
+
+/** Motor en workers y caché de cuadros, compartidos entre mundos mientras la pantalla esté abierta. */
+function useEngineClient(enabled) {
+  const [state, setState] = useState({ client: null, tileStore: null, error: null });
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const client = createEngineClient();
+    const tileStore = createTileStore();
+    setState({ client, tileStore, error: null });
+    const off = client.onFailure((error) => setState((s) => (s.client === client ? { ...s, error } : s)));
+    client
+      .call('info', {}, { priority: -1000 })
+      .catch((error) => setState((s) => (s.client === client ? { ...s, error } : s)));
+    return () => {
+      off();
+      client.dispose();
+      tileStore.clear();
+    };
+  }, [enabled]);
+  return state;
+}
+
+function spawnForDim(spawn, dim) {
+  if (dim === 'end') return { x: 0, z: 0, label: 'del centro del End', aria: 'Centro del End' };
+  if (!spawn) return null;
+  if (dim === 'nether') {
+    return { x: Math.floor(spawn.x / 8), z: Math.floor(spawn.z / 8), label: 'del spawn', aria: 'Spawn del mundo, en coordenadas del Nether' };
+  }
+  return { x: spawn.x, z: spawn.z, label: 'del spawn', aria: 'Spawn del mundo' };
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Respaldo para cuando el portapapeles moderno no está disponible.
+    const back = document.activeElement;
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
+    ta.remove();
+    back?.focus?.();
+    return ok;
+  }
+}
+
+function EmptyState({ onNavigate }) {
+  return (
+    <div className="map-screen map-screen-empty">
+      <div className="map-empty">
+        <Icon name="world" size={40} strokeWidth={1.6} />
+        <h1>Todavía no hay un mundo abierto</h1>
+        <p>Agrega un mundo de tu PC, o escribe la seed de uno de Xbox, para ver su mapa.</p>
+        <button type="button" className="map-btn-primary" onClick={() => onNavigate?.('worlds')}>
+          Ir a Mis mundos
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function MapScreen({ world, settings, onNavigate }) {
+  const engine = useEngineClient(Boolean(world));
+  if (!world) return <EmptyState onNavigate={onNavigate} />;
+  return (
+    <WorldMap
+      key={`${world.id}|${world.genVersion}|${world.seed}`}
+      world={world}
+      settings={settings}
+      client={engine.client}
+      tileStore={engine.tileStore}
+      engineError={engine.error}
+    />
+  );
+}
+
+function WorldMap({ world, settings, client, tileStore, engineError }) {
+  const atlas = window.atlas;
+  const mapRef = useRef(null);
+  const worldArg = useMemo(() => ({ seed: world.seed, genVersion: world.genVersion }), [world.seed, world.genVersion]);
+
+  const [dim, setDim] = useState('overworld');
+  const [layers, setLayers] = useState(() => defaultLayers(settings));
+  const [viewInfo, setViewInfo] = useState(null);
+  const [selection, setSelection] = useState(null);
+  const [markerDialog, setMarkerDialog] = useState(null);
+  const [goTo, setGoTo] = useState(null);
+  const [notice, setNotice] = useState('');
+  const [loadError, setLoadError] = useState(null);
+
+  // El ajuste "Poco confiables" manda sobre la capa.
+  const showUnreliable = Boolean(settings?.showUnreliable);
+  useEffect(() => {
+    setLayers((l) => (l.unreliable === showUnreliable ? l : { ...l, unreliable: showUnreliable }));
+  }, [showUnreliable]);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const t = setTimeout(() => setNotice(''), 4000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  // --- Datos del motor ------------------------------------------------------------
+
+  const spawnState = useEngineValue(() => client?.call('spawn', { world: worldArg }, { priority: -200 }) ?? null, [client, worldArg]);
+  const spawnOverworld = spawnState.value;
+  const spawn = useMemo(() => spawnForDim(spawnOverworld, dim), [spawnOverworld, dim]);
+
+  const typesState = useEngineValue(
+    () => client?.call('typesHere', { world: worldArg, dim }, { priority: -150 }) ?? null,
+    [client, worldArg, dim],
+  );
+  const groups = useMemo(() => groupsForTypes(typesState.value ?? []), [typesState.value]);
+
+  // Al abrir el mundo, el mapa se centra en el spawn en cuanto se conoce.
+  const centeredRef = useRef(false);
+  useEffect(() => {
+    if (!spawnOverworld || centeredRef.current) return;
+    centeredRef.current = true;
+    if (dim === 'overworld') mapRef.current?.centerOn(spawnOverworld.x, spawnOverworld.z);
+  }, [spawnOverworld, dim]);
+
+  // --- Marcas y marcadores ----------------------------------------------------------
+
+  const [marks, setMarks] = useState(() => new Map());
+  const marksRef = useRef(marks);
+  const marksDimRef = useRef(null);
+  const [markers, setMarkers] = useState([]);
+
+  useEffect(() => {
+    let alive = true;
+    marksDimRef.current = null;
+    marksRef.current = new Map();
+    setMarks(marksRef.current);
+    setMarkers([]);
+    setLoadError(null);
+    Promise.all([atlas.marks.list(world.id, dim), atlas.markers.list(world.id, dim)]).then(
+      ([markList, markerList]) => {
+        if (!alive) return;
+        marksRef.current = indexMarks(markList);
+        marksDimRef.current = dim;
+        setMarks(marksRef.current);
+        setMarkers(markerList ?? []);
+      },
+      (err) => alive && setLoadError(String(err?.message ?? err)),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [atlas, world.id, dim]);
+
+  // Marcas huérfanas: las que ya no coinciden con una predicción de world.genVersion.
+  const markKeys = useMemo(() => [...marks.keys()].sort().join(';'), [marks]);
+  const [orphanKeys, setOrphanKeys] = useState(() => new Set());
+  const orphanKeysRef = useRef(orphanKeys);
+  orphanKeysRef.current = orphanKeys;
+  useEffect(() => {
+    const list = [...marksRef.current.values()];
+    if (!client || !list.length) {
+      setOrphanKeys((s) => (s.size ? new Set() : s));
+      return undefined;
+    }
+    let alive = true;
+    client
+      .call('checkMarks', { world: worldArg, dim, marks: list.map(({ type, predX, predZ }) => ({ type, predX, predZ })) }, { priority: -150 })
+      .then((ok) => {
+        if (!alive || !ok) return;
+        const s = new Set();
+        list.forEach((m, i) => {
+          if (!ok[i]) s.add(markKey(m.type, m.predX, m.predZ));
+        });
+        setOrphanKeys(s);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [client, worldArg, dim, markKeys]);
+
+  // --- Lo que se dibuja ---------------------------------------------------------------
+
+  const bpp = viewInfo?.bpp ?? DEFAULT_BPP;
+  const active = useMemo(() => activeTypes(groups, layers, bpp), [groups, layers, bpp]);
+  const predictions = useStructurePredictions(client, worldArg, dim, active.predicted, viewInfo?.rect ?? null);
+  const items = useMemo(
+    () =>
+      viewInfo
+        ? buildItems({ predictions, marks, orphanKeys, predictedTypes: active.predicted, markedTypes: active.marked, rect: viewInfo.rect })
+        : [],
+    [predictions, marks, orphanKeys, active, viewInfo],
+  );
+  const shownMarkers = layers.markers ? markers : [];
+
+  const viewRect = viewInfo?.viewRect ?? null;
+  const zoneItems = useMemo(() => (viewRect ? items.filter((it) => !it.orphan && inRect(viewRect, it.x, it.z)) : []), [items, viewRect]);
+  const zoneMarkers = useMemo(() => (viewRect ? shownMarkers.filter((m) => inRect(viewRect, m.x, m.z)) : []), [shownMarkers, viewRect]);
+  // El progreso solo cuenta los tipos que se predicen a este acercamiento; si no,
+  // al alejarse saldría "8 de 8" contando solo las que ya marcaste.
+  const progress = useMemo(
+    () => (viewRect ? progressOf(items.filter((it) => active.predicted.has(it.type)), viewRect) : EMPTY_PROGRESS),
+    [items, viewRect, active],
+  );
+  const orphans = useMemo(
+    () => orphanMarks(marks, orphanKeys).map((m) => ({ ...toItem(m.type, m.predX, m.predZ, m, true), dim })),
+    [marks, orphanKeys, dim],
+  );
+
+  const selectedItem = useMemo(() => {
+    if (selection?.kind !== 'structure') return null;
+    const base = selection.item;
+    return { ...toItem(base.type, base.predX, base.predZ, marks.get(selection.key), orphanKeys.has(selection.key)), dim: base.dim };
+  }, [selection, marks, orphanKeys]);
+  const selectedMarker = selection?.kind === 'marker' ? markers.find((m) => m.id === selection.id) ?? null : null;
+
+  // --- Acciones -----------------------------------------------------------------------
+
+  const select = useCallback(
+    (sel) => {
+      if (sel?.kind === 'structure') setSelection({ kind: 'structure', key: sel.key, item: { ...sel.item, dim } });
+      else setSelection(sel);
+    },
+    [dim],
+  );
+
+  const focusItem = useCallback(
+    (item) => {
+      select({ kind: 'structure', key: item.key, item });
+      if (viewRect && inRect(viewRect, item.x, item.z)) return;
+      mapRef.current?.centerOn(item.x, item.z, Math.min(bpp, FOCUS_BPP * 2));
+    },
+    [select, viewRect, bpp],
+  );
+
+  const saveSeqRef = useRef(new Map());
+  const saveMark = useCallback(
+    async (item, patch) => {
+      const d = item.dim ?? dim;
+      const local = marksDimRef.current === d;
+      const latest = local ? marksRef.current.get(item.key) ?? null : item.mark;
+      const orphan = local ? orphanKeysRef.current.has(item.key) : item.orphan;
+      const payload = markPayload({ ...item, mark: latest, orphan }, patch, { dim: d, genVersion: world.genVersion });
+      if (local) {
+        const next = new Map(marksRef.current);
+        next.set(item.key, { ...(latest ?? {}), ...payload, updatedAt: new Date().toISOString() });
+        marksRef.current = next;
+        setMarks(next);
+      }
+      const seqKey = `${d}|${item.key}`;
+      const seq = (saveSeqRef.current.get(seqKey) ?? 0) + 1;
+      saveSeqRef.current.set(seqKey, seq);
+      try {
+        const saved = await atlas.marks.set(world.id, payload);
+        if (saveSeqRef.current.get(seqKey) !== seq || !saved || marksDimRef.current !== d) return;
+        const next = new Map(marksRef.current);
+        next.set(item.key, saved);
+        marksRef.current = next;
+        setMarks(next);
+      } catch (err) {
+        setNotice(`No se pudo guardar el cambio: ${err?.message ?? err}`);
+      }
+    },
+    [atlas, world.id, world.genVersion, dim],
+  );
+
+  const clearMark = useCallback(
+    async (item) => {
+      const d = item.dim ?? dim;
+      try {
+        await atlas.marks.clear(world.id, { dim: d, type: item.type, predX: item.predX, predZ: item.predZ });
+        if (marksDimRef.current === d) {
+          const next = new Map(marksRef.current);
+          next.delete(item.key);
+          marksRef.current = next;
+          setMarks(next);
+        }
+        setSelection(null);
+        setNotice('Marca borrada');
+      } catch (err) {
+        setNotice(`No se pudo borrar la marca: ${err?.message ?? err}`);
+      }
+    },
+    [atlas, world.id, dim],
+  );
+
+  const copyCoords = useCallback(async (x, y, z) => {
+    const text = coordsText(x, y, z);
+    setNotice((await copyText(text)) ? `Coordenadas copiadas: ${text}` : 'No se pudieron copiar las coordenadas');
+  }, []);
+
+  const viewsRef = useRef({});
+  const switchDim = useCallback(
+    (next, target) => {
+      if (next === dim && !target) return;
+      const cur = mapRef.current?.getView();
+      if (cur) viewsRef.current[dim] = cur;
+      let v = target ?? viewsRef.current[next];
+      if (!v && cur) {
+        if (dim === 'overworld' && next === 'nether') v = { cx: cur.cx / 8, cz: cur.cz / 8, bpp: cur.bpp };
+        else if (dim === 'nether' && next === 'overworld') v = { cx: cur.cx * 8, cz: cur.cz * 8, bpp: cur.bpp };
+        else {
+          const s = spawnForDim(spawnOverworld, next);
+          v = { cx: (s?.x ?? 0) + 0.5, cz: (s?.z ?? 0) + 0.5, bpp: cur.bpp };
+        }
+      }
+      if (v) mapRef.current?.setView(v);
+      if (next !== dim) {
+        setSelection(null);
+        setDim(next);
+      }
+    },
+    [dim, spawnOverworld],
+  );
+
+  const centerSpawn = useCallback(() => {
+    if (spawn) mapRef.current?.centerOn(spawn.x, spawn.z);
+  }, [spawn]);
+
+  // Búsqueda: centra el mapa en el resultado (cambiando de dimensión si hace falta) y lo elige.
+  const pendingPickRef = useRef(null);
+  const resolvePick = useCallback(() => {
+    const r = pendingPickRef.current;
+    if (!r || r.dim !== dim || marksDimRef.current !== dim) return;
+    pendingPickRef.current = null;
+    if (r.kind === 'marker') {
+      setLayers((l) => (l.markers ? l : { ...l, markers: true }));
+      if (r.markerId) setSelection({ kind: 'marker', id: r.markerId });
+      return;
+    }
+    for (const m of marksRef.current.values()) {
+      const atPred = m.predX === r.x && m.predZ === r.z;
+      const atReal = m.realX === r.x && m.realZ === r.z;
+      if ((r.type == null || m.type === r.type) && (atPred || atReal)) {
+        const key = markKey(m.type, m.predX, m.predZ);
+        setSelection({ kind: 'structure', key, item: { ...toItem(m.type, m.predX, m.predZ, m, orphanKeysRef.current.has(key)), dim } });
+        return;
+      }
+    }
+  }, [dim]);
+  useEffect(() => resolvePick(), [resolvePick, marks, markers]);
+
+  const onSearchPick = useCallback(
+    (r) => {
+      const v = { cx: r.x + 0.5, cz: r.z + 0.5, bpp: Math.min(bpp, FOCUS_BPP * 2) };
+      pendingPickRef.current = r;
+      if (r.dim && r.dim !== dim) switchDim(r.dim, v);
+      else {
+        mapRef.current?.setView(v);
+        resolvePick();
+      }
+    },
+    [bpp, dim, switchDim, resolvePick],
+  );
+
+  const centerOfView = () => {
+    const v = mapRef.current?.getView();
+    return v ? { x: Math.floor(v.cx), z: Math.floor(v.cz) } : { x: 0, z: 0 };
+  };
+
+  const createMarker = useCallback(
+    async (data) => {
+      const m = await atlas.markers.create(world.id, { dim, ...data });
+      setMarkers((list) => [...list, m]);
+      setMarkerDialog(null);
+      setLayers((l) => (l.markers ? l : { ...l, markers: true }));
+      setSelection({ kind: 'marker', id: m.id });
+      setNotice(`Marcador “${m.name}” guardado`);
+    },
+    [atlas, world.id, dim],
+  );
+
+  const saveSnapshot = useCallback(async () => {
+    try {
+      const shot = await mapRef.current.snapshot();
+      await atlas.snapshots.save(world.id, { dim, genVersion: world.genVersion, ...shot.rect, scale: shot.bpp, png: shot.png });
+      setNotice('Foto del mapa guardada');
+    } catch (err) {
+      setNotice(`No se pudo guardar la foto: ${err?.message ?? err}`);
+    }
+  }, [atlas, world.id, world.genVersion, dim]);
+
+  const closeMarkerDialog = useCallback(() => setMarkerDialog(null), []);
+  const closeGoTo = useCallback(() => setGoTo(null), []);
+
+  const center = viewInfo ? { x: Math.floor(viewInfo.cx), z: Math.floor(viewInfo.cz) } : null;
+
+  return (
+    <div className="map-screen">
+      <MapHeader
+        world={world}
+        spawn={spawnOverworld}
+        dim={dim}
+        onDim={(d) => switchDim(d)}
+        onSearchPick={onSearchPick}
+        onAddMarker={() => setMarkerDialog({ ...centerOfView(), y: null })}
+      />
+      {world.isCustomMap && (
+        <p className="map-banner" role="note">
+          <Icon name="warning" size={16} />
+          Este mundo viene de un mapa descargado: las estructuras predichas pueden no estar donde dice el mapa.
+        </p>
+      )}
+      <div className="map-body">
+        {tileStore && (
+          <MapView
+            ref={mapRef}
+            client={client}
+            world={worldArg}
+            dim={dim}
+            tileStore={tileStore}
+            initialView={{ cx: 0.5, cz: 0.5, bpp: DEFAULT_BPP }}
+            items={items}
+            markers={shownMarkers}
+            spawn={spawn ? { x: spawn.x, z: spawn.z, label: spawn.aria } : null}
+            selection={selection}
+            onSelect={select}
+            showChunkGrid={Boolean(settings?.showChunkGrid)}
+            onViewChange={setViewInfo}
+            onCenterSpawn={centerSpawn}
+            onGoTo={() => setGoTo(centerOfView())}
+            onSnapshot={atlas.snapshots?.save ? saveSnapshot : undefined}
+            label={`Mapa de la seed · ${DIM_LABELS[dim]}`}
+          >
+            <LayerChips groups={groups} layers={layers} onToggle={(id) => setLayers((l) => ({ ...l, [id]: !l[id] }))} tooFar={active.tooFar} />
+            {(engineError || loadError) && (
+              <div className="map-error" role="alert" data-map-overlay>
+                <Icon name="warning" size={18} />
+                <span>
+                  {engineError
+                    ? `No se pudo cargar el motor del mapa. ${engineError.message ?? ''}`
+                    : `No se pudieron leer tus marcas: ${loadError}`}
+                </span>
+              </div>
+            )}
+            <div className="map-toast" role="status" aria-live="polite" data-map-overlay data-empty={notice ? undefined : 'true'}>
+              {notice}
+            </div>
+          </MapView>
+        )}
+        <DetailPanel
+          item={selectedItem}
+          marker={selectedMarker}
+          genVersion={world.genVersion}
+          spawn={spawn}
+          center={center}
+          progress={progress}
+          zoneItems={zoneItems}
+          zoneMarkers={zoneMarkers}
+          orphans={orphans}
+          hiddenByZoom={active.tooFar}
+          selection={selection}
+          onSave={saveMark}
+          onClearMark={clearMark}
+          onCopy={copyCoords}
+          onMarkerHere={(p) => setMarkerDialog(p)}
+          onSelect={select}
+          onFocusItem={focusItem}
+        />
+      </div>
+      {markerDialog && (
+        <MarkerDialog initial={markerDialog} dimLabel={DIM_LABELS[dim]} onSubmit={createMarker} onClose={closeMarkerDialog} />
+      )}
+      {goTo && (
+        <GoToDialog
+          initial={goTo}
+          dimLabel={DIM_LABELS[dim]}
+          onGo={(x, z) => {
+            mapRef.current?.centerOn(x, z);
+            setGoTo(null);
+          }}
+          onClose={closeGoTo}
+        />
+      )}
+    </div>
+  );
 }

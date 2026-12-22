@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  MAX_BPP,
+  MIN_BPP,
+  STRUCTURE_TILE,
+  TILE_CELLS,
+  blockAt,
+  centerOn,
+  niceScaleBar,
+  panBy,
+  pickScale,
+  screenToWorld,
+  structureTilesForRect,
+  tileCellOrigin,
+  tileRect,
+  tileScreenRect,
+  tilesForRect,
+  visibleRect,
+  worldToScreen,
+  zoomAt,
+} from './view.mjs';
+
+const view = { cx: 100, cz: -50, bpp: 2, width: 800, height: 600 };
+const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg ?? ''} ${a} ≠ ${b}`);
+
+test('el centro de la vista cae en el centro del lienzo', () => {
+  const p = worldToScreen(view, 100, -50);
+  assert.deepEqual(p, { sx: 400, sy: 300 });
+});
+
+test('mundo → pantalla → mundo vuelve al mismo punto', () => {
+  for (const [x, z] of [[0, 0], [-1234.5, 987.25], [100, -50]]) {
+    const s = worldToScreen(view, x, z);
+    const w = screenToWorld(view, s.sx, s.sy);
+    close(w.x, x);
+    close(w.z, z);
+  }
+});
+
+test('+x va a la derecha y +z hacia abajo', () => {
+  const a = worldToScreen(view, 100, -50);
+  const b = worldToScreen(view, 110, -40);
+  assert.ok(b.sx > a.sx && b.sy > a.sy);
+  assert.equal(b.sx - a.sx, 10 / view.bpp);
+});
+
+test('blockAt redondea hacia abajo también en negativos', () => {
+  const v = { cx: 0, cz: 0, bpp: 1, width: 100, height: 100 };
+  assert.deepEqual(blockAt(v, 50, 50), { x: 0, z: 0 });
+  assert.deepEqual(blockAt(v, 49.5, 49.5), { x: -1, z: -1 });
+});
+
+test('zoomAt deja fijo el bloque bajo el cursor', () => {
+  const sx = 123;
+  const sy = 456;
+  const before = screenToWorld(view, sx, sy);
+  const z = zoomAt(view, 2, sx, sy);
+  assert.equal(z.bpp, 1);
+  const after = screenToWorld(z, sx, sy);
+  close(after.x, before.x);
+  close(after.z, before.z);
+});
+
+test('zoomAt respeta los límites de acercamiento', () => {
+  assert.equal(zoomAt({ ...view, bpp: MIN_BPP }, 4).bpp, MIN_BPP);
+  assert.equal(zoomAt({ ...view, bpp: MAX_BPP }, 1 / 4).bpp, MAX_BPP);
+  const same = { ...view, bpp: MIN_BPP };
+  assert.equal(zoomAt(same, 2), same, 'sin cambio devuelve la misma vista');
+});
+
+test('arrastrar a la derecha mueve el mapa a la derecha (el centro va a la izquierda)', () => {
+  const p = panBy(view, 50, -20);
+  assert.equal(p.cx, 100 - 50 * 2);
+  assert.equal(p.cz, -50 + 20 * 2);
+});
+
+test('centerOn apunta al centro del bloque', () => {
+  const c = centerOn(view, 10, -3);
+  assert.equal(c.cx, 10.5);
+  assert.equal(c.cz, -2.5);
+});
+
+test('visibleRect mide el lienzo en bloques', () => {
+  const r = visibleRect(view);
+  assert.equal(r.x1 - r.x0, 800 * 2);
+  assert.equal(r.z1 - r.z0, 600 * 2);
+  const m = visibleRect(view, 10);
+  assert.equal(m.x0, r.x0 - 20);
+});
+
+test('pickScale elige la escala más fina con celdas de al menos 1.2 px', () => {
+  assert.equal(pickScale(1 / 16), 1);
+  assert.equal(pickScale(0.5), 1);
+  assert.equal(pickScale(1), 4);
+  assert.equal(pickScale(2), 4);
+  assert.equal(pickScale(3.4), 16);
+  assert.equal(pickScale(10), 16);
+  assert.equal(pickScale(20), 64);
+  assert.equal(pickScale(100), 256);
+  assert.equal(pickScale(MAX_BPP), 256);
+});
+
+test('un cuadro cubre TILE_CELLS celdas de su escala, también en negativos', () => {
+  assert.deepEqual(tileCellOrigin(-1, 2), { x: -TILE_CELLS, z: 2 * TILE_CELLS });
+  assert.deepEqual(tileRect(4, -1, 0), { x0: -512, z0: 0, x1: 0, z1: 512 });
+  // La celda i del cuadro a escala s empieza en el bloque (origen + i)·s.
+  const o = tileCellOrigin(3, -2);
+  const r = tileRect(16, 3, -2);
+  assert.equal(o.x * 16, r.x0);
+  assert.equal(o.z * 16, r.z0);
+});
+
+test('tilesForRect cubre todo el área, sin repetir, del centro hacia afuera', () => {
+  const rect = { x0: -700, z0: -10, x1: 300, z1: 900 };
+  const scale = 4;
+  const list = tilesForRect(rect, scale);
+  const keys = new Set(list.map((t) => `${t.tx},${t.tz}`));
+  assert.equal(keys.size, list.length);
+  for (let x = rect.x0; x < rect.x1; x += 37) {
+    for (let z = rect.z0; z < rect.z1; z += 41) {
+      const tx = Math.floor(x / (TILE_CELLS * scale));
+      const tz = Math.floor(z / (TILE_CELLS * scale));
+      assert.ok(keys.has(`${tx},${tz}`), `falta el cuadro de ${x},${z}`);
+    }
+  }
+  for (let i = 1; i < list.length; i++) assert.ok(list[i].d >= list[i - 1].d);
+  // Un área justo en el borde no pide un cuadro de más.
+  assert.equal(tilesForRect({ x0: 0, z0: 0, x1: 512, z1: 512 }, 4).length, 1);
+});
+
+test('cuadros vecinos comparten el borde en pantalla (sin rayas entre ellos)', () => {
+  const v = { cx: 37.3, cz: -11.7, bpp: 1.37, width: 913, height: 611 };
+  for (const dpr of [1, 1.25, 2]) {
+    for (let tx = -3; tx <= 3; tx++) {
+      const a = tileScreenRect(v, 4, tx, 0, dpr);
+      const b = tileScreenRect(v, 4, tx + 1, 0, dpr);
+      assert.equal(a.x + a.w, b.x, `dpr ${dpr} tx ${tx}`);
+      const c = tileScreenRect(v, 4, tx, 1, dpr);
+      assert.equal(a.y + a.h, c.y);
+    }
+  }
+});
+
+test('los cuadros de estructuras no se solapan y tienen bordes incluidos', () => {
+  const list = structureTilesForRect({ x0: -1, z0: -1, x1: 1, z1: 1 });
+  assert.equal(list.length, 4);
+  const a = list.find((t) => t.sx === -1 && t.sz === -1);
+  const b = list.find((t) => t.sx === 0 && t.sz === -1);
+  assert.equal(a.x1, -1);
+  assert.equal(b.x0, 0);
+  assert.equal(b.x1, STRUCTURE_TILE - 1);
+});
+
+test('la barra de escala usa largos redondos y no pasa del máximo', () => {
+  assert.deepEqual(niceScaleBar(2, 110), { blocks: 200, px: 100 });
+  assert.deepEqual(niceScaleBar(0.1, 110), { blocks: 10, px: 100 });
+  const b = niceScaleBar(37, 110);
+  assert.ok(b.px <= 110 && b.px > 110 / 5);
+  assert.ok([1, 2, 5].includes(b.blocks / 10 ** Math.floor(Math.log10(b.blocks))));
+});

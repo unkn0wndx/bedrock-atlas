@@ -1,0 +1,120 @@
+// Pruebas de las funciones del worker con el motor real, contra la fixture
+// comparada con Chunkbase (engine/test/fixtures).
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { DIM, loadEngine } from '../../../engine/index.mjs';
+import { paintIds } from './palette.mjs';
+import { createMapService, isPredicted } from './tiles.mjs';
+import { TILE_CELLS, structureTilesForRect, tileRect } from './view.mjs';
+
+const fixture = JSON.parse(readFileSync(new URL('../../../engine/test/fixtures/seed-899768065723880815.json', import.meta.url), 'utf8'));
+const engine = await loadEngine();
+const service = createMapService(engine);
+const world = { seed: fixture.seed, genVersion: fixture.engineVersion };
+
+test('un mosaico de 2×2 cuadros es idéntico a una sola llamada al motor (sin corrimientos)', () => {
+  for (const [dim, scale] of [['overworld', 4], ['overworld', 16], ['nether', 4], ['overworld', 1]]) {
+    const gen = engine.world({ version: world.genVersion, seed: world.seed, dim: DIM[dim] });
+    try {
+      const T = TILE_CELLS;
+      // Cuadros (-1,-1) a (0,0): cruzan el origen, donde suelen aparecer los errores de redondeo.
+      const direct = paintIds(gen.biomes({ scale, x: -T, z: -T, w: 2 * T, h: 2 * T, y: 64 }), service.palette);
+      for (const tz of [-1, 0]) {
+        for (const tx of [-1, 0]) {
+          const { result } = service.handle('tile', { world, dim, scale, tx, tz });
+          const r = tileRect(scale, tx, tz);
+          const ox = r.x0 / scale + T;
+          const oz = r.z0 / scale + T;
+          for (let j = 0; j < T; j += 7) {
+            for (let i = 0; i < T; i += 5) {
+              const a = (j * T + i) * 4;
+              const b = ((oz + j) * 2 * T + ox + i) * 4;
+              assert.equal(result.pixels[a], direct[b], `${dim} 1:${scale} cuadro ${tx},${tz} celda ${i},${j}`);
+              assert.equal(result.pixels[a + 1], direct[b + 1]);
+              assert.equal(result.pixels[a + 2], direct[b + 2]);
+            }
+          }
+        }
+      }
+    } finally {
+      gen.dispose();
+    }
+  }
+});
+
+test('el cuadro viaja como buffer transferible', () => {
+  const { result, transfer } = service.handle('tile', { world, dim: 'overworld', scale: 64, tx: 0, tz: 0 });
+  assert.ok(result.pixels instanceof Uint8ClampedArray);
+  assert.equal(result.pixels.length, TILE_CELLS * TILE_CELLS * 4);
+  assert.equal(result.width, TILE_CELLS);
+  assert.deepEqual(transfer, [result.pixels.buffer]);
+});
+
+for (const c of fixture.cases) {
+  test(`las estructuras por cuadros coinciden con la fixture · ${c.dim}`, () => {
+    const types = Object.keys(c.expect);
+    const got = {};
+    for (const st of structureTilesForRect({ x0: c.area.x0, z0: c.area.z0, x1: c.area.x1 + 1, z1: c.area.z1 + 1 })) {
+      const res = service.handle('structures', { world, dim: c.dim, types, rect: st }).result;
+      for (const [type, list] of Object.entries(res)) for (const p of list) (got[type] ??= new Set()).add(`${p.x},${p.z}`);
+    }
+    for (const [type, list] of Object.entries(c.expect)) {
+      for (const [x, z] of list) assert.ok(got[type]?.has(`${x},${z}`), `${type} esperado en ${x},${z}`);
+    }
+    if (c.spawn) assert.deepEqual(service.handle('spawn', { world }).result, c.spawn);
+  });
+}
+
+test('las estructuras de cuadros vecinos no se repiten', () => {
+  const tiles = structureTilesForRect({ x0: -3000, z0: -3000, x1: 3000, z1: 3000 });
+  const seen = new Set();
+  for (const st of tiles) {
+    const { village } = service.handle('structures', { world, dim: 'overworld', types: ['village'], rect: st }).result;
+    for (const p of village) {
+      const k = `${p.x},${p.z}`;
+      assert.ok(!seen.has(k), `aldea repetida en ${k}`);
+      seen.add(k);
+    }
+  }
+  assert.ok(seen.size > 4);
+});
+
+test('las fortalezas incluyen las que Bedrock pone junto a aldeas', () => {
+  const gen = engine.world({ version: '1.21.60', seed: '4242' });
+  try {
+    const [first] = gen.villageStrongholds();
+    const rect = { x0: first.x - 10, z0: first.z - 10, x1: first.x + 10, z1: first.z + 10 };
+    const res = service.handle('structures', { world: { seed: '4242', genVersion: '1.21.60' }, dim: 'overworld', types: ['stronghold'], rect }).result;
+    assert.deepEqual(res.stronghold, [{ x: first.x, z: first.z }]);
+    assert.equal(isPredicted(gen, 'stronghold', first.x, first.z), true);
+  } finally {
+    gen.dispose();
+  }
+});
+
+test('checkMarks reconoce las marcas vigentes y detecta las huérfanas', () => {
+  const [vx, vz] = fixture.cases[0].expect.village[0];
+  const ok = service.handle('checkMarks', {
+    world,
+    dim: 'overworld',
+    marks: [
+      { type: 'village', predX: vx, predZ: vz },
+      { type: 'village', predX: vx + 16, predZ: vz },
+      { type: 'tipo_que_ya_no_existe', predX: vx, predZ: vz },
+      { type: 'fortress', predX: -328, predZ: 280 },
+    ],
+  }).result;
+  assert.deepEqual(ok, [true, false, false, false]);
+  const nether = service.handle('checkMarks', { world, dim: 'nether', marks: [{ type: 'fortress', predX: -328, predZ: 280 }] }).result;
+  assert.deepEqual(nether, [true]);
+});
+
+test('el mapa se calcula con la generación pedida, no con la más nueva', () => {
+  const newest = engine.versions.at(-1).name;
+  assert.notEqual(newest, '1.21.60');
+  const types = service.handle('typesHere', { world: { seed: '4242', genVersion: '1.21.50' }, dim: 'overworld' }).result;
+  assert.ok(Array.isArray(types) && types.includes('village'));
+  assert.throws(() => service.handle('tile', { world: { seed: '4242', genVersion: '0.0.1' }, dim: 'overworld', scale: 4, tx: 0, tz: 0 }), /no conoce la versión/);
+});
