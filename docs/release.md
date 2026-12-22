@@ -75,15 +75,19 @@ Para que el workflow publique directo sin borrador, cambia `releaseType: draft` 
 - Actualizar la app no cambia los datos ni la versión de generación de ningún mundo (regla 4 de `AGENTS.md`).
 - En desarrollo (`npm start`, `npm run dev`), en el navegador y en la prueba de humo no se busca nada: Ajustes dice "Las actualizaciones funcionan en la app instalada".
 
-## El repositorio es privado: falta una decisión
+## Dónde se publican las versiones
 
-electron-updater lee las versiones de GitHub sin iniciar sesión (`releases.atom` y `latest.yml`). En un repositorio privado GitHub responde 404, así que hoy la app instalada muestra:
+**Decidido el 2026-12-22: el repositorio es público (opción A).** Las versiones se publican en sus propios Releases y la app instalada las lee sin token. Antes de hacerlo público, la historia se reescribió para que los commits usen el correo privado de GitHub (`…@users.noreply.github.com`) y no el correo personal. Para que los commits nuevos tampoco lo expongan, configura en git ese mismo correo privado.
+
+Lo que sigue explica por qué y queda como referencia.
+
+electron-updater lee las versiones de GitHub sin iniciar sesión (`releases.atom` y `latest.yml`). En un repositorio privado GitHub responde 404, y la app instalada muestra:
 
 > No se pudo revisar si hay versiones nuevas: no se encontraron versiones publicadas. Puede que la página de versiones todavía no sea pública.
 
 Poner un token dentro de la app **no** es opción: cualquiera puede sacarlo de `app.asar` y con él leer el código. Hay dos formas de que funcione:
 
-### Opción A: hacer público el repositorio
+### Opción A: hacer público el repositorio (la elegida)
 
 - En GitHub: Settings → General → Danger Zone → Change visibility → Public.
 - No hay que cambiar nada más: `electron-builder.yml` ya apunta a `unkn0wndx/bedrock-atlas` y el workflow usa el `GITHUB_TOKEN` de siempre.

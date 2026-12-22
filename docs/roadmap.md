@@ -49,7 +49,7 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] Instalador NSIS con electron-builder (`npm run dist`, ver `docs/release.md` y ADR 0007).
 - [x] Actualización automática con electron-updater desde GitHub Releases (busca al abrir y desde Ajustes).
 - [x] GitHub Actions: pruebas en cada push, compilar el motor y armar el instalador como borrador de release al crear un tag `v*`.
-- [ ] Decidir dónde se publican las versiones: el repo es privado y la app instalada no puede leer sus releases (opciones en `docs/release.md`).
+- [x] Decidir dónde se publican las versiones: el repo es público y la app lee sus Releases (`docs/release.md`).
 - [ ] Firmar el instalador (opcional; sin firma, Windows SmartScreen avisa la primera vez).
 
 ## Fase 5: teléfono (idea)

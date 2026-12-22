@@ -34,7 +34,7 @@ La fase 4 pide un instalador de Windows y que la app se actualice sola. La app e
 
 electron-updater lee `releases.atom` y `latest.yml` sin autenticación. En un repositorio privado GitHub responde 404 (probado contra `unkn0wndx/bedrock-atlas`): la app muestra "No se pudo revisar si hay versiones nuevas: no se encontraron versiones publicadas…" y sigue funcionando. Un token dentro de la app daría acceso al código a cualquiera que abra `app.asar`, así que no se usa (`private: true` del proveedor queda descartado).
 
-Hay dos salidas y **no se eligió ninguna aquí** (lo decide el dueño; los pasos están en `docs/release.md`):
+Había dos salidas (los pasos están en `docs/release.md`). **El 2026-12-22 el dueño eligió la primera:** el repositorio es público y no hizo falta cambiar nada más.
 
 1. **Hacer público el repositorio.** No hay que cambiar nada más.
 2. **Publicar las versiones en otro repositorio público** (solo versiones, sin código). Cambia `publish.repo` y el workflow necesita un token con permiso de escritura en ese repositorio, guardado como secreto; el código sigue privado.

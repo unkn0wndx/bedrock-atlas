@@ -18,7 +18,7 @@ Todo es local: no hay cuentas ni servidores.
 | 1. App base | Electron + SQLite, lista de mundos, importar de la PC, mapa con estructuras, herramientas | ✅ Listo |
 | 2. Verificación | Estados de estructuras, correcciones, marcadores, búsqueda | ✅ Listo (falta probar las herramientas en el juego) |
 | 3. Respaldos | Respaldo automático a OneDrive, restaurar, exportar mundo, capturas del mapa | ✅ Listo |
-| 4. Actualizaciones | Instalador y actualización automática desde GitHub Releases | ✅ Listo (falta decidir dónde publicar las versiones, ver [`docs/release.md`](docs/release.md)) |
+| 4. Actualizaciones | Instalador y actualización automática desde GitHub Releases | ✅ Listo (cómo publicar: [`docs/release.md`](docs/release.md)) |
 | 5. Teléfono | Misma app como web instalable o Capacitor, sincronizada por la carpeta de OneDrive | Idea |
 
 El detalle de cada fase está en [`docs/roadmap.md`](docs/roadmap.md).
