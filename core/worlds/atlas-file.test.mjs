@@ -1,0 +1,250 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { WORLD_FILE_FORMAT } from '../api/contract.mjs';
+import {
+  buildWorldFile,
+  decodeBase64,
+  deriveMarkerId,
+  encodeBase64,
+  importedWorldName,
+  parseWorldFile,
+  planImport,
+  serializeWorldFile,
+  withWorldFileExtension,
+  worldFileCounts,
+} from './atlas-file.mjs';
+
+const PNG = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82, 7);
+const T1 = '2026-12-20T10:00:00.000Z';
+const T2 = '2026-12-21T10:00:00.000Z';
+
+const world = { name: 'Mundo de prueba', seed: '-899768065723880815', platform: 'pc', gameVersion: '1.21.132', genVersion: '1.21.60', isCustomMap: false };
+const mark = (extra = {}) => ({
+  dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'found',
+  realX: null, realY: null, realZ: null, note: null, genVersion: '1.21.60', updatedAt: T1, ...extra,
+});
+const marker = (extra = {}) => ({
+  id: 'marker-1', dim: 'overworld', category: 'base', name: 'Casa', x: 10, y: 64, z: 20,
+  color: null, icon: null, note: null, contents: null, createdAt: T1, updatedAt: T1, ...extra,
+});
+const snapshot = (extra = {}) => ({ dim: 'overworld', genVersion: '1.21.60', x0: -256, z0: -256, x1: 256, z1: 256, scale: 2, createdAt: T1, png: PNG, ...extra });
+
+function sampleFile(extra = {}) {
+  return buildWorldFile({
+    appVersion: '0.1.0',
+    exportedAt: T2,
+    world,
+    marks: [mark(), mark({ dim: 'nether', type: 'fortress', predX: 0, predZ: 16, status: 'moved', realX: 8, realZ: 24, note: 'Con blazes' })],
+    markers: [marker(), marker({ id: 'marker-2', category: 'storage', name: 'Bodega', y: null, contents: 'Diamantes' })],
+    snapshots: [snapshot()],
+    ...extra,
+  });
+}
+
+/** El archivo como JSON con un cambio aplicado, para probar la validación. */
+function tampered(change) {
+  const raw = JSON.parse(serializeWorldFile(sampleFile()));
+  change(raw);
+  return JSON.stringify(raw);
+}
+
+test('armar y volver a leer un archivo deja los mismos datos', () => {
+  const built = sampleFile();
+  assert.equal(built.format, WORLD_FILE_FORMAT);
+  assert.equal(typeof built.snapshots[0].png, 'string');
+  const text = serializeWorldFile(built);
+  assert.ok(text.endsWith('\n'));
+
+  const parsed = parseWorldFile(text);
+  assert.deepEqual(parsed.world, world);
+  assert.equal(parsed.exportedAt, T2);
+  assert.deepEqual(parsed.app, { version: '0.1.0' });
+  assert.deepEqual(parsed.marks[1], mark({ dim: 'nether', type: 'fortress', predX: 0, predZ: 16, status: 'moved', realX: 8, realZ: 24, note: 'Con blazes' }));
+  assert.deepEqual(parsed.markers.map((m) => m.id), ['marker-1', 'marker-2']);
+  assert.ok(parsed.snapshots[0].png instanceof Uint8Array);
+  assert.deepEqual([...parsed.snapshots[0].png], [...PNG]);
+  assert.deepEqual(worldFileCounts(parsed), { marks: 2, markers: 2, snapshots: 1 });
+  // También se lee desde los bytes, con o sin BOM.
+  const bytes = new TextEncoder().encode(`\uFEFF${text}`);
+  assert.deepEqual(parseWorldFile(bytes).world, world);
+});
+
+test('el archivo solo lleva los campos del formato', () => {
+  const built = buildWorldFile({
+    appVersion: '0.1.0',
+    exportedAt: T2,
+    world: { ...world, id: 'w1', sourceFolder: 'C:\\Juegos\\mundo', stats: {} },
+    marks: [],
+    markers: [{ ...marker(), worldId: 'w1' }],
+    snapshots: [{ ...snapshot(), id: 's1', worldId: 'w1' }],
+  });
+  assert.deepEqual(Object.keys(built.world), ['name', 'seed', 'platform', 'gameVersion', 'genVersion', 'isCustomMap']);
+  assert.equal('worldId' in built.markers[0], false);
+  assert.equal('id' in built.snapshots[0], false);
+  assert.ok(!serializeWorldFile(built).includes('Juegos'));
+});
+
+test('rechaza lo que no es un archivo de Bedrock Atlas', () => {
+  assert.throws(() => parseWorldFile('esto no es json'), /no es de Bedrock Atlas/);
+  assert.throws(() => parseWorldFile('{"format": 1, "world": '), /no es de Bedrock Atlas/);
+  assert.throws(() => parseWorldFile('[]'), /no es de Bedrock Atlas/);
+  assert.throws(() => parseWorldFile('{"name": "otra cosa"}'), /no es de Bedrock Atlas/);
+  assert.throws(() => parseWorldFile(tampered((f) => (f.format = '1'))), /no es de Bedrock Atlas/);
+  assert.throws(() => parseWorldFile(tampered((f) => (f.format = 0))), /no es de Bedrock Atlas/);
+  assert.throws(() => parseWorldFile(Uint8Array.of(0xff, 0xfe, 0x00, 0x7b)), /no es de Bedrock Atlas/);
+});
+
+test('un formato más nuevo pide actualizar la app', () => {
+  assert.throws(() => parseWorldFile(tampered((f) => (f.format = WORLD_FILE_FORMAT + 1))), /versión más nueva de la app \(formato 2\)/);
+});
+
+test('la seed debe ser un entero de 64 bits escrito como texto', () => {
+  for (const seed of ['abc', '', 4242, '9223372036854775808', '-9223372036854775809', '0042', '1e5', ' 42']) {
+    assert.throws(() => parseWorldFile(tampered((f) => (f.world.seed = seed))), /seed/, String(seed));
+  }
+  for (const seed of ['9223372036854775807', '-9223372036854775808', '0', '-1']) {
+    assert.equal(parseWorldFile(tampered((f) => (f.world.seed = seed))).world.seed, seed);
+  }
+});
+
+test('estados, dimensiones y categorías deben ser de la lista del contrato', () => {
+  assert.throws(() => parseWorldFile(tampered((f) => (f.marks[0].status = 'perdida'))), /marca 1 \(village\): estado: "perdida" no es una opción válida/);
+  assert.throws(() => parseWorldFile(tampered((f) => (f.marks[1].dim = 'aether'))), /marca 2 .*dimensión/i);
+  assert.throws(() => parseWorldFile(tampered((f) => (f.markers[1].category = 'tesoro'))), /marcador 2 \(«Bodega»\).*categoría/i);
+  assert.throws(() => parseWorldFile(tampered((f) => (f.snapshots[0].dim = 'cielo'))), /foto 1.*dimensión/i);
+  assert.throws(() => parseWorldFile(tampered((f) => (f.world.platform = 'switch'))), /mundo.*plataforma/i);
+});
+
+test('revisa cada marca, marcador y foto', () => {
+  const cases = [
+    [(f) => (f.marks[0].predX = 1.5), /X predicha/],
+    [(f) => (f.marks[1].realX = null), /movida necesita/],
+    [(f) => (f.marks[0].updatedAt = 'ayer'), /fecha ISO/],
+    [(f) => (f.marks[0].updatedAt = 'December 17, 1995 03:24:00'), /fecha ISO/],
+    [(f) => (f.marks[0].genVersion = ''), /generación/],
+    [(f) => f.marks.push(f.marks[0]), /dos marcas de la misma estructura/],
+    [(f) => (f.markers[0].name = '   '), /nombre del marcador/],
+    [(f) => (f.markers[0].id = '../otro'), /id del marcador/],
+    [(f) => (f.markers[1].id = 'marker-1'), /dos marcadores con el mismo id/],
+    [(f) => (f.markers[0].x = '10'), /la X debe ser un número entero/],
+    [(f) => (f.snapshots[0].png = 'no es base64!'), /imagen de la foto está dañada/],
+    [(f) => (f.snapshots[0].png = encodeBase64(Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8, 9))), /PNG/],
+    [(f) => (f.snapshots[0].scale = 0), /escala/],
+    [(f) => delete f.markers, /falta la lista de los marcadores/],
+    [(f) => (f.marks = {}), /falta la lista de las marcas/],
+    [(f) => (f.exportedAt = null), /fecha de exportación/],
+    [(f) => (f.world.name = ''), /nombre del mundo/],
+    [(f) => (f.world.genVersion = null), /generación/],
+  ];
+  for (const [change, error] of cases) assert.throws(() => parseWorldFile(tampered(change)), error, change.toString());
+});
+
+test('normaliza las fechas e ignora los campos que no conoce', () => {
+  const parsed = parseWorldFile(
+    tampered((f) => {
+      f.marks[0].updatedAt = '2026-12-20T04:00:00-06:00';
+      f.extra = { algo: 1 };
+      f.world.color = 'verde';
+    }),
+  );
+  assert.equal(parsed.marks[0].updatedAt, T1);
+  assert.equal('extra' in parsed, false);
+  assert.equal('color' in parsed.world, false);
+});
+
+test('base64 ida y vuelta, y rechaza lo que no es base64', () => {
+  for (let n = 0; n < 40; n++) {
+    const bytes = Uint8Array.from({ length: n }, (_, i) => (i * 37 + n) & 255);
+    const text = encodeBase64(bytes);
+    assert.equal(text, Buffer.from(bytes).toString('base64'));
+    assert.deepEqual([...decodeBase64(text)], [...bytes]);
+  }
+  for (const bad of ['abc', 'ab=c', '=abc', 'a===', 'ab c', 'abcd\n', 'ñañá', 42]) assert.equal(decodeBase64(bad), null, String(bad));
+});
+
+test('agrega la extensión solo si falta', () => {
+  assert.equal(withWorldFileExtension('C:\\x\\Mundo - 2026-12-22'), 'C:\\x\\Mundo - 2026-12-22.atlas.json');
+  assert.equal(withWorldFileExtension('C:\\x\\mundo.atlas.json'), 'C:\\x\\mundo.atlas.json');
+  assert.equal(withWorldFileExtension('C:\\x\\mundo.ATLAS.JSON'), 'C:\\x\\mundo.ATLAS.JSON');
+  assert.equal(withWorldFileExtension('C:\\x\\mundo.json'), 'C:\\x\\mundo.json');
+  assert.equal(withWorldFileExtension('C:\\x\\mundo.v2'), 'C:\\x\\mundo.v2.atlas.json');
+});
+
+test('el nombre de un mundo importado no repite uno existente', () => {
+  assert.equal(importedWorldName('Isla', ['Mundo']), 'Isla');
+  assert.equal(importedWorldName('Isla', ['isla ']), 'Isla (importado)');
+  assert.equal(importedWorldName('Isla', ['Isla', 'Isla (importado)']), 'Isla (importado 2)');
+  // Un mundo que ya era importado no junta dos "(importado)".
+  assert.equal(importedWorldName('Isla (importado)', ['Isla', 'Isla (importado)']), 'Isla (importado 2)');
+  assert.equal(importedWorldName('Isla (importado 2)', ['Isla (importado 2)']), 'Isla (importado)');
+  const long = 'x'.repeat(100);
+  const name = importedWorldName(long, [long]);
+  assert.equal(name.length, 100);
+  assert.ok(name.endsWith(' (importado)'));
+});
+
+test('el id derivado de un marcador es estable y distinto por mundo', () => {
+  const a = deriveMarkerId('marker-1', 'world-a');
+  assert.equal(a, deriveMarkerId('marker-1', 'world-a'));
+  assert.notEqual(a, deriveMarkerId('marker-1', 'world-b'));
+  assert.notEqual(a, deriveMarkerId('marker-2', 'world-a'));
+  assert.match(a, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+});
+
+// ---------------------------------------------------------------- planImport
+
+let counter = 0;
+const newId = () => `nuevo-${++counter}`;
+const empty = (worldId = 'w') => ({ worldId, marks: [], markers: [], snapshots: [], markerOwner: () => null, newId });
+
+test('en un mundo vacío se agrega todo', () => {
+  const file = parseWorldFile(serializeWorldFile(sampleFile()));
+  const plan = planImport(file, empty());
+  assert.equal(plan.marks.insert.length, 2);
+  assert.deepEqual(plan.markers.insert.map((m) => m.id), ['marker-1', 'marker-2']);
+  assert.equal(plan.snapshots.insert.length, 1);
+  assert.deepEqual([plan.marks.update.length, plan.markers.update.length], [0, 0]);
+});
+
+test('al unir se queda lo más reciente, se agrega lo que falta y no se borra nada', () => {
+  const file = parseWorldFile(serializeWorldFile(sampleFile()));
+  const target = {
+    ...empty('w'),
+    marks: [
+      { ...mark(), updatedAt: '2026-12-19T00:00:00.000Z' }, // más vieja que la del archivo → se actualiza
+      { dim: 'nether', type: 'fortress', predX: 0, predZ: 16, updatedAt: '2026-12-25T00:00:00.000Z' }, // más nueva → se queda
+      { dim: 'end', type: 'end_city', predX: 5, predZ: 5, updatedAt: T1 }, // solo en el destino → se queda
+    ],
+    markers: [
+      { id: 'marker-1', updatedAt: T1 }, // misma fecha → gana lo que ya está
+      { id: 'solo-aqui', updatedAt: T1 },
+    ],
+    snapshots: [{ dim: 'overworld', genVersion: '1.21.60', x0: -256, z0: -256, x1: 256, z1: 256, createdAt: T1 }],
+  };
+  const plan = planImport(file, target);
+  assert.deepEqual(plan.marks.update.map((m) => m.type), ['village']);
+  assert.deepEqual(plan.marks.insert, []);
+  assert.deepEqual(plan.markers.update, []);
+  assert.deepEqual(plan.markers.insert.map((m) => m.id), ['marker-2']);
+  assert.deepEqual(plan.snapshots.insert, []);
+  // El plan no tiene nada para borrar.
+  assert.deepEqual(Object.keys(plan.marks), ['insert', 'update']);
+  assert.deepEqual(Object.keys(plan.markers), ['insert', 'update']);
+  assert.deepEqual(Object.keys(plan.snapshots), ['insert']);
+});
+
+test('un id de marcador que ya es de otro mundo se deriva, y la segunda vez coincide', () => {
+  const file = parseWorldFile(serializeWorldFile(sampleFile()));
+  const owner = (id) => (id === 'marker-1' ? 'otro-mundo' : null);
+  const first = planImport(file, { ...empty('w'), markerOwner: owner });
+  const derived = deriveMarkerId('marker-1', 'w');
+  assert.deepEqual(first.markers.insert.map((m) => m.id), [derived, 'marker-2']);
+
+  const second = planImport(file, {
+    ...empty('w'),
+    markerOwner: owner,
+    markers: first.markers.insert.map((m) => ({ id: m.id, updatedAt: m.updatedAt })),
+  });
+  assert.deepEqual(second.markers.insert, []);
+  assert.deepEqual(second.markers.update, []);
+});
