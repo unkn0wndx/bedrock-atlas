@@ -171,6 +171,7 @@ export default function MapView({
   onSelect,
   showChunkGrid = false,
   showSlimeChunks = false,
+  statusFilter = null,
   onViewChange,
   onCenterSpawn,
   onGoTo,
@@ -226,6 +227,19 @@ export default function MapView({
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Alto de la leyenda de abajo, para que los avisos queden siempre encima de ella.
+  const infoRef = useRef(null);
+  useLayoutEffect(() => {
+    const info = infoRef.current;
+    const section = sectionRef.current;
+    if (!info || !section) return undefined;
+    const measure = () => section.style.setProperty('--map-info-h', `${info.offsetHeight}px`);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(info);
     return () => ro.disconnect();
   }, []);
 
@@ -688,7 +702,7 @@ export default function MapView({
 
       {children}
 
-      <div className="map-info" data-map-overlay>
+      <div className="map-info" data-map-overlay ref={infoRef}>
         <span className="map-coords" aria-live="off">
           X {here.x} · Z {here.z}
         </span>
@@ -696,12 +710,42 @@ export default function MapView({
           <span className="map-scale-bar" style={{ width: `${bar.px}px` }} aria-hidden="true" />
           {nf.format(bar.blocks)} {bar.blocks === 1 ? 'bloque' : 'bloques'}
         </span>
-        {STATUS_INFO.map((s) => (
-          <span key={s.key} className="map-legend-item">
-            <span className="map-swatch" data-status={s.key} aria-hidden="true" />
-            {s.label}
+        {statusFilter ? (
+          <span className="map-legend-filter" role="group" aria-label="Mostrar estructuras por estado">
+            {STATUS_INFO.map((s) => {
+              const shown = !statusFilter.hidden.has(s.key);
+              return (
+                <button
+                  key={s.key}
+                  type="button"
+                  className="map-legend-item map-legend-btn"
+                  aria-pressed={shown}
+                  title={shown ? `Ocultar: ${s.label}` : `Mostrar: ${s.label}`}
+                  onClick={() => statusFilter.onToggle(s.key)}
+                >
+                  <span className="map-swatch" data-status={s.key} aria-hidden="true" />
+                  {s.label}
+                </button>
+              );
+            })}
+            {statusFilter.hidden.size > 0 ? (
+              <button type="button" className="map-legend-link" onClick={statusFilter.onShowAll}>
+                Mostrar todas
+              </button>
+            ) : (
+              <button type="button" className="map-legend-link" onClick={statusFilter.onOnlyUnchecked}>
+                Solo sin revisar
+              </button>
+            )}
           </span>
-        ))}
+        ) : (
+          STATUS_INFO.map((s) => (
+            <span key={s.key} className="map-legend-item">
+              <span className="map-swatch" data-status={s.key} aria-hidden="true" />
+              {s.label}
+            </span>
+          ))
+        )}
         {loading && <span className="map-loading">Calculando el mapa…</span>}
       </div>
 

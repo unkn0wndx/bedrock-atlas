@@ -202,8 +202,9 @@ function StructureDetail({ item, genVersion, spawn, onSave, onClearMark, onCopy,
   );
 }
 
-function MarkerDetail({ marker, spawn, onCopy, onClose }) {
+function MarkerDetail({ marker, spawn, onCopy, onEdit, onRemove, onClose }) {
   const dist = spawn ? distance(marker.x, marker.z, spawn.x, spawn.z) : null;
+  const [confirmRemove, setConfirmRemove] = useState(false);
   return (
     <>
       <div className="map-detail-head">
@@ -239,6 +240,29 @@ function MarkerDetail({ marker, spawn, onCopy, onClose }) {
           Copiar coordenadas
         </button>
       </div>
+      <div className="map-btn-row">
+        <button type="button" className="map-btn-secondary" onClick={() => onEdit(marker)}>
+          Editar
+        </button>
+        {!confirmRemove && (
+          <button type="button" className="map-btn-secondary" onClick={() => setConfirmRemove(true)}>
+            Borrar
+          </button>
+        )}
+      </div>
+      {confirmRemove && (
+        <div className="map-confirm" role="alert">
+          <span>¿Borrar “{marker.name}” con su nota y lo que anotaste que guardas ahí? No se puede deshacer, salvo restaurando un respaldo.</span>
+          <div className="map-btn-row">
+            <button type="button" className="map-btn-danger" onClick={() => onRemove(marker)}>
+              Sí, borrar
+            </button>
+            <button type="button" className="map-btn-secondary" onClick={() => setConfirmRemove(false)}>
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
     </>
   );
 }
@@ -273,11 +297,14 @@ export default function DetailPanel({
   zoneMarkers,
   orphans,
   hiddenByZoom,
+  statusFiltered,
   selection,
   onSave,
   onClearMark,
   onCopy,
   onMarkerHere,
+  onEditMarker,
+  onRemoveMarker,
   onSelect,
   onFocusItem,
 }) {
@@ -302,7 +329,7 @@ export default function DetailPanel({
           onClose={close}
         />
       ) : marker ? (
-        <MarkerDetail key={marker.id} marker={marker} spawn={spawn} onCopy={onCopy} onClose={close} />
+        <MarkerDetail key={marker.id} marker={marker} spawn={spawn} onCopy={onCopy} onEdit={onEditMarker} onRemove={onRemoveMarker} onClose={close} />
       ) : (
         <div className="map-empty-detail">
           <h2>Elige una estructura</h2>
@@ -334,7 +361,9 @@ export default function DetailPanel({
         <summary>
           En esta zona: {zoneItems.length} {zoneItems.length === 1 ? 'estructura' : 'estructuras'}
           {zoneMarkers.length > 0 && ` y ${zoneMarkers.length} ${zoneMarkers.length === 1 ? 'marcador' : 'marcadores'}`}
+          {statusFiltered && ' (con filtro)'}
         </summary>
+        {statusFiltered && <p className="map-zone-hint">Algunos estados están ocultos. Cámbialo en la leyenda, abajo del mapa.</p>}
         {hiddenByZoom && <p className="map-zone-hint">Hay capas ocultas por estar muy lejos. Acércate para verlas.</p>}
         {zoneMarkers.length > 0 && (
           <ul className="map-zone-list">

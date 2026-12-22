@@ -23,9 +23,9 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 ## Fase 2: verificación y marcadores
 
 - [x] Estados por estructura: sin revisar, encontrada, completada, no existe, movida (con X/Y/Z real) y nota.
-- [ ] Filtros por estado ("ocultar completadas", "solo sin revisar").
+- [x] Filtros por estado ("ocultar completadas", "solo sin revisar"): la leyenda del mapa oculta o muestra cada estado y se recuerda.
 - [x] Marcadores propios con categoría, nota y contenido (se crean desde el mapa).
-- [ ] Editar y borrar marcadores desde el mapa (la API ya lo permite: `markers.update`, `markers.remove`).
+- [x] Editar y borrar marcadores desde el panel del mapa (borrar pide confirmación).
 - [x] Búsqueda de texto (FTS5) que lleva el mapa al resultado.
 - [x] Conversión de coordenadas Overworld ↔ Nether (÷8). (`core/tools/coords.mjs`)
 - [x] Herramientas: atajo por el Nether (dónde poner cada portal y dónde sales) y chunks de slimes, también como capa del mapa. (`core/tools/`, `docs/tools.md`)

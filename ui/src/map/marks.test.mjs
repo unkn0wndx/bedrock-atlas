@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildItems, coordsText, indexMarks, markKey, markPayload, orphanMarks, parseCoord, progressOf, toItem } from './marks.mjs';
+import { buildItems, coordsText, filterByStatus, indexMarks, markKey, markPayload, onlyUnchecked, orphanMarks, parseCoord, parseHiddenStatuses, progressOf, toItem, toggleStatus } from './marks.mjs';
 
 const mark = (type, predX, predZ, status, extra = {}) => ({
   dim: 'overworld',
@@ -128,4 +128,26 @@ test('coordenadas: texto para copiar y lectura de campos', () => {
   assert.ok(Number.isNaN(parseCoord('12.5')));
   assert.ok(Number.isNaN(parseCoord('abc')));
   assert.ok(Number.isNaN(parseCoord('99999999999')));
+});
+
+test('el filtro por estado oculta lo pedido y nunca las huérfanas', () => {
+  const items = [
+    { key: 'a', status: 'unchecked' },
+    { key: 'b', status: 'completed' },
+    { key: 'c', status: 'found' },
+    { key: 'd', status: 'completed', orphan: true },
+  ];
+  assert.equal(filterByStatus(items, new Set()), items);
+  assert.deepEqual(filterByStatus(items, new Set(['completed'])).map((i) => i.key), ['a', 'c', 'd']);
+  assert.deepEqual(filterByStatus(items, onlyUnchecked()).map((i) => i.key), ['a', 'd']);
+});
+
+test('alternar un estado y leer lo guardado', () => {
+  const one = toggleStatus(new Set(), 'found');
+  assert.deepEqual([...one], ['found']);
+  assert.deepEqual([...toggleStatus(one, 'found')], []);
+  assert.deepEqual([...parseHiddenStatuses('["completed","otro",3]')], ['completed']);
+  assert.deepEqual([...parseHiddenStatuses('no es json')], []);
+  assert.deepEqual([...parseHiddenStatuses(null)], []);
+  assert.deepEqual([...onlyUnchecked()].sort(), ['completed', 'found', 'missing', 'moved']);
 });

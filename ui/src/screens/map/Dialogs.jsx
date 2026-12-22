@@ -38,8 +38,9 @@ function Field({ label, children, hint, error }) {
 }
 
 /**
- * Agregar marcador: nombre, categoría, coordenadas, nota y contenido.
- * @param {{ initial: {x: number, y: number|null, z: number, name?: string, category?: string}, dimLabel: string,
+ * Agregar o editar un marcador: nombre, categoría, coordenadas, nota y contenido.
+ * Si `initial` trae `id`, se edita ese marcador.
+ * @param {{ initial: {id?: string, x: number, y: number|null, z: number, name?: string, category?: string, note?: string|null, contents?: string|null}, dimLabel: string,
  *   onSubmit: (data: object) => Promise<void>, onClose: () => void }} props
  */
 export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
@@ -50,8 +51,9 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
   const [x, setX] = useState(String(initial.x));
   const [y, setY] = useState(initial.y == null ? '' : String(initial.y));
   const [z, setZ] = useState(String(initial.z));
-  const [note, setNote] = useState('');
-  const [contents, setContents] = useState('');
+  const [note, setNote] = useState(initial.note ?? '');
+  const [contents, setContents] = useState(initial.contents ?? '');
+  const editing = Boolean(initial.id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [tried, setTried] = useState(false);
@@ -90,7 +92,7 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
     <dialog ref={ref} className="map-dialog" aria-labelledby={titleId}>
       <form onSubmit={submit} noValidate>
         <div className="map-dialog-head">
-          <h2 id={titleId}>Agregar marcador</h2>
+          <h2 id={titleId}>{editing ? 'Editar marcador' : 'Agregar marcador'}</h2>
           <button type="button" className="map-icon-btn" aria-label="Cerrar" onClick={onClose}>
             <Icon name="close" size={18} />
           </button>
@@ -135,7 +137,7 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
             Cancelar
           </button>
           <button type="submit" className="map-btn-primary" disabled={busy}>
-            {busy ? 'Guardando…' : 'Guardar marcador'}
+            {busy ? 'Guardando…' : editing ? 'Guardar cambios' : 'Guardar marcador'}
           </button>
         </div>
       </form>

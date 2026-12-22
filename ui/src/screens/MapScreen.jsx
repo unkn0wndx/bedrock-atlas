@@ -10,7 +10,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createEngineClient } from '../map/engine-client.mjs';
 import { Icon } from '../map/icons.jsx';
 import MapView, { createTileStore } from '../map/MapView.jsx';
-import { buildItems, coordsText, indexMarks, markKey, markPayload, orphanMarks, progressOf, toItem } from '../map/marks.mjs';
+import {
+  buildItems,
+  coordsText,
+  filterByStatus,
+  indexMarks,
+  markKey,
+  markPayload,
+  onlyUnchecked,
+  orphanMarks,
+  parseHiddenStatuses,
+  progressOf,
+  toItem,
+  toggleStatus,
+} from '../map/marks.mjs';
 import { DIM_LABELS, activeTypes, defaultLayers, groupsForTypes } from '../map/structure-types.mjs';
 import { useEngineValue, useStructurePredictions } from '../map/use-structures.mjs';
 import { inRect } from '../map/view.mjs';
@@ -23,6 +36,26 @@ import './map/map.css';
 const DEFAULT_BPP = 2;
 const FOCUS_BPP = 1;
 const EMPTY_PROGRESS = { total: 0, checked: 0, counts: {}, pct: 0 };
+const STORAGE_HIDDEN = 'atlas.map.hiddenStatuses';
+
+/** Estados ocultos en el mapa; se recuerdan entre sesiones en este equipo. */
+function useHiddenStatuses() {
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return parseHiddenStatuses(localStorage.getItem(STORAGE_HIDDEN));
+    } catch {
+      return new Set();
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_HIDDEN, JSON.stringify([...hidden]));
+    } catch {
+      // Sin almacenamiento local el filtro dura solo mientras la app está abierta.
+    }
+  }, [hidden]);
+  return [hidden, setHidden];
+}
 
 /** Motor en workers y caché de cuadros, compartidos entre mundos mientras la pantalla esté abierta. */
 function useEngineClient(enabled) {
@@ -123,6 +156,7 @@ function WorldMap({ world, settings, client, tileStore, engineError }) {
   const [goTo, setGoTo] = useState(null);
   const [notice, setNotice] = useState('');
   const [loadError, setLoadError] = useState(null);
+  const [hiddenStatuses, setHiddenStatuses] = useHiddenStatuses();
 
   // El ajuste "Poco confiables" manda sobre la capa.
   const showUnreliable = Boolean(settings?.showUnreliable);
@@ -225,10 +259,23 @@ function WorldMap({ world, settings, client, tileStore, engineError }) {
         : [],
     [predictions, marks, orphanKeys, active, viewInfo],
   );
+  const shownItems = useMemo(() => filterByStatus(items, hiddenStatuses), [items, hiddenStatuses]);
   const shownMarkers = layers.markers ? markers : [];
+  const statusFilter = useMemo(
+    () => ({
+      hidden: hiddenStatuses,
+      onToggle: (status) => setHiddenStatuses((h) => toggleStatus(h, status)),
+      onOnlyUnchecked: () => setHiddenStatuses(onlyUnchecked()),
+      onShowAll: () => setHiddenStatuses(new Set()),
+    }),
+    [hiddenStatuses, setHiddenStatuses],
+  );
 
   const viewRect = viewInfo?.viewRect ?? null;
-  const zoneItems = useMemo(() => (viewRect ? items.filter((it) => !it.orphan && inRect(viewRect, it.x, it.z)) : []), [items, viewRect]);
+  const zoneItems = useMemo(
+    () => (viewRect ? shownItems.filter((it) => !it.orphan && inRect(viewRect, it.x, it.z)) : []),
+    [shownItems, viewRect],
+  );
   const zoneMarkers = useMemo(() => (viewRect ? shownMarkers.filter((m) => inRect(viewRect, m.x, m.z)) : []), [shownMarkers, viewRect]);
   // El progreso solo cuenta los tipos que se predicen a este acercamiento; si no,
   // al alejarse saldría "8 de 8" contando solo las que ya marcaste.
@@ -392,8 +439,16 @@ function WorldMap({ world, settings, client, tileStore, engineError }) {
     return v ? { x: Math.floor(v.cx), z: Math.floor(v.cz) } : { x: 0, z: 0 };
   };
 
-  const createMarker = useCallback(
-    async (data) => {
+  const saveMarker = useCallback(
+    async (data, id) => {
+      if (id) {
+        const m = await atlas.markers.update(id, data);
+        setMarkers((list) => list.map((x) => (x.id === id ? m : x)));
+        setMarkerDialog(null);
+        setSelection({ kind: 'marker', id });
+        setNotice(`Marcador “${m.name}” actualizado`);
+        return;
+      }
       const m = await atlas.markers.create(world.id, { dim, ...data });
       setMarkers((list) => [...list, m]);
       setMarkerDialog(null);
@@ -402,6 +457,20 @@ function WorldMap({ world, settings, client, tileStore, engineError }) {
       setNotice(`Marcador “${m.name}” guardado`);
     },
     [atlas, world.id, dim],
+  );
+
+  const removeMarker = useCallback(
+    async (marker) => {
+      try {
+        await atlas.markers.remove(marker.id);
+        setMarkers((list) => list.filter((x) => x.id !== marker.id));
+        setSelection(null);
+        setNotice(`Marcador “${marker.name}” borrado`);
+      } catch (err) {
+        setNotice(`No se pudo borrar el marcador: ${err?.message ?? err}`);
+      }
+    },
+    [atlas],
   );
 
   const saveSnapshot = useCallback(async () => {
@@ -444,8 +513,9 @@ function WorldMap({ world, settings, client, tileStore, engineError }) {
             dim={dim}
             tileStore={tileStore}
             initialView={{ cx: 0.5, cz: 0.5, bpp: DEFAULT_BPP }}
-            items={items}
+            items={shownItems}
             markers={shownMarkers}
+            statusFilter={statusFilter}
             spawn={spawn ? { x: spawn.x, z: spawn.z, label: spawn.aria } : null}
             selection={selection}
             onSelect={select}
@@ -484,17 +554,20 @@ function WorldMap({ world, settings, client, tileStore, engineError }) {
           zoneMarkers={zoneMarkers}
           orphans={orphans}
           hiddenByZoom={active.tooFar}
+          statusFiltered={hiddenStatuses.size > 0}
           selection={selection}
           onSave={saveMark}
           onClearMark={clearMark}
           onCopy={copyCoords}
           onMarkerHere={(p) => setMarkerDialog(p)}
+          onEditMarker={(m) => setMarkerDialog({ ...m })}
+          onRemoveMarker={removeMarker}
           onSelect={select}
           onFocusItem={focusItem}
         />
       </div>
       {markerDialog && (
-        <MarkerDialog initial={markerDialog} dimLabel={DIM_LABELS[dim]} onSubmit={createMarker} onClose={closeMarkerDialog} />
+        <MarkerDialog initial={markerDialog} dimLabel={DIM_LABELS[dim]} onSubmit={(data) => saveMarker(data, markerDialog.id)} onClose={closeMarkerDialog} />
       )}
       {goTo && (
         <GoToDialog

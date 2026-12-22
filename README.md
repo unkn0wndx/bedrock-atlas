@@ -16,7 +16,7 @@ Todo es local: no hay cuentas ni servidores.
 | 0. Motor | Motor de Bedrock compilado a WebAssembly, API en JS, pruebas comparadas contra Chunkbase | ✅ Listo |
 | 0. Diseño | Prototipo navegable y sistema de diseño en [`docs/design/`](docs/design/) | ✅ Listo |
 | 1. App base | Electron + SQLite, lista de mundos, importar de la PC, mapa con estructuras, herramientas | ✅ Listo |
-| 2. Verificación | Estados de estructuras, correcciones, marcadores, búsqueda | Casi: faltan filtros por estado y editar marcadores |
+| 2. Verificación | Estados de estructuras, correcciones, marcadores, búsqueda | ✅ Listo (falta probar las herramientas en el juego) |
 | 3. Respaldos | Respaldo automático a OneDrive, restaurar, exportar mundo, capturas del mapa | Casi: falta exportar un mundo |
 | 4. Actualizaciones | Instalador y actualización automática desde GitHub Releases | Pendiente |
 | 5. Teléfono | Misma app como web instalable o Capacitor, sincronizada por la carpeta de OneDrive | Idea |

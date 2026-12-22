@@ -535,6 +535,42 @@
   align-items: center;
   gap: 5px;
 }
+/* La leyenda también filtra: cada estado se puede ocultar del mapa. */
+.map-legend-filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+}
+.map-legend-btn,
+.map-legend-link {
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.map-legend-btn:hover {
+  background: var(--hover);
+}
+.map-legend-btn[aria-pressed='false'] {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.map-legend-btn[aria-pressed='false'] .map-swatch {
+  opacity: 0.35;
+}
+.map-legend-link {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.map-legend-link:hover {
+  color: var(--link-hover);
+}
 .map-swatch {
   width: 10px;
   height: 10px;
@@ -610,7 +646,8 @@
 .map-toast {
   position: absolute;
   left: 50%;
-  bottom: 70px;
+  /* 14px del borde + alto de la leyenda + aire. */
+  bottom: calc(var(--map-info-h, 56px) + 24px);
   transform: translateX(-50%);
   max-width: calc(100% - 32px);
   padding: 8px 14px;

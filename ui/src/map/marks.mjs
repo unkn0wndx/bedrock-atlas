@@ -148,3 +148,41 @@ export function parseCoord(text) {
   const n = Number(s);
   return Math.abs(n) <= 30_000_000 ? n : NaN;
 }
+
+// --- Filtro por estado --------------------------------------------------------------
+
+const STATUSES = ['unchecked', 'found', 'completed', 'missing', 'moved'];
+
+/**
+ * Quita del mapa las estructuras cuyo estado está oculto. Las huérfanas siempre se ven:
+ * el usuario tiene que decidir qué hacer con ellas (AGENTS.md, regla 5).
+ * @param {Array<{status: string, orphan?: boolean}>} items
+ * @param {Set<string>} hidden  estados ocultos
+ */
+export function filterByStatus(items, hidden) {
+  if (!hidden?.size) return items;
+  return items.filter((it) => it.orphan || !hidden.has(it.status ?? 'unchecked'));
+}
+
+/** Oculta o muestra un estado. Devuelve un Set nuevo. */
+export function toggleStatus(hidden, status) {
+  const next = new Set(hidden);
+  if (next.has(status)) next.delete(status);
+  else next.add(status);
+  return next;
+}
+
+/** Estados ocultos para ver solo las estructuras sin revisar. */
+export function onlyUnchecked() {
+  return new Set(STATUSES.filter((s) => s !== 'unchecked'));
+}
+
+/** Lee la lista de estados ocultos guardada (tolera basura). */
+export function parseHiddenStatuses(text) {
+  try {
+    const list = JSON.parse(text ?? '[]');
+    return new Set(Array.isArray(list) ? list.filter((s) => STATUSES.includes(s)) : []);
+  } catch {
+    return new Set();
+  }
+}
