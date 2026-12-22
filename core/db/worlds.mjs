@@ -1,0 +1,182 @@
+// Mundos y sus estadísticas (marcas por estado y número de marcadores).
+
+import { transaction } from './sql.mjs';
+import {
+  PLATFORMS,
+  STRUCTURE_STATUS,
+  bool,
+  checkKeys,
+  gameVersionText,
+  genVersionText,
+  isoDate,
+  oneOf,
+  optionalText,
+  requireObject,
+  requiredText,
+  seedText,
+} from './validate.mjs';
+
+const COLUMNS =
+  'id, name, seed, platform, game_version, gen_version, source_folder, is_custom_map, created_at, updated_at, last_opened_at';
+
+const UPDATABLE = ['name', 'gameVersion', 'genVersion', 'isCustomMap', 'lastOpenedAt'];
+
+function emptyStats() {
+  return {
+    marks: /** @type {Record<import('../api/contract.mjs').StructureStatus, number>} */ (
+      Object.fromEntries(STRUCTURE_STATUS.map((s) => [s, 0]))
+    ),
+    markers: 0,
+  };
+}
+
+/** @returns {import('../api/contract.mjs').World} */
+function toWorld(row, stats = emptyStats()) {
+  return {
+    id: row.id,
+    name: row.name,
+    seed: row.seed,
+    platform: row.platform,
+    gameVersion: row.game_version,
+    genVersion: row.gen_version,
+    sourceFolder: row.source_folder,
+    isCustomMap: row.is_custom_map === 1,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    lastOpenedAt: row.last_opened_at,
+    stats,
+  };
+}
+
+/**
+ * @param {(sql: string) => any} q
+ * @param {any} db
+ * @param {{ now: () => string, newId: () => string }} ctx
+ */
+export function createWorldRepository(q, db, { now, newId }) {
+  /** Estadísticas de un mundo, o de todos si `worldId` es null. */
+  function statsFor(worldId) {
+    const where = worldId == null ? '' : 'WHERE world_id = ?';
+    const args = worldId == null ? [] : [worldId];
+    const byWorld = new Map();
+    const get = (id) => {
+      if (!byWorld.has(id)) byWorld.set(id, emptyStats());
+      return byWorld.get(id);
+    };
+    for (const row of q(`SELECT world_id, status, count(*) AS n FROM structure_mark ${where} GROUP BY world_id, status`).all(
+      ...args,
+    )) {
+      get(row.world_id).marks[row.status] = row.n;
+    }
+    for (const row of q(`SELECT world_id, count(*) AS n FROM marker ${where} GROUP BY world_id`).all(...args)) {
+      get(row.world_id).markers = row.n;
+    }
+    return byWorld;
+  }
+
+  return {
+    /** Mundos del más reciente al más viejo (por última vez abierto o por creación). */
+    list() {
+      const rows = q(`SELECT ${COLUMNS} FROM world ORDER BY coalesce(last_opened_at, created_at) DESC, name`).all();
+      const stats = statsFor(null);
+      return rows.map((row) => toWorld(row, stats.get(row.id)));
+    },
+
+    get(id) {
+      if (typeof id !== 'string') return null;
+      const row = q(`SELECT ${COLUMNS} FROM world WHERE id = ?`).get(id);
+      return row ? toWorld(row, statsFor(id).get(id)) : null;
+    },
+
+    exists(id) {
+      return typeof id === 'string' && !!q('SELECT 1 AS ok FROM world WHERE id = ?').get(id);
+    },
+
+    /** Carpetas del juego de los mundos ya agregados. */
+    sourceFolders() {
+      return q('SELECT source_folder FROM world WHERE source_folder IS NOT NULL')
+        .all()
+        .map((r) => r.source_folder);
+    },
+
+    /**
+     * @param {{ name: string, seed: string, platform: string, gameVersion?: string|null, genVersion: string,
+     *   sourceFolder?: string|null, isCustomMap?: boolean }} input
+     *   `genVersion` es obligatoria aquí: la plataforma la calcula con el motor si el usuario no la eligió.
+     */
+    add(input) {
+      requireObject(input, 'Mundo');
+      checkKeys(input, ['name', 'seed', 'platform', 'gameVersion', 'genVersion', 'sourceFolder', 'isCustomMap'], 'Mundo');
+      const world = {
+        id: newId(),
+        name: requiredText(input.name, 'el nombre del mundo', 100),
+        seed: seedText(input.seed),
+        platform: oneOf(input.platform, PLATFORMS, 'Plataforma'),
+        gameVersion: gameVersionText(input.gameVersion),
+        genVersion: genVersionText(input.genVersion),
+        sourceFolder: optionalText(input.sourceFolder, 'la carpeta del mundo', 1024),
+        isCustomMap: input.isCustomMap == null ? false : bool(input.isCustomMap, 'mapa descargado'),
+      };
+      if (
+        world.sourceFolder &&
+        q('SELECT 1 AS ok FROM world WHERE source_folder = ? COLLATE NOCASE').get(world.sourceFolder)
+      ) {
+        throw new Error('Ese mundo de la PC ya está en tus mundos');
+      }
+      const at = now();
+      q(
+        `INSERT INTO world (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+      ).run(
+        world.id,
+        world.name,
+        world.seed,
+        world.platform,
+        world.gameVersion,
+        world.genVersion,
+        world.sourceFolder,
+        world.isCustomMap ? 1 : 0,
+        at,
+        at,
+      );
+      return this.get(world.id);
+    },
+
+    /**
+     * Cambia nombre, versiones, "mapa descargado" o la última vez abierto.
+     * La seed no se cambia: es la identidad del mapa.
+     */
+    update(id, patch) {
+      requireObject(patch, 'Cambios del mundo');
+      checkKeys(patch, UPDATABLE, 'Mundo');
+      const current = this.get(id);
+      if (!current) throw new Error('No existe ese mundo');
+
+      const sets = [];
+      const args = [];
+      const put = (column, value) => {
+        sets.push(`${column} = ?`);
+        args.push(value);
+      };
+      if (patch.name !== undefined) put('name', requiredText(patch.name, 'el nombre del mundo', 100));
+      if (patch.gameVersion !== undefined) put('game_version', gameVersionText(patch.gameVersion));
+      if (patch.genVersion !== undefined) put('gen_version', genVersionText(patch.genVersion));
+      if (patch.isCustomMap !== undefined) put('is_custom_map', bool(patch.isCustomMap, 'mapa descargado') ? 1 : 0);
+      const edited = sets.length > 0;
+      if (patch.lastOpenedAt !== undefined) {
+        put('last_opened_at', patch.lastOpenedAt === null ? null : isoDate(patch.lastOpenedAt, 'la fecha de apertura'));
+      }
+      if (!sets.length) return current;
+      // Abrir el mundo no es una edición: no cambia updated_at.
+      if (edited) put('updated_at', now());
+      q(`UPDATE world SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
+      return this.get(id);
+    },
+
+    /** Borra el mundo con sus marcas, marcadores y fotos. No toca la carpeta del juego. */
+    remove(id) {
+      transaction(db, () => {
+        q('DELETE FROM world WHERE id = ?').run(id);
+      });
+    },
+  };
+}

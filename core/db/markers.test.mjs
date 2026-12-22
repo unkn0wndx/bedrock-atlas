@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import { buildFtsQuery, createRepositories, migrate } from './index.mjs';
+
+function setup() {
+  const db = new DatabaseSync(':memory:');
+  migrate(db);
+  let t = Date.parse('2026-12-22T12:00:00.000Z');
+  let n = 0;
+  const repos = createRepositories(db, { now: () => new Date((t += 1000)), newId: () => `m-${++n}` });
+  const world = repos.worlds.add({ name: 'Mundo de prueba', seed: '4242', platform: 'pc', genVersion: '1.21.60' });
+  return { db, repos, world };
+}
+
+const chest = { dim: 'overworld', category: 'storage', name: 'Bodega principal', x: 10, y: 64, z: -20 };
+
+test('crea, lista, cambia y borra marcadores', () => {
+  const { repos, world } = setup();
+  const m = repos.markers.create(world.id, { ...chest, color: '#57D38C', contents: 'Diamantes y hierro' });
+  assert.equal(m.worldId, world.id);
+  assert.equal(m.name, 'Bodega principal');
+  assert.equal(m.note, null);
+  assert.equal(m.contents, 'Diamantes y hierro');
+  repos.markers.create(world.id, { dim: 'nether', category: 'portal', name: 'Portal de la base', x: 1, z: -2 });
+
+  assert.equal(repos.markers.list(world.id).length, 2);
+  assert.deepEqual(repos.markers.list(world.id, 'overworld').map((x) => x.id), [m.id]);
+
+  const changed = repos.markers.update(m.id, { note: 'Junto al lago', y: null });
+  assert.equal(changed.note, 'Junto al lago');
+  assert.equal(changed.y, null);
+  assert.equal(changed.contents, 'Diamantes y hierro'); // lo que no viene no se toca
+  assert.notEqual(changed.updatedAt, m.updatedAt);
+
+  repos.markers.remove(m.id);
+  assert.equal(repos.markers.get(m.id), null);
+  assert.equal(repos.markers.list(world.id).length, 1);
+});
+
+test('valida los marcadores', () => {
+  const { repos, world } = setup();
+  assert.throws(() => repos.markers.create(world.id, { ...chest, category: 'cofre' }), /Categoría: "cofre" no es una opción válida/);
+  assert.throws(() => repos.markers.create(world.id, { ...chest, name: '' }), /Falta el nombre/);
+  assert.throws(() => repos.markers.create(world.id, { ...chest, x: '10' }), /entero/);
+  assert.throws(() => repos.markers.create('no-existe', chest), /No existe ese mundo/);
+  assert.throws(() => repos.markers.update('no-existe', { name: 'x' }), /No existe ese marcador/);
+  assert.throws(() => repos.markers.update(repos.markers.create(world.id, chest).id, { worldId: 'otro' }), /"worldId" no se puede guardar/);
+});
+
+test('arma consultas de búsqueda seguras', () => {
+  assert.equal(buildFtsQuery('  '), null);
+  assert.equal(buildFtsQuery('***'), null);
+  assert.equal(buildFtsQuery('diam'), '"diam"*');
+  assert.equal(buildFtsQuery('cofre "de" (oro) OR'), '"cofre"* "de"* "oro"* "OR"*');
+});
+
+test('busca en nombre, nota y contenido de marcadores, sin importar acentos', () => {
+  const { repos, world } = setup();
+  repos.markers.create(world.id, { ...chest, contents: 'Diamantes, hierro y redstone' });
+  repos.markers.create(world.id, { ...chest, name: 'Granja de hierro', category: 'farm', note: 'Cerca de la aldea', x: 300, z: 300 });
+
+  const diam = repos.search.query(world.id, 'diam');
+  assert.equal(diam.length, 1);
+  assert.deepEqual(
+    { ...diam[0], markerId: undefined },
+    { kind: 'marker', dim: 'overworld', x: 10, z: -20, title: 'Bodega principal', snippet: 'Diamantes, hierro y redstone', markerId: undefined },
+  );
+  assert.equal(repos.search.query(world.id, 'hierro').length, 2);
+  // El nombre pesa más que el contenido.
+  assert.equal(repos.search.query(world.id, 'hierro')[0].title, 'Granja de hierro');
+  assert.equal(repos.search.query(world.id, 'BODEGA')[0].title, 'Bodega principal');
+  assert.equal(repos.search.query(world.id, 'aldéa').length, 1);
+  assert.deepEqual(repos.search.query(world.id, 'esmeraldas'), []);
+  assert.deepEqual(repos.search.query(world.id, '"('), []);
+});
+
+test('busca en las notas de estructuras y usa la posición real si está movida', () => {
+  const { repos, world } = setup();
+  repos.marks.set(world.id, {
+    dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'moved', realX: 120, realZ: -190,
+    note: 'Aldea con herrería y cama', genVersion: '1.21.60',
+  });
+  repos.marks.set(world.id, { dim: 'nether', type: 'fortress', predX: 0, predZ: 16, status: 'found', note: 'Faltan las verrugas', genVersion: '1.21.60' });
+
+  const [village] = repos.search.query(world.id, 'herreria');
+  assert.deepEqual(village, {
+    kind: 'mark', dim: 'overworld', x: 120, z: -190, title: 'village', snippet: 'Aldea con herrería y cama',
+    type: 'village', predX: 96, predZ: -208,
+  });
+  const [fortress] = repos.search.query(world.id, 'verrugas');
+  assert.deepEqual([fortress.kind, fortress.dim, fortress.x, fortress.z], ['mark', 'nether', 0, 16]);
+});
+
+test('la búsqueda se mantiene al día con cambios y borrados, y no mezcla mundos', () => {
+  const { repos, world } = setup();
+  const other = repos.worlds.add({ name: 'Otro', seed: '1', platform: 'xbox', genVersion: '1.21.60' });
+  const m = repos.markers.create(world.id, { ...chest, contents: 'Diamantes' });
+  repos.markers.create(other.id, { ...chest, contents: 'Diamantes' });
+  assert.equal(repos.search.query(world.id, 'diamantes').length, 1);
+
+  repos.markers.update(m.id, { contents: 'Solo oro' });
+  assert.deepEqual(repos.search.query(world.id, 'diamantes'), []);
+  assert.equal(repos.search.query(world.id, 'oro').length, 1);
+
+  repos.markers.remove(m.id);
+  assert.deepEqual(repos.search.query(world.id, 'oro'), []);
+
+  const mark = { dim: 'overworld', type: 'igloo', predX: 0, predZ: 0 };
+  repos.marks.set(world.id, { ...mark, status: 'found', note: 'Tiene sótano', genVersion: '1.21.60' });
+  repos.marks.set(world.id, { ...mark, status: 'completed', note: 'Sótano saqueado', genVersion: '1.21.60' });
+  assert.equal(repos.search.query(world.id, 'saqueado').length, 1);
+  assert.equal(repos.search.query(world.id, 'tiene').length, 0);
+  repos.marks.clear(world.id, mark);
+  assert.deepEqual(repos.search.query(world.id, 'sotano'), []);
+});

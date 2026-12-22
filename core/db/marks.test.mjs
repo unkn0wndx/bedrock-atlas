@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { test } from 'node:test';
+import { createRepositories, migrate } from './index.mjs';
+
+function setup() {
+  const db = new DatabaseSync(':memory:');
+  migrate(db);
+  let t = Date.parse('2026-12-22T12:00:00.000Z');
+  const repos = createRepositories(db, { now: () => new Date((t += 1000)) });
+  const world = repos.worlds.add({ name: 'Mundo de prueba', seed: '4242', platform: 'pc', genVersion: '1.21.60' });
+  return { db, repos, world };
+}
+
+const key = { dim: 'overworld', type: 'village', predX: 96, predZ: -208 };
+
+test('guarda una marca y la lista por dimensión', () => {
+  const { repos, world } = setup();
+  const m = repos.marks.set(world.id, { ...key, status: 'found', note: 'Tiene herrería', genVersion: '1.21.60' });
+  assert.deepEqual(m, {
+    ...key,
+    status: 'found',
+    realX: null,
+    realY: null,
+    realZ: null,
+    note: 'Tiene herrería',
+    genVersion: '1.21.60',
+    updatedAt: m.updatedAt,
+  });
+  repos.marks.set(world.id, { dim: 'nether', type: 'fortress', predX: 0, predZ: 0, status: 'completed', genVersion: '1.21.60' });
+  assert.deepEqual(repos.marks.list(world.id, 'overworld'), [m]);
+  assert.equal(repos.marks.list(world.id, 'nether').length, 1);
+  assert.equal(repos.marks.list(world.id).length, 2);
+  assert.deepEqual(repos.marks.get(world.id, key), m);
+});
+
+test('la misma llave actualiza la marca en lugar de duplicarla', () => {
+  const { repos, world } = setup();
+  repos.marks.set(world.id, { ...key, status: 'found', genVersion: '1.21.60' });
+  repos.marks.set(world.id, { ...key, status: 'completed', genVersion: '1.21.60' });
+  const list = repos.marks.list(world.id, 'overworld');
+  assert.equal(list.length, 1);
+  assert.equal(list[0].status, 'completed');
+});
+
+test('movida guarda las coordenadas reales y la posición predicha sigue siendo la llave', () => {
+  const { repos, world } = setup();
+  assert.throws(
+    () => repos.marks.set(world.id, { ...key, status: 'moved', realX: 120, genVersion: '1.21.60' }),
+    /coordenadas X y Z reales/,
+  );
+  const m = repos.marks.set(world.id, { ...key, status: 'moved', realX: 120, realY: 64, realZ: -190, genVersion: '1.21.60' });
+  assert.deepEqual([m.predX, m.predZ, m.realX, m.realY, m.realZ], [96, -208, 120, 64, -190]);
+});
+
+test('cambiar solo el estado no borra la nota ni las coordenadas; null sí las borra', () => {
+  const { repos, world } = setup();
+  repos.marks.set(world.id, { ...key, status: 'moved', realX: 120, realZ: -190, note: 'Al lado del río', genVersion: '1.21.60' });
+  const found = repos.marks.set(world.id, { ...key, status: 'completed', genVersion: '1.21.60' });
+  assert.equal(found.note, 'Al lado del río');
+  assert.equal(found.realX, 120);
+  const cleared = repos.marks.set(world.id, { ...key, status: 'completed', note: null, realX: null, realZ: null, genVersion: '1.21.60' });
+  assert.equal(cleared.note, null);
+  assert.equal(cleared.realX, null);
+});
+
+test('las marcas no se borran al cambiar la generación del mundo (regla 5)', () => {
+  const { repos, world } = setup();
+  repos.marks.set(world.id, { ...key, status: 'completed', genVersion: '1.21.60' });
+  repos.worlds.update(world.id, { genVersion: '26.60' });
+  const [m] = repos.marks.list(world.id, 'overworld');
+  assert.equal(m.genVersion, '1.21.60'); // la interfaz decide si quedó huérfana
+  assert.equal(m.status, 'completed');
+});
+
+test('clear quita la marca y la estructura vuelve a sin revisar', () => {
+  const { repos, world } = setup();
+  repos.marks.set(world.id, { ...key, status: 'missing', genVersion: '1.21.60' });
+  repos.marks.clear(world.id, key);
+  assert.deepEqual(repos.marks.list(world.id, 'overworld'), []);
+  assert.equal(repos.marks.get(world.id, key), null);
+  repos.marks.clear(world.id, key); // otra vez no falla
+});
+
+test('rechaza estados, dimensiones y mundos que no existen', () => {
+  const { repos, world } = setup();
+  assert.throws(() => repos.marks.set(world.id, { ...key, status: 'perdida', genVersion: '1.21.60' }), /Estado: "perdida" no es una opción válida/);
+  assert.throws(() => repos.marks.set(world.id, { ...key, dim: 'aether', status: 'found', genVersion: '1.21.60' }), /Dimensión: "aether" no es una opción válida/);
+  assert.throws(() => repos.marks.set(world.id, { ...key, predX: 1.5, status: 'found', genVersion: '1.21.60' }), /entero/);
+  assert.throws(() => repos.marks.set(world.id, { ...key, status: 'found' }), /versión de generación/);
+  assert.throws(() => repos.marks.set('no-existe', { ...key, status: 'found', genVersion: '1.21.60' }), /No existe ese mundo/);
+});

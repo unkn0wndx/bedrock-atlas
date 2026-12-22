@@ -1,0 +1,124 @@
+// Marcadores propios: bases, cofres, portales, granjas...
+
+import {
+  DIMENSIONS,
+  MARKER_CATEGORIES,
+  checkKeys,
+  int,
+  oneOf,
+  optionalInt,
+  optionalText,
+  requireObject,
+  requiredText,
+} from './validate.mjs';
+
+const COLUMNS = 'id, world_id, dim, category, name, x, y, z, color, icon, note, contents, created_at, updated_at';
+// Cada campo del contrato se llama igual que su columna.
+const FIELDS = ['dim', 'category', 'name', 'x', 'y', 'z', 'color', 'icon', 'note', 'contents'];
+
+/** Valida un campo del marcador y lo deja listo para guardar. */
+const PARSERS = {
+  dim: (v) => oneOf(v, DIMENSIONS, 'Dimensión'),
+  category: (v) => oneOf(v, MARKER_CATEGORIES, 'Categoría'),
+  name: (v) => requiredText(v, 'el nombre del marcador', 100),
+  x: (v) => int(v, 'la X'),
+  y: (v) => optionalInt(v, 'la Y'),
+  z: (v) => int(v, 'la Z'),
+  color: (v) => optionalText(v, 'el color', 32),
+  icon: (v) => optionalText(v, 'el ícono', 32),
+  note: (v) => optionalText(v, 'la nota'),
+  contents: (v) => optionalText(v, 'el contenido'),
+};
+
+/** @returns {import('../api/contract.mjs').Marker} */
+function toMarker(row) {
+  return {
+    id: row.id,
+    worldId: row.world_id,
+    dim: row.dim,
+    category: row.category,
+    name: row.name,
+    x: row.x,
+    y: row.y,
+    z: row.z,
+    color: row.color,
+    icon: row.icon,
+    note: row.note,
+    contents: row.contents,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+/**
+ * @param {(sql: string) => any} q
+ * @param {{ now: () => string, newId: () => string, worldExists: (id: string) => boolean }} ctx
+ */
+export function createMarkerRepository(q, { now, newId, worldExists }) {
+  return {
+    list(worldId, dim) {
+      if (dim == null) {
+        return q(`SELECT ${COLUMNS} FROM marker WHERE world_id = ? ORDER BY created_at, seq`).all(worldId).map(toMarker);
+      }
+      oneOf(dim, DIMENSIONS, 'Dimensión');
+      return q(`SELECT ${COLUMNS} FROM marker WHERE world_id = ? AND dim = ? ORDER BY created_at, seq`)
+        .all(worldId, dim)
+        .map(toMarker);
+    },
+
+    get(id) {
+      const row = q(`SELECT ${COLUMNS} FROM marker WHERE id = ?`).get(id);
+      return row ? toMarker(row) : null;
+    },
+
+    create(worldId, input) {
+      requireObject(input, 'Marcador');
+      checkKeys(input, FIELDS, 'Marcador');
+      if (!worldExists(worldId)) throw new Error('No existe ese mundo');
+      const m = Object.fromEntries(FIELDS.map((f) => [f, PARSERS[f](input[f])]));
+      const id = newId();
+      const at = now();
+      q(`INSERT INTO marker (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        id,
+        worldId,
+        m.dim,
+        m.category,
+        m.name,
+        m.x,
+        m.y,
+        m.z,
+        m.color,
+        m.icon,
+        m.note,
+        m.contents,
+        at,
+        at,
+      );
+      return this.get(id);
+    },
+
+    /** Cambio parcial: solo se tocan los campos que vienen. `null` borra un campo opcional. */
+    update(id, patch) {
+      requireObject(patch, 'Cambios del marcador');
+      checkKeys(patch, FIELDS, 'Marcador');
+      if (!this.get(id)) throw new Error('No existe ese marcador');
+      const sets = [];
+      const args = [];
+      for (const field of FIELDS) {
+        if (patch[field] === undefined) continue;
+        sets.push(`${field} = ?`);
+        args.push(PARSERS[field](patch[field]));
+      }
+      if (sets.length) {
+        sets.push('updated_at = ?');
+        args.push(now());
+        q(`UPDATE marker SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
+      }
+      return this.get(id);
+    },
+
+    remove(id) {
+      q('DELETE FROM marker WHERE id = ?').run(id);
+    },
+  };
+}

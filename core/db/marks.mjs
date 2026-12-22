@@ -1,0 +1,126 @@
+// Marcas de estructuras: lo que el usuario sabe de cada estructura predicha.
+//
+// La llave es (mundo, dimensión, tipo, X predicha, Z predicha). Las marcas nunca se
+// borran porque cambie la predicción (regla 5): si una versión nueva del motor ya
+// no predice esa estructura, la marca sigue aquí y la interfaz la muestra como huérfana.
+
+import {
+  DIMENSIONS,
+  STRUCTURE_STATUS,
+  checkKeys,
+  genVersionText,
+  int,
+  oneOf,
+  optionalInt,
+  optionalText,
+  requireObject,
+  requiredText,
+} from './validate.mjs';
+
+const COLUMNS = 'dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, gen_version, updated_at';
+const KEY_FIELDS = ['dim', 'type', 'predX', 'predZ'];
+const SET_FIELDS = [...KEY_FIELDS, 'status', 'realX', 'realY', 'realZ', 'note', 'genVersion'];
+
+/** @returns {import('../api/contract.mjs').StructureMark} */
+function toMark(row) {
+  return {
+    dim: row.dim,
+    type: row.type,
+    predX: row.pred_x,
+    predZ: row.pred_z,
+    status: row.status,
+    realX: row.real_x,
+    realY: row.real_y,
+    realZ: row.real_z,
+    note: row.note,
+    genVersion: row.gen_version,
+    updatedAt: row.updated_at,
+  };
+}
+
+/** Valida la llave de una estructura. */
+export function markKey(input) {
+  requireObject(input, 'Estructura');
+  return {
+    dim: oneOf(input.dim, DIMENSIONS, 'Dimensión'),
+    type: requiredText(input.type, 'el tipo de estructura', 64),
+    predX: int(input.predX, 'la X predicha'),
+    predZ: int(input.predZ, 'la Z predicha'),
+  };
+}
+
+/**
+ * @param {(sql: string) => any} q
+ * @param {{ now: () => string, worldExists: (id: string) => boolean }} ctx
+ */
+export function createMarkRepository(q, { now, worldExists }) {
+  function get(worldId, key) {
+    const row = q(
+      `SELECT ${COLUMNS} FROM structure_mark WHERE world_id = ? AND dim = ? AND type = ? AND pred_x = ? AND pred_z = ?`,
+    ).get(worldId, key.dim, key.type, key.predX, key.predZ);
+    return row ? toMark(row) : null;
+  }
+
+  return {
+    /** Marcas de un mundo en una dimensión (o en todas si `dim` no se pasa). */
+    list(worldId, dim) {
+      if (dim == null) {
+        return q(`SELECT ${COLUMNS} FROM structure_mark WHERE world_id = ? ORDER BY dim, type, pred_x, pred_z`)
+          .all(worldId)
+          .map(toMark);
+      }
+      oneOf(dim, DIMENSIONS, 'Dimensión');
+      return q(`SELECT ${COLUMNS} FROM structure_mark WHERE world_id = ? AND dim = ? ORDER BY type, pred_x, pred_z`)
+        .all(worldId, dim)
+        .map(toMark);
+    },
+
+    get(worldId, key) {
+      return get(worldId, markKey(key));
+    },
+
+    /**
+     * Crea o cambia la marca de una estructura.
+     * Los campos opcionales que no vienen (`undefined`) conservan lo guardado; `null` los borra.
+     * Así cambiar solo el estado no borra la nota ni las coordenadas reales.
+     */
+    set(worldId, input) {
+      requireObject(input, 'Estructura');
+      checkKeys(input, SET_FIELDS, 'Estructura');
+      if (!worldExists(worldId)) throw new Error('No existe ese mundo');
+      const key = markKey(input);
+      const previous = get(worldId, key);
+      const field = (name, parse) => (input[name] === undefined ? (previous?.[name] ?? null) : parse(input[name]));
+
+      const status = oneOf(input.status, STRUCTURE_STATUS, 'Estado');
+      const realX = field('realX', (v) => optionalInt(v, 'la X real'));
+      const realY = field('realY', (v) => optionalInt(v, 'la Y real'));
+      const realZ = field('realZ', (v) => optionalInt(v, 'la Z real'));
+      const note = field('note', (v) => optionalText(v, 'la nota'));
+      const genVersion = genVersionText(input.genVersion);
+      if (status === 'moved' && (realX == null || realZ == null)) {
+        throw new Error('Para una estructura movida escribe las coordenadas X y Z reales');
+      }
+
+      q(
+        `INSERT INTO structure_mark (world_id, ${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (world_id, dim, type, pred_x, pred_z) DO UPDATE SET
+           status = excluded.status, real_x = excluded.real_x, real_y = excluded.real_y, real_z = excluded.real_z,
+           note = excluded.note, gen_version = excluded.gen_version, updated_at = excluded.updated_at`,
+      ).run(worldId, key.dim, key.type, key.predX, key.predZ, status, realX, realY, realZ, note, genVersion, now());
+      return get(worldId, key);
+    },
+
+    /** Quita la marca: la estructura vuelve a "sin revisar" y se pierde su nota. */
+    clear(worldId, input) {
+      const key = markKey(input);
+      q('DELETE FROM structure_mark WHERE world_id = ? AND dim = ? AND type = ? AND pred_x = ? AND pred_z = ?').run(
+        worldId,
+        key.dim,
+        key.type,
+        key.predX,
+        key.predZ,
+      );
+    },
+  };
+}
