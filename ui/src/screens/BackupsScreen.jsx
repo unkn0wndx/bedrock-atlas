@@ -1,0 +1,332 @@
+// Respaldos (docs/design/canvas/Respaldos.dc.html): estado, carpeta, qué se guarda,
+// historial con "Restaurar" y fotos del mapa del mundo actual.
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { atlas } from '../api/atlas.js';
+import Icon from '../components/Icon.jsx';
+import {
+  BACKUP_KIND_LABELS,
+  SCHEDULE_LABELS,
+  backupContents,
+  capitalize,
+  formatBytes,
+  formatDate,
+  formatDateTime,
+  formatWhen,
+  friendlyFolder,
+  keepText,
+} from '../components/format.js';
+import RestoreBackupDialog from './dialogs/RestoreBackupDialog.jsx';
+
+/**
+ * Props de ui/src/screens/README.md: `{ onNavigate }`. El armazón además pasa
+ * `world` (para las fotos del mapa), `settings`, `onBackupsChanged` y `onDataRestored`;
+ * sin ellos la pantalla igual funciona.
+ *
+ * @param {{
+ *   onNavigate: (screen: string, params?: object) => void,
+ *   world?: import('../../../core/api/contract.mjs').World|null,
+ *   settings?: import('../../../core/api/contract.mjs').Settings|null,
+ *   onBackupsChanged?: () => void,
+ *   onDataRestored?: () => Promise<unknown>|void,
+ * }} props
+ */
+export default function BackupsScreen({ onNavigate, world = null, settings: settingsProp = null, onBackupsChanged, onDataRestored }) {
+  const [status, setStatus] = useState(null);
+  const [list, setList] = useState(null);
+  const [ownSettings, setOwnSettings] = useState(null);
+  const [creating, setCreating] = useState('idle'); // idle | busy | done
+  const [error, setError] = useState(null);
+  const [restoreTarget, setRestoreTarget] = useState(null);
+  const [restored, setRestored] = useState(null);
+  const doneTimer = useRef(null);
+  const settings = settingsProp ?? ownSettings;
+
+  const load = useCallback(async () => {
+    const [st, ls] = await Promise.all([atlas.backups.status(), atlas.backups.list()]);
+    setStatus(st);
+    setList(ls);
+  }, []);
+
+  useEffect(() => {
+    load().catch((err) => setError(`No pudimos leer los respaldos: ${err.message}`));
+    if (!settingsProp) atlas.settings.get().then(setOwnSettings).catch(() => {});
+    return () => clearTimeout(doneTimer.current);
+  }, []);
+
+  async function backupNow() {
+    setCreating('busy');
+    setError(null);
+    try {
+      await atlas.backups.create('manual');
+      await load();
+      onBackupsChanged?.();
+      setCreating('done');
+      clearTimeout(doneTimer.current);
+      doneTimer.current = setTimeout(() => setCreating('idle'), 4000);
+    } catch (err) {
+      setCreating('idle');
+      setError(`No se pudo respaldar: ${err.message}`);
+    }
+  }
+
+  async function onRestored(backup) {
+    setRestoreTarget(null);
+    setRestored(backup);
+    await Promise.allSettled([load(), onDataRestored?.()]);
+    onBackupsChanged?.();
+  }
+
+  const latest = list?.find((b) => b.createdAt === status?.lastBackupAt) ?? list?.[0] ?? null;
+  const keep = settings?.backupKeep ?? 30;
+  const folder = status?.folder ?? settings?.backupFolder ?? '';
+
+  return (
+    <div className="screen">
+      <div className="page">
+        <header className="page-header">
+          <div className="page-intro page-intro-wide">
+            <h1 className="page-title">Respaldos</h1>
+            <p className="page-lead">
+              Guardan tus marcadores, lo que revisaste de cada estructura y cómo se veía el mapa. Si pierdes la PC, restauras todo desde OneDrive.
+            </p>
+          </div>
+          <button type="button" className="btn btn-primary" onClick={backupNow} disabled={creating === 'busy'}>
+            <Icon name="backups" size={16} strokeWidth={2.2} />
+            {creating === 'busy' ? 'Respaldando…' : creating === 'done' ? 'Respaldo listo' : 'Respaldar ahora'}
+          </button>
+        </header>
+
+        <p className="visually-hidden" role="status">
+          {creating === 'done' ? 'Respaldo listo.' : ''}
+        </p>
+
+        {error && (
+          <div className="notice notice-error" role="alert">
+            <span>{error}</span>
+          </div>
+        )}
+
+        {restored && (
+          <div className="notice notice-ok" role="status">
+            <Icon name="check" strokeWidth={2.2} color="var(--accent)" className="notice-icon" />
+            <span>
+              Listo: tus datos volvieron a como estaban {formatWhen(restored.createdAt)}. Si quieres deshacerlo, restaura la copia «Antes de restaurar» que
+              aparece arriba en el historial.
+            </span>
+          </div>
+        )}
+
+        <div className="stat-grid">
+          <div className="stat-card">
+            <span className="eyebrow">Último respaldo</span>
+            <LastBackup status={status} latest={latest} />
+          </div>
+          <div className="stat-card">
+            <span className="eyebrow">Dónde se guarda</span>
+            <span className="stat-value" title={folder}>
+              {friendlyFolder(folder) || '—'}
+            </span>
+            <button type="button" className="btn-link" onClick={() => onNavigate('settings')}>
+              Cambiar carpeta
+            </button>
+          </div>
+          <div className="stat-card">
+            <span className="eyebrow">Automático</span>
+            <span className="stat-value">{settings ? SCHEDULE_LABELS[settings.backupSchedule] ?? settings.backupSchedule : '—'}</span>
+            <span className="stat-note">
+              {settings?.backupSchedule === 'manual' ? 'Solo se respalda cuando tú lo pides' : capitalize(keepText(keep))}
+            </span>
+          </div>
+        </div>
+
+        <div className="info-row">
+          <div className="info-box">
+            <span className="strong">Qué se guarda</span>
+            <ul className="bullets">
+              <li>Tus mundos con su seed y su versión de generación</li>
+              <li>Marcadores, notas y lo que hay en cada cofre</li>
+              <li>Estados y correcciones de cada estructura</li>
+              <li>Fotos del mapa de cada versión que usaste</li>
+            </ul>
+          </div>
+          <div className="info-box">
+            <span className="strong">Qué no se guarda</span>
+            <p>Los archivos de tus mundos del juego. Pesan varios GB y el juego los maneja; aquí solo vive lo que tú anotas sobre ellos.</p>
+          </div>
+        </div>
+
+        <section aria-labelledby="historial" className="section">
+          <div className="section-head">
+            <h2 id="historial" className="section-title">
+              Historial
+            </h2>
+            {list && <span className="section-note">{list.length <= keep ? `${list.length} de ${keep} copias` : `${list.length} copias`}</span>}
+          </div>
+          <History list={list} onRestore={setRestoreTarget} />
+        </section>
+
+        {world && <Photos world={world} />}
+
+        <p className="footnote">
+          <strong>En otra PC:</strong> instala la app, elige la misma carpeta de OneDrive y restaura el último respaldo.
+        </p>
+      </div>
+
+      <RestoreBackupDialog backup={restoreTarget} onClose={() => setRestoreTarget(null)} onRestored={onRestored} />
+    </div>
+  );
+}
+
+function LastBackup({ status, latest }) {
+  if (!status) return <span className="stat-value stat-value-lg">…</span>;
+  if (status.lastResult === 'error') {
+    return (
+      <>
+        <span className="stat-value stat-value-lg">
+          <span className="status-dot status-dot-lg" data-state="error" aria-hidden="true" />
+          Falló
+        </span>
+        <span className="stat-note">{status.lastError ?? 'El último respaldo no se pudo completar.'}</span>
+      </>
+    );
+  }
+  if (!status.lastBackupAt) {
+    return (
+      <>
+        <span className="stat-value stat-value-lg">
+          <span className="status-dot status-dot-lg" data-state="none" aria-hidden="true" />
+          Todavía no hay
+        </span>
+        <span className="stat-note">Haz el primero con «Respaldar ahora».</span>
+      </>
+    );
+  }
+  const recent = Date.now() - new Date(status.lastBackupAt).getTime() < 60_000;
+  return (
+    <>
+      <span className="stat-value stat-value-lg">
+        <span className="status-dot status-dot-lg" data-state="ok" aria-hidden="true" />
+        {recent ? 'Hace un momento' : formatDateTime(status.lastBackupAt)}
+      </span>
+      <span className="stat-note">Correcto{latest ? ` · ${backupContents(latest.summary)}` : ''}</span>
+    </>
+  );
+}
+
+function History({ list, onRestore }) {
+  if (!list) return <p className="empty">Cargando…</p>;
+  if (!list.length) return <p className="empty">Todavía no hay respaldos. Haz el primero con «Respaldar ahora».</p>;
+  return (
+    <div className="table-wrap">
+      <table className="table">
+        <thead>
+          <tr>
+            <th scope="col" style={{ width: '22%' }}>
+              Fecha
+            </th>
+            <th scope="col" style={{ width: '24%' }}>
+              Tipo
+            </th>
+            <th scope="col" style={{ width: '28%' }}>
+              Contenido
+            </th>
+            <th scope="col" style={{ width: '12%' }}>
+              Tamaño
+            </th>
+            <th scope="col" style={{ width: '14%' }}>
+              <span className="visually-hidden">Acción</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {list.map((b) => {
+            const when = formatDateTime(b.createdAt);
+            return (
+              <tr key={b.id}>
+                <th scope="row">{when}</th>
+                <td className={b.kind === 'pre-gen-change' ? 'warn-text' : undefined}>{BACKUP_KIND_LABELS[b.kind] ?? b.kind}</td>
+                <td>{backupContents(b.summary)}</td>
+                <td>{formatBytes(b.sizeBytes)}</td>
+                <td className="cell-action">
+                  <button type="button" className="btn-link" onClick={() => onRestore(b)} aria-label={`Restaurar el respaldo de ${when}`}>
+                    Restaurar
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Photos({ world }) {
+  const [snapshots, setSnapshots] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    setSnapshots(null);
+    atlas.snapshots
+      .list(world.id)
+      .then((s) => alive && setSnapshots(s))
+      .catch(() => alive && setSnapshots([]));
+    return () => {
+      alive = false;
+    };
+  }, [world.id]);
+
+  return (
+    <section aria-labelledby="fotos" className="section">
+      <div className="section-head">
+        <h2 id="fotos" className="section-title">
+          Fotos del mapa
+        </h2>
+        <span className="section-note">Cuando cambias la generación de un mundo, se guarda cómo se veía antes.</span>
+      </div>
+      {snapshots && !snapshots.length && <p className="empty">Todavía no hay fotos del mapa de {world.name}.</p>}
+      {snapshots?.length > 0 && (
+        <div className="photo-grid">
+          {snapshots.map((s) => (
+            <SnapshotFigure key={s.id} snapshot={s} worldName={world.name} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function SnapshotFigure({ snapshot, worldName }) {
+  const [url, setUrl] = useState(null);
+
+  useEffect(() => {
+    let alive = true;
+    let objectUrl = null;
+    atlas.snapshots
+      .read(snapshot.id)
+      .then((bytes) => {
+        if (!alive) return;
+        objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+        setUrl(objectUrl);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [snapshot.id]);
+
+  const alt = `Foto del mapa de ${worldName}, generación ${snapshot.genVersion}`;
+  return (
+    <figure className="photo">
+      {url ? <img src={url} alt={alt} /> : <div className="thumb thumb-placeholder" role="img" aria-label={alt} />}
+      <figcaption>
+        <span className="strong">{worldName}</span>
+        <span className="small muted">
+          Generación {snapshot.genVersion} · {formatDate(snapshot.createdAt)}
+        </span>
+      </figcaption>
+    </figure>
+  );
+}

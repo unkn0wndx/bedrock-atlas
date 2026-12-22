@@ -29,11 +29,52 @@
   --ok-bg: #12261A;   --ok-line: #285A3B;   --ok-text: #C7F0D6;
   --warn-bg: #221C0E; --warn-line: #5A4615; --warn-text: #FFD98A; --warn-body: #D8CFB8;
 
+  --link: #8FDDB0;          /* enlaces y botones con forma de enlace */
+  --link-hover: #C7F0D6;
+  --selected: #2A3530;      /* opción elegida en un grupo de botones (tema) */
+  --backdrop: rgba(5, 8, 7, 0.72); /* fondo detrás de un diálogo */
+
   --radius-sm: 8px;
   --radius: 10px;
   --radius-lg: 12px;
   --radius-xl: 16px;
   --control-h: 44px;        /* alto mínimo de botones y campos */
+
+  color-scheme: dark;
+}
+
+/* Tema claro. Mismos nombres; los valores del tema oscuro de arriba no cambian. */
+[data-theme='light'] {
+  --bg: #F3F6F4;
+  --map-bg: #E8EDEA;
+  --panel: #FAFCFB;
+  --surface: #FFFFFF;
+  --raised: #E6EEE9;
+  --hover: #EDF2EF;
+  --line: #D9E1DC;
+  --line-strong: #BFCBC4;
+  --overlay-line: #A9B7AF;
+
+  --text: #121A16;
+  --text-2: #2C3833;
+  --muted: #56645D;         /* 6:1 sobre --surface */
+
+  --accent: #17804A;
+  --on-accent: #FFFFFF;
+  --info: #2563C9;
+  --warn: #B7791F;
+  --danger: #B42318;
+  --nether: #C2512D;
+
+  --ok-bg: #E3F5EA;   --ok-line: #9ED4B3;   --ok-text: #14532D;
+  --warn-bg: #FFF6DE; --warn-line: #E8C66A; --warn-text: #7A4B00; --warn-body: #5C4A1E;
+
+  --link: #136B3E;
+  --link-hover: #0E5230;
+  --selected: #FFFFFF;
+  --backdrop: rgba(18, 26, 22, 0.45);
+
+  color-scheme: light;
 }
 
 /* Estados de estructura: color + forma del borde, para no depender solo del color. */
