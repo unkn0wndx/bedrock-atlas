@@ -1194,3 +1194,69 @@ a:hover {
     padding: 20px;
   }
 }
+
+/* ---------- actualizaciones (Ajustes y barra lateral) ---------- */
+
+.update-result[data-tone='ok'] {
+  color: var(--accent);
+}
+
+.update-result[data-tone='error'] {
+  color: var(--danger);
+}
+
+.update-progress {
+  margin-top: 6px;
+  max-width: 320px;
+}
+
+.update-notice {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--ok-line);
+  background: var(--ok-bg);
+  color: var(--ok-text);
+}
+
+/* El aviso ya empuja todo hacia abajo: la tarjeta del respaldo va justo debajo. */
+.update-notice + .backup-card {
+  margin-top: -10px;
+}
+
+.update-notice-headline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.update-notice-detail {
+  font-size: 12px;
+}
+
+.update-notice-button {
+  margin-top: 2px;
+}
+
+@media (max-width: 760px) {
+  .update-notice {
+    margin-top: 0;
+    flex: 0 1 auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 6px 10px;
+  }
+
+  .update-notice + .backup-card {
+    margin-top: 0;
+  }
+
+  .update-notice-detail {
+    display: none;
+  }
+}

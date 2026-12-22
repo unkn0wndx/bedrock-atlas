@@ -1,0 +1,66 @@
+# Instalador de Windows y publicación de versiones. Ver docs/release.md y ADR 0007.
+#
+#   npm run dist                     instalador en release/ (sin publicar nada)
+#   electron-builder --publish always  lo usa .github/workflows/release.yml al crear un tag v*
+
+appId: io.github.unkn0wndx.bedrockatlas
+productName: Bedrock Atlas
+
+directories:
+  output: release
+  buildResources: build
+
+# Solo lo que la app usa al correr. Las dependencias de "dependencies" (electron-updater)
+# se agregan solas; lo que solo usa la interfaz va en devDependencies porque Vite ya lo
+# empaqueta dentro de dist-ui/.
+files:
+  - package.json
+  - app/electron/**/*
+  - "!app/electron/dev.mjs"
+  - core/**/*
+  - platform/**/*
+  - engine/index.mjs
+  - engine/dist/**/*
+  - dist-ui/**/*
+  - "!**/*.test.mjs"
+
+# Sin módulos nativos: SQLite es node:sqlite, que viene con Electron.
+npmRebuild: false
+
+# Solo los idiomas de Chromium que hacen falta (menús contextuales y mensajes del sistema).
+electronLanguages:
+  - es
+  - en-US
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  # Solo para el usuario actual, sin administrador (ver build/installer.nsh).
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Bedrock Atlas
+  uninstallDisplayName: Bedrock Atlas
+  # Los datos del usuario (base de datos y ajustes) se quedan al desinstalar.
+  deleteAppDataOnUninstall: false
+  installerLanguages:
+    - es_ES
+  language: "3082"
+  artifactName: Bedrock-Atlas-Setup-${version}.${ext}
+
+# electron-updater busca las versiones nuevas aquí. El repositorio tiene que ser público
+# (o hay que publicar en otro repositorio público): ver docs/release.md.
+publish:
+  provider: github
+  owner: unkn0wndx
+  repo: bedrock-atlas
+  # El workflow deja la versión como borrador; al darle "Publicar" en GitHub les llega a todos.
+  releaseType: draft

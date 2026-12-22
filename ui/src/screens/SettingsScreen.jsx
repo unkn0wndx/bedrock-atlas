@@ -1,4 +1,5 @@
-// Ajustes (docs/design/canvas/Ajustes.dc.html): tema, mapa, respaldos, generación de mapas y app.
+// Ajustes (docs/design/canvas/Ajustes.dc.html): tema, mapa, respaldos, generación de mapas,
+// actualizaciones y app.
 // Cada cambio se guarda al momento con settings.set().
 
 import { useEffect, useId, useState } from 'react';
@@ -6,6 +7,7 @@ import { atlas } from '../api/atlas.js';
 import Icon from '../components/Icon.jsx';
 import Switch from '../components/Switch.jsx';
 import { SCHEDULE_LABELS, friendlyFolder } from '../components/format.js';
+import { describeUpdate, useUpdateStatus } from '../components/update-status.js';
 
 const THEMES = [
   ['dark', 'Oscuro'],
@@ -37,7 +39,7 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
   const [status, setStatus] = useState('');
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState(null);
-  const ids = { schedule: useId(), keep: useId(), folder: useId(), updates: useId(), updatesHelp: useId() };
+  const ids = { schedule: useId(), keep: useId(), folder: useId() };
   const current = pending ?? settings;
 
   useEffect(() => {
@@ -211,21 +213,12 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
           )}
         </section>
 
+        <UpdatesSection checkUpdates={!!current.checkUpdates} onCheckUpdatesChange={(value) => save({ checkUpdates: value })} />
+
         <section aria-labelledby="s-app" className="settings-section">
           <h2 id="s-app" className="eyebrow settings-title">
             App
           </h2>
-          <div className="setting-row">
-            <div className="setting-label">
-              <span className="strong" id={ids.updates}>
-                {info ? `Versión ${info.version}` : 'Versión'}
-              </span>
-              <span className="setting-help" id={ids.updatesHelp}>
-                Busca actualizaciones al abrir
-              </span>
-            </div>
-            <Switch checked={!!current.checkUpdates} labelledBy={ids.updatesHelp} describedBy={ids.updates} onChange={(value) => save({ checkUpdates: value })} />
-          </div>
           <div className="setting-row">
             <div className="setting-label">
               <span className="strong">Tus datos</span>
@@ -246,5 +239,79 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
         </section>
       </div>
     </div>
+  );
+}
+
+const UPDATE_BUSY = new Set(['checking', 'available', 'downloading']);
+
+/**
+ * Actualizaciones: versión, "Buscar ahora" con su resultado e instalar la versión descargada.
+ * En el navegador y en desarrollo solo avisa que funcionan en la app instalada.
+ *
+ * @param {{ checkUpdates: boolean, onCheckUpdatesChange: (value: boolean) => void }} props
+ */
+function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
+  const { status, check, install } = useUpdateStatus();
+  const versionId = useId();
+  const resultId = useId();
+  const autoId = useId();
+  const autoHelpId = useId();
+  const state = status?.state;
+  const summary = describeUpdate(status);
+  const downloading = state === 'available' || state === 'downloading';
+
+  return (
+    <section aria-labelledby="s-actualizaciones" className="settings-section">
+      <h2 id="s-actualizaciones" className="eyebrow settings-title">
+        Actualizaciones
+      </h2>
+      <div className="setting-row">
+        <div className="setting-label">
+          <span className="strong" id={versionId}>
+            {status?.currentVersion ? `Versión ${status.currentVersion}` : 'Versión'}
+          </span>
+          <span id={resultId} className="setting-help update-result" data-tone={summary.tone} role="status">
+            {summary.text}
+          </span>
+          {downloading && (
+            <span
+              className="progress update-progress"
+              role="progressbar"
+              aria-labelledby={resultId}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={status.progress ?? 0}
+            >
+              <span style={{ width: `${status.progress ?? 0}%` }} />
+            </span>
+          )}
+          {state === 'ready' && !status.installing && (
+            <span className="setting-help">La app se cierra, guarda su respaldo y se abre ya actualizada. Si no reinicias ahora, se instala sola al cerrarla.</span>
+          )}
+        </div>
+        {state === 'ready' ? (
+          <button type="button" className="btn btn-primary" onClick={install} disabled={!!status.installing} aria-describedby={resultId}>
+            {status.installing ? 'Cerrando…' : 'Reiniciar e instalar'}
+          </button>
+        ) : (
+          state !== 'unsupported' && (
+            <button type="button" className="btn" onClick={check} disabled={!status || UPDATE_BUSY.has(state)} aria-describedby={versionId}>
+              {state === 'checking' ? 'Buscando…' : 'Buscar ahora'}
+            </button>
+          )
+        )}
+      </div>
+      <div className="setting-row">
+        <div className="setting-label">
+          <span className="strong" id={autoId}>
+            Buscar al abrir
+          </span>
+          <span className="setting-help" id={autoHelpId}>
+            Revisa una vez al abrir la app y descarga la versión nueva en segundo plano.
+          </span>
+        </div>
+        <Switch checked={checkUpdates} labelledBy={autoId} describedBy={autoHelpId} onChange={onCheckUpdatesChange} />
+      </div>
+    </section>
   );
 }
