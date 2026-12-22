@@ -1,0 +1,17 @@
+# Pantallas
+
+El armazón (`App.jsx`) dibuja la barra lateral y envuelve cada pantalla en `<main>`. Una pantalla no dibuja otro `<main>`: su raíz ocupa todo el alto disponible (`height: 100%`) y maneja su propio scroll.
+
+Props que recibe cada pantalla:
+
+| Pantalla | Archivo | Props |
+|---|---|---|
+| Mapa | `MapScreen.jsx` | `{ world, settings, onNavigate }` |
+| Herramientas | `ToolsScreen.jsx` | `{ world, onNavigate }` |
+| Mis mundos | `WorldsScreen.jsx` | `{ worlds, currentWorldId, onOpenWorld, onNavigate, onWorldsChanged }` |
+| Respaldos | `BackupsScreen.jsx` | `{ onNavigate }` |
+| Ajustes | `SettingsScreen.jsx` | `{ settings, onSettingsChanged }` |
+
+- `world` es un `World` de `core/api/contract.mjs` (o `null` si todavía no hay mundos).
+- `onNavigate(screen, params?)` cambia de pantalla: `'map' | 'worlds' | 'tools' | 'backups' | 'settings'`.
+- Los datos se piden con `window.atlas` (ver el contrato). El motor y `core/tools` se importan directo.
