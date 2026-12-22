@@ -1,0 +1,784 @@
+// Versión en memoria de la API de la app (`window.atlas`), con datos de ejemplo.
+//
+// Implementa todo el contrato de core/api/contract.mjs. Se usa:
+// - en el navegador, al desarrollar la interfaz sin Electron;
+// - en el proceso principal, mientras no exista platform/desktop/services.mjs;
+// - en las pruebas.
+// Por eso no usa nada del DOM ni de Node. Nada de esto se guarda: al cerrar, se pierde.
+
+import { BACKUP_KINDS, DIMENSIONS, MARKER_CATEGORIES, PLATFORMS, STRUCTURE_STATUS } from '../../../core/api/contract.mjs';
+import { genForGame, loadGenVersions } from './generations.js';
+import { encodePng } from './png.js';
+import { parseSeed, parseWorldName } from './validate.js';
+
+const DEFAULT_NEWEST_GEN = '26.60';
+const SETTINGS_SCHEDULES = ['daily-on-close', 'on-change', 'weekly', 'manual'];
+const THEMES = ['dark', 'light', 'system'];
+const MB = 1024 * 1024;
+const GB = 1024 * MB;
+
+/**
+ * @typedef {object} MockOptions
+ * @property {() => Date} [now]               Reloj (para pruebas).
+ * @property {boolean} [empty]                Empieza sin datos de ejemplo.
+ * @property {string} [version]               Versión de la app que informa `app.info()`.
+ * @property {string} [dataDir]               Carpeta de datos que informa `app.info()`.
+ * @property {() => Promise<string[]>} [genVersions]  Generaciones conocidas (por defecto, las del motor).
+ */
+
+/**
+ * Crea una API en memoria con la misma forma que `window.atlas`.
+ * @param {MockOptions} [options]
+ */
+export function createMockAtlas(options = {}) {
+  const now = options.now ?? (() => new Date());
+  const nowIso = () => now().toISOString();
+  const genVersions = options.genVersions ?? defaultGenVersions;
+  let counter = 0;
+  const newId = (prefix) => `${prefix}-${(++counter).toString(36)}-${now().getTime().toString(36)}`;
+
+  /** Todo el estado. Se clona completo para los respaldos. */
+  let state = options.empty ? emptyState() : sampleState(now());
+  const backups = options.empty ? [] : sampleBackups(now(), state);
+
+  // ---------- utilidades internas ----------
+
+  const clone = (v) => structuredClone(v);
+
+  function findWorld(id) {
+    const w = state.worlds.find((x) => x.id === id);
+    if (!w) throw new Error('No encontramos ese mundo. Puede que se haya borrado.');
+    return w;
+  }
+
+  function withStats(w) {
+    const marks = Object.fromEntries(STRUCTURE_STATUS.map((s) => [s, 0]));
+    for (const m of state.marks) if (m.worldId === w.id) marks[m.status]++;
+    const markers = state.markers.filter((m) => m.worldId === w.id).length;
+    return clone({ ...w, stats: { marks, markers } });
+  }
+
+  function publicMark(m) {
+    const { worldId, ...rest } = m;
+    return clone(rest);
+  }
+
+  function checkDim(dim) {
+    if (!DIMENSIONS.includes(dim)) throw new Error(`Dimensión desconocida: "${dim}".`);
+  }
+
+  function checkCoord(value, label) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`La coordenada ${label} debe ser un número.`);
+    return Math.round(value);
+  }
+
+  function optCoord(value, label) {
+    return value === undefined || value === null ? null : checkCoord(value, label);
+  }
+
+  function optText(value) {
+    if (value === undefined || value === null) return null;
+    const s = String(value).trim();
+    return s ? s : null;
+  }
+
+  function summary(s = state) {
+    return {
+      worlds: s.worlds.length,
+      markers: s.markers.length,
+      marks: s.marks.length,
+      snapshots: s.snapshots.length,
+    };
+  }
+
+  function estimateSize(s) {
+    // Aproximado: los datos en texto más las fotos.
+    const photos = s.snapshots.reduce((n, x) => n + x.png.length, 0);
+    return JSON.stringify({ ...s, snapshots: s.snapshots.map(({ png, ...rest }) => rest) }).length + photos;
+  }
+
+  function makeBackup(kind) {
+    if (!BACKUP_KINDS.includes(kind)) throw new Error(`Tipo de respaldo desconocido: "${kind}".`);
+    const createdAt = nowIso();
+    const backup = {
+      id: backupFileName(createdAt, kind, backups),
+      kind,
+      createdAt,
+      sizeBytes: estimateSize(state),
+      summary: summary(),
+      data: clone(state),
+    };
+    backups.unshift(backup);
+    // Rotación: solo los automáticos se borran solos.
+    const keep = state.settings.backupKeep;
+    let autos = 0;
+    for (let i = 0; i < backups.length; i++) {
+      if (backups[i].kind !== 'auto') continue;
+      autos++;
+      if (autos > keep) backups.splice(i--, 1);
+    }
+    state.backupStatus = { lastBackupAt: createdAt, lastResult: 'ok', lastError: null };
+    return publicBackup(backup);
+  }
+
+  function publicBackup(b) {
+    const { data, ...rest } = b;
+    return clone(rest);
+  }
+
+  // ---------- la API ----------
+
+  return {
+    app: {
+      async info() {
+        const versions = await genVersions().catch(() => [DEFAULT_NEWEST_GEN]);
+        return {
+          version: options.version ?? '0.1.0',
+          newestGenVersion: versions[versions.length - 1] ?? DEFAULT_NEWEST_GEN,
+          dataDir: options.dataDir ?? '(en memoria: datos de ejemplo)',
+        };
+      },
+    },
+
+    worlds: {
+      async list() {
+        return state.worlds
+          .slice()
+          .sort((a, b) => (b.lastOpenedAt ?? '').localeCompare(a.lastOpenedAt ?? '') || a.name.localeCompare(b.name))
+          .map(withStats);
+      },
+
+      async get(id) {
+        const w = state.worlds.find((x) => x.id === id);
+        return w ? withStats(w) : null;
+      },
+
+      async detectLocal() {
+        return clone(
+          state.detected.map((d) => ({
+            ...d,
+            alreadyAdded: state.worlds.some((w) => w.sourceFolder && w.sourceFolder === d.sourceFolder),
+          })),
+        );
+      },
+
+      async add(input = {}) {
+        const name = parseWorldName(input.name);
+        if (!name.ok) throw new Error(name.error);
+        const seed = parseSeed(input.seed);
+        if (!seed.ok) throw new Error(seed.error);
+        const platform = input.platform ?? 'pc';
+        if (!PLATFORMS.includes(platform)) throw new Error(`Plataforma desconocida: "${platform}".`);
+        const sourceFolder = optText(input.sourceFolder);
+        if (sourceFolder && state.worlds.some((w) => w.sourceFolder === sourceFolder)) {
+          throw new Error('Ese mundo ya está en tu lista.');
+        }
+        const gameVersion = optText(input.gameVersion);
+        const genVersion = optText(input.genVersion) ?? genForGame(await genVersions(), gameVersion);
+        if (!genVersion) throw new Error('No pudimos elegir la generación para ese mundo.');
+        const at = nowIso();
+        const world = {
+          id: newId('world'),
+          name: name.name,
+          seed: seed.seed,
+          platform,
+          gameVersion,
+          genVersion,
+          sourceFolder,
+          isCustomMap: !!input.isCustomMap,
+          createdAt: at,
+          updatedAt: at,
+          lastOpenedAt: null,
+        };
+        state.worlds.push(world);
+        return withStats(world);
+      },
+
+      async update(id, patch = {}) {
+        const w = findWorld(id);
+        const allowed = ['name', 'genVersion', 'isCustomMap', 'lastOpenedAt'];
+        for (const key of Object.keys(patch)) {
+          if (!allowed.includes(key)) throw new Error(`No se puede cambiar "${key}" de un mundo.`);
+        }
+        const next = { ...w };
+        if (patch.name !== undefined) {
+          const name = parseWorldName(patch.name);
+          if (!name.ok) throw new Error(name.error);
+          next.name = name.name;
+        }
+        if (patch.isCustomMap !== undefined) next.isCustomMap = !!patch.isCustomMap;
+        if (patch.lastOpenedAt !== undefined) next.lastOpenedAt = patch.lastOpenedAt;
+        if (patch.genVersion !== undefined && patch.genVersion !== w.genVersion) {
+          const versions = await genVersions();
+          if (!versions.includes(patch.genVersion)) throw new Error(`La generación "${patch.genVersion}" no existe.`);
+          makeBackup('pre-gen-change'); // primero se respalda cómo estaba
+          next.genVersion = patch.genVersion;
+        }
+        next.updatedAt = nowIso();
+        Object.assign(w, next);
+        return withStats(w);
+      },
+
+      async remove(id) {
+        findWorld(id);
+        state.worlds = state.worlds.filter((w) => w.id !== id);
+        state.marks = state.marks.filter((m) => m.worldId !== id);
+        state.markers = state.markers.filter((m) => m.worldId !== id);
+        state.snapshots = state.snapshots.filter((s) => s.worldId !== id);
+      },
+    },
+
+    marks: {
+      async list(worldId, dim) {
+        findWorld(worldId);
+        checkDim(dim);
+        return state.marks.filter((m) => m.worldId === worldId && m.dim === dim).map(publicMark);
+      },
+
+      async set(worldId, input = {}) {
+        const w = findWorld(worldId);
+        checkDim(input.dim);
+        if (!input.type) throw new Error('Falta el tipo de estructura.');
+        if (!STRUCTURE_STATUS.includes(input.status)) throw new Error(`Estado desconocido: "${input.status}".`);
+        const predX = checkCoord(input.predX, 'X predicha');
+        const predZ = checkCoord(input.predZ, 'Z predicha');
+        const mark = {
+          worldId,
+          dim: input.dim,
+          type: String(input.type),
+          predX,
+          predZ,
+          status: input.status,
+          realX: optCoord(input.realX, 'X'),
+          realY: optCoord(input.realY, 'Y'),
+          realZ: optCoord(input.realZ, 'Z'),
+          note: optText(input.note),
+          genVersion: input.genVersion ?? w.genVersion,
+          updatedAt: nowIso(),
+        };
+        const i = state.marks.findIndex((m) => sameMark(m, worldId, mark));
+        if (i >= 0) state.marks[i] = mark;
+        else state.marks.push(mark);
+        return publicMark(mark);
+      },
+
+      async clear(worldId, key = {}) {
+        findWorld(worldId);
+        state.marks = state.marks.filter((m) => !sameMark(m, worldId, key));
+      },
+    },
+
+    markers: {
+      async list(worldId, dim) {
+        findWorld(worldId);
+        if (dim !== undefined && dim !== null) checkDim(dim);
+        return clone(state.markers.filter((m) => m.worldId === worldId && (dim == null || m.dim === dim)));
+      },
+
+      async create(worldId, input = {}) {
+        findWorld(worldId);
+        const ts = nowIso();
+        const marker = buildMarker({ id: newId('marker'), worldId, createdAt: ts }, input, ts);
+        state.markers.push(marker);
+        return clone(marker);
+      },
+
+      async update(id, patch = {}) {
+        const i = state.markers.findIndex((m) => m.id === id);
+        if (i < 0) throw new Error('No encontramos ese marcador.');
+        const current = state.markers[i];
+        const marker = buildMarker(current, { ...current, ...patch }, nowIso());
+        state.markers[i] = marker;
+        return clone(marker);
+      },
+
+      async remove(id) {
+        const before = state.markers.length;
+        state.markers = state.markers.filter((m) => m.id !== id);
+        if (state.markers.length === before) throw new Error('No encontramos ese marcador.');
+      },
+    },
+
+    search: {
+      async query(worldId, text) {
+        findWorld(worldId);
+        const q = fold(text);
+        if (!q) return [];
+        const results = [];
+        for (const m of state.markers) {
+          if (m.worldId !== worldId) continue;
+          const field = [m.name, m.note, m.contents].find((f) => f && fold(f).includes(q));
+          if (field !== undefined) {
+            results.push({ kind: 'marker', dim: m.dim, x: m.x, z: m.z, title: m.name, snippet: field === m.name ? m.note ?? m.contents ?? null : field, markerId: m.id });
+          }
+        }
+        for (const m of state.marks) {
+          if (m.worldId !== worldId || !m.note || !fold(m.note).includes(q)) continue;
+          const x = m.status === 'moved' && m.realX != null ? m.realX : m.predX;
+          const z = m.status === 'moved' && m.realZ != null ? m.realZ : m.predZ;
+          results.push({ kind: 'mark', dim: m.dim, x, z, title: m.type, snippet: m.note, type: m.type });
+        }
+        return clone(results);
+      },
+    },
+
+    snapshots: {
+      async list(worldId) {
+        findWorld(worldId);
+        return state.snapshots
+          .filter((s) => s.worldId === worldId)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .map(({ png, ...rest }) => clone(rest));
+      },
+
+      async save(worldId, input = {}) {
+        findWorld(worldId);
+        checkDim(input.dim);
+        if (!(input.png instanceof Uint8Array) || input.png.length < 8) throw new Error('La foto del mapa llegó vacía.');
+        const snap = {
+          id: newId('snapshot'),
+          worldId,
+          dim: input.dim,
+          genVersion: String(input.genVersion),
+          x0: checkCoord(input.x0, 'x0'),
+          z0: checkCoord(input.z0, 'z0'),
+          x1: checkCoord(input.x1, 'x1'),
+          z1: checkCoord(input.z1, 'z1'),
+          scale: checkCoord(input.scale, 'de escala'),
+          createdAt: nowIso(),
+          png: new Uint8Array(input.png),
+        };
+        state.snapshots.push(snap);
+        const { png, ...rest } = snap;
+        return clone(rest);
+      },
+
+      async read(id) {
+        const s = state.snapshots.find((x) => x.id === id);
+        if (!s) throw new Error('No encontramos esa foto del mapa.');
+        return new Uint8Array(s.png);
+      },
+    },
+
+    backups: {
+      async status() {
+        return { ...clone(state.backupStatus), folder: state.settings.backupFolder };
+      },
+
+      async list() {
+        return backups.map(publicBackup);
+      },
+
+      async create(kind = 'manual') {
+        return makeBackup(kind);
+      },
+
+      async restore(id) {
+        const target = backups.find((b) => b.id === id);
+        if (!target) throw new Error('No encontramos ese respaldo.');
+        const safety = makeBackup('pre-restore');
+        const keepSettings = state.settings; // los ajustes de esta PC no viajan en el respaldo
+        state = clone(target.data);
+        state.settings = keepSettings;
+        state.backupStatus = { lastBackupAt: safety.createdAt, lastResult: 'ok', lastError: null };
+        return { safetyBackupId: safety.id };
+      },
+    },
+
+    settings: {
+      async get() {
+        return clone(state.settings);
+      },
+
+      async set(patch = {}) {
+        const next = { ...state.settings };
+        for (const [key, value] of Object.entries(patch)) {
+          switch (key) {
+            case 'theme':
+              if (!THEMES.includes(value)) throw new Error(`Tema desconocido: "${value}".`);
+              break;
+            case 'backupSchedule':
+              if (!SETTINGS_SCHEDULES.includes(value)) throw new Error(`Frecuencia desconocida: "${value}".`);
+              break;
+            case 'backupKeep':
+              if (!Number.isInteger(value) || value < 1 || value > 999) throw new Error('Las copias que se guardan deben ser un número entre 1 y 999.');
+              break;
+            case 'backupFolder':
+              if (typeof value !== 'string' || !value.trim()) throw new Error('Elige una carpeta para los respaldos.');
+              break;
+            case 'showUnreliable':
+            case 'showChunkGrid':
+            case 'showSlimeChunks':
+            case 'checkUpdates':
+              if (typeof value !== 'boolean') throw new Error(`El ajuste "${key}" debe ser sí o no.`);
+              break;
+            default:
+              throw new Error(`Ajuste desconocido: "${key}".`);
+          }
+          next[key] = value;
+        }
+        state.settings = next;
+        return clone(next);
+      },
+    },
+
+    dialog: {
+      async pickFolder() {
+        // En el navegador no hay selector de carpetas: se simula uno.
+        return 'D:\\Respaldos\\Bedrock Atlas';
+      },
+    },
+  };
+}
+
+// ---------- ayudas sin estado ----------
+
+function defaultGenVersions() {
+  return loadGenVersions();
+}
+
+function sameMark(m, worldId, key) {
+  return m.worldId === worldId && m.dim === key.dim && m.type === key.type && m.predX === key.predX && m.predZ === key.predZ;
+}
+
+/** Texto sin mayúsculas ni acentos, para buscar. */
+function fold(text) {
+  return String(text ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function buildMarker(base, input, timestamp) {
+  if (!DIMENSIONS.includes(input.dim)) throw new Error(`Dimensión desconocida: "${input.dim}".`);
+  if (!MARKER_CATEGORIES.includes(input.category)) throw new Error(`Categoría desconocida: "${input.category}".`);
+  const name = String(input.name ?? '').trim();
+  if (!name) throw new Error('Escribe un nombre para el marcador.');
+  for (const [label, v] of [['X', input.x], ['Z', input.z]]) {
+    if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`La coordenada ${label} debe ser un número.`);
+  }
+  if (input.y != null && (typeof input.y !== 'number' || !Number.isFinite(input.y))) throw new Error('La coordenada Y debe ser un número.');
+  const text = (v) => (v == null || String(v).trim() === '' ? null : String(v).trim());
+  return {
+    id: base.id,
+    worldId: base.worldId,
+    dim: input.dim,
+    category: input.category,
+    name,
+    x: Math.round(input.x),
+    y: input.y == null ? null : Math.round(input.y),
+    z: Math.round(input.z),
+    color: text(input.color),
+    icon: text(input.icon),
+    note: text(input.note),
+    contents: text(input.contents),
+    createdAt: base.createdAt,
+    updatedAt: timestamp,
+  };
+}
+
+function backupFileName(iso, kind, existing) {
+  const stamp = iso.slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+  let name = `bedrock-atlas-${stamp}-${kind}.zip`;
+  for (let n = 2; existing.some((b) => b.id === name); n++) name = `bedrock-atlas-${stamp}-${kind}-${n}.zip`;
+  return name;
+}
+
+function emptyState() {
+  return {
+    worlds: [],
+    marks: [],
+    markers: [],
+    snapshots: [],
+    detected: [],
+    settings: defaultSettings(),
+    backupStatus: { lastBackupAt: null, lastResult: null, lastError: null },
+  };
+}
+
+function defaultSettings() {
+  return {
+    theme: 'dark',
+    backupFolder: 'C:\\Users\\Usuario\\OneDrive\\Bedrock Atlas\\Respaldos',
+    backupSchedule: 'daily-on-close',
+    backupKeep: 30,
+    showUnreliable: false,
+    showChunkGrid: true,
+    showSlimeChunks: false,
+    checkUpdates: true,
+  };
+}
+
+// ---------- datos de ejemplo ----------
+
+const GAME_FOLDER = 'C:\\Users\\Usuario\\AppData\\Roaming\\Minecraft Bedrock\\Users\\Shared\\games\\com.mojang\\minecraftWorlds';
+
+/** Fecha relativa a `base`: días hacia atrás y, si se da, una hora fija de ese día. */
+function at(base, { days = 0, hours = 0, minutes = 0, clock } = {}) {
+  const d = new Date(base.getTime());
+  if (clock) {
+    d.setDate(d.getDate() - days);
+    d.setHours(clock[0], clock[1], 0, 0);
+  } else {
+    d.setTime(d.getTime() - ((days * 24 + hours) * 60 + minutes) * 60_000);
+  }
+  return d.toISOString();
+}
+
+function sampleState(base) {
+  const worlds = [
+    {
+      id: 'world-principal',
+      name: 'Mundo principal',
+      seed: '4242',
+      platform: 'pc',
+      gameVersion: '1.21.132',
+      genVersion: '1.21.60',
+      sourceFolder: `${GAME_FOLDER}\\mundo-principal`,
+      isCustomMap: false,
+      createdAt: at(base, { days: 40 }),
+      updatedAt: at(base, { hours: 1 }),
+      lastOpenedAt: at(base, { minutes: 30 }),
+    },
+    {
+      id: 'world-isla',
+      name: 'Isla del norte',
+      seed: '-1835621934',
+      platform: 'xbox',
+      gameVersion: '26.60',
+      genVersion: '26.60',
+      sourceFolder: null,
+      isCustomMap: false,
+      createdAt: at(base, { days: 20 }),
+      updatedAt: at(base, { days: 4 }),
+      lastOpenedAt: at(base, { days: 4 }),
+    },
+    {
+      id: 'world-creativo',
+      name: 'Mundo creativo',
+      seed: '777',
+      platform: 'pc',
+      gameVersion: '26.60',
+      genVersion: '1.21.60',
+      sourceFolder: `${GAME_FOLDER}\\mundo-creativo`,
+      isCustomMap: false,
+      createdAt: at(base, { days: 60 }),
+      updatedAt: at(base, { days: 14 }),
+      lastOpenedAt: at(base, { days: 14 }),
+    },
+  ];
+
+  const mark = (worldId, genVersion, type, predX, predZ, status = 'unchecked', extra = {}) => ({
+    worldId,
+    dim: 'overworld',
+    type,
+    predX,
+    predZ,
+    status,
+    realX: null,
+    realY: null,
+    realZ: null,
+    note: null,
+    genVersion,
+    updatedAt: at(base, { days: 2 }),
+    ...extra,
+  });
+
+  // Posiciones reales del motor para cada seed, para que se vean en su lugar en el mapa.
+  const P = 'world-principal';
+  const marks = [
+    mark(P, '1.21.60', 'village', 136, -264, 'completed', { note: 'Aldea con herrero. Ya tiene muralla.' }),
+    mark(P, '1.21.60', 'village', -200, -856, 'found'),
+    mark(P, '1.21.60', 'igloo', -168, 264, 'completed', { realY: 68, note: 'Tenía sótano con aldeano zombi.' }),
+    mark(P, '1.21.60', 'igloo', -296, -280, 'missing'),
+    mark(P, '1.21.60', 'ruined_portal', -888, 168, 'completed'),
+    mark(P, '1.21.60', 'trial_chambers', -1048, -744, 'found', { realY: -20 }),
+    mark(P, '1.21.60', 'shipwreck', -1112, -344, 'moved', { realX: -1098, realY: 62, realZ: -351, note: 'Está unos bloques más al este.' }),
+    mark(P, '1.21.60', 'village', 232, -1016),
+    mark(P, '1.21.60', 'village', -1464, 760),
+    mark(P, '1.21.60', 'igloo', -280, -776),
+    mark(P, '1.21.60', 'igloo', -952, -920),
+    mark(P, '1.21.60', 'ruined_portal', -1192, -488),
+    mark(P, '1.21.60', 'ruined_portal', -1208, -1176),
+    mark(P, '1.21.60', 'ruined_portal', -1240, 680),
+    mark(P, '1.21.60', 'trial_chambers', -968, -1304),
+  ];
+  const I = 'world-isla';
+  const islaPositions = [
+    ['ruined_portal', -888, -1144], ['ruined_portal', -1144, -536], ['ruined_portal', -920, 136], ['ruined_portal', -1272, 888],
+    ['ruined_portal', -584, -888], ['ruined_portal', -424, -616], ['trial_chambers', -1288, -1448], ['trial_chambers', -1352, -504],
+    ['trial_chambers', -1480, 328], ['trial_chambers', -1480, 1112], ['trial_chambers', -792, -1432], ['trial_chambers', -1064, -1032],
+    ['shipwreck', -1352, -1352], ['shipwreck', -1480, -1080], ['shipwreck', -1496, -632], ['shipwreck', -1272, -120],
+    ['shipwreck', -1240, 40], ['shipwreck', -1096, -1416], ['shipwreck', -1000, -760], ['shipwreck', -984, -184],
+    ['monument', -1256, -664], ['monument', -1224, -408], ['monument', -840, -1176], ['monument', -840, -840],
+    ['pillager_outpost', 384, 544], ['ocean_ruin', -1416, -1496], ['ocean_ruin', -1448, -1128], ['ocean_ruin', -1448, -952],
+    ['ocean_ruin', -1432, -200], ['ocean_ruin', -1480, 344], ['ocean_ruin', -1112, -1240],
+  ];
+  islaPositions.forEach(([type, x, z], i) => {
+    const status = i === 24 ? 'completed' : i === 2 ? 'found' : 'unchecked';
+    marks.push(mark(I, '26.60', type, x, z, status, i === 24 ? { note: 'Puesto saqueado. Cuidado con las patrullas.' } : {}));
+  });
+
+  const marker = (id, worldId, dim, category, name, x, y, z, extra = {}) => ({
+    id,
+    worldId,
+    dim,
+    category,
+    name,
+    x,
+    y,
+    z,
+    color: null,
+    icon: null,
+    note: null,
+    contents: null,
+    createdAt: at(base, { days: 10 }),
+    updatedAt: at(base, { days: 3 }),
+    ...extra,
+  });
+  const markers = [
+    marker('marker-base', P, 'overworld', 'base', 'Base principal', 120, 64, -120, { note: 'Casa grande junto al río.', contents: 'Camas, mesa de encantamientos y yunque' }),
+    marker('marker-almacen', P, 'overworld', 'storage', 'Almacén', 140, 63, -96, { contents: 'Hierro, redstone, comida y madera' }),
+    marker('marker-portal', P, 'overworld', 'portal', 'Portal al Nether', 96, 65, -150),
+    marker('marker-granja', P, 'overworld', 'farm', 'Granja de hierro', -240, 72, 410, { note: 'Funciona con tres aldeanos.' }),
+  ];
+  const islaMarkers = [
+    ['base', 'Casa en la playa', 12, 63, 40, { contents: 'Cofres de bloques y herramientas' }],
+    ['other', 'Faro', 60, 80, -20],
+    ['other', 'Muelle', 30, 62, 88],
+    ['storage', 'Cofre de tesoro', -310, 58, 245, { contents: 'Corazón del mar y esmeraldas' }],
+    ['farm', 'Granja de algas', 18, 62, 70],
+    ['farm', 'Granja de caña', -8, 63, 52],
+    ['portal', 'Portal al Nether', 40, 64, 10],
+    ['storage', 'Almacén', 16, 63, 30, { contents: 'Arena, vidrio y prismarina' }],
+    ['other', 'Torre de vigilancia', 120, 90, 160],
+    ['other', 'Mina', -60, 20, -40, { note: 'Bajar por la escalera de caracol.' }],
+    ['farm', 'Huerto', 4, 63, 22],
+    ['farm', 'Corral', -20, 64, 18],
+  ];
+  islaMarkers.forEach(([category, name, x, y, z, extra], i) => {
+    markers.push(marker(`marker-isla-${i + 1}`, I, 'overworld', category, name, x, y, z, extra));
+  });
+  markers.push(marker('marker-isla-nether', I, 'nether', 'portal', 'Portal de vuelta', 5, 70, 1));
+
+  const snapshots = [
+    sampleSnapshot('snapshot-principal', P, '1.21.60', at(base, { hours: 3 }), 1),
+    sampleSnapshot('snapshot-creativo', 'world-creativo', '1.21.60', at(base, { days: 4, clock: [19, 0] }), 2),
+    sampleSnapshot('snapshot-isla', I, '26.60', at(base, { days: 10 }), 3),
+  ];
+
+  const detected = [
+    {
+      sourceFolder: `${GAME_FOLDER}\\supervivencia-amigos`,
+      name: 'Supervivencia con amigos',
+      seed: '1234567890123',
+      gameVersion: '1.21.132',
+      sizeBytes: Math.round(1.4 * GB),
+      lastPlayedAt: at(base, { days: 3 }),
+      alreadyAdded: false,
+      isCustomMap: false,
+      error: null,
+    },
+    {
+      sourceFolder: `${GAME_FOLDER}\\mundo-pruebas`,
+      name: 'Mundo de pruebas',
+      seed: '-42',
+      gameVersion: '1.21.120',
+      sizeBytes: 120 * MB,
+      lastPlayedAt: at(base, { days: 60 }),
+      alreadyAdded: false,
+      isCustomMap: false,
+      error: null,
+    },
+    {
+      sourceFolder: `${GAME_FOLDER}\\mapa-aventura`,
+      name: 'Mapa de aventura',
+      seed: '98765',
+      gameVersion: '1.21.120',
+      sizeBytes: 860 * MB,
+      lastPlayedAt: at(base, { days: 7 }),
+      alreadyAdded: false,
+      isCustomMap: true,
+      error: null,
+    },
+  ];
+
+  return {
+    worlds,
+    marks,
+    markers,
+    snapshots,
+    detected,
+    settings: defaultSettings(),
+    backupStatus: { lastBackupAt: at(base, { hours: 2 }), lastResult: 'ok', lastError: null },
+  };
+}
+
+function sampleBackups(base, state) {
+  // Cada respaldo viejo tiene un poco menos que el anterior.
+  const worlds = state.worlds.length;
+  const markers = state.markers.length;
+  const marks = state.marks.length;
+  const rows = [
+    ['auto', at(base, { hours: 2 }), 2.1, { worlds, markers, marks, snapshots: 0 }],
+    ['manual', at(base, { days: 1, clock: [22, 40] }), 2.0, { worlds, markers: markers - 2, marks: marks - 2, snapshots: 0 }],
+    ['auto', at(base, { days: 2, clock: [21, 14] }), 2.0, { worlds, markers: markers - 3, marks: marks - 6, snapshots: 0 }],
+    ['pre-gen-change', at(base, { days: 4, clock: [19, 2] }), 3.4, { worlds: worlds - 1, markers: markers - 8, marks: marks - 15, snapshots: 1 }],
+    ['auto', at(base, { days: 7, clock: [20, 30] }), 1.8, { worlds: worlds - 1, markers: markers - 10, marks: marks - 18, snapshots: 0 }],
+  ];
+  const out = [];
+  for (const [kind, createdAt, mb, sum] of rows) {
+    out.push({
+      id: backupFileName(createdAt, kind, out),
+      kind,
+      createdAt,
+      sizeBytes: Math.round(mb * MB),
+      summary: sum,
+      data: structuredClone(state), // al restaurar en memoria vuelve a los datos de ejemplo
+    });
+  }
+  return out;
+}
+
+/** Foto de ejemplo: un dibujo chico con colores de bioma, sin el motor. */
+function sampleSnapshot(id, worldId, genVersion, createdAt, variant) {
+  const width = 96;
+  const height = 54;
+  const scale = 32;
+  const palette = [
+    [31, 79, 138], // océano
+    [46, 110, 170], // costa
+    [214, 199, 130], // playa
+    [92, 158, 63], // llanura
+    [47, 107, 42], // bosque
+    [128, 134, 128], // montaña
+  ];
+  const rgba = new Uint8Array(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const v =
+        Math.sin(x * 0.11 + variant * 1.7) +
+        Math.cos(y * 0.16 + variant * 0.9) +
+        0.6 * Math.sin((x + y) * 0.07 + variant) +
+        0.3 * Math.cos(x * 0.31 - y * 0.23);
+      const k = v < -0.6 ? 0 : v < -0.2 ? 1 : v < 0 ? 2 : v < 0.8 ? 3 : v < 1.5 ? 4 : 5;
+      const o = (y * width + x) * 4;
+      rgba.set(palette[k], o);
+      rgba[o + 3] = 255;
+    }
+  }
+  return {
+    id,
+    worldId,
+    dim: 'overworld',
+    genVersion,
+    x0: (-width / 2) * scale,
+    z0: (-height / 2) * scale,
+    x1: (width / 2) * scale,
+    z1: (height / 2) * scale,
+    scale,
+    createdAt,
+    png: encodePng(width, height, rgba),
+  };
+}

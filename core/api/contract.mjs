@@ -45,6 +45,7 @@ export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restor
  * @property {number} sizeBytes
  * @property {string|null} lastPlayedAt
  * @property {boolean} alreadyAdded
+ * @property {boolean} [isCustomMap]     Mapa descargado (plantilla o aventura): la UI lo avisa y lo pasa a worlds.add.
  * @property {string|null} error         Si no se pudo leer level.dat.
  *
  * @typedef {object} StructureMark       Lo que el usuario sabe de una estructura predicha.
