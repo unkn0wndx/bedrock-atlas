@@ -1,0 +1,97 @@
+# Herramientas
+
+Cálculos rápidos que no dependen del motor: coordenadas, atajo por el Nether y chunks de slimes.
+
+- Código: [`core/tools/`](../core/tools/) (funciones puras, sin DOM ni Node; se importan desde `core/tools/index.mjs`).
+- Pruebas: `core/tools/*.test.mjs` (corren con `npm test`).
+- Pantalla: [`ui/src/screens/ToolsScreen.jsx`](../ui/src/screens/ToolsScreen.jsx) y sus partes en `ui/src/screens/tools/`.
+- Diseño: [`design/canvas/Herramientas.dc.html`](design/canvas/Herramientas.dc.html).
+
+Revisado el 2026-12-22. Cada dato del juego dice de dónde sale y si está confirmado.
+
+## Coordenadas (`coords.mjs`)
+
+Ejes del juego: **−Z es el norte**, +Z el sur, +X el este y −X el oeste.
+
+| Función | Qué hace |
+|---|---|
+| `chunkOf({x, z})` | Chunk del bloque: `piso(x ÷ 16)`, `piso(z ÷ 16)`. El bloque −1 está en el chunk −1, no en el 0. |
+| `toNether({x, z})` | `piso(x ÷ 8)`, `piso(z ÷ 8)`. |
+| `toOverworld({x, z})` | `x × 8`, `z × 8`. |
+| `distance(a, b)` | Distancia horizontal en línea recta. La altura no cuenta. |
+| `direction(from, to)` | Uno de `N NE E SE S SW W NW`: sectores de 45° centrados en cada rumbo (el norte va de −22.5° a 22.5°). `null` si los dos puntos son el mismo. |
+| `parseCoordinate(texto)` | Lee lo que escribe el usuario: entero con signo opcional. `null` si está vacío o no es un entero. |
+
+Todas devuelven `0` en lugar de `−0`.
+
+**Conversión superficie ↔ Nether (confirmado).** La [wiki, Nether portal](https://minecraft.wiki/w/Nether_portal) da la proporción 1:8 en X y Z (Y no cambia), con la superficie → Nether como `piso(X ÷ 8)`. Redondea hacia −∞: −29.9 queda en −30. No marca ninguna diferencia para Bedrock.
+
+## Atajo por el Nether (`nether.mjs`)
+
+`planNetherShortcut(from, to, { knownPortals, walkSpeed })` planea un viaje entre dos puntos de la superficie:
+
+1. Entras por tu portal en `from` y apareces cerca de **`netherFrom` = `toNether(from)`**.
+2. Caminas hasta **`netherTo` = `toNether(to)`** (rumbo `direction`) y construyes ahí un portal.
+3. Al cruzarlo sales cerca de **`arrival` = `netherTo × 8 + 4`**: parado en medio del bloque del Nether (x + 0.5), la superficie queda en x × 8 + 4. `arrivalOffset` es la distancia de `arrival` a `to`: como mucho unos 6 bloques.
+
+También devuelve `overworldDistance`, `netherDistance` y `saved` (redondeados, en bloques; `saved` nunca es negativo) y `walkSeconds` (distancia ÷ `walkSpeed`).
+
+**Velocidad al caminar.** 4.317 bloques por segundo según la [wiki, Walking](https://minecraft.wiki/w/Walking). La página no dice si Bedrock usa lo mismo. Es solo para dar una idea del tiempo.
+
+### Avisos de portales
+
+`knownPortals` son los portales que ya conoces. La pantalla usa los marcadores de categoría `portal`, en cualquier dimensión. La app no sabe de los portales que no marcaste.
+
+| Aviso | Cuándo | Qué significa |
+|---|---|---|
+| `portal-near-arrival` | Hay un portal conocido de la superficie en el cuadrado de 256 × 256 alrededor de `arrival` (a 128 bloques o menos en X y también en Z). | Al cruzar el portal nuevo, el juego puede mandarte a ese en lugar de crear uno junto al destino. |
+| `portal-near-nether-target` | Hay un portal conocido del Nether en el mismo cuadrado alrededor de `netherTo`. | Quizá ya tienes un portal que te sirve, o el nuevo y ese se van a mezclar al volver. |
+
+`nearbyPortals.arrival` y `nearbyPortals.netherTarget` traen los portales de cada aviso, del más cercano al más lejano, con su `distance`.
+
+### Qué hace el juego (Bedrock)
+
+Fuente principal: [wiki, Nether portal](https://minecraft.wiki/w/Nether_portal).
+
+| Dato | Estado |
+|---|---|
+| Al llegar a la otra dimensión, Bedrock busca un portal ya construido en un área de **256 × 256 bloques (radio 128) en las dos dimensiones**. Java busca 128 en la superficie, pero solo 16 en el Nether (desde 20w28a). Bedrock no tiene ese cambio. | Confirmado en la wiki. Constante `PORTAL_SEARCH_RADIUS = { overworld: 128, nether: 128 }`. |
+| Si hay varios, elige el más cercano en línea recta, contando la altura. | La wiki lo da como regla general, sin decir nada distinto para Bedrock. Probable. |
+| Si no encuentra portal, crea uno en el lugar válido más cercano **a no más de 16 bloques en horizontal** (cualquier altura). Si no hay lugar, prueba con un espacio más chico. Si tampoco, lo fuerza en el punto de llegada (Y entre 70 y 10 menos que el alto del mundo), con una plataforma de obsidiana. En Bedrock la obsidiana va rodeada de netherrack y el portal puede quedar flotando. | Confirmado en la wiki. Constante `PORTAL_PLACEMENT_RADIUS = 16`. En Bedrock solo un jugador hace que se cree un portal. |
+| El área de búsqueda de Bedrock es por bloques o por chunks, y si el borde (128) cuenta. | **Sin confirmar.** Usamos un cuadrado por bloques con el borde incluido. |
+| El punto exacto desde el que se calcula la llegada (posición del jugador o bloque del portal). | **Sin confirmar.** Usamos el centro del bloque, así que `arrival` es aproximado (más los hasta 16 bloques que el juego puede mover el portal nuevo). |
+
+Por eso la pantalla usa frases prudentes: "saldrás cerca de", "el juego puede mandarte a ese".
+
+**Consecuencia práctica en Bedrock.** Como el Nether también busca 128 bloques, y 128 bloques del Nether son unos 1 024 de la superficie, dos portales de la superficie a menos de unos 1 000 bloques pueden terminar en el mismo portal del Nether. Para que no se mezclen, cada portal de la superficie necesita su propio portal en el Nether, más cerca de su punto ÷ 8 que cualquier otro. Esto sale de los datos de arriba; no lo probamos en el juego.
+
+## Chunks de slimes (`slime.mjs`)
+
+| Función | Qué hace |
+|---|---|
+| `isSlimeChunk(cx, cz)` | `true` si el chunk es de slimes en Bedrock. |
+| `slimeChunksAround({x, z}, r)` | Chunks de slimes en el cuadrado de (2r + 1) × (2r + 1) chunks alrededor del chunk del punto, de norte a sur y de oeste a este. `x, z` es la esquina noroeste del chunk en bloques. |
+| `nearestSlimeChunk({x, z}, maxRadiusChunks = 32)` | El más cercano dentro de ese cuadrado. `distance` es lo que hay que caminar hasta su borde (0 si ya estás adentro). En empate gana el de centro más cercano. `null` si no hay ninguno. |
+| `SLIME_MAX_Y` | `40`: aparecen solo debajo de Y 40 (hasta Y 39). |
+
+**Fórmula (confirmada contra el código de un buscador abierto).**
+
+```
+semilla = (cx × 0x1f1f1f1f) xor cz        en 32 bits sin signo
+chunk de slimes  ⇔  MT19937(semilla).primera_salida % 10 == 0
+```
+
+- [Slime Finder PE](https://github.com/depressed-pho/slime-finder-pe) ([`lib/chunk.ts`](https://github.com/depressed-pho/slime-finder-pe/blob/master/lib/chunk.ts)) hace exactamente esto: multiplica en 32 bits, hace xor con cz, siembra un Mersenne Twister y revisa `% 10 === 0`. El comentario del archivo dice que la fórmula la descifraron @protolambda y @jocopa3.
+- [rbedrock](https://rdrr.io/cran/rbedrock/man/bedrock_random_create_seed.html) (paquete de R para mundos de Bedrock) arma la misma semilla para los slimes (`x*a ^ z*b ^ salt` con `a = 0x1f1f1f1f`, `b = 1`, `salt = 0`) y pide un número de 0 a 9 que debe ser 0.
+- Chunks de prueba de [`test/chunk-test.ts`](https://github.com/depressed-pho/slime-finder-pe/blob/master/test/chunk-test.ts) de Slime Finder PE, que nuestras pruebas reproducen. Con slimes: bloque (−16, 0) = chunk (−1, 0) y bloque (1744, 48) = chunk (109, 3). Sin slimes: bloque (0, 0) = chunk (0, 0) y bloque (1760, 48) = chunk (110, 3).
+
+**El atajo de cálculo.** La primera salida del MT19937 solo necesita `mt[0]`, `mt[1]` y `mt[397]`, así que `mtFirstOutput` no arma la tabla de 624 números. Las pruebas lo comparan con un MT19937 completo escrito aparte en 10 000 chunks (−50 a 49 en cada eje) y en semillas de borde. Ese MT19937 de referencia se comprueba con los valores del estándar de C++: con la semilla 5489, la primera salida es 3499211612 y la número 10 000 es 4123659995. También se revisa que cerca de 1 de cada 10 chunks salga con slimes.
+
+**Datos del juego** ([wiki, Slime](https://minecraft.wiki/w/Slime)):
+
+- En Bedrock no dependen de la seed: son los mismos chunks en todos los mundos. Confirmado.
+- Aparecen debajo de Y 40, sin importar la luz ni el clima. La wiki no marca diferencia entre ediciones. Confirmado.
+- Más o menos 1 de cada 10 chunks. Confirmado (y coincide con `% 10`).
+- En Bedrock aparecen de uno en uno, no en grupos de 4 como en Java. Informativo; la app no lo usa.
+
+**Sin confirmar.** No comparamos contra el juego ni contra Chunkbase. Para revisarlo en el juego: el chunk (−1, 0) va de X −16 a −1 y de Z 0 a 15, y debajo de Y 40 deberían aparecer slimes aunque haya luz.
