@@ -23,6 +23,14 @@ Probado con Emscripten 7.0.5.
 
 Upstream: <https://github.com/FragrantResult186/cubiomes-bedrock>. Mira el enum de versiones en `biomes.h` (`MC_NEWEST`) y los commits recientes. Si todavía no la soporta, no hay nada que actualizar: la app seguirá usando la versión más nueva que tenga el motor y lo indicará en la interfaz.
 
+Para saber si hay commits nuevos sin clonar nada:
+
+```powershell
+git ls-remote https://github.com/FragrantResult186/cubiomes-bedrock.git HEAD
+```
+
+Si el hash es el mismo de `engine/UPSTREAM.md`, no hay nada nuevo. Anota la fecha de la revisión en "Última revisión de upstream" de ese archivo.
+
 ## 3. Copiar el código nuevo
 
 ```powershell
@@ -51,9 +59,11 @@ Las pruebas solo detectan si algo **cambió**. Para saber si está **bien**, com
 npm run probe -- --seed=<seed> --version=<nueva versión del motor> --radius=1500 --png=$env:TEMP\mapa.png
 ```
 
-Abre `https://www.chunkbase.com/apps/seed-map#seed=<seed>&platform=bedrock_<versión>&dimension=overworld&x=0&z=0&zoom=0.5` y expande el mapa (tecla T). Con `zoom=0.5` Chunkbase dibuja 1 píxel = 4 bloques, igual que el PNG, así que se pueden comparar lado a lado: forma de biomas, aldeas, monumentos, trial chambers, spawn. Repite con `--dim=nether`.
+Abre `https://www.chunkbase.com/apps/seed-map#seed=<seed>&platform=bedrock_<versión>&dimension=overworld&x=0&z=0&zoom=0.5` y expande el mapa (tecla T). Con `zoom=0.5` Chunkbase dibuja 1 píxel = 4 bloques, igual que el PNG, así que se pueden comparar lado a lado: forma de biomas, aldeas, monumentos, trial chambers, fortalezas, spawn. Repite con `--dim=nether`.
 
-Si coincide, agrega una fixture nueva en `engine/test/fixtures/` para esa versión (mismo formato que las existentes).
+Las fortalezas salen en el probe separadas en "aldea" y "cuadrícula" (ver "Lo que sabemos del motor" en AGENTS.md). Las de la cuadrícula quedan a más de 1100 bloques del origen: usa `--radius=3000` o más para verlas.
+
+Si coincide, agrega una fixture nueva en `engine/test/fixtures/` para esa versión (mismo formato que las existentes). Cualquier tipo que acepte `structures()` sirve como clave de `expect`, incluido `stronghold`.
 
 ## 6. Versiones en la app
 
