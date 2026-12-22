@@ -68,12 +68,12 @@ npm run probe -- --seed=<seed> --game=<versión del juego> [--dim=nether] [--rad
 ## Lo que sabemos del motor
 
 - Coincide con Chunkbase (Bedrock 1.21.120 - 1.21.132) en biomas, aldeas, monumentos, trial chambers, spawn, fortalezas y bastiones (revisado el 2026-12-22).
-- Su versión más nueva es 26.60. Bedrock 26.70 (cuevas de hielo) todavía no está soportado.
+- Su versión más nueva es 26.60. Bedrock 26.70 (cuevas de hielo) todavía no está soportado por upstream (revisado el 2026-12-22), aunque Chunkbase ya lo ofrece.
 - Algunas estructuras pueden marcarse donde no existen (pirámides, templos de selva, mansiones dependen de la altura del terreno, que el motor solo aproxima). Por eso existe la verificación manual.
 - Geodas, lagos de lava y barrancos se pueden calcular, pero son poco confiables: la app no debe mostrarlos por defecto.
-- Fortalezas del Overworld (strongholds): Bedrock pone 3 junto a aldeas (en espiral desde unos 640-880 bloques del origen) y además una por celda de 200×200 chunks con 25 % de probabilidad, en los 100×100 chunks del centro de la celda (nunca a menos de 800 bloques de los ejes). `structures('stronghold', área)` y `strongholds(área)` dan las dos; `source` dice cuál es. Las de la cuadrícula todavía no se compararon con Chunkbase.
-- Altura (Y): `structureY()` solo la da donde sale del RNG y no del terreno: trial chambers (pieza inicial, de -40 a -20) y el portal del End de las fortalezas. Sin comparar contra el juego. Lo de la superficie (aldeas, templos, etc.) depende del terreno, que el motor solo aproxima.
-- Seeds de texto: Bedrock (desde 1.18.30) las convierte como Java, con `String.hashCode()`. Se hace en `core/worlds/seed.mjs` (ADR 0006); `toSeed()` sigue aceptando solo números.
+- Fortalezas del Overworld (strongholds): Bedrock pone 3 junto a aldeas (en espiral desde unos 640-880 bloques del origen) y además una por celda de 200×200 chunks con 25 % de probabilidad, en los 100×100 chunks del centro de la celda (nunca a menos de 800 bloques de los ejes). `structures('stronghold', área)` y `strongholds(área)` dan las dos; `source` dice cuál es. Las dos clases coinciden con Chunkbase en posición (seeds -899768065723880815 y 4242, revisado el 2026-12-22; están en las fixtures como lista exacta). Antes el motor daba una cuarta fortaleza "de aldea" que no existe; ya no.
+- Altura (Y): `structureY()` solo la da donde sale del RNG y no del terreno: trial chambers (pieza inicial, de -40 a -20) y el portal del End de las fortalezas. Sin comparar contra el juego. Para fortalezas, Chunkbase muestra otra Y (la de la escalera de entrada) que difiere unos bloques: por eso la app no muestra la Y de las fortalezas. Lo de la superficie (aldeas, templos, etc.) depende del terreno, que el motor solo aproxima.
+- Seeds de texto: Bedrock (desde 1.18.30) las convierte como Java, con `String.hashCode()`. Se hace en `core/worlds/seed.mjs` (ADR 0008); `toSeed()` sigue aceptando solo números.
 
 ## Dónde están los mundos de Bedrock en Windows
 

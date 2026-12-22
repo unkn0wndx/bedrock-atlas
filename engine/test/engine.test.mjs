@@ -48,6 +48,9 @@ for (const file of readdirSync(fixturesDir).filter((f) => f.endsWith('.json'))) 
           for (const [x, z] of expected) {
             assert.ok(got.includes(`${x},${z}`), `${type} esperado en ${x},${z}; el motor dio: ${got.join(' ')}`);
           }
+          if (c.exact?.includes(type)) {
+            assert.equal(got.length, expected.length, `${type}: se esperaban exactamente ${expected.length}; el motor dio: ${got.join(' ')}`);
+          }
         }
       } finally {
         world.dispose();
@@ -56,8 +59,8 @@ for (const file of readdirSync(fixturesDir).filter((f) => f.endsWith('.json'))) 
   }
 }
 
-// Fortalezas: todavía no están en la fixture porque no se han comparado contra
-// Chunkbase. Estas pruebas revisan las reglas de colocación, no posiciones.
+// Fortalezas: sus posiciones están en las fixtures (comparadas contra Chunkbase).
+// Estas pruebas revisan además las reglas de colocación.
 const floorDiv = (a, b) => Math.floor(a / b);
 
 test('las fortalezas junto a aldeas son 3 y aparecen en strongholds() y structures()', () => {
