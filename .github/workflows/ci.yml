@@ -4,15 +4,22 @@ on:
   push:
   pull_request:
 
+env:
+  # Las pruebas y la compilación de la UI no necesitan el binario de Electron.
+  ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+
 jobs:
-  engine:
+  app:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+          cache: npm
+      - run: npm ci
       - run: npm test
+      - run: npm run build:ui
 
   engine-build:
     # Comprueba que el motor compila desde el código de vendor/ y que el
@@ -23,8 +30,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+          cache: npm
       - uses: emscripten-core/setup-emsdk@v16
         with:
           version: 7.0.5
+      - run: npm ci
       - run: npm run build:engine
       - run: npm test
