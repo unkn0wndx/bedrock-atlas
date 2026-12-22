@@ -7,6 +7,15 @@
 // Por eso no usa nada del DOM ni de Node. Nada de esto se guarda: al cerrar, se pierde.
 
 import { BACKUP_KINDS, DIMENSIONS, MARKER_CATEGORIES, PLATFORMS, STRUCTURE_STATUS } from '../../../core/api/contract.mjs';
+import {
+  buildWorldFile,
+  importedWorldName,
+  parseWorldFile,
+  planImport,
+  serializeWorldFile,
+  withWorldFileExtension,
+  worldFileCounts,
+} from '../../../core/worlds/atlas-file.mjs';
 import { genForGame, loadGenVersions } from './generations.js';
 import { encodePng } from './png.js';
 import { parseSeed, parseWorldName } from './validate.js';
@@ -24,6 +33,7 @@ const GB = 1024 * MB;
  * @property {string} [version]               Versión de la app que informa `app.info()`.
  * @property {string} [dataDir]               Carpeta de datos que informa `app.info()`.
  * @property {() => Promise<string[]>} [genVersions]  Generaciones conocidas (por defecto, las del motor).
+ * @property {Map<string, string>} [files]    "Disco" de archivos exportados (ruta → texto); se puede compartir entre dos API.
  */
 
 /**
@@ -40,6 +50,9 @@ export function createMockAtlas(options = {}) {
   /** Todo el estado. Se clona completo para los respaldos. */
   let state = options.empty ? emptyState() : sampleState(now());
   const backups = options.empty ? [] : sampleBackups(now(), state);
+  /** Archivos .atlas.json "en disco": ruta → texto. El último exportado es el que ofrece dialog.openFile. */
+  const files = options.files ?? new Map();
+  let lastFile = null;
 
   // ---------- utilidades internas ----------
 
@@ -124,6 +137,22 @@ export function createMockAtlas(options = {}) {
   function publicBackup(b) {
     const { data, ...rest } = b;
     return clone(rest);
+  }
+
+  /** Lee y valida un archivo exportado en esta sesión, como haría la app con uno del disco. */
+  async function readWorldFile(filePath) {
+    const text = typeof filePath === 'string' ? files.get(filePath.trim()) : undefined;
+    if (text === undefined) throw new Error('No se encontró el archivo. En el navegador solo se pueden importar los que exportaste en esta sesión.');
+    const file = parseWorldFile(text);
+    const known = await genVersions().catch(() => null);
+    if (known) {
+      const used = [file.world.genVersion, ...file.marks.map((m) => m.genVersion), ...file.snapshots.map((x) => x.genVersion)];
+      const unknown = used.find((v) => !known.includes(v));
+      if (unknown) {
+        throw new Error(`Lo hizo una versión más nueva de la app: usa la generación ${unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas para importarlo.`);
+      }
+    }
+    return file;
   }
 
   // ---------- la API ----------
@@ -242,15 +271,95 @@ export function createMockAtlas(options = {}) {
         state.snapshots = state.snapshots.filter((s) => s.worldId !== id);
       },
 
-      // Pendiente: exportar e importar un mundo (.atlas.json).
-      async export() {
-        throw new Error('Exportar un mundo todavía no está listo');
+      // Exportar e importar (.atlas.json). Sin disco: los archivos viven en `files`, por ruta.
+      async export(id, filePath) {
+        const w = findWorld(id);
+        if (typeof filePath !== 'string' || !filePath.trim()) throw new Error('Falta dónde guardar el archivo.');
+        const path = withWorldFileExtension(filePath.trim());
+        const file = buildWorldFile({
+          appVersion: options.version ?? '0.1.0',
+          exportedAt: nowIso(),
+          world: w,
+          marks: state.marks.filter((m) => m.worldId === id).map(publicMark),
+          markers: state.markers.filter((m) => m.worldId === id),
+          snapshots: state.snapshots.filter((s) => s.worldId === id),
+        });
+        const text = serializeWorldFile(file);
+        files.set(path, text);
+        lastFile = path;
+        return { file: path, sizeBytes: new TextEncoder().encode(text).length, counts: worldFileCounts(file) };
       },
-      async previewImport() {
-        throw new Error('Importar un mundo todavía no está listo');
+
+      async previewImport(filePath) {
+        const file = await readWorldFile(filePath);
+        const { name, seed, platform, gameVersion, genVersion } = file.world;
+        return clone({
+          format: file.format,
+          exportedAt: file.exportedAt,
+          world: { name, seed, platform, gameVersion, genVersion },
+          counts: worldFileCounts(file),
+          sameSeed: state.worlds.filter((w) => w.seed === seed).map((w) => ({ id: w.id, name: w.name })),
+        });
       },
-      async import() {
-        throw new Error('Importar un mundo todavía no está listo');
+
+      async import(filePath, opts) {
+        const mode = opts?.mode;
+        if (mode !== 'new' && mode !== 'merge') throw new Error('Elige si el archivo se agrega como mundo nuevo o se une con uno tuyo');
+        const file = await readWorldFile(filePath);
+        let target = null;
+        if (mode === 'merge') {
+          target = state.worlds.find((w) => w.id === opts.targetWorldId);
+          if (!target) throw new Error('No existe el mundo con el que quieres unir el archivo');
+          if (target.seed !== file.world.seed) {
+            throw new Error(`No se puede unir con «${target.name}»: tiene otra seed. Solo se unen mundos con la misma seed.`);
+          }
+        }
+        const safety = makeBackup('pre-import');
+        // De aquí al final no hay await: nadie ve el estado a medias.
+        const next = { ...state, worlds: [...state.worlds], marks: [...state.marks], markers: [...state.markers], snapshots: [...state.snapshots] };
+        if (!target) {
+          const at = nowIso();
+          target = {
+            id: newId('world'),
+            name: importedWorldName(file.world.name, state.worlds.map((w) => w.name), 80),
+            seed: file.world.seed,
+            platform: file.world.platform,
+            gameVersion: file.world.gameVersion,
+            genVersion: file.world.genVersion,
+            sourceFolder: null,
+            isCustomMap: file.world.isCustomMap,
+            createdAt: at,
+            updatedAt: at,
+            lastOpenedAt: null,
+          };
+          next.worlds.push(target);
+        }
+        const worldId = target.id;
+        const plan = planImport(file, {
+          worldId,
+          marks: next.marks.filter((m) => m.worldId === worldId),
+          markers: next.markers.filter((m) => m.worldId === worldId),
+          snapshots: next.snapshots.filter((s) => s.worldId === worldId),
+          markerOwner: (markerId) => next.markers.find((m) => m.id === markerId)?.worldId ?? null,
+          newId: () => newId('marker'),
+        });
+        const sameMarkOf = (m) => (x) => sameMark(x, worldId, m);
+        for (const m of plan.marks.insert) next.marks.push({ worldId, ...m });
+        for (const m of plan.marks.update) next.marks[next.marks.findIndex(sameMarkOf(m))] = { worldId, ...m };
+        for (const m of plan.markers.insert) next.markers.push({ ...m, worldId });
+        for (const m of plan.markers.update) {
+          const i = next.markers.findIndex((x) => x.id === m.id);
+          next.markers[i] = { ...m, worldId, createdAt: next.markers[i].createdAt };
+        }
+        for (const s of plan.snapshots.insert) next.snapshots.push({ ...s, id: newId('snapshot'), worldId, png: new Uint8Array(s.png) });
+        state = next;
+        return {
+          world: withStats(target),
+          mode,
+          added: { marks: plan.marks.insert.length, markers: plan.markers.insert.length, snapshots: plan.snapshots.insert.length },
+          updated: { marks: plan.marks.update.length, markers: plan.markers.update.length },
+          safetyBackupId: safety.id,
+        };
       },
     },
 
@@ -457,7 +566,8 @@ export function createMockAtlas(options = {}) {
         return `D:\\Exportados\\${defaultName ?? 'mundo.atlas.json'}`;
       },
       async openFile() {
-        return null;
+        // En el navegador no hay selector de archivos: se ofrece el último que se exportó.
+        return lastFile;
       },
     },
   };
