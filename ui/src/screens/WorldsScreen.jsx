@@ -127,18 +127,20 @@ export default function WorldsScreen({ worlds, currentWorldId, onOpenWorld, onWo
                 : 'Todavía no tienes mundos. Agrega uno de esta PC o de Xbox para ver su mapa.'}
             </p>
           </div>
-          <button type="button" className="btn" onClick={() => scan(true)} disabled={scanning}>
-            <Icon name="monitor" size={16} strokeWidth={2} />
-            {scanning ? 'Buscando…' : 'Buscar mundos en esta PC'}
-          </button>
-          <button type="button" className="btn" onClick={importer.importWorld} disabled={importer.opening}>
-            <WorldFileIcon name="import" size={16} strokeWidth={2} />
-            {importer.opening ? 'Abriendo…' : 'Importar mundo'}
-          </button>
-          <button type="button" className="btn btn-primary" onClick={() => setXboxOpen(true)}>
-            <Icon name="plus" size={16} strokeWidth={2.2} />
-            Agregar mundo de Xbox
-          </button>
+          <div className="page-actions">
+            <button type="button" className="btn" onClick={() => scan(true)} disabled={scanning}>
+              <Icon name="monitor" size={16} strokeWidth={2} />
+              {scanning ? 'Buscando…' : 'Buscar mundos en esta PC'}
+            </button>
+            <button type="button" className="btn" onClick={importer.importWorld} disabled={importer.opening}>
+              <WorldFileIcon name="import" size={16} strokeWidth={2} />
+              {importer.opening ? 'Abriendo…' : 'Importar mundo'}
+            </button>
+            <button type="button" className="btn btn-primary" onClick={() => setXboxOpen(true)}>
+              <Icon name="plus" size={16} strokeWidth={2.2} />
+              Agregar mundo de Xbox
+            </button>
+          </div>
         </header>
 
         <p className="visually-hidden" role="status">

@@ -148,6 +148,11 @@ export default function App() {
     [refreshBackupStatus],
   );
 
+  // Importar un mundo hace un respaldo antes: la barra lateral debe enterarse.
+  const onWorldsChanged = useCallback(async () => {
+    await Promise.allSettled([loadWorlds(), refreshBackupStatus()]);
+  }, [loadWorlds, refreshBackupStatus]);
+
   const onDataRestored = useCallback(async () => {
     await Promise.allSettled([loadWorlds(), refreshBackupStatus()]);
   }, [loadWorlds, refreshBackupStatus]);
@@ -187,7 +192,7 @@ export default function App() {
       case 'tools':
         return <ToolsScreen world={currentWorld} onNavigate={navigate} params={params} />;
       case 'worlds':
-        return <WorldsScreen worlds={worlds} currentWorldId={currentId} onOpenWorld={openWorld} onNavigate={navigate} onWorldsChanged={loadWorlds} />;
+        return <WorldsScreen worlds={worlds} currentWorldId={currentId} onOpenWorld={openWorld} onNavigate={navigate} onWorldsChanged={onWorldsChanged} />;
       case 'backups':
         return (
           <BackupsScreen

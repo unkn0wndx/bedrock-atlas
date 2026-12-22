@@ -614,6 +614,14 @@ a:hover {
   flex: 1 1 320px;
 }
 
+/* Botones del encabezado: se acomodan juntos, a la derecha, aunque bajen de renglón. */
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
 .page-intro-wide {
   flex-basis: 360px;
 }
