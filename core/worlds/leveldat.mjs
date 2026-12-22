@@ -1,0 +1,111 @@
+// Lectura de level.dat de Bedrock. Sin dependencias de plataforma: recibe bytes.
+//
+// Formato: cabecera de 8 bytes (int32 LE versión de formato, int32 LE largo)
+// seguida de un compound NBT en little-endian.
+
+const TAG = {
+  End: 0, Byte: 1, Short: 2, Int: 3, Long: 4, Float: 5, Double: 6,
+  ByteArray: 7, String: 8, List: 9, Compound: 10, IntArray: 11, LongArray: 12,
+};
+
+class Reader {
+  /** @param {Uint8Array} bytes */
+  constructor(bytes) {
+    this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    this.bytes = bytes;
+    this.pos = 0;
+    this.decoder = new TextDecoder('utf-8');
+  }
+  need(n) {
+    if (this.pos + n > this.bytes.length) throw new Error('level.dat truncado o dañado');
+  }
+  u8() { this.need(1); return this.view.getUint8(this.pos++); }
+  i8() { this.need(1); return this.view.getInt8(this.pos++); }
+  i16() { this.need(2); const v = this.view.getInt16(this.pos, true); this.pos += 2; return v; }
+  u16() { this.need(2); const v = this.view.getUint16(this.pos, true); this.pos += 2; return v; }
+  i32() { this.need(4); const v = this.view.getInt32(this.pos, true); this.pos += 4; return v; }
+  i64() { this.need(8); const v = this.view.getBigInt64(this.pos, true); this.pos += 8; return v; }
+  f32() { this.need(4); const v = this.view.getFloat32(this.pos, true); this.pos += 4; return v; }
+  f64() { this.need(8); const v = this.view.getFloat64(this.pos, true); this.pos += 8; return v; }
+  str() {
+    const n = this.u16();
+    this.need(n);
+    const s = this.decoder.decode(this.bytes.subarray(this.pos, this.pos + n));
+    this.pos += n;
+    return s;
+  }
+  count() {
+    const n = this.i32();
+    if (n < 0) throw new Error('level.dat con un largo negativo');
+    return n;
+  }
+
+  payload(type, depth = 0) {
+    if (depth > 512) throw new Error('level.dat demasiado anidado');
+    switch (type) {
+      case TAG.Byte: return this.i8();
+      case TAG.Short: return this.i16();
+      case TAG.Int: return this.i32();
+      case TAG.Long: return this.i64();
+      case TAG.Float: return this.f32();
+      case TAG.Double: return this.f64();
+      case TAG.ByteArray: { const n = this.count(); this.need(n); const a = this.bytes.slice(this.pos, this.pos + n); this.pos += n; return a; }
+      case TAG.String: return this.str();
+      case TAG.List: {
+        const t = this.u8();
+        const n = this.count();
+        const out = [];
+        for (let i = 0; i < n; i++) out.push(this.payload(t, depth + 1));
+        return out;
+      }
+      case TAG.Compound: {
+        const obj = {};
+        for (;;) {
+          const t = this.u8();
+          if (t === TAG.End) return obj;
+          const name = this.str();
+          obj[name] = this.payload(t, depth + 1);
+        }
+      }
+      case TAG.IntArray: { const n = this.count(); const a = []; for (let i = 0; i < n; i++) a.push(this.i32()); return a; }
+      case TAG.LongArray: { const n = this.count(); const a = []; for (let i = 0; i < n; i++) a.push(this.i64()); return a; }
+      default: throw new Error(`Tipo NBT desconocido: ${type}`);
+    }
+  }
+}
+
+/**
+ * Decodifica un level.dat completo.
+ * @param {Uint8Array} bytes
+ * @returns {{ formatVersion: number, root: Record<string, unknown> }}
+ */
+export function parseLevelDat(bytes) {
+  const r = new Reader(bytes);
+  const formatVersion = r.i32();
+  r.i32(); // largo del cuerpo; no se confía en él
+  const type = r.u8();
+  if (type !== TAG.Compound) throw new Error('level.dat no empieza con un compound NBT');
+  r.str(); // nombre del compound raíz (vacío)
+  return { formatVersion, root: r.payload(TAG.Compound) };
+}
+
+/**
+ * Lo que la app necesita de un level.dat.
+ * @param {Uint8Array} bytes
+ * @returns {{ name: string|null, seed: string, gameVersion: string|null, minClientVersion: string|null, generator: number|null }}
+ *   seed va como texto (64 bits); las versiones como "1.21.132".
+ */
+export function readWorldInfo(bytes) {
+  const { root } = parseLevelDat(bytes);
+  const version = (v) => (Array.isArray(v) && v.length ? v.slice(0, 3).join('.') : null);
+  if (typeof root.RandomSeed !== 'bigint') throw new Error('level.dat sin RandomSeed');
+  return {
+    name: typeof root.LevelName === 'string' ? root.LevelName : null,
+    seed: root.RandomSeed.toString(),
+    gameVersion: version(root.lastOpenedWithVersion),
+    minClientVersion: version(root.MinimumCompatibleClientVersion),
+    generator: typeof root.Generator === 'number' ? root.Generator : null,
+  };
+}
+
+export { TAG };

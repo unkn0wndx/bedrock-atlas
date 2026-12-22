@@ -16,6 +16,11 @@ engine/                 Motor de generación (C → WebAssembly) y su API en JS
   dist/                 cubiomes.mjs + cubiomes.wasm compilados (se suben al repo a propósito)
   build.mjs             Compila con Emscripten
   test/                 Pruebas (node:test), fixtures comparadas contra Chunkbase, probe.mjs
+core/                   Dominio sin dependencias de plataforma (corre igual en escritorio y teléfono)
+  worlds/leveldat.mjs   Lector de level.dat (NBT little-endian) → nombre, seed, versión
+platform/
+  desktop/              Adaptadores de Node/Electron
+    bedrock-worlds.mjs  Busca los mundos de Bedrock en esta PC (solo lectura)
 docs/
   architecture.md       Capas, modelo de datos, respaldos, sincronización
   engine-update.md      Procedimiento para actualizar el motor
@@ -27,14 +32,14 @@ docs/
 ## Comandos
 
 ```powershell
-npm run test:engine          # siempre antes de hacer commit
+npm test                     # todas las pruebas; siempre antes de hacer commit
 npm run build:engine         # requiere Emscripten activo (docs/engine-update.md)
 npm run probe -- --seed=<seed> --game=<versión del juego> [--dim=nether] [--radius=1500] [--png=out.png]
 ```
 
 ## Reglas del proyecto
 
-1. **Capas separadas.** `engine/` y la futura capa `core/` (dominio y datos) no pueden importar nada de Electron, del DOM ni de Node fuera de lo indispensable. Así la misma lógica corre en escritorio, web y teléfono. Lo específico de cada plataforma va en adaptadores.
+1. **Capas separadas.** `engine/` y `core/` (dominio y datos) no pueden importar nada de Electron, del DOM ni de Node fuera de lo indispensable. Así la misma lógica corre en escritorio, web y teléfono. Lo específico de cada plataforma va en adaptadores.
 2. **Seeds de 64 bits.** Guárdalas como texto y conviértelas con `toSeed()` (BigInt). Nunca como `Number`: pierde precisión.
 3. **No guardes ids del motor.** Los ids de versión y de tipo de estructura son enums de C que cambian entre versiones del motor. En la base de datos guarda los nombres (`"1.21.60"`, `"village"`).
 4. **Versión fijada por mundo.** Cada mundo guarda la versión de generación con la que se calcula su mapa. Actualizar la app o el juego no debe cambiar el mapa de un mundo existente sin que el usuario lo pida.

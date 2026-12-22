@@ -12,7 +12,8 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 
 - [ ] Esqueleto Electron + Vite + React + TypeScript, con `core/` separado de `platform/desktop/`.
 - [ ] SQLite con migraciones (esquema en `docs/architecture.md`), respaldo antes de migrar.
-- [ ] Detectar mundos de la PC (ruta nueva y ruta UWP vieja), leer nombre, seed y versión de `level.dat`. Solo lectura.
+- [x] Detectar mundos de la PC (ruta nueva y ruta UWP vieja), leer nombre, seed y versión de `level.dat`. Solo lectura. (`core/worlds/leveldat.mjs`, `platform/desktop/bedrock-worlds.mjs`)
+- [ ] Pantalla para importar los mundos detectados.
 - [ ] Agregar mundo de Xbox a mano (nombre, seed, versión).
 - [ ] Mapa: cuadros de biomas generados en un Web Worker con caché, pan, zoom, ir a coordenadas, coordenadas bajo el cursor.
 - [ ] Estructuras del área visible con íconos por tipo, filtro por tipo, cambio de dimensión.

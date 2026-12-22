@@ -8,7 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "npm run test:engine",
+    "test": "node --test \"engine/test/*.test.mjs\" \"core/**/*.test.mjs\"",
     "build:engine": "node engine/build.mjs",
     "test:engine": "node --test \"engine/test/*.test.mjs\"",
     "probe": "node engine/test/probe.mjs"
