@@ -28,7 +28,7 @@ El detalle de cada fase está en [`docs/roadmap.md`](docs/roadmap.md).
 Requisitos: Node 22 o más nuevo.
 
 ```powershell
-npm run test:engine   # pruebas del motor (no necesita compilar: engine/dist ya viene en el repo)
+npm test              # todas las pruebas (no necesita compilar: engine/dist ya viene en el repo)
 npm run probe -- --seed=-899768065723880815 --game=1.21.132 --radius=1500
 ```
 
