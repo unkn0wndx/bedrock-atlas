@@ -105,6 +105,9 @@ export function readWorldInfo(bytes) {
     gameVersion: version(root.lastOpenedWithVersion),
     minClientVersion: version(root.MinimumCompatibleClientVersion),
     generator: typeof root.Generator === 'number' ? root.Generator : null,
+    // Creado desde una plantilla (mapa descargado o de la tienda). Muchos mapas descargados
+    // no traen la marca, así que es solo una pista: el usuario lo puede marcar a mano.
+    fromTemplate: Boolean(root.isFromWorldTemplate || root.isFromLockedTemplate),
   };
 }
 

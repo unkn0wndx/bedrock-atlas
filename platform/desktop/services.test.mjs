@@ -522,6 +522,7 @@ test('encuentra los mundos de la PC sin escribir en la carpeta del juego', async
       sizeBytes: expectedSize,
       lastPlayedAt: 'string',
       alreadyAdded: false,
+      isCustomMap: false,
       error: null,
     },
   );

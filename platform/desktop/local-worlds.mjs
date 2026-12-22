@@ -40,6 +40,7 @@ export async function detectLocalWorlds(env, isAdded) {
       sizeBytes: await folderSize(w.folder).catch(() => 0),
       lastPlayedAt: w.lastPlayed ? w.lastPlayed.toISOString() : null,
       alreadyAdded: isAdded(w.folder),
+      isCustomMap: Boolean(w.fromTemplate),
       error: w.error ?? null,
     })),
   );

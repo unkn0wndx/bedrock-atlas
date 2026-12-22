@@ -11,7 +11,8 @@ function buildLevelDat(fields) {
   u8(TAG.Compound); str('');
   for (const [name, [type, value]] of Object.entries(fields)) {
     u8(type); str(name);
-    if (type === TAG.Long) num(8, (d) => d.setBigInt64(0, value, true));
+    if (type === TAG.Byte) u8(value);
+    else if (type === TAG.Long) num(8, (d) => d.setBigInt64(0, value, true));
     else if (type === TAG.Int) num(4, (d) => d.setInt32(0, value, true));
     else if (type === TAG.String) str(value);
     else if (type === TAG.List) {
@@ -46,7 +47,13 @@ test('lee nombre, seed y versiones', () => {
     gameVersion: '1.21.132',
     minClientVersion: '1.21.130',
     generator: 1,
+    fromTemplate: false,
   });
+});
+
+test('marca los mundos creados desde una plantilla', () => {
+  const tpl = buildLevelDat({ RandomSeed: [TAG.Long, 1n], isFromWorldTemplate: [TAG.Byte, 1] });
+  assert.equal(readWorldInfo(tpl).fromTemplate, true);
 });
 
 test('la seed no pierde precisión', () => {
