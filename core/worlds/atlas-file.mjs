@@ -1,0 +1,511 @@
+// Archivo de un mundo (`.atlas.json`): armarlo, leerlo, validarlo y decidir qué cambia al importarlo.
+//
+// Sin dependencias de plataforma: lo usan los servicios de escritorio y la API en memoria,
+// y lo podrá usar el teléfono. Leer y escribir el archivo en disco es trabajo de la plataforma.
+//
+// Formato 1 (texto UTF-8, JSON):
+//   { format: 1, app: { version }, exportedAt,
+//     world: { name, seed, platform, gameVersion, genVersion, isCustomMap },
+//     marks: [{ dim, type, predX, predZ, status, realX, realY, realZ, note, genVersion, updatedAt }],
+//     markers: [{ id, dim, category, name, x, y, z, color, icon, note, contents, createdAt, updatedAt }],
+//     snapshots: [{ dim, genVersion, x0, z0, x1, z1, scale, createdAt, png }] }   ← png en base64
+//
+// Los campos que no se conocen se ignoran. Un cambio que una versión vieja no pueda leer
+// sube `format`, y esa versión vieja lo rechaza con "Lo hizo una versión más nueva de la app".
+
+import { DIMENSIONS, MARKER_CATEGORIES, PLATFORMS, STRUCTURE_STATUS, WORLD_FILE_EXTENSION, WORLD_FILE_FORMAT } from '../api/contract.mjs';
+import { MAX_SNAPSHOT_BYTES } from '../db/snapshots.mjs';
+import { bool, gameVersionText, genVersionText, int, oneOf, optionalInt, optionalText, requiredText } from '../db/validate.mjs';
+
+/** Un archivo más grande que esto no se intenta leer (las fotos pesan, pero no tanto). */
+export const WORLD_FILE_MAX_BYTES = 256 * 1024 * 1024;
+
+const NOT_OURS = 'Este archivo no es de Bedrock Atlas.';
+const INT64_MIN = -(2n ** 63n);
+const INT64_MAX = 2n ** 63n - 1n;
+const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})$/;
+const MARKER_ID_RE = /^[\w.:-]{1,100}$/;
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+/**
+ * @typedef {import('../api/contract.mjs').StructureMark} StructureMark
+ * @typedef {import('../api/contract.mjs').Marker} Marker
+ *
+ * @typedef {object} WorldFileWorld
+ * @property {string} name
+ * @property {string} seed
+ * @property {'pc'|'xbox'|'otro'} platform
+ * @property {string|null} gameVersion
+ * @property {string} genVersion
+ * @property {boolean} isCustomMap
+ *
+ * @typedef {Omit<Marker, 'worldId'>} WorldFileMarker
+ *
+ * @typedef {object} WorldFileSnapshot
+ * @property {import('../api/contract.mjs').Dimension} dim
+ * @property {string} genVersion
+ * @property {number} x0
+ * @property {number} z0
+ * @property {number} x1
+ * @property {number} z1
+ * @property {number} scale
+ * @property {string} createdAt
+ * @property {Uint8Array} png
+ *
+ * @typedef {object} WorldFile          Archivo ya validado (las fotos como bytes).
+ * @property {number} format
+ * @property {{ version: string }} app
+ * @property {string} exportedAt
+ * @property {WorldFileWorld} world
+ * @property {StructureMark[]} marks
+ * @property {WorldFileMarker[]} markers
+ * @property {WorldFileSnapshot[]} snapshots
+ */
+
+// ---------------------------------------------------------------- armar
+
+/**
+ * Arma el contenido del archivo con solo los campos del formato (sin ids de la base,
+ * sin la carpeta del juego, sin estadísticas).
+ * @param {{
+ *   appVersion: string,
+ *   exportedAt: string,
+ *   world: { name: string, seed: string, platform: string, gameVersion: string|null, genVersion: string, isCustomMap: boolean },
+ *   marks: StructureMark[],
+ *   markers: WorldFileMarker[],
+ *   snapshots: Array<Omit<WorldFileSnapshot, 'png'> & { png: Uint8Array }>,
+ * }} input
+ */
+export function buildWorldFile({ appVersion, exportedAt, world, marks, markers, snapshots }) {
+  return {
+    format: WORLD_FILE_FORMAT,
+    app: { version: String(appVersion) },
+    exportedAt,
+    world: {
+      name: world.name,
+      seed: String(world.seed),
+      platform: world.platform,
+      gameVersion: world.gameVersion ?? null,
+      genVersion: world.genVersion,
+      isCustomMap: !!world.isCustomMap,
+    },
+    marks: marks.map((m) => ({
+      dim: m.dim,
+      type: m.type,
+      predX: m.predX,
+      predZ: m.predZ,
+      status: m.status,
+      realX: m.realX ?? null,
+      realY: m.realY ?? null,
+      realZ: m.realZ ?? null,
+      note: m.note ?? null,
+      genVersion: m.genVersion,
+      updatedAt: m.updatedAt,
+    })),
+    markers: markers.map((m) => ({
+      id: m.id,
+      dim: m.dim,
+      category: m.category,
+      name: m.name,
+      x: m.x,
+      y: m.y ?? null,
+      z: m.z,
+      color: m.color ?? null,
+      icon: m.icon ?? null,
+      note: m.note ?? null,
+      contents: m.contents ?? null,
+      createdAt: m.createdAt,
+      updatedAt: m.updatedAt,
+    })),
+    snapshots: snapshots.map((s) => ({
+      dim: s.dim,
+      genVersion: s.genVersion,
+      x0: s.x0,
+      z0: s.z0,
+      x1: s.x1,
+      z1: s.z1,
+      scale: s.scale,
+      createdAt: s.createdAt,
+      png: encodeBase64(s.png),
+    })),
+  };
+}
+
+/** Texto del archivo, listo para escribir como UTF-8. */
+export function serializeWorldFile(file) {
+  return `${JSON.stringify(file, null, 2)}\n`;
+}
+
+/** Cuántas marcas, marcadores y fotos trae. */
+export function worldFileCounts(file) {
+  return { marks: file.marks.length, markers: file.markers.length, snapshots: file.snapshots.length };
+}
+
+/**
+ * Agrega `.atlas.json` si el nombre no lo trae. Un `.json` a secas se respeta:
+ * el diálogo de guardar lo ofrece como opción.
+ */
+export function withWorldFileExtension(path) {
+  const text = String(path);
+  return /\.json$/i.test(text) ? text : `${text}${WORLD_FILE_EXTENSION}`;
+}
+
+// ---------------------------------------------------------------- leer y validar
+
+/**
+ * Lee y valida un archivo. Nunca devuelve algo a medias: o todo está bien o lanza un
+ * error con un mensaje que puede ver el usuario.
+ * @param {string|Uint8Array} input texto del archivo o sus bytes (UTF-8)
+ * @returns {WorldFile}
+ */
+export function parseWorldFile(input) {
+  let text = input;
+  if (input instanceof Uint8Array) {
+    if (input.length > WORLD_FILE_MAX_BYTES) throw new Error('El archivo es demasiado grande para ser de Bedrock Atlas.');
+    try {
+      text = new TextDecoder('utf-8', { fatal: true }).decode(input);
+    } catch {
+      throw new Error(NOT_OURS);
+    }
+  }
+  if (typeof text !== 'string') throw new Error(NOT_OURS);
+  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1); // el Bloc de notas agrega un BOM
+
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new Error(`${NOT_OURS} No se pudo leer: o es otro tipo de archivo o está incompleto.`);
+  }
+  if (!isPlainObject(raw) || !isPlainObject(raw.world) || !('format' in raw)) throw new Error(NOT_OURS);
+  if (!Number.isSafeInteger(raw.format) || raw.format < 1) throw new Error(NOT_OURS);
+  if (raw.format > WORLD_FILE_FORMAT) {
+    throw new Error(`Lo hizo una versión más nueva de la app (formato ${raw.format}). Actualiza Bedrock Atlas para importarlo.`);
+  }
+
+  const app = isPlainObject(raw.app) ? raw.app : {};
+  return {
+    format: raw.format,
+    app: { version: typeof app.version === 'string' && app.version.trim() ? app.version.trim().slice(0, 32) : 'desconocida' },
+    exportedAt: inFile(() => isoText(raw.exportedAt, 'la fecha de exportación'), 'Los datos del archivo no son válidos'),
+    world: inFile(() => parseWorld(raw.world), 'Los datos del mundo no son válidos'),
+    marks: parseList(raw.marks, 'marks', 'las marcas de estructuras', parseMark, (m, i) => `la marca ${i + 1}${typeof m?.type === 'string' ? ` (${m.type})` : ''}`, markKeyOf, 'dos marcas de la misma estructura'),
+    markers: parseList(raw.markers, 'markers', 'los marcadores', parseMarker, (m, i) => `el marcador ${i + 1}${typeof m?.name === 'string' ? ` («${m.name}»)` : ''}`, (m) => m.id, 'dos marcadores con el mismo id'),
+    snapshots: parseList(raw.snapshots, 'snapshots', 'las fotos del mapa', parseSnapshot, (_s, i) => `la foto ${i + 1}`),
+  };
+}
+
+function parseWorld(w) {
+  return {
+    name: requiredText(w.name, 'el nombre del mundo', 100),
+    seed: seedFromFile(w.seed),
+    platform: oneOf(w.platform, PLATFORMS, 'Plataforma'),
+    gameVersion: gameVersionText(w.gameVersion),
+    genVersion: genVersionText(w.genVersion),
+    isCustomMap: w.isCustomMap == null ? false : bool(w.isCustomMap, 'mapa descargado'),
+  };
+}
+
+/** La seed va como texto de un entero de 64 bits con signo, escrito sin ceros de más (regla 2). */
+function seedFromFile(value) {
+  const bad = 'La seed debe ser un número entero de 64 bits escrito como texto (por ejemplo "-1835621934").';
+  if (typeof value !== 'string' || !/^-?\d{1,20}$/.test(value)) throw new Error(bad);
+  const n = BigInt(value);
+  if (n < INT64_MIN || n > INT64_MAX) throw new Error('La seed no cabe en 64 bits.');
+  if (n.toString() !== value) throw new Error(bad);
+  return value;
+}
+
+/** @returns {StructureMark} */
+function parseMark(m) {
+  const mark = {
+    dim: oneOf(m.dim, DIMENSIONS, 'Dimensión'),
+    type: requiredText(m.type, 'el tipo de estructura', 64),
+    predX: int(m.predX, 'la X predicha'),
+    predZ: int(m.predZ, 'la Z predicha'),
+    status: oneOf(m.status, STRUCTURE_STATUS, 'Estado'),
+    realX: optionalInt(m.realX, 'la X real'),
+    realY: optionalInt(m.realY, 'la Y real'),
+    realZ: optionalInt(m.realZ, 'la Z real'),
+    note: optionalText(m.note, 'la nota'),
+    genVersion: genVersionText(m.genVersion),
+    updatedAt: isoText(m.updatedAt, 'la fecha de cambio'),
+  };
+  if (mark.status === 'moved' && (mark.realX == null || mark.realZ == null)) {
+    throw new Error('Una estructura movida necesita sus coordenadas X y Z reales');
+  }
+  return mark;
+}
+
+/** @returns {WorldFileMarker} */
+function parseMarker(m) {
+  if (typeof m.id !== 'string' || !MARKER_ID_RE.test(m.id)) throw new Error('El id del marcador no es válido');
+  return {
+    id: m.id,
+    dim: oneOf(m.dim, DIMENSIONS, 'Dimensión'),
+    category: oneOf(m.category, MARKER_CATEGORIES, 'Categoría'),
+    name: requiredText(m.name, 'el nombre del marcador', 100),
+    x: int(m.x, 'la X'),
+    y: optionalInt(m.y, 'la Y'),
+    z: int(m.z, 'la Z'),
+    color: optionalText(m.color, 'el color', 32),
+    icon: optionalText(m.icon, 'el ícono', 32),
+    note: optionalText(m.note, 'la nota'),
+    contents: optionalText(m.contents, 'el contenido'),
+    createdAt: isoText(m.createdAt, 'la fecha de creación'),
+    updatedAt: isoText(m.updatedAt, 'la fecha de cambio'),
+  };
+}
+
+/** @returns {WorldFileSnapshot} */
+function parseSnapshot(s) {
+  if (typeof s.scale !== 'number' || !Number.isFinite(s.scale) || s.scale <= 0) {
+    throw new Error('La escala de la foto debe ser un número mayor que cero');
+  }
+  const png = decodeBase64(s.png);
+  if (!png) throw new Error('La imagen de la foto está dañada');
+  if (png.length < PNG_SIGNATURE.length || !PNG_SIGNATURE.every((b, i) => png[i] === b)) {
+    throw new Error('La foto del mapa debe ser una imagen PNG');
+  }
+  if (png.length > MAX_SNAPSHOT_BYTES) throw new Error('La foto del mapa es demasiado grande (máximo 32 MB)');
+  return {
+    dim: oneOf(s.dim, DIMENSIONS, 'Dimensión'),
+    genVersion: genVersionText(s.genVersion),
+    x0: int(s.x0, 'x0'),
+    z0: int(s.z0, 'z0'),
+    x1: int(s.x1, 'x1'),
+    z1: int(s.z1, 'z1'),
+    scale: s.scale,
+    createdAt: isoText(s.createdAt, 'la fecha de la foto'),
+    png,
+  };
+}
+
+function parseList(value, key, label, parseItem, describe, keyOf = null, duplicateText = '') {
+  if (!Array.isArray(value)) throw new Error(`El archivo está incompleto: falta la lista de ${label} ("${key}").`);
+  const seen = new Set();
+  return value.map((item, i) => {
+    const where = describe(item, i);
+    const parsed = inFile(() => {
+      if (!isPlainObject(item)) throw new Error('faltan los datos');
+      return parseItem(item);
+    }, `El archivo tiene un error en ${where}`);
+    if (keyOf) {
+      const k = keyOf(parsed);
+      if (seen.has(k)) throw new Error(`El archivo tiene ${duplicateText} (${where}).`);
+      seen.add(k);
+    }
+    return parsed;
+  });
+}
+
+/** Corre `fn` y, si falla, agrega dónde estaba el error. */
+function inFile(fn, prefix) {
+  try {
+    return fn();
+  } catch (error) {
+    throw new Error(`${prefix}: ${lowerFirst(error.message)}`);
+  }
+}
+
+/** Fecha ISO 8601 con hora y zona, guardada siempre igual (`toISOString`) para poder compararla. */
+function isoText(value, label) {
+  if (typeof value !== 'string' || !ISO_RE.test(value) || Number.isNaN(Date.parse(value))) {
+    throw new Error(`${upperFirst(label)} debe ser una fecha ISO 8601`);
+  }
+  return new Date(value).toISOString();
+}
+
+// ---------------------------------------------------------------- importar
+
+/** Llave de una marca dentro de su mundo (regla 5). */
+export function markKeyOf(m) {
+  return `${m.dim}|${m.type}|${m.predX}|${m.predZ}`;
+}
+
+/** Una foto es la misma si coinciden dimensión, generación, área y fecha. */
+export function snapshotKeyOf(s) {
+  return [s.dim, s.genVersion, s.x0, s.z0, s.x1, s.z1, s.createdAt].join('|');
+}
+
+/** ¿La fecha `a` es posterior a `b`? */
+export function isNewer(a, b) {
+  return Date.parse(a) > Date.parse(b);
+}
+
+/**
+ * Id de marcador que no depende del azar: el mismo id del archivo en el mismo mundo da
+ * siempre el mismo resultado. Se usa cuando el id del archivo ya es de otro mundo de esta
+ * base, para que importar el mismo archivo dos veces no duplique el marcador.
+ */
+export function deriveMarkerId(id, worldId) {
+  const text = `${id}\u0000${worldId}`;
+  const hex = [0x811c9dc5, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35]
+    .map((seed, k) => {
+      let h = seed >>> 0;
+      for (let i = 0; i < text.length; i++) {
+        h ^= text.charCodeAt(i) + k;
+        h = Math.imul(h, 0x01000193);
+      }
+      return fmix32(h ^ text.length).toString(16).padStart(8, '0');
+    })
+    .join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+function fmix32(h) {
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+
+/**
+ * Nombre para un mundo importado como nuevo: el del archivo, o con " (importado)" si ya
+ * hay uno igual (sin distinguir mayúsculas), y " (importado 2)", " (importado 3)"... si también.
+ * Si el nombre ya traía " (importado)", se cuenta desde ahí en vez de repetirlo.
+ */
+export function importedWorldName(name, existingNames, max = 100) {
+  const taken = new Set(existingNames.map((n) => String(n).trim().toLocaleLowerCase()));
+  if (!taken.has(name.toLocaleLowerCase())) return name;
+  const base = name.replace(/ \(importado(?: \d+)?\)$/u, '') || name;
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? ' (importado)' : ` (importado ${n})`;
+    const candidate = `${base.slice(0, max - suffix.length).trimEnd()}${suffix}`;
+    if (!taken.has(candidate.toLocaleLowerCase())) return candidate;
+  }
+}
+
+/**
+ * Decide qué se agrega y qué se actualiza al importar `file` en un mundo. Nunca decide
+ * borrar nada (regla 5). Es igual para un mundo nuevo (vacío) y para unir.
+ *
+ * - Marcas: misma (dimensión, tipo, X y Z predichas) = la misma estructura. Si está en los
+ *   dos lados se queda la de `updatedAt` más nuevo; si no está, se agrega.
+ * - Marcadores: mismo id = el mismo marcador, con la misma regla de `updatedAt`. Si el id ya
+ *   es de otro mundo de esta base, se usa `deriveMarkerId(id, worldId)`.
+ * - Fotos: se agregan salvo que ya haya una igual (`snapshotKeyOf`).
+ *
+ * Con fechas iguales gana lo que ya está. Importar el mismo archivo dos veces no cambia nada.
+ *
+ * @param {WorldFile} file
+ * @param {{
+ *   worldId: string,
+ *   marks: Array<{ dim: string, type: string, predX: number, predZ: number, updatedAt: string }>,
+ *   markers: Array<{ id: string, updatedAt: string }>,
+ *   snapshots: Array<{ dim: string, genVersion: string, x0: number, z0: number, x1: number, z1: number, createdAt: string }>,
+ *   markerOwner: (id: string) => string|null,   mundo dueño de ese id en la base, o null si está libre
+ *   newId: () => string,
+ * }} target  lo que ya tiene el mundo destino
+ */
+export function planImport(file, { worldId, marks, markers, snapshots, markerOwner, newId }) {
+  const plan = {
+    marks: { insert: /** @type {StructureMark[]} */ ([]), update: /** @type {StructureMark[]} */ ([]) },
+    markers: { insert: /** @type {WorldFileMarker[]} */ ([]), update: /** @type {WorldFileMarker[]} */ ([]) },
+    snapshots: { insert: /** @type {WorldFileSnapshot[]} */ ([]) },
+  };
+
+  const marksByKey = new Map(marks.map((m) => [markKeyOf(m), m]));
+  for (const m of file.marks) {
+    const current = marksByKey.get(markKeyOf(m));
+    if (!current) plan.marks.insert.push(m);
+    else if (isNewer(m.updatedAt, current.updatedAt)) plan.marks.update.push(m);
+  }
+
+  const markersById = new Map(markers.map((m) => [m.id, m]));
+  const used = new Set();
+  const usable = (id) => !used.has(id) && (markersById.has(id) || !markerOwner(id));
+  for (const m of file.markers) {
+    let id = m.id;
+    if (!usable(id)) id = deriveMarkerId(m.id, worldId);
+    if (!usable(id)) id = newId(); // solo si dos ids chocan de verdad
+    used.add(id);
+    const incoming = { ...m, id };
+    const current = markersById.get(id);
+    if (!current) plan.markers.insert.push(incoming);
+    else if (isNewer(m.updatedAt, current.updatedAt)) plan.markers.update.push(incoming);
+  }
+
+  const snapshotKeys = new Set(snapshots.map(snapshotKeyOf));
+  for (const s of file.snapshots) {
+    const key = snapshotKeyOf(s);
+    if (snapshotKeys.has(key)) continue;
+    snapshotKeys.add(key);
+    plan.snapshots.insert.push(s);
+  }
+  return plan;
+}
+
+// ---------------------------------------------------------------- base64
+
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const B64_CODES = Uint8Array.from(B64, (c) => c.charCodeAt(0));
+const B64_VALUES = (() => {
+  const t = new Int8Array(128).fill(-1);
+  for (let i = 0; i < 64; i++) t[B64.charCodeAt(i)] = i;
+  return t;
+})();
+
+/** Bytes → base64 (con relleno "="). */
+export function encodeBase64(bytes) {
+  const out = new Uint8Array(Math.ceil(bytes.length / 3) * 4);
+  let o = 0;
+  let i = 0;
+  for (; i + 2 < bytes.length; i += 3) {
+    const n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
+    out[o++] = B64_CODES[n >> 18];
+    out[o++] = B64_CODES[(n >> 12) & 63];
+    out[o++] = B64_CODES[(n >> 6) & 63];
+    out[o++] = B64_CODES[n & 63];
+  }
+  const rest = bytes.length - i;
+  if (rest > 0) {
+    const n = (bytes[i] << 16) | (rest === 2 ? bytes[i + 1] << 8 : 0);
+    out[o++] = B64_CODES[n >> 18];
+    out[o++] = B64_CODES[(n >> 12) & 63];
+    out[o++] = rest === 2 ? B64_CODES[(n >> 6) & 63] : 61;
+    out[o++] = 61;
+  }
+  let text = '';
+  for (let k = 0; k < out.length; k += 0x8000) text += String.fromCharCode.apply(null, out.subarray(k, k + 0x8000));
+  return text;
+}
+
+/** Base64 estricto (sin espacios, con relleno) → bytes, o null si no es base64 válido. */
+export function decodeBase64(text) {
+  if (typeof text !== 'string' || text.length % 4 !== 0) return null;
+  const n = text.length;
+  const pad = n && text.charCodeAt(n - 1) === 61 ? (text.charCodeAt(n - 2) === 61 ? 2 : 1) : 0;
+  const out = new Uint8Array((n / 4) * 3 - pad);
+  const value = (code) => (code < 128 ? B64_VALUES[code] : -1);
+  let o = 0;
+  for (let i = 0; i < n; i += 4) {
+    const last = i + 4 === n;
+    const c0 = value(text.charCodeAt(i));
+    const c1 = value(text.charCodeAt(i + 1));
+    const c2 = last && pad === 2 ? 0 : value(text.charCodeAt(i + 2));
+    const c3 = last && pad >= 1 ? 0 : value(text.charCodeAt(i + 3));
+    if ((c0 | c1 | c2 | c3) < 0) return null;
+    const v = (c0 << 18) | (c1 << 12) | (c2 << 6) | c3;
+    out[o++] = v >> 16;
+    if (o < out.length) out[o++] = (v >> 8) & 255;
+    if (o < out.length) out[o++] = v & 255;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- utilidades
+
+function isPlainObject(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function lowerFirst(text) {
+  return text ? text.charAt(0).toLowerCase() + text.slice(1) : text;
+}
+
+function upperFirst(text) {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+}

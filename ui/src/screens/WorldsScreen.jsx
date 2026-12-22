@@ -1,5 +1,6 @@
 // Mis mundos (docs/design/canvas/Mundos.dc.html): tarjetas con versión fijada y progreso,
-// aviso de generación más nueva y mundos encontrados en esta PC.
+// aviso de generación más nueva y mundos encontrados en esta PC. También exportar e importar
+// un mundo como archivo .atlas.json.
 
 import { useEffect, useRef, useState } from 'react';
 import { atlas } from '../api/atlas.js';
@@ -8,7 +9,10 @@ import Icon from '../components/Icon.jsx';
 import WorldThumbnail from '../components/WorldThumbnail.jsx';
 import { PLATFORM_LABELS, capitalize, countInWords, formatBytes, formatDaysAgo, plural, reviewProgress } from '../components/format.js';
 import AddXboxWorldDialog from './dialogs/AddXboxWorldDialog.jsx';
+import { useWorldExport } from './dialogs/ExportWorldDialog.jsx';
 import GenChangeDialog from './dialogs/GenChangeDialog.jsx';
+import { useWorldImport } from './dialogs/ImportWorldDialog.jsx';
+import WorldFileIcon from './dialogs/WorldFileIcon.jsx';
 
 /**
  * @param {{
@@ -31,6 +35,15 @@ export default function WorldsScreen({ worlds, currentWorldId, onOpenWorld, onWo
   const [changed, setChanged] = useState({}); // worldId → generación a la que se acaba de cambiar
   const [message, setMessage] = useState('');
   const pcHeadingRef = useRef(null);
+  const exporter = useWorldExport();
+  const importer = useWorldImport({
+    worlds,
+    onOpenWorld,
+    onImported: async (result) => {
+      setMessage(result.mode === 'merge' ? `Unimos el archivo con ${result.world.name}.` : `Agregamos ${result.world.name} a tus mundos.`);
+      await onWorldsChanged?.();
+    },
+  });
 
   useEffect(() => {
     loadGenVersions()
@@ -118,6 +131,10 @@ export default function WorldsScreen({ worlds, currentWorldId, onOpenWorld, onWo
             <Icon name="monitor" size={16} strokeWidth={2} />
             {scanning ? 'Buscando…' : 'Buscar mundos en esta PC'}
           </button>
+          <button type="button" className="btn" onClick={importer.importWorld} disabled={importer.opening}>
+            <WorldFileIcon name="import" size={16} strokeWidth={2} />
+            {importer.opening ? 'Abriendo…' : 'Importar mundo'}
+          </button>
           <button type="button" className="btn btn-primary" onClick={() => setXboxOpen(true)}>
             <Icon name="plus" size={16} strokeWidth={2.2} />
             Agregar mundo de Xbox
@@ -139,6 +156,9 @@ export default function WorldsScreen({ worlds, currentWorldId, onOpenWorld, onWo
                 justChanged={changed[w.id] === w.genVersion ? w.genVersion : null}
                 onOpen={() => onOpenWorld(w.id)}
                 onReview={(target) => setGenChange({ world: w, target })}
+                onExport={() => exporter.exportWorld(w)}
+                exporting={exporter.exportingId === w.id}
+                exportBusy={!!exporter.exportingId}
               />
             ))}
           </div>
@@ -163,11 +183,13 @@ export default function WorldsScreen({ worlds, currentWorldId, onOpenWorld, onWo
         newestGenVersion={newestGen}
       />
       <GenChangeDialog change={genChange} onClose={() => setGenChange(null)} onChanged={onGenChanged} />
+      {exporter.dialog}
+      {importer.dialog}
     </div>
   );
 }
 
-function WorldCard({ world, current, pending, justChanged, onOpen, onReview }) {
+function WorldCard({ world, current, pending, justChanged, onOpen, onReview, onExport, exporting, exportBusy }) {
   const progress = reviewProgress(world.stats);
   const completed = Number(world.stats?.marks?.completed) || 0;
   const markers = world.stats?.markers ?? 0;
@@ -229,9 +251,21 @@ function WorldCard({ world, current, pending, justChanged, onOpen, onReview }) {
           </div>
         )}
 
-        <button type="button" className="btn world-card-open" onClick={onOpen}>
-          Abrir mapa
-        </button>
+        <div className="world-card-actions">
+          <button type="button" className="btn world-card-open" onClick={onOpen}>
+            Abrir mapa
+          </button>
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={onExport}
+            disabled={exportBusy}
+            aria-label={exporting ? `Exportando ${world.name}` : `Exportar ${world.name} a un archivo`}
+          >
+            <WorldFileIcon name="export" size={16} strokeWidth={2} />
+            {exporting ? 'Exportando…' : 'Exportar'}
+          </button>
+        </div>
       </div>
     </article>
   );

@@ -7,6 +7,7 @@ import { createSearchRepository } from './search.mjs';
 import { createSettingsRepository } from './settings.mjs';
 import { createSnapshotRepository } from './snapshots.mjs';
 import { statementCache } from './sql.mjs';
+import { createTransferRepository } from './transfer.mjs';
 import { createWorldRepository } from './worlds.mjs';
 
 /**
@@ -30,6 +31,7 @@ export function createRepositories(db, { now = () => new Date(), newId = () => g
     snapshots: createSnapshotRepository(q, withWorld),
     settings: createSettingsRepository(q, db, settingsDefaults),
     meta: createMetaRepository(q),
+    transfer: createTransferRepository(q, db, ctx, worlds),
   };
 }
 

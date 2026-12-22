@@ -9,9 +9,9 @@
 // Todas las llamadas pasan por una cola, una a la vez: ninguna ve la base a medio
 // restaurar y ningún cambio se pierde mientras se copia un respaldo.
 
-import { copyFileSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
-import { isAbsolute, join, resolve } from 'node:path';
-import { BACKUP_KINDS } from '../../core/api/contract.mjs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { BACKUP_KINDS, WORLD_FILE_EXTENSION } from '../../core/api/contract.mjs';
 import {
   backupsToRotate,
   compareNewestFirst,
@@ -21,8 +21,17 @@ import {
 } from '../../core/backup/index.mjs';
 import { MIGRATIONS, createRepositories, getSchemaVersion, migrate } from '../../core/db/index.mjs';
 import { gameVersionText } from '../../core/db/validate.mjs';
+import {
+  WORLD_FILE_MAX_BYTES,
+  buildWorldFile,
+  parseWorldFile,
+  serializeWorldFile,
+  withWorldFileExtension,
+  worldFileCounts,
+} from '../../core/worlds/atlas-file.mjs';
 import { loadEngine, toSeed } from '../../engine/index.mjs';
 import { backupFilePath, defaultBackupFolder, listBackupFiles, writeBackup } from './backups.mjs';
+import { bedrockWorldRoots } from './bedrock-worlds.mjs';
 import { inspectDatabaseFile, openDatabase, removeSidecarFiles } from './database.mjs';
 import { detectLocalWorlds } from './local-worlds.mjs';
 
@@ -264,6 +273,19 @@ export async function createServices({
     }
   }
 
+  /** Un archivo con una generación que este motor no conoce viene de una versión más nueva de la app. */
+  async function assertKnownGenVersions(file) {
+    const engine = await getEngine();
+    const known = new Set(engine.versions.map((v) => v.name));
+    const used = [file.world.genVersion, ...file.marks.map((m) => m.genVersion), ...file.snapshots.map((s) => s.genVersion)];
+    const unknown = used.find((v) => !known.has(v));
+    if (unknown) {
+      throw new Error(
+        `Lo hizo una versión más nueva de la app: usa la generación ${unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas para importarlo.`,
+      );
+    }
+  }
+
   // ---------------------------------------------------------------- contrato
 
   return {
@@ -319,16 +341,67 @@ export async function createServices({
           r().worlds.remove(id);
         }),
 
-      // Pendiente: exportar e importar un mundo (.atlas.json).
-      export: async () => {
-        throw new Error('Exportar un mundo todavía no está listo');
-      },
-      previewImport: async () => {
-        throw new Error('Importar un mundo todavía no está listo');
-      },
-      import: async () => {
-        throw new Error('Importar un mundo todavía no está listo');
-      },
+      // Exportar e importar un mundo (.atlas.json): docs/architecture.md y ADR 0006.
+      export: (id, filePath) =>
+        exclusive(async () => {
+          const rep = r();
+          const target = exportTarget(filePath, env);
+          const data = rep.transfer.exportData(id);
+          const file = buildWorldFile({ appVersion, exportedAt: now().toISOString(), ...data });
+          const sizeBytes = writeTextAtomic(target, serializeWorldFile(file));
+          return { file: target, sizeBytes, counts: worldFileCounts(file) };
+        }),
+
+      previewImport: (filePath) =>
+        exclusive(async () => {
+          const rep = r();
+          const file = readWorldFileAt(filePath);
+          await assertKnownGenVersions(file);
+          const { name, seed, platform, gameVersion, genVersion } = file.world;
+          return {
+            format: file.format,
+            exportedAt: file.exportedAt,
+            world: { name, seed, platform, gameVersion, genVersion },
+            counts: worldFileCounts(file),
+            sameSeed: rep.worlds
+              .list()
+              .filter((w) => w.seed === seed)
+              .map((w) => ({ id: w.id, name: w.name })),
+          };
+        }),
+
+      import: (filePath, options) =>
+        exclusive(async () => {
+          const rep = r();
+          if (!isObject(options) || !['new', 'merge'].includes(options.mode)) {
+            throw new Error('Elige si el archivo se agrega como mundo nuevo o se une con uno tuyo');
+          }
+          // Primero todo lo que puede fallar sin tocar nada: el archivo y el mundo destino.
+          const file = readWorldFileAt(filePath);
+          await assertKnownGenVersions(file);
+          if (options.mode === 'merge') {
+            const target = rep.worlds.get(options.targetWorldId);
+            if (!target) throw new Error('No existe el mundo con el que quieres unir el archivo');
+            if (target.seed !== file.world.seed) {
+              throw new Error(`No se puede unir con «${target.name}»: tiene otra seed. Solo se unen mundos con la misma seed.`);
+            }
+          }
+          // Respaldo de todo antes de cambiar nada; nunca se borra solo (no rota).
+          const safety = await makeBackup('pre-import');
+          let result;
+          try {
+            result = rep.transfer.importFile(file, { mode: options.mode, targetWorldId: options.targetWorldId ?? null });
+          } catch (error) {
+            throw new Error(`No se pudo importar el archivo (${lowerFirst(error.message)}). Tus datos quedaron como estaban.`);
+          }
+          return {
+            world: rep.worlds.get(result.worldId),
+            mode: options.mode,
+            added: result.added,
+            updated: result.updated,
+            safetyBackupId: safety.id,
+          };
+        }),
     },
 
     marks: {
@@ -441,4 +514,71 @@ export async function createServices({
     /** Cierra la base. Después de esto cualquier llamada falla. */
     close: () => exclusive(async () => closeDb()),
   };
+}
+
+// ---------------------------------------------------------------- archivos .atlas.json
+
+const lowerFirst = (text) => (text ? text.charAt(0).toLowerCase() + text.slice(1) : text);
+
+/** ¿`path` está dentro de `folder` (o es esa carpeta)? Sin distinguir mayúsculas, como Windows. */
+function isInside(path, folder) {
+  const rel = relative(folder.toLowerCase(), path.toLowerCase());
+  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+}
+
+/**
+ * Ruta final del archivo a exportar: completa, con la extensión y nunca dentro de la
+ * carpeta del juego. Si al agregar la extensión el nombre choca con un archivo que ya
+ * existe, se usa "nombre (2).atlas.json": el diálogo solo confirmó pisar el que se eligió.
+ */
+function exportTarget(filePath, env) {
+  if (typeof filePath !== 'string' || !filePath.trim()) throw new Error('Falta dónde guardar el archivo');
+  const chosen = filePath.trim();
+  if (!isAbsolute(chosen)) throw new Error('Elige la carpeta completa donde guardar el archivo');
+  let target = resolve(withWorldFileExtension(chosen));
+  for (const root of bedrockWorldRoots(env)) {
+    if (isInside(target, root.base)) {
+      throw new Error('No guardamos archivos en la carpeta de mundos del juego. Elige otra carpeta, por ejemplo Documentos.');
+    }
+  }
+  if (!existsSync(dirname(target))) throw new Error(`No existe la carpeta ${dirname(target)}`);
+  if (target !== resolve(chosen)) {
+    const base = target.slice(0, -WORLD_FILE_EXTENSION.length);
+    for (let n = 2; existsSync(target); n++) target = `${base} (${n})${WORLD_FILE_EXTENSION}`;
+  }
+  return target;
+}
+
+/** Escribe el texto como UTF-8 en `<archivo>.tmp` y lo renombra: nunca queda un archivo a medias. */
+function writeTextAtomic(target, text) {
+  const tmp = `${target}.tmp`;
+  try {
+    writeFileSync(tmp, text, 'utf8');
+    renameSync(tmp, target);
+  } catch (error) {
+    rmSync(tmp, { force: true });
+    throw new Error(`No se pudo guardar ${basename(target)}: ${error.message}`);
+  }
+  return statSync(target).size;
+}
+
+/** Lee y valida un .atlas.json. Solo lee: nunca escribe ni mueve el archivo. */
+function readWorldFileAt(filePath) {
+  if (typeof filePath !== 'string' || !filePath.trim()) throw new Error('Falta el archivo');
+  const path = resolve(filePath.trim());
+  let st;
+  try {
+    st = statSync(path);
+  } catch {
+    throw new Error('No se encontró el archivo. Puede que se haya movido o borrado.');
+  }
+  if (!st.isFile()) throw new Error('Eso no es un archivo');
+  if (st.size > WORLD_FILE_MAX_BYTES) throw new Error('El archivo es demasiado grande para ser de Bedrock Atlas.');
+  let bytes;
+  try {
+    bytes = readFileSync(path);
+  } catch (error) {
+    throw new Error(`No se pudo leer el archivo: ${error.message}`);
+  }
+  return parseWorldFile(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
 }
