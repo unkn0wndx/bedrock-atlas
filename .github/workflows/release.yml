@@ -1,0 +1,58 @@
+name: Publicar versión
+
+# Al subir un tag v* (por ejemplo v0.2.0) arma el instalador de Windows y lo sube a
+# GitHub Releases como borrador, con latest.yml para las actualizaciones automáticas.
+# Ver docs/release.md.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # electron-builder descarga su propia copia de Electron; la de npm no hace falta aquí.
+  ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: El tag coincide con la versión de package.json
+        shell: bash
+        run: |
+          expected="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$expected" ]; then
+            echo "::error::El tag $GITHUB_REF_NAME no coincide con la versión de package.json ($expected)."
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:ui
+
+      - name: Armar la app
+        run: npx electron-builder --win --dir --publish never
+
+      - name: Prueba de humo de la app empaquetada
+        shell: bash
+        timeout-minutes: 3
+        run: '"release/win-unpacked/Bedrock Atlas.exe" --smoke'
+
+      - name: Instalador y publicación
+        run: npx electron-builder --win --prepackaged release/win-unpacked --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
