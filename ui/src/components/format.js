@@ -120,6 +120,7 @@ export const BACKUP_KIND_LABELS = {
   'pre-restore': 'Antes de restaurar',
   'pre-migration': 'Antes de actualizar la app',
   'pre-gen-change': 'Antes de cambiar la generación',
+  'pre-import': 'Antes de importar',
 };
 
 export const SCHEDULE_LABELS = {

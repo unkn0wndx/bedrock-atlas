@@ -1,5 +1,6 @@
 // Respaldos (docs/design/canvas/Respaldos.dc.html): estado, carpeta, qué se guarda,
-// historial con "Restaurar" y fotos del mapa del mundo actual.
+// historial con "Restaurar" y fotos del mapa del mundo actual. "Exportar este mundo" guarda
+// el mundo actual en un archivo .atlas.json (el mismo flujo que en Mis mundos).
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { atlas } from '../api/atlas.js';
@@ -16,7 +17,9 @@ import {
   friendlyFolder,
   keepText,
 } from '../components/format.js';
+import { useWorldExport } from './dialogs/ExportWorldDialog.jsx';
 import RestoreBackupDialog from './dialogs/RestoreBackupDialog.jsx';
+import WorldFileIcon from './dialogs/WorldFileIcon.jsx';
 
 /**
  * Props de ui/src/screens/README.md: `{ onNavigate }`. El armazón además pasa
@@ -41,6 +44,7 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
   const [restored, setRestored] = useState(null);
   const doneTimer = useRef(null);
   const settings = settingsProp ?? ownSettings;
+  const exporter = useWorldExport();
 
   const load = useCallback(async () => {
     const [st, ls] = await Promise.all([atlas.backups.status(), atlas.backups.list()]);
@@ -91,6 +95,18 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
               Guardan tus marcadores, lo que revisaste de cada estructura y cómo se veía el mapa. Si pierdes la PC, restauras todo desde OneDrive.
             </p>
           </div>
+          {world && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => exporter.exportWorld(world)}
+              disabled={!!exporter.exportingId}
+              title={`Guarda ${world.name} en un archivo .atlas.json para pasarlo a otra PC o compartirlo`}
+            >
+              <WorldFileIcon name="export" size={16} strokeWidth={2} />
+              {exporter.exportingId ? 'Exportando…' : 'Exportar este mundo'}
+            </button>
+          )}
           <button type="button" className="btn btn-primary" onClick={backupNow} disabled={creating === 'busy'}>
             <Icon name="backups" size={16} strokeWidth={2.2} />
             {creating === 'busy' ? 'Respaldando…' : creating === 'done' ? 'Respaldo listo' : 'Respaldar ahora'}
@@ -174,6 +190,7 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
       </div>
 
       <RestoreBackupDialog backup={restoreTarget} onClose={() => setRestoreTarget(null)} onRestored={onRestored} />
+      {exporter.dialog}
     </div>
   );
 }
