@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Mapa del mundo</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0E1311}
+a{color:#8FDDB0}a:hover{color:#C7F0D6}
+.nav-link:hover{background:#18201C;color:#E6ECE8}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #6EA8FE;outline-offset:2px}
+.pin:hover .pin-face{transform:scale(1.12)}
+</style>
+</helmet>
+<div style="min-height: 840px; display: flex; flex-wrap: wrap; background: #0E1311; color: #E6ECE8; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+<nav aria-label="Principal" style="flex: 1 1 232px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; padding: 20px 14px; background: #121816; border-right: 1px solid #25302B">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 6px">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#57D38C" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z"></path><path d="M3 7l9 5 9-5M12 12v10"></path></svg>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; letter-spacing: -0.01em">Bedrock Atlas</span>
+</div>
+<a href="Mundos.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: #18201C; border: 1px solid #25302B; text-decoration: none; color: #E6ECE8">
+<img src="/_blob/901c5fa33d2765b710ade03c03acda72" alt="" style="width: 40px; height: 40px; border-radius: 8px; object-fit: cover; object-position: 55% 45%">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 600">Mundo principal</span><span style="font-size: 12px; color: #A3B1AA">PC · Bedrock 1.21.132</span></span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A3B1AA" stroke-width="2" aria-hidden="true"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"></path></svg>
+</a>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<a href="Main.dc.html" aria-current="page" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #E6ECE8; background: #1C2621; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"></path></svg>Mapa</a>
+<a href="Mundos.dc.html" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #A3B1AA; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"></path></svg>Mis mundos</a>
+<a href="Herramientas.dc.html" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #A3B1AA; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"></path></svg>Herramientas</a>
+<a href="Respaldos.dc.html" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #A3B1AA; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.8-8.9A6 6 0 0 1 17.7 8 4.5 4.5 0 0 1 17 18M12 12v7M9 15l3-3 3 3"></path></svg>Respaldos</a>
+<a href="Ajustes.dc.html" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #A3B1AA; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"></path></svg>Ajustes</a>
+</div>
+<div style="margin-top: auto; padding: 12px; border-radius: 12px; border: 1px solid #25302B; display: flex; flex-direction: column; gap: 4px">
+<span style="display: flex; align-items: center; gap: 8px; font-weight: 500"><span style="width: 8px; height: 8px; border-radius: 50%; background: #57D38C"></span>Respaldado hace 2 h</span>
+<span style="font-size: 12px; color: #A3B1AA">OneDrive · se guardan las últimas 30 copias</span>
+<a href="Respaldos.dc.html" style="font-size: 13px">Ver respaldos</a>
+</div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 14px 20px; border-bottom: 1px solid #25302B">
+<div style="flex: 1 1 240px; min-width: 0">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600; letter-spacing: -0.01em">Mundo principal</h1>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; font-size: 12px; color: #A3B1AA">
+<span>Seed 4242</span><span>Spawn 8, 8</span>
+<span style="display: inline-flex; align-items: center; gap: 4px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4"></path></svg>Mapa fijado a la generación 1.21.60</span>
+</div>
+</div>
+<div role="group" aria-label="Dimensión" style="display: flex; padding: 3px; border-radius: 10px; background: #151B18; border: 1px solid #25302B">
+<button type="button" aria-pressed="true" style="min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: #2A3530; color: #E6ECE8; font-weight: 500">Superficie</button>
+<button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: #A3B1AA; font-weight: 500">Nether</button>
+<button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: transparent; color: #A3B1AA; font-weight: 500">End</button>
+</div>
+<label for="buscar" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Buscar</label>
+<input id="buscar" type="search" placeholder="Buscar marcadores o estructuras" style="flex: 0 1 260px; min-width: 160px; height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 10px; border: 1px solid #2E3A34; background: #151B18; color: #E6ECE8; font: inherit">
+<button type="button" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: #57D38C; color: #0B120E; font-weight: 600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Agregar marcador</button>
+</header>
+
+<div style="flex: 1; display: flex; flex-wrap: wrap">
+<section aria-label="Mapa de la seed" style="flex: 999 1 480px; min-width: 0; min-height: 600px; position: relative; overflow: hidden; background: #0B0F0D">
+<div style="position: absolute; left: 50%; top: 50%; width: 1100px; height: 825px; transform: translate(-50%, -50%)">
+<img src="/_blob/901c5fa33d2765b710ade03c03acda72" alt="Mapa de biomas alrededor del spawn" style="display: block; width: 100%; height: 100%; image-rendering: pixelated">
+<span role="img" aria-label="Spawn del mundo" style="position: absolute; left: 50.25%; top: 50.33%; width: 26px; height: 26px; margin: -13px 0 0 -13px; display: grid; place-items: center; color: #FFFFFF; filter: drop-shadow(0 1px 2px rgba(0,0,0,.8))"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 2v5M12 17v5M2 12h5M17 12h5"></path><circle cx="12" cy="12" r="3"></circle></svg></span>
+<sc-for list="{{mine}}" as="m" hint-placeholder-count="4">
+<span role="img" aria-label="{{m.label}}" style="position: absolute; left: {{m.left}}; top: {{m.top}}; width: 26px; height: 30px; margin: -28px 0 0 -13px; color: #F4B740; filter: drop-shadow(0 1px 2px rgba(0,0,0,.9))"><svg width="26" height="30" viewBox="0 0 24 28" aria-hidden="true"><path d="M12 27s-9-8.2-9-15a9 9 0 0 1 18 0c0 6.8-9 15-9 15z" fill="#F4B740" stroke="#3A2C10" stroke-width="1.5"></path><circle cx="12" cy="12" r="3.2" fill="#3A2C10"></circle></svg></span>
+</sc-for>
+<sc-for list="{{pins}}" as="p" hint-placeholder-count="15">
+<button type="button" class="pin" aria-label="{{p.label}}" aria-pressed="{{p.on}}" onClick="{{p.pick}}" style="position: absolute; left: {{p.left}}; top: {{p.top}}; width: 44px; height: 44px; margin: -22px 0 0 -22px; padding: 0; border: 0; background: transparent; display: grid; place-items: center">
+<span class="pin-face" style="width: 28px; height: 28px; box-sizing: border-box; display: grid; place-items: center; border-radius: 8px; border: 2px {{p.bs}} {{p.ring}}; background: {{p.bg}}; color: {{p.fg}}; opacity: {{p.op}}; box-shadow: {{p.shadow}}; transition: transform .12s"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="{{p.d}}"></path></svg></span>
+</button>
+</sc-for>
+<span style="position: absolute; left: {{sel.left}}; top: {{sel.top}}; transform: translate(-50%, -46px); padding: 4px 10px; border-radius: 8px; background: #0E1311; border: 1px solid #3A4842; font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none">{{sel.name}} · {{sel.statusLabel}}</span>
+</div>
+
+<div style="position: absolute; left: 16px; right: 16px; top: 14px; display: flex; flex-wrap: wrap; gap: 6px">
+<button type="button" aria-pressed="true" style="min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #3A4842; background: rgba(14,19,17,.88); color: #E6ECE8; font-size: 13px">Aldeas</button>
+<button type="button" aria-pressed="true" style="min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #3A4842; background: rgba(14,19,17,.88); color: #E6ECE8; font-size: 13px">Templos e iglús</button>
+<button type="button" aria-pressed="true" style="min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #3A4842; background: rgba(14,19,17,.88); color: #E6ECE8; font-size: 13px">Portales en ruinas</button>
+<button type="button" aria-pressed="true" style="min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #3A4842; background: rgba(14,19,17,.88); color: #E6ECE8; font-size: 13px">Cámaras y ciudades</button>
+<button type="button" aria-pressed="true" style="min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #F4B740; background: rgba(14,19,17,.88); color: #FFD98A; font-size: 13px">Mis marcadores</button>
+<button type="button" aria-pressed="false" style="min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px dashed #3A4842; background: rgba(14,19,17,.7); color: #A3B1AA; font-size: 13px">Poco confiables</button>
+</div>
+
+<div style="position: absolute; left: 16px; bottom: 14px; max-width: calc(100% - 108px); box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 12px; border-radius: 10px; background: rgba(14,19,17,.9); border: 1px solid #25302B; font-size: 12px; color: #C9D3CE">
+<span style="font-variant-numeric: tabular-nums; color: #E6ECE8">X 136 · Z -264</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 69px; height: 6px; border: 1.5px solid #C9D3CE; border-top: 0"></span>200 bloques</span>
+<sc-for list="{{legend}}" as="l" hint-placeholder-count="5">
+<span style="display: inline-flex; align-items: center; gap: 5px"><span style="width: 10px; height: 10px; border-radius: 3px; box-sizing: border-box; border: 2px {{l.bs}} {{l.ring}}; background: {{l.bg}}"></span>{{l.label}}</span>
+</sc-for>
+</div>
+
+<div style="position: absolute; right: 16px; bottom: 14px; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; border: 1px solid #25302B; background: rgba(14,19,17,.92)">
+<button type="button" aria-label="Acercar" style="width: 44px; height: 44px; border: 0; background: transparent; color: #E6ECE8; font-size: 20px">+</button>
+<button type="button" aria-label="Alejar" style="width: 44px; height: 44px; border: 0; border-top: 1px solid #25302B; background: transparent; color: #E6ECE8; font-size: 20px">−</button>
+<button type="button" aria-label="Centrar en el spawn" style="width: 44px; height: 44px; border: 0; border-top: 1px solid #25302B; background: transparent; color: #E6ECE8; display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path><circle cx="12" cy="12" r="4"></circle></svg></button>
+</div>
+</section>
+
+<aside aria-label="Detalle de la estructura" style="flex: 1 1 320px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px; padding: 20px; background: #121816; border-left: 1px solid #25302B">
+<div style="display: flex; gap: 12px; align-items: flex-start">
+<span style="flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: #1C2621; color: #E6ECE8"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="{{sel.d}}"></path></svg></span>
+<div style="min-width: 0">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600">{{sel.name}}</h2>
+<p style="margin: 2px 0 0; font-size: 13px; color: #A3B1AA">Predicha en X {{sel.x}} · Z {{sel.z}} · a {{sel.dist}} bloques del spawn</p>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #A3B1AA">Estado</span>
+<div role="group" aria-label="Estado de la estructura" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{statuses}}" as="s" hint-placeholder-count="5">
+<button type="button" aria-pressed="{{s.on}}" onClick="{{s.pick}}" style="display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid {{s.border}}; background: {{s.bgBtn}}; color: #E6ECE8; font-size: 13px; font-weight: 500"><span style="width: 12px; height: 12px; border-radius: 4px; box-sizing: border-box; border: 2px {{s.bs}} {{s.ring}}; background: {{s.bg}}"></span>{{s.label}}</button>
+</sc-for>
+</div>
+</div>
+
+<sc-if value="{{sel.isMoved}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 12px; background: #221C0E; border: 1px solid #5A4615">
+<span style="font-weight: 600; color: #FFD98A">Coordenadas reales</span>
+<div style="display: flex; gap: 8px">
+<label style="flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #C9D3CE">X<input type="text" inputmode="numeric" value="{{sel.rx}}" onChange="{{onRx}}" style="height: 40px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #5A4615; background: #0E1311; color: #E6ECE8; font: inherit"></label>
+<label style="flex: 1; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #C9D3CE">Z<input type="text" inputmode="numeric" value="{{sel.rz}}" onChange="{{onRz}}" style="height: 40px; box-sizing: border-box; padding: 0 10px; border-radius: 8px; border: 1px solid #5A4615; background: #0E1311; color: #E6ECE8; font: inherit"></label>
+</div>
+<span style="font-size: 12px; color: #C9D3CE">La predicción se conserva. El mapa dibuja la estructura donde realmente está.</span>
+</div>
+</sc-if>
+
+<label style="display: flex; flex-direction: column; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #A3B1AA">Notas
+<textarea rows="3" value="{{sel.note}}" onChange="{{onNote}}" placeholder="Qué encontraste, qué falta, qué te llevaste…" style="resize: vertical; padding: 10px 12px; border-radius: 10px; border: 1px solid #2E3A34; background: #151B18; color: #E6ECE8; font: 400 14px/1.45 Inter, system-ui, sans-serif; letter-spacing: 0; text-transform: none"></textarea>
+</label>
+
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="flex: 1 1 120px; min-height: 44px; border-radius: 10px; border: 1px solid #2E3A34; background: #1C2621; color: #E6ECE8; font-weight: 500">Copiar coordenadas</button>
+<button type="button" style="flex: 1 1 120px; min-height: 44px; border-radius: 10px; border: 1px solid #2E3A34; background: transparent; color: #E6ECE8; font-weight: 500">Marcador aquí</button>
+</div>
+
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid #25302B">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-weight: 600">Progreso en esta zona</span><span style="font-size: 13px; color: #A3B1AA">{{checked}} de {{total}} revisadas</span></div>
+<div style="height: 8px; border-radius: 999px; background: #25302B; overflow: hidden"><div style="height: 100%; width: {{pct}}; background: #57D38C; border-radius: 999px"></div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #C9D3CE">
+<sc-for list="{{counts}}" as="c" hint-placeholder-count="5"><span>{{c.label}} <strong style="color: #E6ECE8">{{c.n}}</strong></span></sc-for>
+</div>
+</div>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":840}}'>
+var ST = {
+  pending: { label: 'Sin revisar', ring: '#A3B1AA', bg: '#151B18', fg: '#E6ECE8', bs: 'dashed' },
+  found: { label: 'Encontrada', ring: '#6EA8FE', bg: '#1B3A66', fg: '#DCE9FF', bs: 'solid' },
+  done: { label: 'Completada', ring: '#57D38C', bg: '#57D38C', fg: '#0B120E', bs: 'solid' },
+  missing: { label: 'No existe', ring: '#F27B6B', bg: '#2A1715', fg: '#F7B4AA', bs: 'solid' },
+  moved: { label: 'Movida', ring: '#F4B740', bg: '#F4B740', fg: '#2A1F08', bs: 'solid' }
+};
+var TYPES = {
+  village: ['Aldea', 'M4 11l8-6 8 6v9H4zM10 20v-5h4v5'],
+  igloo: ['Iglú', 'M3 18a9 9 0 0 1 18 0zM10 18v-3a2 2 0 0 1 4 0v3'],
+  outpost: ['Puesto de saqueadores', 'M8 21V9h8v12M6 9h12M8 5v4M12 5v4M16 5v4'],
+  city: ['Ciudad antigua', 'M3 9l9-5 9 5zM5 9v11M19 9v11M9.5 9v11M14.5 9v11M3 20h18'],
+  trail: ['Ruinas de un camino', 'M4 20h16M7 20v-9M12 20v-6M17 20V9'],
+  trial: ['Cámaras de desafío', 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8'],
+  portal: ['Portal en ruinas', 'M6 21V3h12v18M9.5 7h5v10h-5z'],
+  wreck: ['Naufragio', 'M3 15h18l-3 5H6zM12 15V4M12 5l6 7h-6'],
+  ruin: ['Ruinas oceánicas', 'M5 20h14M7 20V10M12 20V10M17 20V10M5 10h14M8 6h8']
+};
+var DATA = [
+  { id: 1, t: 'village', x: 136, z: -264, s: 'done', note: 'Herrero con 2 diamantes. Dejé una cama en la casa grande.' },
+  { id: 2, t: 'village', x: 232, z: 792, s: 'pending' },
+  { id: 3, t: 'village', x: -200, z: -856, s: 'moved', rx: '-168', rz: '-904', note: 'Estaba unos 50 bloques al norte de lo predicho.' },
+  { id: 4, t: 'igloo', x: 72, z: 152, s: 'found' },
+  { id: 5, t: 'igloo', x: -296, z: -280, s: 'missing', note: 'Solo hay nieve plana.' },
+  { id: 6, t: 'igloo', x: -168, z: 264, s: 'pending' },
+  { id: 7, t: 'outpost', x: 384, z: 512, s: 'pending' },
+  { id: 8, t: 'city', x: 40, z: 552, s: 'pending' },
+  { id: 9, t: 'trail', x: 88, z: -424, s: 'found' },
+  { id: 10, t: 'trial', x: -376, z: -264, s: 'done' },
+  { id: 11, t: 'trial', x: -472, z: 184, s: 'pending' },
+  { id: 12, t: 'portal', x: 296, z: -264, s: 'done' },
+  { id: 13, t: 'portal', x: -552, z: 344, s: 'pending' },
+  { id: 14, t: 'wreck', x: -664, z: 168, s: 'found' },
+  { id: 15, t: 'ruin', x: -776, z: 56, s: 'pending' }
+];
+var MINE = [
+  { label: 'Base principal', x: 120, z: -120 },
+  { label: 'Portal al Nether', x: -200, z: 80 },
+  { label: 'Granja de hierro', x: -60, z: -420 },
+  { label: 'Mina de diamantes', x: 300, z: 160 }
+];
+function pos(x, z) { return { left: ((x + 1600) / 32).toFixed(2) + '%', top: ((z + 1200) / 24).toFixed(2) + '%' }; }
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    var st = {}, notes = {}, rx = {}, rz = {};
+    DATA.forEach(function (d) { st[d.id] = d.s; notes[d.id] = d.note || ''; rx[d.id] = d.rx || String(d.x); rz[d.id] = d.rz || String(d.z); });
+    this.state = { sel: 1, st: st, notes: notes, rx: rx, rz: rz };
+  }
+  patch(key, value) {
+    var next = Object.assign({}, this.state[key]); next[this.state.sel] = value;
+    var o = {}; o[key] = next; this.setState(o);
+  }
+  renderVals() {
+    var self = this, S = this.state;
+    var pins = DATA.map(function (d) {
+      var k = S.st[d.id], v = ST[k], on = d.id === S.sel, p = pos(d.x, d.z);
+      return { left: p.left, top: p.top, d: TYPES[d.t][1], label: TYPES[d.t][0] + ', ' + v.label, on: on,
+        ring: v.ring, bg: v.bg, fg: v.fg, bs: v.bs, op: k === 'missing' ? '0.6' : '1',
+        shadow: on ? '0 0 0 3px #0E1311, 0 0 0 5px #E6ECE8' : '0 1px 3px rgba(0,0,0,.6)',
+        pick: function () { self.setState({ sel: d.id }); } };
+    });
+    var d = DATA.filter(function (x) { return x.id === S.sel; })[0], k = S.st[d.id], p = pos(d.x, d.z);
+    var sel = { name: TYPES[d.t][0], d: TYPES[d.t][1], x: d.x, z: d.z, left: p.left, top: p.top,
+      dist: Math.round(Math.hypot(d.x - 8, d.z - 8)), statusLabel: ST[k].label, isMoved: k === 'moved',
+      note: S.notes[d.id], rx: S.rx[d.id], rz: S.rz[d.id] };
+    var statuses = Object.keys(ST).map(function (key) {
+      var v = ST[key], on = key === k;
+      return { label: v.label, ring: v.ring, bg: v.bg, bs: v.bs, on: on,
+        border: on ? v.ring : '#2E3A34', bgBtn: on ? '#1C2621' : 'transparent',
+        pick: function () { self.patch('st', key); } };
+    });
+    var counts = Object.keys(ST).map(function (key) {
+      return { label: ST[key].label, n: DATA.filter(function (x) { return S.st[x.id] === key; }).length };
+    });
+    var checked = DATA.length - counts[0].n;
+    return {
+      pins: pins, sel: sel, statuses: statuses, counts: counts, checked: checked, total: DATA.length,
+      pct: Math.round(checked / DATA.length * 100) + '%',
+      legend: Object.keys(ST).map(function (key) { return ST[key]; }),
+      mine: MINE.map(function (m) { var q = pos(m.x, m.z); return { label: 'Mi marcador: ' + m.label, left: q.left, top: q.top }; }),
+      onNote: function (e) { self.patch('notes', e.target.value); },
+      onRx: function (e) { self.patch('rx', e.target.value); },
+      onRz: function (e) { self.patch('rz', e.target.value); }
+    };
+  }
+}
+</script>
+</body>
+</html>

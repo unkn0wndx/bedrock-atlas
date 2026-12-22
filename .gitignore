@@ -5,3 +5,4 @@ release/
 .DS_Store
 Thumbs.db
 # engine/dist SÍ se sube: así la app no necesita Emscripten para compilar
+dist-ui/

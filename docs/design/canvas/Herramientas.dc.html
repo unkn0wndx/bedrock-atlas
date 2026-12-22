@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Herramientas</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0E1311}
+a{color:#8FDDB0}a:hover{color:#C7F0D6}
+.nav-link:hover{background:#18201C;color:#E6ECE8}
+button,select,input{font:inherit}
+a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #6EA8FE;outline-offset:2px}
+.num{height:40px;box-sizing:border-box;width:100%;padding:0 10px;border-radius:8px;border:1px solid #2E3A34;background:#0E1311;color:#E6ECE8;font-variant-numeric:tabular-nums}
+.sel{height:40px;width:100%;padding:0 10px;border-radius:8px;border:1px solid #2E3A34;background:#0E1311;color:#E6ECE8}
+</style>
+</helmet>
+<div style="min-height: 900px; display: flex; flex-wrap: wrap; background: #0E1311; color: #E6ECE8; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+<nav aria-label="Principal" style="flex: 1 1 232px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; padding: 20px 14px; background: #121816; border-right: 1px solid #25302B">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 6px">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#57D38C" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z"></path><path d="M3 7l9 5 9-5M12 12v10"></path></svg>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; letter-spacing: -0.01em">Bedrock Atlas</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<a href="Main.dc.html" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #A3B1AA; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"></path></svg>Mapa</a>
+<a href="Mundos.dc.html" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #A3B1AA; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"></path></svg>Mis mundos</a>
+<a href="Herramientas.dc.html" aria-current="page" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #E6ECE8; background: #1C2621; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"></path></svg>Herramientas</a>
+<a href="Respaldos.dc.html" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #A3B1AA; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.8-8.9A6 6 0 0 1 17.7 8 4.5 4.5 0 0 1 17 18M12 12v7M9 15l3-3 3 3"></path></svg>Respaldos</a>
+<a href="Ajustes.dc.html" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #A3B1AA; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"></path></svg>Ajustes</a>
+</div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 32px 40px; display: flex; flex-direction: column; gap: 24px">
+<header>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 600; letter-spacing: -0.01em">Herramientas</h1>
+<p style="margin: 4px 0 0; color: #A3B1AA">Cálculos rápidos para Mundo principal. Usan tus marcadores o las coordenadas que escribas.</p>
+</header>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start">
+
+<section aria-labelledby="t-portal" style="flex: 3 1 520px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 20px; border-radius: 16px; background: #151B18; border: 1px solid #25302B">
+<div>
+<h2 id="t-portal" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600">Atajo por el Nether</h2>
+<p style="margin: 2px 0 0; font-size: 13px; color: #A3B1AA">Cada bloque en el Nether equivale a 8 en la superficie. Te decimos dónde poner cada portal.</p>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
+<fieldset style="margin: 0; padding: 12px; border-radius: 12px; border: 1px solid #25302B; display: flex; flex-direction: column; gap: 8px">
+<legend style="padding: 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #A3B1AA">Desde</legend>
+<select class="sel" aria-label="Lugar de salida" value="{{a.place}}" onChange="{{a.onPlace}}">
+<option value="base">Base principal</option><option value="granja">Granja de hierro</option><option value="mina">Mina de diamantes</option><option value="aldea">Aldea del sur</option><option value="otro">Otro punto</option>
+</select>
+<div style="display: flex; gap: 8px">
+<label style="flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #C9D3CE">X<input class="num" inputmode="numeric" value="{{a.x}}" onChange="{{a.onX}}"></label>
+<label style="flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #C9D3CE">Z<input class="num" inputmode="numeric" value="{{a.z}}" onChange="{{a.onZ}}"></label>
+</div>
+</fieldset>
+<fieldset style="margin: 0; padding: 12px; border-radius: 12px; border: 1px solid #25302B; display: flex; flex-direction: column; gap: 8px">
+<legend style="padding: 0 6px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #A3B1AA">Hasta</legend>
+<select class="sel" aria-label="Lugar de destino" value="{{b.place}}" onChange="{{b.onPlace}}">
+<option value="base">Base principal</option><option value="granja">Granja de hierro</option><option value="mina">Mina de diamantes</option><option value="aldea">Aldea del sur</option><option value="otro">Otro punto</option>
+</select>
+<div style="display: flex; gap: 8px">
+<label style="flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #C9D3CE">X<input class="num" inputmode="numeric" value="{{b.x}}" onChange="{{b.onX}}"></label>
+<label style="flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #C9D3CE">Z<input class="num" inputmode="numeric" value="{{b.z}}" onChange="{{b.onZ}}"></label>
+</div>
+</fieldset>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<div style="display: flex; flex-direction: column; padding: 12px; border-radius: 12px; background: #0E1311"><span style="font-size: 12px; color: #A3B1AA">Por la superficie</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600">{{r.over}}</span><span style="font-size: 12px; color: #A3B1AA">bloques · {{r.overTime}}</span></div>
+<div style="display: flex; flex-direction: column; padding: 12px; border-radius: 12px; background: #0E1311"><span style="font-size: 12px; color: #A3B1AA">Por el Nether</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600; color: #FF9C7A">{{r.nether}}</span><span style="font-size: 12px; color: #A3B1AA">bloques · {{r.netherTime}}</span></div>
+<div style="display: flex; flex-direction: column; padding: 12px; border-radius: 12px; background: #12261A; border: 1px solid #285A3B"><span style="font-size: 12px; color: #C7F0D6">Te ahorras</span><span style="font-family: 'Space Grotesk', sans-serif; font-size: 22px; font-weight: 600; color: #57D38C">{{r.saved}}</span><span style="font-size: 12px; color: #C7F0D6">bloques de camino</span></div>
+</div>
+
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px">
+<li style="display: flex; gap: 12px"><span style="flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #1C2621; font-weight: 600">1</span><span style="padding-top: 3px">Entra al Nether desde tu portal en {{a.name}}. Saldrás cerca de <strong>X {{r.na.x}}, Z {{r.na.z}}</strong> del Nether.</span></li>
+<li style="display: flex; gap: 12px"><span style="flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #3A1D14; color: #FF9C7A; font-weight: 600">2</span><span style="padding-top: 3px">Camina {{r.nether}} bloques hacia el {{r.dir}} y construye un portal en <strong>X {{r.nb.x}}, Z {{r.nb.z}}</strong> del Nether.</span></li>
+<li style="display: flex; gap: 12px"><span style="flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #57D38C; color: #0B120E; font-weight: 600">3</span><span style="padding-top: 3px">Al cruzarlo apareces cerca de <strong>X {{r.out.x}}, Z {{r.out.z}}</strong> en la superficie, a unos {{r.miss}} bloques de {{b.name}}.</span></li>
+</ol>
+
+<p style="margin: 0; display: flex; gap: 10px; padding: 12px 14px; border-radius: 10px; background: #221C0E; border: 1px solid #5A4615; color: #D8CFB8; font-size: 13px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F4B740" stroke-width="2" aria-hidden="true" style="flex: none; margin-top: 1px"><path d="M12 3l10 18H2zM12 10v5M12 18h.01"></path></svg><span>Si ya hay otro portal cerca del punto de salida, el juego puede mandarte a ese. Deja los portales separados para que no se mezclen.</span></p>
+</section>
+
+<section aria-labelledby="t-slime" style="flex: 2 1 360px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 20px; border-radius: 16px; background: #151B18; border: 1px solid #25302B">
+<div>
+<h2 id="t-slime" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600">Chunks de slimes</h2>
+<p style="margin: 2px 0 0; font-size: 13px; color: #A3B1AA">En Bedrock son los mismos en todos los mundos. Los slimes aparecen debajo de Y 40.</p>
+</div>
+<div style="display: flex; gap: 8px">
+<label style="flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #C9D3CE">X<input class="num" inputmode="numeric" value="{{s.x}}" onChange="{{s.onX}}"></label>
+<label style="flex: 1; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #C9D3CE">Z<input class="num" inputmode="numeric" value="{{s.z}}" onChange="{{s.onZ}}"></label>
+</div>
+<div role="img" aria-label="Cuadrícula de chunks alrededor del punto; los verdes tienen slimes" style="align-self: center; display: grid; grid-template-columns: repeat(15, 20px); gap: 2px; padding: 8px; border-radius: 12px; background: #0E1311">
+<sc-for list="{{s.cells}}" as="c" hint-placeholder-count="165">
+<span style="width: 20px; height: 20px; border-radius: 4px; box-sizing: border-box; background: {{c.bg}}; border: {{c.border}}"></span>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #C9D3CE">
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; background: #57D38C"></span>Chunk de slimes</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 12px; height: 12px; border-radius: 3px; box-sizing: border-box; border: 2px solid #F4B740"></span>Donde estás</span>
+<span>1 cuadro = 16 × 16 bloques</span>
+</div>
+<p style="margin: 0; padding: 12px 14px; border-radius: 10px; background: #0E1311; color: #C9D3CE">{{s.here}} El más cercano empieza en <strong style="color: #E6ECE8">X {{s.near.x}}, Z {{s.near.z}}</strong>.</p>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+var PLACES = { base: ['Base principal', 120, -120], granja: ['Granja de hierro', -60, -420], mina: ['Mina de diamantes', 300, 160], aldea: ['Aldea del sur', 232, 792], otro: ['Otro punto', 2400, -1800] };
+var DIRS = ['norte', 'noreste', 'este', 'sureste', 'sur', 'suroeste', 'oeste', 'noroeste'];
+function num(v) { var n = parseInt(v, 10); return isNaN(n) ? 0 : n; }
+function n8(v) { return Math.floor(v / 8); }
+function mins(blocks) { var m = blocks / 4.3 / 60; return m < 1 ? 'menos de 1 min' : (m < 10 ? m.toFixed(1) : Math.round(m)) + ' min caminando'; }
+function slime(cx, cz) {
+  var s = (Math.imul(cx, 0x1f1f1f1f) ^ cz) >>> 0, prev = s, mt1 = 0;
+  for (var i = 1; i <= 397; i++) { prev = (Math.imul(1812433253, (prev ^ (prev >>> 30)) >>> 0) + i) >>> 0; if (i === 1) mt1 = prev; }
+  var y = ((s & 0x80000000) | (mt1 & 0x7fffffff)) >>> 0;
+  var v = (prev ^ (y >>> 1) ^ ((y & 1) ? 0x9908b0df : 0)) >>> 0;
+  v ^= v >>> 11; v ^= (v << 7) & 0x9d2c5680; v ^= (v << 15) & 0xefc60000; v ^= v >>> 18;
+  return (v >>> 0) % 10 === 0;
+}
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { a: { place: 'base', x: '120', z: '-120' }, b: { place: 'otro', x: '2400', z: '-1800' }, s: { x: '120', z: '-120' } };
+  }
+  point(key) {
+    var self = this, p = this.state[key];
+    function set(field) { return function (e) { var n = Object.assign({}, self.state[key]); n[field] = e.target.value; if (field !== 'place') n.place = 'otro'; var o = {}; o[key] = n; self.setState(o); }; }
+    return { place: p.place, x: p.x, z: p.z, name: p.place === 'otro' ? 'ese punto' : PLACES[p.place][0], onX: set('x'), onZ: set('z'),
+      onPlace: function (e) { var q = PLACES[e.target.value], o = {}; o[key] = { place: e.target.value, x: String(q[1]), z: String(q[2]) }; self.setState(o); } };
+  }
+  renderVals() {
+    var self = this, S = this.state;
+    var ax = num(S.a.x), az = num(S.a.z), bx = num(S.b.x), bz = num(S.b.z);
+    var over = Math.round(Math.hypot(bx - ax, bz - az));
+    var nb = { x: n8(bx), z: n8(bz) }, na = { x: n8(ax), z: n8(az) };
+    var nether = Math.round(Math.hypot(nb.x - na.x, nb.z - na.z));
+    var ang = (Math.atan2(bx - ax, -(bz - az)) * 180 / Math.PI + 360) % 360;
+    var out = { x: nb.x * 8 + 4, z: nb.z * 8 + 4 };
+    var sx = num(S.s.x), sz = num(S.s.z), cx = Math.floor(sx / 16), cz = Math.floor(sz / 16), cells = [], best = null;
+    for (var r = -5; r <= 5; r++) for (var c = -7; c <= 7; c++) {
+      var isS = slime(cx + c, cz + r), here = r === 0 && c === 0;
+      if (isS && (!best || c * c + r * r < best.d)) best = { d: c * c + r * r, x: (cx + c) * 16, z: (cz + r) * 16 };
+      cells.push({ bg: isS ? '#57D38C' : '#1C2621', border: here ? '2px solid #F4B740' : '0' });
+    }
+    function setS(f) { return function (e) { var n = Object.assign({}, S.s); n[f] = e.target.value; self.setState({ s: n }); }; }
+    return {
+      a: this.point('a'), b: this.point('b'),
+      r: { over: over, nether: nether, saved: Math.max(0, over - nether), overTime: mins(over), netherTime: mins(nether),
+        dir: DIRS[Math.round(ang / 45) % 8], na: na, nb: nb, out: out, miss: Math.round(Math.hypot(out.x - bx, out.z - bz)) },
+      s: { x: S.s.x, z: S.s.z, onX: setS('x'), onZ: setS('z'), cells: cells,
+        here: slime(cx, cz) ? 'Estás en un chunk de slimes.' : 'Tu chunk no tiene slimes.',
+        near: best ? { x: best.x, z: best.z } : { x: '—', z: '—' } }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+/* Tokens de diseño. Fuente: docs/design/README.md y las pantallas de docs/design/canvas/.
+   Cambia los colores aquí, no en cada componente. */
+:root {
+  --font-body: 'Inter Variable', Inter, system-ui, sans-serif;
+  --font-display: 'Space Grotesk', 'Inter Variable', system-ui, sans-serif;
+  --font-mono: ui-monospace, Consolas, monospace;
+
+  --bg: #0E1311;            /* fondo de la ventana */
+  --map-bg: #0B0F0D;        /* fondo detrás del mapa */
+  --panel: #121816;         /* barra lateral y panel de detalle */
+  --surface: #151B18;       /* tarjetas */
+  --raised: #1C2621;        /* botón secundario, elemento activo */
+  --hover: #18201C;
+  --line: #25302B;          /* bordes suaves */
+  --line-strong: #2E3A34;   /* bordes de campos y botones */
+  --overlay-line: #3A4842;
+
+  --text: #E6ECE8;
+  --text-2: #C9D3CE;
+  --muted: #A3B1AA;         /* texto secundario: 7:1 sobre --surface */
+
+  --accent: #57D38C;        /* acción principal, completado, respaldo correcto */
+  --on-accent: #0B120E;
+  --info: #6EA8FE;          /* encontrada, foco */
+  --warn: #F4B740;          /* movida, mis marcadores, avisos */
+  --danger: #F27B6B;        /* no existe */
+  --nether: #FF9C7A;
+
+  --ok-bg: #12261A;   --ok-line: #285A3B;   --ok-text: #C7F0D6;
+  --warn-bg: #221C0E; --warn-line: #5A4615; --warn-text: #FFD98A; --warn-body: #D8CFB8;
+
+  --radius-sm: 8px;
+  --radius: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --control-h: 44px;        /* alto mínimo de botones y campos */
+}
+
+/* Estados de estructura: color + forma del borde, para no depender solo del color. */
+[data-status='unchecked'] { --st-ring: #A3B1AA; --st-bg: #151B18; --st-fg: #E6ECE8; --st-border: dashed; }
+[data-status='found']     { --st-ring: #6EA8FE; --st-bg: #1B3A66; --st-fg: #DCE9FF; --st-border: solid; }
+[data-status='completed'] { --st-ring: #57D38C; --st-bg: #57D38C; --st-fg: #0B120E; --st-border: solid; }
+[data-status='missing']   { --st-ring: #F27B6B; --st-bg: #2A1715; --st-fg: #F7B4AA; --st-border: solid; }
+[data-status='moved']     { --st-ring: #F4B740; --st-bg: #F4B740; --st-fg: #2A1F08; --st-border: solid; }

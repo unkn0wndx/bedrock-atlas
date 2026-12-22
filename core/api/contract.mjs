@@ -1,0 +1,167 @@
+// Contrato entre la interfaz (renderer) y los servicios de la app (proceso principal).
+//
+// - La interfaz solo habla con `window.atlas`, que tiene exactamente esta forma:
+//   `await window.atlas.worlds.list()`, `await window.atlas.marks.set(...)`, etc.
+// - En escritorio, el preload expone `window.atlas` y cada llamada viaja por IPC
+//   al canal con el mismo nombre (`'worlds.list'`). El proceso principal responde
+//   con `createServices()` de `platform/desktop/services.mjs`.
+// - En el navegador (desarrollo de la UI) se usa una versión en memoria con la misma forma.
+//
+// El motor (engine/) y las herramientas (core/tools/) NO pasan por aquí:
+// la interfaz los importa directo porque son cálculos puros.
+//
+// Todo lo que viaja por IPC debe poder clonarse (structuredClone): nada de funciones ni clases.
+// Seeds y versiones siempre como texto. Fechas como texto ISO 8601.
+
+export const STRUCTURE_STATUS = /** @type {const} */ (['unchecked', 'found', 'completed', 'missing', 'moved']);
+export const DIMENSIONS = /** @type {const} */ (['overworld', 'nether', 'end']);
+export const PLATFORMS = /** @type {const} */ (['pc', 'xbox', 'otro']);
+export const MARKER_CATEGORIES = /** @type {const} */ (['base', 'storage', 'portal', 'farm', 'other']);
+export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restore', 'pre-migration', 'pre-gen-change']);
+
+/**
+ * @typedef {'unchecked'|'found'|'completed'|'missing'|'moved'} StructureStatus
+ * @typedef {'overworld'|'nether'|'end'} Dimension
+ *
+ * @typedef {object} World
+ * @property {string} id
+ * @property {string} name
+ * @property {string} seed               Entero de 64 bits como texto.
+ * @property {'pc'|'xbox'|'otro'} platform
+ * @property {string|null} gameVersion   Versión del juego, p. ej. "1.21.132". Informativa.
+ * @property {string} genVersion         Versión del motor fijada para este mundo, p. ej. "1.21.60".
+ * @property {string|null} sourceFolder  Carpeta del juego si vino de la PC.
+ * @property {boolean} isCustomMap       Mapa descargado: las predicciones pueden no aplicar.
+ * @property {string} createdAt
+ * @property {string} updatedAt
+ * @property {string|null} lastOpenedAt
+ * @property {{ marks: Record<StructureStatus, number>, markers: number }} stats
+ *
+ * @typedef {object} DetectedWorld       Mundo encontrado en la carpeta del juego (solo lectura).
+ * @property {string} sourceFolder
+ * @property {string} name
+ * @property {string|null} seed
+ * @property {string|null} gameVersion
+ * @property {number} sizeBytes
+ * @property {string|null} lastPlayedAt
+ * @property {boolean} alreadyAdded
+ * @property {string|null} error         Si no se pudo leer level.dat.
+ *
+ * @typedef {object} StructureMark       Lo que el usuario sabe de una estructura predicha.
+ * @property {Dimension} dim
+ * @property {string} type               Nombre del motor: "village", "igloo"...
+ * @property {number} predX              (dim, type, predX, predZ) es la llave dentro del mundo.
+ * @property {number} predZ
+ * @property {StructureStatus} status
+ * @property {number|null} realX         Solo si está movida (o para guardar la Y exacta).
+ * @property {number|null} realY
+ * @property {number|null} realZ
+ * @property {string|null} note
+ * @property {string} genVersion         Versión con la que se hizo la predicción.
+ * @property {string} updatedAt
+ *
+ * @typedef {object} Marker              Marcador propio.
+ * @property {string} id
+ * @property {string} worldId
+ * @property {Dimension} dim
+ * @property {'base'|'storage'|'portal'|'farm'|'other'} category
+ * @property {string} name
+ * @property {number} x
+ * @property {number|null} y
+ * @property {number} z
+ * @property {string|null} color
+ * @property {string|null} icon
+ * @property {string|null} note
+ * @property {string|null} contents     "Qué guardo aquí". Entra en la búsqueda.
+ * @property {string} createdAt
+ * @property {string} updatedAt
+ *
+ * @typedef {object} SearchResult
+ * @property {'marker'|'mark'} kind
+ * @property {Dimension} dim
+ * @property {number} x
+ * @property {number} z
+ * @property {string} title
+ * @property {string|null} snippet
+ * @property {string} [markerId]
+ * @property {string} [type]
+ *
+ * @typedef {object} Snapshot            Foto de cómo se veía el mapa.
+ * @property {string} id
+ * @property {string} worldId
+ * @property {Dimension} dim
+ * @property {string} genVersion
+ * @property {number} x0
+ * @property {number} z0
+ * @property {number} x1
+ * @property {number} z1
+ * @property {number} scale              Bloques por píxel.
+ * @property {string} createdAt
+ *
+ * @typedef {object} Backup
+ * @property {string} id                 Nombre del archivo, sin carpeta.
+ * @property {'auto'|'manual'|'pre-restore'|'pre-migration'|'pre-gen-change'} kind
+ * @property {string} createdAt
+ * @property {number} sizeBytes
+ * @property {{ worlds: number, markers: number, marks: number, snapshots: number }} summary
+ *
+ * @typedef {object} BackupStatus
+ * @property {string|null} lastBackupAt
+ * @property {'ok'|'error'|null} lastResult
+ * @property {string|null} lastError
+ * @property {string} folder
+ *
+ * @typedef {object} Settings
+ * @property {'dark'|'light'|'system'} theme
+ * @property {string} backupFolder
+ * @property {'daily-on-close'|'on-change'|'weekly'|'manual'} backupSchedule
+ * @property {number} backupKeep          Respaldos automáticos que se conservan (30 por defecto).
+ * @property {boolean} showUnreliable     Geodas, lagos de lava y barrancos. Apagado por defecto.
+ * @property {boolean} showChunkGrid
+ * @property {boolean} showSlimeChunks
+ * @property {boolean} checkUpdates
+ */
+
+/**
+ * Métodos disponibles. El nombre es también el canal de IPC.
+ * Los argumentos van en orden; cada método devuelve una promesa.
+ *
+ * @type {Record<string, string>}  nombre → firma (documentación)
+ */
+export const API = {
+  'app.info': '() => { version, newestGenVersion, dataDir }',
+
+  'worlds.list': '() => World[]',
+  'worlds.get': '(id) => World|null',
+  'worlds.detectLocal': '() => DetectedWorld[]',
+  'worlds.add': '({ name, seed, platform, gameVersion, genVersion?, sourceFolder?, isCustomMap? }) => World  // sin genVersion, se calcula con el motor',
+  'worlds.update': '(id, { name?, genVersion?, isCustomMap?, lastOpenedAt? }) => World  // cambiar genVersion hace antes un respaldo pre-gen-change',
+  'worlds.remove': '(id) => void',
+
+  'marks.list': '(worldId, dim) => StructureMark[]',
+  'marks.set': '(worldId, { dim, type, predX, predZ, status, realX?, realY?, realZ?, note?, genVersion }) => StructureMark',
+  'marks.clear': '(worldId, { dim, type, predX, predZ }) => void  // vuelve a "unchecked"',
+
+  'markers.list': '(worldId, dim?) => Marker[]',
+  'markers.create': '(worldId, { dim, category, name, x, y?, z, color?, icon?, note?, contents? }) => Marker',
+  'markers.update': '(id, patch) => Marker',
+  'markers.remove': '(id) => void',
+
+  'search.query': '(worldId, text) => SearchResult[]  // marcadores (nombre, nota, contenido) y notas de estructuras',
+
+  'snapshots.list': '(worldId) => Snapshot[]',
+  'snapshots.save': '(worldId, { dim, genVersion, x0, z0, x1, z1, scale, png: Uint8Array }) => Snapshot',
+  'snapshots.read': '(id) => Uint8Array  // el PNG',
+
+  'backups.status': '() => BackupStatus',
+  'backups.list': '() => Backup[]',
+  'backups.create': '(kind = "manual") => Backup',
+  'backups.restore': '(id) => { safetyBackupId }  // antes de restaurar respalda el estado actual (pre-restore)',
+
+  'settings.get': '() => Settings',
+  'settings.set': '(patch) => Settings',
+
+  'dialog.pickFolder': '() => string|null  // solo escritorio',
+};
+
+export const API_METHODS = Object.keys(API);

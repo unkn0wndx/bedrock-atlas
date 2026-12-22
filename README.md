@@ -14,8 +14,8 @@ Todo es local: no hay cuentas ni servidores.
 | Fase | Qué incluye | Estado |
 |---|---|---|
 | 0. Motor | Motor de Bedrock compilado a WebAssembly, API en JS, pruebas comparadas contra Chunkbase | ✅ Listo |
-| 0. Diseño | Prototipo navegable y sistema de diseño en [`docs/design/`](docs/design/) | En curso |
-| 1. App base | Electron + SQLite, lista de mundos, importar de la PC, mapa con estructuras | Pendiente |
+| 0. Diseño | Prototipo navegable y sistema de diseño en [`docs/design/`](docs/design/) | ✅ Listo |
+| 1. App base | Electron + SQLite, lista de mundos, importar de la PC, mapa con estructuras, herramientas | En curso |
 | 2. Verificación | Estados de estructuras, correcciones, marcadores, búsqueda | Pendiente |
 | 3. Respaldos | Respaldo automático a OneDrive, restaurar, exportar mundo, capturas del mapa | Pendiente |
 | 4. Actualizaciones | Instalador y actualización automática desde GitHub Releases | Pendiente |

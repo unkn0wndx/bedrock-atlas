@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Respaldos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0E1311}
+a{color:#8FDDB0}a:hover{color:#C7F0D6}
+.nav-link:hover{background:#18201C;color:#E6ECE8}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid #6EA8FE;outline-offset:2px}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;width:100%;min-width:680px}
+.t th,.t td{border-bottom:1px solid #25302B;padding:12px 16px;text-align:left;vertical-align:middle}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+</style>
+</helmet>
+<div style="min-height: 1260px; display: flex; flex-wrap: wrap; background: #0E1311; color: #E6ECE8; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+<nav aria-label="Principal" style="flex: 1 1 232px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; padding: 20px 14px; background: #121816; border-right: 1px solid #25302B">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 6px">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#57D38C" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z"></path><path d="M3 7l9 5 9-5M12 12v10"></path></svg>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; letter-spacing: -0.01em">Bedrock Atlas</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<a href="Main.dc.html" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #A3B1AA; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"></path></svg>Mapa</a>
+<a href="Mundos.dc.html" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #A3B1AA; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"></path></svg>Mis mundos</a>
+<a href="Herramientas.dc.html" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #A3B1AA; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"></path></svg>Herramientas</a>
+<a href="Respaldos.dc.html" aria-current="page" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #E6ECE8; background: #1C2621; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.8-8.9A6 6 0 0 1 17.7 8 4.5 4.5 0 0 1 17 18M12 12v7M9 15l3-3 3 3"></path></svg>Respaldos</a>
+<a href="Ajustes.dc.html" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #A3B1AA; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"></path></svg>Ajustes</a>
+</div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 32px 40px; display: flex; flex-direction: column; gap: 28px">
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px">
+<div style="flex: 1 1 360px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 600; letter-spacing: -0.01em">Respaldos</h1>
+<p style="margin: 4px 0 0; color: #A3B1AA; max-width: 640px">Guardan tus marcadores, lo que revisaste de cada estructura y cómo se veía el mapa. Si pierdes la PC, restauras todo desde OneDrive.</p>
+</div>
+<button type="button" onClick="{{backup}}" style="display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #57D38C; color: #0B120E; font-weight: 600"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.8-8.9A6 6 0 0 1 17.7 8 4.5 4.5 0 0 1 17 18M12 12v7M9 15l3-3 3 3"></path></svg>{{backupLabel}}</button>
+</header>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 14px; background: #151B18; border: 1px solid #25302B">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #A3B1AA">Último respaldo</span>
+<span style="display: flex; align-items: center; gap: 8px; font-family: 'Space Grotesk', sans-serif; font-size: 20px; font-weight: 600"><span style="width: 10px; height: 10px; border-radius: 50%; background: #57D38C"></span>{{lastWhen}}</span>
+<span style="font-size: 13px; color: #A3B1AA">Correcto · 3 mundos · 41 marcadores</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 14px; background: #151B18; border: 1px solid #25302B">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #A3B1AA">Dónde se guarda</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 600">OneDrive › Bedrock Atlas › Respaldos</span>
+<a href="Ajustes.dc.html" style="font-size: 13px">Cambiar carpeta</a>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 14px; background: #151B18; border: 1px solid #25302B">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #A3B1AA">Automático</span>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 16px; font-weight: 600">Cada día, al cerrar la app</span>
+<span style="font-size: 13px; color: #A3B1AA">Se guardan las últimas 30 copias</span>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<div style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 14px; border: 1px solid #25302B">
+<span style="font-weight: 600">Qué se guarda</span>
+<ul style="margin: 0; padding-left: 18px; color: #C9D3CE; display: flex; flex-direction: column; gap: 4px">
+<li>Tus mundos con su seed y su versión de generación</li>
+<li>Marcadores, notas y lo que hay en cada cofre</li>
+<li>Estados y correcciones de cada estructura</li>
+<li>Fotos del mapa de cada versión que usaste</li>
+</ul>
+</div>
+<div style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 8px; padding: 16px; border-radius: 14px; border: 1px solid #25302B">
+<span style="font-weight: 600">Qué no se guarda</span>
+<p style="margin: 0; color: #C9D3CE">Los archivos de tus mundos del juego. Pesan varios GB y el juego los maneja; aquí solo vive lo que tú anotas sobre ellos.</p>
+</div>
+</div>
+
+<section aria-labelledby="historial" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px">
+<h2 id="historial" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600">Historial</h2>
+<span style="font-size: 13px; color: #A3B1AA">5 de 30 copias</span>
+</div>
+<div style="overflow-x: auto; border-radius: 12px; border: 1px solid #25302B; background: #121816">
+<table class="t">
+<thead>
+<tr style="background: #151B18; font-size: 12px; color: #A3B1AA">
+<th scope="col" style="width: 22%; font-weight: 600">Fecha</th>
+<th scope="col" style="width: 24%; font-weight: 600">Tipo</th>
+<th scope="col" style="width: 28%; font-weight: 600">Contenido</th>
+<th scope="col" style="width: 12%; font-weight: 600">Tamaño</th>
+<th scope="col" style="width: 14%; font-weight: 600"><br></th>
+</tr>
+</thead>
+<tbody>
+<tr><th scope="row" style="font-weight: 500">Hoy, 13:05</th><td style="color: #C9D3CE">Automático</td><td style="color: #C9D3CE">3 mundos · 41 marcadores</td><td style="color: #C9D3CE">2.1 MB</td><td style="text-align: right"><a href="RestaurarRespaldo.dc.html" style="font-weight: 500">Restaurar</a></td></tr>
+<tr><th scope="row" style="font-weight: 500">Ayer, 22:40</th><td style="color: #C9D3CE">Manual</td><td style="color: #C9D3CE">3 mundos · 39 marcadores</td><td style="color: #C9D3CE">2.0 MB</td><td style="text-align: right"><a href="RestaurarRespaldo.dc.html" style="font-weight: 500">Restaurar</a></td></tr>
+<tr><th scope="row" style="font-weight: 500">20 dic 2026, 21:14</th><td style="color: #C9D3CE">Automático</td><td style="color: #C9D3CE">3 mundos · 38 marcadores</td><td style="color: #C9D3CE">2.0 MB</td><td style="text-align: right"><a href="RestaurarRespaldo.dc.html" style="font-weight: 500">Restaurar</a></td></tr>
+<tr><th scope="row" style="font-weight: 500">18 dic 2026, 19:02</th><td style="color: #FFD98A">Antes de cambiar la generación</td><td style="color: #C9D3CE">2 mundos · 30 marcadores · 1 foto</td><td style="color: #C9D3CE">3.4 MB</td><td style="text-align: right"><a href="RestaurarRespaldo.dc.html" style="font-weight: 500">Restaurar</a></td></tr>
+<tr><th scope="row" style="font-weight: 500">15 dic 2026, 20:30</th><td style="color: #C9D3CE">Automático</td><td style="color: #C9D3CE">2 mundos · 27 marcadores</td><td style="color: #C9D3CE">1.8 MB</td><td style="text-align: right"><a href="RestaurarRespaldo.dc.html" style="font-weight: 500">Restaurar</a></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section aria-labelledby="fotos" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px">
+<h2 id="fotos" style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600">Fotos del mapa</h2>
+<span style="font-size: 13px; color: #A3B1AA">Cuando cambias la generación de un mundo, se guarda cómo se veía antes.</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px">
+<figure style="margin: 0; border-radius: 14px; overflow: hidden; background: #151B18; border: 1px solid #25302B">
+<img src="/_blob/901c5fa33d2765b710ade03c03acda72" alt="Foto del mapa de Mundo principal" style="display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover">
+<figcaption style="display: flex; flex-direction: column; padding: 12px 14px"><span style="font-weight: 600">Mundo principal</span><span style="font-size: 12px; color: #A3B1AA">Generación 1.21.60 · 22 dic 2026</span></figcaption>
+</figure>
+<figure style="margin: 0; border-radius: 14px; overflow: hidden; background: #151B18; border: 1px solid #25302B">
+<img src="/_blob/e2798ba94d758d0d5d8c007e6cadb0d2" alt="Foto del mapa de Mundo creativo" style="display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover">
+<figcaption style="display: flex; flex-direction: column; padding: 12px 14px"><span style="font-weight: 600">Mundo creativo</span><span style="font-size: 12px; color: #A3B1AA">Generación 1.21.60 · 18 dic 2026</span></figcaption>
+</figure>
+<figure style="margin: 0; border-radius: 14px; overflow: hidden; background: #151B18; border: 1px solid #25302B">
+<img src="/_blob/b7cfdbe03310d3d0ca95b691d0b883fb" alt="Foto del mapa de Isla del norte" style="display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover">
+<figcaption style="display: flex; flex-direction: column; padding: 12px 14px"><span style="font-weight: 600">Isla del norte</span><span style="font-size: 12px; color: #A3B1AA">Generación 26.60 · 12 dic 2026</span></figcaption>
+</figure>
+</div>
+</section>
+
+<p style="margin: 0; padding: 14px 16px; border-radius: 12px; background: #151B18; border: 1px solid #25302B; color: #C9D3CE"><strong style="color: #E6ECE8">En otra PC:</strong> instala la app, elige la misma carpeta de OneDrive y restaura el último respaldo.</p>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1260}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { done: false };
+  }
+  renderVals() {
+    var self = this, done = this.state.done;
+    return {
+      backupLabel: done ? 'Respaldo listo' : 'Respaldar ahora',
+      lastWhen: done ? 'Hace un momento' : 'Hoy, 13:05',
+      backup: function () { self.setState({ done: true }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

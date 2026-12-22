@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Ajustes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap">
+<style>
+body{margin:0;background:#0E1311}
+a{color:#8FDDB0}a:hover{color:#C7F0D6}
+.nav-link:hover{background:#18201C;color:#E6ECE8}
+button,select{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:2px solid #6EA8FE;outline-offset:2px}
+</style>
+</helmet>
+<div style="min-height: 1180px; display: flex; flex-wrap: wrap; background: #0E1311; color: #E6ECE8; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+<nav aria-label="Principal" style="flex: 1 1 232px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; padding: 20px 14px; background: #121816; border-right: 1px solid #25302B">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 6px">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#57D38C" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z"></path><path d="M3 7l9 5 9-5M12 12v10"></path></svg>
+<span style="font-family: 'Space Grotesk', sans-serif; font-size: 18px; font-weight: 600; letter-spacing: -0.01em">Bedrock Atlas</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<a href="Main.dc.html" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #A3B1AA; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14"></path></svg>Mapa</a>
+<a href="Mundos.dc.html" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #A3B1AA; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"></path></svg>Mis mundos</a>
+<a href="Herramientas.dc.html" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #A3B1AA; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"></path></svg>Herramientas</a>
+<a href="Respaldos.dc.html" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #A3B1AA; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.8-8.9A6 6 0 0 1 17.7 8 4.5 4.5 0 0 1 17 18M12 12v7M9 15l3-3 3 3"></path></svg>Respaldos</a>
+<a href="Ajustes.dc.html" aria-current="page" class="nav-link" style="display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; color: #E6ECE8; background: #1C2621; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"></path></svg>Ajustes</a>
+</div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 32px 40px">
+<div style="max-width: 760px; display: flex; flex-direction: column; gap: 24px">
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 28px; font-weight: 600; letter-spacing: -0.01em">Ajustes</h1>
+
+<section aria-labelledby="s-apariencia" style="display: flex; flex-direction: column; border-radius: 14px; background: #151B18; border: 1px solid #25302B">
+<h2 id="s-apariencia" style="margin: 0; padding: 16px 18px 4px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #A3B1AA">Apariencia</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 18px 16px">
+<span style="flex: 1 1 240px; font-weight: 500">Tema</span>
+<div role="group" aria-label="Tema" style="display: flex; padding: 3px; border-radius: 10px; background: #0E1311; border: 1px solid #25302B">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: {{t.bg}}; color: {{t.fg}}; font-weight: 500">{{t.label}}</button>
+</sc-for>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="s-mapa" style="display: flex; flex-direction: column; border-radius: 14px; background: #151B18; border: 1px solid #25302B">
+<h2 id="s-mapa" style="margin: 0; padding: 16px 18px 4px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #A3B1AA">Mapa</h2>
+<sc-for list="{{switches}}" as="s" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-top: {{s.line}}">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500">{{s.label}}</span><span style="font-size: 13px; color: #A3B1AA">{{s.help}}</span></div>
+<button type="button" role="switch" aria-checked="{{s.on}}" aria-label="{{s.label}}" onClick="{{s.flip}}" style="flex: none; width: 48px; height: 28px; padding: 3px; border-radius: 999px; border: 0; background: {{s.track}}; display: flex; justify-content: {{s.side}}"><span style="width: 22px; height: 22px; border-radius: 50%; background: {{s.knob}}"></span></button>
+</div>
+</sc-for>
+</section>
+
+<section aria-labelledby="s-respaldos" style="display: flex; flex-direction: column; border-radius: 14px; background: #151B18; border: 1px solid #25302B">
+<h2 id="s-respaldos" style="margin: 0; padding: 16px 18px 4px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #A3B1AA">Respaldos</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 18px">
+<div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500">Carpeta</span><span style="font-size: 13px; color: #A3B1AA">OneDrive › Bedrock Atlas › Respaldos</span></div>
+<button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #2E3A34; background: #1C2621; color: #E6ECE8; font-weight: 500">Cambiar…</button>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 18px; border-top: 1px solid #25302B">
+<label for="frecuencia" style="flex: 1 1 260px; font-weight: 500">Respaldo automático</label>
+<select id="frecuencia" style="min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #2E3A34; background: #0E1311; color: #E6ECE8">
+<option>Cada día, al cerrar la app</option>
+<option>Cada vez que cambie algo</option>
+<option>Cada semana</option>
+<option>Nunca (solo manual)</option>
+</select>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 18px; border-top: 1px solid #25302B">
+<label for="copias" style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500">Copias que se guardan</span><span style="font-size: 13px; color: #A3B1AA">Las más viejas se borran solas. Las de antes de cambiar una generación no.</span></label>
+<select id="copias" style="min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid #2E3A34; background: #0E1311; color: #E6ECE8">
+<option>10</option>
+<option selected>30</option>
+<option>60</option>
+</select>
+</div>
+</section>
+
+<section aria-labelledby="s-motor" style="display: flex; flex-direction: column; border-radius: 14px; background: #151B18; border: 1px solid #25302B">
+<h2 id="s-motor" style="margin: 0; padding: 16px 18px 4px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #A3B1AA">Generación de mapas</h2>
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 14px 18px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px"><span style="font-weight: 500">Versión más nueva que sabe calcular</span><span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600">Bedrock 26.60</span></div>
+<span style="font-size: 13px; color: #A3B1AA">Cada mundo guarda la versión con la que se calcula su mapa. Actualizar la app o el juego no cambia tus mapas sin preguntarte.</span>
+</div>
+<div style="display: flex; gap: 10px; margin: 0 18px 16px; padding: 12px 14px; border-radius: 10px; background: #221C0E; border: 1px solid #5A4615; color: #D8CFB8; font-size: 13px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F4B740" stroke-width="2" aria-hidden="true" style="flex: none; margin-top: 1px"><path d="M12 3l10 18H2zM12 10v5M12 18h.01"></path></svg>
+<span>Bedrock 26.70 todavía no está soportado. Los mundos de esa versión usan 26.60 y pueden no mostrar las cuevas de hielo.</span>
+</div>
+</section>
+
+<section aria-labelledby="s-app" style="display: flex; flex-direction: column; border-radius: 14px; background: #151B18; border: 1px solid #25302B">
+<h2 id="s-app" style="margin: 0; padding: 16px 18px 4px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #A3B1AA">App</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 18px">
+<div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500">Versión 0.1.0</span><span style="font-size: 13px; color: #A3B1AA">Busca actualizaciones al abrir</span></div>
+<button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #2E3A34; background: #1C2621; color: #E6ECE8; font-weight: 500">Buscar ahora</button>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 18px; border-top: 1px solid #25302B">
+<div style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 500">Tus datos</span><span style="font-size: 13px; color: #A3B1AA">Exporta todo en un solo archivo para guardarlo donde quieras</span></div>
+<button type="button" style="min-height: 40px; padding: 0 14px; border-radius: 10px; border: 1px solid #2E3A34; background: #1C2621; color: #E6ECE8; font-weight: 500">Exportar (.zip)</button>
+</div>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1180}}'>
+var SW = [
+  { key: 'chunks', label: 'Cuadrícula de chunks', help: 'Líneas cada 16 bloques al acercarte' },
+  { key: 'slime', label: 'Chunks de slimes', help: 'Resalta dónde pueden aparecer slimes' },
+  { key: 'unreliable', label: 'Estructuras poco confiables', help: 'Geodas, lagos de lava y barrancos. El cálculo falla seguido, por eso van apagadas.' }
+];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { theme: 'Oscuro', on: { chunks: true, slime: false, unreliable: false } };
+  }
+  renderVals() {
+    var self = this, S = this.state;
+    return {
+      themes: ['Oscuro', 'Claro', 'Del sistema'].map(function (t) {
+        var on = t === S.theme;
+        return { label: t, on: on, bg: on ? '#2A3530' : 'transparent', fg: on ? '#E6ECE8' : '#A3B1AA',
+          pick: function () { self.setState({ theme: t }); } };
+      }),
+      switches: SW.map(function (s, i) {
+        var on = !!S.on[s.key];
+        return { label: s.label, help: s.help, on: on, line: i ? '1px solid #25302B' : '0',
+          track: on ? '#57D38C' : '#3A4842', knob: on ? '#0B120E' : '#C9D3CE', side: on ? 'flex-end' : 'flex-start',
+          flip: function () { var n = Object.assign({}, S.on); n[s.key] = !on; self.setState({ on: n }); } };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

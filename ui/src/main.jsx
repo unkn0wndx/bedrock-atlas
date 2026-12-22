@@ -1,0 +1,8 @@
+import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/inter';
+import '@fontsource/space-grotesk/500.css';
+import '@fontsource/space-grotesk/600.css';
+import './styles/tokens.css';
+import App from './App.jsx';
+
+createRoot(document.getElementById('root')).render(<App />);

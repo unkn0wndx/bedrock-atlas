@@ -17,7 +17,10 @@ engine/                 Motor de generación (C → WebAssembly) y su API en JS
   build.mjs             Compila con Emscripten
   test/                 Pruebas (node:test), fixtures comparadas contra Chunkbase, probe.mjs
 core/                   Dominio sin dependencias de plataforma (corre igual en escritorio y teléfono)
+  api/contract.mjs      Contrato entre la UI (window.atlas) y los servicios. Cámbialo aquí primero
   worlds/leveldat.mjs   Lector de level.dat (NBT little-endian) → nombre, seed, versión
+ui/                     Interfaz en React (Vite). Solo usa window.atlas, el motor y core/tools
+  src/styles/tokens.css Colores y tipos del diseño
 platform/
   desktop/              Adaptadores de Node/Electron
     bedrock-worlds.mjs  Busca los mundos de Bedrock en esta PC (solo lectura)
@@ -26,7 +29,7 @@ docs/
   engine-update.md      Procedimiento para actualizar el motor
   roadmap.md            Fases y criterios de "terminado"
   decisions/            Registro de decisiones (ADR). Agrega uno por cada decisión grande
-  design/               Prototipo HTML, sistema de diseño y specs de pantallas
+  design/               Pantallas del prototipo (canvas/) y guía de estilo
 ```
 
 ## Comandos

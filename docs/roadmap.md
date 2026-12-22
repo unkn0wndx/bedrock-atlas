@@ -6,11 +6,11 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 
 - [x] Motor de Bedrock compilado a WebAssembly con API en JS (`engine/index.mjs`).
 - [x] Pruebas comparadas contra Chunkbase (Overworld y Nether, Bedrock 1.21.120 - 1.21.132).
-- [ ] Prototipo y sistema de diseño en `docs/design/`.
+- [x] Prototipo y sistema de diseño en `docs/design/` (pantallas en `docs/design/canvas/`, tokens en `ui/src/styles/tokens.css`).
 
 ## Fase 1: app base
 
-- [ ] Esqueleto Electron + Vite + React + TypeScript, con `core/` separado de `platform/desktop/`.
+- [ ] Esqueleto Electron + Vite + React (JavaScript con JSDoc, ver ADR 0003), con `core/` separado de `platform/desktop/`.
 - [ ] SQLite con migraciones (esquema en `docs/architecture.md`), respaldo antes de migrar.
 - [x] Detectar mundos de la PC (ruta nueva y ruta UWP vieja), leer nombre, seed y versión de `level.dat`. Solo lectura. (`core/worlds/leveldat.mjs`, `platform/desktop/bedrock-worlds.mjs`)
 - [ ] Pantalla para importar los mundos detectados.
@@ -27,6 +27,7 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [ ] Marcadores propios con categoría, color, ícono, nota y contenido.
 - [ ] Búsqueda de texto (FTS5) que lleva el mapa al resultado.
 - [ ] Conversión de coordenadas Overworld ↔ Nether (÷8).
+- [ ] Herramientas: atajo por el Nether (dónde poner cada portal y dónde sales) y chunks de slimes.
 
 **Terminado cuando:** una marca o marcador sobrevive reinicios y se encuentra con la búsqueda.
 
