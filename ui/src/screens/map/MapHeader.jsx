@@ -2,8 +2,8 @@
 // cambio de dimensión, búsqueda y "Agregar marcador".
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { Glyph, Icon } from '../../map/icons.jsx';
-import { DIM_LABELS, typeInfo } from '../../map/structure-types.mjs';
+import { Icon, StructureIcon } from '../../map/icons.jsx';
+import { DIM_LABELS } from '../../map/structure-types.mjs';
 
 const DIMS = ['overworld', 'nether', 'end'];
 
@@ -115,7 +115,7 @@ function SearchBox({ worldId, onPick }) {
                 <li key={`${r.kind}-${r.markerId ?? r.type}-${r.x}-${r.z}-${i}`}>
                   <button type="button" className="map-search-result" onClick={() => pick(r)}>
                     <span className="map-search-icon" aria-hidden="true">
-                      {r.kind === 'marker' ? <Icon name="pin" size={16} /> : <Glyph d={typeInfo(r.type).glyph} size={16} />}
+                      {r.kind === 'marker' ? <Icon name="pin" size={16} /> : <StructureIcon type={r.type} size={16} />}
                     </span>
                     <span className="map-search-text">
                       <span className="map-search-title">{r.title}</span>
