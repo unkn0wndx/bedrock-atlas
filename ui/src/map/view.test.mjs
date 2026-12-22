@@ -11,6 +11,7 @@ import {
   panBy,
   pickScale,
   screenToWorld,
+  spreadOverlaps,
   structureTilesForRect,
   tileCellOrigin,
   tileRect,
@@ -158,4 +159,19 @@ test('la barra de escala usa largos redondos y no pasa del máximo', () => {
   const b = niceScaleBar(37, 110);
   assert.ok(b.px <= 110 && b.px > 110 / 5);
   assert.ok([1, 2, 5].includes(b.blocks / 10 ** Math.floor(Math.log10(b.blocks))));
+});
+
+test('spreadOverlaps separa los pines que caen en el mismo lugar y deja los demás quietos', () => {
+  const shift = spreadOverlaps([{ x: 100, y: 100 }, { x: 300, y: 50 }, { x: 102, y: 101 }]);
+  assert.equal(shift[1], 0);
+  // Los dos que chocan quedan en fila, centrados en el primero, a 26 px uno del otro.
+  close(100 + shift[0], 87);
+  close(102 + shift[2], 113);
+});
+
+test('spreadOverlaps acomoda tres pines juntos sin que se encimen', () => {
+  const pts = [{ x: 10, y: 10 }, { x: 10, y: 10 }, { x: 11, y: 9 }];
+  const xs = spreadOverlaps(pts).map((d, i) => pts[i].x + d);
+  assert.deepEqual(xs, [-16, 10, 36]);
+  assert.deepEqual(spreadOverlaps([]), []);
 });

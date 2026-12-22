@@ -190,3 +190,28 @@ export function niceScaleBar(bpp, maxPx = 110) {
 export function distance(ax, az, bx, bz) {
   return Math.round(Math.hypot(ax - bx, az - bz));
 }
+
+/**
+ * Separa los pines que caen casi en el mismo lugar de la pantalla (por ejemplo, una fortaleza
+ * debajo de una aldea) para que se vean todos. Los acomoda en fila, centrados en el punto.
+ * @param {{x: number, y: number}[]} points posiciones en pixeles, en el orden en que se dibujan
+ * @returns {number[]} cuánto mover cada punto en x (pixeles); 0 si no choca con nadie
+ */
+export function spreadOverlaps(points, minPx = 16, stepPx = 26) {
+  const dx = points.map(() => 0);
+  /** @type {{x: number, y: number, members: number[]}[]} */
+  const groups = [];
+  points.forEach((p, i) => {
+    const g = groups.find((c) => Math.abs(c.x - p.x) < minPx && Math.abs(c.y - p.y) < minPx);
+    if (g) g.members.push(i);
+    else groups.push({ x: p.x, y: p.y, members: [i] });
+  });
+  for (const g of groups) {
+    const n = g.members.length;
+    if (n < 2) continue;
+    g.members.forEach((i, k) => {
+      dx[i] = g.x - points[i].x + (k - (n - 1) / 2) * stepPx;
+    });
+  }
+  return dx;
+}

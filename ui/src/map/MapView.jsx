@@ -19,6 +19,7 @@ import {
   niceScaleBar,
   panBy,
   pickScale,
+  spreadOverlaps,
   tileKey,
   tileScreenRect,
   tileSpan,
@@ -639,6 +640,9 @@ export default function MapView({
   const visibleItems = pinRect ? items.filter((it) => inRect(pinRect, it.x, it.z) || (it.moved && inRect(pinRect, it.predX, it.predZ))) : [];
   const visibleMarkers = pinRect ? markers.filter((m) => inRect(pinRect, m.x, m.z)) : [];
   const movedItems = visibleItems.filter((it) => it.moved);
+  // Estructuras en el mismo lugar (una fortaleza bajo una aldea) se ven lado a lado.
+  const pinShift = spreadOverlaps(visibleItems.map((it) => ({ x: px(it.x), y: pz(it.z) })));
+  const shiftOf = new Map(visibleItems.map((it, i) => [it.key, pinShift[i]]));
   const selectedItem =
     selection?.kind === 'structure' ? visibleItems.find((it) => it.key === selection.key) ?? null : null;
 
@@ -664,9 +668,11 @@ export default function MapView({
       ctx.strokeStyle = '#3A2C10';
       ctx.stroke();
     }
-    for (const it of propsRef.current.items) {
-      if (!inRect(rect, it.x, it.z)) continue;
-      const p = worldToScreen(v, it.x + 0.5, it.z + 0.5);
+    const shown = propsRef.current.items.filter((it) => inRect(rect, it.x, it.z));
+    const points = shown.map((it) => { const p = worldToScreen(v, it.x + 0.5, it.z + 0.5); return { x: p.sx, y: p.sy }; });
+    const shift = spreadOverlaps(points);
+    for (const [i, it] of shown.entries()) {
+      const p = { sx: points[i].x + shift[i], sy: points[i].y };
       drawPin(ctx, p.sx, p.sy, colors[it.status] ?? colors.unchecked, colors[it.status] ? it.status : 'unchecked', it.type);
     }
     const blob = await new Promise((resolve) => out.toBlob(resolve, 'image/png'));
@@ -730,18 +736,18 @@ export default function MapView({
             onPick={pickMarker}
           />
         ))}
-        {visibleItems.map((it) => (
+        {visibleItems.map((it, i) => (
           <StructurePin
             key={it.key}
             item={it}
-            left={px(it.x)}
+            left={px(it.x) + pinShift[i]}
             top={pz(it.z)}
             selected={selection?.kind === 'structure' && selection.key === it.key}
             onPick={pickStructure}
           />
         ))}
         {selectedItem && (
-          <span className="map-pin-label" style={{ left: px(selectedItem.x), top: pz(selectedItem.z) }} aria-hidden="true">
+          <span className="map-pin-label" style={{ left: px(selectedItem.x) + (shiftOf.get(selectedItem.key) ?? 0), top: pz(selectedItem.z) }} aria-hidden="true">
             {typeInfo(selectedItem.type).label} · {selectedItem.orphan ? 'Huérfana' : statusLabel(selectedItem.status)}
           </span>
         )}
