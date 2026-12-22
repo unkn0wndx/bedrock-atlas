@@ -1,0 +1,16 @@
+{
+  "name": "bedrock-atlas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Mapa de seeds de Minecraft Bedrock con marcadores, verificación de estructuras y respaldos locales.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "npm run test:engine",
+    "build:engine": "node engine/build.mjs",
+    "test:engine": "node --test \"engine/test/*.test.mjs\"",
+    "probe": "node engine/test/probe.mjs"
+  }
+}

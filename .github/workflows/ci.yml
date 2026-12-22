@@ -1,0 +1,30 @@
+name: Pruebas
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+
+  engine-build:
+    # Comprueba que el motor compila desde el código de vendor/ y que el
+    # resultado pasa las mismas pruebas que el engine/dist del repo.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: 7.0.5
+      - run: npm run build:engine
+      - run: npm test

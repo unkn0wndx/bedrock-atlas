@@ -1,0 +1,60 @@
+# Guía para retomar el proyecto
+
+Lee esto antes de cambiar algo. Si una regla de aquí choca con lo que te pidieron, pregunta.
+
+## Qué es
+
+App de escritorio local para mundos de Minecraft **Bedrock** (PC y Xbox): mapa de la seed, verificación de estructuras predichas, marcadores propios y respaldos. Visión y fases: [`README.md`](README.md) y [`docs/roadmap.md`](docs/roadmap.md).
+
+## Mapa del repo
+
+```
+engine/                 Motor de generación (C → WebAssembly) y su API en JS
+  vendor/cubiomes-bedrock/  Código del motor copiado tal cual de upstream. NO editar (ver UPSTREAM.md)
+  src/bridge.c          Única capa en C escrita aquí: funciones eng_* que exporta el WASM
+  index.mjs             API en JS. Todo el resto del proyecto usa SOLO esto
+  dist/                 cubiomes.mjs + cubiomes.wasm compilados (se suben al repo a propósito)
+  build.mjs             Compila con Emscripten
+  test/                 Pruebas (node:test), fixtures comparadas contra Chunkbase, probe.mjs
+docs/
+  architecture.md       Capas, modelo de datos, respaldos, sincronización
+  engine-update.md      Procedimiento para actualizar el motor
+  roadmap.md            Fases y criterios de "terminado"
+  decisions/            Registro de decisiones (ADR). Agrega uno por cada decisión grande
+  design/               Prototipo HTML, sistema de diseño y specs de pantallas
+```
+
+## Comandos
+
+```powershell
+npm run test:engine          # siempre antes de hacer commit
+npm run build:engine         # requiere Emscripten activo (docs/engine-update.md)
+npm run probe -- --seed=<seed> --game=<versión del juego> [--dim=nether] [--radius=1500] [--png=out.png]
+```
+
+## Reglas del proyecto
+
+1. **Capas separadas.** `engine/` y la futura capa `core/` (dominio y datos) no pueden importar nada de Electron, del DOM ni de Node fuera de lo indispensable. Así la misma lógica corre en escritorio, web y teléfono. Lo específico de cada plataforma va en adaptadores.
+2. **Seeds de 64 bits.** Guárdalas como texto y conviértelas con `toSeed()` (BigInt). Nunca como `Number`: pierde precisión.
+3. **No guardes ids del motor.** Los ids de versión y de tipo de estructura son enums de C que cambian entre versiones del motor. En la base de datos guarda los nombres (`"1.21.60"`, `"village"`).
+4. **Versión fijada por mundo.** Cada mundo guarda la versión de generación con la que se calcula su mapa. Actualizar la app o el juego no debe cambiar el mapa de un mundo existente sin que el usuario lo pida.
+5. **Las correcciones del usuario son sagradas.** Un estado o corrección de estructura se identifica por `(mundo, dimensión, tipo, x, z predichos)`. Si una actualización del motor mueve una predicción, la marca vieja no se borra: se muestra como "huérfana" para que el usuario decida.
+6. **`engine/vendor/` no se edita.** Si el motor necesita un cambio, va en `bridge.c` o en flags de `build.mjs`. Si de verdad hay que parchear vendor, documenta el parche en `engine/UPSTREAM.md`.
+7. **Pruebas.** Todo cambio en `engine/` debe pasar `npm run test:engine`. Si cambian posiciones de las fixtures, no actualices el número para que pase: compara contra Chunkbase primero (docs/engine-update.md).
+8. **Idioma.** Textos de la interfaz y documentación en español latinoamericano. Nombres de código en inglés.
+9. **Commits.** Mensajes cortos en español, en imperativo ("Agrega respaldo automático"). Sin líneas de coautoría generadas por herramientas ni menciones a asistentes de IA en commits, código o documentación.
+10. **Decisiones.** Si cambias algo de la arquitectura, agrega un ADR en `docs/decisions/` con el contexto y el porqué.
+
+## Lo que sabemos del motor
+
+- Coincide con Chunkbase (Bedrock 1.21.120 - 1.21.132) en biomas, aldeas, monumentos, trial chambers, spawn, fortalezas y bastiones (revisado el 2026-12-22).
+- Su versión más nueva es 26.60. Bedrock 26.70 (cuevas de hielo) todavía no está soportado.
+- Algunas estructuras pueden marcarse donde no existen (pirámides, templos de selva, mansiones dependen de la altura del terreno, que el motor solo aproxima). Por eso existe la verificación manual.
+- Geodas, lagos de lava y barrancos se pueden calcular, pero son poco confiables: la app no debe mostrarlos por defecto.
+
+## Dónde están los mundos de Bedrock en Windows
+
+`%APPDATA%\Minecraft Bedrock\Users\<id>\games\com.mojang\minecraftWorlds\<carpeta>\`
+con `levelname.txt` (nombre) y `level.dat` (NBT little-endian con cabecera de 8 bytes; `RandomSeed` es un long y `lastOpenedWithVersion` una lista de enteros). Las versiones viejas del juego usaban `%LOCALAPPDATA%\Packages\Microsoft.MinecraftUWP_8wekyb3d8bbwe\LocalState\games\com.mojang\minecraftWorlds`. Solo se leen: la app nunca escribe en la carpeta del juego.
+
+En Xbox no hay acceso a archivos: el usuario escribe la seed (Configuración del mundo → Semilla) y la versión.
