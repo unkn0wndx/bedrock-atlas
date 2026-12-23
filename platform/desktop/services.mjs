@@ -46,7 +46,7 @@ import {
   withWorldFileExtension,
   worldFileCounts,
 } from '../../core/worlds/atlas-file.mjs';
-import { loadEngine, toSeed } from '../../engine/index.mjs';
+import { compareVersions, loadEngine, toSeed } from '../../engine/index.mjs';
 import { backupFilePath, defaultBackupFolder, listBackupFiles, writeBackup } from './backups.mjs';
 import { bedrockWorldRoots } from './bedrock-worlds.mjs';
 import { inspectDatabaseFile, openDatabase, removeSidecarFiles } from './database.mjs';
@@ -495,14 +495,16 @@ export async function createServices({
   // ---------------------------------------------------------------- mundos de la PC
 
   /**
-   * Anota la versión del juego en los mundos de esta PC que ya están agregados, solo si cambió.
+   * Anota la versión del juego en los mundos de esta PC que ya están agregados, solo si subió: el
+   * juego no vuelve atrás, y dos PC con el mismo mundo no se la cambian una a la otra.
    * El mapa no cambia (regla 4): con la versión nueva, la app puede avisar que hay otra generación.
    */
   function noteGameVersions(found) {
     return exclusive(async () => {
       const seen = new Map(found.filter((d) => d.gameVersion && !d.error).map((d) => [d.sourceFolder.toLowerCase(), d.gameVersion]));
       const read = (w) => (w.sourceFolder ? seen.get(w.sourceFolder.toLowerCase()) : undefined);
-      const outdated = () => r().worlds.list().filter((w) => read(w) !== undefined && read(w) !== w.gameVersion);
+      const isNewer = (w) => read(w) !== undefined && (!w.gameVersion || compareVersions(read(w), w.gameVersion) > 0);
+      const outdated = () => r().worlds.list().filter(isNewer);
       if (!outdated().length) return;
       // Anotarla deja a este mundo como el editado más recientemente. Si todavía no llega lo de
       // los otros dispositivos, un nombre cambiado allá se perdería: primero se sincroniza.

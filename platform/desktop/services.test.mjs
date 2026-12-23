@@ -531,6 +531,11 @@ test('al detectar, anota la versión nueva del juego en los mundos ya agregados 
   await services.worlds.detectLocal();
   assert.deepEqual(await services.worlds.get(pc.id), updated);
 
+  // Una versión más vieja (la misma partida en otra PC sin actualizar) no la baja.
+  play([1, 21, 132, 1, 0]);
+  await services.worlds.detectLocal();
+  assert.deepEqual(await services.worlds.get(pc.id), updated);
+
   // Un archivo dañado no borra la versión que ya se sabía.
   writeFileSync(join(folder, 'level.dat'), Uint8Array.of(1, 2, 3));
   await services.worlds.detectLocal();
