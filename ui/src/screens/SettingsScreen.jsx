@@ -251,14 +251,15 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
   );
 }
 
-/** En el teléfono: dónde quedan los datos (todavía no hay respaldos ni sincronización). */
+/** En el teléfono: dónde quedan los datos (no hay respaldos en carpeta; la sincronización guarda una copia fuera). */
 function PhoneDataRow({ version }) {
   return (
     <div className="setting-row">
       <div className="setting-label">
         <span className="strong">Tus datos</span>
         <span className="setting-help">
-          Se guardan dentro de la app, en este teléfono. Si desinstalas la app o borras sus datos desde los ajustes del teléfono, se pierden.
+          Se guardan dentro de la app, en este teléfono. Si desinstalas la app o borras sus datos desde los ajustes del teléfono, se pierden,
+          salvo lo que ya se pasó a tus otros dispositivos con la sincronización.
         </span>
         {version && <span className="setting-help small">Bedrock Atlas {version}</span>}
       </div>

@@ -5,17 +5,23 @@
 // 2. El botón Atrás de Android: primero lo atiende la interfaz (cierra un diálogo, el panel,
 //    vuelve al mapa); si no tiene nada que cerrar, la app se va al fondo.
 // 3. Los íconos de la barra de estado siguen el tema de la app (claro u oscuro).
+// 4. La sincronización por carpeta: el Worker usa el plugin FolderAccess a través de la
+//    ventana, y sabe cuándo la app vuelve al frente (sincroniza) o se va al fondo (escribe
+//    su archivo).
 //
 // Compilar: npm run android:build (ver docs/android.md).
 
 import { App } from '@capacitor/app';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
-import { installMobileAtlas } from './bridge.mjs';
+import { installMobileAtlas, notifyWorker } from './bridge.mjs';
+import { nativeFolderHost } from './folder-access.mjs';
 
-installMobileAtlas();
+const { worker } = installMobileAtlas({ host: nativeFolderHost() });
 document.documentElement.dataset.platform = 'android';
 
 if (Capacitor.isNativePlatform()) {
+  App.addListener('appStateChange', ({ isActive }) => notifyWorker(worker, isActive ? 'foreground' : 'background'));
+
   App.addListener('backButton', () => {
     // La interfaz cancela el evento si lo usó (ui/src/components/back-button.js).
     const handled = !window.dispatchEvent(new Event('atlas:back', { cancelable: true }));

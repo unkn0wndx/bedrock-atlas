@@ -7,7 +7,17 @@ import { DatabaseSync } from 'node:sqlite';
 import { before, test } from 'node:test';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { createRepositories, migrate, transaction } from '../../core/db/index.mjs';
-import { configureConnection, openMemoryDatabase, openPersistentDatabase, wrapDatabase } from './sqlite.mjs';
+import {
+  SAFETY_KEEP,
+  configureConnection,
+  openMemoryDatabase,
+  openPersistentDatabase,
+  parseSafetyFileName,
+  safetyCopiesToRemove,
+  safetyFileName,
+  safetyStamp,
+  wrapDatabase,
+} from './sqlite.mjs';
 
 let sqlite3;
 before(async () => {
@@ -148,4 +158,56 @@ test('close() cierra también las consultas preparadas', () => {
 test('sin OPFS (como en Node) avisa en español en vez de romperse', async () => {
   const fake = { ...sqlite3, installOpfsSAHPoolVfs: undefined };
   await assert.rejects(openPersistentDatabase(fake), /no permite guardar la base de datos/);
+});
+
+test('copias internas: el nombre lleva el tipo y la fecha, y se quedan las más nuevas de cada tipo', () => {
+  assert.equal(safetyStamp(new Date('2026-12-22T21:05:00.123Z')), '20261222T210500123Z');
+  assert.equal(safetyFileName('pre-sync', '20261222T210500123Z'), '/atlas-pre-sync-20261222T210500123Z.db');
+  assert.deepEqual(parseSafetyFileName('/atlas-pre-gen-change-20261222T210500123Z.db'), { kind: 'pre-gen-change', stamp: '20261222T210500123Z' });
+  assert.deepEqual(parseSafetyFileName('/atlas-pre-gen-change.db'), { kind: 'pre-gen-change', stamp: null }, 'el nombre de antes');
+  for (const name of ['/atlas.db', '/atlas.db-journal', '/atlas-pre-otra.db', 'atlas-pre-sync.db']) assert.equal(parseSafetyFileName(name), null, name);
+
+  const names = ['/atlas.db', '/atlas-pre-gen-change.db', ...[1, 2, 3, 4].map((m) => `/atlas-pre-sync-2026122${m}T210500000Z.db`)];
+  assert.deepEqual(safetyCopiesToRemove(names, 'pre-sync', 3), ['/atlas-pre-sync-20261221T210500000Z.db']);
+  assert.deepEqual(safetyCopiesToRemove(names, 'pre-gen-change', 3), []);
+  assert.deepEqual(safetyCopiesToRemove([...names, '/atlas-pre-gen-change-20261222T000000000Z.db'], 'pre-gen-change', 1), ['/atlas-pre-gen-change.db']);
+  assert.equal(SAFETY_KEEP['pre-sync'], 3);
+});
+
+test('safetyCopy guarda la base en el almacenamiento y borra las copias que sobran', async () => {
+  // Un almacenamiento de mentira con la forma del de opfs-sahpool; la base es la de verdad, en memoria.
+  const files = new Map();
+  const pool = {
+    reserveMinimumCapacity: async () => 16,
+    OpfsSAHPoolDb: class extends sqlite3.oo1.DB {
+      constructor() {
+        super(':memory:', 'c');
+      }
+    },
+    importDb: async (name, bytes) => files.set(name, bytes),
+    getFileNames: () => ['/atlas.db', ...files.keys()],
+    unlink: (name) => files.delete(name),
+  };
+  let t = Date.UTC(2026, 11, 22, 21, 5);
+  const store = await openPersistentDatabase({ ...sqlite3, installOpfsSAHPoolVfs: async () => pool }, { now: () => new Date(t) });
+  migrate(store.conn);
+  store.conn.prepare("INSERT INTO world (id, name, seed, platform, gen_version, created_at, updated_at) VALUES ('w', 'Isla', '1', 'xbox', '1.21.60', 'x', 'x')").run();
+  for (let i = 0; i < 5; i++) {
+    await store.safetyCopy('pre-sync');
+    t += 60_000;
+  }
+  await store.safetyCopy('pre-gen-change');
+  const listed = store.listSafetyCopies();
+  assert.deepEqual(listed.map((c) => c.kind), ['pre-gen-change', 'pre-sync', 'pre-sync', 'pre-sync']);
+  assert.equal(listed[1].stamp, '20261222T210900000Z', 'la más nueva primero');
+  await assert.rejects(store.safetyCopy('otra'), /desconocida/);
+
+  // La copia es la base completa: se puede abrir y tiene el mundo.
+  const copy = new sqlite3.oo1.DB(':memory:', 'c');
+  const bytes = files.get(listed[1].name);
+  const p = sqlite3.wasm.allocFromTypedArray(bytes);
+  sqlite3.capi.sqlite3_deserialize(copy.pointer, 'main', p, bytes.length, bytes.length, sqlite3.capi.SQLITE_DESERIALIZE_FREEONCLOSE);
+  assert.equal(copy.selectValue('SELECT name FROM world'), 'Isla');
+  copy.close();
+  store.conn.close();
 });

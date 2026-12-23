@@ -1063,6 +1063,20 @@ a:hover {
   color: var(--warn-text);
 }
 
+.sync-help summary {
+  cursor: pointer;
+  color: var(--accent);
+  width: fit-content;
+}
+
+.sync-help-steps {
+  margin: 6px 0 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 /* ---------- diálogos ---------- */
 
 .modal {

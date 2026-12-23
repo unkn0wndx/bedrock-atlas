@@ -21,7 +21,7 @@
 - **engine** solo calcula: biomas, estructuras, spawn. No guarda nada.
 - **core** define las interfaces que cada plataforma implementa (`Storage`, `BackupTarget`, `WorldSource`) y toda la lógica que no depende de dónde corre.
 - **platform/desktop** (Electron): el proceso principal abre la base SQLite, lee mundos de la carpeta del juego y escribe respaldos. El renderer (UI) le habla por IPC con una API tipada y limitada (`contextIsolation`, sin `nodeIntegration`).
-- **platform/mobile** (Android con Capacitor): la base es sqlite-wasm en OPFS, dentro de un Web Worker. La ventana le habla por `postMessage` con el mismo contrato. Lo que el teléfono no tiene (mundos de la PC, respaldos en carpeta, archivos, actualizaciones) lo dice `app.info().capabilities` y la interfaz lo esconde. Detalles: [ADR 0010](decisions/0010-app-de-android.md) y [`android.md`](android.md).
+- **platform/mobile** (Android con Capacitor): la base es sqlite-wasm en OPFS, dentro de un Web Worker. La ventana le habla por `postMessage` con el mismo contrato. Lo que el teléfono no tiene (mundos de la PC, respaldos en carpeta, archivos, actualizaciones) lo dice `app.info().capabilities` y la interfaz lo esconde. La sincronización usa un plugin propio para la carpeta compartida. Detalles: [ADR 0010](decisions/0010-app-de-android.md), [ADR 0011](decisions/0011-sincronizacion-en-el-telefono.md) y [`android.md`](android.md).
 - El motor corre en un **Web Worker** del renderer para generar los cuadros del mapa sin trabar la interfaz.
 
 Esta separación es la que permite usar `engine/`, `core/` y `ui/` sin cambios en el teléfono.
@@ -197,14 +197,14 @@ Se revisa todo antes de tocar la base, con errores en español: que sea JSON de 
 
 ## Sincronización por una carpeta compartida
 
-Sin cuentas ni servidores: los dispositivos se encuentran en una carpeta que todos ven, normalmente de OneDrive (se sugiere `OneDrive\Bedrock Atlas\Sincronización`, junto a los respaldos). Decisión, alternativas y riesgos: [ADR 0009](decisions/0009-sincronizacion-por-carpeta.md). Formato y unión en `core/sync/` (sin Node ni DOM); la base en `core/db/sync.mjs` y `core/db/tombstones.mjs`; disco y temporizadores en `platform/desktop/sync-folder.mjs` y `services.mjs`.
+Sin cuentas ni servidores: los dispositivos se encuentran en una carpeta que todos ven, normalmente de OneDrive (se sugiere `OneDrive\Bedrock Atlas\Sincronización`, junto a los respaldos). Decisión, alternativas y riesgos: [ADR 0009](decisions/0009-sincronizacion-por-carpeta.md). Formato, unión y lo común de cada vuelta en `core/sync/` (sin Node ni DOM); la base en `core/db/sync.mjs` y `core/db/tombstones.mjs`; disco y temporizadores en `platform/desktop/sync-folder.mjs` y `services.mjs`, y en el teléfono en `platform/mobile/sync.mjs` con el plugin `FolderAccess` ([ADR 0011](decisions/0011-sincronizacion-en-el-telefono.md)).
 
 Se sincronizan los mundos (nombre, seed, plataforma, versión del juego, generación fijada, "mapa descargado"), las marcas de estructuras y los marcadores, con sus borrados. No se sincronizan las fotos del mapa, los ajustes, los respaldos, la carpeta del juego de cada mundo ni la última vez que se abrió.
 
 ### Archivos
 
-- Cada dispositivo tiene un id (UUID) en `<datos de la app>\device.json`, fuera de la base para que un respaldo no lo copie.
-- Cada uno escribe **solo** `<carpeta>\atlas-sync-<id>.json` (como `.tmp` y renombrado) y lee los de los demás. Se ignoran los nombres que no calzan exacto: `.tmp`, copias de conflicto de OneDrive y cualquier otro archivo.
+- Cada dispositivo tiene un id (UUID) fuera de la base, para que un respaldo no lo copie: en la PC en `<datos de la app>\device.json`; en el teléfono en `no_backup/atlas-device.json`, que tampoco entra en la copia de seguridad de Android.
+- Cada uno escribe **solo** `<carpeta>\atlas-sync-<id>.json` (como `.tmp` y renombrado; en el teléfono, si el proveedor no deja renombrar, encima) y lee los de los demás. Se ignoran los nombres que no calzan exacto: `.tmp`, copias de conflicto de OneDrive y cualquier otro archivo.
 - El archivo se reescribe solo si cambió su contenido. Apagar la sincronización no borra nada de la carpeta.
 
 Formato 1 (`SYNC_FILE_FORMAT`), JSON en UTF-8 con las listas ordenadas:
@@ -236,7 +236,7 @@ Al leer, todo se valida como en `.atlas.json`. Lo que no se conoce se ignora; un
 
 1. Se leen los archivos de los otros dispositivos.
 2. `planSync()` compara el estado local con todos a la vez y dice qué cambia (reglas abajo). No escribe nada.
-3. Si el plan borra un mundo, primero un respaldo `pre-sync`; si solo cambia una generación, un `pre-gen-change`. Si el respaldo falla, no se aplica nada.
+3. Si el plan borra un mundo, primero un respaldo `pre-sync`; si solo cambia una generación, un `pre-gen-change` (en el teléfono, una copia interna en OPFS; se quedan las 3 más nuevas). Si el respaldo falla, no se aplica nada.
 4. El plan se aplica en una transacción, conservando las fechas de origen (`core/db/sync.mjs`).
 5. Se escribe el archivo propio, ya con lo unido (así las lápidas pasan de un dispositivo a otro).
 
@@ -254,6 +254,8 @@ Al leer, todo se valida como en `.atlas.json`. Lo que no se conoce se ignora; un
 ### Cuándo
 
 Al abrir la app, cada 3 minutos, cuando cambia el archivo de otro dispositivo (`fs.watch`, con la revisión periódica por si no avisa), unos segundos después de un cambio local (solo escribe el archivo propio), con "Sincronizar ahora" en Ajustes y al cerrar (`onQuit` escribe el archivo antes del respaldo). Sin conexión todo sigue local y se pone al día cuando vuelve la carpeta. La interfaz pregunta `sync.status()` cada 15 s; si `revision` subió, vuelve a pedir los mundos, el mapa, las herramientas y los respaldos.
+
+En el teléfono: al abrir, al volver a la app, cada 3 minutos en pantalla, unos segundos después de un cambio local y al salir de la pantalla (escribe el archivo propio enseguida). En segundo plano no, porque Android puede detener la app.
 
 ## Actualizaciones de la app
 

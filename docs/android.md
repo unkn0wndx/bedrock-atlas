@@ -1,12 +1,11 @@
 # App de Android
 
-La misma interfaz de React, `core/` y el motor en WebAssembly, empaquetados con [Capacitor](https://capacitorjs.com/). Por qué así y cómo se guardan los datos: [ADR 0010](decisions/0010-app-de-android.md).
+La misma interfaz de React, `core/` y el motor en WebAssembly, empaquetados con [Capacitor](https://capacitorjs.com/). Por qué así y cómo se guardan los datos: [ADR 0010](decisions/0010-app-de-android.md). La sincronización con la PC: [ADR 0011](decisions/0011-sincronizacion-en-el-telefono.md) y [más abajo](#sincronización).
 
-## Qué tiene (fase 1)
+## Qué tiene
 
-- **Sí:** el mapa (superficie, Nether y End), los estados y notas de las estructuras, los marcadores con su búsqueda, las herramientas y los mundos escritos a mano (seed y versión, como los de Xbox).
-- **No:** buscar mundos de la PC, respaldos en una carpeta, exportar o importar `.atlas.json`, diálogos de archivos y actualizaciones automáticas. La interfaz los esconde (ver `core/api/capabilities.mjs`) y, si algo los llama, falla con un mensaje en español.
-- **Todavía no:** la sincronización por carpeta (ADR 0009). `atlas.sync` no existe en el teléfono, así que la sección de Ajustes no aparece. El plan está más abajo.
+- **Sí:** el mapa (superficie, Nether y End), los estados y notas de las estructuras, los marcadores con su búsqueda, las herramientas, los mundos escritos a mano (seed y versión, como los de Xbox) y la sincronización por carpeta con la PC (ADR 0009).
+- **No:** buscar mundos de la PC, respaldos en una carpeta, exportar o importar `.atlas.json`, diálogos de archivos (salvo el selector de la carpeta de sincronización) y actualizaciones automáticas. La interfaz los esconde (ver `core/api/capabilities.mjs`) y, si algo los llama, falla con un mensaje en español.
 
 ## Requisitos
 
@@ -51,13 +50,18 @@ Los dos dedos se probaron con eventos táctiles de Chrome DevTools: el emulador 
 | --- | --- |
 | `capacitor.config.json` | Id `io.github.unkn0wndx.bedrockatlas`, nombre, `webDir: dist-android`, proyecto en `app/android`, WebView 110 o más nuevo. |
 | `app/mobile/vite.config.mjs` | La configuración de la UI de escritorio con otra entrada, `viewport-fit=cover` y el puerto 5174 en la CSP. |
-| `app/mobile/main.mjs` | Arma `window.atlas`, marca `data-platform="android"`, conecta el botón Atrás y el color de las barras del sistema, y carga la UI. |
-| `app/mobile/bridge.mjs` | `window.atlas` sobre `postMessage` al Worker de los datos. |
+| `app/mobile/main.mjs` | Arma `window.atlas`, marca `data-platform="android"`, conecta el botón Atrás, el color de las barras del sistema y el aviso de "la app salió o volvió a la pantalla" para la sincronización, y carga la UI. |
+| `app/mobile/bridge.mjs` | `window.atlas` sobre `postMessage` al Worker de los datos. Atiende lo que el Worker le pide a la carpeta y abre el selector de carpetas. |
+| `app/mobile/folder-access.mjs` | El plugin `FolderAccess` visto desde JS (solo en la app de Android). |
+| `app/android/.../FolderAccessPlugin.kt` | El plugin nativo: id del dispositivo, selector de carpetas con permiso guardado, listar, leer y escribir (ver [Sincronización](#sincronización)). |
 | `app/mobile/android.mjs` | Los comandos `android:*`. |
-| `platform/mobile/db-worker.mjs` | El Worker: abre la base y responde cada método. |
+| `platform/mobile/db-worker.mjs` | El Worker: abre la base, arranca la sincronización y responde cada método. |
 | `platform/mobile/services.mjs` | El contrato sobre `core/db` y el motor, con los mensajes de lo que no está. |
-| `platform/mobile/methods.mjs` | Qué métodos tiene `window.atlas` en el teléfono (todos menos `sync.*`). |
-| `platform/mobile/sqlite.mjs` | sqlite-wasm con la forma de `node:sqlite`, en OPFS. |
+| `platform/mobile/methods.mjs` | Qué métodos tiene `window.atlas` en el teléfono (todos los del contrato; `dialog.pickFolder` lo atiende la ventana). |
+| `platform/mobile/sync.mjs` | Cuándo y cómo sincroniza el teléfono, sobre `core/sync` y `core/db/sync.mjs`. |
+| `platform/mobile/sync-folder.mjs` | Leer los archivos de los demás y escribir el propio, con los mensajes de error. |
+| `platform/mobile/host.mjs` | Los pedidos del Worker a la ventana (`device`, `access`, `list`, `read`, `write`...). |
+| `platform/mobile/sqlite.mjs` | sqlite-wasm con la forma de `node:sqlite`, en OPFS, y las copias internas de la base. |
 | `ui/src/components/phone.js` | `PHONE_QUERY` y `usePhoneLayout()`. |
 | `ui/src/components/back-button.js` | El botón Atrás como evento `atlas:back` y `useBackHandler()`. |
 | `ui/src/map/gestures.mjs` | Cálculos de los gestos y del panel de abajo (con pruebas). |
@@ -68,30 +72,65 @@ En el escritorio nada de esto cambia: sin `capabilities` en `app.info()` la inte
 ## Datos en el teléfono
 
 - La base vive en OPFS, en la carpeta `.bedrock-atlas` del almacenamiento del WebView. No se ve desde el explorador de archivos.
-- Antes de migrar el esquema o de cambiar la generación de un mundo se guarda una copia interna (`atlas-pre-migration.db`, `atlas-pre-gen-change.db`). La nueva reemplaza a la anterior.
-- **Desinstalar la app o borrar sus datos borra todo.** Hasta que exista la sincronización no hay copia fuera del teléfono. El proyecto deja `android:allowBackup="true"` (la copia de seguridad de Android en Google Drive), pero no probamos si esa copia incluye OPFS.
+- Copias internas de la base, en el mismo lugar (`platform/mobile/sqlite.mjs`): antes de migrar el esquema (`atlas-pre-migration-<fecha>.db`, se queda la última), antes de cambiar la generación de un mundo (`atlas-pre-gen-change-<fecha>.db`) y antes de que una sincronización borre un mundo (`atlas-pre-sync-<fecha>.db`). De esas dos se quedan las 3 más nuevas de cada tipo. Si la copia falla, no se cambia nada.
+- El id del dispositivo para la sincronización vive fuera de la base, en `atlas-device.json` de la carpeta `no_backup` de la app: ni restaurar una copia ni la copia de seguridad de Android lo pasan a otro teléfono.
+- **Desinstalar la app o borrar sus datos borra todo** lo que no se haya pasado a otro dispositivo con la sincronización. El proyecto deja `android:allowBackup="true"` (la copia de seguridad de Android en Google Drive), pero no probamos si esa copia incluye OPFS.
 
-## Sincronización en el teléfono (para después)
+## Sincronización
 
-La lógica de `core/sync/` (formato del archivo de cada dispositivo y `planSync`) es la misma en el teléfono. Falta el adaptador, como `platform/desktop/sync-folder.mjs` en el escritorio:
+El teléfono usa la misma carpeta y el mismo formato que la PC (ADR 0009): escribe solo `atlas-sync-<id>.json` y lee los de los demás. La unión es la de `core/sync` (`planSync`, `collectRemotes`, `safetyKindFor`) y `core/db/sync.mjs`, igual que en el escritorio. Por qué así: [ADR 0011](decisions/0011-sincronizacion-en-el-telefono.md).
 
-1. **Leer y escribir la carpeta compartida.** En Android no se puede abrir la carpeta de OneDrive por su ruta: hay que pedirla con el selector de carpetas del sistema (Storage Access Framework). Capacitor no trae un plugin para eso, así que hace falta uno propio y chico (`app/android/.../FolderAccessPlugin.java`, unas 150 líneas):
-   - `pickFolder()` → abre `ACTION_OPEN_DOCUMENT_TREE`, llama `takePersistableUriPermission` (lectura y escritura) y devuelve `{ uri, name }`. Ese `uri` (texto) se guarda en el ajuste `syncFolder`.
-   - `hasAccess({ uri })` → revisa `getPersistedUriPermissions()`. El permiso se puede perder si el usuario desinstala OneDrive o lo quita en los ajustes; en ese caso la interfaz pide elegir la carpeta otra vez.
-   - `listFiles({ uri })` → `[{ name, size, lastModified }]` de los archivos de la carpeta, con `DocumentsContract.buildChildDocumentsUriUsingTree`.
-   - `readFile({ uri, name })` → el texto (UTF-8) del archivo.
-   - `writeFile({ uri, name, text })` → crea el archivo si no existe y lo reescribe completo (modo `"wt"`). Cada dispositivo escribe solo su propio archivo, así que no hay dos escribiendo el mismo.
-   - Todo en un hilo aparte (no en el hilo de la interfaz): el proveedor de OneDrive puede tardar en bajar un archivo.
-2. **El id del dispositivo** fuera de la base, como `device.json` en el escritorio: un archivo aparte en OPFS (no dentro de la carpeta `.bedrock-atlas` del VFS), para que restaurar una copia de la base no cambie de dispositivo.
-3. **Cuándo sincronizar:** al abrir la app, al volver a ella (`App.addListener('resume')` de `@capacitor/app`) y cada cierto tiempo mientras está abierta. En segundo plano no.
-4. **Exponer `atlas.sync`** en `platform/mobile/methods.mjs` (quitar `'sync'` de `MOBILE_HIDDEN_GROUPS`) y en `createMobileServices`, y agregar una capacidad para el selector de carpetas si la interfaz la necesita.
+### Para el usuario
 
-Dos maneras de llegar a la carpeta, con el mismo plugin:
+Ajustes → Sincronización → «Elegir carpeta…» abre el selector de carpetas de Android. Ahí se elige la carpeta **Bedrock Atlas › Sincronización** de OneDrive, «Usar esta carpeta» y «Permitir». La sección muestra la carpeta como "Teléfono › Documents › …" o "OneDrive › Sincronización" y el mismo estado que en la PC.
 
-- **Plan A: el proveedor de OneDrive.** Con la app de OneDrive instalada y con sesión, "OneDrive" aparece en el selector de carpetas del sistema y se elige la carpeta de Bedrock Atlas directamente. Hay que probar en un teléfono de verdad si el proveedor muestra los archivos nuevos de otros dispositivos sin abrir OneDrive, si `lastModified` es confiable y si escribir funciona sin conexión.
-- **Plan B: una copia local.** Una app como FolderSync o Autosync mantiene una copia de la carpeta de OneDrive en el teléfono (por ejemplo `Documentos/Bedrock Atlas`) y Bedrock Atlas elige esa carpeta local con el mismo selector. Funciona sin conexión y no depende del proveedor de OneDrive. A cambio, el usuario instala otra app y los cambios tardan lo que tarde esa app en copiar.
+- **Plan A: OneDrive en el selector.** Con la app de OneDrive instalada y con sesión, "OneDrive" aparece en el menú (☰) del selector y se elige la carpeta directamente.
+- **Plan B: una copia en el teléfono.** Si OneDrive no aparece, una app como FolderSync o Autosync copia esa carpeta de OneDrive a una del teléfono (por ejemplo Documentos › Bedrock Atlas › Sincronización) en los dos sentidos, y en Bedrock Atlas se elige esa carpeta local. Funciona sin conexión; los cambios tardan lo que tarde esa app en copiar.
 
-En el emulador (revisado el 2026-12-22): la imagen trae la Play Store, Google Drive y el selector de archivos del sistema, pero no OneDrive, y no hay ninguna cuenta. Instalar OneDrive necesita entrar con una cuenta de Google en la Play Store, y probarlo, entrar con una cuenta de Microsoft. Eso no lo hicimos; es lo primero que hay que hacer para probar el plan A.
+Los dos textos están en Ajustes, en "¿Cómo la encuentro?" (`ui/src/screens/settings/SyncSection.jsx`). La interfaz sabe que está en el teléfono por la capacidad `folderPaths` (en el escritorio las carpetas son rutas; en el teléfono, permisos `content://`).
+
+### Cómo está armado
+
+- **El plugin `FolderAccess`** (`FolderAccessPlugin.kt`, registrado en `MainActivity`) usa el Storage Access Framework, así que sirve con cualquier proveedor del selector: `pickFolder()` abre `ACTION_OPEN_DOCUMENT_TREE` y guarda el permiso (`takePersistableUriPermission`, lectura y escritura); `hasAccess`, `releaseAccess`, `describe`, `listFiles`, `readFile` (UTF-8 estricto, hasta 64 MiB) y `writeFile`. Todo corre en un hilo aparte, una operación a la vez. Los errores traen `code`: `NO_ACCESS`, `NOT_FOUND`, `TOO_LARGE`, `NOT_TEXT` o `IO`.
+- **Escribir:** primero `<nombre>.tmp`, después se borra el archivo viejo y se renombra el `.tmp` (`mode: "rename"`), como en la PC. Si el proveedor no deja renombrar o borrar (pasa con algunos de la nube), se reescribe el archivo encima con `"wt"` (`mode: "truncate"`). En ese caso otro dispositivo puede leerlo a medias: le sale inválido, lo salta y lo vuelve a leer en la próxima vuelta. Un archivo que falta por un momento no borra nada (los borrados solo viajan como lápidas).
+- **Quién hace qué:** la sincronización corre en el Worker de la base (`platform/mobile/sync.mjs`), junto a los datos. El plugin solo existe en la ventana, así que el Worker le pide cada operación por `postMessage` (`platform/mobile/host.mjs`: `{ kind: 'host', id, op, args }` y la respuesta `{ kind: 'host-reply', … }`, con 90 s de espera). Leer y escribir la carpeta pasa fuera de la cola de la base; planear, hacer la copia interna y aplicar, dentro, así la interfaz nunca ve la base a medias. El selector (`dialog.pickFolder`) lo abre la ventana directamente.
+- **El id del dispositivo** lo da el plugin (`device()`): un UUID en `no_backup/atlas-device.json`, y como nombre el del teléfono en los ajustes de Android. Sin plugin (la UI del teléfono abierta en un navegador) no hay sincronización y Ajustes lo dice.
+- **El permiso:** se guarda la dirección `content://…/tree/…` en el ajuste `syncFolder`. Antes de cada vuelta se revisa que el permiso siga; si se perdió (se desinstaló OneDrive o se quitó en los ajustes), el estado dice "Bedrock Atlas ya no tiene permiso para usar la carpeta de sincronización. Elígela otra vez en Ajustes." Cambiar o apagar la carpeta suelta el permiso anterior.
+
+### Cuándo sincroniza
+
+- Al abrir la app (a los 2 s) y al volver a ella (a los 1.5 s, con `appStateChange` de `@capacitor/app`).
+- Cada 3 minutos mientras está en pantalla.
+- 4 s después de un cambio local (solo escribe el archivo propio).
+- Al salir de la pantalla escribe el archivo propio enseguida, sin esperar los 4 s, y para los temporizadores. En segundo plano no hace nada más: Android puede detener la app en cualquier momento.
+- Con «Sincronizar ahora» en Ajustes.
+
+### Copias internas y cómo volver atrás
+
+Antes de aplicar un borrado de mundo que viene de otro dispositivo se guarda `atlas-pre-sync-<fecha>.db`; si solo cambia una generación, `atlas-pre-gen-change-<fecha>.db`. Si la copia falla, esa vuelta no aplica nada y el estado dice "No se sincronizó para no arriesgar tus datos: …". Se quedan las 3 más nuevas de cada tipo.
+
+Todavía no hay pantalla para volver a una de esas copias en el teléfono (está en el roadmap). Mientras tanto:
+
+1. **Desde la PC.** Cuando la PC recibe el mismo borrado, hace su propio respaldo `pre-sync`. Restaurarlo en Respaldos devuelve el mundo y, con la sincronización, vuelve también al teléfono (lo que trae el respaldo se marca como editado después del borrado; ver `sync.revive` en `architecture.md`).
+2. **Solo en el teléfono, con la versión de depuración.** En `chrome://inspect` → el WebView de Bedrock Atlas, los archivos están en `navigator.storage.getDirectory()` → `.bedrock-atlas/.opaque/`, con nombres al azar. Los primeros 4096 bytes de cada uno son la cabecera del VFS (empieza con el nombre, por ejemplo `/atlas-pre-sync-20261223T020707793Z.db`); lo que sigue es la base SQLite tal cual.
+
+### Lo que se revisó en el emulador
+
+El 2026-12-22, en un dispositivo virtual con Android 17 y WebView 149, sin OneDrive ni cuentas (el plan A no se pudo probar). La PC se simuló con los servicios de escritorio de verdad en Node, con una carpeta de datos temporal, y los archivos se pasaron con `adb push` y `adb pull`:
+
+1. Se creó `Documents/Bedrock Atlas/Sincronización` en el teléfono (`adb shell mkdir -p …`), se copió ahí el archivo de la PC y se eligió la carpeta con el selector de verdad. Llegaron los dos mundos, la marca y los marcadores de la PC, y el teléfono escribió el suyo (`mode: "rename"`).
+2. En el teléfono se editó un marcador, se cambió una marca, se agregó un marcador y se borró un mundo. Pasado el archivo a la PC, todo llegó; la PC hizo su respaldo `pre-sync` antes de borrar el mundo.
+3. La PC agregó un mundo y después lo borró: el teléfono lo recibió y, antes de borrarlo, guardó `atlas-pre-sync-<fecha>.db` (una base válida que todavía tiene el mundo).
+4. Un cambio en el teléfono seguido del botón de inicio: el archivo propio se escribió 80 ms después de salir de la pantalla. Un cambio de la PC llegó al volver a la app.
+5. Con la app cerrada a la fuerza (`am force-stop`) y abierta de nuevo: mismo id, mismo permiso y llegó lo nuevo de la PC al abrir.
+6. Los errores del plugin con el proveedor real: archivo que no existe (`NOT_FOUND`) y carpeta sin permiso (`NO_ACCESS`).
+
+Para repetirlo: `adb shell 'mkdir -p "/sdcard/Documents/Bedrock Atlas/Sincronización"'`, `adb push atlas-sync-<id>.json "/sdcard/Documents/Bedrock Atlas/Sincronización/"` y, para ver el estado, `await atlas.sync.status()` en la consola de `chrome://inspect`. Las pruebas sin Android están en `platform/mobile/sync.test.mjs` (una vuelta completa con los servicios de escritorio y un plugin falso sobre una carpeta temporal) y `platform/mobile/host.test.mjs`.
+
+### Por probar en un teléfono de verdad
+
+- El plan A: si el proveedor de OneDrive muestra los archivos nuevos de los otros dispositivos sin abrir OneDrive, si deja renombrar (si no, se usa `"wt"`) y qué hace sin conexión.
+- El plan B con FolderSync o Autosync.
 
 ## APK desde GitHub Actions (para después)
 
