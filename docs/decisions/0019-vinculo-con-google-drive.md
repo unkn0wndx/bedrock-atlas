@@ -46,7 +46,16 @@ Qué se hace con cada resultado (se decidió antes de probar):
 | Un marcador nuevo, del teléfono a la PC | Llegó |
 | Renovar el acceso en la PC con el permiso guardado | Bien |
 
-Falta ver el botón con una cuenta en la ventana de la app de la PC: el cifrado del permiso se probó en Electron, pero por separado.
+El mismo día se probó el botón en la ventana de la app de la PC, con el cliente definitivo de escritorio, una cuenta y datos temporales:
+
+| Qué | Resultado |
+|---|---|
+| Conectar desde la ventana, con el permiso dado en el navegador | Bien; llegaron el mundo y los dos marcadores |
+| El permiso en `google.json` | Cifrado; no se lee a simple vista |
+| Cerrar la app y abrirla otra vez | Sigue conectada y sincroniza |
+| «Desconectar» | Olvida el permiso y deja los datos; el otro cliente siguió conectado |
+
+Falta probar el cliente definitivo de Android, que solo funciona con el APK firmado con la llave de la app.
 
 ## Cómo quedó hecho
 
@@ -61,7 +70,7 @@ Falta ver el botón con una cuenta en la ventana de la app de la PC: el cifrado 
 
 ## Cómo se registró en Google
 
-Ya está hecho (2026-12-23): el proyecto se llama "Bedrock Atlas" y tiene los clientes de prueba "Prueba A" y "Prueba B" (escritorio) y "Prueba Android". Nada pidió pagar ni poner una tarjeta. Queda aquí por si hay que repetirlo; lo hace el dueño del proyecto con su cuenta. Los nombres son los de la consola en inglés.
+Ya está hecho (2026-12-23): el proyecto se llama "Bedrock Atlas" y tiene los clientes definitivos "Bedrock Atlas PC" y "Bedrock Atlas Android", y los de prueba "Prueba A" y "Prueba B" (escritorio) y "Prueba Android". Nada pidió pagar ni poner una tarjeta. Queda aquí por si hay que repetirlo; lo hace el dueño del proyecto con su cuenta. Los nombres son los de la consola en inglés.
 
 1. Entrar a <https://console.cloud.google.com/> y crear un proyecto.
 2. En **APIs & Services › Library**, buscar **Google Drive API** y tocar **Enable**.
@@ -83,11 +92,11 @@ Mientras la app no esté publicada en la consola, Google avisa al conectar que n
 
 Lo que queda, en orden:
 
-1. Probar el botón con una cuenta en la app de la PC ya armada.
-2. Quitar `drive.file` de Data Access: el botón solo usa `drive.appdata`.
-3. Crear los clientes definitivos, uno de escritorio y uno de Android (id `io.github.unkn0wndx.bedrockatlas` y el SHA-1 de la llave de la app), poner el secreto `GOOGLE_DESKTOP_CLIENT` en GitHub y borrar los de prueba.
-4. Sacar la versión con el botón, junto con la página y la política ya corregidas.
-5. Tocar "Publish app" en la consola. Antes de eso solo entran las cuentas de prueba.
+1. Quitar `drive.file` de Data Access: el botón solo usa `drive.appdata`.
+2. Poner el secreto `GOOGLE_DESKTOP_CLIENT` en GitHub, con el .json de "Bedrock Atlas PC".
+3. Sacar la versión con el botón, junto con la página y la política ya corregidas, y probarla en un teléfono con el APK firmado.
+4. Tocar "Publish app" en la consola. Antes de eso solo entran las cuentas de prueba.
+5. Borrar los clientes "Prueba A" y "Prueba B". "Prueba Android" se queda: es el de la app de depuración.
 6. Si se quiere que salga el nombre, verificar la marca.
 
 ## Fuentes

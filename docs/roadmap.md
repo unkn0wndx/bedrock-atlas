@@ -73,7 +73,8 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] Corregir la sincronización: borrados, relojes, respaldos restaurados, mundos repetidos, carpeta que falta y listas a medias de la nube, y decir cómo va cada dispositivo (ADR 0014).
 - [x] «Conectar con Google» en la PC y en Android: la carpeta oculta de la app en el Google Drive de cada quien, sin instalar nada ni elegir carpetas (ADR 0019).
 - [x] Probar «Conectar con Google» entre la PC y un teléfono (ADR 0019).
-- [ ] Crear los clientes definitivos y publicar la app en la consola de Google (ADR 0019, "Lo que queda").
+- [x] Crear los clientes definitivos de Google, uno para la PC y otro para Android (ADR 0019).
+- [ ] Sacar la versión con el botón y publicar la app en la consola de Google (ADR 0019, "Lo que queda").
 - [ ] Probar la sincronización por carpeta en un teléfono de verdad. El plan A no sirvió (2026-12-22: OneDrive no apareció en el selector); falta el plan C (Google Drive en la PC y en el teléfono) o, si Drive no deja, el plan B con FolderSync o Autosync. Ver docs/android.md.
 - [ ] Pantalla para volver a una copia interna del teléfono (`atlas-pre-sync-…`). Hoy se vuelve atrás desde un respaldo de la PC.
 
