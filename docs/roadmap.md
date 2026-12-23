@@ -78,7 +78,8 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 
 - [x] Inicio: buscador por situación, barra rápida (teclas 1 a 9), seguir donde te quedaste, lo que falta completar, lo último que hiciste y las guías del juego. Sin mundos, "Aquí va tu mundo". (ADR 0020)
 - [x] Guía: una página por función, con sus pasos y "Probar", y una hoja de teclas y gestos. Una prueba avisa si a algo le falta su ficha. (`core/guide/`)
-- [ ] Guías del juego: pociones, aventuras, encantamientos, minar y aldeanos. (`core/guides/`)
+- [x] Guías del juego: pociones, aventuras, encantamientos, minar y aldeanos, comparadas con los archivos oficiales del juego. El buscador de Inicio abre el tema exacto ("hierro", "caída lenta"). (`core/guides/`)
+- [ ] Comprobar dentro del juego los costos del yunque y algunas recetas y precios de las guías.
 - [ ] Revisar las guías del juego con cada versión nueva de Minecraft.
 
 **Terminado cuando:** toda función de la app se encuentra desde Inicio por lo que hace o por lo que te pasó, y cada guía dice con qué versión calcula.
