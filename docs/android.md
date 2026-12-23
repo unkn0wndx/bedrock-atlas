@@ -132,15 +132,14 @@ Para repetirlo: `adb shell 'mkdir -p "/sdcard/Documents/Bedrock Atlas/Sincroniza
 - El plan A: si el proveedor de OneDrive muestra los archivos nuevos de los otros dispositivos sin abrir OneDrive, si deja renombrar (si no, se usa `"wt"`) y qué hace sin conexión.
 - El plan B con FolderSync o Autosync.
 
-## APK desde GitHub Actions (para después)
+## Versión de producción y APK de GitHub Actions
 
-Lo que necesitaría un workflow que arme el APK al crear un tag `v*`, junto al instalador de Windows:
+La versión que se publica se arma con `assembleRelease`: R8 (`minifyEnabled true`) achica el código y el APK pesa unos 2.3 MB (el de depuración, unos 6 MB). La firma, los secretos, el script que crea la llave (`scripts/android-signing-setup.ps1`, que funciona con o sin la herramienta `gh`) y cómo instalar o actualizar el APK en el teléfono están en [`release.md`](release.md#el-apk-de-android).
 
-- Un runner `ubuntu-latest` (ya trae el SDK de Android) con `actions/setup-node` (la misma versión que las pruebas), `actions/setup-java` (Temurin 21), `npm ci` y `npm test`.
-- `npm run android:sync` y luego `app/android/gradlew assembleRelease` (o `bundleRelease` para la Play Store).
-- **Firma de la versión de verdad:** una llave (`.jks`) creada una sola vez con `keytool` por el dueño del repositorio, guardada fuera del repositorio y con respaldo. Si se pierde, las versiones nuevas no se pueden instalar encima y el usuario tendría que desinstalar, **perdiendo sus datos**. `.gitignore` ya deja fuera `*.jks`, `*.keystore` y `keystore.properties`.
-- Cuatro secretos del repositorio: `ANDROID_KEYSTORE_BASE64` (la llave en base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`. El workflow escribe la llave en un archivo temporal y se la pasa a Gradle por variables de entorno.
-- En `app/android/app/build.gradle`, un `signingConfigs.release` que lea esas variables solo si existen (todavía no está; las compilaciones de depuración no lo necesitan).
-- `versionCode` ya sale de `package.json` y crece con cada versión. Si algún día se publica una versión con un número menor, Android no la instala encima.
-- Subir el APK como archivo del borrador de la release, igual que el instalador (`docs/release.md`).
-- Revisar la versión de producción en un teléfono antes de publicarla: tiene `minifyEnabled true` (R8) y no la probamos.
+- `app/android/app/build.gradle` firma con `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`. Sin ninguna, sale `app-release-unsigned.apk` con un aviso; con algunas y no todas, Gradle se detiene y dice cuáles faltan. La versión de depuración no las usa.
+- En GitHub Actions, el trabajo `android` de `release.yml` escribe la llave del secreto `ANDROID_KEYSTORE_BASE64` en la carpeta temporal del runner, arma, revisa la firma con `apksigner`, sube `Bedrock-Atlas-<versión>.apk` al borrador y borra la llave. Si faltan secretos, se salta con un aviso y no frena al instalador de Windows.
+- Las reglas de R8 de Capacitor conservan los plugins (`@CapacitorPlugin`, `@PluginMethod`, `@ActivityCallback`), así que `FolderAccessPlugin` no necesita reglas propias.
+
+Lo que se revisó el 2026-12-22 con la versión de producción, firmada con una llave de prueba (creada en una carpeta temporal y borrada después) e instalada en el emulador: abre, el mapa se dibuja con sus estructuras y marcadores, la sincronización elige la carpeta con el selector y trae los mundos de la PC, y los datos siguen ahí después de cerrarla a la fuerza. Para instalar una versión firmada con otra llave encima de la de depuración hay que desinstalar primero (`adb uninstall io.github.unkn0wndx.bedrockatlas`), y eso borra los datos de la app en ese dispositivo.
+
+Reinstalar la app (no actualizarla) le da un id de dispositivo nuevo: el archivo `atlas-sync-<id>.json` del anterior se queda en la carpeta y sigue apareciendo en "Otros dispositivos". No estorba; si molesta, se puede borrar a mano después de una sincronización.
