@@ -1351,7 +1351,7 @@ export const FEATURES = Object.freeze([
     gives: { icon: 'marker:door', label: 'La herramienta que sirve' },
     when: ['No sabes cómo se llama lo que buscas.', 'Quieres seguir donde ibas.'],
     steps: [
-      ['Escribe qué te pasó', 'Con tus palabras: «me morí» o unas coordenadas. Con «hierro» sale a qué altura hay, y con «curación», cómo preparar esa poción.'],
+      ['Escribe qué te pasó', 'Con tus palabras: «me morí» o unas coordenadas. Con «hierro» sale a qué altura hay, y con el nombre de una poción, cómo se prepara.'],
       ['Usa la barra rápida', 'Tócala, o con teclado pulsa del 1 al 9.'],
       ['Sigue donde ibas', '«Seguir en el mapa» te deja en el mismo punto.'],
       ['Mira qué falta', 'Lo encontrado sin completar, y lo último que anotaste en este mundo.'],
