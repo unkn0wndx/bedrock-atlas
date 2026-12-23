@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EngineClient } from './engine-client.mjs';
+import { defaultPoolSize, EngineClient } from './engine-client.mjs';
 
 /** Worker de mentira: guarda lo que recibe y responde a mano. */
 function fakePool() {
@@ -143,4 +143,14 @@ test('dispose cierra los workers y resuelve lo pendiente con null', async () => 
   assert.equal(await a, null);
   assert.equal(await b, null);
   assert.equal(workers[0].terminated, true);
+});
+
+test('defaultPoolSize: un worker por núcleo libre, hasta 6 en la PC y 4 en Android', () => {
+  const pc = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
+  const phone = 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 Mobile';
+  assert.equal(defaultPoolSize({ hardwareConcurrency: 16, userAgent: pc }), 6);
+  assert.equal(defaultPoolSize({ hardwareConcurrency: 4, userAgent: pc }), 3);
+  assert.equal(defaultPoolSize({ hardwareConcurrency: 8, userAgent: phone }), 4);
+  assert.equal(defaultPoolSize({ hardwareConcurrency: 1, userAgent: phone }), 1);
+  assert.equal(defaultPoolSize({}), 1, 'sin datos del equipo, uno');
 });
