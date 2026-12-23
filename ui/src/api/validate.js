@@ -1,5 +1,6 @@
 // Validaciones de lo que escribe el usuario. Sin DOM ni Node.
 
+import { normalizeGameVersion } from '../../../core/worlds/game-version.mjs';
 import { seedFromInput } from '../../../core/worlds/seed.mjs';
 
 const MIN_SEED = -(2n ** 63n);
@@ -43,6 +44,21 @@ export function parseSeedInput(input) {
   const r = seedFromInput(raw);
   if (!r) return { ok: false, error: 'Escribe la semilla del mundo.' };
   return { ok: true, seed: r.seed, kind: r.kind, text: r.text };
+}
+
+/**
+ * Revisa una versión del juego escrita a mano. Vacía vale: no todos saben cuál tienen.
+ * @param {string} input
+ * @returns {{ ok: true, version: string|null } | { ok: false, error: string }}
+ *   version va con la numeración que muestra el juego ("1.26.60" → "26.60").
+ */
+export function parseGameVersion(input) {
+  const s = String(input ?? '').trim().replace(/^v\s*(?=\d)/i, '').replace(/,/g, '.');
+  if (!s) return { ok: true, version: null };
+  if (!/^\d{1,4}(\.\d{1,4}){1,3}$/.test(s)) {
+    return { ok: false, error: 'Escribe la versión como sale en el juego, por ejemplo 26.60 o 1.21.132.' };
+  }
+  return { ok: true, version: normalizeGameVersion(s) };
 }
 
 /**

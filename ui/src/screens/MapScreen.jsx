@@ -162,7 +162,7 @@ function EmptyState({ onNavigate }) {
         <h1>Todavía no hay un mundo abierto</h1>
         <p>
           {caps.localWorlds
-            ? 'Agrega un mundo de tu PC, o escribe la seed de uno de Xbox, para ver su mapa.'
+            ? 'Agrega un mundo de esta PC, o escribe la semilla de uno de consola o teléfono, para ver su mapa.'
             : 'Agrega un mundo escribiendo su seed para ver su mapa.'}
         </p>
         <button type="button" className="map-btn-primary" onClick={() => onNavigate?.('worlds')}>

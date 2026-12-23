@@ -1,0 +1,211 @@
+/* Mis mundos: lo que no está en styles/app.css (tarjeta, aviso, primeros pasos, menú y diálogos).
+   Solo usa las variables de tokens.css. */
+
+/* ---------- la semilla en la tarjeta ---------- */
+
+.seed-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 2px 2px 12px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.seed-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.seed-value {
+  font-size: 13px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* ---------- aviso de lo último que se hizo: siempre a la vista, abajo ---------- */
+
+.world-notice {
+  position: sticky;
+  bottom: 16px;
+  z-index: 2;
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 8px 8px 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line-strong);
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+}
+
+.world-notice-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.world-notice .btn,
+.world-notice .btn-icon {
+  flex: none;
+}
+
+/* ---------- primera vez en el teléfono ---------- */
+
+.first-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 560px;
+}
+
+.first-step {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 16px;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+
+.first-step:hover {
+  border-color: var(--accent);
+}
+
+.first-step-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+  color: var(--accent);
+}
+
+.first-step-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* ---------- menú de un botón (components/MenuButton.jsx) ---------- */
+
+.menu {
+  position: fixed;
+  z-index: 10;
+  min-width: 200px;
+  max-width: calc(100vw - 16px);
+  padding: 6px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--overlay-line);
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.menu [role='menuitem'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.menu [role='menuitem'] svg {
+  flex: none;
+  color: var(--text-2);
+}
+
+.menu [role='menuitem']:hover,
+.menu [role='menuitem']:focus-visible {
+  background: var(--hover);
+}
+
+.menu [role='menuitem']:focus-visible {
+  outline-offset: -2px;
+}
+
+.menu [data-danger],
+.menu [data-danger] svg {
+  color: var(--danger);
+}
+
+/* ---------- diálogos ---------- */
+
+.platform-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.platform-grid .platform-choice {
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius);
+}
+
+.platform-grid .platform-choice input {
+  margin: 0;
+}
+
+.btn.btn-danger {
+  padding: 0 18px;
+  border-color: var(--danger);
+  background: transparent;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.btn.btn-danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+@media (max-width: 599px), (pointer: coarse) and (max-height: 499px) {
+  .platform-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* El mensaje arriba y el botón abajo, a todo lo ancho. */
+  .world-notice {
+    bottom: 12px;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .world-notice .btn-icon {
+    order: 1;
+  }
+
+  .world-notice .btn-primary {
+    order: 2;
+    flex: 1 1 100%;
+  }
+}
+
+/* "Agregando…" no usa disabled, para no perder el foco del teclado. */
+.btn[aria-disabled='true'] {
+  opacity: 0.6;
+  cursor: default;
+}

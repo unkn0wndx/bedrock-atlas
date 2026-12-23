@@ -107,7 +107,7 @@ function FileSummary({ preview }) {
       <div className="backup-summary-text">
         <span className="strong">{world.name}</span>
         <span className="small muted">
-          {PLATFORM_LABELS[world.platform] ?? world.platform} · seed {world.seed} · generación {world.genVersion}
+          {PLATFORM_LABELS[world.platform] ?? world.platform} · semilla {world.seed} · generación {world.genVersion}
         </span>
         <span className="small muted">
           {worldFileContents(counts)} · exportado {formatWhen(exportedAt)}

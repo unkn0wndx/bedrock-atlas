@@ -585,6 +585,7 @@ a:hover {
 /* ---------- páginas ---------- */
 
 .screen {
+  position: relative; /* lo oculto a la vista se queda dentro: si no, estira .app-main y scrollIntoView la mueve */
   height: 100%;
   overflow-y: auto;
 }

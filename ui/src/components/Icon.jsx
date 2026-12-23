@@ -13,6 +13,10 @@ const PATHS = {
   close: ['M6 6l12 12M18 6L6 18'],
   check: ['M5 12l5 5 9-10'],
   warning: ['M12 3l10 18H2zM12 10v5M12 18h.01'],
+  copy: ['M9 9h11v11H9zM5 15H4V4h11v1'],
+  more: ['M5 11.5a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1zM12 11.5a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1zM19 11.5a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1z'],
+  edit: ['M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4'],
+  trash: ['M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13'],
 };
 
 const ROUND_JOIN = new Set(['logo']);
