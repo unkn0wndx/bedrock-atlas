@@ -1,13 +1,55 @@
 // La carpeta de sincronización en disco (ADR 0009): el id de este dispositivo, leer los
 // archivos de los demás y escribir el propio. Qué se hace con lo leído lo decide core/sync.
+//
+// Nada de aquí crea la carpeta: eso solo pasa al elegirla. Si falta después es porque se movió
+// o no está conectada, y crear una vacía en su lugar haría parecer que todo está bien (ADR 0014).
 
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, watch, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, renameSync, statSync, unlinkSync, watch, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { SYNC_FILE_MAX_BYTES, deviceIdFromFileName, isDeviceId, parseSyncFile, syncFileName } from '../../core/sync/index.mjs';
+import { setTimeout as sleep } from 'node:timers/promises';
+import {
+  NEWER_FORMAT,
+  SYNC_FILE_MAX_BYTES,
+  deviceIdFromFileName,
+  isDeviceId,
+  newestPerDevice,
+  parseSyncFile,
+  syncFileName,
+} from '../../core/sync/index.mjs';
 
 /** Archivo con el id de este dispositivo, junto a atlas.db (fuera de la base: un respaldo no lo copia). */
 export const DEVICE_FILE = 'device.json';
+
+const MISSING =
+  'No se encuentra la carpeta de sincronización. Si la moviste o le cambiaste el nombre, elígela otra vez. Si está en la nube o en otro disco, puede que todavía no esté conectada.';
+const BUSY = 'El archivo está ocupado: puede que la nube lo esté subiendo o bajando. Se vuelve a intentar solo.';
+
+/** Esperas entre intentos de escribir el archivo propio cuando otro programa lo tiene abierto (ms). */
+export const WRITE_RETRIES = Object.freeze({ normal: [100, 250, 500], quit: [100, 250, 500, 1000, 1000] });
+
+const isLocked = (error) => ['EPERM', 'EBUSY', 'EACCES'].includes(error?.code);
+const isGone = (error) => ['ENOENT', 'ENOTDIR'].includes(error?.code);
+
+/**
+ * El error al leer o escribir en la carpeta, en palabras simples: sin códigos ni rutas de
+ * archivos temporales. El original queda en `cause`.
+ * @param {any} error
+ * @param {'leer'|'guardar'} action
+ */
+function folderError(error, action) {
+  let message = `No se pudo ${action} en la carpeta de sincronización. Se vuelve a intentar solo.`;
+  if (isGone(error)) message = MISSING;
+  else if (error?.code === 'ENOSPC') message = 'No queda espacio para guardar en la carpeta de sincronización.';
+  else if (error?.code === 'EROFS') message = 'En la carpeta de sincronización no se puede guardar: es de solo lectura.';
+  else if (isLocked(error)) {
+    message =
+      action === 'leer'
+        ? 'Windows no deja abrir la carpeta de sincronización. Revisa que tengas permiso o elige otra.'
+        : 'No se pudo guardar en la carpeta de sincronización: otro programa tiene ocupado el archivo (casi siempre es la nube mientras lo sube). Se vuelve a intentar solo.';
+  }
+  return new Error(message, { cause: error });
+}
 
 /**
  * Id de este dispositivo. Se crea la primera vez y no cambia; no está en la base, así que
@@ -33,92 +75,151 @@ export function suggestedSyncFolder(env = process.env) {
   return oneDrive ? join(oneDrive, 'Bedrock Atlas', 'Sincronización') : null;
 }
 
-/** Escribe el texto como UTF-8 en `<archivo>.tmp` y lo renombra: nunca queda un archivo a medias. */
-export function writeTextAtomic(target, text) {
+/** Escribe `<archivo>.tmp` y lo renombra: nunca queda un archivo a medias. */
+function replaceFile(target, text) {
   const tmp = `${target}.tmp`;
   try {
     writeFileSync(tmp, text, 'utf8');
     renameSync(tmp, target);
   } catch (error) {
-    rmSync(tmp, { force: true });
+    try {
+      unlinkSync(tmp);
+    } catch {
+      // no se alcanzó a crear, o se borra al escribir la próxima vez
+    }
+    throw error;
+  }
+}
+
+/** Escribe el texto como UTF-8 sin dejar nunca un archivo a medias. */
+export function writeTextAtomic(target, text) {
+  try {
+    replaceFile(target, text);
+  } catch (error) {
     throw new Error(`No se pudo guardar ${basename(target)}: ${error.message}`);
   }
   return statSync(target).size;
 }
 
+function namesIn(folder) {
+  try {
+    return readdirSync(folder).sort();
+  } catch (error) {
+    throw folderError(error, 'leer');
+  }
+}
+
 /**
- * Lee los archivos de los otros dispositivos. Nunca falla por un archivo: el que no se
- * puede usar vuelve con `problem` (en palabras simples) y se vuelve a intentar la próxima vez.
- * Solo falla si no se puede leer la carpeta.
- * @returns {Array<{ deviceId: string, file: import('../../core/sync/format.mjs').SyncFile|null, problem: string|null }>}
+ * Lee un archivo de sincronización; null si no es un archivo. `unknown`: no se sabe qué trae (no se
+ * pudo leer, o es de una versión más nueva); si solo está dañado es false.
+ */
+function readEntry(folder, name, deviceId) {
+  const copy = name !== syncFileName(deviceId);
+  try {
+    const path = join(folder, name);
+    const st = statSync(path);
+    if (!st.isFile()) return null;
+    if (st.size > SYNC_FILE_MAX_BYTES) throw new Error('El archivo es demasiado grande.');
+    const bytes = readFileSync(path);
+    const file = parseSyncFile(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), { expectedDeviceId: deviceId });
+    return { deviceId, copy, file, problem: null, unknown: false };
+  } catch (error) {
+    let problem = error.message;
+    if (isLocked(error)) problem = BUSY;
+    else if (isGone(error)) problem = 'El archivo desapareció mientras se leía. Se vuelve a intentar solo.';
+    else if (error?.code && error.code !== NEWER_FORMAT) problem = 'No se pudo leer el archivo. Se vuelve a intentar solo.';
+    return { deviceId, copy, file: null, problem, unknown: error?.code != null };
+  }
+}
+
+/**
+ * Lee los archivos de los otros dispositivos, uno por dispositivo. Nunca falla por un archivo:
+ * el que no se puede usar vuelve con `problem` (en palabras simples) y se vuelve a intentar la
+ * próxima vez. Solo falla si no se puede leer la carpeta.
+ * @returns {import('../../core/sync/round.mjs').FolderEntry[]}
  */
 export function readOtherDevices(folder, ownDeviceId) {
-  let names;
-  try {
-    names = readdirSync(folder);
-  } catch (error) {
-    throw new Error(
-      error?.code === 'ENOENT'
-        ? 'No se encontró la carpeta de sincronización. Revisa que esté conectada o elige otra.'
-        : `No se pudo leer la carpeta de sincronización: ${error.message}`,
-    );
-  }
-  const out = [];
-  for (const name of names.sort()) {
+  const entries = [];
+  for (const name of namesIn(folder)) {
     const deviceId = deviceIdFromFileName(name);
     if (!deviceId || deviceId === ownDeviceId) continue;
-    const path = join(folder, name);
-    try {
-      const st = statSync(path);
-      if (!st.isFile()) continue;
-      if (st.size > SYNC_FILE_MAX_BYTES) throw new Error('El archivo es demasiado grande.');
-      const bytes = readFileSync(path);
-      const file = parseSyncFile(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), { expectedDeviceId: deviceId });
-      out.push({ deviceId, file, problem: null });
-    } catch (error) {
-      const problem =
-        error?.code === 'EBUSY' || error?.code === 'EPERM' || error?.code === 'EACCES'
-          ? 'El archivo está ocupado (OneDrive puede estar subiéndolo). Se vuelve a intentar solo.'
-          : error?.code === 'ENOENT'
-            ? 'El archivo desapareció mientras se leía. Se vuelve a intentar solo.'
-            : error.message;
-      out.push({ deviceId, file: null, problem });
-    }
+    const entry = readEntry(folder, name, deviceId);
+    if (entry) entries.push(entry);
   }
-  return out;
+  return newestPerDevice(entries);
+}
+
+/**
+ * Lo que este dispositivo había dejado en la carpeta (contando las copias), para unirlo después
+ * de recuperar una base dañada. Null si no hay nada que sirva; falla si no se sabe qué trae: antes
+ * de reescribirlo hay que poder leerlo.
+ * @returns {import('../../core/sync/round.mjs').FolderEntry|null}
+ */
+export function readOwnDevice(folder, deviceId) {
+  const entries = namesIn(folder)
+    .filter((name) => deviceIdFromFileName(name) === deviceId)
+    .map((name) => readEntry(folder, name, deviceId))
+    .filter(Boolean);
+  const unread = entries.find((e) => e.unknown);
+  if (unread) throw new Error(`Todavía no se pudo leer lo que este dispositivo había guardado en la carpeta. ${unread.problem}`);
+  const [own] = newestPerDevice(entries);
+  return own?.file ? own : null;
 }
 
 /** Lee el archivo propio tal como está en la carpeta (o null si no está o no se puede leer). */
 export function readOwnFile(folder, deviceId) {
-  const path = join(folder, syncFileName(deviceId));
-  if (!existsSync(path)) return null;
+  return readEntry(folder, syncFileName(deviceId), deviceId)?.file ?? null;
+}
+
+/** Huella del archivo propio en el disco, para saber sin leerlo si alguien lo cambió; null si no está. */
+export function ownFileStamp(folder, deviceId) {
   try {
-    return parseSyncFile(new Uint8Array(readFileSync(path)), { expectedDeviceId: deviceId });
+    const st = statSync(join(folder, syncFileName(deviceId)));
+    return `${st.size}|${st.mtimeMs}`;
   } catch {
     return null;
   }
 }
 
-/** Escribe el archivo de este dispositivo (y crea la carpeta si hace falta). */
-export function writeOwnFile(folder, deviceId, text) {
-  mkdirSync(folder, { recursive: true });
-  return writeTextAtomic(join(folder, syncFileName(deviceId)), text);
+/**
+ * Escribe el archivo de este dispositivo. Si otro programa lo tiene abierto (la nube mientras lo
+ * sube), vuelve a intentar unas pocas veces antes de fallar.
+ * @param {string} folder
+ * @param {string} deviceId
+ * @param {string} text
+ * @param {{ retries?: readonly number[] }} [options] esperas entre intentos (ms)
+ */
+export async function writeOwnFile(folder, deviceId, text, { retries = WRITE_RETRIES.normal } = {}) {
+  const target = join(folder, syncFileName(deviceId));
+  for (let attempt = 0; ; attempt++) {
+    try {
+      replaceFile(target, text);
+      return;
+    } catch (error) {
+      if (!isLocked(error) || attempt >= retries.length) throw folderError(error, 'guardar');
+      await sleep(retries[attempt]);
+    }
+  }
 }
 
 /**
  * Avisa cuando cambia el archivo de otro dispositivo. Es solo una pista (en carpetas de red o
- * de OneDrive puede no avisar): la revisión cada pocos minutos sigue igual. Devuelve cómo dejar de mirar.
+ * de la nube puede no avisar): la revisión cada pocos minutos sigue igual.
+ * @returns {{ stop: () => void }|null} null si no se pudo mirar (la carpeta no está)
  */
-export function watchOtherDevices(folder, ownDeviceId, onChange) {
+export function watchOtherDevices(folder, ownDeviceId, onChange, onLost = () => {}) {
   let watcher;
   try {
     watcher = watch(folder, { persistent: false }, (_event, name) => {
       const id = deviceIdFromFileName(name ? String(name) : '');
       if (id && id !== ownDeviceId) onChange();
     });
-    watcher.on('error', () => watcher?.close());
   } catch {
-    return () => {};
+    return null;
   }
-  return () => watcher.close();
+  watcher.on('error', () => {
+    watcher.close();
+    onLost();
+  });
+  return { stop: () => watcher.close() };
 }

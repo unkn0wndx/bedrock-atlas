@@ -29,7 +29,7 @@ import {
   shouldAutoBackupWhileOpen,
 } from '../../core/backup/index.mjs';
 import { MIGRATIONS, createRepositories, getSchemaVersion, migrate, readableDbError } from '../../core/db/index.mjs';
-import { SYNC_REVIVE_KEY } from '../../core/db/sync.mjs';
+import { SYNC_RECOVERED_KEY, SYNC_REVIVE_KEY } from '../../core/db/sync.mjs';
 import { gameVersionText } from '../../core/db/validate.mjs';
 import {
   blockedMessage,
@@ -42,7 +42,7 @@ import {
   safetyKindFor,
   serializeSyncFile,
   syncFileDataKey,
-  syncFileName,
+  withConflicts,
 } from '../../core/sync/index.mjs';
 import {
   WORLD_FILE_MAX_BYTES,
@@ -68,8 +68,11 @@ import { assertOutsideGameFolder, isInside } from './folders.mjs';
 import { detectLocalWorlds } from './local-worlds.mjs';
 import { DB_FILE, DEVICE_SETTINGS, LAST_SEQ_KEY, STATUS_KEYS, localBackupFolder, saveDeviceSettings } from './recovery.mjs';
 import {
+  WRITE_RETRIES,
   loadDeviceId,
+  ownFileStamp,
   readOtherDevices,
+  readOwnDevice,
   readOwnFile,
   suggestedSyncFolder,
   watchOtherDevices,
@@ -95,6 +98,7 @@ const SYNC_TIMING = Object.freeze({
   interval: 3 * 60_000, // revisión periódica de la carpeta
   watch: 2_000, // después de que cambia el archivo de otro dispositivo
   write: 4_000, // después de un cambio local, para escribir el archivo propio
+  retry: 30_000, // si algo falló (la carpeta no estaba, el archivo estaba ocupado)
 });
 
 function readAppVersion() {
@@ -384,6 +388,8 @@ export async function createServices({
     // Lo que el respaldo trae y ya estaba borrado vuelve en la próxima sincronización, en vez
     // de volver a borrarse (planSync, ADR 0009).
     restored.meta.set(SYNC_REVIVE_KEY, JSON.stringify(device.revive));
+    // Quien restaura quiere lo del respaldo, no lo que quedó en su archivo de sincronización.
+    restored.meta.set(SYNC_RECOVERED_KEY, null);
     // Lo restaurado ya está en un respaldo: no cuenta como cambio pendiente.
     restored.meta.set(LAST_SEQ_KEY, restored.meta.changeSeq());
     return { safetyBackupId: safety.id };
@@ -444,8 +450,10 @@ export async function createServices({
     revision: 0,
     lastChanges: null,
     devices: [],
-    /** Carpeta y contenido del último archivo propio escrito (para no reescribirlo igual). */
-    written: { folder: /** @type {string|null} */ (null), key: /** @type {string|null} */ (null) },
+    /** Mundos que se juntaron en otro desde que se abrió la app (ADR 0014). */
+    joined: /** @type {Array<{ name: string, into: string }>} */ ([]),
+    /** El último archivo propio escrito: carpeta, contenido y huella en el disco (para no reescribirlo igual). */
+    written: { folder: /** @type {string|null} */ (null), key: /** @type {string|null} */ (null), stamp: /** @type {string|null} */ (null) },
   };
   /** Copia de los ajustes de sincronización, para dar el estado sin esperar la cola. */
   let syncConf = { folder: /** @type {string|null} */ (null), deviceName: '' };
@@ -463,10 +471,14 @@ export async function createServices({
   }
   readSyncConf();
 
-  /** Escribe el archivo de este dispositivo si su contenido cambió. Supone que ya se tiene la cola. */
-  function writeOwn() {
+  /**
+   * Escribe el archivo de este dispositivo si no dice lo mismo que la base: porque algo cambió
+   * aquí o porque alguien lo borró o lo cambió en la carpeta. Supone que ya se tiene la cola.
+   */
+  async function writeOwn({ retries = WRITE_RETRIES.normal } = {}) {
     const folder = syncConf.folder;
     if (!folder || !repos) return false;
+    if (repos.meta.get(SYNC_RECOVERED_KEY)) return false; // primero hay que unir lo que tiene (syncOnce)
     const file = buildSyncFile({
       appVersion,
       device: { id: deviceId, name: syncConf.deviceName },
@@ -474,18 +486,19 @@ export async function createServices({
       state: repos.sync.exportState(),
     });
     const key = syncFileDataKey(file);
-    const known = sync.written.folder === folder ? sync.written.key : null;
-    if (known === key && existsSync(join(folder, syncFileName(deviceId)))) return false;
-    if (known === null) {
-      // Recién abierta la app: si el archivo de la carpeta ya dice lo mismo, no se toca.
+    const stamp = ownFileStamp(folder, deviceId);
+    const known = sync.written.folder === folder && stamp !== null && sync.written.stamp === stamp ? sync.written.key : null;
+    if (known === key) return false;
+    if (known === null && stamp !== null) {
+      // Recién abierta la app, o el archivo cambió en la carpeta: si dice lo mismo, no se toca.
       const onDisk = readOwnFile(folder, deviceId);
       if (onDisk && syncFileDataKey(onDisk) === key) {
-        sync.written = { folder, key };
+        sync.written = { folder, key, stamp };
         return false;
       }
     }
-    writeOwnFile(folder, deviceId, serializeSyncFile(file));
-    sync.written = { folder, key };
+    await writeOwnFile(folder, deviceId, serializeSyncFile(file), { retries });
+    sync.written = { folder, key, stamp: ownFileStamp(folder, deviceId) };
     return true;
   }
 
@@ -499,15 +512,17 @@ export async function createServices({
     sync.running = true;
     try {
       const rep = r();
-      try {
-        mkdirSync(folder, { recursive: true });
-      } catch {
-        // un disco que no está: lo dice readOtherDevices
-      }
       const entries = readOtherDevices(folder, deviceId);
       const engine = await getEngine();
       const knownGenVersions = new Set(engine.versions.map((v) => v.name));
       const { remotes, devices } = collectRemotes(entries, { knownGenVersions, previous: sync.devices });
+      if (rep.meta.get(SYNC_RECOVERED_KEY)) {
+        // La base se dañó y se recuperó: lo que este dispositivo había escrito es una fuente más.
+        const before = readOwnDevice(folder, deviceId);
+        const own = collectRemotes(before ? [before] : [], { knownGenVersions });
+        if (before && !own.remotes.length) throw new Error(own.devices[0].problem);
+        remotes.push(...own.remotes);
+      }
 
       const revive = parseReviveRecord(rep.meta.get(SYNC_REVIVE_KEY));
       const plan = planSync({ local: rep.sync.exportState(), remotes, now: now().toISOString(), revive });
@@ -522,20 +537,24 @@ export async function createServices({
         }
         if (!blocked) rep.sync.applyPlan(plan);
       }
-      if (!blocked) rep.meta.set(SYNC_REVIVE_KEY, null);
-      writeOwn();
-
-      sync.devices = devices;
-      sync.lastError = blocked;
-      if (!blocked) {
-        sync.lastSyncAt = now().toISOString();
-        if (plan.changed) {
-          sync.revision++;
-          sync.lastChanges = { ...plan.summary };
-        }
+      if (!blocked) rep.meta.set(SYNC_RECOVERED_KEY, null);
+      // Antes de escribir: si eso falla, la interfaz igual tiene que mostrar lo que ya llegó.
+      if (!blocked && plan.changed) {
+        sync.revision++;
+        sync.lastChanges = { ...plan.summary };
+        sync.joined.push(...plan.worlds.join.map((j) => ({ name: j.name, into: j.intoName })));
       }
+      sync.devices = withConflicts(devices, plan.conflicts);
+      await writeOwn();
+
+      sync.lastError = blocked;
+      if (!blocked) sync.lastSyncAt = now().toISOString();
+      rewatch(); // si la carpeta no estaba y volvió, se vuelve a mirar
     } catch (error) {
-      sync.lastError = error.message;
+      if (isDamagedError(error)) noteDamage();
+      sync.lastError = readableDbError(error).message;
+      unwatch(); // si la carpeta se movió, lo que se miraba ya no es lo que eligió el usuario
+      syncSoon(timing.retry);
     } finally {
       sync.running = false;
     }
@@ -555,6 +574,7 @@ export async function createServices({
       revision: sync.revision,
       lastChanges: sync.lastChanges ? { ...sync.lastChanges } : null,
       devices: folder ? sync.devices.map((d) => ({ ...d })) : [],
+      joined: sync.joined.map((j) => ({ ...j })),
     };
   }
 
@@ -578,9 +598,10 @@ export async function createServices({
       () =>
         exclusive(async () => {
           try {
-            writeOwn();
+            await writeOwn();
           } catch (error) {
-            sync.lastError = error.message;
+            sync.lastError = readableDbError(error).message;
+            syncSoon(timing.retry);
           }
         }),
       timing.write,
@@ -588,19 +609,25 @@ export async function createServices({
     timers.write.unref?.();
   }
 
+  function unwatch() {
+    watching.stop();
+    watching = { folder: null, stop: () => {} };
+  }
+
+  /** Mira la carpeta elegida, si no la mira ya. Si no está, se intenta otra vez cuando vuelva. */
   function rewatch() {
     if (!background || watching.folder === syncConf.folder) return;
-    watching.stop();
+    unwatch();
     const folder = syncConf.folder;
-    watching = { folder, stop: folder ? watchOtherDevices(folder, deviceId, () => syncSoon(timing.watch)) : () => {} };
+    const watcher = folder ? watchOtherDevices(folder, deviceId, () => syncSoon(timing.watch), unwatch) : null;
+    if (watcher) watching = { folder, stop: watcher.stop };
   }
 
   function stopBackground() {
     background = false;
     for (const key of ['soon', 'write']) clearTimeout(timers[key]);
     clearInterval(timers.interval);
-    watching.stop();
-    watching = { folder: null, stop: () => {} };
+    unwatch();
   }
 
   /** Después de un cambio del usuario: escribir el archivo propio dentro de un rato. */
@@ -935,7 +962,7 @@ export async function createServices({
         // Primero el archivo de sincronización: lo último que se cambió llega a los otros dispositivos.
         clearTimeout(timers.write);
         try {
-          writeOwn();
+          await writeOwn({ retries: WRITE_RETRIES.quit });
         } catch {
           // sin conexión o la carpeta no está: se escribe la próxima vez que se abra la app
         }
@@ -983,11 +1010,11 @@ function syncFolderTarget(value, { env, dataDir }) {
   if (!chosen || !isAbsolute(chosen)) throw new Error('Elige una carpeta completa para sincronizar');
   const folder = resolve(chosen);
   assertOutsideGameFolder(folder, env);
-  if (isInside(folder, dataDir)) throw new Error('Elige una carpeta fuera de los datos de la app, por ejemplo una de OneDrive.');
+  if (isInside(folder, dataDir)) throw new Error('Elige una carpeta fuera de los datos de la app, por ejemplo una de OneDrive o Google Drive.');
   try {
-    mkdirSync(folder, { recursive: true });
+    mkdirSync(folder, { recursive: true }); // solo aquí se crea: si falta después, es que se movió (ADR 0014)
   } catch (error) {
-    throw new Error(`No se pudo usar esa carpeta: ${error.message}`);
+    throw new Error('No se pudo usar esa carpeta. Elige otra donde puedas guardar archivos.', { cause: error });
   }
   return folder;
 }
