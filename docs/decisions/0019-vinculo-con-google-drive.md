@@ -70,7 +70,7 @@ El cliente definitivo de Android, que solo funciona con el APK firmado con la ll
 
 ## Cómo se registró en Google
 
-Ya está hecho (2026-12-23): el proyecto se llama "Bedrock Atlas" y tiene los clientes definitivos "Bedrock Atlas PC" y "Bedrock Atlas Android", y los de prueba "Prueba A" y "Prueba B" (escritorio) y "Prueba Android". Nada pidió pagar ni poner una tarjeta. Queda aquí por si hay que repetirlo; lo hace el dueño del proyecto con su cuenta. Los nombres son los de la consola en inglés.
+Ya está hecho (2026-12-23): el proyecto se llama "Bedrock Atlas" y tiene los clientes definitivos "Bedrock Atlas PC" y "Bedrock Atlas Android" y, para la app de depuración, "Prueba Android". Nada pidió pagar ni poner una tarjeta. Queda aquí por si hay que repetirlo; lo hace el dueño del proyecto con su cuenta. Los nombres son los de la consola en inglés.
 
 1. Entrar a <https://console.cloud.google.com/> y crear un proyecto.
 2. En **APIs & Services › Library**, buscar **Google Drive API** y tocar **Enable**.
@@ -90,10 +90,9 @@ Ya está hecho (2026-12-23): el proyecto se llama "Bedrock Atlas" y tiene los cl
 
 **Publicada el 2026-12-23:** se quitó `drive.file` de Data Access (el botón solo usa `drive.appdata`), se tocó "Publish app" y la consola quedó en "In production", sin pedir pagos ni verificación. El mismo día salieron la 0.7.0, la página y la política corregidas.
 
-Lo que queda:
+Los clientes "Prueba A" y "Prueba B" se borraron. "Prueba Android" se queda: es el de la app de depuración.
 
-1. Borrar los clientes "Prueba A" y "Prueba B". "Prueba Android" se queda: es el de la app de depuración.
-2. Si se quiere que salga el nombre, verificar la marca.
+Lo que queda es opcional: si se quiere que salga el nombre, verificar la marca.
 
 ## Fuentes
 
