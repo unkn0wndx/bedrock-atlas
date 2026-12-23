@@ -389,7 +389,7 @@
 /* Huérfana: la marca ya no coincide con la predicción. Contorno punteado extra. */
 .map-pin[data-orphan='true'] .map-pin-face {
   opacity: 0.85;
-  outline: 2px dotted var(--warn);
+  outline: 2px dotted #f4b740; /* igual en los dos temas: los biomas de abajo no cambian */
   outline-offset: 2px;
 }
 .map-pin-face-sm {

@@ -5,6 +5,7 @@ import { MARKER_ICONS } from './marker-icons.mjs';
 import {
   CATEGORY_STYLE,
   MARKER_COLORS,
+  PIN_BOX,
   colorLabel,
   initialChoice,
   luminance,
@@ -13,6 +14,7 @@ import {
   markerStyle,
   mixHex,
   stylePatch,
+  tiltedIcon,
 } from './marker-style.mjs';
 
 test('la paleta tiene llaves únicas, cortas y colores hexadecimales', () => {
@@ -100,4 +102,13 @@ test('nombre del color', () => {
   assert.equal(colorLabel('green'), 'Verde');
   assert.equal(colorLabel('#123456'), 'Personalizado');
   assert.equal(colorLabel(null), 'Automático');
+});
+
+test('el ícono de un pin inclinado sigue a la cara, en pixeles enteros', () => {
+  assert.deepEqual(tiltedIcon(), { x: PIN_BOX.iconX, y: PIN_BOX.iconY });
+  const r = PIN_BOX.tipY - PIN_BOX.faceY;
+  assert.deepEqual(tiltedIcon(90), { x: PIN_BOX.iconX + r, y: PIN_BOX.iconY + r });
+  assert.deepEqual(tiltedIcon(-90), { x: PIN_BOX.iconX - r, y: PIN_BOX.iconY + r });
+  const { x, y } = tiltedIcon(37);
+  assert.ok(Number.isInteger(x) && Number.isInteger(y));
 });

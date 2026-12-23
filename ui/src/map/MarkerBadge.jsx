@@ -4,7 +4,7 @@
 
 import { MARKER_ICONS } from './marker-icons.mjs';
 import { ICON_GRID, rowLayers } from './pixel-icons.mjs';
-import { PIN_BOX, PIN_OUTLINE, PIN_PATH, markerStyle } from './marker-style.mjs';
+import { PIN_BOX, PIN_OUTLINE, PIN_PATH, markerStyle, tiltedIcon } from './marker-style.mjs';
 import './marker-badge.css';
 
 /** Ícono de marcador en pixel art (nítido en múltiplos de 16 px). */
@@ -31,16 +31,20 @@ export function MarkerIconArt({ icon, size = 16, x, y }) {
 
 /**
  * Pin del mapa.
- * @param {{ marker: { category?: string, color?: string|null, icon?: string|null } }} props
+ * @param {{ marker: { category?: string, color?: string|null, icon?: string|null }, tilt?: number }} props
+ *   tilt: grados que se inclina sobre su punta (markerTilts); el ícono sigue derecho.
  */
-export function MarkerPinShape({ marker }) {
+export function MarkerPinShape({ marker, tilt = 0 }) {
   const s = markerStyle(marker);
   const b = PIN_BOX;
+  const icon = tiltedIcon(tilt);
   return (
     <svg className="marker-pin-shape" width={b.width} height={b.height} viewBox={`0 0 ${b.width} ${b.height}`} aria-hidden="true" focusable="false">
-      <path d={PIN_PATH} fill={s.color} stroke={PIN_OUTLINE} strokeWidth="1.75" strokeLinejoin="round" />
-      <circle cx={b.faceX} cy={b.faceY} r={b.faceR} fill={s.face} />
-      <MarkerIconArt icon={s.icon} size={16} x={b.iconX} y={b.iconY} />
+      <g transform={tilt ? `rotate(${tilt} ${b.tipX} ${b.tipY})` : undefined}>
+        <path d={PIN_PATH} fill={s.color} stroke={PIN_OUTLINE} strokeWidth="1.75" strokeLinejoin="round" />
+        <circle cx={b.faceX} cy={b.faceY} r={b.faceR} fill={s.face} />
+      </g>
+      <MarkerIconArt icon={s.icon} size={16} x={icon.x} y={icon.y} />
     </svg>
   );
 }

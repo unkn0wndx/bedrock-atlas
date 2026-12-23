@@ -1,0 +1,142 @@
+/* Íconos del mapa: el lienzo que se usa cuando hay muchos, los grupos y la entrada del teclado
+   (PinLayer.jsx). Los pines de estructura y los marcadores siguen en screens/map/map.css. */
+
+.map-pins-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* Las estructuras en su propia capa: al pasar el cursor una sube sobre sus vecinas, pero nunca
+   sobre los marcadores, que van después. */
+.map-pins-structures {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+}
+.map-pins-structures > :hover,
+.map-pins-structures > :focus-visible,
+.map-pins-structures > [aria-pressed='true'] {
+  z-index: 1;
+}
+.map-marker {
+  z-index: 1;
+}
+.map-marker:hover,
+.map-marker:focus-visible,
+.map-marker[aria-pressed='true'] {
+  z-index: 2;
+}
+
+/* Grupo: varias estructuras que se encimarían. Redondo y con número, para que no se confunda con
+   un pin. El aro se reparte por estado (el mismo dibujo está en pin-sprites.mjs, drawGroup). */
+.map-group {
+  /* Los mismos de tokens.css ([data-status]); un aro lleva varios a la vez. */
+  --ring-unchecked: #a3b1aa;
+  --ring-found: #6ea8fe;
+  --ring-completed: #57d38c;
+  --ring-missing: #f27b6b;
+  --ring-moved: #f4b740;
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: zoom-in;
+}
+/* Si una herramienta espera un punto, tocar el grupo lo da en vez de acercar. */
+.map-section[data-picking] .map-group {
+  cursor: inherit;
+}
+.map-group-face {
+  width: var(--group-size, 30px);
+  height: var(--group-size, 30px);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  background: linear-gradient(#151b18, #151b18) padding-box, var(--group-ring) border-box;
+  box-shadow: 0 0 0 1px rgba(5, 8, 7, 0.85), 0 1px 4px rgba(0, 0, 0, 0.6);
+  color: #e6ece8;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  transition: transform 0.12s;
+}
+.map-group:hover .map-group-face {
+  transform: scale(1.12);
+}
+.map-group:focus-visible {
+  outline: none;
+}
+.map-group:focus-visible .map-group-face {
+  outline: 2px solid var(--info);
+  outline-offset: 3px;
+}
+.map-group[data-orphan='true']:not(:focus-visible) .map-group-face {
+  outline: 2px dotted #f4b740;
+  outline-offset: 2px;
+}
+.map-group-label {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 2px);
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--overlay-line);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  display: none;
+}
+.map-group:hover .map-group-label,
+.map-group:focus-visible .map-group-label {
+  display: block;
+}
+
+/* Un marcador con una estructura debajo: se toca de la mitad de la punta para arriba. */
+.map-marker[data-crowded='true'] {
+  height: 34px;
+}
+.map-marker[data-crowded='true'] > svg {
+  pointer-events: none;
+}
+
+/* Marcadores en abanico (markerTilts): se tocan en el dibujo y no en su cuadro, que taparía a los
+   de junto. */
+.map-marker[data-fanned='true'] {
+  pointer-events: none;
+}
+.map-marker[data-fanned='true'] > svg {
+  overflow: visible;
+}
+.map-marker[data-fanned='true'] > svg :is(path, circle) {
+  pointer-events: auto;
+}
+
+/* Parada de Tab de los íconos: al recibir el foco lo pasa al más cercano al centro. */
+.map-pins-entry {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
