@@ -16,6 +16,20 @@ import {
   withWorldFileExtension,
   worldFileCounts,
 } from '../../../core/worlds/atlas-file.mjs';
+import {
+  DEVICE_NAME_MAX,
+  applySyncPlan,
+  buildSyncFile,
+  deviceIdFromFileName,
+  genVersionsIn,
+  isDeviceId,
+  parseSyncFile,
+  planSync,
+  reviveRecord,
+  serializeSyncFile,
+  syncFileDataKey,
+  syncFileName,
+} from '../../../core/sync/index.mjs';
 import { genForGame, loadGenVersions } from './generations.js';
 import { encodePng } from './png.js';
 import { parseSeed, parseWorldName } from './validate.js';
@@ -24,6 +38,7 @@ const DEFAULT_NEWEST_GEN = '26.60';
 const SETTINGS_SCHEDULES = ['daily-on-close', 'on-change', 'weekly', 'manual'];
 const THEMES = ['dark', 'light', 'system'];
 const MB = 1024 * 1024;
+const SUGGESTED_SYNC_FOLDER = 'C:\\Users\\Usuario\\OneDrive\\Bedrock Atlas\\Sincronización';
 const GB = 1024 * MB;
 
 /**
@@ -33,7 +48,10 @@ const GB = 1024 * MB;
  * @property {string} [version]               Versión de la app que informa `app.info()`.
  * @property {string} [dataDir]               Carpeta de datos que informa `app.info()`.
  * @property {() => Promise<string[]>} [genVersions]  Generaciones conocidas (por defecto, las del motor).
- * @property {Map<string, string>} [files]    "Disco" de archivos exportados (ruta → texto); se puede compartir entre dos API.
+ * @property {Map<string, string>} [files]    "Disco" de archivos exportados y de la carpeta de sincronización
+ *                                             (ruta → texto); si dos API comparten el mismo, se pueden sincronizar.
+ * @property {string} [deviceId]              Id de este "dispositivo" para la sincronización (UUID).
+ * @property {string} [deviceName]            Nombre del dispositivo por defecto.
  */
 
 /**
@@ -49,10 +67,15 @@ export function createMockAtlas(options = {}) {
 
   /** Todo el estado. Se clona completo para los respaldos. */
   let state = options.empty ? emptyState() : sampleState(now());
+  if (options.deviceName) state.settings.deviceName = String(options.deviceName).slice(0, DEVICE_NAME_MAX);
   const backups = options.empty ? [] : sampleBackups(now(), state);
   /** Archivos .atlas.json "en disco": ruta → texto. El último exportado es el que ofrece dialog.openFile. */
   const files = options.files ?? new Map();
   let lastFile = null;
+
+  // Sincronización (ADR 0009): el archivo de cada dispositivo vive en `files`, en la carpeta elegida.
+  const deviceId = isDeviceId(options.deviceId) ? options.deviceId : randomDeviceId();
+  const sync = { lastSyncAt: null, lastError: null, revision: 0, lastChanges: null, devices: [], writtenKey: null, revive: null };
 
   // ---------- utilidades internas ----------
 
@@ -137,6 +160,109 @@ export function createMockAtlas(options = {}) {
   function publicBackup(b) {
     const { data, ...rest } = b;
     return clone(rest);
+  }
+
+  // ---------- sincronización ----------
+
+  /** Guarda una lápida (si ya hay una más nueva, se queda esa). */
+  function putTomb(list, same, tomb) {
+    const i = list.findIndex(same);
+    if (i < 0) list.push(tomb);
+    else if (tomb.deletedAt > list[i].deletedAt) list[i] = tomb;
+  }
+
+  /** Lo que se sincroniza, con la forma de core/sync. */
+  function syncState() {
+    return {
+      worlds: state.worlds.map((w) => ({ ...w, aliases: state.aliases[w.id] ?? [] })),
+      marks: state.marks,
+      markers: state.markers,
+      deleted: state.deleted,
+    };
+  }
+
+  function setSyncState(next) {
+    const aliases = {};
+    const worlds = next.worlds.map(({ aliases: list, ...w }) => {
+      if (list?.length) aliases[w.id] = [...list];
+      return w;
+    });
+    const ids = new Set(worlds.map((w) => w.id));
+    state = { ...state, worlds, marks: next.marks, markers: next.markers, deleted: next.deleted, aliases, snapshots: state.snapshots.filter((x) => ids.has(x.worldId)) };
+  }
+
+  const syncFolder = () => state.settings.syncFolder;
+  const inFolder = (folder, name) => `${folder.replace(/[\\/]+$/, '')}\\${name}`;
+
+  function writeOwnSyncFile() {
+    const folder = syncFolder();
+    const file = buildSyncFile({
+      appVersion: options.version ?? '0.1.0',
+      device: { id: deviceId, name: state.settings.deviceName },
+      writtenAt: nowIso(),
+      state: syncState(),
+    });
+    const key = `${folder}|${syncFileDataKey(file)}`;
+    const path = inFolder(folder, syncFileName(deviceId));
+    if (key === sync.writtenKey && files.has(path)) return;
+    files.set(path, serializeSyncFile(file));
+    sync.writtenKey = key;
+  }
+
+  async function syncNow() {
+    const folder = syncFolder();
+    if (!folder) throw new Error('La sincronización está apagada: primero elige una carpeta.');
+    const known = await genVersions().catch(() => null);
+    const prefix = inFolder(folder, '');
+    const remotes = [];
+    const devices = [];
+    for (const [path, text] of [...files].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      if (!path.startsWith(prefix)) continue;
+      const id = deviceIdFromFileName(path.slice(prefix.length));
+      if (!id || id === deviceId) continue;
+      let file = null;
+      let problem = null;
+      try {
+        file = parseSyncFile(text, { expectedDeviceId: id });
+        const unknown = known && genVersionsIn(file.state).find((v) => !known.includes(v));
+        if (unknown) problem = `Usa la generación ${unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas en este dispositivo.`;
+        else remotes.push({ deviceId: id, state: file.state });
+      } catch (error) {
+        problem = error.message;
+      }
+      devices.push({ deviceId: id, name: file?.device.name ?? null, updatedAt: file?.writtenAt ?? null, problem });
+    }
+    const plan = planSync({ local: syncState(), remotes, now: nowIso(), revive: sync.revive });
+    if (plan.hasWork) {
+      if (plan.worlds.remove.length) makeBackup('pre-sync');
+      else if (plan.genChanges.length) makeBackup('pre-gen-change');
+      setSyncState(applySyncPlan(syncState(), plan));
+    }
+    sync.revive = null;
+    writeOwnSyncFile();
+    sync.devices = devices;
+    sync.lastError = null;
+    sync.lastSyncAt = nowIso();
+    if (plan.changed) {
+      sync.revision++;
+      sync.lastChanges = { ...plan.summary };
+    }
+  }
+
+  function syncStatus() {
+    const folder = syncFolder();
+    return clone({
+      state: folder ? (sync.lastError ? 'error' : 'idle') : 'off',
+      folder,
+      suggestedFolder: SUGGESTED_SYNC_FOLDER,
+      deviceId,
+      deviceName: state.settings.deviceName,
+      lastSyncAt: folder ? sync.lastSyncAt : null,
+      lastError: folder ? sync.lastError : null,
+      revision: sync.revision,
+      lastChanges: sync.lastChanges,
+      devices: folder ? sync.devices : [],
+    });
   }
 
   /** Lee y valida un archivo exportado en esta sesión, como haría la app con uno del disco. */
@@ -265,6 +391,9 @@ export function createMockAtlas(options = {}) {
 
       async remove(id) {
         findWorld(id);
+        const deletedAt = nowIso();
+        for (const wid of [id, ...(state.aliases[id] ?? [])]) putTomb(state.deleted.worlds, (t) => t.id === wid, { id: wid, deletedAt });
+        delete state.aliases[id];
         state.worlds = state.worlds.filter((w) => w.id !== id);
         state.marks = state.marks.filter((m) => m.worldId !== id);
         state.markers = state.markers.filter((m) => m.worldId !== id);
@@ -394,11 +523,15 @@ export function createMockAtlas(options = {}) {
         const i = state.marks.findIndex((m) => sameMark(m, worldId, mark));
         if (i >= 0) state.marks[i] = mark;
         else state.marks.push(mark);
+        state.deleted.marks = state.deleted.marks.filter((t) => !sameMark(t, worldId, mark));
         return publicMark(mark);
       },
 
       async clear(worldId, key = {}) {
         findWorld(worldId);
+        if (!state.marks.some((m) => sameMark(m, worldId, key))) return;
+        const { dim, type, predX, predZ } = key;
+        putTomb(state.deleted.marks, (t) => sameMark(t, worldId, key), { worldId, dim, type, predX, predZ, deletedAt: nowIso() });
         state.marks = state.marks.filter((m) => !sameMark(m, worldId, key));
       },
     },
@@ -431,6 +564,7 @@ export function createMockAtlas(options = {}) {
         const before = state.markers.length;
         state.markers = state.markers.filter((m) => m.id !== id);
         if (state.markers.length === before) throw new Error('No encontramos ese marcador.');
+        putTomb(state.deleted.markers, (t) => t.id === id, { id, deletedAt: nowIso() });
       },
     },
 
@@ -513,10 +647,24 @@ export function createMockAtlas(options = {}) {
         if (!target) throw new Error('No encontramos ese respaldo.');
         const safety = makeBackup('pre-restore');
         const keepSettings = state.settings; // los ajustes de esta PC no viajan en el respaldo
-        state = clone(target.data);
+        // Lo que ya estaba borrado no vuelve a borrar lo que trae el respaldo (ADR 0009).
+        const revive = reviveRecord(state.deleted, sync.revive);
+        state = { aliases: {}, ...clone(target.data) };
+        state.deleted ??= emptyDeleted();
         state.settings = keepSettings;
         state.backupStatus = { lastBackupAt: safety.createdAt, lastResult: 'ok', lastError: null };
+        sync.revive = revive;
         return { safetyBackupId: safety.id };
+      },
+    },
+
+    sync: {
+      async status() {
+        return syncStatus();
+      },
+      async now() {
+        await syncNow();
+        return syncStatus();
       },
     },
 
@@ -527,7 +675,7 @@ export function createMockAtlas(options = {}) {
 
       async set(patch = {}) {
         const next = { ...state.settings };
-        for (const [key, value] of Object.entries(patch)) {
+        for (let [key, value] of Object.entries(patch)) {
           switch (key) {
             case 'theme':
               if (!THEMES.includes(value)) throw new Error(`Tema desconocido: "${value}".`);
@@ -547,10 +695,23 @@ export function createMockAtlas(options = {}) {
             case 'checkUpdates':
               if (typeof value !== 'boolean') throw new Error(`El ajuste "${key}" debe ser sí o no.`);
               break;
+            case 'syncFolder':
+              if (value === null) break;
+              if (typeof value !== 'string' || !/^([a-z]:[\\/]|\\\\|\/)/i.test(value.trim())) throw new Error('Elige una carpeta completa para sincronizar');
+              value = value.trim();
+              break;
+            case 'deviceName':
+              value = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+              if (!value) throw new Error('Escribe un nombre para este dispositivo');
+              if (value.length > DEVICE_NAME_MAX) throw new Error(`El nombre del dispositivo es demasiado largo (máximo ${DEVICE_NAME_MAX} letras)`);
+              break;
             default:
               throw new Error(`Ajuste desconocido: "${key}".`);
           }
           next[key] = value;
+        }
+        if (next.syncFolder !== state.settings.syncFolder) {
+          Object.assign(sync, { lastSyncAt: null, lastError: null, lastChanges: null, devices: [], writtenKey: null });
         }
         state.settings = next;
         return clone(next);
@@ -627,12 +788,28 @@ function backupFileName(iso, kind, existing) {
   return name;
 }
 
+/** Id de dispositivo al azar (UUID v4), sin depender de Node ni del navegador. */
+function randomDeviceId() {
+  if (typeof globalThis.crypto?.randomUUID === 'function') return globalThis.crypto.randomUUID();
+  const hex = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16));
+  hex[12] = '4';
+  hex[16] = '89ab'[Math.floor(Math.random() * 4)];
+  const h = hex.join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+function emptyDeleted() {
+  return { worlds: [], markers: [], marks: [] };
+}
+
 function emptyState() {
   return {
     worlds: [],
     marks: [],
     markers: [],
     snapshots: [],
+    deleted: emptyDeleted(),
+    aliases: {},
     detected: [],
     settings: defaultSettings(),
     backupStatus: { lastBackupAt: null, lastResult: null, lastError: null },
@@ -649,6 +826,8 @@ function defaultSettings() {
     showChunkGrid: true,
     showSlimeChunks: false,
     checkUpdates: true,
+    syncFolder: null,
+    deviceName: 'Este dispositivo',
   };
 }
 
@@ -851,6 +1030,8 @@ function sampleState(base) {
     marks,
     markers,
     snapshots,
+    deleted: emptyDeleted(),
+    aliases: {},
     detected,
     settings: defaultSettings(),
     backupStatus: { lastBackupAt: at(base, { hours: 2 }), lastResult: 'ok', lastError: null },

@@ -23,7 +23,8 @@ import WorldFileIcon from './dialogs/WorldFileIcon.jsx';
 
 /**
  * Props de ui/src/screens/README.md: `{ onNavigate }`. El armazón además pasa
- * `world` (para las fotos del mapa), `settings`, `onBackupsChanged` y `onDataRestored`;
+ * `world` (para las fotos del mapa), `settings`, `onBackupsChanged`, `onDataRestored` y
+ * `dataVersion` (sube cuando una sincronización trajo cambios, que pueden traer un respaldo);
  * sin ellos la pantalla igual funciona.
  *
  * @param {{
@@ -32,9 +33,10 @@ import WorldFileIcon from './dialogs/WorldFileIcon.jsx';
  *   settings?: import('../../../core/api/contract.mjs').Settings|null,
  *   onBackupsChanged?: () => void,
  *   onDataRestored?: () => Promise<unknown>|void,
+ *   dataVersion?: number,
  * }} props
  */
-export default function BackupsScreen({ onNavigate, world = null, settings: settingsProp = null, onBackupsChanged, onDataRestored }) {
+export default function BackupsScreen({ onNavigate, world = null, settings: settingsProp = null, onBackupsChanged, onDataRestored, dataVersion = 0 }) {
   const [status, setStatus] = useState(null);
   const [list, setList] = useState(null);
   const [ownSettings, setOwnSettings] = useState(null);
@@ -57,6 +59,11 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
     if (!settingsProp) atlas.settings.get().then(setOwnSettings).catch(() => {});
     return () => clearTimeout(doneTimer.current);
   }, []);
+
+  // Una sincronización que borró un mundo deja un respaldo "Antes de sincronizar".
+  useEffect(() => {
+    if (dataVersion) load().catch(() => {});
+  }, [dataVersion, load]);
 
   async function backupNow() {
     setCreating('busy');

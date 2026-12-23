@@ -24,6 +24,8 @@ test('los ajustes empiezan con los valores por defecto', () => {
     showChunkGrid: true,
     showSlimeChunks: false,
     checkUpdates: true,
+    syncFolder: null,
+    deviceName: 'Este dispositivo',
   });
   assert.equal(DEFAULT_SETTINGS.backupKeep, 30);
 });

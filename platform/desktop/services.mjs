@@ -4,13 +4,16 @@
 // El proceso principal de Electron crea un solo objeto con createServices() y conecta
 // cada método a su canal de IPC: 'worlds.list' → services.worlds.list(...args).
 // 'dialog.pickFolder' no está aquí: lo maneja el proceso principal con el diálogo de Electron.
-// Al cerrar la app: `await services.onQuit()` (respaldo automático si toca) y luego `await services.close()`.
+// Al cerrar la app: `await services.onQuit()` (escribe el archivo de sincronización y hace el
+// respaldo automático si toca) y luego `await services.close()`.
+// La sincronización en segundo plano (ADR 0009) solo corre si se llama a `startBackgroundSync()`.
 //
 // Todas las llamadas pasan por una cola, una a la vez: ninguna ve la base a medio
 // restaurar y ningún cambio se pierde mientras se copia un respaldo.
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
+import { hostname } from 'node:os';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { BACKUP_KINDS, WORLD_FILE_EXTENSION } from '../../core/api/contract.mjs';
 import {
   backupsToRotate,
@@ -20,7 +23,19 @@ import {
   shouldAutoBackup,
 } from '../../core/backup/index.mjs';
 import { MIGRATIONS, createRepositories, getSchemaVersion, migrate } from '../../core/db/index.mjs';
+import { SYNC_REVIVE_KEY } from '../../core/db/sync.mjs';
 import { gameVersionText } from '../../core/db/validate.mjs';
+import {
+  buildSyncFile,
+  cleanDeviceName,
+  genVersionsIn,
+  parseReviveRecord,
+  planSync,
+  reviveRecord,
+  serializeSyncFile,
+  syncFileDataKey,
+  syncFileName,
+} from '../../core/sync/index.mjs';
 import {
   WORLD_FILE_MAX_BYTES,
   buildWorldFile,
@@ -34,6 +49,15 @@ import { backupFilePath, defaultBackupFolder, listBackupFiles, writeBackup } fro
 import { bedrockWorldRoots } from './bedrock-worlds.mjs';
 import { inspectDatabaseFile, openDatabase, removeSidecarFiles } from './database.mjs';
 import { detectLocalWorlds } from './local-worlds.mjs';
+import {
+  loadDeviceId,
+  readOtherDevices,
+  readOwnFile,
+  suggestedSyncFolder,
+  watchOtherDevices,
+  writeOwnFile,
+  writeTextAtomic,
+} from './sync-folder.mjs';
 
 export const DB_FILE = 'atlas.db';
 
@@ -42,6 +66,16 @@ export const DB_FILE = 'atlas.db';
 const STATUS_KEYS = ['backup.last_at', 'backup.last_result', 'backup.last_error'];
 // Valor de meta.change_seq en el último respaldo: si cambió, hubo cambios desde entonces.
 const LAST_SEQ_KEY = 'backup.last_seq';
+// Ajustes de cada dispositivo: restaurar un respaldo no los toma del respaldo.
+const DEVICE_SETTINGS = ['backupFolder', 'syncFolder', 'deviceName'];
+
+/** Tiempos de la sincronización en segundo plano (ms). */
+const SYNC_TIMING = Object.freeze({
+  start: 2_000, // después de abrir la app
+  interval: 3 * 60_000, // revisión periódica de la carpeta
+  watch: 2_000, // después de que cambia el archivo de otro dispositivo
+  write: 4_000, // después de un cambio local, para escribir el archivo propio
+});
 
 function readAppVersion() {
   try {
@@ -60,12 +94,16 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  *   now?: () => Date,
  *   appVersion?: string,
  *   migrations?: readonly import('../../core/db/migrations.mjs').Migration[],
+ *   hostName?: string,
+ *   syncTiming?: Partial<typeof SYNC_TIMING>,
  * }} options
  *   - dataDir: carpeta de datos de la app (en Electron, `app.getPath('userData')`). Ahí vive atlas.db.
  *   - env: variables de entorno de donde salen OneDrive, Documentos y la carpeta del juego.
  *   - now: reloj (para pruebas).
  *   - appVersion: versión de la app; por defecto la de package.json.
  *   - migrations: solo se cambia en pruebas.
+ *   - hostName: nombre de la PC, para el nombre del dispositivo por defecto.
+ *   - syncTiming: tiempos de la sincronización en segundo plano (para pruebas).
  */
 export async function createServices({
   dataDir,
@@ -73,6 +111,8 @@ export async function createServices({
   now = () => new Date(),
   appVersion = readAppVersion(),
   migrations = MIGRATIONS,
+  hostName = hostname(),
+  syncTiming = {},
 } = /** @type {any} */ ({})) {
   if (!dataDir) throw new Error('Falta la carpeta de datos de la app');
   const dir = resolve(dataDir);
@@ -80,6 +120,9 @@ export async function createServices({
   const dbPath = join(dir, DB_FILE);
   const defaultFolder = defaultBackupFolder(env);
   const latestSchema = migrations[migrations.length - 1].version;
+  const timing = { ...SYNC_TIMING, ...syncTiming };
+  const deviceId = loadDeviceId(dir);
+  const settingsDefaults = { backupFolder: defaultFolder, deviceName: cleanDeviceName(hostName, 'Esta PC') };
 
   /** @type {import('node:sqlite').DatabaseSync|null} */
   let db = null;
@@ -104,7 +147,7 @@ export async function createServices({
     return repos;
   };
 
-  const repositoriesFor = (conn) => createRepositories(conn, { now, settingsDefaults: { backupFolder: defaultFolder } });
+  const repositoriesFor = (conn) => createRepositories(conn, { now, settingsDefaults });
 
   function attach(conn) {
     db = conn;
@@ -215,7 +258,12 @@ export async function createServices({
 
     const safety = await makeBackup('pre-restore');
     const safetyPath = join(folder, safety.id);
-    const device = { backupFolder: rep.settings.getStored('backupFolder'), status: rep.meta.getMany(STATUS_KEYS) };
+    const device = {
+      settings: Object.fromEntries(DEVICE_SETTINGS.map((key) => [key, rep.settings.getStored(key)])),
+      status: rep.meta.getMany(STATUS_KEYS),
+      // Lo que ya estaba borrado aquí: no vuelve a borrar lo que trae el respaldo (ADR 0009).
+      revive: reviveRecord(rep.sync.exportState().deleted, parseReviveRecord(rep.meta.get(SYNC_REVIVE_KEY))),
+    };
 
     closeDb();
     try {
@@ -230,8 +278,11 @@ export async function createServices({
     }
 
     const restored = r();
-    restored.settings.setStored('backupFolder', device.backupFolder);
+    for (const [key, value] of Object.entries(device.settings)) restored.settings.setStored(key, value);
     restored.meta.setMany(device.status);
+    // Lo que el respaldo trae y ya estaba borrado vuelve en la próxima sincronización, en vez
+    // de volver a borrarse (planSync, ADR 0009).
+    restored.meta.set(SYNC_REVIVE_KEY, JSON.stringify(device.revive));
     // Lo restaurado ya está en un respaldo: no cuenta como cambio pendiente.
     restored.meta.set(LAST_SEQ_KEY, restored.meta.changeSeq());
     return { safetyBackupId: safety.id };
@@ -262,6 +313,200 @@ export async function createServices({
   }
 
   await open();
+
+  // ---------------------------------------------------------------- sincronización (ADR 0009)
+
+  const suggestedFolder = suggestedSyncFolder(env);
+  const sync = {
+    running: false,
+    lastSyncAt: /** @type {string|null} */ (null),
+    lastError: /** @type {string|null} */ (null),
+    revision: 0,
+    lastChanges: null,
+    devices: [],
+    /** Carpeta y contenido del último archivo propio escrito (para no reescribirlo igual). */
+    written: { folder: /** @type {string|null} */ (null), key: /** @type {string|null} */ (null) },
+  };
+  /** Copia de los ajustes de sincronización, para dar el estado sin esperar la cola. */
+  let syncConf = { folder: /** @type {string|null} */ (null), deviceName: '' };
+  function readSyncConf() {
+    const s = r().settings.get();
+    const changed = s.syncFolder !== syncConf.folder;
+    syncConf = { folder: s.syncFolder, deviceName: s.deviceName };
+    if (changed) {
+      sync.lastSyncAt = null;
+      sync.lastError = null;
+      sync.lastChanges = null;
+      sync.devices = [];
+    }
+    return changed;
+  }
+  readSyncConf();
+
+  /** Escribe el archivo de este dispositivo si su contenido cambió. Supone que ya se tiene la cola. */
+  function writeOwn() {
+    const folder = syncConf.folder;
+    if (!folder || !repos) return false;
+    const file = buildSyncFile({
+      appVersion,
+      device: { id: deviceId, name: syncConf.deviceName },
+      writtenAt: now().toISOString(),
+      state: repos.sync.exportState(),
+    });
+    const key = syncFileDataKey(file);
+    const known = sync.written.folder === folder ? sync.written.key : null;
+    if (known === key && existsSync(join(folder, syncFileName(deviceId)))) return false;
+    if (known === null) {
+      // Recién abierta la app: si el archivo de la carpeta ya dice lo mismo, no se toca.
+      const onDisk = readOwnFile(folder, deviceId);
+      if (onDisk && syncFileDataKey(onDisk) === key) {
+        sync.written = { folder, key };
+        return false;
+      }
+    }
+    writeOwnFile(folder, deviceId, serializeSyncFile(file));
+    sync.written = { folder, key };
+    return true;
+  }
+
+  /**
+   * Lee los archivos de los otros dispositivos, une lo de ellos con la base y escribe el
+   * archivo propio. Supone que ya se tiene la cola. Nunca lanza: el error queda en el estado.
+   */
+  async function syncOnce() {
+    const folder = syncConf.folder;
+    if (!folder || !repos) return;
+    sync.running = true;
+    try {
+      const rep = r();
+      try {
+        mkdirSync(folder, { recursive: true });
+      } catch {
+        // un disco que no está: lo dice readOtherDevices
+      }
+      const entries = readOtherDevices(folder, deviceId);
+      const engine = await getEngine();
+      const known = new Set(engine.versions.map((v) => v.name));
+      const remotes = [];
+      const devices = [];
+      for (const entry of entries) {
+        let problem = entry.problem;
+        if (entry.file) {
+          const unknown = genVersionsIn(entry.file.state).find((v) => !known.has(v));
+          if (unknown) {
+            problem = `Usa la generación ${unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas en este dispositivo.`;
+          } else {
+            remotes.push({ deviceId: entry.deviceId, state: entry.file.state });
+          }
+        }
+        devices.push({
+          deviceId: entry.deviceId,
+          name: entry.file?.device.name ?? null,
+          updatedAt: entry.file?.writtenAt ?? null,
+          problem,
+        });
+      }
+
+      const revive = parseReviveRecord(rep.meta.get(SYNC_REVIVE_KEY));
+      const plan = planSync({ local: rep.sync.exportState(), remotes, now: now().toISOString(), revive });
+      let blocked = null;
+      if (plan.hasWork) {
+        // Antes de borrar un mundo o cambiarle la generación, un respaldo (no rota).
+        const kind = plan.worlds.remove.length ? 'pre-sync' : plan.genChanges.length ? 'pre-gen-change' : null;
+        try {
+          if (kind) await makeBackup(kind);
+        } catch (error) {
+          blocked = `No se sincronizó para no arriesgar tus datos: ${lowerFirst(error.message)}`;
+        }
+        if (!blocked) rep.sync.applyPlan(plan);
+      }
+      if (!blocked) rep.meta.set(SYNC_REVIVE_KEY, null);
+      writeOwn();
+
+      sync.devices = devices;
+      sync.lastError = blocked;
+      if (!blocked) {
+        sync.lastSyncAt = now().toISOString();
+        if (plan.changed) {
+          sync.revision++;
+          sync.lastChanges = { ...plan.summary };
+        }
+      }
+    } catch (error) {
+      sync.lastError = error.message;
+    } finally {
+      sync.running = false;
+    }
+  }
+
+  /** @returns {import('../../core/api/contract.mjs').SyncStatus} */
+  function syncStatus() {
+    const folder = syncConf.folder;
+    return {
+      state: !folder ? 'off' : sync.running ? 'syncing' : sync.lastError ? 'error' : 'idle',
+      folder,
+      suggestedFolder,
+      deviceId,
+      deviceName: syncConf.deviceName,
+      lastSyncAt: folder ? sync.lastSyncAt : null,
+      lastError: folder ? sync.lastError : null,
+      revision: sync.revision,
+      lastChanges: sync.lastChanges ? { ...sync.lastChanges } : null,
+      devices: folder ? sync.devices.map((d) => ({ ...d })) : [],
+    };
+  }
+
+  // En segundo plano: al abrir, cada pocos minutos, cuando cambia el archivo de otro
+  // dispositivo y poco después de un cambio local (solo escribe el archivo propio).
+  let background = false;
+  const timers = { soon: null, write: null, interval: null };
+  let watching = { folder: /** @type {string|null} */ (null), stop: () => {} };
+
+  function syncSoon(delay) {
+    if (!background || !syncConf.folder) return;
+    clearTimeout(timers.soon);
+    timers.soon = setTimeout(() => exclusive(syncOnce), delay);
+    timers.soon.unref?.();
+  }
+
+  function writeSoon() {
+    if (!background || !syncConf.folder) return;
+    clearTimeout(timers.write);
+    timers.write = setTimeout(
+      () =>
+        exclusive(async () => {
+          try {
+            writeOwn();
+          } catch (error) {
+            sync.lastError = error.message;
+          }
+        }),
+      timing.write,
+    );
+    timers.write.unref?.();
+  }
+
+  function rewatch() {
+    if (!background || watching.folder === syncConf.folder) return;
+    watching.stop();
+    const folder = syncConf.folder;
+    watching = { folder, stop: folder ? watchOtherDevices(folder, deviceId, () => syncSoon(timing.watch)) : () => {} };
+  }
+
+  function stopBackground() {
+    background = false;
+    for (const key of ['soon', 'write']) clearTimeout(timers[key]);
+    clearInterval(timers.interval);
+    watching.stop();
+    watching = { folder: null, stop: () => {} };
+  }
+
+  /** Después de un cambio del usuario: escribir el archivo propio dentro de un rato. */
+  const afterChange = (promise) =>
+    promise.then((value) => {
+      writeSoon();
+      return value;
+    });
 
   // ---------------------------------------------------------------- motor
 
@@ -307,7 +552,7 @@ export async function createServices({
       },
 
       add: (input) =>
-        exclusive(async () => {
+        afterChange(exclusive(async () => {
           if (!isObject(input)) throw new Error('Mundo: faltan los datos');
           if (input.seed == null || String(input.seed).trim() === '') throw new Error('Falta la seed');
           const engine = await getEngine();
@@ -322,10 +567,10 @@ export async function createServices({
             await assertGenVersion(genVersion);
           }
           return r().worlds.add({ ...input, seed, genVersion });
-        }),
+        })),
 
       update: (id, patch) =>
-        exclusive(async () => {
+        afterChange(exclusive(async () => {
           const rep = r();
           const world = rep.worlds.get(id);
           if (!world) throw new Error('No existe ese mundo');
@@ -334,12 +579,12 @@ export async function createServices({
             await makeBackup('pre-gen-change');
           }
           return r().worlds.update(id, patch);
-        }),
+        })),
 
       remove: (id) =>
-        exclusive(async () => {
+        afterChange(exclusive(async () => {
           r().worlds.remove(id);
-        }),
+        })),
 
       // Exportar e importar un mundo (.atlas.json): docs/architecture.md y ADR 0006.
       export: (id, filePath) =>
@@ -371,7 +616,7 @@ export async function createServices({
         }),
 
       import: (filePath, options) =>
-        exclusive(async () => {
+        afterChange(exclusive(async () => {
           const rep = r();
           if (!isObject(options) || !['new', 'merge'].includes(options.mode)) {
             throw new Error('Elige si el archivo se agrega como mundo nuevo o se une con uno tuyo');
@@ -401,30 +646,30 @@ export async function createServices({
             updated: result.updated,
             safetyBackupId: safety.id,
           };
-        }),
+        })),
     },
 
     marks: {
       list: (worldId, dim) => exclusive(async () => r().marks.list(worldId, dim)),
       set: (worldId, input) =>
-        exclusive(async () => {
+        afterChange(exclusive(async () => {
           if (isObject(input) && typeof input.genVersion === 'string') await assertGenVersion(input.genVersion);
           return r().marks.set(worldId, input);
-        }),
+        })),
       clear: (worldId, key) =>
-        exclusive(async () => {
+        afterChange(exclusive(async () => {
           r().marks.clear(worldId, key);
-        }),
+        })),
     },
 
     markers: {
       list: (worldId, dim) => exclusive(async () => r().markers.list(worldId, dim)),
-      create: (worldId, input) => exclusive(async () => r().markers.create(worldId, input)),
-      update: (id, patch) => exclusive(async () => r().markers.update(id, patch)),
+      create: (worldId, input) => afterChange(exclusive(async () => r().markers.create(worldId, input))),
+      update: (id, patch) => afterChange(exclusive(async () => r().markers.update(id, patch))),
       remove: (id) =>
-        exclusive(async () => {
+        afterChange(exclusive(async () => {
           r().markers.remove(id);
-        }),
+        })),
     },
 
     search: {
@@ -460,13 +705,32 @@ export async function createServices({
           r();
           return makeBackup(kind);
         }),
-      restore: (id) => exclusive(() => restore(id)),
+      restore: (id) =>
+        exclusive(async () => {
+          const result = await restore(id);
+          if (readSyncConf()) rewatch();
+          syncSoon(timing.watch);
+          return result;
+        }),
+    },
+
+    sync: {
+      status: async () => syncStatus(),
+      now: () =>
+        exclusive(async () => {
+          if (!syncConf.folder) throw new Error('La sincronización está apagada: primero elige una carpeta.');
+          await syncOnce();
+          return syncStatus();
+        }),
     },
 
     settings: {
       get: () => exclusive(async () => r().settings.get()),
       set: (patch) =>
         exclusive(async () => {
+          if (isObject(patch) && typeof patch.syncFolder === 'string') {
+            patch = { ...patch, syncFolder: syncFolderTarget(patch.syncFolder, { env, dataDir: dir }) };
+          }
           if (isObject(patch) && patch.backupFolder !== undefined) {
             const folder = typeof patch.backupFolder === 'string' ? patch.backupFolder.trim() : '';
             if (!folder || !isAbsolute(folder)) throw new Error('Elige una carpeta completa para los respaldos');
@@ -476,8 +740,29 @@ export async function createServices({
               throw new Error(`No se pudo usar esa carpeta: ${error.message}`);
             }
           }
-          return r().settings.set(patch);
+          const settings = r().settings.set(patch);
+          const before = syncConf.deviceName;
+          if (readSyncConf()) {
+            rewatch();
+            syncSoon(timing.watch);
+          } else if (syncConf.deviceName !== before) {
+            writeSoon();
+          }
+          return settings;
         }),
+    },
+
+    /**
+     * Empieza la sincronización en segundo plano (solo la app de verdad; las pruebas usan
+     * `sync.now()`). `close()` la detiene.
+     */
+    startBackgroundSync() {
+      if (background) return;
+      background = true;
+      rewatch();
+      syncSoon(timing.start);
+      timers.interval = setInterval(() => exclusive(syncOnce), timing.interval);
+      timers.interval.unref?.();
     },
 
     /**
@@ -492,6 +777,13 @@ export async function createServices({
     onQuit: () =>
       exclusive(async () => {
         if (!repos) return null;
+        // Primero el archivo de sincronización: lo último que se cambió llega a los otros dispositivos.
+        clearTimeout(timers.write);
+        try {
+          writeOwn();
+        } catch {
+          // sin conexión o la carpeta no está: se escribe la próxima vez que se abra la app
+        }
         try {
           const rep = repos;
           const settings = rep.settings.get();
@@ -511,8 +803,11 @@ export async function createServices({
         }
       }),
 
-    /** Cierra la base. Después de esto cualquier llamada falla. */
-    close: () => exclusive(async () => closeDb()),
+    /** Detiene la sincronización en segundo plano y cierra la base. Después de esto cualquier llamada falla. */
+    close: () => {
+      stopBackground();
+      return exclusive(async () => closeDb());
+    },
   };
 }
 
@@ -549,17 +844,26 @@ function exportTarget(filePath, env) {
   return target;
 }
 
-/** Escribe el texto como UTF-8 en `<archivo>.tmp` y lo renombra: nunca queda un archivo a medias. */
-function writeTextAtomic(target, text) {
-  const tmp = `${target}.tmp`;
-  try {
-    writeFileSync(tmp, text, 'utf8');
-    renameSync(tmp, target);
-  } catch (error) {
-    rmSync(tmp, { force: true });
-    throw new Error(`No se pudo guardar ${basename(target)}: ${error.message}`);
+/**
+ * Carpeta de sincronización elegida: completa, fuera de la carpeta del juego y de los datos
+ * de la app, y creada si no existe.
+ */
+function syncFolderTarget(value, { env, dataDir }) {
+  const chosen = value.trim();
+  if (!chosen || !isAbsolute(chosen)) throw new Error('Elige una carpeta completa para sincronizar');
+  const folder = resolve(chosen);
+  for (const root of bedrockWorldRoots(env)) {
+    if (isInside(folder, root.base)) {
+      throw new Error('No guardamos archivos en la carpeta de mundos del juego. Elige otra, por ejemplo una de OneDrive.');
+    }
   }
-  return statSync(target).size;
+  if (isInside(folder, dataDir)) throw new Error('Elige una carpeta fuera de los datos de la app, por ejemplo una de OneDrive.');
+  try {
+    mkdirSync(folder, { recursive: true });
+  } catch (error) {
+    throw new Error(`No se pudo usar esa carpeta: ${error.message}`);
+  }
+  return folder;
 }
 
 /** Lee y valida un .atlas.json. Solo lee: nunca escribe ni mueve el archivo. */

@@ -8,7 +8,8 @@
 //   en memoria; la app instalada nunca (ADR 0005).
 // - Los diálogos, el Explorador y las actualizaciones (app/electron/updater.mjs) los responde
 //   este proceso: MAIN_HANDLERS.
-// - Al cerrar, llama a services.onQuit() (respaldo automático) con un tiempo máximo.
+// - Al cerrar, llama a services.onQuit() (archivo de sincronización y respaldo automático) con un tiempo máximo.
+// - Fuera de la prueba de humo, arranca la sincronización en segundo plano (ADR 0009).
 //
 // Modos:
 //   npm run dev     ATLAS_DEV_SERVER_URL=http://localhost:5173/  (lo pone app/electron/dev.mjs)
@@ -130,6 +131,8 @@ async function start() {
   }
   // La búsqueda de versiones nuevas espera a que la ventana se vea y no la bloquea.
   mainWindow.once('ready-to-show', () => updater?.scheduleStartupCheck());
+  // Sincronización por carpeta: no hace nada mientras no se elija una carpeta en Ajustes.
+  services?.startBackgroundSync?.();
   mainWindow.loadURL(url).catch((err) => console.error('[atlas] No se pudo cargar la interfaz:', err));
 }
 

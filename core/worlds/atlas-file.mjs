@@ -207,7 +207,7 @@ function parseWorld(w) {
 }
 
 /** La seed va como texto de un entero de 64 bits con signo, escrito sin ceros de más (regla 2). */
-function seedFromFile(value) {
+export function seedFromFile(value) {
   const bad = 'La seed debe ser un número entero de 64 bits escrito como texto (por ejemplo "-1835621934").';
   if (typeof value !== 'string' || !/^-?\d{1,20}$/.test(value)) throw new Error(bad);
   const n = BigInt(value);
@@ -216,8 +216,8 @@ function seedFromFile(value) {
   return value;
 }
 
-/** @returns {StructureMark} */
-function parseMark(m) {
+/** Una marca de estructura del archivo (también la usa el archivo de sincronización). @returns {StructureMark} */
+export function parseMark(m) {
   const mark = {
     dim: oneOf(m.dim, DIMENSIONS, 'Dimensión'),
     type: requiredText(m.type, 'el tipo de estructura', 64),
@@ -237,8 +237,8 @@ function parseMark(m) {
   return mark;
 }
 
-/** @returns {WorldFileMarker} */
-function parseMarker(m) {
+/** Un marcador del archivo (también lo usa el archivo de sincronización). @returns {WorldFileMarker} */
+export function parseMarker(m) {
   if (typeof m.id !== 'string' || !MARKER_ID_RE.test(m.id)) throw new Error('El id del marcador no es válido');
   return {
     id: m.id,
@@ -281,7 +281,8 @@ function parseSnapshot(s) {
   };
 }
 
-function parseList(value, key, label, parseItem, describe, keyOf = null, duplicateText = '') {
+/** Lista de elementos: cada uno se valida y el error dice cuál falló. Con `keyOf`, no acepta repetidos. */
+export function parseList(value, key, label, parseItem, describe, keyOf = null, duplicateText = '') {
   if (!Array.isArray(value)) throw new Error(`El archivo está incompleto: falta la lista de ${label} ("${key}").`);
   const seen = new Set();
   return value.map((item, i) => {
@@ -300,7 +301,7 @@ function parseList(value, key, label, parseItem, describe, keyOf = null, duplica
 }
 
 /** Corre `fn` y, si falla, agrega dónde estaba el error. */
-function inFile(fn, prefix) {
+export function inFile(fn, prefix) {
   try {
     return fn();
   } catch (error) {
@@ -309,7 +310,7 @@ function inFile(fn, prefix) {
 }
 
 /** Fecha ISO 8601 con hora y zona, guardada siempre igual (`toISOString`) para poder compararla. */
-function isoText(value, label) {
+export function isoText(value, label) {
   if (typeof value !== 'string' || !ISO_RE.test(value) || Number.isNaN(Date.parse(value))) {
     throw new Error(`${upperFirst(label)} debe ser una fecha ISO 8601`);
   }
@@ -498,7 +499,7 @@ export function decodeBase64(text) {
 
 // ---------------------------------------------------------------- utilidades
 
-function isPlainObject(v) {
+export function isPlainObject(v) {
   return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 

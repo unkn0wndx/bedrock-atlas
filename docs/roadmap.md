@@ -55,9 +55,10 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 ## Fase 5: teléfono (idea)
 
 - [ ] Misma UI como app web instalable (PWA) o empaquetada con Capacitor.
-- [ ] Sincronización por la carpeta de OneDrive con registro de operaciones (ver `docs/architecture.md`).
+- [x] Sincronización por una carpeta compartida (OneDrive): cada dispositivo escribe su archivo y lee los de los demás, sin cuentas ni servidores. En escritorio y en la API en memoria (ADR 0009).
 - [x] Base: el archivo `.atlas.json` se une sin borrar nada y repetir la importación no cambia nada (sirve hoy para pasar datos a mano).
-- [ ] Llevar la cuenta de lo que se borra, para que un borrado también viaje entre dispositivos (ADR 0006).
+- [x] Llevar la cuenta de lo que se borra (lápidas), para que un borrado también viaje entre dispositivos, con un respaldo `pre-sync` antes de borrar un mundo (ADR 0009).
+- [ ] Sincronización en el teléfono: falta su adaptador (guardar el id del dispositivo, leer y escribir la carpeta, temporizadores). La lógica de `core/sync/` es la misma.
 
 ## Pendientes del motor
 
