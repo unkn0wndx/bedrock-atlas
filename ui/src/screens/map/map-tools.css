@@ -1,0 +1,339 @@
+/* Menú de un punto (clic derecho), "Medir" y el color e ícono de los marcadores.
+   Va aparte de map.css; mismas reglas: clases con "map-" (o "marker-") y colores de tokens.css. */
+
+/* --- Mira del punto con el menú abierto --------------------------------------------- */
+
+.map-point-mark {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 2px rgba(11, 15, 13, 0.8), inset 0 0 0 1px rgba(11, 15, 13, 0.6);
+  pointer-events: none;
+}
+.map-point-mark::before,
+.map-point-mark::after {
+  content: '';
+  position: absolute;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px rgba(11, 15, 13, 0.7);
+}
+.map-point-mark::before {
+  left: 10px;
+  top: 4px;
+  width: 2px;
+  height: 14px;
+}
+.map-point-mark::after {
+  left: 4px;
+  top: 10px;
+  width: 14px;
+  height: 2px;
+}
+
+/* --- Menú del punto ----------------------------------------------------------------- */
+
+.map-point-menu {
+  position: absolute;
+  z-index: 3;
+  min-width: 220px;
+  padding: 6px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--overlay-line);
+  background: var(--panel);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  cursor: default;
+}
+.map-point-menu-title {
+  margin: 0;
+  padding: 6px 10px 8px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 4px;
+}
+.map-point-menu [role='menuitem'] {
+  width: 100%;
+  min-height: var(--control-h);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  white-space: nowrap;
+}
+.map-point-menu [role='menuitem'] svg {
+  flex: none;
+  color: var(--text-2);
+}
+.map-point-menu [role='menuitem']:hover,
+.map-point-menu [role='menuitem']:focus-visible {
+  background: var(--hover);
+}
+.map-point-menu [role='menuitem']:focus-visible {
+  outline-offset: -2px;
+}
+
+/* --- Medir: la ruta sobre el mapa ---------------------------------------------------- */
+
+.map-section[data-measuring] {
+  cursor: crosshair;
+}
+.map-measure-toggle[aria-pressed='true'],
+.map-controls .map-measure-toggle[aria-pressed='true']:hover {
+  background: #6ea8fe; /* el azul de los puntos, igual en los dos temas */
+  color: #0b0f0d;
+}
+
+.map-measure-line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.map-measure-line polyline {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.5;
+  stroke-dasharray: 8 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.map-measure-line .map-measure-halo {
+  stroke: rgba(11, 15, 13, 0.85);
+  stroke-width: 6;
+  stroke-dasharray: none;
+}
+.map-measure-label {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: #0e1311;
+  color: #e6ece8;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* Cada punto se puede arrastrar: 32 px para tocarlo, 20 px visibles. */
+.map-measure-point {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+}
+.map-measure-point:active {
+  cursor: grabbing;
+}
+.map-measure-point > span {
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid #0b0f0d;
+  background: #6ea8fe;
+  color: #0b0f0d;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.map-measure-point[data-first='true'] > span {
+  background: #ffffff;
+}
+
+/* --- Medir: el panel --------------------------------------------------------------- */
+
+.map-measure-total {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+.map-measure-total-value {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.map-measure-other {
+  color: var(--text-2);
+}
+.map-measure-other strong {
+  color: var(--nether);
+  font-weight: 600;
+}
+.map-measure-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+.map-measure-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.map-measure-list li {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 4px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.map-measure-num {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px solid #0b0f0d;
+  background: #6ea8fe; /* como los puntos del mapa */
+  color: #0b0f0d;
+  font-size: 11px;
+  font-weight: 700;
+}
+.map-measure-num[data-first='true'] {
+  background: #ffffff;
+}
+.map-measure-coords {
+  flex: 1;
+  min-width: 0;
+}
+.map-measure-seg {
+  color: var(--text-2);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* --- Color e ícono del marcador ----------------------------------------------------- */
+
+.marker-dialog-preview {
+  flex: none;
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+}
+.marker-dialog-preview + h2 {
+  margin-right: auto;
+}
+
+.marker-picker {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.marker-picker legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.map-panel .marker-picker legend {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.marker-swatches,
+.marker-icons-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.marker-opt {
+  position: relative;
+  cursor: pointer;
+}
+.marker-opt-face {
+  width: 36px;
+  height: 36px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 13px;
+  color: var(--text);
+  white-space: nowrap;
+}
+.marker-opt:hover .marker-opt-face {
+  background: var(--hover);
+}
+.marker-swatch {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--swatch);
+  border: 1.5px solid #0b0f0d;
+}
+.marker-opt-auto .marker-opt-face {
+  width: auto;
+  padding: 0 12px 0 6px;
+  border-color: var(--line-strong);
+}
+.marker-icons-grid .marker-opt-auto .marker-opt-face {
+  height: 42px;
+}
+.marker-opt-icon .marker-opt-face {
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-sm);
+  border-color: var(--line-strong);
+  background: #0b0f0d;
+}
+.marker-opt-icon:hover .marker-opt-face {
+  background: #1a221e;
+}
+.marker-opt-auto .marker-icon {
+  border-radius: 4px;
+  background: #0b0f0d;
+  outline: 4px solid #0b0f0d;
+  margin: 0 4px 0 6px;
+}
+/* Elegido: aro del color del texto alrededor; con el teclado, además el foco azul. */
+.marker-opt input:checked + .marker-opt-face {
+  border-color: transparent;
+  box-shadow: 0 0 0 2px var(--text);
+}
+.marker-opt input:focus-visible + .marker-opt-face {
+  outline: 2px solid var(--info);
+  outline-offset: 3px;
+}

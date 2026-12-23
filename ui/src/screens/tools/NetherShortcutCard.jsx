@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { parseCoordinate, planNetherShortcut } from '../../../../core/tools/index.mjs';
+import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import CoordFields from './CoordFields.jsx';
 import { DIRECTION_WORDS, blocksAway, formatWalk, markerName } from './text.js';
 
@@ -25,25 +26,30 @@ function WarnIcon() {
 }
 
 function PointFieldset({ legend, selectLabel, point, places, onChange }) {
+  const chosen = places.find((m) => m.id === point.place) ?? null;
   return (
     <fieldset className="tools-point">
       <legend>{legend}</legend>
-      <select
-        className="tools-select"
-        aria-label={selectLabel}
-        value={point.place}
-        onChange={(e) => {
-          const m = places.find((p) => p.id === e.target.value);
-          onChange(m ? fromMarker(m) : { ...point, place: OTHER });
-        }}
-      >
-        {places.map((m) => (
-          <option key={m.id} value={m.id}>
-            {markerName(m)}
-          </option>
-        ))}
-        <option value={OTHER}>Otro punto</option>
-      </select>
+      <div className="tools-place">
+        {/* El color y el ícono del marcador elegido (la lista nativa no puede mostrarlos). */}
+        {chosen && <MarkerChip marker={chosen} size={28} />}
+        <select
+          className="tools-select"
+          aria-label={selectLabel}
+          value={point.place}
+          onChange={(e) => {
+            const m = places.find((p) => p.id === e.target.value);
+            onChange(m ? fromMarker(m) : { ...point, place: OTHER });
+          }}
+        >
+          {places.map((m) => (
+            <option key={m.id} value={m.id}>
+              {markerName(m)}
+            </option>
+          ))}
+          <option value={OTHER}>Otro punto</option>
+        </select>
+      </div>
       <CoordFields x={point.x} z={point.z} onChange={(field, value) => onChange({ ...point, [field]: value, place: OTHER })} />
     </fieldset>
   );
