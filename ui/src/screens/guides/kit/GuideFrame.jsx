@@ -8,6 +8,9 @@ import { NEWEST_GUIDE_VERSION, guideVersion } from '../../../../../core/guides/v
 import { compareVersions } from '../../../../../core/worlds/game-version.mjs';
 import './guides.css';
 
+/** La versión elegida a mano, por mundo: sigue al pasar a otra guía o volver del mapa, hasta cerrar la app. */
+const pickedVersions = new Map();
+
 /**
  * La versión con la que trabaja una guía: la del mundo, o la que se elija para ver otra. Si el
  * mundo no tiene versión anotada, la más nueva.
@@ -16,31 +19,36 @@ import './guides.css';
  */
 export function useGuideVersion(world, milestones = []) {
   const own = guideVersion(world?.gameVersion);
-  const [picked, setPicked] = useState(null);
+  const key = `${world?.id ?? ''}|${own ?? ''}`;
+  const [picked, setPicked] = useState(() => pickedVersions.get(key) ?? null);
   const options = useMemo(() => {
-    const list = [...new Set([NEWEST_GUIDE_VERSION, ...milestones, ...(own ? [own] : [])])];
+    const list = [...new Set([NEWEST_GUIDE_VERSION, ...milestones, ...(own ? [own] : []), ...(picked ? [picked] : [])])];
     return list.sort((a, b) => compareVersions(b, a));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [own, milestones.join()]);
+  }, [own, picked, milestones.join()]);
   const version = picked ?? own ?? NEWEST_GUIDE_VERSION;
-  return { version, own, options, setVersion: setPicked, worldName: world?.name ?? null };
+  const setVersion = (next) => {
+    pickedVersions.set(key, next);
+    setPicked(next);
+  };
+  return { version, own, options, setVersion, worldName: world?.name ?? null };
 }
 
 /**
  * @param {{
  *   title: string, lead: string, rows: string[],
  *   version?: ReturnType<typeof useGuideVersion>,
- *   onBack: () => void,
+ *   back: import('../registry.js').GuideProps['back'],
  *   children: import('react').ReactNode,
  * }} props  rows: el ícono, en el formato de ui/src/map/pixel-icons.mjs
  */
-export default function GuideFrame({ title, lead, rows, version, onBack, children }) {
+export default function GuideFrame({ title, lead, rows, version, back, children }) {
   return (
     <div className="screen guide-screen">
       <div className="page guide-page">
-        <button type="button" className="guide-back" onClick={onBack}>
+        <button type="button" className="guide-back" onClick={back.onReturn}>
           <Icon name="back" />
-          Guía
+          {back.label}
         </button>
         <header className="guide-head">
           <span className="slot slot-lg" aria-hidden="true">

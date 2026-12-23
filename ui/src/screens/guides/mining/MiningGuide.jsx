@@ -26,7 +26,7 @@ const openWith = (saved, params) => (oreById(params.ore) ? { ...saved, ore: para
  * `params`: `{ ore }`, uno de OreId (core/guides/mining/ores.mjs).
  * @param {import('../registry.js').GuideProps} props
  */
-export default function MiningGuide({ world, params, onBack, onFind, onOpenGuide }) {
+export default function MiningGuide({ world, params, back, onFind, onOpenGuide }) {
   const picker = useGuideVersion(world, MINING_MILESTONES);
   const { version } = picker;
   const [saved, setSaved] = useGuideMemory(world?.id, 'mining', cleanMining, params, openWith);
@@ -56,7 +56,7 @@ export default function MiningGuide({ world, params, onBack, onFind, onOpenGuide
   }
 
   return (
-    <GuideFrame title={title} lead={summary} rows={GUIDE_ICON} version={picker} onBack={onBack}>
+    <GuideFrame title={title} lead={summary} rows={GUIDE_ICON} version={picker} back={back}>
       <section className="guide-card" aria-labelledby="mining-pick">
         <h2 id="mining-pick">¿Qué buscas?</h2>
         <div className="slot-grid mining-ores">

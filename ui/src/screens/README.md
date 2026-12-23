@@ -22,7 +22,7 @@ Props que recibe cada pantalla:
   - `page` y `params`: qué se abre dentro de la Guía (`{ page: 'potions', params: { effect: 'fire_resistance' } }`). En Mis mundos, `params: { open: 'add' }` abre "Agregar mundo".
   - `intent`: qué hace el mapa al abrir (`INTENT_TYPES` de `ui/src/map/map-intent.mjs`): una herramienta, un lugar, un diálogo, los filtros, una capa… Se hace una sola vez, en `runIntent` de `MapScreen.jsx`.
   - `spot`: qué parte de la pantalla señalar. Busca un `data-spot` con ese nombre, baja hasta él, le da el foco y lo marca un momento (`ui/src/components/spotlight.js`). Los ajustes usan su llave (`data-spot="theme"`).
-  - `returnTo` (`{ screen, page?, params?, label }`): a dónde regresa el botón "Volver a …" y el botón Atrás del teléfono. El mapa y la Guía dibujan el suyo; en las demás pantallas lo pone `App.jsx`.
+  - `returnTo` (`{ screen, page?, params?, label }`): a dónde regresa el botón "Volver a …" y el botón Atrás del teléfono. El mapa y la Guía dibujan el suyo; en las demás pantallas lo pone `App.jsx`. El regreso de donde estabas queda debajo (`components/route.mjs`): el camino se deshace paso a paso. Sin `returnTo` se empieza de cero.
 - Los datos se piden con `atlas` de `ui/src/api/atlas.js`, que es `window.atlas` o, en un navegador sin Electron (`npm run dev:ui`), la API en memoria. No uses `window.atlas` directo: ahí no existe. El motor y `core/tools` se importan directo.
 - Lo que puede hacer la plataforma se lee con `useCapabilities()` (`ui/src/api/capabilities.js`): en el teléfono no hay respaldos, mundos de la PC, archivos ni actualizaciones, y la pantalla de Respaldos no se abre. Una pantalla que use algo de eso lo esconde si la capacidad es `false`.
 - En el teléfono (`usePhoneLayout()`, `ui/src/components/phone.js`) la navegación va abajo. Dónde va el detalle del mapa depende del tamaño de la ventana (`useMapLayout()`, abajo). Un diálogo o panel abierto se cierra con el botón Atrás de Android usando `useBackHandler(abierto, cerrar)` (`ui/src/components/back-button.js`). `Modal` y los diálogos del mapa ya lo hacen.
@@ -59,7 +59,7 @@ Lo común está en `guides/kit/` y `core/guides/`:
 - `GuideFrame`: el marco (volver, ícono, título) y `useGuideVersion(world, milestones)`, la versión del juego con la que se calcula: la del mundo, u otra que se elija.
 - `version.mjs`: `availability(dato, version)` da `'yes'`, `'experiment'` o `'no'` según `since`, `until` y `experiment`.
 - `Slot`, `CheckList`, `FindOnMap` y las clases de `guides.css` (`guide-card`, `guide-columns`, `slot-grid`, `step-list`).
-- `useGuideMemory(worldId, guideId, clean)`: lo que llevas anotado, por mundo y en este equipo.
+- `useGuideMemory(worldId, guideId, clean, params, openWith)`: lo que llevas anotado, por mundo y en este equipo. `openWith` aplica los `params` con los que se abrió, una sola vez: al volver manda lo que quedó elegido (`opened-with.mjs`).
 
 Los nombres de estructuras y biomas son los del motor (`"fortress"`, `"cherry_grove"`), con su dimensión, para que "Buscar en mi mapa" abra "Lo más cercano" con eso ya elegido.
 

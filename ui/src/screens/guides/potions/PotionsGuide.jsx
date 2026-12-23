@@ -19,7 +19,7 @@ const { title, summary } = gameGuide('potions');
  * 'long', 'strong'), `form` ('drink', 'splash', 'lingering') y `bottles`.
  * @param {import('../registry.js').GuideProps} props
  */
-export default function PotionsGuide({ world, params, onBack, onFind }) {
+export default function PotionsGuide({ world, params, back, onFind }) {
   const version = useGuideVersion(world, POTION_MILESTONES);
   const [memory, setMemory] = useGuideMemory(world?.id, 'potions', cleanPotionsMemory, params, openPotionsWith);
   const change = (patch) => setMemory((prev) => ({ ...prev, ...patch }));
@@ -49,7 +49,7 @@ export default function PotionsGuide({ world, params, onBack, onFind }) {
   };
 
   return (
-    <GuideFrame title={title} lead={summary} rows={GUIDE_ICON} version={version} onBack={onBack}>
+    <GuideFrame title={title} lead={summary} rows={GUIDE_ICON} version={version} back={back}>
       <div className="segmented potions-tabs" role="group" aria-label="Por dónde empezar">
         <button type="button" aria-pressed={memory.view === 'brew'} onClick={() => change({ view: 'brew' })}>
           Elegir una poción

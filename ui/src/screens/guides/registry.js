@@ -15,9 +15,10 @@ import VillagersGuide from './villagers/VillagersGuide.jsx';
  * @typedef {object} GuideProps
  * @property {import('../../../../core/api/contract.mjs').World|null} world
  * @property {object} params  con lo que se abre; cada guía dice qué entiende
- * @property {() => void} onBack  a la lista de la Guía
+ * @property {{ label: string, onReturn: () => void }} back  a donde se estaba: la lista, Inicio u otra guía
  * @property {(place: import('./kit/FindOnMap.jsx').MapPlace) => void} onFind  "Buscar en mi mapa"
- * @property {(id: import('../../../../core/guides/registry.mjs').GuideId, params?: object) => void} onOpenGuide
+ * @property {(id: import('../../../../core/guides/registry.mjs').GuideId, params?: object, label?: string) => void} onOpenGuide  `label`:
+ *   cómo se llama lo que se deja, para el botón de regreso; si no, el título de la guía
  */
 
 /** @type {Record<import('../../../../core/guides/registry.mjs').GuideId, import('react').ComponentType<GuideProps>>} */

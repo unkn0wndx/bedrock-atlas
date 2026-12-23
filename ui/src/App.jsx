@@ -10,6 +10,7 @@ import Icon from './components/Icon.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import { NAV_ITEMS } from './components/nav-items.js';
 import { spotlight } from './components/spotlight.js';
+import { NO_ROUTE, routeBack, routeTo } from './components/route.mjs';
 import { useSyncStatus } from './components/sync-status.js';
 import BackupsScreen from './screens/BackupsScreen.jsx';
 import GuideScreen from './screens/GuideScreen.jsx';
@@ -24,14 +25,6 @@ const STORAGE_WORLD = 'atlas.currentWorldId';
 const STORAGE_THEME = 'atlas.theme';
 /** El mapa y la Guía ponen su propio «Volver a …». */
 const OWN_RETURN = new Set(['map', 'guide']);
-
-/**
- * A dónde se fue dentro de una pantalla (navigate en screens/README.md).
- * @typedef {{ page: string|null, params: object|null, spot: string|null, intent: import('./map/map-intent.mjs').MapIntent|null, returnTo: { screen: string, page?: string|null, params?: object|null, label: string }|null }} Route
- */
-
-/** @type {Route} */
-const NO_ROUTE = Object.freeze({ page: null, params: null, spot: null, intent: null, returnTo: null });
 
 function readStorage(key) {
   try {
@@ -165,14 +158,17 @@ export default function App() {
 
   const navigate = useCallback((next, to = {}) => {
     if (!TITLES[next] || !screenAvailable(next, caps)) return;
-    setRoute({ ...NO_ROUTE, ...to });
+    setRoute((r) => routeTo(r, to));
     setScreen(next);
   }, [caps]);
   const onIntentDone = useCallback(() => setRoute((r) => (r.intent ? { ...r, intent: null } : r)), []);
   const { returnTo } = route;
   const goBack = useCallback(() => {
-    if (returnTo) navigate(returnTo.screen, { page: returnTo.page ?? null, params: returnTo.params ?? null });
-  }, [navigate, returnTo]);
+    const back = routeBack(route);
+    if (!back) return;
+    setRoute(back.route);
+    setScreen(back.screen);
+  }, [route]);
 
   const openWorld = useCallback((id) => {
     setCurrentWorldId(id);

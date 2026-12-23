@@ -1,10 +1,10 @@
 // "Preparar una aventura": eliges a dónde vas y te arma la lista, cómo llegar y qué te espera.
 // Los datos y las cuentas están en core/guides/adventure/.
 //
-// params: { trip, version? }. `trip` es el id del destino; sin él, se elige. Cada destino se abre
+// params: { trip }, el id del destino; sin él, se elige. Cada destino se abre
 // navegando, para que "Volver a …" del mapa y el botón Atrás regresen a él.
 
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { cleanNotes, emptyTrip, openStage, toggleRow } from '../../../../../core/guides/adventure/notes.mjs';
 import { TRIP_VERSIONS, tripById } from '../../../../../core/guides/adventure/plan.mjs';
 import { gameGuide } from '../../../../../core/guides/registry.mjs';
@@ -16,33 +16,27 @@ import TripPicker from './TripPicker.jsx';
 import './adventure.css';
 
 const { title, summary } = gameGuide('adventure');
+/** El botón de regreso a la lista de destinos. */
+const OTHERS = 'Otras aventuras';
 
 /** @param {import('../registry.js').GuideProps} props */
-export default function AdventureGuide({ world, params, onBack, onFind, onOpenGuide }) {
+export default function AdventureGuide({ world, params, back, onFind, onOpenGuide }) {
   const version = useGuideVersion(world, TRIP_VERSIONS);
   const [notes, setNotes] = useGuideMemory(world?.id, 'adventure', cleanNotes);
   const trip = tripById(params.trip);
   const headRef = useRef(null);
-
-  // La versión que se eligió a mano sigue al pasar de un destino a otro.
-  const { options, setVersion } = version;
-  useLayoutEffect(() => {
-    if (options.includes(params.version)) setVersion(params.version);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // El botón que se tocó ya no está: el foco pasa al título de lo que se abrió.
   useEffect(() => {
     if (document.activeElement === document.body) headRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const openTrip = (id) => {
-    const picked = version.version !== version.own ? { version: version.version } : {};
-    onOpenGuide('adventure', id ? { trip: id, ...picked } : picked);
-  };
+  const here = trip ? trip.title : OTHERS;
+  const openGuide = (id, next) => onOpenGuide(id, next, here);
+  const openTrip = (id) => openGuide('adventure', id ? { trip: id } : {});
 
   return (
-    <GuideFrame title={title} lead={summary} rows={GUIDE_ICON} version={version} onBack={onBack}>
+    <GuideFrame title={title} lead={summary} rows={GUIDE_ICON} version={version} back={back}>
       {trip ? (
         <TripDetail
           headRef={headRef}
@@ -55,7 +49,8 @@ export default function AdventureGuide({ world, params, onBack, onFind, onOpenGu
           onEmpty={() => setNotes((n) => emptyTrip(n, trip.id))}
           onStage={(stage) => setNotes((n) => openStage(n, trip.id, stage))}
           onOpenTrip={openTrip}
-          onOpenGuide={onOpenGuide}
+          onOpenGuide={openGuide}
+          others={back.label === OTHERS ? null : OTHERS}
           onFind={onFind}
         />
       ) : (

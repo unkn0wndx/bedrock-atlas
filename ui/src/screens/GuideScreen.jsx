@@ -29,6 +29,7 @@ export default function GuideScreen({ world, page, params, returnTo, onNavigate 
   const [category, setCategory] = useState('all');
   const [lastOpened, setLastOpened] = useState(null);
 
+  const back = returnTo ?? { label: 'Guía', onReturn: () => onNavigate('guide') };
   const guide = gameGuide(page);
   if (guide) {
     const Screen = GUIDE_SCREENS[guide.id];
@@ -37,14 +38,16 @@ export default function GuideScreen({ world, page, params, returnTo, onNavigate 
         key={`${guide.id}|${world?.id ?? ''}|${JSON.stringify(params ?? {})}`}
         world={world}
         params={params ?? {}}
-        onBack={() => onNavigate('guide')}
+        back={back}
         onFind={(place) => onNavigate('map', { intent: findIntent(place), returnTo: { screen: 'guide', page, params, label: guide.title } })}
-        onOpenGuide={(id, next) => onNavigate('guide', { page: id, params: next ?? null, returnTo: { screen: 'guide', page, params, label: guide.title } })}
+        onOpenGuide={(id, next, label = guide.title) =>
+          // Una copia: abrir otra vez lo mismo cuenta como nuevo (guides/kit/opened-with.mjs).
+          onNavigate('guide', { page: id, params: next ? { ...next } : null, returnTo: { screen: 'guide', page, params, label } })
+        }
       />
     );
   }
 
-  const back = returnTo ?? { label: 'Guía', onReturn: () => onNavigate('guide') };
   if (page === 'keyboard') return <KeyboardPage back={back} />;
   const feature = featureOf(page);
   if (feature) return <FeaturePage key={feature.id} feature={feature} world={world} back={back} onNavigate={onNavigate} />;
@@ -59,7 +62,7 @@ export default function GuideScreen({ world, page, params, returnTo, onNavigate 
       returnTo={returnTo}
       onOpen={(id) => {
         setLastOpened(id);
-        onNavigate('guide', { page: id });
+        onNavigate('guide', { page: id, returnTo: { screen: 'guide', label: 'Guía' } });
       }}
     />
   );

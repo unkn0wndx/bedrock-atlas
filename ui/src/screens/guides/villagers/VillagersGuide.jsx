@@ -22,7 +22,7 @@ const VIEW_LABELS = { want: '¿Qué buscas?', have: '¿Qué te sobra?', jobs: 'P
 const VIEW_SCREENS = { want: WantView, have: HaveView, jobs: JobsView, how: HowView };
 
 /** @param {import('../registry.js').GuideProps} props */
-export default function VillagersGuide({ world, params, onBack, onFind, onOpenGuide }) {
+export default function VillagersGuide({ world, params, back, onFind, onOpenGuide }) {
   const version = useGuideVersion(world, MILESTONES);
   const [state, setState] = useGuideMemory(world?.id, 'villagers', cleanVillagers, params, openWith);
   const tabs = useRef(null);
@@ -39,7 +39,7 @@ export default function VillagersGuide({ world, params, onBack, onFind, onOpenGu
   const fit = tradesFit(version.version);
   const View = VIEW_SCREENS[state.view];
   return (
-    <GuideFrame title={title} lead={summary} rows={GUIDE_ICON} version={version} onBack={onBack}>
+    <GuideFrame title={title} lead={summary} rows={GUIDE_ICON} version={version} back={back}>
       {fit !== 'yes' && (
         <p className="notice notice-warn">
           <Icon name="warning" className="notice-icon" />

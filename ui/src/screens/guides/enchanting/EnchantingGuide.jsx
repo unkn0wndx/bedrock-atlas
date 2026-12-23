@@ -29,7 +29,7 @@ const openWith = (choices, params) => (knownItem(params.item) ? { ...choices, it
 /**
  * @param {import('../registry.js').GuideProps} props  params: { item } de ITEMS ("sword")
  */
-export default function EnchantingGuide({ world, params, onBack, onFind, onOpenGuide }) {
+export default function EnchantingGuide({ world, params, back, onFind, onOpenGuide }) {
   const frame = useGuideVersion(world, MILESTONES);
   const { version } = frame;
   const [choices, change] = useGuideMemory(world?.id, 'enchanting', cleanChoices, params, openWith);
@@ -71,7 +71,7 @@ export default function EnchantingGuide({ world, params, onBack, onFind, onOpenG
   const got = needs.filter((n) => have.has(n.id)).length;
 
   return (
-    <GuideFrame title={title} lead={summary} rows={GUIDE_ICON} version={frame} onBack={onBack}>
+    <GuideFrame title={title} lead={summary} rows={GUIDE_ICON} version={frame} back={back}>
       {open ? (
         <ItemPicker ref={pickerRef} item={item} version={version} onPick={pickItem} onClose={item ? () => pickItem(item) : null} />
       ) : (
