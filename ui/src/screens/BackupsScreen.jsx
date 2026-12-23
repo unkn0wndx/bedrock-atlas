@@ -9,13 +9,18 @@ import {
   BACKUP_KIND_LABELS,
   SCHEDULE_LABELS,
   backupContents,
+  backupOwner,
   capitalize,
+  cloudService,
+  folderPlace,
   formatBytes,
   formatDate,
   formatDateTime,
   formatWhen,
   friendlyFolder,
+  isOnlyOnThisPc,
   keepText,
+  plural,
 } from '../components/format.js';
 import { useWorldExport } from './dialogs/ExportWorldDialog.jsx';
 import RestoreBackupDialog from './dialogs/RestoreBackupDialog.jsx';
@@ -65,6 +70,12 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
     if (dataVersion) load().catch(() => {});
   }, [dataVersion, load]);
 
+  // Con la app abierta también se respalda solo, y otra PC puede dejar los suyos en la carpeta.
+  useEffect(() => {
+    const timer = setInterval(() => load().catch(() => {}), 60_000);
+    return () => clearInterval(timer);
+  }, [load]);
+
   async function backupNow() {
     setCreating('busy');
     setError(null);
@@ -88,9 +99,12 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
     onBackupsChanged?.();
   }
 
-  const latest = list?.find((b) => b.createdAt === status?.lastBackupAt) ?? list?.[0] ?? null;
+  const latest = list?.find((b) => b.device?.own && b.createdAt === status?.lastBackupAt) ?? null;
   const keep = settings?.backupKeep ?? 30;
   const folder = status?.folder ?? settings?.backupFolder ?? '';
+  const cloud = cloudService(folder);
+  const onlyHere = isOnlyOnThisPc(folder);
+  const syncOn = Boolean(settings?.syncFolder);
 
   return (
     <div className="screen">
@@ -99,7 +113,8 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
           <div className="page-intro page-intro-wide">
             <h1 className="page-title">Respaldos</h1>
             <p className="page-lead">
-              Guardan tus marcadores, lo que revisaste de cada estructura y cómo se veía el mapa. Si pierdes la PC, restauras todo desde OneDrive.
+              Guardan tus marcadores, lo que revisaste de cada estructura y cómo se veía el mapa.
+              {cloud && ` Si pierdes la PC, restauras todo desde ${cloud}.`}
             </p>
           </div>
           {world && (
@@ -134,8 +149,9 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
           <div className="notice notice-ok" role="status">
             <Icon name="check" strokeWidth={2.2} color="var(--accent)" className="notice-icon" />
             <span>
-              Listo: tus datos volvieron a como estaban {formatWhen(restored.createdAt)}. Si quieres deshacerlo, restaura la copia «Antes de restaurar» que
-              aparece arriba en el historial.
+              Listo: tus datos volvieron a como estaban {formatWhen(restored.createdAt)}.
+              {syncOn && ' En la siguiente sincronización regresa lo que tus otros dispositivos ya tenían de después.'} Si quieres deshacerlo, restaura
+              la copia «Antes de restaurar» que aparece arriba en el historial.
             </span>
           </div>
         )}
@@ -163,6 +179,16 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
           </div>
         </div>
 
+        {onlyHere && (
+          <div className="notice notice-warn">
+            <Icon name="warning" strokeWidth={2} color="var(--warn)" className="notice-icon" />
+            <span>
+              Tus respaldos parecen estar solo en esta PC, en la carpeta «{folderPlace(folder)}». Si la PC falla, se pierden con ella. Con «Cambiar carpeta»
+              puedes elegir una de OneDrive o Google Drive.
+            </span>
+          </div>
+        )}
+
         <div className="info-row">
           <div className="info-box">
             <span className="strong">Qué se guarda</span>
@@ -184,22 +210,37 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
             <h2 id="historial" className="section-title">
               Historial
             </h2>
-            {list && <span className="section-note">{list.length <= keep ? `${list.length} de ${keep} copias` : `${list.length} copias`}</span>}
+            {list?.length > 0 && <span className="section-note">{historyNote(list, keep)}</span>}
           </div>
           <History list={list} onRestore={setRestoreTarget} />
+          {list?.some((b) => !b.device) && (
+            <p className="small muted">
+              Los que dicen «No se sabe» los hizo una versión anterior de la app, que no anotaba de qué PC eran. No se borran solos: cuando ya no los
+              necesites, bórralos desde la carpeta.
+            </p>
+          )}
         </section>
 
         {world && <Photos world={world} />}
 
         <p className="footnote">
-          <strong>En otra PC:</strong> instala la app, elige la misma carpeta de OneDrive y restaura el último respaldo.
+          <strong>En otra PC:</strong>{' '}
+          {cloud
+            ? `instala la app, elige la misma carpeta de ${cloud} y restaura el último respaldo.`
+            : 'copia allá la carpeta de respaldos, instala la app, elige esa carpeta en Ajustes y restaura el último respaldo.'}
         </p>
       </div>
 
-      <RestoreBackupDialog backup={restoreTarget} onClose={() => setRestoreTarget(null)} onRestored={onRestored} />
+      <RestoreBackupDialog backup={restoreTarget} syncOn={syncOn} onClose={() => setRestoreTarget(null)} onRestored={onRestored} />
       {exporter.dialog}
     </div>
   );
+}
+
+/** "12 copias · 5 de 30 automáticas de esta PC": solo esas se borran solas. */
+function historyNote(list, keep) {
+  const own = list.filter((b) => b.kind === 'auto' && b.device?.own).length;
+  return `${plural(list.length, 'copia', 'copias')} · ${own} de ${keep} automáticas de esta PC`;
 }
 
 function LastBackup({ status, latest }) {
@@ -246,19 +287,22 @@ function History({ list, onRestore }) {
       <table className="table">
         <thead>
           <tr>
-            <th scope="col" style={{ width: '22%' }}>
+            <th scope="col" style={{ width: '20%' }}>
               Fecha
             </th>
-            <th scope="col" style={{ width: '24%' }}>
+            <th scope="col" style={{ width: '21%' }}>
               Tipo
             </th>
-            <th scope="col" style={{ width: '28%' }}>
+            <th scope="col" style={{ width: '16%' }}>
+              PC
+            </th>
+            <th scope="col" style={{ width: '22%' }}>
               Contenido
             </th>
-            <th scope="col" style={{ width: '12%' }}>
+            <th scope="col" style={{ width: '10%' }}>
               Tamaño
             </th>
-            <th scope="col" style={{ width: '14%' }}>
+            <th scope="col" style={{ width: '11%' }}>
               <span className="visually-hidden">Acción</span>
             </th>
           </tr>
@@ -266,14 +310,16 @@ function History({ list, onRestore }) {
         <tbody>
           {list.map((b) => {
             const when = formatDateTime(b.createdAt);
+            const owner = backupOwner(b);
             return (
               <tr key={b.id}>
                 <th scope="row">{when}</th>
                 <td className={b.kind === 'pre-gen-change' ? 'warn-text' : undefined}>{BACKUP_KIND_LABELS[b.kind] ?? b.kind}</td>
+                <td>{owner}</td>
                 <td>{backupContents(b.summary)}</td>
                 <td>{formatBytes(b.sizeBytes)}</td>
                 <td className="cell-action">
-                  <button type="button" className="btn-link" onClick={() => onRestore(b)} aria-label={`Restaurar el respaldo de ${when}`}>
+                  <button type="button" className="btn-link" onClick={() => onRestore(b)} aria-label={`Restaurar el respaldo de ${when} (${owner})`}>
                     Restaurar
                   </button>
                 </td>

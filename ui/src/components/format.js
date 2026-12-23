@@ -104,12 +104,36 @@ export function friendlyFolder(path) {
   return ['…', ...parts.slice(-3)].join(' › ');
 }
 
-/** Dónde está la carpeta, en una palabra: "OneDrive" o el nombre de la carpeta. */
+/** Carpetas que la PC copia sola a la nube, por el nombre que les pone cada servicio. */
+const CLOUD_FOLDERS = [
+  ['OneDrive', /^onedrive\b/i],
+  ['Google Drive', /^(google drive|googledrive|mi unidad|my drive)$/i],
+  ['Dropbox', /^dropbox\b/i],
+  ['iCloud Drive', /^icloud ?drive$/i],
+];
+
+/** Servicio de la nube donde está la carpeta ("OneDrive", "Google Drive"...), o null si no parece estar en uno. */
+export function cloudService(path) {
+  const parts = String(path ?? '').split(/[\\/]+/);
+  return CLOUD_FOLDERS.find(([, name]) => parts.some((p) => name.test(p)))?.[0] ?? null;
+}
+
+/** Dónde está la carpeta, en una palabra: "OneDrive", "Google Drive"... o el nombre de la carpeta. */
 export function folderPlace(path) {
   if (!path) return '';
   const parts = String(path).split(/[\\/]+/).filter(Boolean);
-  const onedrive = parts.find((p) => /^onedrive\b/i.test(p));
-  return onedrive ? 'OneDrive' : parts[parts.length - 1] ?? String(path);
+  return cloudService(path) ?? parts[parts.length - 1] ?? String(path);
+}
+
+/** ¿La carpeta parece estar solo en esta PC? No: la nube o una carpeta de red (\\servidor\carpeta). */
+export function isOnlyOnThisPc(path) {
+  return Boolean(path) && !cloudService(path) && !/^[\\/]{2}[^\\/?.]/.test(String(path));
+}
+
+/** De qué PC es un respaldo: "Esta PC", el nombre de la otra, o que no se sabe (nombres de antes, ADR 0015). */
+export function backupOwner(backup) {
+  if (!backup.device) return 'No se sabe';
+  return backup.device.own ? 'Esta PC' : backup.device.name;
 }
 
 export const PLATFORM_LABELS = {
@@ -129,10 +153,11 @@ export const BACKUP_KIND_LABELS = {
   'pre-gen-change': 'Antes de cambiar la generación',
   'pre-import': 'Antes de importar',
   'pre-sync': 'Antes de sincronizar',
+  'pre-delete': 'Antes de borrar un mundo',
 };
 
 export const SCHEDULE_LABELS = {
-  'daily-on-close': 'Cada día, al cerrar la app',
+  'daily-on-close': 'Cada día',
   'on-change': 'Cada vez que cambie algo',
   weekly: 'Cada semana',
   manual: 'Nunca (solo manual)',

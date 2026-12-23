@@ -4,25 +4,26 @@ import { useState } from 'react';
 import { atlas } from '../../api/atlas.js';
 import Icon from '../../components/Icon.jsx';
 import Modal from '../../components/Modal.jsx';
-import { BACKUP_KIND_LABELS, backupContents, formatBytes, formatDateTime } from '../../components/format.js';
+import { BACKUP_KIND_LABELS, backupContents, backupOwner, formatBytes, formatDateTime } from '../../components/format.js';
 
 /**
  * @param {{
  *   backup: import('../../../../core/api/contract.mjs').Backup|null,   el diálogo se abre si hay respaldo
+ *   syncOn?: boolean,   la sincronización está encendida: lo de los otros dispositivos regresa después
  *   onClose: () => void,
  *   onRestored: (backup: object, result: { safetyBackupId: string }) => void,
  * }} props
  */
-export default function RestoreBackupDialog({ backup, onClose, onRestored }) {
+export default function RestoreBackupDialog({ backup, syncOn = false, onClose, onRestored }) {
   const [busy, setBusy] = useState(false);
   return (
     <Modal open={!!backup} onClose={onClose} busy={busy} title="¿Restaurar este respaldo?" initialFocus=".btn-outline">
-      {backup && <RestoreBody backup={backup} onClose={onClose} onRestored={onRestored} busy={busy} setBusy={setBusy} />}
+      {backup && <RestoreBody backup={backup} syncOn={syncOn} onClose={onClose} onRestored={onRestored} busy={busy} setBusy={setBusy} />}
     </Modal>
   );
 }
 
-function RestoreBody({ backup, onClose, onRestored, busy, setBusy }) {
+function RestoreBody({ backup, syncOn, onClose, onRestored, busy, setBusy }) {
   const [error, setError] = useState(null);
 
   async function restore() {
@@ -38,6 +39,7 @@ function RestoreBody({ backup, onClose, onRestored, busy, setBusy }) {
     }
   }
 
+  const other = backup.device && !backup.device.own ? backup.device.name : null;
   return (
     <>
       <div className="backup-summary">
@@ -50,18 +52,43 @@ function RestoreBody({ backup, onClose, onRestored, busy, setBusy }) {
           </span>
           <span className="small muted">
             {backupContents(backup.summary)} · {formatBytes(backup.sizeBytes)}
+            {backup.device ? ` · ${backupOwner(backup)}` : ''}
           </span>
         </div>
       </div>
+
+      {(other || !backup.device) && (
+        <div className="notice notice-warn">
+          <Icon name="warning" strokeWidth={2} color="var(--warn)" className="notice-icon" />
+          <span>
+            {other
+              ? `Este respaldo es de otra PC: «${other}». Lo que tienes en esta se cambia por lo que había en esa.`
+              : 'Este respaldo no dice de qué PC es: lo hizo una versión anterior de la app. Si usas la misma carpeta en varias PC, puede ser de otra.'}
+          </span>
+        </div>
+      )}
 
       <div className="stack-6">
         <span className="strong">Qué va a pasar</span>
         <ul className="bullets">
           <li>Tus marcadores, notas y estados de estructuras vuelven a como estaban ese día.</li>
-          <li>Lo que agregaste después se reemplaza.</li>
+          <li>{syncOn ? 'Lo que agregaste o cambiaste después se quita de esta PC, pero puede regresar (mira abajo).' : 'Lo que agregaste después se reemplaza.'}</li>
           <li>Tus mundos del juego no se tocan.</li>
         </ul>
       </div>
+
+      {syncOn && (
+        <div className="notice notice-warn">
+          <Icon name="warning" strokeWidth={2} color="var(--warn)" className="notice-icon" />
+          <div className="notice-body">
+            <span>
+              <strong>Tienes la sincronización encendida.</strong> Lo que se agregó o cambió después de ese día y ya llegó a tus otros dispositivos regresa
+              aquí en la siguiente sincronización.
+            </span>
+            <span>También vuelve, en todos, lo que habías borrado y está en este respaldo. Si quieres quedarte tal como ese día, apaga antes la sincronización en Ajustes.</span>
+          </div>
+        </div>
+      )}
 
       <div className="notice notice-ok">
         <Icon name="check" strokeWidth={2.2} color="var(--accent)" className="notice-icon" />
@@ -70,7 +97,7 @@ function RestoreBody({ backup, onClose, onRestored, busy, setBusy }) {
 
       {error && (
         <div className="notice notice-error" role="alert">
-          <span>No se pudo restaurar: {error} Tus datos siguen como estaban.</span>
+          <span>{error}</span>
         </div>
       )}
 
