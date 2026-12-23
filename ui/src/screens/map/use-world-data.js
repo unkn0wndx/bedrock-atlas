@@ -73,6 +73,8 @@ export function useWorldData(world, dim, { client, worldArg, dataVersion }) {
     [fetched, dimMarkers, ready, dim],
   );
 
+  // Todo cambio vuelve a pedir los de las otras dimensiones: al pasar a otra, esta es una de ellas.
+
   /** Guarda varios marcadores. Si uno falla, los de antes ya quedaron: van en `created`. */
   const createMarkers = useCallback(
     async (list) => {
@@ -94,11 +96,13 @@ export function useWorldData(world, dim, { client, worldArg, dataVersion }) {
   const updateMarker = useCallback(async (id, patch) => {
     const m = await atlas.markers.update(id, patch);
     setMarkers((cur) => cur.map((x) => (x.id === id ? m : x)));
+    setMarkersRev((r) => r + 1);
     return m;
   }, []);
   const removeMarker = useCallback(async (id) => {
     await atlas.markers.remove(id);
     setMarkers((cur) => cur.filter((x) => x.id !== id));
+    setMarkersRev((r) => r + 1);
   }, []);
 
   // --- Huérfanas: marcas que ya no coinciden con una predicción de world.genVersion ---------
