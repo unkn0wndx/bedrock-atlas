@@ -1,38 +1,38 @@
-// Panel de "Atajo por el Nether" en el mapa: de dónde sales y a dónde vas (un marcador, X y Z
-// escritas o un punto elegido en el mapa), el resultado (ShortcutResult.jsx) y los botones
-// para guardar los portales como marcadores y copiar sus coordenadas. Va en lugar del detalle
-// (al lado del mapa o en el panel de abajo).
+// Panel de "Atajo por el Nether" en el mapa. De arriba a abajo: el resultado y "Guardar
+// portales" (o qué falta para tenerlo), de dónde sales y a dónde vas (un marcador, X y Z
+// escritas o un punto elegido en el mapa), los pasos y los avisos (ShortcutResult.jsx). El
+// lugar del resultado siempre mide lo mismo: al escribir, los campos no se mueven.
+// Va en lugar del detalle (al lado del mapa o en el panel de abajo).
 // Los cálculos están en ui/src/map/nether-tool.mjs.
 
 import { useId } from 'react';
-import { toNether } from '../../../../core/tools/index.mjs';
-import { ToolIcon, Icon } from '../../map/icons.jsx';
+import { Icon, StructureIcon, ToolIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { toolDef } from '../../map/map-tools.mjs';
 import { portalSaveHint } from '../../map/nether-tool.mjs';
-import ShortcutResult from '../tools/ShortcutResult.jsx';
+import { ShortcutStats, ShortcutSteps } from '../tools/ShortcutResult.jsx';
 import { markerName } from '../tools/text.js';
 import '../tools/tools.css';
 import ToolPointFields from './ToolPointFields.jsx';
 
-const c = (axis, v) => `${axis}\u00a0${v}`;
-
 const SELECT_LABELS = { from: 'Lugar de salida', to: 'Lugar de destino' };
+const PICK_LABELS = { from: 'Elegir la salida en el mapa', to: 'Elegir el destino en el mapa' };
 const WAIT_HINTS = {
-  from: 'Escribe X y Z o toca el mapa, una estructura o un marcador para elegir desde dónde sales.',
-  to: 'Escribe X y Z o toca el mapa, una estructura o un marcador para elegir hasta dónde vas.',
+  from: 'Toca el mapa, una estructura o un marcador para elegir desde dónde sales, o escribe X y Z.',
+  to: 'Toca el mapa, una estructura o un marcador para elegir hasta dónde vas, o escribe X y Z.',
 };
+const MENU_LABELS = { from: '«Ir por el Nether desde aquí»', to: '«Ir por el Nether hasta aquí»' };
 
-function PointRow({ label, pointKey, point, markerId, places, markerOf, waiting, onSetPoint, onTypePoint, onWait }) {
-  const hintId = useId();
-  const marker = markerId ? markerOf(markerId) : null;
+function PointRow({ label, pointKey, point, marker, structureType, name, places, waiting, hintId, onSetPoint, onTypePoint, onWait }) {
   const inList = marker && places.some((m) => m.id === marker.id);
-  const nether = point ? toNether(point) : null;
   return (
-    <fieldset className="tools-point">
-      <legend>{label}</legend>
-      <div className="tools-place">
+    <div className="map-tool-point-row" role="group" aria-label={label}>
+      <div className="map-tool-place">
+        <span className="map-tool-point-name" aria-hidden="true">
+          {label}
+        </span>
         {marker && <MarkerChip marker={marker} size={28} />}
+        {structureType && <StructureIcon type={structureType} size={16} />}
         <select
           className="tools-select"
           aria-label={SELECT_LABELS[pointKey]}
@@ -43,7 +43,7 @@ function PointRow({ label, pointKey, point, markerId, places, markerOf, waiting,
           }}
         >
           <option value="" disabled>
-            {marker ? markerName(marker) : point ? 'Otro punto' : 'Elige un lugar…'}
+            {name ?? (point ? 'Un punto del mapa' : 'Elige un lugar…')}
           </option>
           {places.map((m) => (
             <option key={m.id} value={m.id}>
@@ -51,16 +51,19 @@ function PointRow({ label, pointKey, point, markerId, places, markerOf, waiting,
             </option>
           ))}
         </select>
+        <button
+          type="button"
+          className="map-btn-secondary map-tool-pick map-tool-pick-icon"
+          aria-label={PICK_LABELS[pointKey]}
+          title={PICK_LABELS[pointKey]}
+          aria-pressed={waiting === pointKey}
+          onClick={() => onWait(pointKey)}
+        >
+          <Icon name="target" size={20} />
+        </button>
       </div>
       <ToolPointFields point={point} onType={(p) => onTypePoint(pointKey, p)} describedBy={hintId} />
-      <p id={hintId} className="map-tool-coords">
-        {nether ? `En el Nether: ${c('X', nether.x)} · ${c('Z', nether.z)}` : 'Coordenadas de la superficie'}
-      </p>
-      <button type="button" className="map-btn-secondary map-tool-pick" aria-pressed={waiting === pointKey} onClick={() => onWait(pointKey)}>
-        <Icon name="target" size={18} />
-        {waiting === pointKey ? 'Toca el mapa…' : 'Elegir en el mapa'}
-      </button>
-    </fieldset>
+    </div>
   );
 }
 
@@ -69,7 +72,9 @@ function PointRow({ label, pointKey, point, markerId, places, markerOf, waiting,
  *   tool: import('../../map/map-tools.mjs').NetherTool,
  *   result: ReturnType<typeof import('../../map/nether-tool.mjs').netherToolPlan>,
  *   places: import('../../../../core/api/contract.mjs').Marker[],
- *   markerOf: (id: string) => import('../../../../core/api/contract.mjs').Marker|null,
+ *   markerOf: (id: string|null) => import('../../../../core/api/contract.mjs').Marker|null,
+ *   fromName: string|null,
+ *   toName: string|null,
  *   toSave: object[],
  *   saving: boolean,
  *   onSetPoint: (key: 'from'|'to', marker: import('../../../../core/api/contract.mjs').Marker) => void,
@@ -79,16 +84,30 @@ function PointRow({ label, pointKey, point, markerId, places, markerOf, waiting,
  *   onCopy: () => void,
  *   onClose: () => void,
  * }} props
- *   places: los marcadores para elegir (superficie y Nether). toSave: los portales que faltan
- *   en tus marcadores (portalMarkersToSave). onTypePoint: X y Z escritas, en bloques de la
- *   superficie (null si no sirven).
+ *   places: los marcadores para elegir (superficie y Nether). fromName y toName: el nombre del
+ *   marcador o de la estructura de cada punto (null si es un punto suelto). toSave: los
+ *   portales que faltan en tus marcadores (portalMarkersToSave). onTypePoint: X y Z escritas,
+ *   en bloques de la superficie (null si no sirven).
  */
-export default function NetherToolPanel({ tool, result, places, markerOf, toSave, saving, onSetPoint, onTypePoint, onWait, onSavePortals, onCopy, onClose }) {
+export default function NetherToolPanel({
+  tool,
+  result,
+  places,
+  markerOf,
+  fromName,
+  toName,
+  toSave,
+  saving,
+  onSetPoint,
+  onTypePoint,
+  onWait,
+  onSavePortals,
+  onCopy,
+  onClose,
+}) {
   const def = toolDef('nether');
-  const nameOf = (id) => {
-    const m = id ? markerOf(id) : null;
-    return m ? markerName(m) : 'ese punto';
-  };
+  const hintId = useId();
+  const names = { from: fromName, to: toName };
   return (
     <aside className="map-panel map-tool-panel" aria-label={def.label}>
       <div className="map-detail-head">
@@ -96,12 +115,44 @@ export default function NetherToolPanel({ tool, result, places, markerOf, toSave
           <ToolIcon name="portal" size={22} />
         </span>
         <div className="map-detail-title">
-          <h2>{def.label}</h2>
-          <p>Cada bloque en el Nether equivale a 8 en la superficie. Te decimos dónde poner cada portal.</p>
+          <h2 tabIndex={-1}>{def.label}</h2>
+          <p>Un bloque en el Nether son 8 en la superficie.</p>
         </div>
         <button type="button" className="map-icon-btn" aria-label="Cerrar el atajo por el Nether" title="Cerrar" onClick={onClose}>
           <Icon name="close" size={18} />
         </button>
+      </div>
+
+      <div className="map-tool-slot" aria-live="polite">
+        {result ? (
+          <>
+            <ShortcutStats plan={result.plan} />
+            {toSave.length > 0 ? (
+              <>
+                <button type="button" className="map-btn-primary" disabled={saving} onClick={onSavePortals}>
+                  <Icon name="pin" size={18} />
+                  {saving ? 'Guardando…' : 'Guardar los portales'}
+                </button>
+                <p className="map-zone-hint">{portalSaveHint(toSave)}</p>
+              </>
+            ) : (
+              <p className="map-tool-done">
+                <Icon name="check" size={18} />
+                {portalSaveHint(toSave)}
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="map-tool-wait">
+            {tool.waiting ? (
+              <>
+                {WAIT_HINTS[tool.waiting]} También con clic derecho (o manteniendo el dedo): {MENU_LABELS[tool.waiting]}.
+              </>
+            ) : (
+              'Elige o escribe los dos puntos para ver cuánto te ahorras y dónde va cada portal.'
+            )}
+          </p>
+        )}
       </div>
 
       <div className="map-tool-points">
@@ -111,54 +162,35 @@ export default function NetherToolPanel({ tool, result, places, markerOf, toSave
             label={label}
             pointKey={key}
             point={tool[key]}
-            markerId={tool[`${key}Id`]}
+            marker={markerOf(tool[`${key}Id`])}
+            structureType={tool[`${key}Type`]}
+            name={names[key]}
             places={places}
-            markerOf={markerOf}
             waiting={tool.waiting}
+            hintId={hintId}
             onSetPoint={onSetPoint}
             onTypePoint={onTypePoint}
             onWait={onWait}
           />
         ))}
+        <p id={hintId} className="map-tool-coords">
+          {result && tool.waiting ? WAIT_HINTS[tool.waiting] : 'X y Z de la superficie, aunque estés viendo el Nether.'}
+        </p>
       </div>
 
-      {tool.waiting && (
-        <p className="map-zone-hint" aria-live="polite">
-          {WAIT_HINTS[tool.waiting]} También con clic derecho (o manteniendo el dedo):{' '}
-          {tool.waiting === 'from' ? '«Ir por el Nether desde aquí»' : '«Ir por el Nether hasta aquí»'}.
-        </p>
-      )}
+      {result && <ShortcutSteps plan={result.plan} matches={result.matches} from={tool.from} to={tool.to} fromName={fromName ?? 'ese punto'} toName={toName ?? 'ese punto'} />}
 
-      {result ? (
-        <div className="map-tool-result">
-          <ShortcutResult plan={result.plan} matches={result.matches} from={tool.from} fromName={nameOf(tool.fromId)} toName={nameOf(tool.toId)} />
-          <p className="map-zone-hint">{portalSaveHint(toSave)}</p>
-          <div className="map-btn-row">
-            <button type="button" className="map-btn-primary" disabled={saving || toSave.length === 0} onClick={onSavePortals}>
-              <Icon name="pin" size={18} />
-              Guardar portales como marcadores
-            </button>
-          </div>
-          <div className="map-btn-row">
-            <button type="button" className="map-btn-secondary" onClick={onCopy}>
-              <Icon name="copy" size={18} />
-              Copiar coordenadas
-            </button>
-            <button type="button" className="map-btn-secondary" onClick={onClose}>
-              Terminar
-            </button>
-          </div>
-        </div>
-      ) : (
-        <>
-          {!tool.waiting && <p className="map-zone-hint">Elige o escribe los dos puntos para ver la ruta.</p>}
-          <div className="map-btn-row">
-            <button type="button" className="map-btn-secondary" onClick={onClose}>
-              Terminar
-            </button>
-          </div>
-        </>
-      )}
+      <div className="map-btn-row">
+        {result && (
+          <button type="button" className="map-btn-secondary" onClick={onCopy}>
+            <Icon name="copy" size={18} />
+            Copiar coordenadas
+          </button>
+        )}
+        <button type="button" className="map-btn-secondary" onClick={onClose}>
+          Terminar
+        </button>
+      </div>
     </aside>
   );
 }

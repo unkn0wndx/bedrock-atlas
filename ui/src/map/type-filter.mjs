@@ -9,7 +9,7 @@
 //   ajuste (como hacía la capa "Poco confiables").
 // - Cada tipo hereda el maxBpp de su capa: más alejado que eso no se piden sus predicciones.
 
-import { LAYER_GROUPS, MARKER_CATEGORY_LABELS, groupOf, typeInfo } from './structure-types.mjs';
+import { LAYER_GROUPS, MARKER_CATEGORY_LABELS, UNLISTED_TYPES, groupOf, typeInfo } from './structure-types.mjs';
 
 /** Llave de localStorage de las elecciones por tipo. */
 export const TYPE_CHOICES_KEY = 'atlas.map.typeChoices';
@@ -127,7 +127,23 @@ export function activeTypesFor(types, enabled, bpp) {
     if (bpp <= groupOf(t).maxBpp) predicted.add(t);
     else farTypes.add(t);
   }
+  // Los que no salen en los filtros no se pueden apagar: tus marcas de esos tipos se ven siempre.
+  for (const t of UNLISTED_TYPES) marked.add(t);
   return { predicted, marked, farTypes, tooFar: farTypes.size > 0 };
+}
+
+/** Las ciudades del End no aparecen más cerca del centro que esto. */
+const END_EMPTY_RADIUS = 1000;
+
+/**
+ * Qué hacer cuando no hay ninguna estructura a la vista (en el End pasa siempre al entrar).
+ * @param {{ dim: string, bpp: number, center: { x: number, z: number } }} view
+ */
+export function emptyViewHint({ dim, bpp, center }) {
+  // Al alejarse mucho más que esto, las estructuras se dejan de pedir (maxBpp de su capa).
+  const what = bpp <= 4 ? 'aléjate o muévete' : 'muévete';
+  if (dim === 'end' && Math.hypot(center.x, center.z) < END_EMPTY_RADIUS) return `Las ciudades del End están a más de 1,000 bloques del centro: ${what}`;
+  return `No hay estructuras a la vista: ${what}`;
 }
 
 /**

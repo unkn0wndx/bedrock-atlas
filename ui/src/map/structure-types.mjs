@@ -40,6 +40,19 @@ export const STRUCTURE_TYPES = {
   end_gateway: { label: 'Portal del End', glyph: 'M12 3l7 9-7 9-7-9zM12 8l3 4-3 4-3-4z' },
 };
 
+/**
+ * Tipos que el motor nombra pero no calcula (sus posiciones siempre salen vacías): las
+ * mazmorras y los portales del End. No salen en los filtros ni en la búsqueda; si ya tienes
+ * marcas de estos tipos (un mundo importado, otra versión), se siguen viendo en el mapa.
+ * structure-types.test.mjs avisa si una versión nueva del motor ya los calcula.
+ */
+export const UNLISTED_TYPES = Object.freeze(['dungeon', 'end_gateway']);
+
+/** true si el tipo se ofrece en los filtros y en la búsqueda. */
+export function isListedType(type) {
+  return !UNLISTED_TYPES.includes(type);
+}
+
 /** Nombre en español y trazo del ícono. Un tipo nuevo del motor sale con un ícono genérico. */
 export function typeInfo(type) {
   return STRUCTURE_TYPES[type] ?? { label: type, glyph: GENERIC_GLYPH };

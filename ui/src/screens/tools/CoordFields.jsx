@@ -1,4 +1,5 @@
 import { parseCoordinate } from '../../../../core/tools/index.mjs';
+import { selectOnFocus } from '../map/select-on-focus.js';
 
 function CoordField({ label, value, onChange, describedBy }) {
   const invalid = value.trim() !== '' && parseCoordinate(value) === null;
@@ -13,6 +14,7 @@ function CoordField({ label, value, onChange, describedBy }) {
         value={value}
         aria-invalid={invalid}
         aria-describedby={describedBy}
+        onFocus={selectOnFocus}
         onChange={(e) => onChange(e.target.value)}
       />
     </label>

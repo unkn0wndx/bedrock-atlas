@@ -1,6 +1,7 @@
 // Estado de los filtros del mapa (ver ui/src/map/type-filter.mjs):
 // - useTypeChoices: qué tipos de estructura se ven. Se recuerda en este equipo (localStorage),
 //   menos lo de las poco confiables, que sigue al ajuste "Estructuras poco confiables".
+// - useStatusFilter: qué estados se ven (la leyenda de abajo). También en localStorage.
 // - useMapLayers: marcadores, spawn y cuadrícula con coordenadas. También en localStorage.
 // - useSettingSwitch: un ajuste de sí o no (los chunks de slimes) que también se cambia desde
 //   el mapa. Se guarda en los ajustes, así el mapa y Ajustes siempre dicen lo mismo.
@@ -19,22 +20,11 @@ import {
   toggleType,
   withoutUnreliable,
 } from '../../map/type-filter.mjs';
+import { onlyUnchecked, parseHiddenStatuses, toggleStatus } from '../../map/marks.mjs';
+import { atlas } from '../../api/atlas.js';
+import { readStorage, writeStorage } from './storage.js';
 
-function readStorage(key) {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function writeStorage(key, value) {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Sin almacenamiento local, lo elegido dura solo mientras la app está abierta.
-  }
-}
+const HIDDEN_STATUSES_KEY = 'atlas.map.hiddenStatuses';
 
 export function useTypeChoices(settings) {
   const showUnreliable = Boolean(settings?.showUnreliable);
@@ -62,6 +52,21 @@ export function useTypeChoices(settings) {
   );
 }
 
+/** @returns {{ hidden: Set<string>, onToggle: (status: string) => void, onOnlyUnchecked: () => void, onShowAll: () => void }} */
+export function useStatusFilter() {
+  const [hidden, setHidden] = useState(() => parseHiddenStatuses(readStorage(HIDDEN_STATUSES_KEY)));
+  useEffect(() => writeStorage(HIDDEN_STATUSES_KEY, JSON.stringify([...hidden])), [hidden]);
+  return useMemo(
+    () => ({
+      hidden,
+      onToggle: (status) => setHidden((h) => toggleStatus(h, status)),
+      onOnlyUnchecked: () => setHidden(onlyUnchecked()),
+      onShowAll: () => setHidden(new Set()),
+    }),
+    [hidden],
+  );
+}
+
 /** @returns {[{ markers: boolean, spawn: boolean, grid: boolean }, (key: string, on?: boolean) => void]} */
 export function useMapLayers() {
   const [layers, setLayers] = useState(() => parseMapLayers(readStorage(MAP_LAYERS_KEY)));
@@ -79,7 +84,8 @@ export function useMapLayers() {
 
 /**
  * Un ajuste de sí o no que se cambia desde el mapa: se ve al momento y se guarda con
- * settings.set(). Si no se pudo guardar, vuelve a lo que decía el ajuste.
+ * settings.set(). Si no se pudo guardar, vuelve a lo que decía el ajuste y avisa con
+ * onError(error, reintentar).
  * @returns {[boolean, () => void]}
  */
 export function useSettingSwitch(settings, key, onSettingsChanged, onError) {
@@ -91,11 +97,11 @@ export function useSettingSwitch(settings, key, onSettingsChanged, onError) {
     const next = !value;
     setLocal(next);
     try {
-      const updated = await window.atlas.settings.set({ [key]: next });
+      const updated = await atlas.settings.set({ [key]: next });
       onSettingsChanged?.(updated);
     } catch (err) {
       setLocal(null);
-      onError?.(err);
+      onError?.(err, toggle);
     }
   }, [value, key, onSettingsChanged, onError]);
   return [value, toggle];

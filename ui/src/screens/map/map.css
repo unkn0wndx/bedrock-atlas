@@ -184,6 +184,27 @@
 .map-search-title {
   font-weight: 500;
 }
+.map-search-section h3 {
+  margin: 0;
+  padding: 10px 10px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.map-search-note {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  color: var(--text-2);
+}
+.map-search-note > span:not(.map-search-icon) {
+  flex: 1;
+  min-width: 0;
+}
 .map-search-meta {
   font-size: 12px;
   color: var(--muted);
@@ -266,6 +287,32 @@
   flex: none;
 }
 
+/* Algo no se pudo guardar (MapAlerts.jsx): entre el encabezado y el mapa, así nada lo tapa. */
+.map-alerts {
+  flex: none;
+}
+.map-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 20px;
+  border-bottom: 1px solid color-mix(in srgb, var(--danger) 50%, var(--panel));
+  background: color-mix(in srgb, var(--danger) 14%, var(--panel));
+  font-size: 13px;
+}
+.map-alert > svg {
+  flex: none;
+  color: var(--danger);
+}
+.map-alert-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.map-alert .map-btn-secondary {
+  flex: none;
+}
+
 /* --- Cuerpo ------------------------------------------------------------------ */
 
 .map-body {
@@ -274,10 +321,13 @@
   display: flex;
 }
 
+/* Contenedor con tamaño: los controles y la leyenda se acomodan según lo que mide el mapa, no
+   la ventana (ver "Mapa bajito" al final). */
 .map-section {
+  container: map-area / size;
   flex: 999 1 480px;
   min-width: 0;
-  min-height: 420px;
+  min-height: 300px;
   position: relative;
   overflow: hidden;
   background: var(--map-bg);
@@ -529,6 +579,7 @@
   border-top: 0;
 }
 .map-legend-item {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -674,6 +725,9 @@
   border-left: 1px solid var(--line);
   overflow-y: auto;
 }
+.map-panel h2:focus {
+  outline: none; /* recibe el foco solo desde el código, para no perderlo */
+}
 .map-panel h2 {
   margin: 0;
   font-family: var(--font-display);
@@ -816,7 +870,13 @@
 }
 .map-field-error {
   font-size: 12px;
-  color: #f7b4aa;
+  color: var(--danger);
+}
+/* Dentro de la etiqueta "Notas": sin las mayúsculas de la etiqueta. */
+.map-note-hint {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .map-btn-row {
@@ -990,9 +1050,12 @@
 /* --- Diálogos ----------------------------------------------------------------- */
 
 .map-dialog {
+  --dialog-pad: 20px;
   width: min(480px, calc(100vw - 32px));
   box-sizing: border-box;
-  padding: 20px;
+  padding: var(--dialog-pad);
+  /* Al pasar con Tab a un campo de abajo, que no quede detrás de los botones. */
+  scroll-padding-bottom: 96px;
   border-radius: var(--radius-xl);
   border: 1px solid var(--overlay-line);
   background: var(--panel);
@@ -1054,7 +1117,7 @@
   color: var(--muted);
 }
 .map-dialog-field small.map-field-error {
-  color: #f7b4aa;
+  color: var(--danger);
 }
 .map-dialog-field input,
 .map-dialog-field select,
@@ -1079,11 +1142,26 @@
   display: flex;
   gap: 10px;
 }
+/* Los botones se quedan abajo, a la vista, mientras lo demás se desliza. */
 .map-dialog-actions {
+  position: sticky;
+  z-index: 1;
+  bottom: calc(-1 * var(--dialog-pad));
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 4px;
+  margin: 0 calc(-1 * var(--dialog-pad)) calc(-1 * var(--dialog-pad));
+  padding: 12px var(--dialog-pad) var(--dialog-pad);
+  background: var(--panel);
+}
+.map-dialog:not(.map-dialog-sm) .map-dialog-actions {
+  border-top: 1px solid var(--line);
+}
+.map-dialog-actions .map-field-error {
+  flex: 1 1 100%;
+  margin: 0;
 }
 
 /* --- Sin mundo ---------------------------------------------------------------- */
@@ -1116,30 +1194,9 @@
   margin: 0 0 8px;
 }
 
-/* --- Ventanas angostas: el panel pasa debajo del mapa --------------------------- */
-
-@media (max-width: 900px) {
-  .map-body {
-    flex-direction: column;
-    flex: none;
-  }
-  .map-section {
-    flex: none;
-    height: 62vh;
-  }
-  .map-panel {
-    flex: none;
-    max-width: none;
-    min-width: 0;
-    border-left: 0;
-    border-top: 1px solid var(--line);
-    overflow: visible;
-  }
-}
-
-/* --- Teléfono: mapa a pantalla completa y el detalle en un panel que sube -------------
-   Misma condición que PHONE_QUERY en ui/src/components/phone.js. En el escritorio el
-   envoltorio del panel no ocupa lugar y no hay manija ni mira. */
+/* --- Ventana chica: dónde va el detalle ------------------------------------------------
+   Las condiciones son las de layout.js: "sheet" (panel que sube desde abajo) y "drawer"
+   (panel que se abre al lado). En una ventana grande el envoltorio del panel no ocupa lugar. */
 
 .map-sheet {
   display: contents;
@@ -1149,13 +1206,13 @@
   display: none;
 }
 
-@media (max-width: 599px), (pointer: coarse) and (max-height: 499px) {
+/* Lo común: encabezado compacto y manija. */
+@media (max-width: 900px), (pointer: coarse) and (max-height: 499px) {
   .map-screen {
-    --sheet-peek: 60px;
     overflow: hidden;
   }
 
-  /* Encabezado en dos renglones: mundo y "Agregar marcador"; dimensión y búsqueda. */
+  /* Dos renglones: mundo y "Agregar marcador"; dimensión y búsqueda. */
   .map-header {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1185,14 +1242,13 @@
   }
   .map-add-marker {
     grid-area: add;
-    min-height: 40px;
     padding: 0 12px;
   }
   .map-dims {
     grid-area: dims;
+    padding: 2px;
   }
   .map-dims button {
-    min-height: 34px;
     padding: 0 10px;
     font-size: 13px;
   }
@@ -1200,13 +1256,10 @@
     grid-area: search;
     min-width: 0;
   }
-  .map-search input {
-    height: 42px;
-  }
   .map-search-popup {
     left: auto;
     right: 0;
-    width: calc(100vw - 24px);
+    width: min(420px, calc(100vw - 24px));
     max-height: 50vh;
   }
 
@@ -1214,24 +1267,206 @@
     padding: 6px 12px;
     font-size: 12px;
   }
+  .map-alert {
+    padding-left: 12px;
+  }
 
   .map-body {
     position: relative;
     flex: 1 1 auto;
     min-height: 0;
-    flex-direction: row;
     /* clip y no hidden: con hidden, al enfocar un campo del panel que quedó abajo de la
        pantalla el navegador desplaza todo esto y el mapa se queda corrido. */
     overflow: clip;
   }
   .map-section {
-    position: absolute;
-    inset: 0;
-    height: auto;
     min-height: 0;
-    flex: none;
   }
 
+  .map-sheet {
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+  }
+  .map-sheet-handle {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-weight: 600;
+  }
+  .map-sheet-summary {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .map-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    max-width: none;
+    gap: 16px;
+    padding: 4px 16px 24px;
+    border: 0;
+    background: transparent;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  /* En una columna con scroll, nada se encoge. */
+  .map-panel > * {
+    flex-shrink: 0;
+  }
+}
+
+/* "sheet": el mapa ocupa todo y el detalle sube desde abajo. Cerrado deja ver solo la manija;
+   a media pantalla tapa el 45 % (SHEET_HALF_SHOWN en MapSheet.jsx); completo tapa el mapa. */
+@media (max-width: 599px), (max-width: 900px) and (min-height: 720.02px) {
+  .map-screen {
+    --sheet-peek: 60px;
+  }
+  .map-section {
+    position: absolute;
+    inset: 0;
+  }
+  .map-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    height: 100%;
+    border-top: 1px solid var(--line-strong);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+    transform: translateY(calc(var(--sheet-offset) + var(--sheet-drag, 0px)));
+    transition: transform 0.22s ease-out;
+    will-change: transform;
+  }
+  .map-sheet[data-sheet='peek'] {
+    --sheet-offset: calc(100% - var(--sheet-peek));
+  }
+  .map-sheet[data-sheet='half'] {
+    --sheet-offset: 55%;
+  }
+  .map-sheet[data-sheet='full'] {
+    --sheet-offset: 0%;
+  }
+  .map-sheet[data-dragging] {
+    transition: none;
+  }
+  .map-sheet-handle {
+    flex-direction: column;
+    min-height: var(--sheet-peek);
+    padding: 8px 16px 10px;
+    touch-action: none;
+  }
+  .map-sheet-grip {
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line-strong);
+  }
+  .map-sheet-chevron {
+    display: none;
+  }
+  /* A media pantalla el panel mide lo que se ve, para poder deslizarlo hasta el final. */
+  .map-sheet[data-sheet='half']:not([data-dragging]) .map-panel {
+    flex: none;
+    max-height: calc(45% - var(--sheet-peek));
+  }
+  /* Cerrado, lo de adentro no se ve: tampoco se llega con Tab. */
+  .map-sheet[data-sheet='peek']:not([data-dragging]) .map-panel {
+    visibility: hidden;
+    transition: visibility 0s 0.22s;
+  }
+}
+
+/* "drawer": cerrado es una barra abajo del mapa; abierto, una columna a su derecha. No tapa
+   nada: el mapa se hace más angosto. */
+@media (min-width: 600px) and (max-width: 900px) and (max-height: 720px), (min-width: 600px) and (pointer: coarse) and (max-height: 499px) {
+  .map-body {
+    flex-direction: column;
+  }
+  .map-body:not([data-sheet='peek']) {
+    flex-direction: row;
+  }
+  .map-section {
+    flex: 1 1 0;
+  }
+  .map-sheet {
+    flex: none;
+    min-height: 0;
+    border-top: 1px solid var(--line-strong);
+  }
+  .map-body:not([data-sheet='peek']) .map-sheet {
+    width: min(340px, 56%);
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .map-body[data-sheet='peek'] .map-panel {
+    display: none;
+  }
+  .map-sheet-handle {
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0 12px 0 16px;
+  }
+  .map-sheet-handle:hover {
+    background: var(--hover);
+  }
+  .map-sheet-handle:focus-visible {
+    outline-offset: -3px;
+  }
+  .map-body:not([data-sheet='peek']) .map-sheet-handle {
+    border-bottom: 1px solid var(--line);
+  }
+  .map-body:not([data-sheet='peek']) .map-sheet-chevron {
+    transform: rotate(-90deg);
+  }
+  .map-sheet-chevron {
+    flex: none;
+    display: grid;
+    color: var(--muted);
+  }
+  .map-panel {
+    padding-top: 14px;
+  }
+}
+
+/* Encabezado en un renglón donde cabe: ventana baja sin la barra a la izquierda y teléfono
+   acostado. "Agregar marcador" queda con el ícono (el nombre lo sigue leyendo el lector de
+   pantalla), igual que en los teléfonos angostos. */
+@media (min-width: 600px) and (max-width: 760px), (min-width: 600px) and (pointer: coarse) and (max-height: 499px) {
+  .map-header {
+    grid-template-columns: minmax(0, 1fr) auto minmax(150px, 220px) auto;
+    grid-template-areas: 'title dims search add';
+    padding: 6px 12px;
+  }
+}
+@media (max-width: 379px), (min-width: 600px) and (max-width: 760px), (min-width: 600px) and (pointer: coarse) and (max-height: 499px) {
+  .map-add-marker {
+    min-width: 44px;
+    padding: 0;
+  }
+  .map-add-marker-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* --- Teléfono (PHONE_QUERY en ui/src/components/phone.js) ------------------------------- */
+
+@media (max-width: 599px), (pointer: coarse) and (max-height: 499px) {
   /* Mira del centro: con el dedo, las coordenadas de la leyenda son las de este punto. */
   .map-crosshair {
     display: block;
@@ -1264,19 +1499,86 @@
     height: 2px;
   }
 
-  /* Leyenda abajo en un solo renglón que se desliza de lado. Los filtros de arriba están
-     en map-filters.css. */
+  /* Los diálogos quedan entre las barras del sistema, también con el teclado abierto. */
+  .map-dialog {
+    --dialog-pad: 16px;
+    top: env(safe-area-inset-top);
+    bottom: env(safe-area-inset-bottom);
+    width: calc(100vw - 24px);
+    max-height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+    overflow-y: auto;
+  }
+  .map-dialog-sm {
+    width: min(360px, calc(100vw - 24px));
+  }
+}
+
+/* Con el dedo, todo lo que se toca mide al menos 44 px. */
+@media (max-width: 599px), (pointer: coarse) {
+  .map-dims button,
+  .map-legend-btn,
+  .map-legend-link {
+    min-height: 44px;
+  }
+  .map-info {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
+/* --- Leyenda y controles según lo que mide el mapa ----------------------------------------
+   En un mapa angosto o bajito la leyenda va en un renglón que se desliza de lado. La flecha del
+   borde avisa que sigue, y se va al llegar al final; con el ratón, además, hay una barra. */
+
+@keyframes map-legend-more {
+  from,
+  85% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@container map-area (max-width: 480px) or (max-height: 400px) {
   .map-info {
     left: 8px;
-    bottom: calc(var(--sheet-peek) + 8px);
+    bottom: calc(var(--sheet-peek, 0px) + 8px);
     max-width: calc(100% - 68px);
     flex-wrap: nowrap;
     gap: 10px;
-    padding: 6px 10px;
+    padding-left: 10px;
+    padding-right: 0;
     overflow-x: auto;
     scrollbar-width: none;
     white-space: nowrap;
     touch-action: pan-x;
+  }
+  .map-info::after {
+    content: '\203A' / '';
+    position: sticky;
+    right: 0;
+    flex: none;
+    align-self: stretch;
+    display: grid;
+    place-content: center end;
+    width: 44px;
+    margin-left: -10px;
+    padding-right: 10px;
+    box-sizing: border-box;
+    background: linear-gradient(to right, transparent, var(--bg) 60%);
+    color: var(--text);
+    font-size: 22px;
+    line-height: 1;
+    pointer-events: none;
+    animation: map-legend-more linear both;
+    animation-timeline: scroll(nearest inline);
+  }
+  @media (pointer: fine) {
+    .map-info {
+      scrollbar-width: thin;
+      scrollbar-color: var(--line-strong) transparent;
+    }
   }
   .map-info > *,
   .map-legend-filter > * {
@@ -1296,121 +1598,32 @@
   }
   .map-controls {
     right: 8px;
-    bottom: calc(var(--sheet-peek) + 8px);
+    bottom: calc(var(--sheet-peek, 0px) + 8px);
   }
   .map-toast {
-    bottom: calc(var(--sheet-peek) + var(--map-info-h, 44px) + 18px);
-  }
-
-  /* El panel de abajo: cerrado deja ver solo la manija; a media pantalla tapa el 45 %
-     (SHEET_HALF_SHOWN en MapSheet.jsx); completo tapa todo el mapa. */
-  .map-sheet {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 2;
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-    background: var(--panel);
-    border-top: 1px solid var(--line-strong);
-    border-radius: 16px 16px 0 0;
-    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
-    transform: translateY(calc(var(--sheet-offset) + var(--sheet-drag, 0px)));
-    transition: transform 0.22s ease-out;
-    will-change: transform;
-  }
-  .map-sheet[data-sheet='peek'] {
-    --sheet-offset: calc(100% - var(--sheet-peek));
-  }
-  .map-sheet[data-sheet='half'] {
-    --sheet-offset: 55%;
-  }
-  .map-sheet[data-sheet='full'] {
-    --sheet-offset: 0%;
-  }
-  .map-sheet[data-dragging] {
-    transition: none;
-  }
-  .map-sheet-handle {
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    min-height: var(--sheet-peek);
-    padding: 8px 16px 10px;
-    border: 0;
-    background: transparent;
-    color: var(--text);
-    font-weight: 600;
-    touch-action: none;
-  }
-  .map-sheet-grip {
-    width: 40px;
-    height: 4px;
-    border-radius: 2px;
-    background: var(--line-strong);
-  }
-  .map-sheet-summary {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  /* Los diálogos quedan entre las barras del sistema, también con el teclado abierto. */
-  .map-dialog {
-    top: env(safe-area-inset-top);
-    bottom: env(safe-area-inset-bottom);
-    width: calc(100vw - 24px);
-    max-height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
-    overflow-y: auto;
-  }
-
-  .map-panel {
-    flex: 1 1 auto;
-    min-height: 0;
-    min-width: 0;
-    max-width: none;
-    gap: 16px;
-    padding: 4px 16px 24px;
-    border: 0;
-    background: transparent;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    bottom: calc(var(--sheet-peek, 0px) + var(--map-info-h, 44px) + 18px);
   }
 }
 
-/* Teléfonos angostos: "Agregar marcador" queda solo con el ícono (el nombre lo sigue leyendo
-   el lector de pantalla). */
-@media (max-width: 379px) {
-  .map-add-marker-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-}
-
-/* Teléfono acostado: encabezado en un renglón y controles en fila, para que quepa el mapa. */
-@media (pointer: coarse) and (max-height: 499px) and (orientation: landscape) {
-  .map-header {
-    grid-template-columns: minmax(0, 1fr) auto minmax(160px, 1fr) auto;
-    grid-template-areas: 'title dims search add';
-    padding: 6px 12px;
+/* Mapa bajito: los controles no caben en columna. Van en fila, arriba de la leyenda. */
+@container map-area (max-height: 400px) {
+  .map-info {
+    max-width: calc(100% - 16px);
   }
   .map-controls {
     flex-direction: row;
+    max-width: calc(100% - 16px);
+    bottom: calc(var(--sheet-peek, 0px) + var(--map-info-h, 44px) + 16px);
+  }
+  .map-controls button {
+    flex: 0 1 44px;
+    min-width: 0;
   }
   .map-controls button + button {
     border-top: 0;
     border-left: 1px solid var(--line);
   }
-  .map-info {
-    max-width: calc(100% - 252px);
+  .map-toast {
+    bottom: calc(var(--sheet-peek, 0px) + var(--map-info-h, 44px) + 72px);
   }
 }

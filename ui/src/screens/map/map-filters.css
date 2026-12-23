@@ -24,7 +24,7 @@
   top: 14px;
   z-index: 3;
   width: min(580px, calc(100% - 32px));
-  max-height: calc(100% - 28px);
+  max-height: calc(100% - var(--sheet-peek, 0px) - 28px);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -37,7 +37,7 @@
   left: 72px;
   top: 28px;
   width: min(580px, calc(100% - 88px));
-  max-height: calc(100% - 42px);
+  max-height: calc(100% - var(--sheet-peek, 0px) - 42px);
 }
 .map-filter-bar {
   display: flex;
@@ -75,6 +75,13 @@
 .map-filter-btn-count {
   font-weight: 400;
   color: var(--muted);
+  white-space: nowrap;
+}
+/* En un mapa muy angosto queda "17 de 21". */
+@container map-area (max-width: 300px) {
+  .map-filter-btn-unit {
+    display: none;
+  }
 }
 .map-filter-hint {
   padding: 6px 10px;
@@ -154,7 +161,7 @@
   gap: 6px;
 }
 
-/* --- Botón de capa (en el panel y en "En esta zona") --------------------------------
+/* --- Botón de capa ------------------------------------------------------------------
    Prendido: borde sólido de acento, fondo teñido y palomita. Apagado: borde punteado,
    texto tenue e ícono apagado. Así el color no es la única pista. */
 
@@ -270,18 +277,75 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
-  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
 }
-.map-zone-types .map-toggle {
-  min-height: 44px;
-  padding-top: 3px;
-  padding-bottom: 3px;
+/* Un tipo: el renglón se despliega y el ojo lo oculta o lo muestra. */
+.map-type + .map-type {
+  border-top: 1px solid var(--line);
 }
-.map-zone-types .map-toggle-icon {
+.map-type-row {
+  display: flex;
+}
+.map-type-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 4px 5px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  text-align: left;
+}
+.map-screen .map-type-main:disabled {
+  opacity: 1;
+}
+.map-type-main .map-toggle-icon {
   width: 36px;
   height: 36px;
+}
+.map-type-chevron {
+  flex: none;
+  display: grid;
+  color: var(--muted);
+  transition: transform 0.12s;
+}
+.map-type-main[aria-expanded='true'] .map-type-chevron {
+  transform: rotate(180deg);
+}
+.map-type-eye {
+  flex: none;
+  width: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+}
+.map-type-main:enabled:hover,
+.map-type-eye:hover {
+  background: var(--hover);
+}
+.map-type-row :focus-visible {
+  outline-offset: -2px;
+}
+.map-type[data-off] :is(.map-type-main, .map-type-eye) {
+  color: var(--muted);
+}
+.map-type[data-off] .map-toggle-icon > * {
+  opacity: 0.45;
+  filter: grayscale(0.7);
+}
+.map-type-list {
+  padding: 0 6px 6px 8px;
+}
+.map-type-list .map-zone-hint {
+  margin: 4px 8px;
 }
 .map-zone-cats {
   list-style: none;
@@ -368,14 +432,14 @@
     right: 8px;
     top: 8px;
     width: auto;
-    max-height: calc(100% - var(--sheet-peek, 60px) - 16px);
+    max-height: calc(100% - var(--sheet-peek, 0px) - 16px);
   }
   /* El botón se corre por la cuadrícula, pero el panel abierto sigue a todo lo ancho. */
   .map-filter[data-grid='true'] {
     left: 64px;
     top: 26px;
     width: auto;
-    max-height: calc(100% - var(--sheet-peek, 60px) - 34px);
+    max-height: calc(100% - var(--sheet-peek, 0px) - 34px);
   }
   .map-filter[data-grid='true'] .map-filter-panel {
     margin-left: -56px;

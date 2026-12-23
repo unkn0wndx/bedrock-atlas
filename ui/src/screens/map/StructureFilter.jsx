@@ -53,10 +53,12 @@ export function ToggleTile({ icon, label, on, hint, count, title, warn, onClick,
  *   onHideAll: (types: string[]) => void,
  *   extras: { key: string, label: string, on: boolean, icon: import('react').ReactNode, hint?: string|null, onToggle: () => void }[],
  *   gridOn?: boolean,
+ *   emptyHint?: string|null,
  * }} props
+ * emptyHint: qué hacer si no hay ninguna estructura a la vista (se dice junto al botón).
  * Con la cuadrícula prendida (gridOn) el botón se corre para no tapar sus etiquetas.
  */
-export default function StructureFilter({ sections, enabled, farTypes, onToggleType, onShowAll, onHideAll, extras, gridOn = false }) {
+export default function StructureFilter({ sections, enabled, farTypes, onToggleType, onShowAll, onHideAll, extras, gridOn = false, emptyHint = null }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const buttonRef = useRef(null);
@@ -91,7 +93,6 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
     close(true);
   }
 
-  const count = types.length ? `${shown} de ${types.length} ${types.length === 1 ? 'estructura' : 'estructuras'}` : '';
 
   return (
     <div
@@ -113,9 +114,18 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
         >
           <Icon name="filter" size={16} />
           <span className="map-filter-btn-label">Filtros</span>
-          {count && <span className="map-filter-btn-count">{count}</span>}
+          {types.length > 0 && (
+            <span className="map-filter-btn-count">
+              {shown} de {types.length}
+              <span className="map-filter-btn-unit"> {types.length === 1 ? 'estructura' : 'estructuras'}</span>
+            </span>
+          )}
         </button>
-        {anyFar && !open && <span className="map-filter-hint">Acércate para ver más estructuras</span>}
+        {(anyFar || emptyHint) && !open && (
+          <span className="map-filter-hint" role="status">
+            {anyFar ? 'Acércate para ver más estructuras' : emptyHint}
+          </span>
+        )}
       </div>
 
       {open && (
