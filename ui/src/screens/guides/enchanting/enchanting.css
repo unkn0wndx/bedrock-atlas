@@ -1,0 +1,365 @@
+/* Guía de encantamientos. Lo común está en ../kit/guides.css. */
+
+.enchanting-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.enchanting-foot {
+  font-size: 13px;
+}
+
+/* ---------- elegir el objeto ---------- */
+
+.enchanting-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+  gap: 20px 24px;
+}
+
+.enchanting-group-title {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.enchanting-slots {
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+}
+
+/* ---------- el objeto elegido ---------- */
+
+.enchanting-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.enchanting-item-text {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.enchanting-combos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.enchanting-combos-label {
+  margin-right: 4px;
+  font-weight: 500;
+}
+
+@media (max-width: 599px) {
+  .enchanting-combos-label {
+    flex-basis: 100%;
+    margin: 0;
+  }
+}
+
+.enchanting-combo[aria-pressed='true'] {
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+/* ---------- los encantamientos ---------- */
+
+.enchanting-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.enchanting-option {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.enchanting-option[data-on] {
+  border-color: var(--accent);
+  background: var(--raised);
+}
+
+.enchanting-toggle {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 60px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.enchanting-toggle:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.enchanting-option[data-on] .enchanting-toggle:hover {
+  background: transparent;
+}
+
+.enchanting-box {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--muted);
+  border-radius: 4px;
+  color: var(--on-accent);
+}
+
+.enchanting-option[data-on] .enchanting-box {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.enchanting-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.enchanting-option-name {
+  font-weight: 600;
+}
+
+.enchanting-max {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.enchanting-does {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.enchanting-off {
+  color: var(--warn-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Apagado: sin caja llena y con el motivo escrito, para no depender solo del tono. */
+.enchanting-toggle:disabled .enchanting-box {
+  border-style: dashed;
+  opacity: 0.6;
+}
+
+.enchanting-toggle:disabled .enchanting-option-name {
+  color: var(--muted);
+}
+
+.enchanting-level {
+  flex: none;
+  width: 76px;
+  margin-right: 10px;
+}
+
+.enchanting-curses > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-h);
+  color: var(--link);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.enchanting-curses > summary::-webkit-details-marker {
+  display: none;
+}
+
+.enchanting-curses > summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 0 2px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+
+.enchanting-curses[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+/* ---------- el yunque ---------- */
+
+.enchanting-uses {
+  max-width: 340px;
+}
+
+.enchanting-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--line);
+}
+
+.enchanting-totals dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.enchanting-totals dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.enchanting-steps {
+  gap: 16px;
+}
+
+.enchanting-step {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.enchanting-step-text {
+  min-width: 0;
+}
+
+.enchanting-cost {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.enchanting-recipe {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.enchanting-recipe > svg {
+  flex: none;
+  margin-top: 13px;
+}
+
+.enchanting-recipe-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 56px;
+}
+
+.enchanting-drop {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.enchanting-drop > .btn {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  padding-block: 6px;
+  text-align: left;
+  white-space: normal;
+}
+
+/* ---------- lo que necesitas ---------- */
+
+/* Los botones para buscar en el mapa van juntos en su propio renglón, debajo del texto. */
+.enchanting-needs .check-row:has(.find-on-map) .check-main {
+  flex-basis: 100%;
+}
+
+@media (min-width: 600px) {
+  .enchanting-needs .check-main + .find-on-map {
+    margin-left: 88px;
+  }
+}
+
+/* ---------- de dónde salen los libros ---------- */
+
+.enchanting-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.enchanting-sources > li + li {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.enchanting-source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* ---------- la mesa ---------- */
+
+.enchanting-table {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px 20px;
+}
+
+.enchanting-table > .step-list {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.enchanting-plan {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(5, 36px);
+  gap: 2px;
+  padding: 6px;
+  border: 3px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.enchanting-plan > span {
+  display: grid;
+  place-items: center;
+  height: 36px;
+}
+
+.enchanting-plan > [data-cell='gap'],
+.enchanting-plan > [data-cell='door'] {
+  border: 1px dashed var(--line-strong);
+}
