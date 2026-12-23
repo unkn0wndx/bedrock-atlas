@@ -44,6 +44,7 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] Capturas del mapa con fecha y versión de generación.
 - [x] Barra de estado con "Último respaldo".
 - [x] Exportar un mundo a la carpeta que elija el usuario. En Ajustes, "Guardar copia de todo" deja un respaldo manual en la carpeta de respaldos.
+- [x] Varias PC en la misma carpeta de respaldos sin borrarse ni taparse, respaldo con la app abierta, respaldo antes de borrar un mundo y recuperar la app si `atlas.db` se daña. (ADR 0015)
 
 **Terminado cuando:** se borra la base, se restaura desde OneDrive y no falta nada.
 

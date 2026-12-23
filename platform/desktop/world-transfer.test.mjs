@@ -139,7 +139,7 @@ test('importar como nuevo en otra PC trae todo y antes hace un respaldo pre-impo
   // El respaldo de antes de importar está en la lista y tiene la base como estaba (vacía).
   const [pre] = byKind(await other.services.backups.list(), 'pre-import');
   assert.equal(pre.id, result.safetyBackupId);
-  assert.match(pre.id, /-pre-import\.db$/);
+  assert.match(pre.id, /-pre-import_.*\.db$/);
   assert.deepEqual(pre.summary, { worlds: 0, markers: 0, marks: 0, snapshots: 0 });
 
   const [moved] = await other.services.marks.list(result.world.id, 'overworld');
@@ -198,7 +198,7 @@ test('unir se queda con lo más reciente, agrega lo que falta, nunca borra y rep
   assert.equal(merged.world.id, world.id);
   assert.deepEqual(merged.added, { marks: 1, markers: 1, snapshots: 0 });
   assert.deepEqual(merged.updated, { marks: 0, markers: 1 });
-  assert.match(merged.safetyBackupId, /-pre-import\.db$/);
+  assert.match(merged.safetyBackupId, /-pre-import_.*\.db$/);
 
   const names = (await pc.services.markers.list(world.id)).map((m) => m.name).sort();
   assert.deepEqual(names, ['Bodega', 'Casa grande', 'Portal']);

@@ -14,7 +14,7 @@
 // Sin Node ni DOM: corre en el Worker del teléfono y en las pruebas con Node.
 
 import { MOBILE_CAPABILITIES } from '../../core/api/capabilities.mjs';
-import { MIGRATIONS, createRepositories, getSchemaVersion, migrate } from '../../core/db/index.mjs';
+import { MIGRATIONS, createRepositories, getSchemaVersion, migrate, readableDbError } from '../../core/db/index.mjs';
 import { gameVersionText } from '../../core/db/validate.mjs';
 import { cleanDeviceName, isDeviceId } from '../../core/sync/index.mjs';
 import { loadEngine, toSeed } from '../../engine/index.mjs';
@@ -45,7 +45,7 @@ const unavailable = (message) => async () => {
  *   platform?: 'android',
  *   dataDir?: string,
  *   getEngine?: () => Promise<any>,
- *   safetyCopy?: ((kind: 'pre-migration'|'pre-gen-change'|'pre-sync') => Promise<void>)|null,
+ *   safetyCopy?: ((kind: 'pre-migration'|'pre-gen-change'|'pre-sync'|'pre-delete') => Promise<void>)|null,
  *   migrations?: readonly import('../../core/db/migrations.mjs').Migration[],
  *   folder?: import('./sync-folder.mjs').FolderPort|null,
  *   device?: { id?: string, name?: string }|null,
@@ -54,8 +54,8 @@ const unavailable = (message) => async () => {
  *   - db: conexión abierta con la forma de DatabaseSync (platform/mobile/sqlite.mjs). Los servicios la migran.
  *   - dataDir: dónde viven los datos, solo para mostrarlo.
  *   - getEngine: carga el motor (para elegir y validar generaciones); por defecto `loadEngine()`.
- *   - safetyCopy: copia interna de la base antes de migrar, de cambiar la generación de un mundo
- *     o de aplicar el borrado de un mundo que llegó de otro dispositivo.
+ *   - safetyCopy: copia interna de la base antes de migrar, de cambiar la generación de un mundo,
+ *     de borrar un mundo o de aplicar el borrado de un mundo que llegó de otro dispositivo.
  *   - folder: el plugin de la carpeta de sincronización (null: sin sincronización, como en el navegador).
  *   - device: id de este dispositivo (guardado fuera de la base) y su nombre, del plugin. Sin un
  *     id válido no se sincroniza.
@@ -94,7 +94,11 @@ export async function createMobileServices({
   let tail = Promise.resolve();
   /** Corre `fn` cuando terminen las llamadas anteriores: los cambios llegan en orden. */
   function exclusive(fn) {
-    const run = tail.then(() => fn());
+    const run = tail
+      .then(() => fn())
+      .catch((error) => {
+        throw readableDbError(error);
+      });
     tail = run.catch(() => {});
     return run;
   }
@@ -214,6 +218,13 @@ export async function createMobileServices({
 
       remove: (id) =>
         afterChange(exclusive(async () => {
+          const world = r().worlds.get(id);
+          if (!world) return; // ya no está
+          try {
+            if (safetyCopy) await safetyCopy('pre-delete');
+          } catch (error) {
+            throw new Error(`No se borró «${world.name}»: antes de borrar un mundo se guarda una copia y no se pudo. ${error.message}`, { cause: error });
+          }
           r().worlds.remove(id);
         })),
 

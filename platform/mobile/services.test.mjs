@@ -186,6 +186,25 @@ test('cambiar la generación de un mundo hace antes una copia interna', async ()
   assert.deepEqual(copies, ['pre-gen-change']);
 });
 
+test('borrar un mundo hace antes una copia interna; si no se puede, no lo borra y lo explica', async () => {
+  const { services, copies } = await setup();
+  const world = await services.worlds.add(xboxWorld());
+  await services.worlds.remove(world.id);
+  assert.deepEqual(copies, ['pre-delete']);
+  assert.deepEqual(await services.worlds.list(), []);
+  await services.worlds.remove(world.id); // ya no está
+  assert.deepEqual(copies, ['pre-delete']);
+
+  const full = await setup({
+    safetyCopy: async () => {
+      throw new Error('No queda espacio.');
+    },
+  });
+  const kept = await full.services.worlds.add(xboxWorld());
+  await assert.rejects(full.services.worlds.remove(kept.id), /No se borró «Isla de Xbox».*No queda espacio/);
+  assert.equal((await full.services.worlds.list()).length, 1);
+});
+
 test('una base con esquema viejo se copia antes de migrar', async () => {
   const db = openMemoryDatabase(sqlite3);
   migrate(db); // esquema actual, con datos

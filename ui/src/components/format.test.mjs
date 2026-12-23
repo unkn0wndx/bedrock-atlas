@@ -1,7 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { BACKUP_KINDS } from '../../../core/api/contract.mjs';
 import {
+  BACKUP_KIND_LABELS,
   backupContents,
+  backupOwner,
+  cloudService,
   countInWords,
   folderPlace,
   formatBytes,
@@ -11,6 +15,7 @@ import {
   formatTimeAgo,
   formatWhen,
   friendlyFolder,
+  isOnlyOnThisPc,
   reviewProgress,
 } from './format.js';
 
@@ -64,6 +69,24 @@ test('carpetas en corto', () => {
   assert.equal(friendlyFolder('/home/ana/datos/atlas/respaldos'), '… › datos › atlas › respaldos');
   assert.equal(folderPlace('C:\\Users\\Ana\\OneDrive\\Bedrock Atlas\\Respaldos'), 'OneDrive');
   assert.equal(folderPlace('D:\\Copias\\Atlas'), 'Atlas');
+});
+
+test('si la carpeta está en la nube o solo en esta PC', () => {
+  assert.equal(cloudService('C:\\Users\\Ana\\OneDrive - Casa\\Respaldos'), 'OneDrive');
+  assert.equal(cloudService('G:\\Mi unidad\\Bedrock Atlas\\Respaldos'), 'Google Drive');
+  assert.equal(folderPlace('G:\\My Drive\\Respaldos'), 'Google Drive');
+  assert.equal(cloudService('C:\\Users\\Ana\\Documents\\Bedrock Atlas\\Respaldos'), null);
+  assert.equal(isOnlyOnThisPc('C:\\Users\\Ana\\Documents\\Bedrock Atlas\\Respaldos'), true);
+  assert.equal(isOnlyOnThisPc('C:\\Users\\Ana\\OneDrive\\Respaldos'), false);
+  assert.equal(isOnlyOnThisPc('\\\\servidor\\copias'), false);
+  assert.equal(isOnlyOnThisPc(''), false, 'todavía no se sabe la carpeta');
+});
+
+test('cada tipo de respaldo tiene su nombre, y se dice de qué PC es', () => {
+  for (const kind of BACKUP_KINDS) assert.ok(BACKUP_KIND_LABELS[kind], kind);
+  assert.equal(backupOwner({ device: { name: 'PC', own: true } }), 'Esta PC');
+  assert.equal(backupOwner({ device: { name: 'Laptop', own: false } }), 'Laptop');
+  assert.equal(backupOwner({ device: null }), 'No se sabe');
 });
 
 test('progreso de revisión', () => {

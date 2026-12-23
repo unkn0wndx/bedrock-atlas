@@ -141,16 +141,17 @@ export function createMockAtlas(options = {}) {
       id: backupFileName(createdAt, kind, backups),
       kind,
       createdAt,
+      device: { name: state.settings.deviceName, own: true },
       sizeBytes: estimateSize(state),
       summary: summary(),
       data: clone(state),
     };
     backups.unshift(backup);
-    // Rotación: solo los automáticos se borran solos.
+    // Rotación: solo los automáticos de este dispositivo se borran solos (ADR 0015).
     const keep = state.settings.backupKeep;
     let autos = 0;
     for (let i = 0; i < backups.length; i++) {
-      if (backups[i].kind !== 'auto') continue;
+      if (backups[i].kind !== 'auto' || !backups[i].device?.own) continue;
       autos++;
       if (autos > keep) backups.splice(i--, 1);
     }
@@ -403,6 +404,7 @@ export function createMockAtlas(options = {}) {
 
       async remove(id) {
         findWorld(id);
+        makeBackup('pre-delete');
         const deletedAt = nowIso();
         for (const wid of [id, ...(state.aliases[id] ?? [])]) putTomb(state.deleted.worlds, (t) => t.id === wid, { id: wid, deletedAt });
         delete state.aliases[id];
@@ -1055,19 +1057,22 @@ function sampleBackups(base, state) {
   const worlds = state.worlds.length;
   const markers = state.markers.length;
   const marks = state.marks.length;
+  const own = { name: state.settings.deviceName, own: true };
+  const laptop = { name: 'Laptop', own: false };
   const rows = [
     ['auto', at(base, { hours: 2 }), 2.1, { worlds, markers, marks, snapshots: 0 }],
     ['manual', at(base, { days: 1, clock: [22, 40] }), 2.0, { worlds, markers: markers - 2, marks: marks - 2, snapshots: 0 }],
-    ['auto', at(base, { days: 2, clock: [21, 14] }), 2.0, { worlds, markers: markers - 3, marks: marks - 6, snapshots: 0 }],
+    ['auto', at(base, { days: 2, clock: [21, 14] }), 2.0, { worlds, markers: markers - 3, marks: marks - 6, snapshots: 0 }, laptop],
     ['pre-gen-change', at(base, { days: 4, clock: [19, 2] }), 3.4, { worlds: worlds - 1, markers: markers - 8, marks: marks - 15, snapshots: 1 }],
-    ['auto', at(base, { days: 7, clock: [20, 30] }), 1.8, { worlds: worlds - 1, markers: markers - 10, marks: marks - 18, snapshots: 0 }],
+    ['auto', at(base, { days: 7, clock: [20, 30] }), 1.8, { worlds: worlds - 1, markers: markers - 10, marks: marks - 18, snapshots: 0 }, null], // de una versión vieja: no dice de qué PC
   ];
   const out = [];
-  for (const [kind, createdAt, mb, sum] of rows) {
+  for (const [kind, createdAt, mb, sum, device = own] of rows) {
     out.push({
       id: backupFileName(createdAt, kind, out),
       kind,
       createdAt,
+      device,
       sizeBytes: Math.round(mb * MB),
       summary: sum,
       data: structuredClone(state), // al restaurar en memoria vuelve a los datos de ejemplo

@@ -6,4 +6,4 @@ export { LATEST_SCHEMA_VERSION, MIGRATIONS, getSchemaVersion, migrate } from './
 export { createRepositories } from './repositories.mjs';
 export { DEFAULT_SETTINGS, SETTING_KEYS } from './settings.mjs';
 export { buildFtsQuery } from './search.mjs';
-export { transaction } from './sql.mjs';
+export { SQLITE, readableDbError, sqliteErrorCode, transaction } from './sql.mjs';

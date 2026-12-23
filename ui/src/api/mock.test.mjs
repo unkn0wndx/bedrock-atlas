@@ -154,6 +154,13 @@ test('worlds.remove borra el mundo y todo lo suyo', async () => {
   await assert.rejects(atlas.markers.list('world-principal'), /No encontramos/);
   const results = await atlas.search.query('world-isla', 'base principal');
   assert.equal(results.length, 0);
+
+  // Antes de borrar guarda un respaldo de este dispositivo, y con él se recupera.
+  const [pre] = await atlas.backups.list();
+  assert.equal(pre.kind, 'pre-delete');
+  assert.equal(pre.device.own, true);
+  await atlas.backups.restore(pre.id);
+  assert.equal((await atlas.worlds.get('world-principal')).name, 'Mundo principal');
 });
 
 test('marks.set reemplaza por (dim, tipo, x, z) y marks.clear vuelve a sin revisar', async () => {

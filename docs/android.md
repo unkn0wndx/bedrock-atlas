@@ -72,7 +72,7 @@ En el escritorio nada de esto cambia: sin `capabilities` en `app.info()` la inte
 ## Datos en el teléfono
 
 - La base vive en OPFS, en la carpeta `.bedrock-atlas` del almacenamiento del WebView. No se ve desde el explorador de archivos.
-- Copias internas de la base, en el mismo lugar (`platform/mobile/sqlite.mjs`): antes de migrar el esquema (`atlas-pre-migration-<fecha>.db`, se queda la última), antes de cambiar la generación de un mundo (`atlas-pre-gen-change-<fecha>.db`) y antes de que una sincronización borre un mundo (`atlas-pre-sync-<fecha>.db`). De esas dos se quedan las 3 más nuevas de cada tipo. Si la copia falla, no se cambia nada.
+- Copias internas de la base, en el mismo lugar (`platform/mobile/sqlite.mjs`): antes de migrar el esquema (`atlas-pre-migration-<fecha>.db`, se queda la última), antes de cambiar la generación de un mundo (`atlas-pre-gen-change-<fecha>.db`), antes de borrar un mundo en el teléfono (`atlas-pre-delete-<fecha>.db`) y antes de que una sincronización borre un mundo (`atlas-pre-sync-<fecha>.db`). De esas tres se quedan las 3 más nuevas de cada tipo. Si la copia falla, no se cambia nada.
 - El id del dispositivo para la sincronización vive fuera de la base, en `atlas-device.json` de la carpeta `no_backup` de la app: ni restaurar una copia ni la copia de seguridad de Android lo pasan a otro teléfono.
 - **Desinstalar la app o borrar sus datos borra todo** lo que no se haya pasado a otro dispositivo con la sincronización. El proyecto deja `android:allowBackup="true"` (la copia de seguridad de Android en Google Drive), pero no probamos si esa copia incluye OPFS.
 

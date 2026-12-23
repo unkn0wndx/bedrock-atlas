@@ -1,0 +1,231 @@
+// La base dañada de punta a punta, con archivos de verdad en una carpeta temporal y las
+// respuestas del usuario en lugar del diálogo.
+
+import assert from 'node:assert/strict';
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync, writeSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { after, test } from 'node:test';
+import { createRecovery } from '../../platform/desktop/recovery.mjs';
+import { createServices } from '../../platform/desktop/services.mjs';
+import { openWithRecovery } from './recover-database.mjs';
+
+const roots = [];
+const opened = [];
+after(async () => {
+  for (const services of opened) await services.close();
+  for (const root of roots) rmSync(root, { recursive: true, force: true });
+});
+
+async function setup({ folder, name = 'PC', root = mkdtempSync(join(tmpdir(), 'atlas-test-')) } = {}) {
+  roots.push(root);
+  let t = new Date(2026, 11, 22, 21, 5, 0).getTime();
+  const now = () => new Date(t);
+  const dataDir = join(root, name);
+  const dbPath = join(dataDir, 'atlas.db');
+  const env = { OneDrive: join(root, 'OneDrive') };
+  const create = async (options = {}) => {
+    const services = await createServices({ dataDir, env, now, hostName: name, ...options });
+    opened.push(services);
+    return services;
+  };
+  const services = await create();
+  if (folder) await services.settings.set({ backupFolder: join(root, folder) });
+  const asked = [];
+  /** Abre la app; `answer` es el texto del botón que elige el usuario. */
+  const reopen = (answer) =>
+    openWithRecovery({
+      create,
+      createRecovery: () => createRecovery({ dataDir, env, now }),
+      ask: async (options) => {
+        asked.push(options);
+        const response = options.buttons.findIndex((b) => b.startsWith(answer));
+        assert.notEqual(response, -1, `no hay un botón "${answer}" en ${options.buttons}`);
+        return { response };
+      },
+      log: { error: () => {} },
+    });
+  const asideFiles = () =>
+    readdirSync(dataDir)
+      .filter((f) => f.startsWith('Datos dañados'))
+      .flatMap((f) => readdirSync(join(dataDir, f)).map((x) => `${f}/${x}`));
+  return { root, dataDir, dbPath, env, services, create, reopen, asked, asideFiles, advance: (ms) => (t += ms) };
+}
+
+const world = (name) => ({ name, seed: '4242', platform: 'xbox', gameVersion: '1.21.132' });
+
+/** Escribe basura encima de una parte del archivo. */
+function damage(path, offset = 0, length = 200) {
+  const fd = openSync(path, 'r+');
+  writeSync(fd, Buffer.alloc(length, 0xab), 0, length, offset);
+  closeSync(fd);
+}
+
+/** Daña solo la página de una tabla: el archivo abre y lo demás se puede leer. */
+function damageTable(path, table) {
+  const db = new DatabaseSync(path, { readOnly: true });
+  const { rootpage } = db.prepare("SELECT rootpage FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
+  const { page_size: size } = db.prepare('PRAGMA page_size').get();
+  db.close();
+  damage(path, (rootpage - 1) * size, size);
+}
+
+test('con la base dañada ofrece el último respaldo sano y aparta los archivos sin borrarlos', async () => {
+  const s = await setup({ folder: 'Mis copias' });
+  await s.services.worlds.add(world('Isla del norte'));
+  await s.services.settings.set({ theme: 'light' });
+  const good = await s.services.backups.create();
+  s.advance(60_000);
+  await s.services.worlds.add(world('Otro'));
+  const newer = await s.services.backups.create();
+  await s.services.close();
+  damageTable(join(s.root, 'Mis copias', newer.id), 'deleted_world'); // el más nuevo tampoco sirve
+  damage(s.dbPath);
+  writeFileSync(`${s.dbPath}-wal`, 'cambios que no alcanzaron a pasar a la base');
+  const broken = readFileSync(s.dbPath);
+
+  const services = await s.reopen('Restaurar');
+  assert.deepEqual((await services.worlds.list()).map((w) => w.name), ['Isla del norte']);
+  // El diálogo dice qué pasó y dónde está cada cosa.
+  const [dialog] = s.asked;
+  assert.match(dialog.message, /dañados/);
+  for (const path of [s.dbPath, join(s.root, 'Mis copias', good.id), join(s.dataDir, 'Datos dañados 2026-12-22 21-06-00')]) {
+    assert.ok(dialog.detail.includes(path), `falta ${path}`);
+  }
+  assert.match(dialog.detail, /22 de diciembre de 2026.*1 mundo y 0 marcadores.*de esta PC/);
+  // Lo dañado queda aparte, completo.
+  assert.deepEqual(s.asideFiles().map((f) => f.split('/')[1]).sort(), ['atlas.db', 'atlas.db-wal']);
+  assert.deepEqual(readFileSync(join(s.dataDir, s.asideFiles().find((f) => f.endsWith('.db')))), broken);
+  // Los ajustes de esta PC y el estado de los respaldos siguen bien.
+  assert.equal((await services.settings.get()).backupFolder, join(s.root, 'Mis copias'));
+  assert.deepEqual(await services.backups.status(), { lastBackupAt: good.createdAt, lastResult: 'ok', lastError: null, folder: join(s.root, 'Mis copias') });
+  assert.equal(await services.onQuit().then((b) => b?.kind), 'auto', 'los respaldos siguen');
+});
+
+test('cerrar no cambia nada y la próxima vez vuelve a preguntar', async () => {
+  const s = await setup();
+  await s.services.worlds.add(world('Isla del norte'));
+  await s.services.backups.create();
+  await s.services.close();
+  damage(s.dbPath);
+  const before = readdirSync(s.dataDir).sort();
+  assert.equal(await s.reopen('Cerrar'), null);
+  assert.deepEqual(readdirSync(s.dataDir).sort(), before);
+  assert.equal(await s.reopen('Cerrar'), null);
+  assert.equal(s.asked.length, 2);
+  assert.equal(s.asked[0].cancelId, s.asked[0].buttons.length - 1, 'Esc es cerrar');
+});
+
+test('sin respaldos se puede empezar sin datos, y lo dañado queda aparte', async () => {
+  const s = await setup({ folder: 'Mis copias' });
+  await s.services.close();
+  damage(s.dbPath);
+  const services = await s.reopen('Empezar');
+  assert.deepEqual(await services.worlds.list(), []);
+  assert.match(s.asked[0].detail, /No encontramos ningún respaldo/);
+  assert.ok(s.asked[0].detail.includes(join(s.root, 'Mis copias')), 'dice dónde buscó');
+  assert.equal(s.asked[0].buttons.some((b) => b.startsWith('Restaurar')), false);
+  assert.equal(s.asked[0].buttons[s.asked[0].defaultId], 'Cerrar la app');
+  assert.equal(s.asideFiles().length, 1);
+  assert.equal((await services.settings.get()).backupFolder, join(s.root, 'Mis copias'), 'conserva la carpeta de respaldos');
+});
+
+test('un respaldo de otra PC se ofrece solo si no hay propios, y no trae sus carpetas', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'atlas-test-'));
+  const other = await setup({ root, name: 'Laptop' });
+  await other.services.worlds.add(world('Mundo de la laptop'));
+  await other.services.settings.set({ syncFolder: join(root, 'Sincro laptop') });
+  const mine = await setup({ root, name: 'PC' });
+  await mine.services.worlds.add(world('Mundo de la PC'));
+  const own = await mine.services.backups.create();
+  other.advance(3600_000);
+  const theirs = await other.services.backups.create(); // más nuevo
+  await mine.services.close();
+
+  damage(mine.dbPath);
+  await mine.reopen('Cerrar');
+  assert.ok(mine.asked[0].detail.includes(own.id), 'primero el propio');
+
+  rmSync(join(root, 'OneDrive', 'Bedrock Atlas', 'Respaldos', own.id));
+  const services = await mine.reopen('Restaurar');
+  assert.ok(mine.asked[1].detail.includes(theirs.id));
+  assert.match(mine.asked[1].detail, /otra PC \(«Laptop»\)/);
+  assert.deepEqual((await services.worlds.list()).map((w) => w.name), ['Mundo de la laptop']);
+  const settings = await services.settings.get();
+  assert.equal(settings.syncFolder, null);
+  assert.equal(settings.deviceName, 'PC');
+  assert.equal((await services.backups.status()).lastBackupAt, null, 'esta PC todavía no tiene respaldos');
+});
+
+test('un archivo vacío (apagón) cuenta como dañado: no se pierde el -wal', async () => {
+  const s = await setup();
+  await s.services.worlds.add(world('Isla del norte'));
+  await s.services.backups.create();
+  await s.services.close();
+  writeFileSync(s.dbPath, '');
+  writeFileSync(`${s.dbPath}-wal`, 'cambios');
+  const services = await s.reopen('Restaurar');
+  assert.equal((await services.worlds.list()).length, 1);
+  assert.deepEqual(s.asideFiles().map((f) => f.split('/')[1]).sort(), ['atlas.db', 'atlas.db-wal']);
+});
+
+/** Una base con la tabla de marcadores dañada, que todavía abre sin preguntar nada. */
+async function partlyDamaged() {
+  const s = await setup();
+  const w = await s.services.worlds.add(world('Isla del norte'));
+  await s.services.backups.create();
+  await s.services.markers.create(w.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 0, z: 0 });
+  await s.services.close();
+  damageTable(s.dbPath, 'marker');
+  const services = await s.reopen('no debería preguntar todavía');
+  assert.equal(s.asked.length, 0);
+  return { ...s, w, services };
+}
+
+test('si solo una parte está dañada, el respaldo al cerrar lo descubre y al abrir se puede restaurar o seguir', async () => {
+  const s = await partlyDamaged();
+  const { w } = s;
+  assert.equal(await s.services.onQuit(), null);
+  assert.match((await s.services.backups.status()).lastError, /Una parte de tus datos está dañada.*vuelve a abrirlo/);
+  await s.services.close();
+
+  const asIs = await s.reopen('Abrir así');
+  assert.equal((await asIs.worlds.list()).length, 1);
+  await asIs.close();
+  const services = await s.reopen('Restaurar');
+  assert.deepEqual(await services.markers.list(w.id), [], 'como estaba en el respaldo');
+  assert.equal((await services.backups.create()).kind, 'manual');
+});
+
+test('también lo descubre una llamada que topa con la parte dañada', async () => {
+  const s = await partlyDamaged();
+  await assert.rejects(s.services.markers.list(s.w.id), /Una parte de tus datos está dañada/);
+  await s.services.close();
+  await s.reopen('Cerrar');
+  assert.match(s.asked[0].message, /Una parte/);
+  assert.ok(s.asked[0].buttons.includes('Abrir así por ahora'));
+});
+
+test('si no se puede apartar lo dañado, no se cambia nada', async () => {
+  const s = await setup();
+  await s.services.worlds.add(world('Isla del norte'));
+  await s.services.backups.create();
+  await s.services.close();
+  damage(s.dbPath);
+  const recovery = createRecovery({ dataDir: s.dataDir, env: s.env });
+  const backup = recovery.findHealthyBackup();
+  const blocked = join(s.root, 'ocupado');
+  writeFileSync(blocked, 'un archivo');
+  assert.throws(() => recovery.recover({ backup, aside: join(blocked, 'x') }), /No se cambió nada/);
+  assert.ok(existsSync(s.dbPath));
+  assert.equal(existsSync(`${s.dbPath}.restore`), false);
+});
+
+test('otros errores al abrir no pasan por la recuperación', async () => {
+  const boom = new Error('otra cosa');
+  await assert.rejects(
+    openWithRecovery({ create: async () => { throw boom; }, createRecovery: () => assert.fail('no debe buscar respaldos'), ask: () => assert.fail('no debe preguntar') }),
+    (error) => error === boom,
+  );
+});
