@@ -1,0 +1,371 @@
+/* "Preparar una aventura". Lo común de las guías está en ../kit/guides.css. */
+
+/* ---------- elegir a dónde ---------- */
+
+.adventure-dim {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adventure-dim-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.adventure-trips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+}
+
+.adventure-trip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+
+.adventure-trip:hover:not(:disabled) {
+  border-color: var(--overlay-line);
+  background: var(--hover);
+}
+
+/* Apagado: el dibujo y lo que se consigue pierden fuerza; desde cuándo se sigue leyendo. */
+.adventure-trip:disabled {
+  border-style: dashed;
+  background: transparent;
+}
+
+.adventure-trip:disabled .slot {
+  opacity: 0.4;
+}
+
+.adventure-trip:disabled .adventure-trip-name {
+  color: var(--muted);
+}
+
+.adventure-trip-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.adventure-trip-name {
+  font-weight: 600;
+}
+
+.adventure-trip-gain {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.adventure-trip-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.adventure-trip-note {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.adventure-trip-done {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.adventure-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.adventure-pips {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.adventure-pips > span {
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--muted);
+}
+
+.adventure-pips > span[data-on] {
+  border-color: var(--warn);
+  background: var(--warn);
+}
+
+/* ---------- un destino ---------- */
+
+.adventure-others {
+  align-self: flex-start;
+}
+
+.adventure-head {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.adventure-head-text {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.adventure-head-text h2 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.adventure-head-level {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+.adventure-head-level .adventure-level {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.adventure-gains {
+  flex: 1 1 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adventure-gains li,
+.adventure-dangers li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.adventure-gains svg,
+.adventure-dangers svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.adventure-gains svg {
+  color: var(--accent);
+}
+
+.adventure-dangers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.adventure-dangers svg {
+  color: var(--warn);
+}
+
+/* ---------- etapas ---------- */
+
+.adventure-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.adventure-stages button {
+  flex: 1 1 200px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control-h);
+  padding: 6px 12px 6px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+  text-align: left;
+}
+
+.adventure-stages button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.adventure-stages button[aria-current='step'] {
+  border-color: var(--text);
+  background: var(--raised);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.adventure-stage-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.adventure-stages button[aria-current='step'] .adventure-stage-n {
+  background: var(--text);
+  color: var(--bg);
+}
+
+/* ---------- lo que llevas ---------- */
+
+.adventure-columns {
+  scroll-margin-top: 12px;
+}
+
+.adventure-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.adventure-pack-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.adventure-pack-head h2 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.adventure-columns h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.adventure-hint {
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+/* El renglón deja lugar al botón de la derecha también en el teléfono. */
+.adventure-pack {
+  margin-top: -8px;
+}
+
+.adventure-pack .check-main {
+  flex-basis: 180px;
+}
+
+/* inline-block: así no lo tacha el renglón ya palomeado. */
+.adventure-for-all {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.adventure-link {
+  flex: none;
+  min-width: var(--control-h);
+  padding: 0 12px;
+}
+
+.adventure-row-more {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-left: 88px;
+}
+
+.adventure-pack-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: var(--control-h);
+  font-weight: 600;
+}
+
+.adventure-before,
+.adventure-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.adventure-find-label {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.adventure-next {
+  align-self: flex-start;
+}
+
+@media (max-width: 599px) {
+  /* Solo el dibujo de la guía que abre; su nombre lo dicen aria-label y title. */
+  .adventure-link {
+    padding: 0;
+    width: var(--control-h);
+  }
+
+  .adventure-link-text {
+    display: none;
+  }
+
+  .adventure-row-more {
+    padding-left: 32px;
+  }
+
+  .adventure-pack-head .segmented {
+    flex: 1 1 100%;
+  }
+
+  .adventure-pack-head .segmented button {
+    flex: 1;
+  }
+
+  .adventure-next {
+    align-self: stretch;
+  }
+}
