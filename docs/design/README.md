@@ -9,7 +9,7 @@ El prototipo vive en un lienzo de diseño (privado del dueño del repo). Aquí e
 |---|---|---|
 | Mapa | `Main.dc.html` | Mapa de biomas, estructuras con su estado, mis marcadores, capas, panel de detalle con estado, coordenadas reales si está movida y notas. Los filtros por tipo, la cuadrícula, el color e ícono de los marcadores, el menú del punto, "Medir" y las herramientas en el mapa se agregaron después (ver abajo) |
 | Mis mundos | `Mundos.dc.html` | Tarjetas de mundos con versión fijada y progreso, aviso de generación nueva, mundos encontrados en la PC |
-| Herramientas | `Herramientas.dc.html` | Atajo por el Nether (dónde poner cada portal) y chunks de slimes |
+| Herramientas | `Herramientas.dc.html` | Atajo por el Nether (dónde poner cada portal) y chunks de slimes. La pantalla ya no existe: todo está en el mapa (ADR 0013) |
 | Respaldos | `Respaldos.dc.html` | Estado, carpeta, qué se guarda y qué no, historial, fotos del mapa |
 | Ajustes | `Ajustes.dc.html` | Tema, opciones del mapa, respaldos, versión del motor, app |
 | Agregar mundo de Xbox | `AgregarXbox.dc.html` | Nombre, seed y versión escritos a mano |
@@ -18,7 +18,7 @@ El prototipo vive en un lienzo de diseño (privado del dueño del repo). Aquí e
 ## Estilo
 
 - Tema oscuro por defecto, verde como acento. Tipos: **Space Grotesk** para títulos y números grandes, **Inter** para todo lo demás.
-- Barra lateral fija con: Mapa, Mis mundos, Herramientas, Respaldos, Ajustes y el estado del último respaldo.
+- Barra lateral fija con: Mapa, Mis mundos, Respaldos, Ajustes y el estado del último respaldo.
 - Botones y campos de 44 px de alto como mínimo. Foco visible azul (`--info`).
 - Íconos de la interfaz: trazos hechos aquí (SVG en línea). Estructuras: pixel art propio (ver abajo). Nada de emoji ni texturas del juego.
 
@@ -73,7 +73,7 @@ El color nunca es la única pista: cada estado cambia también el aro (sólido o
 - **Automático** (lo de siempre) usa lo de la categoría: todas en ámbar, con casa (Base), cofre (Almacén), portal (Portal), trigo (Granja) y bandera (Otro).
 - Se eligen en el diálogo del marcador (al crear y al editar), con una vista previa del pin arriba. El color también se cambia desde el panel del marcador.
 - Pin del mapa: gota del color elegido con contorno oscuro y una cara oscura teñida de ese color con el ícono adentro. Así se lee igual con cualquier color y sobre cualquier bioma. La etiqueta del pin elegido lleva una raya del mismo color.
-- Donde no cabe un pin (panel, búsqueda, listas de la zona, Herramientas) va una ficha redonda: aro del color y el ícono en el centro.
+- Donde no cabe un pin (panel, búsqueda, listas de la zona, herramientas) va una ficha redonda: aro del color y el ícono en el centro.
 - Se guardan llaves estables (`"blue"`, `"chest"`), nunca colores ni dibujos. Una llave que esta versión no conoce (de una versión más nueva, por la sincronización) se ve como Automático, pero no se borra: el diálogo solo manda lo que cambiaste. El código está en `ui/src/map/marker-style.mjs`, `marker-icons.mjs` y `MarkerBadge.jsx`. Llaves nuevas, siempre al final; las que existen no se renombran.
 
 ## Menú del punto
@@ -94,9 +94,9 @@ El color nunca es la única pista: cada estado cambia también el aro (sólido o
 - Hay **una herramienta abierta a la vez**. Su panel va en lugar del detalle (abajo en el teléfono, a media pantalla cuando ya tiene resultado) y lo que dibuja va sobre el mapa sin tapar los pines: se siguen tocando.
 - Mientras una herramienta **espera un punto** (el botón **Elegir en el mapa** se ve apretado y el cursor es una mira), un clic o toque en el mapa da ese punto; sobre un pin, su lugar exacto. Si no espera nada, un clic elige como siempre: el detalle del pin sale con **Volver a «…»** arriba y la herramienta sigue dibujada.
 - **Esc**, **Atrás** en el teléfono, la **X** del panel o **Terminar** cierran la herramienta. Si encima se ve el detalle de un pin, primero se vuelve a ella.
-- **Atajo por el Nether** (superficie y Nether; en el End no está). En el menú del punto: **Ir por el Nether desde aquí** e **Ir por el Nether hasta aquí**. El panel tiene Desde y Hasta (un marcador de la lista o **Elegir en el mapa**), el mismo resultado que la tarjeta de Herramientas, **Guardar portales como marcadores** (solo los que faltan, categoría Portal) y **Copiar coordenadas**. En la superficie se ven el punto de salida (portal), el destino (punto azul), por dónde sales (portal, "Sales aquí") y la ruta directa punteada con sus bloques. En el Nether, dónde apareces y dónde construyes (portales naranjas) y el camino entre ellos, en línea continua.
-- **Chunk de slimes más cercano** (solo superficie). Desde el menú del punto o eligiendo un punto. El mapa se centra en el chunk y lo resalta con borde verde aunque la capa de slimes esté apagada; una línea punteada verde va del punto hasta su borde. El panel dice los bloques del chunk, cuánto caminar y hacia dónde, y que los slimes salen debajo de Y 40. Al cerrar, se quita el resaltado.
-- En **Herramientas**, cada tarjeta tiene **Ver en el mapa**: abre el mapa con esa herramienta y lo que tiene escrito. Si falta un punto, el mapa lo pide.
+- **Atajo por el Nether** (superficie y Nether; en el End no está). En el menú del punto: **Ir por el Nether desde aquí** e **Ir por el Nether hasta aquí**. El panel tiene Desde y Hasta (un marcador de la lista, **X y Z escritas** o **Elegir en el mapa**), el resultado, **Guardar portales como marcadores** (solo los que faltan, categoría Portal) y **Copiar coordenadas**. En la superficie se ven el punto de salida (portal), el destino (punto azul), por dónde sales (portal, "Sales aquí") y la ruta directa punteada con sus bloques. En el Nether, dónde apareces y dónde construyes (portales naranjas) y el camino entre ellos, en línea continua.
+- **Chunk de slimes más cercano** (solo superficie). Desde el menú del punto, escribiendo X y Z o eligiendo un punto. El mapa se centra en el chunk y lo resalta con borde verde aunque la capa de slimes esté apagada; una línea punteada verde va del punto hasta su borde. El panel dice los bloques del chunk, cuánto caminar y hacia dónde, y que los slimes salen debajo de Y 40. Al cerrar, se quita el resaltado.
+- **X y Z se pueden escribir** en los dos paneles, en bloques de la superficie. Los campos se llenan solos con lo que se elige. El resultado cambia al dejar de escribir y, si el punto no se ve, el mapa se mueve hasta ahí. Un campo que no es un entero se marca en rojo y el resultado se quita. En el teléfono el panel sube completo mientras se escribe.
 - Colores fijos sobre el mapa, como "Medir": blanco para la superficie, `--nether` para el Nether, verde para los slimes, morado para los portales.
 
 ## Textos

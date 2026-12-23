@@ -1,6 +1,6 @@
 # 0012. Herramientas en el mapa
 
-Fecha: 2026-12-22. Estado: aceptada.
+Fecha: 2026-12-22. Estado: aceptada. La pantalla Herramientas y "Ver en el mapa" se quitaron después (ADR [0013](0013-sin-pantalla-herramientas.md)).
 
 ## Contexto
 

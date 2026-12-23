@@ -4,9 +4,7 @@ Cálculos rápidos que no dependen del motor: coordenadas, atajo por el Nether y
 
 - Código: [`core/tools/`](../core/tools/) (funciones puras, sin DOM ni Node; se importan desde `core/tools/index.mjs`).
 - Pruebas: `core/tools/*.test.mjs` (corren con `npm test`).
-- Pantalla: [`ui/src/screens/ToolsScreen.jsx`](../ui/src/screens/ToolsScreen.jsx) y sus partes en `ui/src/screens/tools/`.
-- En el mapa: el atajo por el Nether y el chunk de slimes más cercano también se usan desde el mapa (ver [En el mapa](#en-el-mapa) y el ADR [0012](decisions/0012-herramientas-en-el-mapa.md)).
-- Diseño: [`design/canvas/Herramientas.dc.html`](design/canvas/Herramientas.dc.html).
+- Se usan desde el mapa (ver [En el mapa](#en-el-mapa) y los ADR [0012](decisions/0012-herramientas-en-el-mapa.md) y [0013](decisions/0013-sin-pantalla-herramientas.md)). Sus paneles están en `ui/src/screens/map/`, con partes en `ui/src/screens/tools/`.
 
 Revisado el 2026-12-22. Cada dato del juego dice de dónde sale y si está confirmado.
 
@@ -41,7 +39,7 @@ También devuelve `overworldDistance`, `netherDistance` y `saved` (redondeados, 
 
 ### Avisos de portales
 
-`knownPortals` son los portales que ya conoces. La pantalla usa los marcadores de categoría `portal`, en cualquier dimensión. La app no sabe de los portales que no marcaste.
+`knownPortals` son los portales que ya conoces. El mapa usa los marcadores de categoría `portal`, en cualquier dimensión. La app no sabe de los portales que no marcaste.
 
 | Aviso | Cuándo | Qué significa |
 |---|---|---|
@@ -50,7 +48,7 @@ También devuelve `overworldDistance`, `netherDistance` y `saved` (redondeados, 
 
 `nearbyPortals.arrival` y `nearbyPortals.netherTarget` traen los portales de cada aviso, del más cercano al más lejano, con su `distance`.
 
-**El mismo portal.** La pantalla y el mapa no llaman a `planNetherShortcut` directo sino a `planShortcut` de [`ui/src/map/nether-tool.mjs`](../ui/src/map/nether-tool.mjs). Primero ve si ya tienes alguno de los cuatro portales del viaje: un portal conocido de la misma dimensión a `PORTAL_PLACEMENT_RADIUS` (16) bloques o menos del lugar del plan cuenta como ese mismo portal, porque el juego, si no encuentra uno, lo crea a esa distancia como mucho. Los cuatro, en orden: tu portal de salida (superficie, en `from`), donde apareces (Nether, `netherFrom`), el que construyes (Nether, `netherTo`) y por donde sales (superficie, `arrival`).
+**El mismo portal.** El mapa no llama a `planNetherShortcut` directo sino a `planShortcut` de [`ui/src/map/nether-tool.mjs`](../ui/src/map/nether-tool.mjs). Primero ve si ya tienes alguno de los cuatro portales del viaje: un portal conocido de la misma dimensión a `PORTAL_PLACEMENT_RADIUS` (16) bloques o menos del lugar del plan cuenta como ese mismo portal, porque el juego, si no encuentra uno, lo crea a esa distancia como mucho. Los cuatro, en orden: tu portal de salida (superficie, en `from`), donde apareces (Nether, `netherFrom`), el que construyes (Nether, `netherTo`) y por donde sales (superficie, `arrival`).
 
 - El que ya es el portal que construyes o por donde sales no genera avisos: no es "otro portal". Los demás avisan igual que antes.
 - El resultado dice "Ya tienes un portal ahí" con su nombre, y "Guardar portales como marcadores" solo guarda los que faltan (categoría `portal`, sin Y, con el nombre del lugar: "Portal de Base principal").
@@ -68,7 +66,7 @@ Fuente principal: [wiki, Nether portal](https://minecraft.wiki/w/Nether_portal).
 | El área de búsqueda de Bedrock es por bloques o por chunks, y si el borde (128) cuenta. | **Sin confirmar.** Usamos un cuadrado por bloques con el borde incluido. |
 | El punto exacto desde el que se calcula la llegada (posición del jugador o bloque del portal). | **Sin confirmar.** Usamos el centro del bloque, así que `arrival` es aproximado (más los hasta 16 bloques que el juego puede mover el portal nuevo). |
 
-Por eso la pantalla usa frases prudentes: "saldrás cerca de", "el juego puede mandarte a ese".
+Por eso el resultado usa frases prudentes: "saldrás cerca de", "el juego puede mandarte a ese".
 
 **Consecuencia práctica en Bedrock.** Como el Nether también busca 128 bloques, y 128 bloques del Nether son unos 1 024 de la superficie, dos portales de la superficie a menos de unos 1 000 bloques pueden terminar en el mismo portal del Nether. Para que no se mezclen, cada portal de la superficie necesita su propio portal en el Nether, más cerca de su punto ÷ 8 que cualquier otro. Esto sale de los datos de arriba; no lo probamos en el juego.
 
@@ -105,14 +103,14 @@ chunk de slimes  ⇔  MT19937(semilla).primera_salida % 10 == 0
 
 ## En el mapa
 
-Las dos herramientas también están en el mapa, con el mismo cálculo (decisión en el ADR [0012](decisions/0012-herramientas-en-el-mapa.md)). Cómo se ven y se usan: [`design/README.md`](design/README.md#herramientas-en-el-mapa).
+Las dos herramientas están en el mapa (botón de la llave o clic derecho en un punto). Cómo se ven y se usan: [`design/README.md`](design/README.md#herramientas-en-el-mapa).
 
 | Archivo | Qué tiene |
 |---|---|
 | [`ui/src/map/map-tools.mjs`](../ui/src/map/map-tools.mjs) | Las herramientas del mapa (`MAP_TOOLS`: "Medir", atajo por el Nether, chunk de slimes): en qué dimensión sirven, los puntos que piden, lo que agregan al menú del punto y cómo cambia la herramienta abierta con cada clic. |
 | [`ui/src/map/nether-tool.mjs`](../ui/src/map/nether-tool.mjs) | `planShortcut` (el mismo portal, arriba), los portales para guardar, el texto para copiar y lo que se dibuja en la superficie y en el Nether. |
 | [`ui/src/map/slime-tool.mjs`](../ui/src/map/slime-tool.mjs) | `slimeResult(origen)`: el chunk de `nearestSlimeChunk`, sus bloques (de `x0` a `x1`, bordes incluidos), el bloque más cercano, la distancia redondeada y el rumbo hasta él. |
-| [`ui/src/map/tool-handoff.mjs`](../ui/src/map/tool-handoff.mjs) | "Ver en el mapa" desde las tarjetas. |
+| [`ui/src/screens/map/ToolPointFields.jsx`](../ui/src/screens/map/ToolPointFields.jsx) | Los campos X y Z de cada punto. Lo escrito se lee con `parseCoordinate`, en bloques de la superficie. |
 
 **Puntos del Nether.** El atajo guarda sus dos puntos en bloques de la superficie. Si eliges un punto en la vista del Nether, el bloque del Nether `(x, z)` se toma como `(x × 8 + 4, z × 8 + 4)` de la superficie, el centro de los 8 × 8 bloques que le tocan: así `toNether` devuelve el mismo bloque del Nether, y el resultado y el dibujo no se corren. Elegir un marcador del Nether hace lo mismo.
 

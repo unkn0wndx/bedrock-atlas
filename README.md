@@ -48,10 +48,13 @@ Tu base, cofres, portales y granjas, con notas y lo que guardas en cada lugar. S
 
 ### Herramientas
 
-![Atajo por el Nether y chunks de slimes](docs/screenshots/herramientas.png)
+![Atajo por el Nether dibujado en el mapa](docs/screenshots/herramientas.png)
 
-- **Atajo por el Nether:** de un punto a otro, te dice dónde poner cada portal, dónde sales y cuántos bloques te ahorras.
-- **Chunks de slimes:** dónde pueden aparecer slimes (también en los filtros del mapa).
+En el mapa, con el botón de la llave o con clic derecho en un punto. Los puntos se eligen en el mapa, de tus marcadores o escribiendo X y Z.
+
+- **Atajo por el Nether:** de un punto a otro, te dice dónde poner cada portal, dónde sales y cuántos bloques te ahorras. Puedes guardar los portales como marcadores.
+- **Chunks de slimes:** el más cercano a un punto, y todos los de la zona en los filtros del mapa.
+- **Medir distancia** entre varios puntos.
 
 ### Respaldos en OneDrive
 
