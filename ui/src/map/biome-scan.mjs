@@ -1,6 +1,6 @@
 // Dónde hay un bioma, leído del motor por celdas de PATCH_CELL bloques. Lo llama el worker
 // (tiles.mjs, 'biomeCells' y 'biomeSpot'); quién decide qué anillo toca es nearest-search.mjs.
-// Corre igual en Node (biome-scan.test.mjs).
+// Corre igual en Node (se prueba con el motor en nearest-search.test.mjs).
 
 /** Bloques por lado de una celda de la búsqueda. */
 export const PATCH_CELL = 64;
