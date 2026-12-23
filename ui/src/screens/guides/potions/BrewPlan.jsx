@@ -33,9 +33,11 @@ const STRENGTH_LABELS = { normal: 'Normal', long: 'Más larga', strong: 'Más fu
 const FORM_LABELS = { drink: 'Tomable', splash: 'Arrojadiza', lingering: 'Persistente' };
 const FORM_HELP = {
   drink: 'Te la tomas y te hace efecto a ti.',
-  splash: 'La lanzas y le llega a quien esté cerca, también a ti.',
+  splash: 'La lanzas y le llega a quien esté cerca, también a ti. Entre más lejos cae, menos dura.',
   lingering: 'La lanzas y deja una nube hasta 30 segundos. A quien entra le dura la cuarta parte.',
 };
+/** Curación y Daño no duran: en la nube hacen la mitad. */
+const LINGERING_INSTANT = 'La lanzas y deja una nube hasta 30 segundos. A quien entra le hace la mitad del efecto.';
 const QUICK_BOTTLES = [3, 9, 27];
 
 /** Para usarlo a media frase: "verruga del Nether". */
@@ -81,7 +83,7 @@ export default function BrewPlan({ memory, version, world, headingRef, picking, 
         <p>{info.use}</p>
         {plan && (
           <p className="potions-time">
-            {plan.seconds == null ? 'Hace efecto al instante' : `Dura ${clock(plan.seconds)}`}
+            {plan.seconds == null ? 'Hace efecto al instante' : `${form === 'splash' ? 'Dura hasta' : 'Dura'} ${clock(plan.seconds)}`}
             {info.variants[strength].unconfirmed && ' (sin confirmar en Bedrock)'}
           </p>
         )}
@@ -116,7 +118,7 @@ export default function BrewPlan({ memory, version, world, headingRef, picking, 
         {plan.experiment && (
           <p className="notice notice-warn">
             <Icon name="warning" className="notice-icon" />
-            {`En la ${version} solo sale si el mundo se creó con el experimento “Drop 4 of 2026”. Desde la ${info.since} ya viene en el juego.`}
+            {`En la ${version} solo sale con el experimento “Drop 4 of 2026”, que se prende al crear o editar el mundo. Prenderlo quita los logros y ya no se apaga. Desde la ${info.since} viene en el juego.`}
           </p>
         )}
         <Options memory={memory} strength={strength} plan={plan} version={version} onChange={onChange} />
@@ -170,7 +172,7 @@ function Options({ memory, strength, plan, version, onChange }) {
         <p className="muted">Esta poción no se puede alargar ni hacer más fuerte.</p>
       )}
 
-      <Choice label="Cómo se usa" help={FORM_HELP[form]}>
+      <Choice label="Cómo se usa" help={form === 'lingering' && plan.seconds == null ? LINGERING_INSTANT : FORM_HELP[form]}>
         {FORMS.map((f) => (
           <button key={f} type="button" aria-pressed={f === form} onClick={() => onChange({ form: f })}>
             {FORM_LABELS[f]}

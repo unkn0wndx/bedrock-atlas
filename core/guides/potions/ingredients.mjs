@@ -36,7 +36,7 @@ export const INGREDIENTS = Object.freeze({
   nether_wart: {
     id: 'nether_wart',
     label: 'Verruga del Nether',
-    from: 'Crece junto a las escaleras de la fortaleza del Nether. Siémbrala en arena de almas para tener más.',
+    from: 'Crece junto a las escaleras de la fortaleza del Nether, y en algunos bastiones. Siémbrala en arena de almas para tener más.',
     places: [FORTRESS, inNether('structure', 'bastion_remnant', '1.16')],
   },
   redstone: { id: 'redstone', label: 'Polvo de redstone', from: 'Del mineral de redstone, muy abajo, cerca de la piedra base.' },
@@ -50,7 +50,7 @@ export const INGREDIENTS = Object.freeze({
   dragon_breath: {
     id: 'dragon_breath',
     label: 'Aliento de dragón',
-    from: 'En el End: usa una botella vacía en la nube morada que deja la Dragona. Se llega por el portal de una fortaleza.',
+    from: 'En el End: usa una botella vacía en la nube morada que deja la Dragona viva. Si ya la venciste, revívela con 4 cristales del End. Se llega por el portal de una fortaleza.',
     places: [onSurface('structure', 'stronghold')],
   },
   fermented_spider_eye: {
@@ -97,7 +97,7 @@ export const INGREDIENTS = Object.freeze({
   golden_carrot: {
     id: 'golden_carrot',
     label: 'Zanahoria de oro',
-    from: 'Hay zanahorias en los huertos de las aldeas.',
+    from: 'Hay zanahorias en los huertos de las aldeas de llanura y, menos, en las de nieve. En las de desierto, sabana y taiga no.',
     craft: {
       makes: 1,
       parts: [

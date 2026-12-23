@@ -4,7 +4,7 @@
 //   since       primera versión que lo tiene ("1.21"). Sin esto, siempre ha estado.
 //   until       última versión que lo tiene, incluida.
 //   experiment  versión anterior a `since` donde ya estaba, pero solo con su experimento
-//               prendido al crear el mundo ("26.60").
+//               prendido, al crear el mundo o al editarlo ("26.60").
 // Las versiones se escriben como en el juego: "1.21.60", "26.60".
 
 import { compareVersions, normalizeGameVersion } from '../worlds/game-version.mjs';

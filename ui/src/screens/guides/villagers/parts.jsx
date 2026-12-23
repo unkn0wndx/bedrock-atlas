@@ -203,7 +203,7 @@ export function ExperimentNote({ job, version, world, onFind }) {
             )}
           </>
         )}
-        <p className="muted">Se elige al crear el mundo. Hasta la 26.70 no es parte del juego normal.</p>
+        <p className="muted">Se prende al crear o editar el mundo. Hasta la 26.70 no es parte del juego normal.</p>
       </div>
     </details>
   );
