@@ -15,26 +15,46 @@
 
 export const STRUCTURE_STATUS = /** @type {const} */ (['unchecked', 'found', 'completed', 'missing', 'moved']);
 export const DIMENSIONS = /** @type {const} */ (['overworld', 'nether', 'end']);
-export const PLATFORMS = /** @type {const} */ (['pc', 'xbox', 'otro']);
+/**
+ * Dónde se juega el mundo. Es informativo: la seed da el mismo mapa en todas.
+ * Para agregar una, ponla aquí, en PLATFORM_LABELS (ui/src/components/format.js) y sube
+ * los formatos de archivo (platformFileFormat).
+ */
+export const PLATFORMS = /** @type {const} */ (['pc', 'xbox', 'playstation', 'switch', 'mobile', 'otro']);
+/** Las que ya conocían los archivos de formato 1 (hasta la versión 0.5.0 de la app). */
+const FORMAT_1_PLATFORMS = ['pc', 'xbox', 'otro'];
+
+/**
+ * Formato de archivo que piden estas plataformas: 1 si las conoce cualquier versión de la app, 2 si no.
+ * Así los archivos siguen sirviendo en versiones viejas mientras se pueda, y cuando no, esas
+ * versiones piden actualizar la app en vez de decir que el archivo está dañado.
+ * @param {Iterable<string>} platforms
+ */
+export function platformFileFormat(platforms) {
+  for (const p of platforms) if (!FORMAT_1_PLATFORMS.includes(p)) return 2;
+  return 1;
+}
+
 export const MARKER_CATEGORIES = /** @type {const} */ (['base', 'storage', 'portal', 'farm', 'other']);
 export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restore', 'pre-migration', 'pre-gen-change', 'pre-import', 'pre-sync']);
 
-/** Versión del formato de archivo `.atlas.json` (exportar e importar un mundo). */
-export const WORLD_FILE_FORMAT = 1;
+/** Versión más nueva del formato `.atlas.json` (exportar e importar un mundo) que se sabe leer. */
+export const WORLD_FILE_FORMAT = 2;
 export const WORLD_FILE_EXTENSION = '.atlas.json';
 
-/** Versión del formato del archivo de cada dispositivo en la carpeta de sincronización (ADR 0009). */
-export const SYNC_FILE_FORMAT = 1;
+/** Versión más nueva que se sabe leer del archivo de cada dispositivo en la carpeta de sincronización (ADR 0009). */
+export const SYNC_FILE_FORMAT = 2;
 
 /**
  * @typedef {'unchecked'|'found'|'completed'|'missing'|'moved'} StructureStatus
  * @typedef {'overworld'|'nether'|'end'} Dimension
+ * @typedef {'pc'|'xbox'|'playstation'|'switch'|'mobile'|'otro'} Platform
  *
  * @typedef {object} World
  * @property {string} id
  * @property {string} name
  * @property {string} seed               Entero de 64 bits como texto.
- * @property {'pc'|'xbox'|'otro'} platform
+ * @property {Platform} platform
  * @property {string|null} gameVersion   Versión del juego, p. ej. "1.21.132". Informativa.
  * @property {string} genVersion         Versión del motor fijada para este mundo, p. ej. "1.21.60".
  * @property {string|null} sourceFolder  Carpeta del juego si vino de la PC.
@@ -208,7 +228,7 @@ export const API = {
   'worlds.get': '(id) => World|null',
   'worlds.detectLocal': '() => DetectedWorld[]',
   'worlds.add': '({ name, seed, platform, gameVersion, genVersion?, sourceFolder?, isCustomMap? }) => World  // sin genVersion, se calcula con el motor',
-  'worlds.update': '(id, { name?, gameVersion?, genVersion?, isCustomMap?, lastOpenedAt? }) => World  // cambiar genVersion hace antes un respaldo pre-gen-change',
+  'worlds.update': '(id, { name?, platform?, gameVersion?, genVersion?, isCustomMap?, lastOpenedAt? }) => World  // cambiar genVersion hace antes un respaldo pre-gen-change',
   'worlds.remove': '(id) => void',
   'worlds.export': '(id, filePath) => WorldExport  // escribe un .atlas.json con el mundo, sus marcas, marcadores y fotos',
   'worlds.previewImport': '(filePath) => WorldFilePreview  // lee y valida el archivo sin cambiar nada',

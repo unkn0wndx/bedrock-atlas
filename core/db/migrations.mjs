@@ -171,6 +171,19 @@ CREATE TABLE deleted_mark (
 );
 `;
 
+// Más plataformas (PlayStation, Switch, teléfono). La columna original solo aceptaba tres, y
+// rehacer la tabla borraría en cascada marcas y marcadores: se cambia solo la columna. La lista
+// de plataformas ya no vive en la base (la revisa PLATFORMS del contrato), así que agregar otra
+// no pide migración. El trigger nombra la columna: hay que quitarlo antes y volver a ponerlo.
+const V3 = `
+DROP TRIGGER world_changed_au;
+ALTER TABLE world ADD COLUMN platform_v3 TEXT NOT NULL DEFAULT 'otro';
+UPDATE world SET platform_v3 = platform;
+ALTER TABLE world DROP COLUMN platform;
+ALTER TABLE world RENAME COLUMN platform_v3 TO platform;
+CREATE TRIGGER world_changed_au AFTER UPDATE OF name, seed, platform, game_version, gen_version, source_folder, is_custom_map ON world BEGIN ${BUMP} END;
+`;
+
 /**
  * @typedef {{ version: number, name: string, up: (db: any) => void }} Migration
  * @type {readonly Migration[]}
@@ -178,6 +191,7 @@ CREATE TABLE deleted_mark (
 export const MIGRATIONS = Object.freeze([
   { version: 1, name: 'Esquema inicial', up: (db) => db.exec(V1) },
   { version: 2, name: 'Sincronización: lápidas y alias de mundos', up: (db) => db.exec(V2) },
+  { version: 3, name: 'Más plataformas', up: (db) => db.exec(V3) },
 ]);
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

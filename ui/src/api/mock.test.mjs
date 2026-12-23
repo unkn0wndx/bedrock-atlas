@@ -80,7 +80,7 @@ test('worlds.add valida la seed como entero de 64 bits y la guarda como texto', 
   await assert.rejects(atlas.worlds.add({ name: 'A', seed: 'abc', platform: 'xbox', gameVersion: '26.60' }), /solo lleva números/);
   await assert.rejects(atlas.worlds.add({ name: 'A', seed: '9223372036854775808', platform: 'xbox', gameVersion: '26.60' }), /demasiado grande/);
   await assert.rejects(atlas.worlds.add({ name: '  ', seed: '1', platform: 'xbox', gameVersion: '26.60' }), /nombre/);
-  await assert.rejects(atlas.worlds.add({ name: 'A', seed: '1', platform: 'switch' }), /Plataforma/);
+  await assert.rejects(atlas.worlds.add({ name: 'A', seed: '1', platform: 'atari' }), /Plataforma/);
 
   const w = await atlas.worlds.add({ name: '  Mundo  nuevo ', seed: '-9223372036854775808', platform: 'xbox', gameVersion: '26.60' });
   assert.equal(w.name, 'Mundo nuevo');

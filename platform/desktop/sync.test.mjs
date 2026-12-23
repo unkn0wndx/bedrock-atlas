@@ -93,7 +93,7 @@ test('lo que se crea, edita y borra en un dispositivo llega al otro, y repetir n
   assert.deepEqual(status.devices, []); // el teléfono todavía no escribió su archivo
   const pcFile = join(shared, syncFileName(pcId));
   const raw = JSON.parse(readFileSync(pcFile, 'utf8'));
-  assert.equal(raw.format, SYNC_FILE_FORMAT);
+  assert.equal(raw.format, 1);
   assert.equal(raw.device.name, 'PC-SALA');
   assert.equal(raw.worlds[0].seed, '-899768065723880815');
 

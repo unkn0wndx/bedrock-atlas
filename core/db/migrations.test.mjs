@@ -63,3 +63,35 @@ test('el contador de cambios sube con lo que edita el usuario, no al abrir un mu
   repos.settings.set({ theme: 'light' });
   assert.ok(repos.meta.changeSeq() > afterAdd);
 });
+
+test('la migración 3 acepta más plataformas sin perder marcas, marcadores ni alias', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('PRAGMA foreign_keys = ON');
+  migrate(db, MIGRATIONS.filter((m) => m.version <= 2));
+  db.exec(`
+    INSERT INTO world (id, name, seed, platform, gen_version, source_folder, created_at, updated_at) VALUES
+      ('a', 'Isla', '-1835621934', 'xbox', '1.21.60', NULL, 't0', 't0'),
+      ('b', 'Casa', '4242', 'pc', '26.60', 'C:\\Mundos\\b', 't0', 't0');
+    INSERT INTO structure_mark (world_id, dim, type, pred_x, pred_z, status, note, gen_version, updated_at) VALUES ('a', 'overworld', 'village', 8, 8, 'found', 'con herrero', '1.21.60', 't0');
+    INSERT INTO marker (id, world_id, dim, category, name, x, z, created_at, updated_at) VALUES ('m', 'a', 'overworld', 'base', 'Base', 1, 2, 't0', 't0');
+    INSERT INTO world_alias (alias, world_id) VALUES ('viejo', 'a');
+  `);
+  const seq = createRepositories(db).meta.changeSeq();
+
+  assert.deepEqual(migrate(db, MIGRATIONS.filter((m) => m.version <= 3)).applied, [3]);
+
+  const repos = createRepositories(db);
+  assert.equal(repos.meta.changeSeq(), seq); // migrar no cuenta como un cambio del usuario
+  assert.deepEqual(repos.worlds.list().map((w) => [w.id, w.platform]).sort(), [['a', 'xbox'], ['b', 'pc']]);
+  assert.equal(repos.marks.list('a', 'overworld')[0].note, 'con herrero');
+  assert.equal(repos.markers.list('a').length, 1);
+  assert.deepEqual(repos.worlds.aliases('a'), ['viejo']);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+
+  assert.equal(repos.worlds.update('a', { platform: 'playstation' }).platform, 'playstation');
+  assert.ok(repos.meta.changeSeq() > seq); // el trigger sigue mirando la plataforma
+  assert.throws(() => repos.worlds.update('a', { platform: 'atari' }), /Plataforma/);
+  assert.throws(() => repos.worlds.add({ name: 'x', seed: '1', platform: 'pc', genVersion: '26.60', sourceFolder: 'c:\\mundos\\B' }), /ya está/);
+  repos.worlds.remove('a');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM marker').get().n, 0); // el borrado en cascada sigue
+});

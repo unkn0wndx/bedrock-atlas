@@ -50,7 +50,7 @@ function tampered(change) {
 
 test('armar y volver a leer un archivo deja los mismos datos', () => {
   const built = sampleFile();
-  assert.equal(built.format, WORLD_FILE_FORMAT);
+  assert.equal(built.format, 1); // lo lee cualquier versión de la app
   assert.equal(typeof built.snapshots[0].png, 'string');
   const text = serializeWorldFile(built);
   assert.ok(text.endsWith('\n'));
@@ -95,7 +95,7 @@ test('rechaza lo que no es un archivo de Bedrock Atlas', () => {
 });
 
 test('un formato más nuevo pide actualizar la app', () => {
-  assert.throws(() => parseWorldFile(tampered((f) => (f.format = WORLD_FILE_FORMAT + 1))), /versión más nueva de la app \(formato 2\)/);
+  assert.throws(() => parseWorldFile(tampered((f) => (f.format = WORLD_FILE_FORMAT + 1))), /versión más nueva de la app \(formato 3\)/);
 });
 
 test('la seed debe ser un entero de 64 bits escrito como texto', () => {
@@ -112,7 +112,7 @@ test('estados, dimensiones y categorías deben ser de la lista del contrato', ()
   assert.throws(() => parseWorldFile(tampered((f) => (f.marks[1].dim = 'aether'))), /marca 2 .*dimensión/i);
   assert.throws(() => parseWorldFile(tampered((f) => (f.markers[1].category = 'tesoro'))), /marcador 2 \(«Bodega»\).*categoría/i);
   assert.throws(() => parseWorldFile(tampered((f) => (f.snapshots[0].dim = 'cielo'))), /foto 1.*dimensión/i);
-  assert.throws(() => parseWorldFile(tampered((f) => (f.world.platform = 'switch'))), /mundo.*plataforma/i);
+  assert.throws(() => parseWorldFile(tampered((f) => (f.world.platform = 'atari'))), /mundo.*plataforma/i);
 });
 
 test('revisa cada marca, marcador y foto', () => {
@@ -247,4 +247,18 @@ test('un id de marcador que ya es de otro mundo se deriva, y la segunda vez coin
   });
   assert.deepEqual(second.markers.insert, []);
   assert.deepEqual(second.markers.update, []);
+});
+
+test('un mundo de PlayStation usa el formato 2 y se lee igual', () => {
+  const file = sampleFile();
+  const built = buildWorldFile({
+    appVersion: '0.6.0',
+    exportedAt: '2026-12-23T10:00:00.000Z',
+    world: { ...file.world, platform: 'playstation' },
+    marks: [],
+    markers: [],
+    snapshots: [],
+  });
+  assert.equal(built.format, 2);
+  assert.equal(parseWorldFile(serializeWorldFile(built)).world.platform, 'playstation');
 });

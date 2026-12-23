@@ -35,7 +35,7 @@ test('el archivo se escribe y se vuelve a leer igual', () => {
   const text = serializeSyncFile(file);
   const raw = JSON.parse(text);
   assert.equal(raw.kind, 'bedrock-atlas-sync');
-  assert.equal(raw.format, SYNC_FILE_FORMAT);
+  assert.equal(raw.format, 1); // lo lee cualquier versión de la app
   assert.deepEqual(raw.device, { id: DEVICE, name: 'PC de la sala' });
   assert.deepEqual(Object.keys(raw), ['kind', 'format', 'app', 'device', 'writtenAt', 'worlds', 'marks', 'markers', 'deleted']);
   assert.deepEqual(raw.worlds[0].aliases, ['w9']); // sin repetir su propio id
@@ -87,4 +87,12 @@ test('el nombre del dispositivo se limpia', () => {
   assert.equal(cleanDeviceName('  Teléfono \n de   Ana '), 'Teléfono de Ana');
   assert.equal(cleanDeviceName(''), 'Otro dispositivo');
   assert.equal(cleanDeviceName('x'.repeat(80)).length, 40);
+});
+
+test('una plataforma que las versiones viejas no conocen sube el formato, para que pidan actualizar', () => {
+  const state = sampleState();
+  state.worlds[0].platform = 'playstation';
+  const text = serializeSyncFile(build(state));
+  assert.equal(JSON.parse(text).format, 2);
+  assert.equal(parseSyncFile(text).state.worlds[0].platform, 'playstation');
 });

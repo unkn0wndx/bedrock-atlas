@@ -368,7 +368,7 @@ export function createMockAtlas(options = {}) {
 
       async update(id, patch = {}) {
         const w = findWorld(id);
-        const allowed = ['name', 'genVersion', 'isCustomMap', 'lastOpenedAt'];
+        const allowed = ['name', 'platform', 'gameVersion', 'genVersion', 'isCustomMap', 'lastOpenedAt'];
         for (const key of Object.keys(patch)) {
           if (!allowed.includes(key)) throw new Error(`No se puede cambiar "${key}" de un mundo.`);
         }
@@ -378,6 +378,11 @@ export function createMockAtlas(options = {}) {
           if (!name.ok) throw new Error(name.error);
           next.name = name.name;
         }
+        if (patch.platform !== undefined) {
+          if (!PLATFORMS.includes(patch.platform)) throw new Error(`Plataforma desconocida: "${patch.platform}".`);
+          next.platform = patch.platform;
+        }
+        if (patch.gameVersion !== undefined) next.gameVersion = patch.gameVersion ?? null;
         if (patch.isCustomMap !== undefined) next.isCustomMap = !!patch.isCustomMap;
         if (patch.lastOpenedAt !== undefined) next.lastOpenedAt = patch.lastOpenedAt;
         if (patch.genVersion !== undefined && patch.genVersion !== w.genVersion) {

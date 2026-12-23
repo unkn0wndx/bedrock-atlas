@@ -10,10 +10,13 @@
 //     markers: [{ id, dim, category, name, x, y, z, color, icon, note, contents, createdAt, updatedAt }],
 //     snapshots: [{ dim, genVersion, x0, z0, x1, z1, scale, createdAt, png }] }   ← png en base64
 //
+// El formato 2 es igual y además trae plataformas que el 1 no conocía (PlayStation, Switch, teléfono).
+// Solo se usa cuando hace falta (`platformFileFormat`).
+//
 // Los campos que no se conocen se ignoran. Un cambio que una versión vieja no pueda leer
 // sube `format`, y esa versión vieja lo rechaza con "Lo hizo una versión más nueva de la app".
 
-import { DIMENSIONS, MARKER_CATEGORIES, PLATFORMS, STRUCTURE_STATUS, WORLD_FILE_EXTENSION, WORLD_FILE_FORMAT } from '../api/contract.mjs';
+import { DIMENSIONS, MARKER_CATEGORIES, PLATFORMS, STRUCTURE_STATUS, WORLD_FILE_EXTENSION, WORLD_FILE_FORMAT, platformFileFormat } from '../api/contract.mjs';
 import { MAX_SNAPSHOT_BYTES } from '../db/snapshots.mjs';
 import { bool, gameVersionText, genVersionText, int, oneOf, optionalInt, optionalText, requiredText } from '../db/validate.mjs';
 
@@ -34,7 +37,7 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
  * @typedef {object} WorldFileWorld
  * @property {string} name
  * @property {string} seed
- * @property {'pc'|'xbox'|'otro'} platform
+ * @property {import('../api/contract.mjs').Platform} platform
  * @property {string|null} gameVersion
  * @property {string} genVersion
  * @property {boolean} isCustomMap
@@ -78,7 +81,7 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
  */
 export function buildWorldFile({ appVersion, exportedAt, world, marks, markers, snapshots }) {
   return {
-    format: WORLD_FILE_FORMAT,
+    format: platformFileFormat([world.platform]),
     app: { version: String(appVersion) },
     exportedAt,
     world: {

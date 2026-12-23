@@ -40,7 +40,7 @@ CREATE TABLE world (
   id             TEXT PRIMARY KEY,           -- UUID
   name           TEXT NOT NULL,
   seed           TEXT NOT NULL,              -- entero de 64 bits como texto
-  platform       TEXT NOT NULL,              -- 'pc' | 'xbox' | 'otro'
+  platform       TEXT NOT NULL,              -- 'pc' | 'xbox' | 'playstation' | 'switch' | 'mobile' | 'otro' (la lista vive en PLATFORMS del contrato)
   game_version   TEXT,                       -- p. ej. '1.21.132' (informativo)
   gen_version    TEXT NOT NULL,              -- versión del motor fijada, p. ej. '1.21.60'
   source_folder  TEXT,                       -- carpeta del juego si vino de la PC (única, sin distinguir mayúsculas)

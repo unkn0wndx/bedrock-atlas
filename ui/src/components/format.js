@@ -112,7 +112,14 @@ export function folderPlace(path) {
   return onedrive ? 'OneDrive' : parts[parts.length - 1] ?? String(path);
 }
 
-export const PLATFORM_LABELS = { pc: 'PC', xbox: 'Xbox', otro: 'Otro' };
+export const PLATFORM_LABELS = {
+  pc: 'PC',
+  xbox: 'Xbox',
+  playstation: 'PlayStation',
+  switch: 'Nintendo Switch',
+  mobile: 'Teléfono o tablet',
+  otro: 'Otro',
+};
 
 export const BACKUP_KIND_LABELS = {
   auto: 'Automático',

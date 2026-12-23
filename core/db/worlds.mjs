@@ -19,7 +19,7 @@ import {
 const COLUMNS =
   'id, name, seed, platform, game_version, gen_version, source_folder, is_custom_map, created_at, updated_at, last_opened_at';
 
-const UPDATABLE = ['name', 'gameVersion', 'genVersion', 'isCustomMap', 'lastOpenedAt'];
+const UPDATABLE = ['name', 'platform', 'gameVersion', 'genVersion', 'isCustomMap', 'lastOpenedAt'];
 
 function emptyStats() {
   return {
@@ -142,7 +142,7 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
     },
 
     /**
-     * Cambia nombre, versiones, "mapa descargado" o la última vez abierto.
+     * Cambia nombre, plataforma, versiones, "mapa descargado" o la última vez abierto.
      * La seed no se cambia: es la identidad del mapa.
      */
     update(id, patch) {
@@ -158,6 +158,7 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
         args.push(value);
       };
       if (patch.name !== undefined) put('name', requiredText(patch.name, 'el nombre del mundo', 100));
+      if (patch.platform !== undefined) put('platform', oneOf(patch.platform, PLATFORMS, 'Plataforma'));
       if (patch.gameVersion !== undefined) put('game_version', gameVersionText(patch.gameVersion));
       if (patch.genVersion !== undefined) put('gen_version', genVersionText(patch.genVersion));
       if (patch.isCustomMap !== undefined) put('is_custom_map', bool(patch.isCustomMap, 'mapa descargado') ? 1 : 0);

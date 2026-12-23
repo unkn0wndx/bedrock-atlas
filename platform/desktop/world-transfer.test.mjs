@@ -62,7 +62,7 @@ test('exportar escribe un .atlas.json legible, sin archivos temporales', async (
   assert.equal(result.sizeBytes, Buffer.byteLength(text));
 
   const raw = JSON.parse(text);
-  assert.equal(raw.format, WORLD_FILE_FORMAT);
+  assert.equal(raw.format, 1);
   assert.equal(raw.app.version, APP_VERSION);
   assert.equal(raw.exportedAt, new Date(2026, 11, 22, 21, 5, 0).toISOString());
   assert.deepEqual(raw.world, { name: 'Mundo de prueba', seed: '-899768065723880815', platform: 'pc', gameVersion: '1.21.132', genVersion: '1.21.60', isCustomMap: false });
@@ -104,7 +104,7 @@ test('ver el archivo antes de importar no cambia nada y avisa de los mundos con 
 
   const preview = await pc.services.worlds.previewImport(file);
   assert.deepEqual(preview, {
-    format: WORLD_FILE_FORMAT,
+    format: 1,
     exportedAt: new Date(2026, 11, 22, 21, 5, 0).toISOString(),
     world: { name: 'Mundo de prueba', seed: '-899768065723880815', platform: 'pc', gameVersion: '1.21.132', genVersion: '1.21.60' },
     counts: { marks: 2, markers: 2, snapshots: 1 },

@@ -16,7 +16,7 @@
 // se abrió un mundo: son de cada dispositivo. Los campos que no se conocen se ignoran;
 // un cambio que una versión vieja no pueda leer sube `format`.
 
-import { DIMENSIONS, PLATFORMS, SYNC_FILE_FORMAT } from '../api/contract.mjs';
+import { DIMENSIONS, PLATFORMS, SYNC_FILE_FORMAT, platformFileFormat } from '../api/contract.mjs';
 import { bool, gameVersionText, genVersionText, int, oneOf, requiredText } from '../db/validate.mjs';
 import { inFile, isPlainObject, isoText, markKeyOf, parseList, parseMark, parseMarker, seedFromFile } from '../worlds/atlas-file.mjs';
 
@@ -39,7 +39,7 @@ const MAX_ALIASES = 100;
  * @property {string[]} aliases          Otros ids del mismo mundo en otros dispositivos.
  * @property {string} name
  * @property {string} seed
- * @property {'pc'|'xbox'|'otro'} platform
+ * @property {import('../api/contract.mjs').Platform} platform
  * @property {string|null} gameVersion
  * @property {string} genVersion
  * @property {boolean} isCustomMap
@@ -177,7 +177,7 @@ export function buildSyncFile({ appVersion, device, writtenAt, state }) {
   if (!isDeviceId(device?.id)) throw new Error('Id de dispositivo no válido');
   return {
     kind: SYNC_FILE_KIND,
-    format: SYNC_FILE_FORMAT,
+    format: platformFileFormat(state.worlds.map((w) => w.platform)),
     app: { version: String(appVersion) },
     device: { id: device.id, name: cleanDeviceName(device.name, 'Sin nombre') },
     writtenAt,
