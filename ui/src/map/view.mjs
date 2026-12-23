@@ -10,6 +10,8 @@
 //   celdas [tx·T, (tx+1)·T) en unidades de esa escala, o sea los bloques
 //   [tx·T·s, (tx+1)·T·s). La celda i cubre los bloques [i·s, (i+1)·s).
 
+import { PointGrid } from './point-grid.mjs';
+
 export const TILE_CELLS = 128;
 /** Escalas que acepta el motor (bloques por celda). */
 export const SCALES = Object.freeze([1, 4, 16, 64, 256]);
@@ -225,12 +227,22 @@ export function distance(ax, az, bx, bz) {
  */
 export function spreadOverlaps(points, minPx = 16, stepPx = 26) {
   const dx = points.map(() => 0);
-  /** @type {{x: number, y: number, members: number[]}[]} */
+  /** @type {{x: number, y: number, members: number[], n: number}[]} */
   const groups = [];
+  const grid = new PointGrid(minPx);
   points.forEach((p, i) => {
-    const g = groups.find((c) => Math.abs(c.x - p.x) < minPx && Math.abs(c.y - p.y) < minPx);
-    if (g) g.members.push(i);
-    else groups.push({ x: p.x, y: p.y, members: [i] });
+    // Si choca con varios grupos, entra al primero que se formó.
+    let g = null;
+    grid.near(p.x, p.y, (c) => {
+      if (Math.abs(c.x - p.x) < minPx && Math.abs(c.y - p.y) < minPx && (!g || c.n < g.n)) g = c;
+    });
+    if (g) {
+      g.members.push(i);
+      return;
+    }
+    const c = { x: p.x, y: p.y, members: [i], n: groups.length };
+    groups.push(c);
+    grid.add(p.x, p.y, c);
   });
   for (const g of groups) {
     const n = g.members.length;
