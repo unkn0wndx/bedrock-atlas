@@ -6,7 +6,7 @@ Props que recibe cada pantalla:
 
 | Pantalla | Archivo | Props |
 |---|---|---|
-| Mapa | `MapScreen.jsx` | `{ world, settings, params, onNavigate, dataVersion }` |
+| Mapa | `MapScreen.jsx` | `{ world, settings, params, onNavigate, onSettingsChanged, dataVersion }` |
 | Herramientas | `ToolsScreen.jsx` | `{ world, params, onNavigate, dataVersion }` |
 | Mis mundos | `WorldsScreen.jsx` | `{ worlds, currentWorldId, onOpenWorld, onNavigate, onWorldsChanged }` |
 | Respaldos | `BackupsScreen.jsx` | `{ world, settings, onNavigate, onBackupsChanged, onDataRestored, dataVersion }` |
@@ -14,6 +14,7 @@ Props que recibe cada pantalla:
 
 - `world` es un `World` de `core/api/contract.mjs` (o `null` si todavía no hay mundos).
 - `dataVersion` es un número que sube cuando una sincronización con otros dispositivos trajo cambios (ADR 0009): la pantalla vuelve a pedir sus datos sin vaciarse. Es opcional.
+- `onSettingsChanged(settings)` (Mapa y Ajustes): avisa al armazón que un ajuste cambió. El mapa lo usa para "Chunks de slimes", que se puede prender desde sus filtros. Es opcional.
 - `onNavigate(screen, params?)` cambia de pantalla: `'map' | 'worlds' | 'tools' | 'backups' | 'settings'`. La pantalla de destino recibe `params`; `params.worldId` cambia el mundo actual.
 - Los datos se piden con `window.atlas` (ver el contrato). El motor y `core/tools` se importan directo.
 - Lo que puede hacer la plataforma se lee con `useCapabilities()` (`ui/src/api/capabilities.js`): en el teléfono no hay respaldos, mundos de la PC, archivos ni actualizaciones, y la pantalla de Respaldos no se abre. Una pantalla que use algo de eso lo esconde si la capacidad es `false`.

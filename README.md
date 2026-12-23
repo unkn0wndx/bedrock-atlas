@@ -22,7 +22,7 @@ Requisitos: Windows 10 u 11 de 64 bits.
 
 ### Ver el mapa de tu seed
 
-Biomas de la superficie, el Nether y el End, con las estructuras de cada dimensión: aldeas, templos, iglús, monumentos, mansiones, portales en ruinas, cámaras de desafío, ciudades antiguas, fortalezas, bastiones, ciudades del End y más. Cada tipo tiene su propio ícono en pixel art. Puedes moverte, acercarte, ir a unas coordenadas o buscar.
+Biomas de la superficie, el Nether y el End, con las estructuras de cada dimensión: aldeas, templos, iglús, monumentos, mansiones, portales en ruinas, cámaras de desafío, ciudades antiguas, fortalezas, bastiones, ciudades del End y más. Cada tipo tiene su propio ícono en pixel art. Puedes moverte, acercarte, ir a unas coordenadas o buscar. En **Filtros** eliges qué tipos ver (uno por uno, con su ícono), tus marcadores, los chunks de slimes y una **cuadrícula con coordenadas**; el panel de la derecha cuenta cuántas hay de cada tipo en lo que ves.
 
 ### Llevar la cuenta de cada estructura
 
@@ -39,7 +39,7 @@ Tu base, cofres, portales y granjas, con notas y lo que guardas en cada lugar. S
 ![Atajo por el Nether y chunks de slimes](docs/screenshots/herramientas.png)
 
 - **Atajo por el Nether:** de un punto a otro, te dice dónde poner cada portal, dónde sales y cuántos bloques te ahorras.
-- **Chunks de slimes:** dónde pueden aparecer slimes (también como capa del mapa).
+- **Chunks de slimes:** dónde pueden aparecer slimes (también en los filtros del mapa).
 
 ### Respaldos en OneDrive
 

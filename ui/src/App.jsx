@@ -214,7 +214,7 @@ export default function App() {
   function renderScreen() {
     switch (screen) {
       case 'map':
-        return <MapScreen world={currentWorld} settings={settings} onNavigate={navigate} params={params} dataVersion={dataVersion} />;
+        return <MapScreen world={currentWorld} settings={settings} onNavigate={navigate} onSettingsChanged={onSettingsChanged} params={params} dataVersion={dataVersion} />;
       case 'tools':
         return <ToolsScreen world={currentWorld} onNavigate={navigate} params={params} dataVersion={dataVersion} />;
       case 'worlds':

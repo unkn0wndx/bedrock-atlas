@@ -8,6 +8,7 @@
 
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isDoubleTap, movedBeyond, pinchFrame, pinchStep } from './gestures.mjs';
+import { drawGrid, gridColorsFrom } from './grid-lines.mjs';
 import { Glyph, Icon, MarkerShape, StructureIcon } from './icons.jsx';
 import { ICON_GRID, PALETTE, iconRuns, pixelIconFor } from './pixel-icons.mjs';
 import { STATUS_INFO, statusLabel, typeInfo } from './structure-types.mjs';
@@ -37,6 +38,8 @@ export const TILE_CACHE_SIZE = 768;
 const MAX_SCALE = SCALES[SCALES.length - 1];
 const MAP_BG = '#0B0F0D'; // --map-bg
 const KEY_PAN_PX = 80;
+/** Más alejado que esto no se dibujan los chunks de slimes (no se distinguirían). */
+export const SLIME_MAX_BPP = 2;
 const nf = new Intl.NumberFormat('es-MX');
 
 export function createTileStore() {
@@ -221,6 +224,7 @@ export default function MapView({
   selection,
   onSelect,
   showChunkGrid = false,
+  showGridLines = false,
   showSlimeChunks = false,
   statusFilter = null,
   onViewChange,
@@ -245,7 +249,7 @@ export default function MapView({
   const viewRef = useRef(fullView);
   const sizeRef = useRef(size);
   const propsRef = useRef(null);
-  propsRef.current = { client, world, dim, tileStore, showChunkGrid, showSlimeChunks, items, markers };
+  propsRef.current = { client, world, dim, tileStore, showChunkGrid, showGridLines, showSlimeChunks, items, markers };
   const onViewChangeRef = useRef(onViewChange);
   onViewChangeRef.current = onViewChange;
   const disposedRef = useRef(false);
@@ -351,7 +355,7 @@ export default function MapView({
     const canvas = canvasRef.current;
     const v = viewRef.current;
     if (!canvas || !v.width || !v.height) return;
-    const { world: w, dim: d, tileStore: store, showChunkGrid: grid, showSlimeChunks: slimes } = propsRef.current;
+    const { world: w, dim: d, tileStore: store, showChunkGrid: grid, showGridLines: coordGrid, showSlimeChunks: slimes } = propsRef.current;
     const dpr = window.devicePixelRatio || 1;
     const W = Math.round(v.width * dpr);
     const H = Math.round(v.height * dpr);
@@ -404,7 +408,7 @@ export default function MapView({
     }
 
     // Chunks de slimes (iguales en todos los mundos de Bedrock) cuando cada chunk se ve.
-    if (slimes && v.bpp <= 2) {
+    if (slimes && v.bpp <= SLIME_MAX_BPP) {
       ctx.save();
       ctx.fillStyle = 'rgba(87, 211, 140, 0.30)';
       ctx.strokeStyle = 'rgba(87, 211, 140, 0.75)';
@@ -445,6 +449,10 @@ export default function MapView({
       ctx.restore();
     }
 
+    // Cuadrícula con coordenadas (grid-lines.mjs), encima de la de chunks. Va en el lienzo,
+    // así que también sale en la foto del mapa.
+    if (coordGrid) drawGrid(ctx, v, dpr, gridColorsFrom(sectionRef.current && getComputedStyle(sectionRef.current)));
+
     const isLoading = missing > 0;
     if (isLoading !== loadingRef.current) {
       loadingRef.current = isLoading;
@@ -465,7 +473,7 @@ export default function MapView({
   useLayoutEffect(() => {
     viewRef.current = fullView;
     draw();
-  }, [fullView, world?.seed, world?.genVersion, dim, showChunkGrid, showSlimeChunks, client, draw]);
+  }, [fullView, world?.seed, world?.genVersion, dim, showChunkGrid, showGridLines, showSlimeChunks, client, draw]);
 
   // Avisa afuera qué área se ve (para pedir estructuras y contar el progreso).
   const notifyRef = useRef({ last: 0, timer: 0 });

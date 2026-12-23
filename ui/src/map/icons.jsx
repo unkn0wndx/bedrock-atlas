@@ -2,13 +2,22 @@
 // pixel art propio para las estructuras (pixel-icons.mjs).
 // Siempre decorativos: el texto o el aria-label del botón dice qué hacen.
 
-import { ICON_GRID, iconLayers } from './pixel-icons.mjs';
+import { ICON_GRID, iconLayers, rowLayers } from './pixel-icons.mjs';
 
 /**
  * Ícono en pixel art de un tipo de estructura. Se ve nítido en múltiplos de 16 px
  * (16, 32); en otros tamaños los pixeles quedan un poco desparejos.
  */
 export function StructureIcon({ type, size = 16 }) {
+  return <PixelSvg layers={iconLayers(type)} size={size} />;
+}
+
+/** Un dibujo de pixel-icons.mjs que no es estructura (por ejemplo, LAYER_PIXEL_ICONS.slime_chunks). */
+export function PixelIcon({ rows, size = 16 }) {
+  return <PixelSvg layers={rowLayers(rows)} size={size} />;
+}
+
+function PixelSvg({ layers, size }) {
   return (
     <svg
       className="structure-icon"
@@ -19,7 +28,7 @@ export function StructureIcon({ type, size = 16 }) {
       aria-hidden="true"
       focusable="false"
     >
-      {iconLayers(type).map((l) => (
+      {layers.map((l) => (
         <path key={l.key} fill={l.color} d={l.d} />
       ))}
     </svg>
@@ -49,6 +58,9 @@ export const ICONS = {
   warning: 'M12 3l10 18H2zM12 10v5M12 18v.5',
   world: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
+  filter: 'M4 5h16l-6 7.5V18l-4 2v-7.5z',
+  grid: 'M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
 };
 
 export function Icon({ name, size = 18, strokeWidth = 2 }) {

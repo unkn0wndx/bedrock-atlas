@@ -17,6 +17,7 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] Agregar mundo de Xbox a mano (nombre, seed, versión).
 - [x] Mapa: cuadros de biomas generados en un Web Worker con caché, pan, zoom, ir a coordenadas, coordenadas bajo el cursor.
 - [x] Estructuras del área visible con íconos por tipo, filtro por tipo, cambio de dimensión.
+- [x] Filtros del mapa con un botón por tipo de estructura (con su ícono), mis marcadores, spawn, chunks de slimes y cuadrícula con coordenadas; "En esta zona" cuenta por tipo y también filtra. Se recuerdan en el equipo.
 
 **Terminado cuando:** se importan los mundos de la PC, se ve el mapa de cualquiera y coincide con la fixture de pruebas.
 
