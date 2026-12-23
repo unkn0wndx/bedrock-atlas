@@ -1,0 +1,112 @@
+// Los encantamientos que acepta el objeto: se prenden y se apagan, con su nivel. Los que chocan
+// con uno elegido se apagan y dicen con cuál.
+
+import { useState } from 'react';
+import Icon from '../../../components/Icon.jsx';
+import { PixelIcon } from '../../../map/icons.jsx';
+import { isCombo } from '../../../../../core/guides/enchanting/choices.mjs';
+import { ENCHANTMENTS, ITEMS } from '../../../../../core/guides/enchanting/data.mjs';
+import { joinNames, levelLabel } from '../../../../../core/guides/enchanting/plan.mjs';
+import { ITEM_ICONS } from './icons.mjs';
+
+/**
+ * @param {{
+ *   headRef: import('react').Ref<HTMLHeadingElement>, item: string,
+ *   options: import('../../../../../core/guides/enchanting/choices.mjs').Option[],
+ *   picks: Record<string, number>,
+ *   combos: import('../../../../../core/guides/enchanting/data.mjs').Combo[],
+ *   onToggle: (id: string) => void, onLevel: (id: string, level: number) => void,
+ *   onPicks: (picks: Record<string, number>) => void, onChangeItem: () => void,
+ * }} props
+ */
+export default function EnchantPicker({ headRef, item, options, picks, combos, onToggle, onLevel, onPicks, onChangeItem }) {
+  const { name, also } = ITEMS[item];
+  const curses = options.filter((o) => ENCHANTMENTS[o.id].curse);
+  const useful = options.filter((o) => !ENCHANTMENTS[o.id].curse);
+  const count = Object.keys(picks).length;
+  // Abiertas si ya elegiste una; después, como las dejes.
+  const [showCurses, setShowCurses] = useState(() => curses.some((o) => o.on));
+  const list = (some) => (
+    <ul className="enchanting-options">
+      {some.map((o) => (
+        <Option key={o.id} option={o} onToggle={() => onToggle(o.id)} onLevel={(level) => onLevel(o.id, level)} />
+      ))}
+    </ul>
+  );
+  return (
+    <section className="guide-card" aria-labelledby="enchanting-item">
+      <div className="enchanting-item">
+        <span className="slot" aria-hidden="true">
+          <PixelIcon rows={ITEM_ICONS[item]} size={32} />
+        </span>
+        <div className="enchanting-item-text">
+          <h2 id="enchanting-item" ref={headRef} tabIndex={-1} className="guide-subtitle">
+            {name}
+          </h2>
+          <p className="muted">{count ? (count === 1 ? '1 encantamiento elegido.' : `${count} encantamientos elegidos.`) : (also ?? 'Elige lo que le quieres poner.')}</p>
+        </div>
+        <button type="button" className="btn" onClick={onChangeItem}>
+          Cambiar objeto
+        </button>
+      </div>
+
+      <div className="enchanting-combos" role="group" aria-label="Lo recomendado">
+        {combos.length > 1 && <span className="enchanting-combos-label">Lo recomendado</span>}
+        {combos.map((c) => {
+          const on = isCombo(picks, c.picks);
+          return (
+            <button key={c.id} type="button" className="btn enchanting-combo" aria-pressed={on} onClick={() => onPicks(c.picks)}>
+              {on && <Icon name="check" size={16} />}
+              {c.label}
+            </button>
+          );
+        })}
+        {count > 0 && (
+          <button type="button" className="btn btn-quiet" onClick={() => onPicks({})}>
+            Quitar todo
+          </button>
+        )}
+      </div>
+
+      {list(useful)}
+      {curses.length > 0 && (
+        <details className="enchanting-curses" open={showCurses} onToggle={(e) => setShowCurses(e.currentTarget.open)}>
+          <summary>{curses.length > 1 ? 'Maldiciones' : 'Maldición'}</summary>
+          {list(curses)}
+        </details>
+      )}
+    </section>
+  );
+}
+
+function Option({ option, onToggle, onLevel }) {
+  const { id, on, level, blockedBy, exists } = option;
+  const { name, does, max, since } = ENCHANTMENTS[id];
+  const off = !exists ? `Desde la ${since}` : blockedBy.length ? `Choca con ${joinNames(blockedBy.map((b) => ENCHANTMENTS[b].name))}` : null;
+  return (
+    <li className="enchanting-option" data-on={on || undefined}>
+      <button type="button" className="enchanting-toggle" aria-pressed={on} disabled={Boolean(off)} onClick={onToggle}>
+        <span className="enchanting-box" aria-hidden="true">
+          {on && <Icon name="check" size={16} strokeWidth={3} />}
+        </span>
+        <span className="enchanting-option-text">
+          <span className="enchanting-option-name">
+            {name}
+            {max > 1 && !on && <span className="enchanting-max"> hasta {levelLabel(max)}</span>}
+          </span>
+          <span className="enchanting-does">{does}</span>
+          {off && <span className="enchanting-off">{off}</span>}
+        </span>
+      </button>
+      {on && max > 1 && (
+        <select className="select enchanting-level" value={level} aria-label={`Nivel de ${name}`} onChange={(e) => onLevel(Number(e.target.value))}>
+          {Array.from({ length: max }, (_, i) => i + 1).map((l) => (
+            <option key={l} value={l}>
+              {levelLabel(l)}
+            </option>
+          ))}
+        </select>
+      )}
+    </li>
+  );
+}
