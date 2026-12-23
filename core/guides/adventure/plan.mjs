@@ -103,12 +103,17 @@ export function tripPlan(id, version, party) {
   };
 }
 
+/** Si lo palomeado alcanza para lo que ese renglón pide ahora. */
+export function hasEnough(have, { id, amount }) {
+  return (have[id] ?? 0) >= (amount ?? 1);
+}
+
 /**
  * Cuánto llevas de lo indispensable de un destino.
  * @param {ReturnType<typeof tripPlan>} plan
- * @param {Set<string>} have
+ * @param {Record<string, number>} have
  */
 export function progress(plan, have) {
   const must = plan.stages.flatMap((s) => s.must);
-  return { done: must.filter((r) => have.has(r.id)).length, total: must.length, any: plan.stages.some((s) => [...s.must, ...s.help].some((r) => have.has(r.id))) };
+  return { done: must.filter((r) => hasEnough(have, r)).length, total: must.length, any: plan.stages.some((s) => [...s.must, ...s.help].some((r) => Object.hasOwn(have, r.id))) };
 }

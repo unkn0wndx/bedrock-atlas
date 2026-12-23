@@ -3,6 +3,7 @@
 
 import { useId, useRef } from 'react';
 import Icon from '../../../components/Icon.jsx';
+import { keepFocus } from '../../../components/keep-focus.js';
 import { progress, tripPlan } from '../../../../../core/guides/adventure/plan.mjs';
 import { PixelIcon } from '../../../map/icons.jsx';
 import FindOnMap from '../kit/FindOnMap.jsx';
@@ -20,7 +21,7 @@ const PARTIES = [
  * @param {{
  *   headRef: import('react').RefObject<HTMLHeadingElement>, id: string, version: string, world: object|null,
  *   notes: import('../../../../../core/guides/adventure/notes.mjs').AdventureNotes,
- *   onParty: (party: 'solo'|'team') => void, onToggle: (row: string) => void, onEmpty: () => void,
+ *   onParty: (party: 'solo'|'team') => void, onToggle: (row: import('../../../../../core/guides/adventure/plan.mjs').PackRow) => void, onEmpty: () => void,
  *   onStage: (stage: string) => void, onOpenTrip: (id: string|null) => void,
  *   onOpenGuide: import('../registry.js').GuideProps['onOpenGuide'], onFind: import('../registry.js').GuideProps['onFind'],
  *   others: string|null,  el botón a la lista de destinos; null si el de arriba ya lleva ahí
@@ -30,7 +31,7 @@ export default function TripDetail({ headRef, id, version, world, notes, onParty
   const uid = useId();
   const stageRef = useRef(null);
   const plan = tripPlan(id, version, notes.party);
-  const have = new Set(notes.have);
+  const { have } = notes;
   const { done, total, any } = progress(plan, have);
   const at = Math.max(0, plan.stages.findIndex((s) => s.id === notes.stages[id]));
   const stage = plan.stages[at];
@@ -132,7 +133,14 @@ export default function TripDetail({ headRef, id, version, world, notes, onParty
                   Llevas {done} de {total} indispensables{plan.stages.length > 1 && ' en total'}
                 </span>
                 {any && (
-                  <button type="button" className="btn btn-sm btn-outline" onClick={onEmpty}>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline"
+                    onClick={(e) => {
+                      keepFocus(e);
+                      onEmpty();
+                    }}
+                  >
                     Vaciar lista
                   </button>
                 )}

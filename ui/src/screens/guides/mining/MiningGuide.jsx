@@ -3,6 +3,7 @@
 
 import { useRef, useState } from 'react';
 import Icon from '../../../components/Icon.jsx';
+import { keepFocus } from '../../../components/keep-focus.js';
 import { biomesFor } from '../../../map/biomes.mjs';
 import { PixelIcon } from '../../../map/icons.jsx';
 import { biomeText, cleanMining, dropText, enchantText, extraText, fortuneWorks, miningSteps, pickText, rangeText, startHeight, whyText, yText } from '../../../../../core/guides/mining/advice.mjs';
@@ -259,7 +260,14 @@ function Here({ ore, version, biome, y, start, onChange }) {
       {missing && <p className="mining-small">{missing}</p>}
       {note && <p className="mining-small">{note}</p>}
       {y !== start && (
-        <button type="button" className="mining-inline" onClick={() => onChange(start)}>
+        <button
+          type="button"
+          className="mining-inline"
+          onClick={(e) => {
+            keepFocus(e, '.mining-here', '.mining-step button:not(:disabled)');
+            onChange(start);
+          }}
+        >
           Volver a {yText(start)}
         </button>
       )}

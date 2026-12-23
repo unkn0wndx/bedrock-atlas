@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { compareVersions } from '../../worlds/game-version.mjs';
 import { ITEMS, KINDS } from './items.mjs';
 import { cleanNotes, emptyTrip, openStage, toggleRow } from './notes.mjs';
-import { TRIP_VERSIONS, canVisit, linesFor, progress, tripById, tripPlan } from './plan.mjs';
+import { TRIP_VERSIONS, canVisit, hasEnough, linesFor, progress, tripById, tripPlan } from './plan.mjs';
 import { LEVELS, TRIPS } from './trips.mjs';
 
 /** Lo que entienden las otras guías al abrirlas. */
@@ -157,25 +157,35 @@ test('las versiones para elegir están en orden y dentro de lo que conocen las g
 });
 
 test('lo guardado: aguanta datos dañados, viejos o de otra forma', () => {
-  const empty = { party: 'solo', have: [], stages: {} };
-  for (const bad of [null, undefined, 3, 'x', [], { have: 'x', stages: 4, party: 7 }, { have: [null, {}, 'end/nada/bow'], stages: { end: 'nada', otro: 'x' } }]) {
+  const empty = { party: 'solo', have: {}, stages: {} };
+  for (const bad of [null, undefined, 3, 'x', [], { have: 'x', stages: 4, party: 7 }, { have: { 'end/nada/bow': 1, 'end/dragon/bow': -2, 'end/dragon/arrows': 'x' }, stages: { end: 'nada', otro: 'x' } }]) {
     assert.deepEqual(cleanNotes(bad), empty);
   }
-  const ok = { party: 'team', have: ['end/dragon/bow', 'end/dragon/bow'], stages: { end: 'dragon' } };
-  assert.deepEqual(cleanNotes(ok), { party: 'team', have: ['end/dragon/bow'], stages: { end: 'dragon' } });
+  const ok = { party: 'team', have: { 'end/dragon/bow': 1 }, stages: { end: 'dragon' } };
+  assert.deepEqual(cleanNotes(ok), { party: 'team', have: { 'end/dragon/bow': 1 }, stages: { end: 'dragon' } });
 });
 
 test('palomear, vaciar un destino y contar lo indispensable', () => {
   let notes = cleanNotes(null);
-  notes = toggleRow(notes, 'end/dragon/bow');
-  notes = toggleRow(notes, 'end/dragon/golden_apple');
-  notes = toggleRow(notes, 'end_city/city/bow');
+  notes = toggleRow(notes, { id: 'end/dragon/bow', amount: null });
+  notes = toggleRow(notes, { id: 'end/dragon/golden_apple', amount: 4 });
+  notes = toggleRow(notes, { id: 'end_city/city/bow', amount: null });
   notes = openStage(notes, 'end', 'dragon');
-  const end = progress(tripPlan('end', '26.70', 'solo'), new Set(notes.have));
+  const end = progress(tripPlan('end', '26.70', 'solo'), notes.have);
   assert.equal(end.done, 1);
   assert.equal(end.any, true);
   notes = emptyTrip(notes, 'end');
-  assert.deepEqual(notes.have, ['end_city/city/bow']);
+  assert.deepEqual(notes.have, { 'end_city/city/bow': 1 });
   assert.deepEqual(notes.stages, {});
-  assert.deepEqual(toggleRow(notes, 'end_city/city/bow').have, []);
+  assert.deepEqual(toggleRow(notes, { id: 'end_city/city/bow', amount: null }).have, {});
+});
+
+test('lo palomeado para varios no alcanza si ahora pide más', () => {
+  const arrows = (party) => tripPlan('end', '26.70', party).stages.flatMap((s) => [...s.must, ...s.help]).find((r) => r.id === 'end/dragon/arrows');
+  assert.ok(arrows('solo').amount > arrows('team').amount);
+  let notes = toggleRow(cleanNotes(null), arrows('team'));
+  assert.equal(hasEnough(notes.have, arrows('team')), true);
+  assert.equal(hasEnough(notes.have, arrows('solo')), false);
+  notes = toggleRow(notes, arrows('solo'));
+  assert.equal(hasEnough(notes.have, arrows('team')), true, 'con más de lo que pide sigue listo');
 });

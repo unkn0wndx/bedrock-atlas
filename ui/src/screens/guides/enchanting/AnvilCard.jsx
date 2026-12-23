@@ -3,6 +3,7 @@
 
 import { Fragment, useId, useState } from 'react';
 import Icon from '../../../components/Icon.jsx';
+import { keepFocus } from '../../../components/keep-focus.js';
 import { PixelIcon } from '../../../map/icons.jsx';
 import { ANVIL_LIMIT } from '../../../../../core/guides/enchanting/anvil.mjs';
 import { MAX_ITEM_USES } from '../../../../../core/guides/enchanting/choices.mjs';
@@ -180,7 +181,15 @@ function TooExpensive({ plan, picks, uses, anyMade, onRemove }) {
         {drop.length > 0 && (
           <div className="enchanting-drop">
             {drop.map((d) => (
-              <button key={d.ids.join()} type="button" className="btn btn-sm" onClick={() => onRemove(d.ids)}>
+              <button
+                key={d.ids.join()}
+                type="button"
+                className="btn btn-sm"
+                onClick={(e) => {
+                  keepFocus(e);
+                  onRemove(d.ids);
+                }}
+              >
                 Quitar {enchantNames(d.ids.map((id) => [id, picks[id]]))}
                 <span className="muted">lo demás cuesta {levels(d.total)}</span>
               </button>

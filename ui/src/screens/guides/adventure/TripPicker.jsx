@@ -21,7 +21,6 @@ const DIMS = [
  * }} props
  */
 export default function TripPicker({ headRef, version, notes, onPick }) {
-  const have = new Set(notes.have);
   return (
     <>
       <h2 className="guide-subtitle" ref={headRef} tabIndex={-1}>
@@ -32,7 +31,7 @@ export default function TripPicker({ headRef, version, notes, onPick }) {
           <h3 className="adventure-dim-title">{dim.title}</h3>
           <div className="adventure-trips">
             {TRIPS.filter((t) => t.dim === dim.id).map((t) => (
-              <TripCard key={t.id} trip={t} plan={tripPlan(t.id, version, notes.party)} have={have} onPick={onPick} />
+              <TripCard key={t.id} trip={t} plan={tripPlan(t.id, version, notes.party)} have={notes.have} onPick={onPick} />
             ))}
           </div>
         </section>

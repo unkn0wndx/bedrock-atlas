@@ -2,7 +2,7 @@
 // renglón puede abrir la guía de pociones, encantamientos o minerales, u otro destino.
 
 import Icon from '../../../components/Icon.jsx';
-import { tripById } from '../../../../../core/guides/adventure/plan.mjs';
+import { hasEnough, tripById } from '../../../../../core/guides/adventure/plan.mjs';
 import { PixelIcon } from '../../../map/icons.jsx';
 import { GUIDE_ICON as enchanting } from '../enchanting/icons.mjs';
 import FindOnMap from '../kit/FindOnMap.jsx';
@@ -16,7 +16,7 @@ const LINK_ICONS = { potions, enchanting, mining };
 /**
  * @param {{
  *   rows: import('../../../../../core/guides/adventure/plan.mjs').PackRow[],
- *   have: Set<string>, onToggle: (id: string) => void, labelledBy: string,
+ *   have: Record<string, number>, onToggle: (row: import('../../../../../core/guides/adventure/plan.mjs').PackRow) => void, labelledBy: string,
  *   world: object|null, onFind: import('../registry.js').GuideProps['onFind'],
  *   onOpenGuide: import('../registry.js').GuideProps['onOpenGuide'], onOpenTrip: (id: string) => void,
  * }} props
@@ -25,11 +25,11 @@ export default function PackList({ rows, have, onToggle, labelledBy, world, onFi
   return (
     <ul className="check-list adventure-pack" aria-labelledby={labelledBy}>
       {rows.map((r) => {
-        const done = have.has(r.id);
+        const done = hasEnough(have, r);
         return (
           <li key={r.id} className="check-row" data-done={done || undefined}>
             <label className="check-main">
-              <input type="checkbox" checked={done} onChange={() => onToggle(r.id)} />
+              <input type="checkbox" checked={done} onChange={() => onToggle(r)} />
               <span className="slot slot-sm" aria-hidden="true">
                 <PixelIcon rows={ITEM_ICONS[r.item]} size={32} />
               </span>

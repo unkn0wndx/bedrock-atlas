@@ -3,6 +3,7 @@
 
 import { useState } from 'react';
 import Icon from '../../../components/Icon.jsx';
+import { keepFocus } from '../../../components/keep-focus.js';
 import { PixelIcon } from '../../../map/icons.jsx';
 import { isCombo } from '../../../../../core/guides/enchanting/choices.mjs';
 import { ENCHANTMENTS, ITEMS } from '../../../../../core/guides/enchanting/data.mjs';
@@ -62,7 +63,14 @@ export default function EnchantPicker({ headRef, item, options, picks, combos, o
           );
         })}
         {count > 0 && (
-          <button type="button" className="btn btn-quiet" onClick={() => onPicks({})}>
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={(e) => {
+              keepFocus(e);
+              onPicks({});
+            }}
+          >
             Quitar todo
           </button>
         )}

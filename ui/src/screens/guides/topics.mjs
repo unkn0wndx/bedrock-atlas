@@ -9,7 +9,7 @@ import { EFFECTS } from '../../../../core/guides/potions/index.mjs';
 import { gameGuide } from '../../../../core/guides/registry.mjs';
 import { JOBS, WANDERING_TRADER } from '../../../../core/guides/villagers/jobs.mjs';
 import { GOALS } from '../../../../core/guides/villagers/search.mjs';
-import { foldText, matchName } from '../../map/map-search.mjs';
+import { matchName } from '../../map/map-search.mjs';
 
 /**
  * @typedef {object} Topic
@@ -47,8 +47,11 @@ const MIN_LETTERS = 3;
  */
 export function searchTopics(words, max, wanted = () => true) {
   if (words.length < MIN_LETTERS) return [];
-  const start = foldText(words);
-  const scoreOf = (t) => matchName(words, t.name, t.words) * 2 + (foldText(t.name).startsWith(start) ? 1 : 0);
+  const [first] = words.split(' ');
+  const scoreOf = (t) => {
+    const match = matchName(words, t.name, t.words);
+    return match && match * 2 + (matchName(first, t.name.split(' ')[0]) ? 1 : 0);
+  };
   return TOPICS.map((t, i) => ({ t, i, score: scoreOf(t) }))
     .filter((x) => x.score > 0 && wanted(x.t))
     .sort((a, b) => b.score - a.score || a.t.name.length - b.t.name.length || a.i - b.i)

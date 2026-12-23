@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { ITEMS } from '../../../../../core/guides/villagers/items.mjs';
 import { toggled } from '../../../../../core/guides/villagers/memory.mjs';
 import { COMMON_SPARES, findBuyers, searchSpares } from '../../../../../core/guides/villagers/search.mjs';
+import { keepFocus } from '../../../components/keep-focus.js';
 import Slot from '../kit/Slot.jsx';
 import SellerCard from './SellerCard.jsx';
 import { SearchField, itemRows } from './parts.jsx';
@@ -29,7 +30,7 @@ export default function HaveView({ state, change, goTo, version }) {
     <div className="villagers-split">
       <section className="guide-card">
         <h2>¿Qué te sobra?</h2>
-        <SearchField label="Escribe o elige todo lo que tengas" value={query} onChange={setQuery} onEnter={() => found[0] && toggle(found[0])} />
+        <SearchField label="Escribe o elige todo lo que tengas" value={query} onChange={setQuery} onEnter={() => query.trim() && found[0] && toggle(found[0])} />
         {shown.length > 0 ? (
           <div className="slot-grid">
             {shown.map((id) => (
@@ -51,7 +52,14 @@ export default function HaveView({ state, change, goTo, version }) {
             </button>
           )}
           {have.length > 0 && (
-            <button type="button" className="btn btn-sm btn-outline" onClick={() => change({ have: [] })}>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline"
+              onClick={(e) => {
+                keepFocus(e);
+                change({ have: [] });
+              }}
+            >
               Quitar todo
             </button>
           )}

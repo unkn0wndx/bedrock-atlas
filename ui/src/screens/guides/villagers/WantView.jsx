@@ -35,7 +35,7 @@ export default function WantView({ state, change, goTo, version, world, onFind, 
   return (
     <div className="villagers-split">
       <Picker title="¿Qué buscas?" picker={picker} chosen={info && { name: info.name, rows: ITEM_ICONS[info.icon] }} change="Buscar otra cosa">
-        <SearchField label="Escribe o elige" value={query} onChange={setQuery} onEnter={() => found[0] && pick(found[0].id)} />
+        <SearchField label="Escribe o elige" value={query} onChange={setQuery} onEnter={() => query.trim() && found[0] && pick(found[0].id)} />
         {found.length > 0 ? (
           <div className="slot-grid">
             {found.map((w) => (

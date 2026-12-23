@@ -33,6 +33,7 @@ test('lo que alguien escribiría llega a su tema', () => {
   const first = (words) => searchTopics(words, 4)[0]?.params;
   assert.deepEqual(first('hierro'), { ore: 'iron' });
   assert.deepEqual(first('diamante'), { ore: 'diamond' });
+  assert.deepEqual(first('diamantes'), { ore: 'diamond' }, 'en plural también');
   assert.deepEqual(first('pocion curacion'), { effect: 'healing' });
   assert.deepEqual(first('caída lenta'), { effect: 'slow_falling' });
   assert.deepEqual(first('wither'), { trip: 'wither' });
