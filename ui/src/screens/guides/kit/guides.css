@@ -41,6 +41,13 @@
   flex: 0 1 240px;
 }
 
+/* La lista nombra el mundo: con un nombre largo se recorta en lugar de empujar la página. */
+.guide-version,
+.guide-version .select {
+  min-width: 0;
+  max-width: 100%;
+}
+
 /* Un panel dentro de una guía. */
 .guide-card {
   display: flex;

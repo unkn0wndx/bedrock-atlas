@@ -1591,7 +1591,9 @@ a:hover {
     gap: 3px;
     padding: 6px 2px;
     font-size: 12px;
+    line-height: 1.2;
     text-align: center;
+    white-space: normal; /* con la letra grande del sistema, «Mis mundos» pasa a dos renglones */
     overflow: hidden;
   }
 

@@ -7,6 +7,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
+import { useBackHandler } from '../../components/back-button.js';
 import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { parseCoords, resultTitle, typeSections, withoutListed } from '../../map/map-search.mjs';
@@ -145,6 +146,7 @@ export default function MapSearch({ worldId, dim, scope, onPick, onShowType, ask
   const first = coords ? { kind: 'coords', ...coords } : saved[0] ?? structures[0] ?? null;
   const total = (coords ? 1 : 0) + saved.length + structures.length;
   const showList = open && query.length >= 2 && (found !== null || Boolean(coords) || sections.length > 0);
+  useBackHandler(showList, () => setOpen(false));
 
   function pick(r) {
     setOpen(false);
