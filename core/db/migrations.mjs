@@ -136,12 +136,48 @@ ${changeTriggers('snapshot')}
 ${changeTriggers('setting')}
 `;
 
+// Sincronización por carpeta (ADR 0009).
+// - world_alias: otros ids con los que otro dispositivo conoce a un mundo de esta base
+//   (el mismo mundo agregado por separado en dos dispositivos). Se borran con el mundo.
+// - deleted_*: lápidas. Qué se borró y cuándo, para que el borrado viaje a los otros
+//   dispositivos. No dependen del mundo (sin llave foránea): si un mundo borrado vuelve
+//   porque otro dispositivo lo editó después, sus lápidas siguen sirviendo.
+// Ninguna de estas tablas sube change_seq: los borrados ya lo suben al borrar la fila.
+const V2 = `
+CREATE TABLE world_alias (
+  alias    TEXT PRIMARY KEY,
+  world_id TEXT NOT NULL REFERENCES world (id) ON DELETE CASCADE
+);
+CREATE INDEX world_alias_world ON world_alias (world_id);
+
+CREATE TABLE deleted_world (
+  id         TEXT PRIMARY KEY,
+  deleted_at TEXT NOT NULL
+);
+
+CREATE TABLE deleted_marker (
+  id         TEXT PRIMARY KEY,
+  deleted_at TEXT NOT NULL
+);
+
+CREATE TABLE deleted_mark (
+  world_id   TEXT NOT NULL,
+  dim        TEXT NOT NULL ${DIM_CHECK},
+  type       TEXT NOT NULL,
+  pred_x     INTEGER NOT NULL,
+  pred_z     INTEGER NOT NULL,
+  deleted_at TEXT NOT NULL,
+  PRIMARY KEY (world_id, dim, type, pred_x, pred_z)
+);
+`;
+
 /**
  * @typedef {{ version: number, name: string, up: (db: any) => void }} Migration
  * @type {readonly Migration[]}
  */
 export const MIGRATIONS = Object.freeze([
   { version: 1, name: 'Esquema inicial', up: (db) => db.exec(V1) },
+  { version: 2, name: 'Sincronización: lápidas y alias de mundos', up: (db) => db.exec(V2) },
 ]);
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

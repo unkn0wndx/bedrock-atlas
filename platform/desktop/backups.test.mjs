@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
-import { migrate } from '../../core/db/index.mjs';
+import { LATEST_SCHEMA_VERSION, migrate } from '../../core/db/index.mjs';
 import { backupFilePath, defaultBackupFolder, listBackupFiles, writeBackup } from './backups.mjs';
 import { inspectDatabaseFile, openDatabase } from './database.mjs';
 
@@ -48,7 +48,7 @@ test('escribe el respaldo como un solo archivo y la lista ignora lo demás', asy
   assert.deepEqual(listBackupFiles(join(root, 'no-existe')), []);
   assert.equal(readdirSync(folder).filter((f) => f.endsWith('-wal') || f.endsWith('-shm')).length, 0);
 
-  assert.deepEqual(inspectDatabaseFile(a.path, { check: true }), { schemaVersion: 1, summary: { worlds: 0, markers: 0, marks: 0, snapshots: 0 } });
+  assert.deepEqual(inspectDatabaseFile(a.path, { check: true }), { schemaVersion: LATEST_SCHEMA_VERSION, summary: { worlds: 0, markers: 0, marks: 0, snapshots: 0 } });
   assert.equal(backupFilePath(folder, a.id), a.path);
   assert.throws(() => backupFilePath(folder, 'notas.txt'), /no es válido/);
 });

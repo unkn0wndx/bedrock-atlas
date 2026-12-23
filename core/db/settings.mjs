@@ -4,6 +4,7 @@
 // defecto al leer, así cambiar un valor por defecto en una versión nueva le llega
 // a quien nunca lo tocó.
 
+import { DEVICE_NAME_MAX } from '../sync/format.mjs';
 import { transaction } from './sql.mjs';
 import { bool, int, oneOf, requireObject } from './validate.mjs';
 
@@ -17,6 +18,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   showChunkGrid: true,
   showSlimeChunks: false,
   checkUpdates: true,
+  syncFolder: null, // sincronización apagada (ADR 0009)
+  deviceName: 'Este dispositivo', // la plataforma lo reemplaza por el nombre de la PC
 });
 
 const THEMES = ['dark', 'light', 'system'];
@@ -40,6 +43,18 @@ const VALIDATORS = {
   showChunkGrid: (v) => bool(v, 'cuadrícula de chunks'),
   showSlimeChunks: (v) => bool(v, 'chunks de slimes'),
   checkUpdates: (v) => bool(v, 'buscar actualizaciones'),
+  syncFolder: (v) => {
+    if (v === null) return null;
+    if (typeof v !== 'string' || !v.trim()) throw new Error('Falta la carpeta de sincronización');
+    if (v.length > 1024) throw new Error('La ruta de la carpeta de sincronización es demasiado larga');
+    return v.trim();
+  },
+  deviceName: (v) => {
+    const text = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
+    if (!text) throw new Error('Escribe un nombre para este dispositivo');
+    if (text.length > DEVICE_NAME_MAX) throw new Error(`El nombre del dispositivo es demasiado largo (máximo ${DEVICE_NAME_MAX} letras)`);
+    return text;
+  },
 };
 
 export const SETTING_KEYS = Object.freeze(Object.keys(DEFAULT_SETTINGS));

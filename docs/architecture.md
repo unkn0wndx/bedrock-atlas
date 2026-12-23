@@ -28,7 +28,7 @@ Esta separación es la que permite, más adelante, llevar la app al teléfono re
 
 Una sola base, `atlas.db`, en la carpeta de datos de la app (`app.getPath('userData')`). La abre `platform/desktop/database.mjs` con el `node:sqlite` integrado, en modo WAL y con llaves foráneas activas; `core/db/` recibe la conexión ya abierta y no importa nada de Node (ADR 0003). Seeds y versiones son texto, nunca ids del motor (AGENTS.md, reglas 2 y 3). Decisiones y porqués: [ADR 0004](decisions/0004-datos-y-respaldos.md).
 
-El esquema vive en `core/db/migrations.mjs` (versión 1). Resumido:
+El esquema vive en `core/db/migrations.mjs` (versión 2). Resumido:
 
 ```sql
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -97,17 +97,27 @@ CREATE TABLE setting (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- Búsqueda (FTS5, contenido externo, sin acentos ni mayúsculas), al día con triggers
 CREATE VIRTUAL TABLE marker_fts USING fts5(name, note, contents, content='marker', content_rowid='seq');
 CREATE VIRTUAL TABLE mark_fts   USING fts5(note, content='structure_mark', content_rowid='seq');
+
+-- Versión 2: sincronización (ADR 0009). Sin triggers de change_seq: no son cambios del usuario.
+-- Otros ids del mismo mundo en otros dispositivos (se unió por seed, plataforma y nombre)
+CREATE TABLE world_alias (alias TEXT PRIMARY KEY, world_id TEXT NOT NULL REFERENCES world(id) ON DELETE CASCADE);
+-- Lápidas: lo que se borró y cuándo, para que el borrado también llegue a los otros dispositivos
+CREATE TABLE deleted_world  (id TEXT PRIMARY KEY, deleted_at TEXT NOT NULL);   -- también sus alias
+CREATE TABLE deleted_marker (id TEXT PRIMARY KEY, deleted_at TEXT NOT NULL);
+CREATE TABLE deleted_mark   (world_id TEXT, dim TEXT, type TEXT, pred_x INTEGER, pred_z INTEGER, deleted_at TEXT NOT NULL,
+                             PRIMARY KEY (world_id, dim, type, pred_x, pred_z));
 ```
 
 - Las estructuras predichas **no** se guardan: se recalculan con el motor (son deterministas para seed + versión). Solo se guardan las marcas del usuario.
 - Una marca nunca se borra porque cambie la predicción (regla 5). `marks.list` devuelve todas; la interfaz, que tiene el motor, decide cuáles quedaron huérfanas.
 - `marks.set` conserva lo opcional que no viene (nota, coordenadas reales) y borra lo que viene en `null`. `marks.clear` borra la marca: la estructura vuelve a "sin revisar".
-- Ajustes por defecto: tema oscuro, respaldo diario al cerrar, 30 copias, cuadrícula de chunks encendida, chunks de slimes y estructuras poco confiables apagados, buscar actualizaciones encendido. La carpeta de respaldos por defecto la pone la plataforma.
+- Borrar un mundo o un marcador, o quitar una marca, deja una lápida con la fecha; volver a marcar la misma estructura la quita. Las lápidas solo las usa la sincronización.
+- Ajustes por defecto: tema oscuro, respaldo diario al cerrar, 30 copias, cuadrícula de chunks encendida, chunks de slimes y estructuras poco confiables apagados, buscar actualizaciones encendido, sincronización apagada (`syncFolder: null`). La carpeta de respaldos y el nombre del dispositivo (`deviceName`, el de la PC) por defecto los pone la plataforma.
 - Migraciones: `migrate()` aplica en orden las que faltan, cada una en su transacción con el cambio de `schema_version`. Una migración publicada no se edita: se agrega otra. Una base con un esquema más nuevo que la app no se abre.
 
 ### Servicios
 
-`platform/desktop/services.mjs` (`createServices({ dataDir, env, now })`) implementa `core/api/contract.mjs` método por método sobre los repositorios de `core/db/`. Todas las llamadas pasan por una cola, una a la vez, para que ninguna vea la base a medio restaurar. `worlds.add` sin `genVersion` la calcula con `engine.versionForGame()` (o la más nueva si no hay versión del juego); las versiones de generación que llegan se revisan contra las que conoce el motor. `dialog.pickFolder` lo maneja el proceso principal.
+`platform/desktop/services.mjs` (`createServices({ dataDir, env, now })`) implementa `core/api/contract.mjs` método por método sobre los repositorios de `core/db/`. Todas las llamadas pasan por una cola, una a la vez, para que ninguna vea la base a medio restaurar (`sync.status()` es la excepción: no espera, para poder mostrar "Sincronizando…"). La sincronización en segundo plano arranca con `startBackgroundSync()`, que llama el proceso principal fuera de la prueba de humo; `close()` la detiene. `worlds.add` sin `genVersion` la calcula con `engine.versionForGame()` (o la más nueva si no hay versión del juego); las versiones de generación que llegan se revisan contra las que conoce el motor. `dialog.pickFolder` lo maneja el proceso principal.
 
 ## Respaldos
 
@@ -115,12 +125,12 @@ Lo que se respalda es lo que no se puede recalcular: `atlas.db`, que ya incluye 
 
 - **Formato:** un respaldo es un solo archivo `.db`, copia de `atlas.db` hecha con la API de respaldo en línea de SQLite (`backup()` de `node:sqlite`, consistente aunque la base esté abierta). Se escribe como `<nombre>.tmp`, se pasa a modo de diario DELETE (sin `-wal` ni `-shm`), se revisa con `PRAGMA quick_check` y se renombra. Se abre con cualquier herramienta de SQLite.
 - **Nombre:** `atlas-AAAA-MM-DDTHH-mm-ss-<tipo>.db`, con la hora local (p. ej. `atlas-2026-12-22T21-05-00-auto.db`). El nombre es el id del respaldo; si ya existe uno en ese segundo se agrega `-2`, `-3`...
-- **Tipos:** `auto`, `manual`, `pre-restore` (antes de restaurar), `pre-migration` (antes de migrar el esquema), `pre-gen-change` (antes de cambiar la generación de un mundo), `pre-import` (antes de importar un archivo `.atlas.json`).
+- **Tipos:** `auto`, `manual`, `pre-restore` (antes de restaurar), `pre-migration` (antes de migrar el esquema), `pre-gen-change` (antes de cambiar la generación de un mundo), `pre-import` (antes de importar un archivo `.atlas.json`), `pre-sync` (antes de que una sincronización borre un mundo).
 - **Destino:** carpeta elegida por el usuario. Por defecto, `%OneDrive%\Bedrock Atlas\Respaldos` si existe la variable de OneDrive, si no `Documentos\Bedrock Atlas\Respaldos`; así llega a la nube sin hacer nada más.
 - **Automático:** `services.onQuit()` se llama al cerrar la app. Según el ajuste: diario (si el último automático de la carpeta tiene más de ~20 horas o no hay), semanal (más de ~7 días), "cada vez que cambie algo" (si `meta.change_seq` cambió desde el último respaldo de cualquier tipo) o nunca. Si la base no tiene nada del usuario no se respalda. Cerrar la app nunca falla por un respaldo: el error queda en `backups.status()`.
-- **Rotación:** solo los automáticos se borran solos; se guardan los últimos `backupKeep` (30 por defecto). Manuales, `pre-restore`, `pre-migration`, `pre-gen-change` y `pre-import` se quedan.
+- **Rotación:** solo los automáticos se borran solos; se guardan los últimos `backupKeep` (30 por defecto). Manuales, `pre-restore`, `pre-migration`, `pre-gen-change`, `pre-import` y `pre-sync` se quedan.
 - **Lista:** `backups.list()` lee el resumen de cada archivo (mundos, marcadores, marcas, fotos) abriéndolo en solo lectura, con caché por tamaño y fecha. Los archivos que no son respaldos de la app o no se pueden leer no aparecen.
-- **Restaurar:** se revisa el respaldo (integridad y versión del esquema), se hace un respaldo `pre-restore` del estado actual, se cierra la base, se reemplaza `atlas.db` (borrando `-wal` y `-shm`), se vuelve a abrir y se migra. Si algo falla, se vuelve a poner la copia `pre-restore`. Se conserva lo que es de esta PC y no de los datos: la carpeta de respaldos y el estado del último respaldo. Para deshacer, se restaura el `pre-restore`.
+- **Restaurar:** se revisa el respaldo (integridad y versión del esquema), se hace un respaldo `pre-restore` del estado actual, se cierra la base, se reemplaza `atlas.db` (borrando `-wal` y `-shm`), se vuelve a abrir y se migra. Si algo falla, se vuelve a poner la copia `pre-restore`. Se conserva lo que es de esta PC y no de los datos: la carpeta de respaldos, la carpeta de sincronización, el nombre del dispositivo y el estado del último respaldo. Con la sincronización encendida, lo que trae el respaldo y ya estaba borrado vuelve en todos los dispositivos (ver [Sincronización](#sincronización-por-una-carpeta-compartida)). Para deshacer, se restaura el `pre-restore`.
 - **Antes de migrar:** al abrir una base con datos y un esquema viejo se hace un respaldo `pre-migration`. Si la carpeta elegida no está (p. ej. un disco desconectado), ese respaldo queda en `<datos de la app>\Respaldos`.
 - **Antes de cambiar la generación:** `worlds.update` con otra `genVersion` hace primero un respaldo `pre-gen-change`. La foto del mapa de cómo se veía la toma la interfaz con `snapshots.save`.
 - **Exportar e importar un mundo:** archivo `.atlas.json` con un solo mundo, para moverlo a otra PC, compartirlo o unir lo de dos dispositivos. Ver [Archivo de un mundo](#archivo-de-un-mundo-atlasjson). Importar hace antes un respaldo `pre-import`.
@@ -177,21 +187,71 @@ Se revisa todo antes de tocar la base, con errores en español: que sea JSON de 
 | Marcador | `id` | igual: gana el `updatedAt` más nuevo, empate para la base; se conserva el `createdAt` de la base | se agrega con su `id`, `createdAt` y `updatedAt` | se queda |
 | Foto del mapa | (dimensión, generación, rectángulo, `createdAt`) | no se toca | se agrega | se queda |
 
-- **Nunca se borra nada.** Lo que un dispositivo borró vuelve a aparecer si el otro todavía lo tiene (no hay registro de borrados todavía; ver ADR 0006).
+- **Nunca se borra nada.** Importar no aplica borrados: lo que un dispositivo borró vuelve a aparecer si el archivo todavía lo tiene. Los borrados viajan con la [sincronización](#sincronización-por-una-carpeta-compartida), que en la próxima vuelta borra lo importado si otro dispositivo lo borró después.
 - **El mundo destino no cambia:** ni nombre, ni plataforma, ni versión del juego, ni `genVersion` (regla 4). Cada marca conserva la generación con la que se anotó.
 - **Ids de marcadores:** si el `id` del archivo ya es de otro mundo de esta base (p. ej. importar como nuevo un mundo que ya está), se usa un id derivado del original y del mundo destino (`deriveMarkerId`). Es siempre el mismo, así que volver a importar no duplica.
-- Repetir la misma importación no agrega ni cambia nada: es la base de la sincronización con el teléfono.
+- Repetir la misma importación no agrega ni cambia nada.
 - Lo que se agrega o actualiza cuenta como cambio (`meta.change_seq`), igual que si el usuario lo hubiera escrito.
 
-## Sincronización con el teléfono (fase 5)
+## Sincronización por una carpeta compartida
 
-Sin cuentas. Idea inicial: usar la misma carpeta de OneDrive como punto de encuentro.
+Sin cuentas ni servidores: los dispositivos se encuentran en una carpeta que todos ven, normalmente de OneDrive (se sugiere `OneDrive\Bedrock Atlas\Sincronización`, junto a los respaldos). Decisión, alternativas y riesgos: [ADR 0009](decisions/0009-sincronizacion-por-carpeta.md). Formato y unión en `core/sync/` (sin Node ni DOM); la base en `core/db/sync.mjs` y `core/db/tombstones.mjs`; disco y temporizadores en `platform/desktop/sync-folder.mjs` y `services.mjs`.
 
-- Cada dispositivo guarda sus cambios como un registro de operaciones (`ops/<dispositivo>/<fecha>.jsonl`) en esa carpeta, con marcas de tiempo e id de dispositivo.
-- Al abrir, cada dispositivo lee los registros de los demás y los aplica (gana el cambio más reciente por registro).
-- Evita que dos dispositivos escriban el mismo archivo `.db` a la vez, que es lo que corrompe bases en carpetas sincronizadas.
+Se sincronizan los mundos (nombre, seed, plataforma, versión del juego, generación fijada, "mapa descargado"), las marcas de estructuras y los marcadores, con sus borrados. No se sincronizan las fotos del mapa, los ajustes, los respaldos, la carpeta del juego de cada mundo ni la última vez que se abrió.
 
-Si esto se queda corto, la alternativa es un servicio con base de datos en la nube (p. ej. Supabase). Esa decisión se tomará con su propio ADR.
+### Archivos
+
+- Cada dispositivo tiene un id (UUID) en `<datos de la app>\device.json`, fuera de la base para que un respaldo no lo copie.
+- Cada uno escribe **solo** `<carpeta>\atlas-sync-<id>.json` (como `.tmp` y renombrado) y lee los de los demás. Se ignoran los nombres que no calzan exacto: `.tmp`, copias de conflicto de OneDrive y cualquier otro archivo.
+- El archivo se reescribe solo si cambió su contenido. Apagar la sincronización no borra nada de la carpeta.
+
+Formato 1 (`SYNC_FILE_FORMAT`), JSON en UTF-8 con las listas ordenadas:
+
+```json
+{
+  "kind": "bedrock-atlas-sync",
+  "format": 1,
+  "app": { "version": "0.1.0" },
+  "device": { "id": "0b7f6c1e-3d2a-4c5b-9e8f-7a6b5c4d3e2f", "name": "PC de la sala" },
+  "writtenAt": "2026-12-22T21:05:00.000Z",
+  "worlds": [{ "id": "…", "aliases": ["…"], "name": "Isla del norte", "seed": "-1835621934", "platform": "xbox",
+               "gameVersion": "26.60", "genVersion": "26.60", "isCustomMap": false, "createdAt": "…", "updatedAt": "…" }],
+  "marks": [{ "worldId": "…", "dim": "overworld", "type": "village", "predX": 96, "predZ": -208, "status": "moved",
+              "realX": 120, "realY": null, "realZ": -190, "note": "Con herrería", "genVersion": "26.60", "updatedAt": "…" }],
+  "markers": [{ "id": "…", "worldId": "…", "dim": "nether", "category": "portal", "name": "Portal", "x": 1, "y": 70, "z": 1,
+                "color": null, "icon": null, "note": null, "contents": null, "createdAt": "…", "updatedAt": "…" }],
+  "deleted": {
+    "worlds": [{ "id": "…", "deletedAt": "…" }],
+    "markers": [{ "id": "…", "deletedAt": "…" }],
+    "marks": [{ "worldId": "…", "dim": "overworld", "type": "igloo", "predX": 1, "predZ": 2, "deletedAt": "…" }]
+  }
+}
+```
+
+Al leer, todo se valida como en `.atlas.json`. Lo que no se conoce se ignora; un `format` más nuevo, un archivo a medias o dañado, o una generación que el motor no conoce hacen que **ese** archivo se salte con un mensaje (en `sync.status().devices[].problem`) y se vuelva a intentar después.
+
+### Al sincronizar
+
+1. Se leen los archivos de los otros dispositivos.
+2. `planSync()` compara el estado local con todos a la vez y dice qué cambia (reglas abajo). No escribe nada.
+3. Si el plan borra un mundo, primero un respaldo `pre-sync`; si solo cambia una generación, un `pre-gen-change`. Si el respaldo falla, no se aplica nada.
+4. El plan se aplica en una transacción, conservando las fechas de origen (`core/db/sync.mjs`).
+5. Se escribe el archivo propio, ya con lo unido (así las lápidas pasan de un dispositivo a otro).
+
+| Qué | Se identifica por | Si está en los dos | Borrado |
+|---|---|---|---|
+| Mundo | `id`, sus alias, o la misma seed + plataforma + nombre (sin mayúsculas) | nombre, versiones y "mapa descargado" del `updatedAt` más nuevo | la lápida gana si es más nueva que el mundo **y** todo lo de adentro; antes, respaldo `pre-sync` |
+| Marca de estructura | (mundo, dimensión, tipo, X y Z predichas) | gana el `updatedAt` más nuevo; cada marca conserva su generación | la lápida gana si es más nueva |
+| Marcador | `id` | gana el `updatedAt` más nuevo | la lápida gana si es más nueva |
+
+- Una edición con la misma fecha que un borrado gana. Con la misma fecha y distinto contenido gana siempre el mismo en todos los dispositivos (el de texto "mayor"); con el mismo contenido no se toca nada.
+- Un mundo unido por nombre guarda el id del otro como alias (`world_alias`) y lo publica: después ya no depende del nombre. Un dispositivo nunca junta dos de sus mundos en uno.
+- Repetir la sincronización sin cambios no cambia nada: ni fechas, ni `change_seq`, ni el archivo.
+- Después de restaurar un respaldo, las lápidas que ya se conocían no vuelven a borrar lo que trajo el respaldo: se guardan en `meta` (`sync.revive`) hasta la próxima sincronización y lo que vuelve se marca como editado justo después de su lápida.
+
+### Cuándo
+
+Al abrir la app, cada 3 minutos, cuando cambia el archivo de otro dispositivo (`fs.watch`, con la revisión periódica por si no avisa), unos segundos después de un cambio local (solo escribe el archivo propio), con "Sincronizar ahora" en Ajustes y al cerrar (`onQuit` escribe el archivo antes del respaldo). Sin conexión todo sigue local y se pone al día cuando vuelve la carpeta. La interfaz pregunta `sync.status()` cada 15 s; si `revision` subió, vuelve a pedir los mundos, el mapa, las herramientas y los respaldos.
 
 ## Actualizaciones de la app
 

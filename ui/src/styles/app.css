@@ -1043,6 +1043,21 @@ a:hover {
   margin: 0 18px 16px;
 }
 
+/* Sincronización (Ajustes) */
+.sync-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sync-name {
+  width: min(260px, 100%);
+}
+
+.setting-help.warn-text {
+  color: var(--warn-text);
+}
+
 /* ---------- diálogos ---------- */
 
 .modal {

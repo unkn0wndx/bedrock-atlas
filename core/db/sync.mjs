@@ -1,0 +1,160 @@
+// Sincronización por carpeta (ADR 0009): qué se lee de la base para el archivo de este
+// dispositivo y cómo se aplica lo que decidió `planSync` (core/sync/merge.mjs).
+//
+// Al aplicar se conservan las fechas de los otros dispositivos (`updatedAt`): son las que
+// deciden qué versión gana y las que hacen que sincronizar dos veces no cambie nada. Por
+// eso no se usan marks.set ni markers.update, que ponen la fecha de ahora.
+
+import { transaction } from './sql.mjs';
+
+/**
+ * Llave de meta: lápidas que se conocían al restaurar un respaldo (JSON, ver reviveRecord en
+ * core/sync/merge.mjs). Se borra después de la próxima sincronización.
+ */
+export const SYNC_REVIVE_KEY = 'sync.revive';
+
+/**
+ * @param {(sql: string) => any} q
+ * @param {any} db
+ * @param {{ tombstones: ReturnType<typeof import('./tombstones.mjs').createTombstones> }} ctx
+ */
+export function createSyncRepository(q, db, { tombstones }) {
+  return {
+    /**
+     * Todo lo que se sincroniza: mundos (con sus alias), marcas, marcadores y lápidas.
+     * @returns {import('../sync/format.mjs').SyncState}
+     */
+    exportState() {
+      const aliases = new Map();
+      for (const r of q('SELECT alias, world_id FROM world_alias ORDER BY alias').all()) {
+        if (!aliases.has(r.world_id)) aliases.set(r.world_id, []);
+        aliases.get(r.world_id).push(r.alias);
+      }
+      const worlds = q(
+        'SELECT id, name, seed, platform, game_version, gen_version, is_custom_map, created_at, updated_at FROM world ORDER BY id',
+      )
+        .all()
+        .map((r) => ({
+          id: r.id,
+          aliases: aliases.get(r.id) ?? [],
+          name: r.name,
+          seed: r.seed,
+          platform: r.platform,
+          gameVersion: r.game_version,
+          genVersion: r.gen_version,
+          isCustomMap: r.is_custom_map === 1,
+          createdAt: r.created_at,
+          updatedAt: r.updated_at,
+        }));
+      const marks = q(
+        `SELECT world_id, dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, gen_version, updated_at
+         FROM structure_mark ORDER BY world_id, dim, type, pred_x, pred_z`,
+      )
+        .all()
+        .map((r) => ({
+          worldId: r.world_id,
+          dim: r.dim,
+          type: r.type,
+          predX: r.pred_x,
+          predZ: r.pred_z,
+          status: r.status,
+          realX: r.real_x,
+          realY: r.real_y,
+          realZ: r.real_z,
+          note: r.note,
+          genVersion: r.gen_version,
+          updatedAt: r.updated_at,
+        }));
+      const markers = q(
+        `SELECT id, world_id, dim, category, name, x, y, z, color, icon, note, contents, created_at, updated_at
+         FROM marker ORDER BY id`,
+      )
+        .all()
+        .map((r) => ({
+          id: r.id,
+          worldId: r.world_id,
+          dim: r.dim,
+          category: r.category,
+          name: r.name,
+          x: r.x,
+          y: r.y,
+          z: r.z,
+          color: r.color,
+          icon: r.icon,
+          note: r.note,
+          contents: r.contents,
+          createdAt: r.created_at,
+          updatedAt: r.updated_at,
+        }));
+      return { worlds, marks, markers, deleted: tombstones.list() };
+    },
+
+    /**
+     * Aplica un plan de `planSync` en una sola transacción: si algo falla, la base queda
+     * como estaba. Solo escribe lo que el plan dice; un plan vacío no toca nada.
+     * @param {ReturnType<typeof import('../sync/merge.mjs').planSync>} plan
+     */
+    applyPlan(plan) {
+      if (!plan.hasWork) return;
+      transaction(db, () => {
+        for (const w of plan.worlds.remove) q('DELETE FROM world WHERE id = ?').run(w.id);
+        for (const w of plan.worlds.insert) {
+          q(
+            `INSERT INTO world (id, name, seed, platform, game_version, gen_version, source_folder, is_custom_map, created_at, updated_at, last_opened_at)
+             VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, NULL)`,
+          ).run(w.id, w.name, w.seed, w.platform, w.gameVersion, w.genVersion, w.isCustomMap ? 1 : 0, w.createdAt, w.updatedAt);
+          for (const alias of w.aliases) q('INSERT INTO world_alias (alias, world_id) VALUES (?, ?) ON CONFLICT (alias) DO NOTHING').run(alias, w.id);
+        }
+        for (const w of plan.worlds.update) {
+          q('UPDATE world SET name = ?, game_version = ?, gen_version = ?, is_custom_map = ?, updated_at = ? WHERE id = ?').run(
+            w.name,
+            w.gameVersion,
+            w.genVersion,
+            w.isCustomMap ? 1 : 0,
+            w.updatedAt,
+            w.id,
+          );
+        }
+        for (const a of plan.worlds.aliases) {
+          q('INSERT INTO world_alias (alias, world_id) VALUES (?, ?) ON CONFLICT (alias) DO NOTHING').run(a.alias, a.worldId);
+        }
+
+        for (const m of plan.markers.remove) q('DELETE FROM marker WHERE id = ?').run(m.id);
+        for (const m of plan.markers.insert) {
+          q(
+            `INSERT INTO marker (id, world_id, dim, category, name, x, y, z, color, icon, note, contents, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(m.id, m.worldId, m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, m.createdAt, m.updatedAt);
+        }
+        for (const m of plan.markers.update) {
+          q(
+            `UPDATE marker SET dim = ?, category = ?, name = ?, x = ?, y = ?, z = ?, color = ?, icon = ?, note = ?, contents = ?, updated_at = ?
+             WHERE id = ?`,
+          ).run(m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, m.updatedAt, m.id);
+        }
+
+        const markWhere = 'world_id = ? AND dim = ? AND type = ? AND pred_x = ? AND pred_z = ?';
+        for (const m of plan.marks.remove) q(`DELETE FROM structure_mark WHERE ${markWhere}`).run(m.worldId, m.dim, m.type, m.predX, m.predZ);
+        for (const m of plan.marks.insert) {
+          q(
+            `INSERT INTO structure_mark (world_id, dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, gen_version, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(m.worldId, m.dim, m.type, m.predX, m.predZ, m.status, m.realX, m.realY, m.realZ, m.note, m.genVersion, m.updatedAt);
+        }
+        for (const m of plan.marks.update) {
+          q(
+            `UPDATE structure_mark SET status = ?, real_x = ?, real_y = ?, real_z = ?, note = ?, gen_version = ?, updated_at = ?
+             WHERE ${markWhere}`,
+          ).run(m.status, m.realX, m.realY, m.realZ, m.note, m.genVersion, m.updatedAt, m.worldId, m.dim, m.type, m.predX, m.predZ);
+        }
+
+        for (const t of plan.deleted.worlds.put) tombstones.putWorld(t.id, t.deletedAt);
+        for (const id of plan.deleted.worlds.remove) tombstones.removeWorld(id);
+        for (const t of plan.deleted.markers.put) tombstones.putMarker(t.id, t.deletedAt);
+        for (const id of plan.deleted.markers.remove) tombstones.removeMarker(id);
+        for (const t of plan.deleted.marks.put) tombstones.putMark(t.worldId, t, t.deletedAt);
+        for (const t of plan.deleted.marks.remove) tombstones.removeMark(t.worldId, t);
+      });
+    },
+  };
+}

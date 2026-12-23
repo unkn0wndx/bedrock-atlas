@@ -121,6 +121,7 @@ export const BACKUP_KIND_LABELS = {
   'pre-migration': 'Antes de actualizar la app',
   'pre-gen-change': 'Antes de cambiar la generación',
   'pre-import': 'Antes de importar',
+  'pre-sync': 'Antes de sincronizar',
 };
 
 export const SCHEDULE_LABELS = {
