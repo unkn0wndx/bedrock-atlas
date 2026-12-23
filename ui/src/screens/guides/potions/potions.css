@@ -1,0 +1,395 @@
+/* Mesa de pociones. Lo común de las guías está en ../kit/guides.css. */
+
+.potions-tabs {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+.potions-tabs button {
+  min-width: 0;
+}
+
+/* Ventana ancha: los efectos a la izquierda y la poción a la derecha. */
+.potions-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.potions-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.potions-empty {
+  min-width: 0;
+}
+
+/* Ventana angosta: al elegir un efecto los demás se guardan y "Cambiar efecto" los vuelve a abrir. */
+.potions-picker:not([data-open]) {
+  display: none;
+}
+
+@media (min-width: 1080px) {
+  .potions-layout {
+    grid-template-columns: 340px minmax(0, 1fr);
+  }
+
+  .potions-picker:not([data-open]) {
+    display: flex;
+  }
+
+  .btn.potions-repick,
+  .potions-have > .potions-summary {
+    display: none;
+  }
+}
+
+/* "Congelamiento" cabe entero en tres columnas. */
+.potions-layout .slot-item {
+  padding-inline: 0;
+}
+
+/* ---------- la poción elegida ---------- */
+
+.potions-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.potions-hero-text {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.potions-hero h2 {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.potions-hero p {
+  color: var(--text-2);
+}
+
+.potions-hero .potions-time {
+  margin-top: 4px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.potions-plan h2:focus-visible,
+.potions-plan h2:focus {
+  outline: none;
+}
+
+.potions-options {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.potions-choice {
+  align-self: flex-start;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.potions-choice button {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 8px;
+  padding: 6px 14px;
+}
+
+.potions-choice small {
+  flex: 1 0 100%;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.potions-choice button:disabled {
+  opacity: 0.6;
+}
+
+.potions-bottles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.potions-stepper {
+  display: flex;
+  gap: 4px;
+}
+
+.potions-stepper .input {
+  width: 52px;
+  text-align: center;
+  font-weight: 600;
+}
+
+.potions-step {
+  width: var(--control-h);
+  padding: 0;
+  font-size: 18px;
+}
+
+.potions-bottles .btn-sm {
+  min-width: var(--control-h);
+  padding: 0 10px;
+}
+
+.potions-bottles .btn[aria-pressed='true'] {
+  border-color: var(--text);
+  font-weight: 700;
+}
+
+.potions-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.potions-card-head h2 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.potions-card-head .btn-link {
+  align-self: center;
+}
+
+.potions-count {
+  color: var(--muted);
+}
+
+/* Con dos lugares, los botones van en su propio renglón, a la altura del texto. */
+.potions-needs .check-row:has(.find-on-map + .find-on-map) .check-main {
+  flex-basis: 100%;
+}
+
+.potions-needs .check-main + .find-on-map:not(:last-child) {
+  margin-left: 95px;
+}
+
+/* ---------- pasos ---------- */
+
+.potions-step-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.potions-step-text {
+  padding-top: 3px;
+}
+
+.potions-recipe {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 4px;
+  max-width: 520px;
+  padding: 8px 4px;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+
+/* A la altura del dibujo, no del nombre. */
+.potions-sign {
+  display: grid;
+  place-items: center;
+  height: 64px;
+  color: var(--muted);
+}
+
+.potions-tip p {
+  color: var(--text-2);
+}
+
+/* ---------- con lo que tengo ---------- */
+
+.potions-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.potions-group h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* Palomita en lo que ya tienes, para no depender solo del borde. */
+.potions-have .slot-item .slot {
+  position: relative;
+}
+
+.potions-have .slot-item[aria-pressed='true'] .slot::after {
+  content: '✓';
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.potions-results,
+.potions-almost {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.potions-results > li + li,
+.potions-almost > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.potions-result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.potions-result:hover {
+  background: var(--hover);
+}
+
+.potions-result-text {
+  flex: 1 1 160px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.potions-result .slot-label {
+  font-size: 14px;
+}
+
+.potions-almost > li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.potions-missing,
+.potions-unlocks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.potions-unlocks {
+  gap: 8px;
+}
+
+/* Igual que en "Lo que necesitas": dos lugares van en su propio renglón. */
+.potions-missing:has(.find-on-map + .find-on-map) > .potions-result-text {
+  flex-basis: calc(100% - 56px);
+}
+
+.potions-missing > .potions-result-text + .find-on-map:not(:last-child) {
+  margin-left: 56px;
+}
+
+/* En una ventana angosta los resultados quedan debajo de los ingredientes: este resumen sigue a
+   la vista mientras marcas. */
+.potions-summary {
+  position: sticky;
+  bottom: 12px;
+  order: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--raised);
+}
+
+@media (max-width: 1079px) {
+  .potions-have > .potions-plan {
+    order: 2;
+  }
+}
+
+@media (max-width: 599px) {
+  /* Las seis piezas en un renglón, sin bajar de 44 px. */
+  .potions-bottles {
+    gap: 4px;
+  }
+
+  .potions-stepper .input {
+    width: 46px;
+    padding-inline: 4px;
+  }
+
+  .potions-tabs,
+  .potions-choice {
+    align-self: stretch;
+  }
+
+  .segmented.potions-tabs button,
+  .segmented.potions-choice button {
+    flex: 1 1 0;
+    padding-inline: 6px;
+  }
+
+  .potions-needs .check-row .find-on-map {
+    margin-left: 95px;
+  }
+
+  .potions-missing > .potions-result-text {
+    flex-basis: calc(100% - 56px);
+  }
+
+  .potions-missing > .find-on-map {
+    margin-left: 56px;
+  }
+
+  .potions-recipe {
+    margin-left: -40px;
+    gap: 0;
+  }
+
+  .potions-sign svg {
+    width: 16px;
+  }
+}
