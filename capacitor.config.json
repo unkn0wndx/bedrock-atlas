@@ -1,0 +1,17 @@
+{
+  "appId": "io.github.unkn0wndx.bedrockatlas",
+  "appName": "Bedrock Atlas",
+  "webDir": "dist-android",
+  "backgroundColor": "#0E1311",
+  "android": {
+    "path": "app/android",
+    "minWebViewVersion": 110,
+    "includePlugins": ["@capacitor/app"]
+  },
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

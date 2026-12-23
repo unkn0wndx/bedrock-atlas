@@ -157,9 +157,9 @@ export default function MapHeader({ world, spawn, dim, onDim, onSearchPick, onAd
         ))}
       </div>
       <SearchBox worldId={world.id} onPick={onSearchPick} />
-      <button type="button" className="map-btn-primary" onClick={onAddMarker}>
+      <button type="button" className="map-btn-primary map-add-marker" onClick={onAddMarker}>
         <Icon name="plus" size={16} strokeWidth={2.2} />
-        Agregar marcador
+        <span className="map-add-marker-label">Agregar marcador</span>
       </button>
     </header>
   );

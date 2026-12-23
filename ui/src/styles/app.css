@@ -32,6 +32,11 @@ p {
   margin: 0;
 }
 
+/* Lo que lleva el atributo hidden no se ve, aunque su clase le ponga display. */
+[hidden] {
+  display: none !important;
+}
+
 button,
 input,
 select,
@@ -1374,5 +1379,143 @@ a:hover {
 
   .update-notice-detail {
     display: none;
+  }
+}
+
+/* ---------- teléfono: el contenido ocupa la pantalla y la navegación va abajo ----------
+   Misma condición que PHONE_QUERY en ui/src/components/phone.js (la ventana de escritorio
+   nunca llega a esto). La app de Android se dibuja detrás de las barras del sistema
+   (viewport-fit=cover): env(safe-area-inset-*) les deja su espacio. */
+
+@media (max-width: 599px), (pointer: coarse) and (max-height: 499px) {
+  .app {
+    flex-direction: column;
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+
+  .app-main {
+    order: 1;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .sidebar {
+    order: 2;
+    flex: none;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 0;
+    padding: 0 4px env(safe-area-inset-bottom);
+    border-right: 0;
+    border-bottom: 0;
+    border-top: 1px solid var(--line);
+    overflow: visible;
+  }
+
+  /* El mundo actual se ve en el mapa y en Mis mundos. */
+  .sidebar .brand,
+  .sidebar .world-switch,
+  .sidebar .backup-card,
+  .sidebar .update-notice {
+    display: none;
+  }
+
+  .nav-list {
+    order: 0;
+    flex: 1 1 auto;
+    flex-direction: row;
+    gap: 0;
+    overflow: visible;
+  }
+
+  .nav-list > li {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .nav-link {
+    width: 100%;
+    min-height: 58px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    padding: 6px 2px;
+    font-size: 12px;
+    text-align: center;
+    overflow: hidden;
+  }
+
+  .nav-link:hover {
+    background: transparent;
+  }
+
+  .nav-link[aria-current='page'] {
+    background: transparent;
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .page {
+    padding: 16px 16px 28px;
+    gap: 20px;
+  }
+
+  .page-title {
+    font-size: 24px;
+  }
+
+  .page-actions {
+    width: 100%;
+  }
+
+  .page-actions > .btn {
+    flex: 1 1 auto;
+  }
+
+  /* Los diálogos quedan entre las barras del sistema, también con el teclado abierto. */
+  .modal {
+    top: env(safe-area-inset-top);
+    bottom: env(safe-area-inset-bottom);
+    width: calc(100vw - 24px);
+    max-height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+    padding: 20px;
+  }
+}
+
+/* Teléfono acostado: la navegación pasa a una columna a la izquierda para dejarle alto al mapa. */
+@media (pointer: coarse) and (max-height: 499px) and (orientation: landscape) {
+  .app {
+    flex-direction: row;
+  }
+
+  .app-main {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .sidebar {
+    order: 0;
+    width: 92px;
+    flex-direction: column;
+    justify-content: center;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    border-top: 0;
+    border-right: 1px solid var(--line);
+  }
+
+  .nav-list {
+    flex: none;
+    flex-direction: column;
+  }
+
+  .nav-list > li {
+    flex: none;
+  }
+
+  .nav-link {
+    min-height: 54px;
+    font-size: 11px;
   }
 }

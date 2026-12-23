@@ -164,7 +164,7 @@ export const WORLD_FILE_EXTENSION = '.atlas.json';
  * @type {Record<string, string>}  nombre → firma (documentación)
  */
 export const API = {
-  'app.info': '() => { version, newestGenVersion, dataDir }',
+  'app.info': '() => { version, newestGenVersion, dataDir, platform?, capabilities? }  // platform y capabilities: core/api/capabilities.mjs (sin ellos, es el escritorio)',
   'app.showInFolder': '(filePath) => void  // abre el Explorador con el archivo seleccionado; solo escritorio',
 
   'updates.status': '() => UpdateStatus',

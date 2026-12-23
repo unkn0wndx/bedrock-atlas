@@ -26,3 +26,19 @@ test('el instalador lleva la UI compilada y el motor, y deja fuera las pruebas',
     assert.ok(builderConfig.includes(`- ${pattern}`), `falta ${pattern} en files`);
   }
 });
+
+test('lo de la app de Android no entra en el instalador', () => {
+  assert.ok(builderConfig.includes('- "!platform/mobile/**/*"'), 'falta excluir platform/mobile');
+  const block = builderConfig.match(/^files:\n((?:\s+-.*\n|\s*#.*\n)+)/m)?.[1] ?? '';
+  // Solo las entradas, sin los comentarios.
+  const files = block.split('\n').filter((line) => line.trim().startsWith('-')).join('\n');
+  assert.ok(files, 'no encontré la lista files');
+  for (const path of ['app/mobile', 'app/android', 'capacitor.config.json', 'dist-android']) {
+    assert.equal(files.includes(path), false, `${path} no debería estar en files`);
+  }
+  assert.equal(files.includes('- app/**'), false, 'app/ entero metería lo de Android');
+  // Capacitor y sqlite-wasm solo los usa el teléfono: si fueran dependencies, irían en el instalador.
+  for (const dep of Object.keys(pkg.dependencies ?? {})) {
+    assert.equal(/^@capacitor\/|^@sqlite\.org\//.test(dep), false, `${dep} debería ir en devDependencies`);
+  }
+});

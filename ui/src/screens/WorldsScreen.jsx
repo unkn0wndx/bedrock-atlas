@@ -1,9 +1,11 @@
 // Mis mundos (docs/design/canvas/Mundos.dc.html): tarjetas con versión fijada y progreso,
 // aviso de generación más nueva y mundos encontrados en esta PC. También exportar e importar
 // un mundo como archivo .atlas.json.
+// En el teléfono no hay mundos de la PC ni archivos: solo se agregan escribiendo la seed.
 
 import { useEffect, useRef, useState } from 'react';
 import { atlas } from '../api/atlas.js';
+import { useCapabilities } from '../api/capabilities.js';
 import { compareVersions, loadGenVersions, newerGenFor } from '../api/generations.js';
 import Icon from '../components/Icon.jsx';
 import WorldThumbnail from '../components/WorldThumbnail.jsx';
@@ -24,6 +26,7 @@ import WorldFileIcon from './dialogs/WorldFileIcon.jsx';
  * }} props
  */
 export default function WorldsScreen({ worlds, currentWorldId, onOpenWorld, onWorldsChanged }) {
+  const caps = useCapabilities();
   const [genVersions, setGenVersions] = useState(null);
   const [newestGen, setNewestGen] = useState(null);
   const [detected, setDetected] = useState(null);
@@ -53,7 +56,7 @@ export default function WorldsScreen({ worlds, currentWorldId, onOpenWorld, onWo
       .info()
       .then((info) => setNewestGen(info.newestGenVersion))
       .catch(() => {});
-    scan(false);
+    if (caps.localWorlds) scan(false);
   }, []);
 
   async function scan(focusSection) {
@@ -114,6 +117,7 @@ export default function WorldsScreen({ worlds, currentWorldId, onOpenWorld, onWo
   }
 
   const count = worlds.length;
+  const where = caps.localWorlds ? 'en esta PC' : 'en este teléfono';
 
   return (
     <div className="screen">
@@ -123,19 +127,25 @@ export default function WorldsScreen({ worlds, currentWorldId, onOpenWorld, onWo
             <h1 className="page-title">Mis mundos</h1>
             <p className="page-lead">
               {count
-                ? `${countInWords(count, 'mundo', 'mundos')}. Los mapas se calculan en esta PC, sin internet.`
-                : 'Todavía no tienes mundos. Agrega uno de esta PC o de Xbox para ver su mapa.'}
+                ? `${countInWords(count, 'mundo', 'mundos')}. Los mapas se calculan ${where}, sin internet.`
+                : caps.localWorlds
+                  ? 'Todavía no tienes mundos. Agrega uno de esta PC o de Xbox para ver su mapa.'
+                  : 'Todavía no tienes mundos. Agrega uno escribiendo su seed para ver su mapa.'}
             </p>
           </div>
           <div className="page-actions">
-            <button type="button" className="btn" onClick={() => scan(true)} disabled={scanning}>
-              <Icon name="monitor" size={16} strokeWidth={2} />
-              {scanning ? 'Buscando…' : 'Buscar mundos en esta PC'}
-            </button>
-            <button type="button" className="btn" onClick={importer.importWorld} disabled={importer.opening}>
-              <WorldFileIcon name="import" size={16} strokeWidth={2} />
-              {importer.opening ? 'Abriendo…' : 'Importar mundo'}
-            </button>
+            {caps.localWorlds && (
+              <button type="button" className="btn" onClick={() => scan(true)} disabled={scanning}>
+                <Icon name="monitor" size={16} strokeWidth={2} />
+                {scanning ? 'Buscando…' : 'Buscar mundos en esta PC'}
+              </button>
+            )}
+            {caps.worldFiles && (
+              <button type="button" className="btn" onClick={importer.importWorld} disabled={importer.opening}>
+                <WorldFileIcon name="import" size={16} strokeWidth={2} />
+                {importer.opening ? 'Abriendo…' : 'Importar mundo'}
+              </button>
+            )}
             <button type="button" className="btn btn-primary" onClick={() => setXboxOpen(true)}>
               <Icon name="plus" size={16} strokeWidth={2.2} />
               Agregar mundo de Xbox
@@ -158,7 +168,7 @@ export default function WorldsScreen({ worlds, currentWorldId, onOpenWorld, onWo
                 justChanged={changed[w.id] === w.genVersion ? w.genVersion : null}
                 onOpen={() => onOpenWorld(w.id)}
                 onReview={(target) => setGenChange({ world: w, target })}
-                onExport={() => exporter.exportWorld(w)}
+                onExport={caps.worldFiles ? () => exporter.exportWorld(w) : null}
                 exporting={exporter.exportingId === w.id}
                 exportBusy={!!exporter.exportingId}
               />
@@ -166,15 +176,17 @@ export default function WorldsScreen({ worlds, currentWorldId, onOpenWorld, onWo
           </div>
         )}
 
-        <section aria-labelledby="pc-titulo" className="section">
-          <div className="section-head">
-            <h2 id="pc-titulo" className="section-title" ref={pcHeadingRef} tabIndex={-1}>
-              Encontrados en esta PC
-            </h2>
-            <span className="section-note">Solo se leen el nombre, la seed y la versión. La app nunca modifica la carpeta del juego.</span>
-          </div>
-          <DetectedTable detected={detected} error={detectError} scanning={scanning} adding={adding} onAdd={addDetected} />
-        </section>
+        {caps.localWorlds && (
+          <section aria-labelledby="pc-titulo" className="section">
+            <div className="section-head">
+              <h2 id="pc-titulo" className="section-title" ref={pcHeadingRef} tabIndex={-1}>
+                Encontrados en esta PC
+              </h2>
+              <span className="section-note">Solo se leen el nombre, la seed y la versión. La app nunca modifica la carpeta del juego.</span>
+            </div>
+            <DetectedTable detected={detected} error={detectError} scanning={scanning} adding={adding} onAdd={addDetected} />
+          </section>
+        )}
       </div>
 
       <AddXboxWorldDialog
@@ -257,16 +269,18 @@ function WorldCard({ world, current, pending, justChanged, onOpen, onReview, onE
           <button type="button" className="btn world-card-open" onClick={onOpen}>
             Abrir mapa
           </button>
-          <button
-            type="button"
-            className="btn btn-quiet"
-            onClick={onExport}
-            disabled={exportBusy}
-            aria-label={exporting ? `Exportando ${world.name}` : `Exportar ${world.name} a un archivo`}
-          >
-            <WorldFileIcon name="export" size={16} strokeWidth={2} />
-            {exporting ? 'Exportando…' : 'Exportar'}
-          </button>
+          {onExport && (
+            <button
+              type="button"
+              className="btn btn-quiet"
+              onClick={onExport}
+              disabled={exportBusy}
+              aria-label={exporting ? `Exportando ${world.name}` : `Exportar ${world.name} a un archivo`}
+            >
+              <WorldFileIcon name="export" size={16} strokeWidth={2} />
+              {exporting ? 'Exportando…' : 'Exportar'}
+            </button>
+          )}
         </div>
       </div>
     </article>
