@@ -24,6 +24,8 @@ concurrency:
 env:
   # electron-builder descarga su propia copia de Electron; la de npm no hace falta aquí.
   ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+  # Las build-tools de Android que se instalan y con las que se revisa la firma del APK.
+  ANDROID_BUILD_TOOLS: 36.0.0
 
 jobs:
   draft:
@@ -132,7 +134,7 @@ jobs:
       # que el pipefail de bash no falle cuando sdkmanager termina y `yes` se queda sin salida.)
       - name: Plataforma del SDK de Android
         if: steps.signing.outputs.ready == 'true'
-        run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
+        run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;$ANDROID_BUILD_TOOLS" > /dev/null
 
       - run: npm ci
         if: steps.signing.outputs.ready == 'true'
@@ -161,6 +163,9 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease --console=plain --no-daemon
 
+      # Usa el apksigner de las build-tools instaladas arriba, no el más nuevo del runner (en
+      # v0.3.0 ese imprimió otro formato y la revisión falló aunque el APK estaba bien firmado).
+      # Falla si la firma no es válida o si es la llave de depuración; el certificado es público.
       - name: Revisar la firma y ponerle nombre
         if: steps.signing.outputs.ready == 'true'
         run: |
@@ -169,8 +174,13 @@ jobs:
             echo "::error::No salió $apk (¿quedó sin firmar?)."
             exit 1
           fi
-          build_tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-          "$build_tools/apksigner" verify --print-certs "$apk" | grep -E '^Signer #1 certificate (DN|SHA-256)'
+          signer="$RUNNER_TEMP/apk-signer.txt"
+          "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner" verify --print-certs "$apk" > "$signer"
+          grep -E 'certificate (DN|SHA-256 digest)' "$signer" || cat "$signer"
+          if grep -q 'CN=Android Debug' "$signer"; then
+            echo "::error::El APK quedó firmado con la llave de depuración, no con la de la app."
+            exit 1
+          fi
           mkdir -p release
           cp "$apk" "release/Bedrock-Atlas-${GITHUB_REF_NAME#v}.apk"
 
