@@ -13,6 +13,7 @@ import CoordFields from '../tools/CoordFields.jsx';
 import { markerName } from '../tools/text.js';
 import '../tools/tools.css';
 import { axis } from './ItemButton.jsx';
+import HereCompass from './HereCompass.jsx';
 import { focusToType } from './rescue-focus.js';
 import ToolPanelHead from './ToolPanelHead.jsx';
 
@@ -129,7 +130,8 @@ export default function HereToolPanel({ tool, result, dim, markers, saving, onHe
         <div className="map-measure-total map-tool-box" aria-live="polite">
           <span className="map-label">Hasta {result.name}</span>
           {result.travel && (
-            <>
+            <div className="map-here-way">
+              {result.travel.distance > 0 && <HereCompass from={me} to={result.goal} />}
               <span className="map-tool-range">{hereDistanceText(result)}</span>
               {result.travel.distance > 0 && (
                 <>
@@ -137,7 +139,7 @@ export default function HereToolPanel({ tool, result, dim, markers, saving, onHe
                   <span className="map-measure-other">{hereTimeText(result)}</span>
                 </>
               )}
-            </>
+            </div>
           )}
           {converted && <span className="map-measure-note">{converted}</span>}
         </div>

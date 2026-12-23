@@ -60,6 +60,14 @@ export function hereResult(tool, { worldMarkers = [] }) {
   return { dest: place, name: destName(dest, marker), goal, converted: place.dim !== me.dim, travel: goal && planTravel(me, goal) };
 }
 
+/**
+ * El ángulo para girar la aguja de la brújula de `from` a `to` por el lado corto: de 350° a 10°
+ * son 20° hacia adelante, no casi toda la vuelta hacia atrás. Puede pasar de 360 o ser negativo.
+ */
+export function needleTurn(from, to) {
+  return from + ((((to - from + 180) % 360) + 360) % 360) - 180;
+}
+
 const inDim = { overworld: 'en la superficie', nether: 'en el Nether', end: 'en el End' };
 
 /** "A 1,240 bloques hacia el noreste". */

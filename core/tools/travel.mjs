@@ -39,6 +39,22 @@ export function planTravel(from, to) {
 }
 
 /**
+ * El rumbo exacto de `from` a `to`, en grados desde el norte y en el sentido del reloj: 0 es el
+ * norte (−Z), 90 el este (+X), 180 el sur y 270 el oeste.
+ * @param {Point} from
+ * @param {Point} to
+ * @returns {number|null}  de 0 a menos de 360; null si es el mismo punto
+ */
+export function bearing(from, to) {
+  assertPoint(from);
+  assertPoint(to);
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  if (!dx && !dz) return null;
+  return ((Math.atan2(dx, -dz) * 180) / Math.PI + 360) % 360;
+}
+
+/**
  * El bloque de `toDim` que le toca a un punto de `fromDim`. Del Nether a la superficie es el
  * centro de los 8 × 8 bloques que le tocan, así que toNether() devuelve el mismo bloque.
  * @param {Point} p

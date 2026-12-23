@@ -13,6 +13,7 @@ import {
   hereSummary,
   hereTimeText,
   meShape,
+  needleTurn,
 } from './here-tool.mjs';
 import { setDestination, setMe, startTool } from './map-tools.mjs';
 
@@ -107,4 +108,17 @@ test('el destino no tapa lo que ya se ve ahí', () => {
   const arrived = at({ x: 30, z: 0 }, 'overworld', { x: 30, z: 0 }, 'overworld');
   assert.deepEqual(hereShapes(arrived, hereResult(arrived, {}), 'overworld'), [], 'al llegar, solo "Tú"');
   assert.equal(hereFocus(arrived, hereResult(arrived, {}), 'overworld').points.length, 1, 'y no se acerca de más');
+});
+
+test('la aguja de la brújula gira por el lado corto y termina en el rumbo', () => {
+  assert.equal(needleTurn(350, 10), 370);
+  assert.equal(needleTurn(10, 350), -10);
+  assert.equal(needleTurn(0, 90), 90);
+  let turn = 0;
+  for (const deg of [270, 180, 90, 0, 315, 45, 200]) {
+    const next = needleTurn(turn, deg);
+    assert.ok(Math.abs(next - turn) <= 180, `${turn} a ${deg}`);
+    assert.equal(((next % 360) + 360) % 360, deg);
+    turn = next;
+  }
 });
