@@ -51,6 +51,13 @@ test('lee nombre, seed y versiones', () => {
   });
 });
 
+test('la versión 26.x se lee igual con las dos numeraciones', () => {
+  for (const parts of [[1, 26, 60, 1, 0], [26, 60, 0, 1, 0]]) {
+    const dat = buildLevelDat({ RandomSeed: [TAG.Long, 1n], lastOpenedWithVersion: [TAG.List, parts] });
+    assert.equal(readWorldInfo(dat).gameVersion, '26.60', parts.join('.'));
+  }
+});
+
 test('marca los mundos creados desde una plantilla', () => {
   const tpl = buildLevelDat({ RandomSeed: [TAG.Long, 1n], isFromWorldTemplate: [TAG.Byte, 1] });
   assert.equal(readWorldInfo(tpl).fromTemplate, true);

@@ -3,6 +3,7 @@
 //
 // Seeds: siempre BigInt o string (son de 64 bits; un Number pierde precisión).
 
+import { normalizeGameVersion } from '../core/worlds/game-version.mjs';
 import createEngineModule from './dist/cubiomes.mjs';
 
 export const DIM = Object.freeze({ overworld: 0, nether: -1, end: 1 });
@@ -16,6 +17,24 @@ export function compareVersions(a, b) {
     if (d) return d;
   }
   return 0;
+}
+
+/**
+ * De una lista de versiones del motor (de la más vieja a la más nueva), la que le toca a una
+ * versión del juego: la más nueva que no la pase. "1.26.60" y "26.60" son la misma.
+ * Las "Beta 1.x" de Java que también conoce el motor no cuentan: ningún mundo de Bedrock las usa.
+ * @param {string[]} names
+ * @param {string} gameVersion
+ * @returns {string|null}  null si no hay versiones
+ */
+export function newestVersionFor(names, gameVersion) {
+  const numbered = names.filter((name) => /^\d/.test(name));
+  const game = normalizeGameVersion(gameVersion);
+  let best = numbered[0] ?? null;
+  for (const name of numbered) {
+    if (compareVersions(name, game) <= 0) best = name;
+  }
+  return best;
 }
 
 /**
@@ -60,11 +79,7 @@ class BedrockEngine {
 
   /** Versión del motor para una versión del juego: la más nueva que no la pase. */
   versionForGame(gameVersion) {
-    let best = this.versions[0];
-    for (const v of this.versions) {
-      if (compareVersions(v.name, gameVersion) <= 0) best = v;
-    }
-    return best;
+    return this.versionByName(newestVersionFor(this.versions.map((v) => v.name), gameVersion));
   }
 
   versionByName(name) {

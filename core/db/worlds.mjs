@@ -1,5 +1,6 @@
 // Mundos y sus estadísticas (marcas por estado y número de marcadores).
 
+import { normalizeGameVersion } from '../worlds/game-version.mjs';
 import { transaction } from './sql.mjs';
 import {
   PLATFORMS,
@@ -37,7 +38,7 @@ function toWorld(row, stats = emptyStats()) {
     name: row.name,
     seed: row.seed,
     platform: row.platform,
-    gameVersion: row.game_version,
+    gameVersion: normalizeGameVersion(row.game_version), // un "1.26.60" guardado antes es 26.60
     genVersion: row.gen_version,
     sourceFolder: row.source_folder,
     isCustomMap: row.is_custom_map === 1,

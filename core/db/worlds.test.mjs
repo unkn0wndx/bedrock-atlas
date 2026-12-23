@@ -93,6 +93,13 @@ test('actualiza nombre y generación; abrir el mundo no cuenta como edición', (
   assert.throws(() => repos.worlds.update('no-existe', { name: 'x' }), /No existe ese mundo/);
 });
 
+test('una versión del juego guardada como 1.26.60 se lee como 26.60', () => {
+  const { repos } = setup();
+  const w = repos.worlds.add(sample({ gameVersion: '1.26.60' }));
+  assert.equal(w.gameVersion, '26.60');
+  assert.equal(repos.worlds.list()[0].gameVersion, '26.60');
+});
+
 test('la lista va del mundo abierto más recientemente al más viejo', () => {
   const { repos } = setup();
   const a = repos.worlds.add(sample({ name: 'A' }));

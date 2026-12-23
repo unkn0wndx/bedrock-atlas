@@ -28,6 +28,9 @@ test('versionForGame elige la versión de generación correcta', () => {
   assert.equal(engine.versionForGame('1.21.50').name, '1.21.50');
   assert.equal(engine.versionForGame('1.20.81').name, '1.20');
   assert.ok(compareVersions(engine.versionForGame('99.0').name, '26.20') >= 0);
+  assert.equal(engine.versionForGame('26.60').name, '26.60');
+  assert.equal(engine.versionForGame('1.26.60').name, '26.60', '1.26.60 es la misma versión que 26.60');
+  assert.match(engine.versionForGame('0.16').name, /^\d/, 'nunca una versión "Beta" de Java');
 });
 
 test('toSeed conserva los 64 bits', () => {

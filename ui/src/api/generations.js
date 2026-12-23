@@ -4,7 +4,7 @@
 // que puede correr en el proceso principal. El motor se carga solo la primera vez
 // que se necesita y se comparte.
 
-import { compareVersions, loadEngine } from '../../../engine/index.mjs';
+import { compareVersions, loadEngine, newestVersionFor } from '../../../engine/index.mjs';
 
 export { compareVersions };
 
@@ -30,7 +30,7 @@ export async function loadGenVersions() {
 
 /**
  * Generación con la que se calcula una versión del juego: la más nueva que no la pase.
- * Igual que `versionForGame()` del motor, pero con la lista ya cargada.
+ * La misma regla que `versionForGame()` del motor, con la lista ya cargada.
  * @param {string[]} genVersions  de la más vieja a la más nueva
  * @param {string|null|undefined} gameVersion  sin versión, se usa la más nueva
  * @returns {string|null}
@@ -38,11 +38,7 @@ export async function loadGenVersions() {
 export function genForGame(genVersions, gameVersion) {
   if (!genVersions.length) return null;
   if (!gameVersion) return genVersions[genVersions.length - 1];
-  let best = genVersions[0];
-  for (const v of genVersions) {
-    if (compareVersions(v, gameVersion) <= 0) best = v;
-  }
-  return best;
+  return newestVersionFor(genVersions, gameVersion);
 }
 
 /**
@@ -67,6 +63,7 @@ const LEGACY_GAME_VERSIONS = ['1.21.132', '1.21.130', '1.21.120', '1.21.110', '1
  * @param {string[]} genVersions
  */
 export function gameVersionChoices(genVersions) {
-  const modern = genVersions.filter((v) => compareVersions(v, '26') >= 0).reverse();
+  // El motor también conoce "Beta 1.7" y "Beta 1.8" (de Java): no son versiones de Bedrock.
+  const modern = genVersions.filter((v) => /^\d/.test(v) && compareVersions(v, '26') >= 0).reverse();
   return [...modern, ...LEGACY_GAME_VERSIONS];
 }

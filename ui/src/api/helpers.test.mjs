@@ -33,6 +33,8 @@ test('genForGame elige la generación más nueva que no pase la versión del jue
   assert.equal(genForGame(GENS, '26.70'), '26.60', 'una versión más nueva usa la última conocida');
   assert.equal(genForGame(GENS, '26.45'), '26.40');
   assert.equal(genForGame(GENS, null), '26.60');
+  assert.equal(genForGame(GENS, '1.26.60'), '26.60', 'la misma versión con la numeración vieja');
+  assert.equal(genForGame(['Beta 1.7', ...GENS], '1.0'), '1.20');
   assert.equal(genForGame([], '26.60'), null);
 });
 
@@ -42,6 +44,7 @@ test('newerGenFor avisa solo si el juego del mundo ya usa una generación más n
   assert.equal(newerGenFor({ gameVersion: '26.60', genVersion: '26.60' }, GENS), null);
   assert.equal(newerGenFor({ gameVersion: '26.40', genVersion: '1.21.60' }, GENS), '26.40');
   assert.equal(newerGenFor({ gameVersion: null, genVersion: '26.50' }, GENS), '26.60');
+  assert.equal(newerGenFor({ gameVersion: '1.26.60', genVersion: '1.21.60' }, GENS), '26.60');
 });
 
 test('gameVersionChoices pone primero las versiones 26.x del motor', () => {
@@ -49,6 +52,7 @@ test('gameVersionChoices pone primero las versiones 26.x del motor', () => {
   assert.deepEqual(choices.slice(0, 6), ['26.60', '26.50', '26.40', '26.30', '26.20', '1.21.132']);
   assert.ok(choices.includes('1.21.120'));
   assert.equal(new Set(choices).size, choices.length);
+  assert.deepEqual(gameVersionChoices(['Beta 1.7', 'Beta 1.8', ...GENS]), choices, 'sin las versiones Beta de Java');
 });
 
 test('loadGenVersions trae las generaciones del motor', async () => {

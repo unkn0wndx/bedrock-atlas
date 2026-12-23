@@ -3,6 +3,8 @@
 // Formato: cabecera de 8 bytes (int32 LE versión de formato, int32 LE largo)
 // seguida de un compound NBT en little-endian.
 
+import { gameVersionFromParts } from './game-version.mjs';
+
 const TAG = {
   End: 0, Byte: 1, Short: 2, Int: 3, Long: 4, Float: 5, Double: 6,
   ByteArray: 7, String: 8, List: 9, Compound: 10, IntArray: 11, LongArray: 12,
@@ -93,17 +95,16 @@ export function parseLevelDat(bytes) {
  * Lo que la app necesita de un level.dat.
  * @param {Uint8Array} bytes
  * @returns {{ name: string|null, seed: string, gameVersion: string|null, minClientVersion: string|null, generator: number|null }}
- *   seed va como texto (64 bits); las versiones como "1.21.132".
+ *   seed va como texto (64 bits); las versiones como "1.21.132" o "26.60" (también si el archivo dice 1.26.60).
  */
 export function readWorldInfo(bytes) {
   const { root } = parseLevelDat(bytes);
-  const version = (v) => (Array.isArray(v) && v.length ? v.slice(0, 3).join('.') : null);
   if (typeof root.RandomSeed !== 'bigint') throw new Error('level.dat sin RandomSeed');
   return {
     name: typeof root.LevelName === 'string' ? root.LevelName : null,
     seed: root.RandomSeed.toString(),
-    gameVersion: version(root.lastOpenedWithVersion),
-    minClientVersion: version(root.MinimumCompatibleClientVersion),
+    gameVersion: gameVersionFromParts(root.lastOpenedWithVersion),
+    minClientVersion: gameVersionFromParts(root.MinimumCompatibleClientVersion),
     generator: typeof root.Generator === 'number' ? root.Generator : null,
     // Creado desde una plantilla (mapa descargado o de la tienda). Muchos mapas descargados
     // no traen la marca, así que es solo una pista: el usuario lo puede marcar a mano.
