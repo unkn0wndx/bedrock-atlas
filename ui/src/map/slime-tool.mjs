@@ -87,7 +87,7 @@ export function slimeShapes(tool, r) {
 
 /** Resumen corto para el panel de abajo del teléfono. */
 export function slimeSummary(tool, r) {
-  if (!tool?.origin || tool.waiting) return 'Chunk de slimes: toca un punto del mapa';
+  if (!tool?.origin || tool.waiting) return 'Chunk de slimes: toca o escribe un punto';
   if (!r?.found) return 'Chunk de slimes: no hay uno cerca';
   if (r.inside) return 'Chunk de slimes: estás dentro de uno';
   const where = r.direction ? ` hacia el ${DIRECTION_WORDS[r.direction]}` : '';

@@ -1,5 +1,6 @@
 // Panel de abajo del teléfono: el detalle del mapa con una manija para subirlo y bajarlo
-// (tocarla abre o cierra; deslizarla sube o baja un estado). En el escritorio no existe:
+// (tocarla abre o cierra; deslizarla sube o baja un estado). Al escribir en un campo sube
+// completo, para que quepa con el teclado abierto. En el escritorio no existe:
 // el envoltorio no ocupa lugar (display: contents) y el panel queda al lado del mapa.
 
 import { useRef, useState } from 'react';
@@ -10,6 +11,9 @@ import { TAP_SLOP_PX, clampSheetDrag, sheetAfterDrag, sheetAfterTap } from '../.
  * `.map-sheet[data-sheet='half']` en map.css (translateY del resto).
  */
 export const SHEET_HALF_SHOWN = 0.45;
+
+/** Campos donde se escribe (no los de elegir, como el color de un marcador). */
+const TEXT_FIELDS = 'textarea, input:not([type="radio"], [type="checkbox"])';
 
 /**
  * @param {{
@@ -58,6 +62,10 @@ export default function MapSheet({ state, onChange, summary, children }) {
     if (e.type !== 'pointercancel') onChange(sheetAfterDrag(state, e.clientY - d.y));
   }
 
+  function onFocus(e) {
+    if (state === 'half' && e.target.matches(TEXT_FIELDS)) onChange('full');
+  }
+
   function onClick() {
     if (draggedRef.current) {
       draggedRef.current = false;
@@ -67,7 +75,7 @@ export default function MapSheet({ state, onChange, summary, children }) {
   }
 
   return (
-    <div ref={sheetRef} className="map-sheet" data-sheet={state} data-dragging={dragging || undefined}>
+    <div ref={sheetRef} className="map-sheet" data-sheet={state} data-dragging={dragging || undefined} onFocus={onFocus}>
       <button
         type="button"
         className="map-sheet-handle"

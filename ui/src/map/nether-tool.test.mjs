@@ -7,6 +7,7 @@ import {
   netherShapes,
   netherSummary,
   netherToolPlan,
+  netherViewPoints,
   planShortcut,
   plannedPortals,
   portalMarkersToSave,
@@ -161,11 +162,19 @@ test('con un solo punto se dibuja solo ese, en las dos vistas', () => {
   assert.deepEqual(netherShapes(null, null, 'overworld'), []);
 });
 
+test('los puntos que el mapa muestra al escribirlos, en bloques de la vista', () => {
+  assert.deepEqual(netherViewPoints({ from, to }, 'overworld'), [from, to]);
+  assert.deepEqual(netherViewPoints({ from, to }, 'nether'), [{ x: 15, z: -15 }, { x: -30, z: 51 }]);
+  assert.deepEqual(netherViewPoints({ from: null, to }, 'overworld'), [to]);
+  assert.deepEqual(netherViewPoints({ from, to }, 'end'), []);
+  assert.deepEqual(netherViewPoints(null, 'overworld'), []);
+});
+
 test('resumen del panel de abajo', () => {
   const { plan } = planShortcut(from, to);
   assert.equal(netherSummary({ from, to, waiting: null }, plan), 'Atajo por el Nether: te ahorras 561\u00a0bloques');
-  assert.equal(netherSummary({ waiting: 'from' }, null), 'Atajo por el Nether: toca desde dónde sales');
-  assert.equal(netherSummary({ waiting: 'to' }, null), 'Atajo por el Nether: toca hasta dónde vas');
+  assert.equal(netherSummary({ waiting: 'from' }, null), 'Atajo por el Nether: toca o escribe la salida');
+  assert.equal(netherSummary({ waiting: 'to' }, null), 'Atajo por el Nether: toca o escribe el destino');
   assert.equal(netherSummary({ waiting: null }, null), 'Atajo por el Nether: elige los dos puntos');
   const same = planShortcut(from, from).plan;
   assert.equal(netherSummary({ from, to: from }, same), 'Atajo por el Nether: 0\u00a0bloques por el Nether');

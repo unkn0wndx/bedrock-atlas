@@ -1,53 +1,5 @@
-/* Pantalla de herramientas. Diseño: docs/design/canvas/Herramientas.dc.html.
-   Solo usa variables de ui/src/styles/tokens.css. */
-.tools {
-  height: 100%;
-  overflow: auto;
-  box-sizing: border-box;
-  padding: 28px 32px 40px;
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  background: var(--bg);
-  color: var(--text);
-  font-family: var(--font-body);
-  font-size: 14px;
-  line-height: 1.45;
-}
-
-.tools :is(input, select, button) { font: inherit; }
-.tools :is(input, select, button, a):focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
-
-.tools-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.tools-lead { margin: 4px 0 0; color: var(--muted); }
-
-.tools-cards { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
-
-.tools-card {
-  min-width: 0;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 20px;
-  border-radius: var(--radius-xl);
-  background: var(--surface);
-  border: 1px solid var(--line);
-}
-.tools-card--nether { flex: 3 1 520px; }
-.tools-card--slime { flex: 2 1 360px; gap: 14px; }
-
-.tools-card-title { margin: 0; font-family: var(--font-display); font-size: 20px; font-weight: 600; }
-.tools-card-lead { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
-
-/* Campos */
-.tools-points { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+/* Partes de los paneles de herramientas del mapa (map/NetherToolPanel.jsx y
+   map/SlimeToolPanel.jsx). Solo usa variables de ui/src/styles/tokens.css. */
 .tools-point {
   margin: 0;
   min-width: 0;
@@ -138,58 +90,6 @@
 .tools-warn svg { flex: none; margin-top: 1px; stroke: var(--warn); }
 .tools-warn-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .tools-warn strong { color: var(--warn-text); font-weight: 600; }
-
-.tools-hint {
-  margin: 0;
-  padding: 12px 14px;
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--text-2);
-}
-.tools-hint strong { color: var(--text); }
-
-/* Chunks de slimes */
-.tools-grid {
-  align-self: center;
-  display: grid;
-  grid-template-columns: repeat(15, 20px);
-  gap: 2px;
-  padding: 8px;
-  border-radius: var(--radius-lg);
-  background: var(--bg);
-}
-.tools-cell { width: 20px; height: 20px; border-radius: 4px; box-sizing: border-box; background: var(--raised); }
-.tools-cell--slime { background: var(--accent); }
-.tools-cell--here { border: 2px solid var(--warn); }
-
-.tools-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--text-2); }
-.tools-legend-item { display: inline-flex; align-items: center; gap: 6px; }
-.tools-swatch { width: 12px; height: 12px; border-radius: 3px; box-sizing: border-box; }
-.tools-swatch--slime { background: var(--accent); }
-.tools-swatch--here { border: 2px solid var(--warn); }
-
-/* Sin mundo */
-.tools-empty { max-width: 520px; align-items: flex-start; }
-.tools-button {
-  min-height: var(--control-h);
-  padding: 0 16px;
-  border: 0;
-  border-radius: var(--radius);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-  cursor: pointer;
-}
-.tools-button:hover { filter: brightness(1.08); }
-.tools-button--secondary {
-  background: var(--raised);
-  color: var(--text);
-  border: 1px solid var(--line-strong);
-}
-.tools-button--secondary:hover { filter: none; background: var(--hover); }
-
-/* "Ver en el mapa" al final de cada tarjeta. */
-.tools-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Lugar elegido: la ficha del marcador (color e ícono) junto a la lista. */
 .tools-place { display: flex; align-items: center; gap: 8px; min-width: 0; }

@@ -1,11 +1,13 @@
-// Panel de "Chunk de slimes más cercano" en el mapa: desde qué punto, los bloques del chunk,
-// cuánto caminar y hacia dónde, y que los slimes aparecen debajo de Y 40. Va en lugar del
+// Panel de "Chunk de slimes más cercano" en el mapa: desde qué punto (X y Z escritas o un
+// punto elegido en el mapa), los bloques del chunk, cuánto caminar y hacia dónde, y que los slimes aparecen debajo de Y 40. Va en lugar del
 // detalle (al lado del mapa o en el panel de abajo). Cálculos en ui/src/map/slime-tool.mjs.
 
 import { SLIME_MAX_Y } from '../../../../core/tools/index.mjs';
 import { Icon, ToolIcon } from '../../map/icons.jsx';
 import { toolDef } from '../../map/map-tools.mjs';
 import { slimeDistanceText } from '../../map/slime-tool.mjs';
+import '../tools/tools.css';
+import ToolPointFields from './ToolPointFields.jsx';
 
 const c = (axis, v) => `${axis}\u00a0${v}`;
 
@@ -13,14 +15,15 @@ const c = (axis, v) => `${axis}\u00a0${v}`;
  * @param {{
  *   tool: import('../../map/map-tools.mjs').SlimeTool,
  *   result: import('../../map/slime-tool.mjs').SlimeResult|null,
+ *   onTypePoint: (point: { x: number, z: number }|null) => void,
  *   onWait: () => void,
  *   onFocus: () => void,
  *   onCopy: () => void,
  *   onClose: () => void,
  * }} props
- *   onWait: "Elegir otro punto" (un clic en el mapa lo elige). onFocus: centra el mapa en el chunk.
+ *   onTypePoint: X y Z escritas (null si no sirven). onWait: "Elegir otro punto" (un clic en el mapa lo elige). onFocus: centra el mapa en el chunk.
  */
-export default function SlimeToolPanel({ tool, result, onWait, onFocus, onCopy, onClose }) {
+export default function SlimeToolPanel({ tool, result, onTypePoint, onWait, onFocus, onCopy, onClose }) {
   const def = toolDef('slime');
   const waiting = Boolean(tool.waiting);
   return (
@@ -38,20 +41,22 @@ export default function SlimeToolPanel({ tool, result, onWait, onFocus, onCopy, 
         </button>
       </div>
 
-      <div className="map-tool-origin">
-        <span className="map-label">Desde</span>
-        <span className="map-tool-origin-coords">{tool.origin ? `${c('X', tool.origin.x)} · ${c('Z', tool.origin.z)}` : 'Sin elegir'}</span>
+      <fieldset className="tools-point">
+        <legend>Desde</legend>
+        <ToolPointFields point={tool.origin} onType={onTypePoint} />
         <button type="button" className="map-btn-secondary map-tool-pick" aria-pressed={waiting} onClick={onWait}>
           <Icon name="target" size={18} />
           {waiting ? 'Toca el mapa…' : tool.origin ? 'Elegir otro punto' : 'Elegir en el mapa'}
         </button>
-      </div>
+      </fieldset>
 
       {waiting && (
         <p className="map-zone-hint" aria-live="polite">
-          Toca el mapa para elegir el punto. También con clic derecho (o manteniendo el dedo): «Chunk de slimes más cercano».
+          Escribe X y Z o toca el mapa para elegir el punto. También con clic derecho (o manteniendo el dedo): «Chunk de slimes más cercano».
         </p>
       )}
+
+      {!waiting && !tool.origin && <p className="map-zone-hint">Escribe X y Z o elige un punto en el mapa.</p>}
 
       {result?.found && (
         <>

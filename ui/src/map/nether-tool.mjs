@@ -1,4 +1,4 @@
-// "Atajo por el Nether" en el mapa y en Herramientas: el plan de core/tools/nether.mjs con los
+// "Atajo por el Nether" en el mapa: el plan de core/tools/nether.mjs con los
 // portales que ya conoces, lo que se dibuja en cada dimensión, los portales que se pueden
 // guardar como marcadores y los textos. Funciones puras (nether-tool.test.mjs).
 // El cálculo del viaje no cambia: es planNetherShortcut (docs/tools.md).
@@ -141,6 +141,18 @@ export function netherCopyText(planned) {
 }
 
 /**
+ * Los puntos que ya tiene el atajo, en bloques de la dimensión que se ve: lo que el mapa debe
+ * mostrar cuando se escriben a mano.
+ * @param {{ from: Point|null, to: Point|null }|null} tool
+ * @param {'overworld'|'nether'|'end'} dim
+ * @returns {Point[]}
+ */
+export function netherViewPoints(tool, dim) {
+  if (!tool || dim === 'end') return [];
+  return [tool.from, tool.to].filter(Boolean).map((p) => (dim === 'nether' ? toNether(p) : p));
+}
+
+/**
  * Figuras para ToolLayer.jsx en la dimensión que se ve (bloques de esa dimensión).
  * En la superficie: la ruta directa punteada, de dónde sales, a dónde vas y por dónde sales
  * del portal nuevo. En el Nether: dónde apareces, dónde construyes el portal y el camino.
@@ -175,7 +187,7 @@ export function netherSummary(tool, plan) {
       ? `Atajo por el Nether: te ahorras ${formatBlocks(plan.saved)}`
       : `Atajo por el Nether: ${formatBlocks(plan.netherDistance)} por el Nether`;
   }
-  if (tool?.waiting === 'from') return 'Atajo por el Nether: toca desde dónde sales';
-  if (tool?.waiting === 'to') return 'Atajo por el Nether: toca hasta dónde vas';
+  if (tool?.waiting === 'from') return 'Atajo por el Nether: toca o escribe la salida';
+  if (tool?.waiting === 'to') return 'Atajo por el Nether: toca o escribe el destino';
   return 'Atajo por el Nether: elige los dos puntos';
 }

@@ -61,7 +61,7 @@ test('lo que se dibuja: el borde del chunk, el punto y la línea hasta el chunk 
 });
 
 test('resumen mientras se espera el punto o si no hay ninguno cerca', () => {
-  assert.equal(slimeSummary({ origin: null, waiting: 'origin' }, null), 'Chunk de slimes: toca un punto del mapa');
-  assert.equal(slimeSummary({ origin: { x: 0, z: 0 }, waiting: 'origin' }, null), 'Chunk de slimes: toca un punto del mapa');
+  assert.equal(slimeSummary({ origin: null, waiting: 'origin' }, null), 'Chunk de slimes: toca o escribe un punto');
+  assert.equal(slimeSummary({ origin: { x: 0, z: 0 }, waiting: 'origin' }, null), 'Chunk de slimes: toca o escribe un punto');
   assert.equal(slimeSummary({ origin: { x: 0, z: 0 }, waiting: null }, { found: false }), 'Chunk de slimes: no hay uno cerca');
 });

@@ -6,8 +6,7 @@ Props que recibe cada pantalla:
 
 | Pantalla | Archivo | Props |
 |---|---|---|
-| Mapa | `MapScreen.jsx` | `{ world, settings, params, onNavigate, onSettingsChanged, dataVersion }` |
-| Herramientas | `ToolsScreen.jsx` | `{ world, params, onNavigate, dataVersion }` |
+| Mapa | `MapScreen.jsx` | `{ world, settings, onNavigate, onSettingsChanged, dataVersion }` |
 | Mis mundos | `WorldsScreen.jsx` | `{ worlds, currentWorldId, onOpenWorld, onNavigate, onWorldsChanged }` |
 | Respaldos | `BackupsScreen.jsx` | `{ world, settings, onNavigate, onBackupsChanged, onDataRestored, dataVersion }` |
 | Ajustes | `SettingsScreen.jsx` | `{ settings, onSettingsChanged, onNavigate }` |
@@ -15,7 +14,7 @@ Props que recibe cada pantalla:
 - `world` es un `World` de `core/api/contract.mjs` (o `null` si todavía no hay mundos).
 - `dataVersion` es un número que sube cuando una sincronización con otros dispositivos trajo cambios (ADR 0009): la pantalla vuelve a pedir sus datos sin vaciarse. Es opcional.
 - `onSettingsChanged(settings)` (Mapa y Ajustes): avisa al armazón que un ajuste cambió. El mapa lo usa para "Chunks de slimes", que se puede prender desde sus filtros. Es opcional.
-- `onNavigate(screen, params?)` cambia de pantalla: `'map' | 'worlds' | 'tools' | 'backups' | 'settings'`. La pantalla de destino recibe `params`; `params.worldId` cambia el mundo actual. El mapa entiende además `params.tool` ("Ver en el mapa" de Herramientas): `{ id: 'nether', from, to, fromId, toId }` o `{ id: 'slime', origin }`, puntos de la superficie (o `null` si falta uno). Se arman con `netherHandoff` y `slimeHandoff` de `ui/src/map/tool-handoff.mjs`, y cada `params` abre su herramienta una sola vez.
+- `onNavigate(screen)` cambia de pantalla: `'map' | 'worlds' | 'backups' | 'settings'`.
 - Los datos se piden con `window.atlas` (ver el contrato). El motor y `core/tools` se importan directo.
 - Lo que puede hacer la plataforma se lee con `useCapabilities()` (`ui/src/api/capabilities.js`): en el teléfono no hay respaldos, mundos de la PC, archivos ni actualizaciones, y la pantalla de Respaldos no se abre. Una pantalla que use algo de eso lo esconde si la capacidad es `false`.
 - En el teléfono (`usePhoneLayout()`, `ui/src/components/phone.js`) la navegación va abajo y el mapa usa un panel que sube desde abajo. Un diálogo o panel abierto se cierra con el botón Atrás de Android usando `useBackHandler(abierto, cerrar)` (`ui/src/components/back-button.js`). `Modal` y los diálogos del mapa ya lo hacen.
@@ -35,8 +34,10 @@ Props que recibe cada pantalla:
 - `MapContextMenu` (`map/MapContextMenu.jsx`): `{ point, items, onAction(id, punto), onClose }`. `items` sale de `pointMenuItems(dim, herramienta)` en `ui/src/map/map-tools.mjs`.
 - `MapToolsMenu` (`map/MapToolsMenu.jsx`): `{ anchor, dim, active, onStart(id), onClose }`. Los dos menús usan `MapMenu.jsx`.
 - `MeasurePanel` (`map/MeasurePanel.jsx`): `{ points, dim, onRemoveLast, onClear, onEnd }`. Va en lugar del panel de detalle mientras se mide.
-- `NetherToolPanel` (`map/NetherToolPanel.jsx`): `{ tool, result, places, markerOf, toSave, saving, onSetPoint(key, marker), onWait(key), onSavePortals, onCopy, onClose }`. `result` es `netherToolPlan(...)` y `toSave` `portalMarkersToSave(...)` (`ui/src/map/nether-tool.mjs`). El resultado lo dibuja `ShortcutResult` (`tools/ShortcutResult.jsx`), el mismo de la tarjeta.
-- `SlimeToolPanel` (`map/SlimeToolPanel.jsx`): `{ tool, result, onWait, onFocus, onCopy, onClose }`. `result` es `slimeResult(origen)` (`ui/src/map/slime-tool.mjs`).
+- `NetherToolPanel` (`map/NetherToolPanel.jsx`): `{ tool, result, places, markerOf, toSave, saving, onSetPoint(key, marker), onTypePoint(key, punto | null), onWait(key), onSavePortals, onCopy, onClose }`. `result` es `netherToolPlan(...)` y `toSave` `portalMarkersToSave(...)` (`ui/src/map/nether-tool.mjs`). El resultado lo dibuja `ShortcutResult` (`tools/ShortcutResult.jsx`).
+- `SlimeToolPanel` (`map/SlimeToolPanel.jsx`): `{ tool, result, onTypePoint(punto | null), onWait, onFocus, onCopy, onClose }`. `result` es `slimeResult(origen)` (`ui/src/map/slime-tool.mjs`).
+- `ToolPointFields` (`map/ToolPointFields.jsx`): `{ point, onType(punto | null), describedBy }`. Los campos X y Z de un punto, en bloques de la superficie; avisa al dejar de escribir, con Enter o al salir del campo.
+- `MapSheet` (`map/MapSheet.jsx`): el panel de abajo del teléfono. Al enfocar un campo de texto sube completo.
 - `DetailPanel`: `before` (opcional) va arriba de todo; el mapa pone ahí "Volver a …" cuando eliges un pin con una herramienta abierta.
 - Para cerrar algo de encima del mapa tocando afuera sin que el toque llegue al mapa: `pressIsOnMap` y `dismissPress` de `map/outside-press.js` (los usan los filtros y el menú "Herramientas").
 - `MarkerDialog` (`map/Dialogs.jsx`): `initial` puede traer `color` e `icon`. Al crear manda los dos (`null` = Automático); al editar, solo los que cambiaron.

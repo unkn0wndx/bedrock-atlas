@@ -28,7 +28,7 @@ import WorldFileIcon from './dialogs/WorldFileIcon.jsx';
  * sin ellos la pantalla igual funciona.
  *
  * @param {{
- *   onNavigate: (screen: string, params?: object) => void,
+ *   onNavigate: (screen: string) => void,
  *   world?: import('../../../core/api/contract.mjs').World|null,
  *   settings?: import('../../../core/api/contract.mjs').Settings|null,
  *   onBackupsChanged?: () => void,

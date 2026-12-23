@@ -21,7 +21,7 @@ import WorldFileIcon from './dialogs/WorldFileIcon.jsx';
  *   worlds: import('../../../core/api/contract.mjs').World[],
  *   currentWorldId: string|null,
  *   onOpenWorld: (id: string) => void,
- *   onNavigate: (screen: string, params?: object) => void,
+ *   onNavigate: (screen: string) => void,
  *   onWorldsChanged: () => Promise<unknown>|void,
  * }} props
  */

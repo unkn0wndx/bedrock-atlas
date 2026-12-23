@@ -1220,7 +1220,9 @@
     flex: 1 1 auto;
     min-height: 0;
     flex-direction: row;
-    overflow: hidden;
+    /* clip y no hidden: con hidden, al enfocar un campo del panel que quedó abajo de la
+       pantalla el navegador desplaza todo esto y el mapa se queda corrido. */
+    overflow: clip;
   }
   .map-section {
     position: absolute;

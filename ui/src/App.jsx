@@ -11,7 +11,6 @@ import { useSyncStatus } from './components/sync-status.js';
 import BackupsScreen from './screens/BackupsScreen.jsx';
 import MapScreen from './screens/MapScreen.jsx';
 import SettingsScreen from './screens/SettingsScreen.jsx';
-import ToolsScreen from './screens/ToolsScreen.jsx';
 import WorldsScreen from './screens/WorldsScreen.jsx';
 import './styles/app.css';
 
@@ -49,7 +48,6 @@ applyTheme(readStorage(STORAGE_THEME) ?? 'dark');
 
 export default function App() {
   const [screen, setScreen] = useState(null);
-  const [params, setParams] = useState(null);
   const [worlds, setWorlds] = useState([]);
   const [currentWorldId, setCurrentWorldId] = useState(() => readStorage(STORAGE_WORLD));
   const [settings, setSettings] = useState(null);
@@ -138,18 +136,15 @@ export default function App() {
       .catch(() => {});
   }, [screen, currentId, loadWorlds]);
 
-  const navigate = useCallback((next, nextParams = null) => {
+  const navigate = useCallback((next) => {
     if (!TITLES[next] || !screenAvailable(next, caps)) return;
-    if (nextParams?.worldId) setCurrentWorldId(nextParams.worldId);
     setScreen(next);
-    setParams(nextParams);
   }, [caps]);
 
   const openWorld = useCallback((id) => {
     setCurrentWorldId(id);
     openedThisSession.current.delete(id); // vuelve a anotar la fecha de apertura
     setScreen('map');
-    setParams(null);
   }, []);
 
   const onSettingsChanged = useCallback(
@@ -214,9 +209,7 @@ export default function App() {
   function renderScreen() {
     switch (screen) {
       case 'map':
-        return <MapScreen world={currentWorld} settings={settings} onNavigate={navigate} onSettingsChanged={onSettingsChanged} params={params} dataVersion={dataVersion} />;
-      case 'tools':
-        return <ToolsScreen world={currentWorld} onNavigate={navigate} params={params} dataVersion={dataVersion} />;
+        return <MapScreen world={currentWorld} settings={settings} onNavigate={navigate} onSettingsChanged={onSettingsChanged} dataVersion={dataVersion} />;
       case 'worlds':
         return <WorldsScreen worlds={worlds} currentWorldId={currentId} onOpenWorld={openWorld} onNavigate={navigate} onWorldsChanged={onWorldsChanged} />;
       case 'backups':

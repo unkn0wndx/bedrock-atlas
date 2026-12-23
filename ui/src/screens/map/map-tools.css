@@ -430,9 +430,6 @@
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
-.map-tool-coords-dim {
-  color: var(--muted);
-}
 .map-tool-pick {
   align-self: flex-start;
   min-height: 36px;
@@ -456,14 +453,6 @@
 }
 .map-tool-panel .tools-stat-value {
   font-size: 19px;
-}
-.map-tool-origin {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.map-tool-origin-coords {
-  font-variant-numeric: tabular-nums;
 }
 .map-tool-range {
   font-family: var(--font-display);

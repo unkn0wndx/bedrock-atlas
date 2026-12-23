@@ -1,6 +1,6 @@
 // Resultado del atajo por el Nether: bloques y tiempo por cada camino, los tres pasos con las
-// coordenadas de cada portal y los avisos de portales. Lo usan la tarjeta de Herramientas
-// (NetherShortcutCard.jsx) y el panel del mapa (NetherToolPanel.jsx). Estilos en tools.css.
+// coordenadas de cada portal y los avisos de portales. Lo usa el panel del mapa
+// (NetherToolPanel.jsx). Estilos en tools.css.
 
 import { DIRECTION_WORDS, blocksAway, formatWalk, markerName } from './text.js';
 

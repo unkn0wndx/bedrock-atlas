@@ -1,4 +1,4 @@
-// Textos de la pantalla de herramientas que dependen de un cálculo.
+// Textos de las herramientas del mapa que dependen de un cálculo.
 
 /** Rumbos de core/tools en palabras ("hacia el noreste"). */
 export const DIRECTION_WORDS = {

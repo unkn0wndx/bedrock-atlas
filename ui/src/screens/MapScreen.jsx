@@ -1,6 +1,6 @@
 // Pantalla del mapa (diseño: docs/design/canvas/Main.dc.html).
 //
-// Props: { world, settings, onNavigate, onSettingsChanged, params, dataVersion } (ver ui/src/screens/README.md).
+// Props: { world, settings, onNavigate, onSettingsChanged, dataVersion } (ver ui/src/screens/README.md).
 // - Cuando sube dataVersion (una sincronización trajo cambios) se vuelven a leer las marcas
 //   y los marcadores sin vaciar el mapa.
 // - El mapa se calcula siempre con world.genVersion, nunca con la versión más nueva
@@ -19,10 +19,9 @@
 // - Herramientas del mapa (map-tools.mjs): "Medir" (su botón) y las del botón
 //   "Herramientas": atajo por el Nether y chunk de slimes más cercano. Hay una abierta a la
 //   vez (`tool`); su panel va en lugar del detalle y lo que dibuja, sobre el mapa. Mientras
-//   espera un punto, un clic lo da en vez de elegir. Esc, Atrás o cerrar su panel la cierran.
+//   espera un punto, un clic lo da en vez de elegir; en su panel también se puede escribir
+//   (X y Z), y el mapa se mueve para mostrarlo. Esc, Atrás o cerrar su panel la cierran.
 //   Elegir un pin con una herramienta abierta muestra su detalle con "Volver a …".
-// - Desde Herramientas, "Ver en el mapa" llega como params (tool-handoff.mjs): abre esa
-//   herramienta una vez y muestra sus puntos.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCapabilities } from '../api/capabilities.js';
@@ -30,10 +29,9 @@ import { useBackHandler } from '../components/back-button.js';
 import { usePhoneLayout } from '../components/phone.js';
 import { createEngineClient } from '../map/engine-client.mjs';
 import { Icon, MarkerShape, PixelIcon } from '../map/icons.jsx';
-import { pickPoint, pointFromView, pointMenuItems, setNetherPoint, startTool, toolAfterDimChange, toolAfterMenu, toolDef, waitFor } from '../map/map-tools.mjs';
-import { netherCopyText, netherShapes, netherSummary, netherToolPlan, portalMarkersToSave, portalsSavedNotice } from '../map/nether-tool.mjs';
+import { pickPoint, pointFromView, pointMenuItems, setNetherPoint, startTool, toolAfterDimChange, toolAfterMenu, toolDef, typePoint, waitFor } from '../map/map-tools.mjs';
+import { netherCopyText, netherShapes, netherSummary, netherToolPlan, netherViewPoints, portalMarkersToSave, portalsSavedNotice } from '../map/nether-tool.mjs';
 import { slimeCopyText, slimeResult, slimeShapes, slimeSummary } from '../map/slime-tool.mjs';
-import { handoffFocus, toolFromHandoff } from '../map/tool-handoff.mjs';
 import MapView, { SLIME_MAX_BPP, createTileStore } from '../map/MapView.jsx';
 import {
   buildItems,
@@ -79,8 +77,6 @@ const SLIME_FOCUS_MIN_BPP = 0.25;
 const SLIME_FOCUS_MAX_BPP = 2;
 const EMPTY_PROGRESS = { total: 0, checked: 0, counts: {}, pct: 0 };
 const STORAGE_HIDDEN = 'atlas.map.hiddenStatuses';
-/** Params de "Ver en el mapa" ya usados: cada uno abre su herramienta una sola vez. */
-const usedHandoffs = new WeakSet();
 
 /** Estados ocultos en el mapa; se recuerdan entre sesiones en este equipo. */
 function useHiddenStatuses() {
@@ -177,7 +173,7 @@ function EmptyState({ onNavigate }) {
   );
 }
 
-export default function MapScreen({ world, settings, onNavigate, onSettingsChanged, params = null, dataVersion = 0 }) {
+export default function MapScreen({ world, settings, onNavigate, onSettingsChanged, dataVersion = 0 }) {
   const engine = useEngineClient(Boolean(world));
   if (!world) return <EmptyState onNavigate={onNavigate} />;
   return (
@@ -189,13 +185,12 @@ export default function MapScreen({ world, settings, onNavigate, onSettingsChang
       client={engine.client}
       tileStore={engine.tileStore}
       engineError={engine.error}
-      params={params}
       dataVersion={dataVersion}
     />
   );
 }
 
-function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engineError, params, dataVersion }) {
+function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engineError, dataVersion }) {
   const atlas = window.atlas;
   const mapRef = useRef(null);
   const worldArg = useMemo(() => ({ seed: world.seed, genVersion: world.genVersion }), [world.seed, world.genVersion]);
@@ -481,22 +476,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     return null;
   }, [tool, netherResult, slime, dim]);
 
-  // Mover el mapa para mostrar lo de una herramienta. Si el mapa todavía no está, se hace
-  // en cuanto aparezca (al llegar desde Herramientas).
-  const pendingFocusRef = useRef(null);
-  const viewInfoRef = useRef(viewInfo);
-  viewInfoRef.current = viewInfo;
   const coverBottom = () => (phone ? (bodyRef.current?.clientHeight ?? 0) * SHEET_HALF_SHOWN : 0);
-  const focusTool = useCallback((f) => {
-    if (mapRef.current && viewInfoRef.current) f(mapRef.current);
-    else pendingFocusRef.current = f;
-  }, []);
-  useEffect(() => {
-    const f = pendingFocusRef.current;
-    if (!f || !mapRef.current || !viewInfo) return;
-    pendingFocusRef.current = null;
-    f(mapRef.current);
-  }, [viewInfo]);
 
   // El chunk de slimes se centra en cuanto se calcula (y con "Centrar en el chunk"), lo más
   // cerca que se pueda sin perder de vista el punto de partida: el punto y su reflejo
@@ -506,28 +486,24 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     if (!slime?.found || !origin) return;
     const c = slime.center;
     const pts = [origin, { x: 2 * c.x - origin.x, z: 2 * c.z - origin.z }, { x: slime.x0, z: slime.z0 }, { x: slime.x1, z: slime.z1 }];
-    focusTool((map) => map.fit(pts, { coverBottom: coverBottom(), minBpp: SLIME_FOCUS_MIN_BPP, maxBpp: SLIME_FOCUS_MAX_BPP }));
+    mapRef.current?.fit(pts, { coverBottom: coverBottom(), minBpp: SLIME_FOCUS_MIN_BPP, maxBpp: SLIME_FOCUS_MAX_BPP });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slime, origin, focusTool, phone]);
+  }, [slime, origin, phone]);
   const slimeKey = slime?.found && origin ? `${slime.cx},${slime.cz}|${origin.x},${origin.z}` : null;
   useEffect(() => {
     if (slimeKey) focusSlime();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slimeKey]);
 
-  // "Ver en el mapa" desde Herramientas: abre esa herramienta una vez, sin centrar en el spawn.
-  useEffect(() => {
-    if (!params || usedHandoffs.has(params)) return;
-    const t = toolFromHandoff(params, world.id);
-    if (!t) return;
-    usedHandoffs.add(params);
-    centeredRef.current = true;
-    setTool(t);
-    const pts = handoffFocus(t);
-    if (pts.length > 1) focusTool((map) => map.fit(pts, { coverBottom: coverBottom() }));
-    else if (pts.length === 1) focusTool((map) => map.centerOn(pts[0].x, pts[0].z));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params, world.id]);
+  // X y Z escritas en el panel. Si lo escrito no se ve, el mapa se mueve hasta ahí (del chunk
+  // de slimes se encarga focusSlime).
+  const typeToolPoint = (key, p) => {
+    setTool((t) => typePoint(t, key, p));
+    const pts = p && tool?.id === 'nether' ? netherViewPoints(typePoint(tool, key, p), dim) : [];
+    if (!pts.length || (!phone && viewRect && pts.every((q) => inRect(viewRect, q.x, q.z)))) return;
+    if (pts.length > 1) mapRef.current?.fit(pts, { coverBottom: coverBottom() });
+    else mapRef.current?.centerOn(pts[0].x, pts[0].z);
+  };
 
   const [savingPortals, setSavingPortals] = useState(false);
   const savePortals = useCallback(async () => {
@@ -944,6 +920,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
               onSetPoint={(key, m) =>
                 setTool((t) => setNetherPoint(t, key, m.dim === 'nether' ? pointFromView(m, 'nether') : { x: m.x, z: m.z }, m.id))
               }
+              onTypePoint={typeToolPoint}
               onWait={(key) => setTool((t) => waitFor(t, key))}
               onSavePortals={savePortals}
               onCopy={() => netherResult && copyToolText(netherCopyText(netherResult.planned), 'Coordenadas de los portales copiadas')}
@@ -953,6 +930,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
             <SlimeToolPanel
               tool={tool}
               result={slime}
+              onTypePoint={(p) => typeToolPoint('origin', p)}
               onWait={() => setTool((t) => waitFor(t, 'origin'))}
               onFocus={focusSlime}
               onCopy={() => slime?.found && copyToolText(slimeCopyText(slime), 'Coordenadas del chunk copiadas')}

@@ -23,8 +23,9 @@
 // punto en lugar de elegir una estructura. Con null, un clic elige como siempre.
 // Los puntos del atajo por el Nether se guardan en bloques de la superficie aunque se elijan
 // en la vista del Nether (pointFromView); fromId y toId son el marcador de donde salieron.
+// Un punto también se puede escribir en el panel, en bloques de la superficie (typePoint).
 
-import { NETHER_SCALE, toOverworld } from '../../../core/tools/coords.mjs';
+import { NETHER_SCALE, parseCoordinate, toOverworld } from '../../../core/tools/coords.mjs';
 import { addPoint, toBlock } from './measure.mjs';
 
 /**
@@ -182,6 +183,42 @@ export function pickPoint(tool, p, dim, { markerId = null } = {}) {
     return q ? setNetherPoint(tool, tool.waiting, q, markerId) : tool;
   }
   if (tool.id === 'slime') return dim === 'overworld' ? { ...tool, origin: toBlock(p), waiting: null } : tool;
+  return tool;
+}
+
+/**
+ * Lo escrito en los campos X y Z, como punto. null si falta uno o no es un entero.
+ * @param {{ x: string, z: string }} text
+ * @returns {Point|null}
+ */
+export function pointFromText({ x, z }) {
+  const px = parseCoordinate(x);
+  const pz = parseCoordinate(z);
+  return px === null || pz === null ? null : { x: px, z: pz };
+}
+
+/** Un punto como texto para los campos X y Z (vacíos si no hay punto). */
+export function textFromPoint(p) {
+  return p ? { x: String(p.x), z: String(p.z) } : { x: '', z: '' };
+}
+
+/**
+ * Un punto escrito en el panel, en bloques de la superficie (null: lo escrito no sirve o se
+ * borró). Escribir nunca hace que la herramienta empiece a esperar un clic: en el teléfono eso
+ * bajaría el panel a medio escribir. Si ya esperaba, pasa al punto que falte.
+ * @param {MapTool|null} tool
+ * @param {string} key  'from' o 'to' en el atajo; 'origin' en los slimes
+ * @param {Point|null} point
+ * @returns {MapTool|null}
+ */
+export function typePoint(tool, key, point) {
+  if (tool?.id === 'nether' && (key === 'from' || key === 'to')) {
+    const next = setNetherPoint(tool, key, point);
+    return tool.waiting ? next : { ...next, waiting: null };
+  }
+  if (tool?.id === 'slime' && key === 'origin') {
+    return { ...tool, origin: point ? toBlock(point) : null, waiting: point ? null : tool.waiting };
+  }
   return tool;
 }
 

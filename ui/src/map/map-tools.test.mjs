@@ -4,14 +4,17 @@ import { toNether } from '../../../core/tools/coords.mjs';
 import {
   MAP_TOOLS,
   pickPoint,
+  pointFromText,
   pointFromView,
   pointMenuItems,
   setNetherPoint,
   startTool,
+  textFromPoint,
   toolAfterDimChange,
   toolAfterMenu,
   toolAvailable,
   toolsForDim,
+  typePoint,
   waitFor,
 } from './map-tools.mjs';
 
@@ -100,6 +103,44 @@ test('"Elegir en el mapa" espera ese punto y, otra vez, deja de esperar', () => 
   assert.deepEqual(moved.from, { x: 50, z: 60 });
   assert.equal(moved.waiting, null);
   assert.equal(waitFor(startTool('measure'), 'next').waiting, 'next', 'medir siempre espera');
+});
+
+test('los campos X y Z: solo hay punto con los dos enteros', () => {
+  assert.deepEqual(pointFromText({ x: '120', z: ' -340 ' }), { x: 120, z: -340 });
+  assert.deepEqual(pointFromText({ x: '-0', z: '+5' }), { x: 0, z: 5 });
+  assert.equal(pointFromText({ x: '120', z: '' }), null);
+  assert.equal(pointFromText({ x: '-', z: '5' }), null);
+  assert.equal(pointFromText({ x: '1.5', z: '5' }), null);
+  assert.deepEqual(textFromPoint({ x: -16, z: 0 }), { x: '-16', z: '0' });
+  assert.deepEqual(textFromPoint(null), { x: '', z: '' });
+});
+
+test('escribir los dos puntos del atajo da la ruta sin tocar el mapa', () => {
+  let t = typePoint(startTool('nether'), 'from', { x: 120, z: -120 });
+  assert.deepEqual(t.from, { x: 120, z: -120 });
+  assert.equal(t.waiting, 'to');
+  t = typePoint(t, 'to', { x: -340, z: 210 });
+  assert.deepEqual(t.to, { x: -340, z: 210 });
+  assert.equal(t.waiting, null);
+});
+
+test('corregir un punto a mano le quita el marcador y no vuelve a esperar un clic', () => {
+  let t = setNetherPoint(setNetherPoint(startTool('nether'), 'from', { x: 1, z: 2 }, 'base'), 'to', { x: 9, z: 9 }, 'granja');
+  t = typePoint(t, 'from', null);
+  assert.deepEqual([t.from, t.fromId, t.waiting], [null, null, null]);
+  t = typePoint(t, 'to', null);
+  t = typePoint(t, 'from', { x: 5, z: 6 });
+  assert.deepEqual([t.from, t.to, t.toId, t.waiting], [{ x: 5, z: 6 }, null, null, null]);
+});
+
+test('escribir el punto de los slimes', () => {
+  const t = typePoint(startTool('slime'), 'origin', { x: 1744, z: 48 });
+  assert.deepEqual(t, { id: 'slime', origin: { x: 1744, z: 48 }, waiting: null });
+  assert.deepEqual(typePoint(t, 'origin', null), { id: 'slime', origin: null, waiting: null });
+  assert.equal(typePoint(startTool('slime'), 'origin', null).waiting, 'origin', 'si esperaba un clic, lo sigue esperando');
+  const measuring = startTool('measure');
+  assert.equal(typePoint(measuring, 'origin', { x: 1, z: 1 }), measuring);
+  assert.equal(typePoint(null, 'from', { x: 1, z: 1 }), null);
 });
 
 test('medir agrega cada clic y la opción del menú empieza o sigue la medición', () => {

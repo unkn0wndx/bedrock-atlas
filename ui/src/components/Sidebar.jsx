@@ -9,7 +9,6 @@ import { useUpdateStatus } from './update-status.js';
 export const NAV_ITEMS = [
   { id: 'map', label: 'Mapa', icon: 'map' },
   { id: 'worlds', label: 'Mis mundos', icon: 'worlds' },
-  { id: 'tools', label: 'Herramientas', icon: 'tools' },
   { id: 'backups', label: 'Respaldos', icon: 'backups' },
   { id: 'settings', label: 'Ajustes', icon: 'settings' },
 ];

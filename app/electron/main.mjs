@@ -435,7 +435,7 @@ async function runSmoke(win, url) {
     const options = { wasmUrl: findUiWasmUrl() };
     const probe = await win.webContents.executeJavaScript(`(${smokeProbe.toString()})(${JSON.stringify(options)})`, true);
     clearTimeout(timer);
-    const screensOk = probe.screens.length >= 5 && probe.screens.every((s) => s.ok);
+    const screensOk = probe.screens.length >= 4 && probe.screens.every((s) => s.ok);
     const ok =
       probe.hasAtlas &&
       !!probe.info?.version &&
