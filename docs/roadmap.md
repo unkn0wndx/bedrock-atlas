@@ -67,7 +67,7 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] Base: el archivo `.atlas.json` se une sin borrar nada y repetir la importación no cambia nada (sirve hoy para pasar datos a mano).
 - [x] Llevar la cuenta de lo que se borra (lápidas), para que un borrado también viaje entre dispositivos, con un respaldo `pre-sync` antes de borrar un mundo (ADR 0009).
 - [x] Sincronización en el teléfono: plugin propio con el selector de carpetas de Android, la misma lógica de `core/sync/` y copia interna antes de un borrado que llega de otro dispositivo (ADR 0011, `docs/android.md`). Revisada en el emulador con una carpeta local y una PC simulada.
-- [ ] Probar la sincronización con OneDrive en un teléfono de verdad (el plan A: OneDrive en el selector; y el plan B con FolderSync o Autosync).
+- [ ] Probar la sincronización en un teléfono de verdad. El plan A no sirvió (2026-12-22: OneDrive no apareció en el selector); falta el plan C (Google Drive en la PC y en el teléfono) o, si Drive no deja, el plan B con FolderSync o Autosync. Ver docs/android.md.
 - [ ] Pantalla para volver a una copia interna del teléfono (`atlas-pre-sync-…`). Hoy se vuelve atrás desde un respaldo de la PC.
 
 ## Pendientes del motor

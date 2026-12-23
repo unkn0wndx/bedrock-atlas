@@ -86,6 +86,7 @@ Ajustes → Sincronización → «Elegir carpeta…» abre el selector de carpet
 
 - **Plan A: OneDrive en el selector.** Con la app de OneDrive instalada y con sesión, "OneDrive" aparece en el menú (☰) del selector y se elige la carpeta directamente.
 - **Plan B: una copia en el teléfono.** Si OneDrive no aparece, una app como FolderSync o Autosync copia esa carpeta de OneDrive a una del teléfono (por ejemplo Documentos › Bedrock Atlas › Sincronización) en los dos sentidos, y en Bedrock Atlas se elige esa carpeta local. Funciona sin conexión; los cambios tardan lo que tarde esa app en copiar.
+- **Plan C: Google Drive en los dos.** En un teléfono de verdad (2026-12-22) OneDrive no apareció en el selector y Google Drive sí. Con Google Drive para escritorio en la PC, en los dos se elige la misma carpeta de Drive (en la PC, dentro de «Mi unidad», por ejemplo `Mi unidad\Bedrock Atlas\Sincronización`). Falta confirmar que Drive deje «Usar esta carpeta» y cuánto tardan en llegar los cambios de la PC al teléfono; si no deja, queda el plan B.
 
 Los dos textos están en Ajustes, en "¿Cómo la encuentro?" (`ui/src/screens/settings/SyncSection.jsx`). La interfaz sabe que está en el teléfono por la capacidad `folderPaths` (en el escritorio las carpetas son rutas; en el teléfono, permisos `content://`).
 
