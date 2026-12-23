@@ -243,11 +243,14 @@ describe('búsqueda al abrir', () => {
 });
 
 describe('updateErrorMessage', () => {
-  it('distingue sin internet, sin versiones publicadas, descarga e instalador', () => {
+  it('distingue sin internet, sin versiones publicadas, sin configuración, descarga e instalador', () => {
     assert.match(updateErrorMessage({ code: 'ENOTFOUND', message: 'getaddrinfo ENOTFOUND github.com' }), /internet/);
     assert.match(updateErrorMessage({ code: 'ERR_UPDATER_NO_PUBLISHED_VERSIONS' }), /no se encontraron versiones publicadas/);
     assert.match(updateErrorMessage(httpError(403)), /no se encontraron versiones publicadas/);
     assert.match(updateErrorMessage(new Error('algo raro')), /^No se pudo revisar si hay versiones nuevas\. Vuelve/);
+    const missingConfig = Object.assign(new Error("ENOENT: no such file or directory, open 'C:\\App\\resources\\app-update.yml'"), { code: 'ENOENT' });
+    assert.match(updateErrorMessage(missingConfig), /instálala encima/);
+    assert.match(updateErrorMessage(Object.assign(new Error('ENOENT: otro.txt'), { code: 'ENOENT' })), /^No se pudo revisar si hay versiones nuevas\. Vuelve/);
     assert.match(updateErrorMessage(new Error('sha512 checksum mismatch'), 'download'), /^No se pudo descargar/);
     assert.match(updateErrorMessage(new Error('spawn EACCES'), 'install'), /instalador/);
   });

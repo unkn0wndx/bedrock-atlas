@@ -46,6 +46,11 @@ export function updateErrorMessage(err, phase = 'check') {
       : 'No se pudo descargar la versión nueva. Vuelve a intentarlo más tarde.';
   }
   if (offline) return 'No se pudo revisar si hay versiones nuevas: parece que no hay conexión a internet.';
+  // electron-updater lee resources/app-update.yml para saber dónde buscar. Si el instalador no lo
+  // trae (pasó en v0.2.0 y v0.3.0), ninguna revisión va a funcionar: hay que instalar a mano.
+  if (code === 'ENOENT' && /app-update\.yml/.test(text)) {
+    return 'Esta instalación no puede buscar versiones nuevas sola. Descarga la última desde la página de versiones e instálala encima: tus datos se quedan.';
+  }
   if (NOT_PUBLISHED_CODES.has(code)) {
     return 'No se pudo revisar si hay versiones nuevas: no se encontraron versiones publicadas. Puede que la página de versiones todavía no sea pública.';
   }

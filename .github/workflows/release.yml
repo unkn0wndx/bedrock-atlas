@@ -73,8 +73,22 @@ jobs:
       - run: npm test
       - run: npm run build:ui
 
+      # Arma el instalador y deja la app sin empaquetar en release/win-unpacked. Sin `--dir`: con
+      # ese destino electron-builder no escribe resources/app-update.yml y la app instalada no puede
+      # buscar actualizaciones (pasó en v0.2.0 y v0.3.0). El paso de publicar empaqueta esta misma
+      # carpeta, con el archivo adentro.
       - name: Armar la app
-        run: npx electron-builder --win --dir --publish never
+        run: npx electron-builder --win --publish never
+
+      - name: La app sabe dónde buscar actualizaciones
+        shell: bash
+        run: |
+          config=release/win-unpacked/resources/app-update.yml
+          if ! grep -qx 'repo: bedrock-atlas' "$config" 2>/dev/null || ! grep -qx 'provider: github' "$config"; then
+            echo "::error::Falta $config o no apunta a este repositorio: la app instalada no podría actualizarse."
+            exit 1
+          fi
+          cat "$config"
 
       - name: Prueba de humo de la app empaquetada
         shell: bash
