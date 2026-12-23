@@ -206,10 +206,12 @@ test('safetyCopy guarda la base en el almacenamiento y borra las copias que sobr
     await store.safetyCopy('pre-sync');
     t += 60_000;
   }
+  await store.safetyCopy('pre-delete');
+  t += 60_000;
   await store.safetyCopy('pre-gen-change');
   const listed = store.listSafetyCopies();
-  assert.deepEqual(listed.map((c) => c.kind), ['pre-gen-change', 'pre-sync', 'pre-sync', 'pre-sync']);
-  assert.equal(listed[1].stamp, '20261222T210900000Z', 'la más nueva primero');
+  assert.deepEqual(listed.map((c) => c.kind), ['pre-gen-change', 'pre-delete', 'pre-sync', 'pre-sync', 'pre-sync']);
+  assert.equal(listed[2].stamp, '20261222T210900000Z', 'la más nueva primero');
   await assert.rejects(store.safetyCopy('otra'), /desconocida/);
 
   // La copia es la base completa: se puede abrir y tiene el mundo.

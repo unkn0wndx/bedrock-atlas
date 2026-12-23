@@ -10,16 +10,17 @@
 export const DB_FILE = '/atlas.db';
 /** Carpeta de OPFS donde el VFS guarda sus archivos. Cambiarla deja huérfanos los datos. */
 export const POOL_DIRECTORY = '.bedrock-atlas';
-/** atlas.db, su diario, las copias de seguridad (hasta 7, más la que se está haciendo) y archivos temporales. */
-const POOL_CAPACITY = 16;
+/** atlas.db, su diario, las copias de seguridad (hasta 10, más la que se está haciendo) y archivos temporales. */
+const POOL_CAPACITY = 20;
 
 /**
  * Copias internas de seguridad y cuántas se guardan de cada tipo (las más viejas se borran):
  * - pre-migration: antes de actualizar el esquema de la base.
  * - pre-gen-change: antes de cambiar la generación de un mundo (a mano o porque llegó de otro dispositivo).
  * - pre-sync: antes de aplicar el borrado de un mundo que llegó de otro dispositivo (ADR 0009).
+ * - pre-delete: antes de borrar un mundo desde este teléfono (ADR 0015).
  */
-export const SAFETY_KEEP = Object.freeze({ 'pre-migration': 1, 'pre-gen-change': 3, 'pre-sync': 3 });
+export const SAFETY_KEEP = Object.freeze({ 'pre-migration': 1, 'pre-gen-change': 3, 'pre-sync': 3, 'pre-delete': 3 });
 export const SAFETY_KINDS = /** @type {Array<keyof typeof SAFETY_KEEP>} */ (Object.keys(SAFETY_KEEP));
 
 /**
