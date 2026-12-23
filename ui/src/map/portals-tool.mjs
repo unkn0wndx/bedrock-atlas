@@ -7,6 +7,8 @@ import { auditPortals, pointInDim } from '../../../core/tools/index.mjs';
 import { markerName } from '../screens/tools/text.js';
 import { NAME_MAX } from './text-limits.mjs';
 
+const DIM_TAG = { overworld: ' (superficie)', nether: ' (Nether)' };
+
 /**
  * @typedef {'overworld'|'nether'|'end'} Dim
  * @typedef {import('../../../core/tools/portal-links.mjs').Portal} Portal
@@ -22,11 +24,16 @@ import { NAME_MAX } from './text-limits.mjs';
  * @property {string|null} fix           dónde poner el que falta
  */
 
-/** Los marcadores que son portales y están en la superficie o el Nether. */
+/**
+ * Los marcadores que son portales y están en la superficie o el Nether. Siempre en el mismo
+ * orden (superficie primero, por nombre): la lista no debe cambiar de lugar al pasar a otra
+ * dimensión, que es cuando la app reordena los marcadores.
+ */
 export function portalsOf(worldMarkers) {
   return worldMarkers
     .filter((m) => m.category === 'portal' && (m.dim === 'overworld' || m.dim === 'nether'))
-    .map((m) => ({ id: m.id, name: m.name, dim: m.dim, x: m.x, y: Number.isFinite(m.y) ? m.y : null, z: m.z }));
+    .map((m) => ({ id: m.id, name: m.name, dim: m.dim, x: m.x, y: Number.isFinite(m.y) ? m.y : null, z: m.z }))
+    .sort((a, b) => Number(a.dim === 'nether') - Number(b.dim === 'nether') || markerName(a).localeCompare(markerName(b), 'es') || (a.id < b.id ? -1 : 1));
 }
 
 const quoted = (p) => `«${markerName(p)}»`;
@@ -118,11 +125,20 @@ export function portalsResult(portals) {
 export function fixMarker({ portal, fix }) {
   const name = markerName(portal);
   const base = /^portal\b/i.test(name) ? name : `Portal de ${name}`;
-  const where = fix.place.dim === 'nether' ? ' (Nether)' : ' (superficie)';
+  const where = DIM_TAG[fix.place.dim];
   return { dim: fix.place.dim, category: 'portal', name: `${base.slice(0, NAME_MAX - where.length)}${where}`, x: fix.place.x, y: fix.place.y, z: fix.place.z };
 }
 
 const at = (p, dim) => pointInDim(p, p.dim, dim);
+
+/** Nombre de un portal de la otra dimensión. Los que se guardan desde aquí ya la dicen. */
+function farLabel(p) {
+  const name = markerName(p);
+  return name.endsWith(DIM_TAG[p.dim]) ? name : `${name}${DIM_TAG[p.dim]}`;
+}
+
+/** Los problemas se dibujan al final, encima de los que conectan bien. */
+const LINE_ORDER = { 'link-ok': 0, 'link-maybe': 1, 'link-bad': 2 };
 
 /**
  * Figuras para ToolLayer.jsx: por cada renglón, de qué portal a cuál se va (y a cuál se vuelve,
@@ -134,10 +150,11 @@ const at = (p, dim) => pointInDim(p, p.dim, dim);
 export function portalShapes(r, dim) {
   if (!r || dim === 'end') return [];
   const lines = [];
+  const missing = [];
   const points = new Map();
   const far = (p) => {
     if (p.dim !== dim && !points.has(p.id)) {
-      points.set(p.id, { kind: 'point', id: `far-${p.id}`, ...at(p, dim), variant: 'far-portal', label: `${markerName(p)} (${p.dim === 'nether' ? 'Nether' : 'superficie'})` });
+      points.set(p.id, { kind: 'point', id: `far-${p.id}`, ...at(p, dim), variant: 'far-portal', label: farLabel(p) });
     }
   };
   for (const { id, tone, link } of r.rows) {
@@ -154,10 +171,13 @@ export function portalShapes(r, dim) {
     }
     if (fix?.works && fix.place.dim === dim) {
       const { x, z } = fix.place;
-      points.set(`fix-${id}`, { kind: 'point', id: `fix-${id}`, x, z, variant: dim === 'nether' ? 'nether-portal' : 'portal', label: `Falta uno: ${markerName(portal)}` });
+      missing.push({ kind: 'point', id: `fix-${id}`, x, z, variant: dim === 'nether' ? 'nether-portal' : 'portal', label: `Falta uno: ${markerName(portal)}` });
     }
   }
-  return [...lines, ...points.values()];
+  lines.sort((a, b) => LINE_ORDER[a.variant] - LINE_ORDER[b.variant]);
+  // El que falta va casi siempre justo donde cae el de la otra dimensión: se dibuja solo ese.
+  const free = [...points.values()].filter((p) => !missing.some((m) => m.x === p.x && m.z === p.z));
+  return [...lines, ...missing, ...free];
 }
 
 /** Lo que muestra "Ver en el mapa": los portales del renglón, en la dimensión del primero. */

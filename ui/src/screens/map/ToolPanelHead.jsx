@@ -4,7 +4,7 @@ import { toolDef } from '../../map/map-tools.mjs';
 /**
  * Encabezado del panel de una herramienta: ícono, nombre, una frase y cerrar. El título recibe
  * el foco desde el código (rescue-focus.js).
- * @param {{ tool: string, onClose: () => void, children: import('react').ReactNode }} props
+ * @param {{ tool: string, onClose: () => void, children?: import('react').ReactNode }} props
  */
 export default function ToolPanelHead({ tool, onClose, children }) {
   const def = toolDef(tool);
@@ -15,7 +15,7 @@ export default function ToolPanelHead({ tool, onClose, children }) {
       </span>
       <div className="map-detail-title">
         <h2 tabIndex={-1}>{def.label}</h2>
-        <p>{children}</p>
+        {children && <p>{children}</p>}
       </div>
       <button type="button" className="map-icon-btn" aria-label={`Cerrar «${def.label}»`} title="Cerrar" onClick={onClose}>
         <Icon name="close" size={18} />

@@ -19,6 +19,7 @@ import {
   travelText,
 } from './nearest-tool.mjs';
 import { startSearch } from './nearest-search.mjs';
+import { GROUP_MIN_BPP } from './pin-layout.mjs';
 
 /** Los números van pegados a su palabra con un espacio que no se parte. */
 const plain = (text) => text.replaceAll('\u00a0', ' ');
@@ -56,6 +57,7 @@ test('buscar en la lista: sin acentos, en plural, por otro nombre o en inglés',
   assert.equal(find('aldeas')[0], 'village');
   assert.equal(find('oceano calido')[0], 'warm_ocean');
   assert.equal(find('cerezo')[0], 'cherry_grove');
+  assert.equal(find('hongos')[0], 'mushroom_fields');
   assert.ok(find('jungla').includes('jungle'));
   assert.ok(find('deep dark').includes('deep_dark'));
   assert.deepEqual(find('zzz'), []);
@@ -149,6 +151,7 @@ test('lo que se dibuja y se muestra: el encontrado al centro', () => {
   const f = nearestFocus(tool, r);
   const mid = (k) => (Math.min(...f.points.map((p) => p[k])) + Math.max(...f.points.map((p) => p[k]))) / 2;
   assert.deepEqual([mid('x'), mid('z')], [300, -400]);
+  assert.equal(f.maxBpp, GROUP_MIN_BPP, 'por lejos que esté, su ícono se ve solo y no en un grupo');
   assert.equal(nearestCopyText(r.hit), '300 ~ -400');
   assert.equal(plain(nearestSummary(tool, r)), 'Aldea: a 500 bloques hacia el noreste');
 });

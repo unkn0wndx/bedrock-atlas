@@ -32,7 +32,7 @@ export default function PortalsToolPanel({ result, savingId, onShow, onSaveFix, 
 
       {!result && (
         <>
-          <p className="map-tool-wait">Agrega un marcador con la categoría Portal en cada portal que tengas, en la superficie y en el Nether, y aquí verás con cuál conecta cada uno.</p>
+          <p className="map-tool-note">Agrega un marcador con la categoría Portal en cada portal que tengas, en la superficie y en el Nether, y aquí verás con cuál conecta cada uno.</p>
           <button type="button" className="map-btn-primary" onClick={onAddPortal}>
             <Icon name="pin" size={18} />
             Agregar un portal
@@ -62,11 +62,11 @@ export default function PortalsToolPanel({ result, savingId, onShow, onSaveFix, 
                 ))}
                 {row.fix && <p className="map-portal-fix">{row.fix}</p>}
                 <div className="map-btn-row">
-                  <button type="button" className="map-btn-secondary" onClick={() => onShow(row)}>
+                  <button type="button" className="map-btn-secondary" aria-label={`Ver en el mapa: ${row.title}`} onClick={() => onShow(row)}>
                     Ver en el mapa
                   </button>
                   {row.link.fix?.works && (
-                    <button type="button" className="map-btn-secondary" disabled={savingId === row.id} onClick={() => onSaveFix(row)}>
+                    <button type="button" className="map-btn-secondary" aria-label={`Ya lo puse: guardar el portal que le falta a ${row.title}`} disabled={savingId === row.id} onClick={() => onSaveFix(row)}>
                       {savingId === row.id ? 'Guardando…' : 'Ya lo puse: guardarlo'}
                     </button>
                   )}

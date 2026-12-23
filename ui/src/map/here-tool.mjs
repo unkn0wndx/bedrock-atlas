@@ -131,10 +131,12 @@ export function hereShapes(tool, r, dim) {
   }
   const shapes = [];
   const here = tool.me.dim === dim;
+  if (here && r.travel && !r.travel.distance) return []; // ya llegaste: basta con "Tú"
   if (here && r.goal && r.travel.distance) {
     shapes.push({ kind: 'line', id: 'way', from: { x: tool.me.x, z: tool.me.z }, to: r.goal, variant: 'guide', label: formatBlocks(r.travel.distance) });
   }
-  if (r.dest.dim === dim) shapes.push({ kind: 'point', id: 'dest', x: r.dest.x, z: r.dest.z, variant: 'target', label: r.name });
+  // Un aro si ahí hay una estructura: así se sigue viendo su ícono.
+  if (r.dest.dim === dim) shapes.push({ kind: 'point', id: 'dest', x: r.dest.x, z: r.dest.z, variant: tool.dest.type ? 'hit' : 'target', label: r.name });
   else if (here && r.goal) shapes.push({ kind: 'point', id: 'dest', ...r.goal, variant: 'target', label: `${r.name} (${DIM_LABELS[r.dest.dim]})` });
   return shapes;
 }
@@ -143,7 +145,7 @@ export function hereShapes(tool, r, dim) {
 export function hereFocus(tool, r, dim) {
   const { me } = tool;
   if (!me || me.dim !== dim) return null;
-  const points = [{ x: me.x, z: me.z }, ...(r?.goal ? [r.goal] : [])];
+  const points = [{ x: me.x, z: me.z }, ...(r?.travel?.distance ? [r.goal] : [])];
   return { key: points.map((p) => `${p.x},${p.z}`).join('|'), points, minBpp: 0.5, onlyIfHidden: true };
 }
 

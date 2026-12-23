@@ -11,6 +11,13 @@ test('solo cuentan los marcadores de categoría Portal de la superficie y el Net
   assert.equal(check(m('d', 'overworld', 5, 5, 64, { category: 'other', name: 'Portal viejo' })), null, 'ni aunque se llame Portal');
 });
 
+test('el orden no depende de cómo lleguen los marcadores', () => {
+  const markers = [m('Zeta', 'overworld', 5000, 0), m('N', 'nether', 0, 0), m('Árbol', 'overworld', 0, 0), m('Base', 'overworld', 40, 0)];
+  const ids = (list) => portalsOf(list).map((p) => p.id);
+  assert.deepEqual(ids(markers), ['Árbol', 'Base', 'Zeta', 'N']);
+  assert.deepEqual(ids([...markers].reverse()), ids(markers));
+});
+
 test('sin portales no hay resultado', () => {
   assert.equal(portalsResult([]), null);
   assert.match(portalsSummary(null), /todavía no marcas ninguno/);
@@ -37,8 +44,9 @@ test('un cruzado: qué pasa, con quién comparte y dónde poner el que falta', (
   assert.equal(portalsHeadline(r), 'Hay 1 portal por arreglar');
   assert.equal(portalsSummary(r), 'Mis portales: hay 1 portal por arreglar');
   const lines = portalShapes(r, 'overworld').filter((s) => s.kind === 'line');
-  assert.deepEqual(lines.map((s) => [s.id, s.label]), [['go-B', 'Ida'], ['back-B', 'Vuelta'], ['go-A', null]]);
+  assert.deepEqual(lines.map((s) => [s.id, s.label]), [['go-A', null], ['go-B', 'Ida'], ['back-B', 'Vuelta']], 'el problema, encima');
   assert.ok(portalShapes(r, 'nether').some((s) => s.id === 'fix-B' && s.x === 5), 'el que falta se dibuja en su dimensión');
+  assert.ok(!portalShapes(r, 'nether').some((s) => s.id === 'far-B'), 'B cae justo ahí: no se dibuja encima');
   assert.ok(!portalShapes(r, 'overworld').some((s) => s.id === 'fix-B'));
   assert.deepEqual(portalShapes(r, 'end'), []);
 });
@@ -88,6 +96,8 @@ test('guardar el que falta deja todo conectado', () => {
   assert.equal(fix.name, 'Portal de B (Nether)');
   const after = check(...markers, { id: 'nuevo', ...fix });
   assert.deepEqual([after.bad, after.maybe, after.rows.length], [0, 0, 2]);
+  const far = portalShapes(after, 'overworld').filter((s) => s.variant === 'far-portal').map((s) => s.label);
+  assert.deepEqual(far.sort(), ['N (Nether)', 'Portal de B (Nether)'], 'la dimensión se dice una sola vez');
 });
 
 test('el nombre del que falta cabe y no dice "Portal de Portal"', () => {

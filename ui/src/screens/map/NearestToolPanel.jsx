@@ -14,23 +14,36 @@ import TargetPicker, { TargetIcon } from './TargetPicker.jsx';
 import ToolPanelHead from './ToolPanelHead.jsx';
 import ToolPointFields from './ToolPointFields.jsx';
 
+const OF_DIM = { overworld: 'de la superficie', nether: 'del Nether', end: 'del End' };
+
+/** Lo que ya sabes de la estructura encontrada, o null si no la has revisado. */
+function knownText(item) {
+  if (item.orphan) return 'La marcaste con otra generación';
+  if (item.status === 'unchecked') return null;
+  return `${statusLabel(item.status)}${item.moved ? ': es la posición que corregiste' : ''}`;
+}
+
 function Hit({ tool, result }) {
-  const { hit, at, travel } = result;
+  const { hit, travel } = result;
+  const known = tool.target.kind === 'structure' ? knownText(hit.item) : null;
   return (
     <>
-      <span className="map-label">{at === 0 ? 'El más cercano' : `${at + 1}.º más cercano`}</span>
       <span className="map-tool-range">
         {axis('X', hit.x)} · {axis('Z', hit.z)}
       </span>
       <span className="map-tool-walk">{travelText(travel)}</span>
-      {tool.target.kind === 'structure' && (
-        <span className="map-measure-other">
-          {hit.item.orphan ? 'La marcaste con otra generación' : statusLabel(hit.item.status)}
-          {hit.item.moved ? ': es la posición que corregiste' : ''}
-        </span>
-      )}
+      {known && <span className="map-measure-other">{known}</span>}
     </>
   );
+}
+
+/** Qué decir mientras no hay uno que mostrar. */
+function noHitText({ tool, result, finder, asked }) {
+  if (!asked) return 'Elige desde dónde buscar.';
+  if (finder.error) return `No se pudo buscar: ${finder.error}`;
+  if (result?.done) return nearestNoneText(tool, result);
+  if (finder.stopped) return result?.reach ? `Búsqueda detenida. Ya se vio hasta ${formatBlocks(result.reach)}.` : 'Búsqueda detenida.';
+  return tool.at ? 'Buscando el siguiente…' : 'Buscando…';
 }
 
 /**
@@ -40,7 +53,7 @@ function Hit({ tool, result }) {
  *   finder: { running: boolean, stopped: boolean, error: string|null, stop: () => void, resume: () => void },
  *   options: import('../../map/nearest-tool.mjs').NearestOption[],
  *   colors: Record<string, string>|null,
- *   dimLabel: string,
+ *   dim: 'overworld'|'nether'|'end',
  *   places: { id: string, label: string }[],
  *   onTarget: (target: import('../../map/map-tools.mjs').NearestTarget) => void,
  *   onOnlyUnchecked: (on: boolean) => void,
@@ -63,7 +76,7 @@ export default function NearestToolPanel({
   finder,
   options,
   colors,
-  dimLabel,
+  dim,
   places,
   onTarget,
   onOnlyUnchecked,
@@ -91,9 +104,9 @@ export default function NearestToolPanel({
     return (
       <aside className="map-panel map-tool-panel" aria-label="Lo más cercano">
         <ToolPanelHead tool="nearest" onClose={onClose}>
-          Una estructura o un bioma de {dimLabel}.
+          Una estructura o un bioma {OF_DIM[dim]}.
         </ToolPanelHead>
-        <TargetPicker options={options} colors={colors} dimLabel={dimLabel} onPick={pick} onCancel={target ? () => setChanging(false) : undefined} />
+        <TargetPicker options={options} colors={colors} dim={dim} onPick={pick} onCancel={target ? () => setChanging(false) : undefined} />
         {target && (
           <div className="map-btn-row">
             <button type="button" className="map-btn-secondary" onClick={() => setChanging(false)}>
@@ -105,83 +118,75 @@ export default function NearestToolPanel({
     );
   }
 
-  const hit = result?.hit ?? null;
+  const asked = Boolean(tool.origin) && !waiting;
+  const hit = asked ? (result?.hit ?? null) : null;
+  const running = asked && !hit && finder.running;
   const last = Boolean(result?.done) && result.at >= result.hits.length - 1;
   const structure = target.kind === 'structure';
   const inList = places.some((p) => p.id === tool.originId);
   return (
     <aside className="map-panel map-tool-panel" aria-label="Lo más cercano">
-      <ToolPanelHead tool="nearest" onClose={onClose}>
-        Una estructura o un bioma de {dimLabel}.
-      </ToolPanelHead>
+      <ToolPanelHead tool="nearest" onClose={onClose} />
 
-      <div className="map-tool-place">
-        <TargetIcon target={target} colors={colors} />
-        <span className="map-target-name">{targetLabel(target)}</span>
+      {/* Lo primero es el resultado: en el teléfono cabe completo sin deslizar el panel. */}
+      <div className="map-measure-total map-tool-box map-near-box">
+        <div className="map-near-text" aria-live="polite">
+          <span className="map-near-target">
+            <TargetIcon target={target} colors={colors} />
+            <span className="map-target-name">{targetLabel(target)}</span>
+            {hit && <span className="map-label">{result.at === 0 ? 'El más cercano' : `${result.at + 1}.º más cercano`}</span>}
+          </span>
+          {hit ? <Hit tool={tool} result={result} /> : <span>{noHitText({ tool, result, finder, asked })}</span>}
+        </div>
+        {running && (
+          <div className="map-near-progress">
+            <progress max={result?.limit ?? 1} value={result?.reach ?? 0} aria-label="Hasta dónde se buscó" />
+            <span className="map-measure-note">
+              {result?.reach ? `Ya se vio hasta ${formatBlocks(result.reach)}` : 'Empezando'} de {formatBlocks(result?.limit ?? 0)}
+            </span>
+          </div>
+        )}
+        {hit && last && <span className="map-measure-note">{nearestNoneText(tool, result)}</span>}
+        <div className="map-btn-row">
+          {running && (
+            <button type="button" className="map-btn-secondary" onClick={finder.stop}>
+              Cancelar
+            </button>
+          )}
+          {asked && !hit && (finder.stopped || finder.error) && (
+            <button type="button" className="map-btn-secondary" onClick={finder.resume}>
+              {finder.error ? 'Reintentar' : 'Seguir buscando'}
+            </button>
+          )}
+          {asked && (hit || tool.at > 0) && (
+            <>
+              <button type="button" className="map-btn-secondary" disabled={!result || result.at === 0} onClick={() => onStep(-1)}>
+                <Icon name="back" size={18} />
+                Anterior
+              </button>
+              <button type="button" className="map-btn-secondary" disabled={!hit || last} onClick={() => onStep(1)}>
+                Siguiente
+                <Icon name="next" size={18} />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="map-btn-row map-near-options">
+        {structure && (
+          <label className="map-tool-check">
+            <input type="checkbox" checked={tool.onlyUnchecked} onChange={(e) => onOnlyUnchecked(e.target.checked)} />
+            Solo sin revisar
+          </label>
+        )}
         <button type="button" className="map-btn-secondary" onClick={() => setChanging(true)}>
-          Cambiar
+          <Icon name="search" size={18} />
+          Buscar otra cosa
         </button>
       </div>
 
-      {structure && (
-        <label className="map-tool-check">
-          <input type="checkbox" checked={tool.onlyUnchecked} onChange={(e) => onOnlyUnchecked(e.target.checked)} />
-          Solo sin revisar
-        </label>
-      )}
-
-      {!waiting && tool.origin && (
-        <div className="map-measure-total map-tool-box map-near-box">
-          <div className="map-near-text" aria-live="polite">
-            {hit ? (
-              <Hit tool={tool} result={result} />
-            ) : finder.error ? (
-              <span>No se pudo buscar: {finder.error}</span>
-            ) : result?.done ? (
-              <span>{nearestNoneText(tool, result)}</span>
-            ) : finder.stopped ? (
-              <span>Búsqueda detenida. Ya se vio hasta {formatBlocks(result.reach)}.</span>
-            ) : (
-              <span>{tool.at ? 'Buscando el siguiente…' : 'Buscando…'}</span>
-            )}
-          </div>
-          {!hit && finder.running && (
-            <div className="map-near-progress">
-              <progress max={result?.limit ?? 1} value={result?.reach ?? 0} aria-label="Hasta dónde se buscó" />
-              <span className="map-measure-note">
-                {result?.reach ? `Ya se vio hasta ${formatBlocks(result.reach)}` : 'Empezando'} de {formatBlocks(result?.limit ?? 0)}
-              </span>
-            </div>
-          )}
-          {hit && last && <span className="map-measure-note">{nearestNoneText(tool, result)}</span>}
-          <div className="map-btn-row">
-            {!hit && finder.running && (
-              <button type="button" className="map-btn-secondary" onClick={finder.stop}>
-                Cancelar
-              </button>
-            )}
-            {!hit && (finder.stopped || finder.error) && (
-              <button type="button" className="map-btn-secondary" onClick={finder.resume}>
-                {finder.error ? 'Reintentar' : 'Seguir buscando'}
-              </button>
-            )}
-            {(hit || tool.at > 0) && (
-              <>
-                <button type="button" className="map-btn-secondary" disabled={!result || result.at === 0} onClick={() => onStep(-1)}>
-                  <Icon name="back" size={18} />
-                  Anterior
-                </button>
-                <button type="button" className="map-btn-secondary" disabled={!hit || last} onClick={() => onStep(1)}>
-                  Siguiente
-                  <Icon name="next" size={18} />
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {hit && !waiting && (
+      {hit && (
         <div className="map-btn-row">
           {structure ? (
             <button type="button" className="map-btn-primary" onClick={onDetail}>

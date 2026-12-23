@@ -24,7 +24,7 @@ import { nearestCopyText, nearestCount, nearestOptions, originPlaces, targetLabe
 import { netherCopyText, portalMarkersToSave } from '../../map/nether-tool.mjs';
 import { fixMarker, rowPoints } from '../../map/portals-tool.mjs';
 import { slimeCopyText } from '../../map/slime-tool.mjs';
-import { DIM_LABELS, typeInfo } from '../../map/structure-types.mjs';
+import { typeInfo } from '../../map/structure-types.mjs';
 import { useEngineValue } from '../../map/use-structures.mjs';
 import { markerName } from '../tools/text.js';
 import HereToolPanel from './HereToolPanel.jsx';
@@ -122,7 +122,7 @@ function NearestTool({ session, data }) {
       finder={finder}
       options={options}
       colors={colors.value}
-      dimLabel={DIM_LABELS[dim]}
+      dim={dim}
       places={places}
       onTarget={(target) => {
         setTool((t) => setNearest(t, { target }));

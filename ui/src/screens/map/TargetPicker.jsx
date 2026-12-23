@@ -5,12 +5,13 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { StructureIcon } from '../../map/icons.jsx';
 import { matchOptions } from '../../map/nearest-tool.mjs';
+import { focusToType } from './rescue-focus.js';
 
 const GROUPS = [
   { kind: 'structure', label: 'Estructuras' },
   { kind: 'biome', label: 'Biomas' },
 ];
-const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
+const IN_DIM = { overworld: 'en la superficie', nether: 'en el Nether', end: 'en el End' };
 
 /** Ícono de una estructura o el color de un bioma en el mapa. */
 export function TargetIcon({ target, colors }) {
@@ -28,13 +29,13 @@ export function TargetIcon({ target, colors }) {
  * @param {{
  *   options: import('../../map/nearest-tool.mjs').NearestOption[],
  *   colors: Record<string, string>|null,
- *   dimLabel: string,
+ *   dim: 'overworld'|'nether'|'end',
  *   onPick: (target: import('../../map/map-tools.mjs').NearestTarget) => void,
  *   onCancel?: () => void,
  * }} props
  *   colors: el color de cada bioma en el mapa. onCancel: Esc cuando ya había algo elegido.
  */
-export default function TargetPicker({ options, colors, dimLabel, onPick, onCancel }) {
+export default function TargetPicker({ options, colors, dim, onPick, onCancel }) {
   const id = useId();
   const [text, setText] = useState('');
   const [active, setActive] = useState(0);
@@ -48,10 +49,7 @@ export default function TargetPicker({ options, colors, dimLabel, onPick, onCanc
   }, [options, text]);
   const at = Math.min(active, shown.length - 1);
 
-  // Con teclado se puede escribir de una vez; con el dedo no, porque el teclado taparía la lista.
-  useEffect(() => {
-    if (!isTouch()) inputRef.current?.focus({ preventScroll: true });
-  }, []);
+  useEffect(() => focusToType(() => inputRef.current), []);
 
   function move(to) {
     const next = Math.max(0, Math.min(to, shown.length - 1));
@@ -138,7 +136,7 @@ export default function TargetPicker({ options, colors, dimLabel, onPick, onCanc
       </div>
       {!shown.length && (
         <p className="map-zone-hint">
-          Nada con “{text.trim()}” en {dimLabel}. Prueba con otro nombre; si está en otra dimensión, cámbiala arriba del mapa.
+          Nada con “{text.trim()}” {IN_DIM[dim]}. Prueba con otro nombre; si está en otra dimensión, cámbiala arriba del mapa.
         </p>
       )}
     </div>

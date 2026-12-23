@@ -14,7 +14,8 @@ import { foldText, matchName, otherTypeNames } from './map-search.mjs';
 import { markKey, toItem } from './marks.mjs';
 import { formatBlocks } from './measure.mjs';
 import { FINE_BLOCKS } from './nearest-search.mjs';
-import { typeInfo } from './structure-types.mjs';
+import { GROUP_MIN_BPP } from './pin-layout.mjs';
+import { groupOf, typeInfo } from './structure-types.mjs';
 import { isUnreliable } from './type-filter.mjs';
 
 /**
@@ -42,8 +43,8 @@ import { isUnreliable } from './type-filter.mjs';
  * @property {boolean} done          ya se buscó hasta el límite
  */
 
-/** Más alejado que esto no se ve qué hay alrededor (bloques por pixel). */
-const FOCUS = { minBpp: 0.5, maxBpp: 4 };
+/** Más cerca que esto (bloques por pixel) no se ve qué hay alrededor. */
+const FOCUS_MIN_BPP = 0.5;
 /** Se busca uno más que el que se ve, para que "Siguiente" responda al momento. */
 const AHEAD = 2;
 
@@ -218,15 +219,20 @@ export function nearestShapes(tool, r) {
   return shapes;
 }
 
-/** El encontrado al centro, y el punto de partida a la vista si cabe. */
+/**
+ * El encontrado al centro, y el punto de partida a la vista si cabe. Nunca tan lejos que la
+ * estructura quede dentro de un grupo de íconos o que su tipo ya no se dibuje.
+ */
 export function nearestFocus(tool, r) {
   if (!r?.hit) return null;
   const { x, z } = r.hit;
   const o = tool.origin;
+  const maxBpp = tool.target.kind === 'structure' ? Math.min(GROUP_MIN_BPP, groupOf(tool.target.id).maxBpp) : GROUP_MIN_BPP;
   return {
     key: `${tool.target.kind}|${tool.target.id}|${o.x},${o.z}|${x},${z}`,
     points: [{ x, z }, o, { x: 2 * x - o.x, z: 2 * z - o.z }],
-    ...FOCUS,
+    minBpp: Math.min(FOCUS_MIN_BPP, maxBpp),
+    maxBpp,
   };
 }
 

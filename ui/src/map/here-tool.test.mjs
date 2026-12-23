@@ -100,3 +100,11 @@ test('la línea va de "Tú" al destino, solo donde estás', () => {
   const onlyDest = setMe(tool, null);
   assert.deepEqual(hereShapes(onlyDest, hereResult(onlyDest, {}), 'overworld').map((s) => s.id), ['dest']);
 });
+
+test('el destino no tapa lo que ya se ve ahí', () => {
+  const village = at({ x: 0, z: 0 }, 'overworld', { x: 30, z: 0 }, 'overworld', { type: 'village' });
+  assert.equal(hereShapes(village, hereResult(village, {}), 'overworld').at(-1).variant, 'hit', 'un aro alrededor de la estructura');
+  const arrived = at({ x: 30, z: 0 }, 'overworld', { x: 30, z: 0 }, 'overworld');
+  assert.deepEqual(hereShapes(arrived, hereResult(arrived, {}), 'overworld'), [], 'al llegar, solo "Tú"');
+  assert.equal(hereFocus(arrived, hereResult(arrived, {}), 'overworld').points.length, 1, 'y no se acerca de más');
+});

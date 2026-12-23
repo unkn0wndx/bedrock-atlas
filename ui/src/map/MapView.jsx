@@ -18,7 +18,7 @@ import { LONG_PRESS_MS, pinPointOf } from './point-menu.mjs';
 import ToolLayer from './ToolLayer.jsx';
 import { drawMarkerPin, drawMeasureRoute } from './snapshot-draw.mjs';
 import { measureRoute } from './measure.mjs';
-import { bppToSplit, centerOfItems, groupingOrder, layoutPins, markerTilts } from './pin-layout.mjs';
+import { HIT_HALF_PX, bppToSplit, centerOfItems, groupingOrder, layoutPins, markerTilts } from './pin-layout.mjs';
 import { drawGroup, drawPin, readStatusColors } from './pin-sprites.mjs';
 import PinLayer from './PinLayer.jsx';
 import { createSlimeChunks } from './slime-chunks.mjs';
@@ -103,7 +103,8 @@ function nextMarkerAt(clientX, clientY, id) {
  *   una herramienta espera un punto: un clic o toque en el mapa (o en un pin, con su lugar
  *   exacto) lo da en vez de elegir; Enter da el centro de la vista.
  * @param {() => void} [props.onCancelTool]  Esc sobre el mapa cierra la herramienta abierta
- * @param {object[]|null} [props.overlay]  figuras de la herramienta abierta (ToolLayer.jsx)
+ * @param {object[]|null} [props.overlay]  figuras de la herramienta abierta (ToolLayer.jsx). Un
+ *   punto con onTap también responde al clic si ahí no hay un ícono.
  * @param {(anchor: {sx: number, sy: number}) => void} [props.onOpenTools]
  *   muestra el botón "Herramientas" (junto a "Medir"); anchor: el botón, en pixeles del mapa
  * @param {boolean} [props.toolsOpen]  su menú está abierto
@@ -540,8 +541,20 @@ export default function MapView({
   /** Clic o toque sin arrastrar sobre el mapa vacío: da el punto a la herramienta que lo espera, o quita la selección. */
   function tapEmpty(clientX, clientY) {
     const p = propsRef.current.pick;
-    if (p) p.onPick(blockAtClient(clientX, clientY), {});
+    const s = tappedShape(clientX, clientY);
+    if (p) p.onPick(s ? { x: s.x, z: s.z } : blockAtClient(clientX, clientY), {});
+    else if (s) s.onTap();
     else onSelect?.(null);
+  }
+
+  /** Figura de overlay que responde al toque ("Tú"). Va al final: lo que haya encima o debajo se elige primero. */
+  function tappedShape(clientX, clientY) {
+    const r = sectionRef.current.getBoundingClientRect();
+    const near = (s) => {
+      const at = worldToScreen(viewRef.current, s.x + 0.5, s.z + 0.5);
+      return Math.abs(at.sx - (clientX - r.left)) <= HIT_HALF_PX && Math.abs(at.sy - (clientY - r.top)) <= HIT_HALF_PX;
+    };
+    return overlay?.find((s) => s.onTap && near(s)) ?? null;
   }
 
   /** Clic o toque sin arrastrar: primero lo que esté dibujado ahí en el lienzo de los íconos. */

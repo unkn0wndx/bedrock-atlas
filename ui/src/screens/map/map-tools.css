@@ -401,10 +401,8 @@
 .map-tool-point[data-variant='hit'] .map-tool-point-label {
   left: 32px;
 }
-/* "Tú": una flecha, con un color que no usa ningún otro punto. */
-.map-tool-point[data-variant='me'] {
-  z-index: 2;
-}
+/* "Tú": una flecha, con un color que no usa ningún otro punto. Va debajo de los marcadores, para
+   que se vea el que esté parado ahí ("Morí aquí" siempre lo está). */
 .map-tool-point[data-variant='me'] .map-tool-point-mark {
   left: -16px;
   top: -16px;
@@ -433,6 +431,12 @@
   border-radius: 4px;
   border-color: #b48cff;
   background: #0b0f0d;
+}
+/* Su nombre va abajo: a un lado taparía la línea al portal que está cerca. */
+.map-tool-point[data-variant='far-portal'] .map-tool-point-label {
+  left: 0;
+  top: 13px;
+  transform: translateX(-50%);
 }
 
 /* El chunk de slimes: borde verde y un poco de relleno, aunque la capa de slimes esté apagada. */
@@ -676,6 +680,19 @@
 .map-near-box {
   gap: 10px;
 }
+.map-near-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+}
+.map-near-options {
+  align-items: center;
+}
+.map-near-options .map-tool-check {
+  flex: 1 1 auto;
+  margin: 0;
+}
 .map-near-text {
   display: flex;
   flex-direction: column;
@@ -716,6 +733,7 @@
   gap: 10px;
 }
 .map-portal-row {
+  position: relative; /* su texto oculto se queda aquí y no alarga la página */
   display: flex;
   flex-direction: column;
   gap: 6px;

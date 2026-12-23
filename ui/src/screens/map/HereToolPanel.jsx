@@ -12,36 +12,33 @@ import { DIM_LABELS } from '../../map/structure-types.mjs';
 import CoordFields from '../tools/CoordFields.jsx';
 import { markerName } from '../tools/text.js';
 import '../tools/tools.css';
+import { axis } from './ItemButton.jsx';
+import { focusToType } from './rescue-focus.js';
 import ToolPanelHead from './ToolPanelHead.jsx';
 
+const IN_DIM = { overworld: 'en la superficie', nether: 'en el Nether', end: 'en el End' };
 const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
 
 /** X y Z de donde estás. Se mandan juntas, con Enter o el botón: así el mapa no salta a medio escribir. */
 function HereForm({ me, dim, onHere }) {
   const errorId = useId();
   const formRef = useRef(null);
-  const [text, setText] = useState(() => textFromPoint(me));
-  const [where, setWhere] = useState(me?.dim ?? dim);
+  // Los campos son de la dimensión que se ve: muestran tu posición solo si estás ahí.
+  const shown = me?.dim === dim ? me : null;
+  const [text, setText] = useState(() => textFromPoint(shown));
+  const [where, setWhere] = useState(dim);
   const [failed, setFailed] = useState(false);
 
-  // Si "Tú" cambió por otro lado (el menú del punto), los campos lo siguen.
-  const meKey = me ? `${me.dim}|${me.x}|${me.z}` : '';
+  // "Tú" también cambia por otro lado (el menú del punto).
+  const shownKey = `${dim}|${shown?.x}|${shown?.z}`;
   useEffect(() => {
-    if (!me) return;
-    setText(textFromPoint(me));
-    setWhere(me.dim);
+    setText(textFromPoint(shown));
+    setWhere(dim);
+    setFailed(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [meKey]);
-  // Al pasar a otra dimensión en el mapa, lo que se escriba es de esa.
-  const dimRef = useRef(dim);
-  useEffect(() => {
-    if (dimRef.current !== dim) setWhere(dim);
-    dimRef.current = dim;
-  }, [dim]);
+  }, [shownKey]);
 
-  useEffect(() => {
-    if (!isTouch()) formRef.current?.querySelector('input')?.focus({ preventScroll: true });
-  }, []);
+  useEffect(() => focusToType(() => formRef.current?.querySelector('input')), []);
 
   function submit(e) {
     e.preventDefault();
@@ -83,6 +80,11 @@ function HereForm({ me, dim, onHere }) {
           {me ? 'Actualizar' : 'Ponerme aquí'}
         </button>
       </div>
+      {me && me.dim !== dim && (
+        <p className="map-tool-note">
+          Tu última posición es {axis('X', me.x)} · {axis('Z', me.z)} {IN_DIM[me.dim]}.
+        </p>
+      )}
       {failed && (
         <p id={errorId} className="map-field-error" role="alert">
           Escribe X y Z con números enteros, como 120 y -340.

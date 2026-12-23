@@ -35,7 +35,7 @@ export const BIOMES = {
   flower_forest: { label: 'Bosque de flores', dim: 'overworld', since: '1.1', other: 'florido' },
   birch_forest: { label: 'Bosque de abedules', dim: 'overworld' },
   old_growth_birch_forest: { label: 'Bosque de abedules altos', dim: 'overworld', since: '1.18', other: 'antiguo' },
-  dark_forest: { label: 'Bosque oscuro', dim: 'overworld', other: 'roble hongos gigantes' },
+  dark_forest: { label: 'Bosque oscuro', dim: 'overworld', other: 'roble oscuro' },
   pale_garden: { label: 'Jardín pálido', dim: 'overworld', since: '1.21.50', other: 'creaking roble palido' },
   dappled_forest: { label: 'Bosque moteado', dim: 'overworld', since: '26.40' },
   cherry_grove: { label: 'Arboleda de cerezos', dim: 'overworld', since: '1.20', other: 'cerezo rosa sakura' },

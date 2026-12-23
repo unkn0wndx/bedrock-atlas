@@ -307,19 +307,23 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
       select(null);
     }, [closeMenus, select]),
   });
-  const { tool } = toolSession;
+  const { tool, begin: beginTool } = toolSession;
   // "Tú" y el destino se recuerdan al cambiarlos, aunque después se cierre la herramienta.
   const hereTool = tool?.id === 'here' ? tool : null;
   useEffect(() => {
     if (hereTool && (hereTool.me !== here.me || hereTool.dest !== here.dest)) rememberHere(hereTool);
   }, [hereTool, here, rememberHere]);
+  const openHere = useCallback(() => {
+    beginTool('here');
+    setSheet((s) => (s === 'peek' ? 'half' : s));
+  }, [beginTool]);
   const overlay = useMemo(() => {
     const point = foundPoint?.dim === dim ? foundPoint : null;
     const me = meShape(here.me, dim);
     if (!point && !me) return toolSession.shapes;
     const shape = point && { kind: 'point', id: 'found', x: point.x, z: point.z, variant: 'target', label: `${axis('X', point.x)} · ${axis('Z', point.z)}` };
-    return [...(me ? [me] : []), ...(toolSession.shapes ?? []), ...(shape ? [shape] : [])];
-  }, [toolSession.shapes, foundPoint, dim, here.me]);
+    return [...(me ? [{ ...me, onTap: openHere }] : []), ...(toolSession.shapes ?? []), ...(shape ? [shape] : [])];
+  }, [toolSession.shapes, foundPoint, dim, here.me, openHere]);
 
   const copyToClipboard = useCallback(
     async (text, done) => setNotice((await copyText(text)) ? done : 'No se pudieron copiar las coordenadas'),
@@ -540,7 +544,8 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     onDim: (next, p) => switchDim(next, p && viewAt(p)),
     onShowPoints: (next, points) => {
       if (next !== dim) switchDim(next);
-      if (points.length > 1) camera.fit(points);
+      // Dos portales que se estorban suelen estar a pocos bloques en el mapa.
+      if (points.length > 1) camera.fit(points, { minBpp: 0.2 });
       else camera.fit([points[0]], { minBpp: 1 });
       showMap();
     },
