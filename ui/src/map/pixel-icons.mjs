@@ -584,6 +584,29 @@ export const PIXEL_ICONS = {
   ],
 };
 
+/** Íconos de capas que no son estructuras (filtros del mapa), con las mismas reglas. */
+export const LAYER_PIXEL_ICONS = {
+  // Slime: cubo verde con brillo arriba a la izquierda, ojos y boca.
+  slime_chunks: [
+    '................',
+    '................',
+    '..kkkkkkkkkkkk..',
+    '.kVVVVVVVVVVVVk.',
+    '.kVwVVVVVVVVVvk.',
+    '.kVVVVVVVVVVVvk.',
+    '.kVVkkVVVVkkVvk.',
+    '.kVVkkVVVVkkVvk.',
+    '.kVVVVVVVVVVVvk.',
+    '.kVVVVVkkkVVVvk.',
+    '.kVVVVVVVVVVVvk.',
+    '.kvvvvvvvvvvvvk.',
+    '..kkkkkkkkkkkk..',
+    '................',
+    '................',
+    '................',
+  ],
+};
+
 /** Para un tipo nuevo del motor que todavía no tiene dibujo: bloque de piedra con "?". */
 export const GENERIC_PIXEL_ICON = [
   '................',
@@ -637,7 +660,14 @@ const layerCache = new Map();
  * @returns {{ key: string, color: string, d: string }[]}
  */
 export function iconLayers(type) {
-  const rows = pixelIconFor(type);
+  return rowLayers(pixelIconFor(type));
+}
+
+/**
+ * Lo mismo para un dibujo cualquiera (por ejemplo, de LAYER_PIXEL_ICONS).
+ * @param {string[]} rows
+ */
+export function rowLayers(rows) {
   let layers = layerCache.get(rows);
   if (!layers) {
     const byKey = new Map();

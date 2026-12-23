@@ -7,7 +7,7 @@ El prototipo vive en un lienzo de diseño (privado del dueño del repo). Aquí e
 
 | Pantalla | Archivo | Qué muestra |
 |---|---|---|
-| Mapa | `Main.dc.html` | Mapa de biomas, estructuras con su estado, mis marcadores, capas, panel de detalle con estado, coordenadas reales si está movida y notas |
+| Mapa | `Main.dc.html` | Mapa de biomas, estructuras con su estado, mis marcadores, capas, panel de detalle con estado, coordenadas reales si está movida y notas. Los filtros por tipo y la cuadrícula se agregaron después (ver abajo) |
 | Mis mundos | `Mundos.dc.html` | Tarjetas de mundos con versión fijada y progreso, aviso de generación nueva, mundos encontrados en la PC |
 | Herramientas | `Herramientas.dc.html` | Atajo por el Nether (dónde poner cada portal) y chunks de slimes |
 | Respaldos | `Respaldos.dc.html` | Estado, carpeta, qué se guarda y qué no, historial, fotos del mapa |
@@ -40,10 +40,32 @@ El color nunca es la única pista: cada estado cambia también el aro (sólido o
 
 - Cada tipo tiene un ícono en pixel art de 16×16 dibujado aquí ([`ui/src/map/pixel-icons.mjs`](../../ui/src/map/pixel-icons.mjs)). No son texturas ni sprites del juego ni de otros mapas: solo toman lo que hace reconocible a cada estructura (su silueta y su material: arenisca, prismarina, purpur, piedra negra con oro, obsidiana llorona…).
 - Cada fila es un texto de 16 letras; cada letra es un color de la paleta común (`PALETTE`) y el punto es transparente. Contorno con `k` y luz desde arriba a la izquierda.
-- Tamaños: nítidos en múltiplos de 16 px. En el pin del mapa van a 20 px dentro de la cara de 28 px; 32 px en el panel de detalle; 16 px en la lista de la zona.
+- Tamaños: nítidos en múltiplos de 16 px. En el pin del mapa van a 20 px dentro de la cara de 28 px; 32 px en el panel de detalle, en los filtros y en los tipos de "En esta zona"; 16 px en la lista de la zona.
+- Las capas que no son estructuras usan el pin ámbar (mis marcadores), trazos (spawn, cuadrícula) y un slime en pixel art (`LAYER_PIXEL_ICONS` en el mismo archivo).
 - Como el ícono trae sus colores, el estado va en el pin: aro de color (sólido o punteado), fondo oscuro teñido de ese color e insignia en la esquina. Un halo oscuro alrededor del aro lo separa de los biomas claros (nieve, desierto).
 - Son decorativos (`aria-hidden`): el nombre lo dice el texto de al lado o el `aria-label` del pin.
 - Para un tipo nuevo: agrega sus 16 filas en `PIXEL_ICONS` con el nombre del motor como llave. `pixel-icons.test.mjs` revisa que todos los tipos tengan ícono, el tamaño y las letras. Mientras no tenga dibujo, sale con el genérico (bloque de piedra con "?").
+
+## Filtros del mapa
+
+- Arriba a la izquierda del mapa va un solo botón, **Filtros · 14 de 18 estructuras**, que abre un panel encima del mapa (no lo tapa todo el tiempo). Se cierra con la X, con Esc, tocando afuera o con Atrás en el teléfono. En el teléfono el panel ocupa el ancho.
+- El panel tiene **Mostrar todas** y **Ocultar todas** y un botón por tipo de estructura de la dimensión, con su ícono de 32 px y su nombre, en tres secciones: *Estructuras*, *Minas y tesoros* (son muchas: se ven solo de cerca) y *Poco confiables* (con aviso; "Mostrar todas" no las prende). Abajo, *En el mapa*: Mis marcadores, Spawn, Chunks de slimes (solo en la superficie) y Cuadrícula.
+- Cada botón es un interruptor (`aria-pressed`). Prendido: borde sólido de acento, fondo teñido y palomita; las poco confiables prendidas van en ámbar. Apagado: borde punteado, texto tenue, ícono apagado y la casilla vacía. Así el color no es la única pista.
+- Si un tipo prendido no se ve porque el mapa está muy lejos, su botón dice "Acércate para verlas" (cada tipo tiene su propio límite, el de su capa en `structure-types.mjs`). Junto al botón Filtros aparece "Acércate para ver más estructuras".
+- Lo elegido se recuerda en el equipo (`localStorage`: `atlas.map.typeChoices` y `atlas.map.layers`). Sin nada guardado, salen como su capa: minas, tesoros enterrados y mazmorras apagados; las poco confiables siguen el ajuste "Estructuras poco confiables" y lo que se elija en el mapa para ellas no se guarda. Un tipo nuevo del motor sale prendido.
+- **Chunks de slimes** es el mismo ajuste de Ajustes: cambiarlo en un lado lo cambia en el otro.
+
+## En esta zona
+
+- El panel de detalle dice cuántas estructuras y marcadores hay en lo que se ve, y abajo un botón por tipo con su ícono, su nombre y cuántas hay. Tocarlo lo oculta del mapa (el mismo filtro del panel): se queda en su lugar como "Oculto en el mapa" para poder prenderlo otra vez.
+- Los marcadores van en pastillas ámbar por categoría (Base 1, Granja 2). Los tipos que están muy lejos salen en "Acércate para ver" y los demás tipos ocultos en "Ocultos en el mapa", como botones chicos de 44 px que los vuelven a mostrar.
+- La lista de una por una sigue en "Ver la lista". El filtro por estado de la leyenda también cuenta aquí ("con filtro").
+
+## Cuadrícula
+
+- **Cuadrícula** (en Filtros) dibuja líneas con coordenadas: cada 16 · 2ⁿ bloques (16, 32, 64, …, siempre bordes de chunk), con el espacio que deje entre 60 y 120 px entre líneas. Arriba va la X de cada línea y a la izquierda la Z, en pastillas que cambian con el tema. Los ejes X = 0 y Z = 0 van más marcados. Sale también en la foto del mapa. Con la cuadrícula prendida, el botón Filtros se corre para no tapar las etiquetas.
+- **Cuadrícula de chunks** (en Ajustes) es otra cosa: líneas finas cada 16 bloques que solo se ven muy de cerca. Pueden ir juntas; entonces las de chunks quedan como líneas menores.
+- El cálculo está en `ui/src/map/grid-lines.mjs` (con pruebas) y los colores en las variables `--grid-*` de `ui/src/screens/map/map-filters.css`.
 
 ## Textos
 

@@ -46,7 +46,7 @@ function DevApp() {
       </div>
     );
   }
-  return <MapScreen world={params.has('empty') ? null : world} settings={settings} onNavigate={setScreen} />;
+  return <MapScreen world={params.has('empty') ? null : world} settings={settings} onNavigate={setScreen} onSettingsChanged={setSettings} />;
 }
 
 createRoot(document.getElementById('root')).render(
