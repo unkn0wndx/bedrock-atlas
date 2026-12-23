@@ -1,6 +1,7 @@
 // "¿Qué buscas?": quién lo vende, desde qué nivel, cuánto cuesta y qué bloque necesita.
 
 import { useState } from 'react';
+import { BOOKS_NEVER_SOLD } from '../../../../../core/guides/villagers/jobs.mjs';
 import { findSellers, searchSpares, searchWants, wantInfo } from '../../../../../core/guides/villagers/search.mjs';
 import Slot from '../kit/Slot.jsx';
 import SellerCard from './SellerCard.jsx';
@@ -11,7 +12,7 @@ const PRICES = 'Son los precios normales: suben si compras mucho lo mismo y baja
 
 /** Lo que conviene saber de algunas cosas, además de quién las vende. */
 const HINTS = {
-  enchanted_book: 'El encantamiento sale al azar. Mientras no comercies con él, rompe y vuelve a poner el atril para que cambie.',
+  enchanted_book: `El encantamiento sale al azar. Mientras no comercies con él, rompe y vuelve a poner el atril para que cambie. ${BOOKS_NEVER_SOLD}`,
   emerald: 'Lo más fácil de juntar para vender.',
   maps: 'Esas estructuras ya las puedes buscar en tu mapa, sin comprarlas.',
 };

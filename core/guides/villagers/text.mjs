@@ -61,7 +61,7 @@ function oddsText(all) {
  */
 export function tradeNotes(trade, odds = trade.odds ? [trade.odds] : []) {
   const notes = [];
-  if (trade.types) notes.push(`Lo vende el de ${options.format(trade.types.map((t) => VILLAGER_TYPES[t]))}.`);
+  if (trade.types) notes.push(`Puede venderlo el de ${options.format(trade.types.map((t) => VILLAGER_TYPES[t]))}.`);
   if (odds.length) notes.push(oddsText(odds));
   if (trade.note) notes.push(trade.note);
   return notes;

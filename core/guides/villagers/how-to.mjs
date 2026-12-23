@@ -33,7 +33,7 @@ export function jobSteps(jobId) {
   const it = block.article === 'una' ? 'la' : 'lo';
   return [
     { title: 'Consigue un aldeano adulto.', text: 'De una aldea, o deja que dos críen: 3 panes o 12 zanahorias, papas o betabeles para cada uno, y una cama libre. Los de túnica verde y los bebés no toman oficio.', place: VILLAGE },
-    { title: `Ponle una cama y ${the} ${block.name.toLowerCase()}.`, text: `A menos de 16 bloques de él y sin otro aldeano que ${it} use. Se vuelve ${name.toLowerCase()}.` },
+    { title: `Ponle una cama y ${the} ${block.name.toLowerCase()}.`, text: `A menos de 16 bloques de él, en el mismo piso y sin otro aldeano que ${it} use. Se vuelve ${name.toLowerCase()}.` },
     { title: 'Mira qué ofrece antes de comerciar.', text: `¿No te sirve? Rompe ${the} ${block.name.toLowerCase()}, espera a que pierda el oficio y pon${it} otra vez: cambian sus intercambios.` },
     { title: 'Haz un intercambio para fijarlo.', text: 'Desde ese momento se queda con su oficio y con lo que ofrece, aunque rompas el bloque.' },
     { title: 'Súbelo de nivel.', text: 'Cada intercambio le da experiencia. La insignia de su cinturón va de piedra a hierro, oro, esmeralda y diamante.' },
@@ -43,7 +43,7 @@ export function jobSteps(jobId) {
 
 /** Lo que hace falta para curar a un aldeano zombi. @type {readonly Need[]} */
 export const CURE_NEEDS = Object.freeze([
-  { item: 'splash_weakness', n: 1, note: 'En el sótano de un iglú hay una lista.' },
+  { item: 'splash_weakness', n: 1, note: 'En el sótano de un iglú hay una lista. En el juego sale como «Poción de debilidad de salpicadura».' },
   { item: 'golden_apple', n: 1, note: '8 lingotes de oro y una manzana, o el cofre del sótano del iglú. La encantada no sirve.' },
   { item: 'iron_bars', label: 'Barras de hierro y camas', note: 'Opcional: cerca de él, aceleran un poco la cura.' },
 ]);
@@ -87,7 +87,7 @@ export const EXPERIMENT_BOOKS = Object.freeze([
   { type: 'savanna', master: 'Filo III', others: ['Empuje', 'Maldición de atadura'] },
 ]);
 
-/** Donde no hay aldeas: hay que criar o curar a un aldeano ahí. @type {readonly MapPlace[]} */
+/** Donde no hay aldeas: el aldeano tiene que nacer ahí. @type {readonly MapPlace[]} */
 export const EXPERIMENT_BIOMES = Object.freeze([
   { kind: 'biome', id: 'swamp', dim: 'overworld' },
   { kind: 'biome', id: 'jungle', dim: 'overworld' },
