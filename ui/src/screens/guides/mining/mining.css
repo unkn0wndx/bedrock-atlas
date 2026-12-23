@@ -1,0 +1,440 @@
+/* A qué altura minar. Lo común de las guías está en ../kit/guides.css. */
+
+.mining-ores {
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+}
+
+.mining-ores .slot-item {
+  justify-content: flex-start;
+  padding: 4px 0;
+}
+
+/* En una ventana ancha, el dibujo va al lado; si no, justo después de la respuesta. */
+.mining-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+@media (min-width: 1000px) {
+  .mining-ores {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+
+  .mining-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+
+  .mining-heights {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* ---------- la respuesta ---------- */
+
+.mining-answer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.mining-answer h2 {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mining-answer-label {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.mining-answer-y {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 10vw, 40px);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.mining-spots {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mining-spots button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--text);
+  text-align: left;
+}
+
+.mining-spots button:hover {
+  border-color: var(--overlay-line);
+}
+
+.mining-spots strong {
+  flex: none;
+  min-width: 52px;
+  font-weight: 600;
+}
+
+.mining-facts,
+.mining-ranges dl {
+  margin: 0;
+}
+
+.mining-facts > div,
+.mining-ranges dl > div {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.mining-facts dt,
+.mining-ranges dt {
+  color: var(--muted);
+}
+
+.mining-facts dd,
+.mining-ranges dd {
+  margin: 0;
+}
+
+.mining-pickaxe {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* El pico de piedra casi no se ve sobre la tarjeta oscura. */
+.mining-pickaxe .structure-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 4px;
+  border-radius: 4px;
+  background: var(--raised);
+}
+
+.mining-inline {
+  display: block;
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font-weight: 500;
+  text-align: left;
+}
+
+.mining-inline:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+
+.mining-facts .mining-inline {
+  margin-bottom: -10px;
+}
+
+.mining-biomes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.mining-biomes h3 {
+  color: var(--muted);
+  font-size: inherit;
+  font-weight: 400;
+}
+
+.mining-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mining-find > .mining-small {
+  flex-basis: 100%;
+}
+
+.mining-small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.mining-how .mining-link {
+  align-self: flex-start;
+  height: auto;
+  padding-block: 8px;
+  text-align: left;
+  white-space: normal;
+}
+
+/* ---------- la columna del mundo ---------- */
+
+.mining-heights-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.mining-column {
+  flex: 1 1 46%;
+  display: flex;
+  min-width: 0;
+  max-width: 260px;
+  height: 480px;
+  margin: 8px 0;
+}
+
+.mining-axis {
+  position: relative;
+  flex: none;
+  width: 34px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mining-axis > * {
+  position: absolute;
+  right: 8px;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+
+.mining-axis strong {
+  color: var(--text);
+  font-size: 13px;
+}
+
+/* touch-action: aquí el dedo mueve la línea, no la página. */
+.mining-plot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border: 3px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--bg);
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.mining-zone,
+.mining-mark,
+.mining-cursor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+
+.mining-zone-name {
+  position: absolute;
+  right: 0;
+  margin-top: 2px;
+  padding: 0 2px;
+  white-space: nowrap;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.mining-zone-name[data-above] {
+  margin-top: -2px;
+  transform: translateY(-100%);
+}
+
+.mining-under,
+.mining-deep {
+  border-top: 1px dashed var(--overlay-line);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.mining-lava {
+  background: color-mix(in srgb, var(--nether) 24%, transparent);
+}
+
+.mining-floor,
+.mining-roof {
+  background: repeating-linear-gradient(135deg, var(--line-strong) 0 4px, var(--overlay-line) 4px 8px);
+}
+
+.mining-bars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: var(--accent);
+  pointer-events: none;
+}
+
+/* La buena altura: una marca en la orilla, junto a su número. */
+.mining-mark {
+  right: auto;
+  left: -9px;
+  width: 9px;
+  min-height: 4px;
+  background: var(--text);
+}
+
+.mining-cursor {
+  height: 0;
+  border-top: 2px solid var(--text);
+}
+
+.mining-cursor > span {
+  position: absolute;
+  right: -3px;
+  top: -1px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 13px;
+  font-weight: 600;
+  transform: translateY(-50%);
+}
+
+/* ---------- qué sale a esa altura ---------- */
+
+.mining-here {
+  flex: 1 1 54%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mining-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+
+.mining-step .btn-icon {
+  color: var(--text);
+  font-size: 20px;
+}
+
+.mining-step strong {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.mining-good {
+  font-weight: 500;
+}
+
+.mining-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mining-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+}
+
+.mining-list li[data-picked] {
+  background: var(--raised);
+}
+
+.mining-list .structure-icon {
+  flex: none;
+}
+
+.mining-list-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mining-list-name {
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.mining-list li[data-picked] .mining-list-name {
+  font-weight: 700;
+}
+
+.mining-list-level {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.mining-meter {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+}
+
+.mining-meter > span {
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--muted);
+}
+
+.mining-meter > span[data-on] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.mining-ranges summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-h);
+  color: var(--link);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+@media (max-width: 359px) {
+  .mining-heights-row {
+    gap: 8px;
+  }
+
+  .mining-step strong {
+    font-size: 16px;
+  }
+}
