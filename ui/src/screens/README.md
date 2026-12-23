@@ -16,3 +16,5 @@ Props que recibe cada pantalla:
 - `dataVersion` es un número que sube cuando una sincronización con otros dispositivos trajo cambios (ADR 0009): la pantalla vuelve a pedir sus datos sin vaciarse. Es opcional.
 - `onNavigate(screen, params?)` cambia de pantalla: `'map' | 'worlds' | 'tools' | 'backups' | 'settings'`. La pantalla de destino recibe `params`; `params.worldId` cambia el mundo actual.
 - Los datos se piden con `window.atlas` (ver el contrato). El motor y `core/tools` se importan directo.
+- Lo que puede hacer la plataforma se lee con `useCapabilities()` (`ui/src/api/capabilities.js`): en el teléfono no hay respaldos, mundos de la PC, archivos ni actualizaciones, y la pantalla de Respaldos no se abre. Una pantalla que use algo de eso lo esconde si la capacidad es `false`.
+- En el teléfono (`usePhoneLayout()`, `ui/src/components/phone.js`) la navegación va abajo y el mapa usa un panel que sube desde abajo. Un diálogo o panel abierto se cierra con el botón Atrás de Android usando `useBackHandler(abierto, cerrar)` (`ui/src/components/back-button.js`). `Modal` y los diálogos del mapa ya lo hacen.

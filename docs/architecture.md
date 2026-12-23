@@ -13,16 +13,18 @@
 │ engine/    WASM + index.mjs  │ platform/  Adaptadores:        │
 │ (mapa de la seed)            │  - desktop: Electron, SQLite,  │
 │                              │    carpeta del juego, OneDrive │
-│                              │  - web/teléfono (futuro)       │
+│                              │  - mobile: Android, sqlite-    │
+│                              │    wasm en OPFS (ADR 0010)     │
 └──────────────────────────────┴────────────────────────────────┘
 ```
 
 - **engine** solo calcula: biomas, estructuras, spawn. No guarda nada.
 - **core** define las interfaces que cada plataforma implementa (`Storage`, `BackupTarget`, `WorldSource`) y toda la lógica que no depende de dónde corre.
 - **platform/desktop** (Electron): el proceso principal abre la base SQLite, lee mundos de la carpeta del juego y escribe respaldos. El renderer (UI) le habla por IPC con una API tipada y limitada (`contextIsolation`, sin `nodeIntegration`).
+- **platform/mobile** (Android con Capacitor): la base es sqlite-wasm en OPFS, dentro de un Web Worker. La ventana le habla por `postMessage` con el mismo contrato. Lo que el teléfono no tiene (mundos de la PC, respaldos en carpeta, archivos, actualizaciones) lo dice `app.info().capabilities` y la interfaz lo esconde. Detalles: [ADR 0010](decisions/0010-app-de-android.md) y [`android.md`](android.md).
 - El motor corre en un **Web Worker** del renderer para generar los cuadros del mapa sin trabar la interfaz.
 
-Esta separación es la que permite, más adelante, llevar la app al teléfono reutilizando `engine/`, `core/` y `ui/`.
+Esta separación es la que permite usar `engine/`, `core/` y `ui/` sin cambios en el teléfono.
 
 ## Modelo de datos (SQLite)
 
