@@ -1102,6 +1102,9 @@
 .map-dialog :where(button) {
   cursor: pointer;
 }
+.map-dialog .map-btn-primary {
+  color: var(--on-accent);
+}
 .map-dialog-head {
   display: flex;
   align-items: center;

@@ -30,12 +30,14 @@ const sameFolder = (a, b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCas
  * @param {{
  *   worlds: import('../../../core/api/contract.mjs').World[],
  *   currentWorldId: string|null,
+ *   params?: { open?: 'add' }|null,
  *   onOpenWorld: (id: string) => void,
  *   onNavigate: (screen: string) => void,
  *   onWorldsChanged: () => Promise<unknown>|void,
  * }} props
+ *   params.open 'add': abre el diálogo de agregar (lo pide otra pantalla).
  */
-export default function WorldsScreen({ worlds, currentWorldId, onOpenWorld, onNavigate, onWorldsChanged }) {
+export default function WorldsScreen({ worlds, currentWorldId, params = null, onOpenWorld, onNavigate, onWorldsChanged }) {
   const caps = useCapabilities();
   const [genVersions, setGenVersions] = useState(null);
   const [newestGen, setNewestGen] = useState(null);
@@ -73,6 +75,10 @@ export default function WorldsScreen({ worlds, currentWorldId, onOpenWorld, onNa
       .catch(() => {});
     if (caps.localWorlds) scan(false);
   }, []);
+
+  useEffect(() => {
+    if (params?.open === 'add') setAddForm({ from: null });
+  }, [params]);
 
   // Un aviso sin nada que tocar se quita solo; el de "Abrir mapa" espera a que lo cierren.
   useEffect(() => {
@@ -197,7 +203,7 @@ export default function WorldsScreen({ worlds, currentWorldId, onOpenWorld, onNa
                 </button>
               )}
               {caps.worldFiles && (
-                <button type="button" className="btn" onClick={importer.importWorld} disabled={importer.opening}>
+                <button type="button" className="btn" data-spot="import-world" onClick={importer.importWorld} disabled={importer.opening}>
                   <WorldFileIcon name="import" size={16} strokeWidth={2} />
                   {importer.opening ? 'Abriendo…' : 'Importar mundo'}
                 </button>
@@ -250,7 +256,7 @@ export default function WorldsScreen({ worlds, currentWorldId, onOpenWorld, onNa
         {caps.localWorlds && (
           <section aria-labelledby="pc-titulo" className="section">
             <div className="section-head">
-              <h2 id="pc-titulo" className="section-title" ref={pcHeadingRef} tabIndex={-1}>
+              <h2 id="pc-titulo" className="section-title" data-spot="local-worlds" ref={pcHeadingRef} tabIndex={-1}>
                 Encontrados en esta PC
               </h2>
               <span className="section-note">Solo se leen el nombre, la semilla y la versión. La app nunca modifica la carpeta del juego.</span>
@@ -367,7 +373,7 @@ function WorldCard({ world, current, pending, justChanged, photos, onOpen, onRev
 
         <div className="world-card-meta">
           <span>{world.gameVersion ? `Bedrock ${world.gameVersion}` : 'Versión del juego sin anotar'}</span>
-          <span>Mapa fijado a la generación {world.genVersion}</span>
+          <span data-spot="generation">Mapa fijado a la generación {world.genVersion}</span>
           <span>
             {markers ? capitalize(plural(markers, 'marcador', 'marcadores')) : 'Sin marcadores'} · {opened}
           </span>
@@ -413,6 +419,7 @@ function WorldCard({ world, current, pending, justChanged, photos, onOpen, onRev
             Abrir mapa
           </button>
           <MenuButton
+            spot="world-more"
             className="btn-quiet"
             icon="more"
             text={exporting ? 'Exportando…' : 'Más'}
@@ -446,7 +453,7 @@ function SeedRow({ world, onCopied }) {
         <span className="small muted">Semilla</span>
         <span className="input-mono seed-value">{world.seed}</span>
       </span>
-      <button type="button" className="btn-icon" onClick={copy} aria-label={`Copiar la semilla de ${world.name}`} title={copied ? 'Copiada' : 'Copiar la semilla'}>
+      <button type="button" className="btn-icon" data-spot="seed" onClick={copy} aria-label={`Copiar la semilla de ${world.name}`} title={copied ? 'Copiada' : 'Copiar la semilla'}>
         {copied ? <Icon name="check" strokeWidth={2.2} color="var(--accent)" /> : <Icon name="copy" strokeWidth={2} />}
       </button>
     </div>

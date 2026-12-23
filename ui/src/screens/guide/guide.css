@@ -1,0 +1,364 @@
+/* La Guía: lista (fguide-) y fichas (ficha-). Los espacios, las tarjetas y los pasos son los de
+   guides/kit/guides.css. */
+
+/* ---------- lista ---------- */
+
+.fguide-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.fguide-top-text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.fguide-keys {
+  flex: none;
+}
+
+.fguide-bare {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  background: transparent;
+}
+
+.fguide-search {
+  flex: 1 1 260px;
+  max-width: 360px;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.fguide-search svg {
+  position: absolute;
+  left: 14px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.fguide-search .input {
+  width: 100%;
+  padding-left: 42px;
+}
+
+.fguide-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fguide-chip {
+  flex: none;
+  min-height: var(--control-h);
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.fguide-chip:hover {
+  background: var(--hover);
+}
+
+.fguide-chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.fguide-chip-count {
+  margin-left: 2px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.fguide-chip[aria-pressed='true'] .fguide-chip-count {
+  color: inherit;
+}
+
+.fguide-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fguide-section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.fguide-slots {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fguide-slots > li {
+  display: flex;
+}
+
+.fguide-slots .slot-item {
+  flex: 1 1 auto;
+}
+
+/* ---------- ficha ---------- */
+
+.ficha-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.ficha-head .page-lead {
+  margin-top: 4px;
+}
+
+.ficha-try {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.ficha-try-text {
+  min-width: 0;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ficha-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.ficha-main,
+.ficha-side,
+.ficha-section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ficha-main,
+.ficha-side {
+  gap: 24px;
+}
+
+.ficha-section {
+  gap: 12px;
+}
+
+.ficha-recipe {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: clamp(8px, 3vw, 28px);
+  padding: 8px 0;
+}
+
+.ficha-recipe-step {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(8px, 3vw, 28px);
+  min-width: 0;
+}
+
+/* El + y la flecha van a la altura del centro del espacio (72 px). */
+.ficha-recipe-step > svg {
+  flex: none;
+  margin-top: 25px;
+}
+
+.ficha-part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 136px;
+  min-width: 0;
+  text-align: center;
+}
+
+.ficha-part-label {
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.ficha-step {
+  padding-top: 3px;
+  color: var(--text-2);
+}
+
+.ficha-step strong {
+  color: var(--text);
+}
+
+.ficha-when,
+.ficha-related {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ficha-when > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ficha-when svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.ficha-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.ficha-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.ficha-facts dt {
+  flex: 0 0 92px;
+  color: var(--muted);
+}
+
+.ficha-facts dd {
+  flex: 1 1 140px;
+  margin: 0;
+}
+
+.btn.ficha-link {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+/* ---------- teclas y gestos ---------- */
+
+.ficha-controls {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.ficha-controls > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 6px 0;
+}
+
+.ficha-controls > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.ficha-controls dt {
+  flex: 0 0 132px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.ficha-controls dd {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-2);
+}
+
+.ficha-controls kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 7px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  background: var(--raised);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 860px) {
+  .ficha-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 599px) {
+  .fguide-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  .fguide-top-text {
+    flex-basis: 100%;
+  }
+
+  .fguide-keys {
+    order: 3;
+  }
+
+  /* Las categorías se deslizan en un renglón, de orilla a orilla. */
+  .fguide-chips {
+    flex-wrap: nowrap;
+    margin: 0 -16px;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .ficha-head .guide-head-text {
+    flex-basis: 200px;
+  }
+
+  .ficha-try {
+    flex: 1 1 100%;
+  }
+
+  .ficha-part {
+    width: auto;
+    max-width: 104px;
+  }
+
+  .ficha-recipe,
+  .ficha-recipe-step {
+    gap: 6px;
+  }
+
+  .ficha-recipe-step > svg {
+    width: 18px;
+  }
+
+  .ficha-controls dt {
+    flex-basis: 116px;
+  }
+}

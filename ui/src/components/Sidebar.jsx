@@ -3,21 +3,12 @@
 
 import { useCapabilities } from '../api/capabilities.js';
 import Icon from './Icon.jsx';
-import WorldThumbnail from './WorldThumbnail.jsx';
+import WorldSwitch from './WorldSwitch.jsx';
+import { NAV_ITEMS } from './nav-items.js';
 import { usePhoneLayout } from './phone.js';
-import { PLATFORM_LABELS, capitalize, folderPlace, formatTimeAgo, keepText } from './format.js';
+import { capitalize, folderPlace, formatTimeAgo, keepText } from './format.js';
 import { showSyncSection, syncFailure, useSyncStatus } from './sync-status.js';
 import { useUpdateStatus } from './update-status.js';
-
-export const NAV_ITEMS = [
-  { id: 'home', label: 'Inicio', icon: 'home' },
-  { id: 'map', label: 'Mapa', icon: 'map' },
-  { id: 'worlds', label: 'Mis mundos', icon: 'worlds' },
-  { id: 'backups', label: 'Respaldos', icon: 'backups' },
-  // En el teléfono la barra de abajo no tiene lugar para la guía: se abre desde Inicio.
-  { id: 'guide', label: 'Guía', icon: 'guide', phone: false },
-  { id: 'settings', label: 'Ajustes', icon: 'settings' },
-];
 
 /**
  * @param {{
@@ -40,26 +31,7 @@ export default function Sidebar({ screen, world, backupStatus, settings, onNavig
         <span className="brand-name">Bedrock Atlas</span>
       </div>
 
-      <button type="button" className="world-switch" onClick={() => onNavigate('worlds')} title="Cambiar de mundo">
-        {world ? (
-          <>
-            <WorldThumbnail world={world} className="world-switch-thumb" />
-            <span className="world-switch-text">
-              <span className="visually-hidden">Mundo actual: </span>
-              <span className="world-switch-name">{world.name}</span>
-              <span className="world-switch-meta">
-                {PLATFORM_LABELS[world.platform] ?? world.platform} · {world.gameVersion ? `Bedrock ${world.gameVersion}` : 'versión sin anotar'}
-              </span>
-            </span>
-          </>
-        ) : (
-          <span className="world-switch-text">
-            <span className="world-switch-name">Sin mundo</span>
-            <span className="world-switch-meta">Agrega uno para ver su mapa</span>
-          </span>
-        )}
-        <Icon name="chevronsUpDown" size={16} strokeWidth={2} color="var(--muted)" />
-      </button>
+      <WorldSwitch world={world} onOpen={() => onNavigate('worlds')} />
 
       <ul className="nav-list">
         {items.map((item) => (

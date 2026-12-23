@@ -24,8 +24,8 @@ import { atlas } from '../api/atlas.js';
 import { screenAvailable, useCapabilities } from '../api/capabilities.js';
 import { useBackHandler } from '../components/back-button.js';
 import { Icon, MarkerShape, PixelIcon } from '../map/icons.jsx';
-import { intentDim, intentStart, targetProblem } from '../map/map-intent.mjs';
-import { pointMenuItems, toolDef } from '../map/map-tools.mjs';
+import { deathDraft, intentDim, intentNotice, intentStart, targetProblem } from '../map/map-intent.mjs';
+import { pointMenuItems, setDestination, toolDef } from '../map/map-tools.mjs';
 import MapView, { SLIME_MAX_BPP } from '../map/MapView.jsx';
 import { buildItems, coordsText, filterByStatus, markKey, progressOf, toItem } from '../map/marks.mjs';
 import { meShape } from '../map/here-tool.mjs';
@@ -162,6 +162,9 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   const [pointMenu, setPointMenu] = useState(null);
   /** Menú del botón "Herramientas": { sx, sy } del botón. */
   const [toolsMenu, setToolsMenu] = useState(null);
+  /** Lo que otra pantalla pidió abrir: los filtros (sube de uno en uno) y la búsqueda. */
+  const [filterKey, setFilterKey] = useState(0);
+  const [searchAsk, setSearchAsk] = useState(null);
   /** Lugar al que se llegó por coordenadas: se señala en el mapa hasta que se elige otra cosa. */
   const [foundPoint, setFoundPoint] = useState(null);
 
@@ -445,6 +448,19 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     setNotice(`Marcador “${m.name}” ${id ? 'actualizado' : 'guardado'}`);
   };
 
+  // "Morí aquí" desde Inicio o la guía: el marcador queda como destino de "Estoy aquí".
+  const saveDeath = async (values) => {
+    const { created, error } = await data.createMarkers([values]);
+    if (error) throw error;
+    const [m] = created;
+    setLayer('markers', true);
+    setMarkerDialog(null);
+    beginTool('here', (t) => setDestination(t, m, m.dim, { markerId: m.id, death: true }));
+    switchDim(m.dim, { cx: m.x + 0.5, cz: m.z + 0.5, bpp: Math.min(bpp, PLACE_BPP) });
+    setSheet((s) => (s === 'peek' ? 'half' : s));
+    setNotice(`Marcador “${m.name}” guardado`);
+  };
+
   // Cambio rápido desde el panel del marcador (por ahora, el color).
   const restyleMarker = (marker, patch) =>
     attempt(`marker-${marker.id}`, `No se pudo cambiar el marcador “${marker.name}”`, () => data.updateMarker(marker.id, patch));
@@ -554,11 +570,58 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
       }
     }
     onIntentDone?.();
-    if (intent.type === 'tool') beginTool(intent.tool, intentStart(intent, dim, here.me));
-    else if (intent.type === 'pick') onSearchPick(intent.pick);
-    else if (intent.type === 'marker') setMarkerDialog({ ...centerOfView(), y: null, ...intent.initial });
+    runIntent(intent);
+    const said = intentNotice(intent);
+    if (said) setNotice(said);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intent, placed, data.ready, dim, typesReady]);
+
+  function runIntent(asked) {
+    switch (asked.type) {
+      case 'tool':
+        beginTool(asked.tool, intentStart(asked, dim, here.me));
+        break;
+      case 'pick':
+        onSearchPick(asked.pick);
+        break;
+      case 'marker':
+        setMarkerDialog({ ...centerOfView(), y: null, ...asked.initial });
+        break;
+      case 'death':
+        setMarkerDialog(deathDraft(here.me, dim, new Date()));
+        break;
+      case 'goto':
+        setGoTo(centerOfView());
+        break;
+      case 'search':
+        setSearchAsk({ text: asked.text ?? '', key: Date.now() });
+        break;
+      case 'filters':
+        setFilterKey((n) => n + 1);
+        break;
+      case 'layer':
+        if (asked.layer !== 'slimes') setLayer(asked.layer, true);
+        else {
+          if (!slimes) toggleSlimes();
+          const v = camera.getView();
+          if (v && v.bpp > SLIME_MAX_BPP) camera.setView({ ...v, bpp: SLIME_MAX_BPP });
+        }
+        break;
+      case 'unchecked':
+        statusFilter.onOnlyUnchecked();
+        break;
+      case 'zone':
+        setSheet((s) => (s === 'peek' ? 'half' : s));
+        break;
+      case 'point-menu': {
+        const at = centerOfView();
+        const { width, height } = mapRef.current.getSize();
+        setPointMenu({ ...at, sx: width / 2, sy: height / 2 });
+        break;
+      }
+      default:
+    }
+  }
 
   /** Centra otra dimensión en un punto (o esta, si ya es la que se ve). */
   const viewAt = (p) => ({ cx: p.x + 0.5, cz: p.z + 0.5, bpp: Math.min(bpp, PLACE_BPP) });
@@ -634,6 +697,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
             scope={{ types: typesHere, enabled, farTypes: active.farTypes, items: zoneItems, center }}
             onPick={onSearchPick}
             onShowType={showType}
+            ask={searchAsk}
           />
         }
         onAddMarker={() => setMarkerDialog({ ...centerOfView(), y: null })}
@@ -699,6 +763,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
               onHideAll={typeChoices.hideAll}
               extras={filterExtras}
               gridOn={layers.grid}
+              openKey={filterKey}
               emptyHint={nothingInView && center ? emptyViewHint({ dim, bpp, center }) : null}
             />
             {(engineError || data.error) && (
@@ -783,7 +848,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
         </MapSheet>
       </div>
       {markerDialog && (
-        <MarkerDialog initial={markerDialog} dimLabel={DIM_LABELS[dim]} onSubmit={(values) => saveMarker(values, markerDialog.id)} onClose={closeMarkerDialog} />
+        <MarkerDialog initial={markerDialog} dimLabel={DIM_LABELS[dim]} onSubmit={(values) => (markerDialog.death ? saveDeath(values) : saveMarker(values, markerDialog.id))} onClose={closeMarkerDialog} />
       )}
       {goTo && (
         <GoToDialog
