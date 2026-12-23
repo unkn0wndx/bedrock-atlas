@@ -22,8 +22,6 @@ Requisitos: Windows 10 u 11 de 64 bits.
 
 ### En Android
 
-> El APK se publica a partir de la versión 0.3.0. Mientras tanto, la última versión solo trae el instalador de Windows.
-
 1. En el teléfono, entra a la [última versión](https://github.com/unkn0wndx/bedrock-atlas/releases/latest) y descarga `Bedrock-Atlas-<versión>.apk`.
 2. Ábrelo desde la descarga o desde la app Archivos. La primera vez, Android te pide permiso para instalar apps desde ahí: **Configuración** → activa **Permitir de esta fuente** y vuelve.
 3. Toca **Instalar**. Como no viene de la Play Store, Play Protect puede preguntar: elige instalar de todos modos.
