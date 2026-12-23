@@ -42,6 +42,10 @@ platform/
     services.mjs        Implementa el contrato sobre core/db; lo que no hay falla con un mensaje en español
     sqlite.mjs          sqlite-wasm en OPFS con la forma de node:sqlite
     db-worker.mjs       Worker que abre la base y responde cada método
+    sync.mjs            Sincronización del teléfono (corre en el Worker; ADR 0011)
+    host.mjs            El Worker le pide a la ventana leer y escribir en la carpeta (plugin de Android)
+scripts/
+  android-signing-setup.ps1  Crea la llave de firma del APK y sube los secretos (se corre una vez; docs/release.md)
 docs/
   architecture.md       Capas, modelo de datos, respaldos, sincronización
   engine-update.md      Procedimiento para actualizar el motor
