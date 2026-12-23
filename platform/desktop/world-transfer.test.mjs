@@ -9,6 +9,8 @@ import { after, test } from 'node:test';
 import { WORLD_FILE_FORMAT } from '../../core/api/contract.mjs';
 import { createServices } from './services.mjs';
 
+const APP_VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
+
 const PNG = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82, 7, 7, 7);
 const MINUTE = 60_000;
 
@@ -61,7 +63,7 @@ test('exportar escribe un .atlas.json legible, sin archivos temporales', async (
 
   const raw = JSON.parse(text);
   assert.equal(raw.format, WORLD_FILE_FORMAT);
-  assert.equal(raw.app.version, '0.1.0');
+  assert.equal(raw.app.version, APP_VERSION);
   assert.equal(raw.exportedAt, new Date(2026, 11, 22, 21, 5, 0).toISOString());
   assert.deepEqual(raw.world, { name: 'Mundo de prueba', seed: '-899768065723880815', platform: 'pc', gameVersion: '1.21.132', genVersion: '1.21.60', isCustomMap: false });
   assert.equal(raw.marks.length, 2);
