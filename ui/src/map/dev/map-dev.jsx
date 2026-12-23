@@ -12,11 +12,8 @@ import '@fontsource-variable/inter';
 import '@fontsource/space-grotesk/500.css';
 import '@fontsource/space-grotesk/600.css';
 import '../../styles/tokens.css';
+import './install-atlas.mjs'; // antes que la pantalla: ui/src/api/atlas.js lee window.atlas al cargar
 import MapScreen from '../../screens/MapScreen.jsx';
-import { installMemoryAtlas } from './memory-atlas.mjs';
-
-// Solo aquí: si no hay window.atlas (navegador sin Electron), se usa uno en memoria.
-if (!window.atlas) installMemoryAtlas();
 
 function DevApp() {
   const params = new URLSearchParams(window.location.search);
