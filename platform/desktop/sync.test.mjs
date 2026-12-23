@@ -282,6 +282,14 @@ test('un archivo a medias, dañado o de una versión más nueva se salta sin rom
   status = await phone.services.sync.now();
   assert.equal(status.devices.find((d) => d.deviceId === pcId).problem, null);
   assert.equal((await phone.services.worlds.get(world.id)).name, 'Mundo de prueba');
+
+  // Si otra vez llega a medias, se sigue viendo su nombre y no se borra nada.
+  writeFileSync(pcFile, good.slice(0, 100));
+  status = await phone.services.sync.now();
+  const again = status.devices.find((d) => d.deviceId === pcId);
+  assert.equal(again.name, 'PC-SALA');
+  assert.match(again.problem, /incompleto/);
+  assert.equal((await phone.services.worlds.get(world.id)).name, 'Mundo de prueba');
   await close(pc, phone);
 });
 

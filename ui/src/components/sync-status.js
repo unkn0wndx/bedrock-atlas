@@ -28,7 +28,7 @@ export function describeSync(status, now = new Date()) {
   if (!status) return { tone: 'muted', text: '', problems: [] };
   const problems = (status.devices ?? [])
     .filter((d) => d.problem)
-    .map((d) => `No se pudo leer lo de «${d.name ?? 'otro dispositivo'}»: ${d.problem}`);
+    .map((d) => (d.name ? `No se pudo leer lo de «${d.name}»: ${d.problem}` : `No se pudo leer el archivo de otro dispositivo: ${d.problem}`));
   switch (status.state) {
     case 'off':
       return { tone: 'muted', text: 'Apagada. Elige una carpeta para tener tus mundos en tus otros dispositivos.', problems: [] };

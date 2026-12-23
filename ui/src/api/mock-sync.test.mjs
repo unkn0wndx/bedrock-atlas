@@ -105,11 +105,13 @@ test('un archivo dañado de otro dispositivo se salta con un mensaje claro', asy
   await pc.sync.now();
   const path = `${FOLDER}\\${syncFileName(PC)}`;
   const good = files.get(path);
+  await phone.sync.now();
   files.set(path, good.slice(0, 50));
   let status = await phone.sync.now();
   assert.equal(status.state, 'idle');
   assert.match(status.devices[0].problem, /incompleto/);
-  assert.deepEqual(await phone.worlds.list(), []);
+  assert.equal(status.devices[0].name, 'PC de la sala'); // el de la vez anterior
+  assert.equal((await phone.worlds.list()).length, 1); // lo que ya llegó no se borra
   files.set(path, good);
   status = await phone.sync.now();
   assert.equal(status.devices[0].problem, null);

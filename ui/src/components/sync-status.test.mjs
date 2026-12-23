@@ -30,6 +30,9 @@ test('describeSync dice el estado en palabras simples', () => {
   );
   assert.equal(withProblem.text, 'Sincronizado hace 2 min · Otros dispositivos: Teléfono');
   assert.deepEqual(withProblem.problems, ['No se pudo leer lo de «Tableta»: El archivo está incompleto.']);
+  assert.deepEqual(describeSync({ ...base, devices: [{ deviceId: 'y', name: null, updatedAt: null, problem: 'El archivo está dañado.' }] }, NOW).problems, [
+    'No se pudo leer el archivo de otro dispositivo: El archivo está dañado.',
+  ]);
   assert.deepEqual(describeSync(null), { tone: 'muted', text: '', problems: [] });
 });
 

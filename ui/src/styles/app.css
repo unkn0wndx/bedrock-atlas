@@ -1054,6 +1054,10 @@ a:hover {
   width: min(260px, 100%);
 }
 
+.setting-help.warn-text {
+  color: var(--warn-text);
+}
+
 /* ---------- diálogos ---------- */
 
 .modal {

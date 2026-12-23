@@ -216,6 +216,7 @@ export function createMockAtlas(options = {}) {
     const prefix = inFolder(folder, '');
     const remotes = [];
     const devices = [];
+    const before = new Map(sync.devices.map((d) => [d.deviceId, d]));
     for (const [path, text] of [...files].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
       if (!path.startsWith(prefix)) continue;
       const id = deviceIdFromFileName(path.slice(prefix.length));
@@ -230,7 +231,8 @@ export function createMockAtlas(options = {}) {
       } catch (error) {
         problem = error.message;
       }
-      devices.push({ deviceId: id, name: file?.device.name ?? null, updatedAt: file?.writtenAt ?? null, problem });
+      const last = before.get(id); // si esta vez no se pudo leer, lo que se sabía de la vez anterior
+      devices.push({ deviceId: id, name: file?.device.name ?? last?.name ?? null, updatedAt: file?.writtenAt ?? last?.updatedAt ?? null, problem });
     }
     const plan = planSync({ local: syncState(), remotes, now: nowIso(), revive: sync.revive });
     if (plan.hasWork) {

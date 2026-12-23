@@ -389,6 +389,7 @@ export async function createServices({
       const known = new Set(engine.versions.map((v) => v.name));
       const remotes = [];
       const devices = [];
+      const before = new Map(sync.devices.map((d) => [d.deviceId, d]));
       for (const entry of entries) {
         let problem = entry.problem;
         if (entry.file) {
@@ -399,10 +400,11 @@ export async function createServices({
             remotes.push({ deviceId: entry.deviceId, state: entry.file.state });
           }
         }
+        // Si esta vez no se pudo leer, se muestra lo que se sabía de la vez anterior.
         devices.push({
           deviceId: entry.deviceId,
-          name: entry.file?.device.name ?? null,
-          updatedAt: entry.file?.writtenAt ?? null,
+          name: entry.file?.device.name ?? before.get(entry.deviceId)?.name ?? null,
+          updatedAt: entry.file?.writtenAt ?? before.get(entry.deviceId)?.updatedAt ?? null,
           problem,
         });
       }
