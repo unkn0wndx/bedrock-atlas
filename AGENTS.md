@@ -24,6 +24,8 @@ core/                   Dominio sin dependencias de plataforma (corre igual en e
   tools/                Coordenadas, atajo por el Nether y chunks de slimes (ver docs/tools.md)
   worlds/leveldat.mjs   Lector de level.dat (NBT little-endian) → nombre, seed, versión
 app/electron/           Proceso principal, preload (expone window.atlas) y lanzador de desarrollo
+  quit.mjs              Cierre: espera el respaldo y deja volver a abrir la app mientras tanto
+  recover-database.mjs  Pregunta qué hacer si atlas.db está dañada (ADR 0015)
 app/mobile/             Entrada del teléfono: window.atlas sobre un Worker, botón Atrás, Vite y comandos android:*
 app/android/            Proyecto nativo de Android (Capacitor). Sus carpetas build/ no se suben
 capacitor.config.json   Id, nombre y carpeta de la UI del teléfono (dist-android/)
@@ -37,6 +39,8 @@ platform/
   desktop/              Adaptadores de Node/Electron
     services.mjs        Implementa el contrato: abre la base, respaldos, mundos de la PC
     bedrock-worlds.mjs  Busca los mundos de Bedrock en esta PC (solo lectura)
+    folders.mjs         Dónde no se puede escribir: la carpeta del juego
+    recovery.mjs        Busca el último respaldo sano y aparta la base dañada sin borrarla
     sync-folder.mjs     Id del dispositivo y archivos de la carpeta de sincronización
   mobile/               Adaptadores del teléfono (ADR 0010)
     services.mjs        Implementa el contrato sobre core/db; lo que no hay falla con un mensaje en español
