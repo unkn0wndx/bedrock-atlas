@@ -156,7 +156,7 @@ export default function FirstWorld({ onNavigate, onOpenWorld, onWorldsChanged })
               </span>
               <span className="home-row-text">
                 <span className="strong">¿Ya la usas en la PC?</span>
-                <span className="home-row-meta">Une este teléfono con la misma carpeta y llegan tus mundos.</span>
+                <span className="home-row-meta">Une este teléfono con tu PC y llegan tus mundos.</span>
               </span>
               <Icon name="arrowRight" size={16} color="var(--muted)" />
             </button>

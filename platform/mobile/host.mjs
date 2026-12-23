@@ -10,6 +10,8 @@
 //
 // Sin DOM: se prueba con Node.
 
+import { googleError } from '../../core/sync/google-drive.mjs';
+
 /**
  * Operaciones que la ventana sabe hacer. Cada una devuelve una promesa.
  * - device()                      → { id, name }: id de este dispositivo (fuera de la base) y su nombre.
@@ -20,8 +22,10 @@
  * - read(uri, name, id)           → texto UTF-8 del archivo. Con id lee justo ese (puede haber dos con el mismo nombre).
  * - write(uri, name, text)        → { size, mode }: escribe (o reemplaza) el archivo y borra sus copias.
  * - forget(uri)                   → suelta el permiso de una carpeta que ya no se usa.
+ * - googleAvailable()             → boolean: ¿el teléfono tiene los servicios de Google?
+ * - googleToken(rejected)         → el acceso a la carpeta oculta de Google Drive, sin mostrar nada.
  */
-export const HOST_OPS = Object.freeze(['device', 'access', 'describe', 'list', 'read', 'write', 'forget']);
+export const HOST_OPS = Object.freeze(['device', 'access', 'describe', 'list', 'read', 'write', 'forget', 'googleAvailable', 'googleToken']);
 
 /** Eventos de la ventana: la app volvió al frente o se fue al fondo. */
 export const HOST_EVENTS = Object.freeze(['foreground', 'background']);
@@ -76,9 +80,9 @@ export function createHostClient(post, { timeoutMs = HOST_TIMEOUT_MS, setTimer =
 }
 
 /**
- * La carpeta de sincronización (FolderPort de sync-folder.mjs) sobre `call` de createHostClient.
+ * La carpeta de sincronización (FolderPort de core/sync/folder-port.mjs) sobre `call` de createHostClient.
  * @param {(op: string, ...args: any[]) => Promise<any>} call
- * @returns {import('./sync-folder.mjs').FolderPort}
+ * @returns {import('../../core/sync/folder-port.mjs').FolderPort}
  */
 export function createFolderPort(call) {
   return {
@@ -93,6 +97,22 @@ export function createFolderPort(call) {
     forget: async (uri) => {
       await call('forget', uri);
     },
+  };
+}
+
+/**
+ * De dónde saca el Worker el acceso a Google Drive (`getToken` de core/sync/google-drive.mjs).
+ * @param {(op: string, ...args: any[]) => Promise<any>} call
+ */
+export function createGoogleToken(call) {
+  return async ({ rejected = null } = {}) => {
+    try {
+      return String(await call('googleToken', rejected));
+    } catch (error) {
+      if (error?.code === 'OFFLINE' || error?.code === 'TIMEOUT') throw googleError('OFFLINE', error);
+      if (['NEEDS_CONSENT', 'CANCELLED', 'UNAVAILABLE'].includes(error?.code)) throw googleError('NO_ACCESS', error);
+      throw googleError('BUSY', error);
+    }
   };
 }
 

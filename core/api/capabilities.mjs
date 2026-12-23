@@ -19,9 +19,11 @@
  * @property {boolean} folderPaths    Las carpetas son rutas del disco: se pueden sugerir (OneDrive) y mostrar tal cual.
  *   Sin esto (el teléfono), la carpeta de sincronización se elige con el selector del sistema
  *   (dialog.pickFolder) y se guarda como permiso; se muestra con `sync.status().folderLabel`.
+ * @property {boolean} googleDrive    Conectar con Google (sync.connectGoogle): en el teléfono hacen falta los
+ *   servicios de Google; en el escritorio, que la app se haya compilado con sus credenciales (ADR 0019).
  */
 
-export const CAPABILITY_KEYS = /** @type {const} */ (['localWorlds', 'worldFiles', 'backups', 'fileDialogs', 'showInFolder', 'updates', 'folderPaths']);
+export const CAPABILITY_KEYS = /** @type {const} */ (['localWorlds', 'worldFiles', 'backups', 'fileDialogs', 'showInFolder', 'updates', 'folderPaths', 'googleDrive']);
 
 /** @type {Readonly<Capabilities>} */
 export const DESKTOP_CAPABILITIES = Object.freeze(

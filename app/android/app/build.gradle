@@ -58,6 +58,11 @@ android {
         }
     }
     buildTypes {
+        // Otro id (y otro nombre, en src/debug/res): la de depuración se instala junto a la publicada, sin
+        // tocar sus datos. Con el mismo id, Android pediría desinstalarla, porque la firma es otra.
+        debug {
+            applicationIdSuffix ".prueba"
+        }
         release {
             if (releaseSigned) signingConfig signingConfigs.release
             minifyEnabled true
@@ -72,6 +77,8 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // El permiso de Google Drive (GoogleAccessPlugin.kt, ADR 0019).
+    implementation "com.google.android.gms:play-services-auth:$rootProject.ext.playServicesAuthVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

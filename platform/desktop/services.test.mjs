@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
+import { DESKTOP_CAPABILITIES } from '../../core/api/capabilities.mjs';
 import { API_METHODS, MAIN_PROCESS_METHODS } from '../../core/api/contract.mjs';
 import { LATEST_SCHEMA_VERSION, MIGRATIONS, getSchemaVersion } from '../../core/db/index.mjs';
 import { TAG } from '../../core/worlds/leveldat.mjs';
@@ -61,6 +62,7 @@ test('una base nueva queda migrada, sin respaldos, y app.info dice las versiones
     version: APP_VERSION,
     newestGenVersion: engine.versions[engine.versions.length - 1].name,
     dataDir,
+    capabilities: { ...DESKTOP_CAPABILITIES, googleDrive: false },
   });
   assert.deepEqual(await services.worlds.list(), []);
   assert.deepEqual(await services.backups.list(), []);

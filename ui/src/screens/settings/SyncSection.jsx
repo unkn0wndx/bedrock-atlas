@@ -1,6 +1,7 @@
-// Ajustes → Sincronización (ADR 0009): la carpeta compartida (de OneDrive, Google Drive u otra
-// nube), el nombre de este dispositivo, "Sincronizar ahora" y cómo va cada dispositivo.
-// No hay cuentas ni servidores: cada dispositivo deja su archivo en la carpeta y lee los de los demás.
+// Ajustes → Sincronización: conectar con Google (ADR 0019) o elegir una carpeta compartida de
+// cualquier nube (ADR 0009), el nombre de este dispositivo, "Sincronizar ahora" y cómo va cada
+// dispositivo. No hay servidores propios: cada dispositivo deja su archivo ahí y lee los de los demás.
+// Se usa Google o la carpeta, no las dos.
 //
 // En el teléfono (sin `folderPaths`) la carpeta se elige con el selector de Android, que no
 // sugiere ninguna ni muestra rutas: los textos guían para elegir la misma carpeta de la PC.
@@ -10,6 +11,7 @@ import { atlas } from '../../api/atlas.js';
 import { useCapabilities } from '../../api/capabilities.js';
 import { friendlyFolder } from '../../components/format.js';
 import { describeSync, useSyncStatus } from '../../components/sync-status.js';
+import { isGooglePlace } from '../../../../core/sync/google-drive.mjs';
 
 const NAME_MAX = 40;
 
@@ -26,8 +28,10 @@ export default function SyncSection({ settings, save, onError }) {
   const phone = !caps.folderPaths;
   const [name, setName] = useState(settings.deviceName ?? '');
   const [now, setNow] = useState(() => new Date());
-  const ids = { folder: useId(), name: useId(), nameHelp: useId(), state: useId() };
+  const [connecting, setConnecting] = useState(false);
+  const ids = { google: useId(), folder: useId(), name: useId(), nameHelp: useId(), state: useId() };
   const folder = settings.syncFolder ?? null;
+  const google = isGooglePlace(folder);
   const suggested = phone ? null : (status?.suggestedFolder ?? null);
   const folderText = folder ? (status?.folder === folder && status?.folderLabel) || (phone ? 'Carpeta elegida' : friendlyFolder(folder)) : null;
   const syncing = status?.state === 'syncing';
@@ -56,6 +60,17 @@ export default function SyncSection({ settings, save, onError }) {
     }
   }
 
+  async function connectGoogle() {
+    setConnecting(true);
+    try {
+      await chooseFolder(await atlas.sync.connectGoogle());
+    } catch (err) {
+      onError(err.message);
+    } finally {
+      setConnecting(false);
+    }
+  }
+
   async function turnOff() {
     if (await save({ syncFolder: null })) await refresh();
   }
@@ -75,33 +90,65 @@ export default function SyncSection({ settings, save, onError }) {
       <h2 id="s-sincronizacion" className="eyebrow settings-title">
         Sincronización
       </h2>
-      {/* Sin carpeta no hay «Sincronizar ahora»: lo que se señala es dónde elegirla. */}
-      <div className="setting-row" data-spot={folder ? 'syncFolder' : 'syncFolder sync-now'}>
-        <div className="setting-label">
-          <span className="strong" id={ids.folder}>
-            Carpeta compartida
-          </span>
-          <span className="setting-help" title={folder && !phone ? folder : undefined}>
-            {folderText ?? 'Ninguna: la sincronización está apagada'}
-          </span>
-          {phone ? <PhoneFolderHelp /> : <DesktopFolderHelp canUseOneDrive={Boolean(suggested) && !folder} />}
+      {/* Sin elegir dónde no hay «Sincronizar ahora»: lo que se señala es dónde elegirlo. */}
+      {(caps.googleDrive || google) && (
+        <div className="setting-row" data-spot={folder ? 'syncFolder' : 'syncFolder sync-now'}>
+          <div className="setting-label">
+            <span className="strong" id={ids.google}>
+              Google Drive
+            </span>
+            {google ? (
+              <span className="setting-help">
+                Conectado. Tus mundos, marcadores y estructuras revisadas se guardan en una carpeta oculta de tu Google Drive. «Desconectar» solo
+                apaga la sincronización aquí: no borra nada.
+              </span>
+            ) : (
+              <span className="setting-help">
+                Lo más fácil: conecta la misma cuenta de Google en cada dispositivo. La app solo puede ver su propia carpeta, no el resto de tu Drive.
+              </span>
+            )}
+          </div>
+          <div className="sync-buttons">
+            {google ? (
+              <button type="button" className="btn" onClick={turnOff} aria-describedby={ids.google}>
+                Desconectar
+              </button>
+            ) : (
+              <button type="button" className={folder ? 'btn' : 'btn btn-primary'} onClick={connectGoogle} disabled={connecting} aria-describedby={ids.google}>
+                {connecting ? 'Conectando…' : 'Conectar con Google'}
+              </button>
+            )}
+          </div>
         </div>
-        <div className="sync-buttons">
-          {!folder && suggested && (
-            <button type="button" className="btn btn-primary" onClick={() => chooseFolder(suggested)} title={suggested}>
-              Usar OneDrive
+      )}
+      {!google && (
+        <div className="setting-row" data-spot={caps.googleDrive ? undefined : folder ? 'syncFolder' : 'syncFolder sync-now'}>
+          <div className="setting-label">
+            <span className="strong" id={ids.folder}>
+              {caps.googleDrive ? 'O una carpeta compartida' : 'Carpeta compartida'}
+            </span>
+            <span className="setting-help" title={folder && !phone ? folder : undefined}>
+              {folderText ?? (caps.googleDrive ? 'Ninguna' : 'Ninguna: la sincronización está apagada')}
+            </span>
+            {phone ? <PhoneFolderHelp /> : <DesktopFolderHelp canUseOneDrive={Boolean(suggested) && !folder} />}
+          </div>
+          <div className="sync-buttons">
+            {!folder && suggested && (
+              <button type="button" className={caps.googleDrive ? 'btn' : 'btn btn-primary'} onClick={() => chooseFolder(suggested)} title={suggested}>
+                Usar OneDrive
+              </button>
+            )}
+            <button type="button" className="btn" onClick={pickFolder} aria-describedby={ids.folder}>
+              {folder ? 'Cambiar…' : 'Elegir carpeta…'}
             </button>
-          )}
-          <button type="button" className="btn" onClick={pickFolder} aria-describedby={ids.folder}>
-            {folder ? 'Cambiar…' : 'Elegir carpeta…'}
-          </button>
-          {folder && (
-            <button type="button" className="btn" onClick={turnOff} aria-describedby={ids.folder}>
-              Apagar
-            </button>
-          )}
+            {folder && (
+              <button type="button" className="btn" onClick={turnOff} aria-describedby={ids.folder}>
+                Apagar
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       <div className="setting-row" data-spot="deviceName">
         <div className="setting-label">
           <label htmlFor={ids.name} className="strong">

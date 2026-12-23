@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const ANDROID_DIR = join(ROOT, 'app', 'android');
 export const APP_ID = 'io.github.unkn0wndx.bedrockatlas';
+/** La de depuración lleva otro id (app/android/app/build.gradle): no toca los datos de la publicada. */
+export const DEBUG_APP_ID = `${APP_ID}.prueba`;
 export const DEBUG_APK = join(ANDROID_DIR, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk');
 const WIN = process.platform === 'win32';
 
@@ -89,7 +91,7 @@ function install(env, device) {
   const adb = adbPath(env);
   const target = device ? ['-s', device] : [];
   run(adb, [...target, 'install', '-r', DEBUG_APK], { env });
-  run(adb, [...target, 'shell', 'am', 'start', '-n', `${APP_ID}/.MainActivity`], { env });
+  run(adb, [...target, 'shell', 'am', 'start', '-n', `${DEBUG_APP_ID}/${APP_ID}.MainActivity`], { env });
 }
 
 function main(argv) {

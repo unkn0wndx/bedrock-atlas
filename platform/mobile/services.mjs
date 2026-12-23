@@ -28,6 +28,7 @@ export const UNAVAILABLE = Object.freeze({
   backups: 'Los respaldos en una carpeta solo están en la app de la PC. En el teléfono tus datos se guardan dentro de la app.',
   dialogs: 'En el teléfono solo se elige la carpeta de sincronización (Ajustes → Sincronización).',
   showInFolder: 'En el teléfono no hay explorador de archivos.',
+  google: 'Conectar con Google solo funciona en la app del teléfono.',
   updates: 'La app del teléfono se actualiza instalando la versión nueva.',
 });
 
@@ -47,7 +48,8 @@ const unavailable = (message) => async () => {
  *   getEngine?: () => Promise<any>,
  *   safetyCopy?: ((kind: 'pre-migration'|'pre-gen-change'|'pre-sync'|'pre-delete') => Promise<void>)|null,
  *   migrations?: readonly import('../../core/db/migrations.mjs').Migration[],
- *   folder?: import('./sync-folder.mjs').FolderPort|null,
+ *   folder?: import('../../core/sync/folder-port.mjs').FolderPort|null,
+ *   google?: import('../../core/sync/folder-port.mjs').FolderPort|null,
  *   device?: { id?: string, name?: string }|null,
  *   syncTiming?: Partial<typeof import('./sync.mjs').MOBILE_SYNC_TIMING>,
  * }} options
@@ -57,6 +59,7 @@ const unavailable = (message) => async () => {
  *   - safetyCopy: copia interna de la base antes de migrar, de cambiar la generación de un mundo,
  *     de borrar un mundo o de aplicar el borrado de un mundo que llegó de otro dispositivo.
  *   - folder: el plugin de la carpeta de sincronización (null: sin sincronización, como en el navegador).
+ *   - google: la carpeta oculta de Google Drive (null: el teléfono no tiene los servicios de Google).
  *   - device: id de este dispositivo (guardado fuera de la base) y su nombre, del plugin. Sin un
  *     id válido no se sincroniza.
  *   - syncTiming: tiempos de la sincronización en segundo plano (para pruebas).
@@ -71,6 +74,7 @@ export async function createMobileServices({
   safetyCopy = null,
   migrations = MIGRATIONS,
   folder = null,
+  google = null,
   device = null,
   syncTiming = {},
 } = /** @type {any} */ ({})) {
@@ -124,6 +128,7 @@ export async function createMobileServices({
 
   const sync = createMobileSync({
     folder: deviceId ? folder : null,
+    google: deviceId ? google : null,
     deviceId: deviceId ?? globalThis.crypto.randomUUID(),
     appVersion,
     now,
@@ -171,7 +176,7 @@ export async function createMobileServices({
             newestGenVersion: engine.versions[engine.versions.length - 1].name,
             dataDir,
             platform,
-            capabilities: { ...MOBILE_CAPABILITIES },
+            capabilities: { ...MOBILE_CAPABILITIES, googleDrive: Boolean(deviceId && google) },
           };
         }),
       showInFolder: unavailable(UNAVAILABLE.showInFolder),
@@ -280,13 +285,14 @@ export async function createMobileServices({
     sync: {
       status: async () => sync.status(),
       now: () => sync.now(),
+      connectGoogle: unavailable(UNAVAILABLE.google),
     },
 
     settings: {
       get: () => exclusive(async () => r().settings.get()),
       set: async (patch) => {
         if (isObject(patch) && patch.backupFolder !== undefined) throw new Error(UNAVAILABLE.backups);
-        // La carpeta de sincronización es el permiso que dio el selector de Android (content://…).
+        // La carpeta de sincronización es el permiso que dio el selector de Android (content://…), o Google Drive.
         if (isObject(patch) && typeof patch.syncFolder === 'string') await sync.checkFolder(patch.syncFolder.trim());
         return exclusive(async () => {
           const settings = r().settings.set(patch);

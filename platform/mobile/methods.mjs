@@ -18,6 +18,7 @@ export const MOBILE_METHODS = Object.freeze(API_METHODS.filter((name) => !MOBILE
 
 /**
  * Métodos que atiende la ventana en lugar del Worker, porque usan un plugin nativo:
- * `dialog.pickFolder` abre el selector de carpetas de Android (solo para la sincronización).
+ * `dialog.pickFolder` abre el selector de carpetas de Android (solo para la sincronización) y
+ * `sync.connectGoogle`, la ventana de Google para dar el permiso.
  */
-export const WINDOW_METHODS = Object.freeze(['dialog.pickFolder']);
+export const WINDOW_METHODS = Object.freeze(['dialog.pickFolder', 'sync.connectGoogle']);

@@ -18,6 +18,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { BACKUP_KINDS, WORLD_FILE_EXTENSION } from '../../core/api/contract.mjs';
+import { DESKTOP_CAPABILITIES } from '../../core/api/capabilities.mjs';
 import {
   backupsToRotate,
   compareNewestFirst,
@@ -747,7 +748,12 @@ export async function createServices({
       info: () =>
         exclusive(async () => {
           const engine = await getEngine();
-          return { version: appVersion, newestGenVersion: engine.versions[engine.versions.length - 1].name, dataDir: dir };
+          return {
+            version: appVersion,
+            newestGenVersion: engine.versions[engine.versions.length - 1].name,
+            dataDir: dir,
+            capabilities: { ...DESKTOP_CAPABILITIES, googleDrive: false },
+          };
         }),
     },
 
@@ -940,6 +946,9 @@ export async function createServices({
           await syncOnce();
           return syncStatus();
         }),
+      connectGoogle: async () => {
+        throw new Error('Conectar con Google todavía no está en la app de la PC.');
+      },
     },
 
     settings: {

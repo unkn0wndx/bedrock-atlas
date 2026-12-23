@@ -4,8 +4,8 @@
 //
 // Además, la ventana hace lo que el Worker no puede: llamar al plugin nativo de la carpeta de
 // sincronización (FolderAccess). El Worker le pide cada operación y la ventana responde
-// (platform/mobile/host.mjs). `dialog.pickFolder` lo atiende la ventana directamente: abre el
-// selector de carpetas de Android.
+// (platform/mobile/host.mjs). `dialog.pickFolder` y `sync.connectGoogle` los atiende la ventana
+// directamente: abren el selector de carpetas de Android y la ventana de Google.
 
 import { serveHostRequest } from '../../platform/mobile/host.mjs';
 import { MOBILE_METHODS, WINDOW_METHODS } from '../../platform/mobile/methods.mjs';
@@ -55,6 +55,7 @@ export function createWorkerAtlas(port, { host = null } = {}) {
   /** Métodos que atiende la ventana (con el plugin), si lo hay. */
   const local = {
     'dialog.pickFolder': host?.pickFolder ? () => host.pickFolder() : null,
+    'sync.connectGoogle': host?.connectGoogle ? () => host.connectGoogle() : null,
   };
 
   const api = {};

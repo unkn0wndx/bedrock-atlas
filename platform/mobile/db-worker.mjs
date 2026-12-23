@@ -9,7 +9,8 @@
 // carpeta y la ventana le avisa cuando la app se va al fondo o vuelve (mensajes en host.mjs).
 
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
-import { HOST_EVENTS, createFolderPort, createHostClient } from './host.mjs';
+import { createGoogleDrivePort } from '../../core/sync/google-drive.mjs';
+import { HOST_EVENTS, createFolderPort, createGoogleToken, createHostClient } from './host.mjs';
 import { openPersistentDatabase } from './sqlite.mjs';
 import { createMobileServices, dispatch } from './services.mjs';
 
@@ -31,6 +32,7 @@ async function open() {
   // El id de este dispositivo lo guarda el plugin fuera de la base (y fuera de la copia de
   // seguridad de Android). Sin plugin (en el navegador) no hay sincronización.
   const device = await host.call('device').catch(() => null);
+  const google = device !== null && (await host.call('googleAvailable').catch(() => false)) === true;
   const store = await openPersistentDatabase(sqlite3);
   try {
     const services = await createMobileServices({
@@ -39,6 +41,7 @@ async function open() {
       dataDir: 'Dentro de la app, en este teléfono',
       safetyCopy: store.safetyCopy,
       folder: device ? createFolderPort(host.call) : null,
+      google: google ? createGoogleDrivePort({ getToken: createGoogleToken(host.call) }) : null,
       device,
     });
     services.startBackgroundSync();

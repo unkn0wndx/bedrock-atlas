@@ -1,4 +1,4 @@
-// Estado de la sincronización por carpeta (ADR 0009) para la interfaz: Ajustes y el armazón,
+// Estado de la sincronización (ADR 0009 y 0019) para la interfaz: Ajustes y el armazón,
 // que vuelve a pedir los datos cuando una sincronización trae cambios (sube `revision`).
 //
 // Todas las pantallas comparten una sola consulta. sync.status() es barato (no espera a la
@@ -7,6 +7,7 @@
 import { useSyncExternalStore } from 'react';
 import { atlas } from '../api/atlas.js';
 import { formatDaysAgo, formatTimeAgo } from './format.js';
+import { isGooglePlace } from '../../../core/sync/google-drive.mjs';
 
 const POLL_MS = 15_000;
 const POLL_BUSY_MS = 1_500;
@@ -53,7 +54,7 @@ function describeJoin({ name, into }) {
 export function describeSync(status, now = new Date()) {
   if (!status) return { tone: 'muted', text: '', devices: [], joined: [] };
   if (status.state === 'off') {
-    return { tone: 'muted', text: 'Apagada. Elige una carpeta para tener tus mundos en tus otros dispositivos.', devices: [], joined: [] };
+    return { tone: 'muted', text: 'Apagada. Enciéndela para tener tus mundos en tus otros dispositivos.', devices: [], joined: [] };
   }
   const devices = (status.devices ?? []).map((d) => describeDevice(d, now));
   const joined = (status.joined ?? []).map(describeJoin);
@@ -64,7 +65,10 @@ export function describeSync(status, now = new Date()) {
   if (!status.lastSyncAt) return { tone: 'muted', text: 'Todavía no se sincroniza', devices, joined };
   const when = `Sincronizado ${formatTimeAgo(status.lastSyncAt, now)}`;
   // Sin nadie más en la carpeta no hay nada sincronizado todavía: no se muestra como que todo está bien.
-  if (!devices.length) return { tone: 'muted', text: `${when}. Solo está este dispositivo. ¿Elegiste la misma carpeta en el otro?`, devices, joined };
+  if (!devices.length) {
+    const hint = isGooglePlace(status.folder) ? 'Conecta la misma cuenta de Google en el otro.' : '¿Elegiste la misma carpeta en el otro?';
+    return { tone: 'muted', text: `${when}. Solo está este dispositivo. ${hint}`, devices, joined };
+  }
   if (status.devices.some((d) => d.problem)) return { tone: 'warn', text: `${when}, pero hay algo que revisar:`, devices, joined };
   return { tone: 'ok', text: when, devices, joined };
 }

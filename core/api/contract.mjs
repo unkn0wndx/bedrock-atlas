@@ -157,7 +157,7 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {boolean} showChunkGrid
  * @property {boolean} showSlimeChunks
  * @property {boolean} checkUpdates
- * @property {string|null} syncFolder    Carpeta compartida para sincronizar (null = apagada). Es de este dispositivo: no viaja en los respaldos.
+ * @property {string|null} syncFolder    Carpeta compartida para sincronizar, o Google Drive (GOOGLE_PLACE de core/sync; null = apagada). Es de este dispositivo: no viaja en los respaldos.
  *   En el teléfono es el permiso (content://…/tree/…) que dio el selector de carpetas de Android.
  * @property {string} deviceName          Cómo ven a este dispositivo los demás. Por defecto, el nombre de la PC.
  *
@@ -260,6 +260,7 @@ export const API = {
 
   'sync.status': '() => SyncStatus',
   'sync.now': '() => SyncStatus  // lee los archivos de los demás dispositivos, une y escribe el de este (ADR 0009)',
+  'sync.connectGoogle': '() => string|null  // abre Google para dar el permiso y devuelve el valor para el ajuste syncFolder (null si se canceló). Desconectar: syncFolder = null (ADR 0019)',
 
   'settings.get': '() => Settings',
   'settings.set': '(patch) => Settings',

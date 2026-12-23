@@ -7,7 +7,7 @@
 // 3. Los íconos de la barra de estado siguen el tema de la app (claro u oscuro).
 // 4. La sincronización por carpeta: el Worker usa el plugin FolderAccess a través de la
 //    ventana, y sabe cuándo la app vuelve al frente (sincroniza) o se va al fondo (escribe
-//    su archivo).
+//    su archivo). Con Google Drive, el permiso lo da el plugin GoogleAccess (ADR 0019).
 //
 // Compilar: npm run android:build (ver docs/android.md).
 
@@ -15,8 +15,10 @@ import { App } from '@capacitor/app';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { installMobileAtlas, notifyWorker } from './bridge.mjs';
 import { nativeFolderHost } from './folder-access.mjs';
+import { nativeGoogleHost } from './google-access.mjs';
 
-const { worker } = installMobileAtlas({ host: nativeFolderHost() });
+const folderHost = nativeFolderHost();
+const { worker } = installMobileAtlas({ host: folderHost && { ...folderHost, ...nativeGoogleHost() } });
 document.documentElement.dataset.platform = 'android';
 
 if (Capacitor.isNativePlatform()) {

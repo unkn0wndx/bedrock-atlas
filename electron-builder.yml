@@ -25,6 +25,7 @@ files:
   - engine/dist/**/*
   - dist-ui/**/*
   - "!**/*.test.mjs"
+  - "!**/*.test-helper.mjs"
 
 # Sin módulos nativos: SQLite es node:sqlite, que viene con Electron.
 npmRebuild: false

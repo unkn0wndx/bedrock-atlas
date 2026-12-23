@@ -11,13 +11,15 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { createFolderHost } from '../../app/mobile/folder-access.mjs';
-import { syncFileName } from '../../core/sync/index.mjs';
+import { createGoogleHost } from '../../app/mobile/google-access.mjs';
+import { fakeGoogleDrive } from '../../core/sync/google-drive.test-helper.mjs';
+import { GOOGLE_MESSAGES, GOOGLE_PLACE, NO_ACCESS_MESSAGE, createGoogleDrivePort, syncFileName } from '../../core/sync/index.mjs';
 import { loadEngine } from '../../engine/index.mjs';
 import { createServices } from '../desktop/services.mjs';
-import { createFolderPort, createHostClient, serveHostRequest } from './host.mjs';
+import { createFolderPort, createGoogleToken, createHostClient, serveHostRequest } from './host.mjs';
 import { createMobileServices } from './services.mjs';
 import { openMemoryDatabase } from './sqlite.mjs';
-import { NO_ACCESS_MESSAGE, folderLabel, isTreeUri } from './sync-folder.mjs';
+import { folderLabel, isTreeUri } from './sync-folder.mjs';
 import { SYNC_UNAVAILABLE } from './sync.mjs';
 
 const MIN = 60_000;
@@ -100,9 +102,30 @@ function fakeNativePlugin(dir, { rename = true } = {}) {
   };
 }
 
-/** Worker ↔ ventana: el cliente del Worker y la ventana que llama al plugin, con mensajes clonados. */
-function workerToWindow(native) {
-  const host = createFolderHost(native);
+/** El plugin GoogleAccess de mentira: los mismos métodos y códigos de error que GoogleAccessPlugin.kt. */
+function fakeGooglePlugin(tokens = ['bueno']) {
+  const state = { granted: false, answer: 'accept', offline: false, cleared: [] };
+  return {
+    state,
+    available: async () => ({ available: true }),
+    async authorize({ ask }) {
+      if (state.offline) throw nativeError('sin red', 'OFFLINE');
+      if (!state.granted) {
+        if (!ask) throw nativeError('falta el permiso', 'NEEDS_CONSENT');
+        if (state.answer === 'cancel') throw nativeError('cancelado', 'CANCELLED');
+        state.granted = true;
+      }
+      return { token: tokens[Math.min(state.cleared.length, tokens.length - 1)] };
+    },
+    async clearToken({ token }) {
+      state.cleared.push(token);
+    },
+  };
+}
+
+/** Worker ↔ ventana: el cliente del Worker y la ventana que llama a los plugins, con mensajes clonados. */
+function workerToWindow(native, nativeGoogle) {
+  const host = { ...createFolderHost(native), ...(nativeGoogle && createGoogleHost(nativeGoogle)) };
   const client = createHostClient((msg) => {
     serveHostRequest(host, structuredClone(msg)).then((reply) => client.receive(structuredClone(reply)));
   });
@@ -115,10 +138,10 @@ function clockAt(ms) {
 }
 
 /** El teléfono, como lo arma db-worker.mjs: id del plugin, carpeta por la ventana, copia interna. */
-async function phone(dir, { native = fakeNativePlugin(dir), safetyCopy, clock = clockAt(START + 30_000), syncTiming } = {}) {
-  const pipe = workerToWindow(native);
+async function phone(dir, { native = fakeNativePlugin(dir), safetyCopy, clock = clockAt(START + 30_000), syncTiming, drive = null, nativeGoogle = drive && fakeGooglePlugin(), deviceId = PHONE_ID } = {}) {
+  const pipe = workerToWindow(native, nativeGoogle);
   const copies = [];
-  const device = await pipe.call('device');
+  const device = { ...(await pipe.call('device')), id: deviceId };
   const services = await createMobileServices({
     db: openMemoryDatabase(sqlite3),
     appVersion: '0.1.0',
@@ -126,10 +149,11 @@ async function phone(dir, { native = fakeNativePlugin(dir), safetyCopy, clock = 
     getEngine: async () => engine,
     safetyCopy: safetyCopy ?? (async (kind) => copies.push(kind)),
     folder: createFolderPort(pipe.call),
+    google: drive && createGoogleDrivePort({ getToken: createGoogleToken(pipe.call), fetch: drive.fetch }),
     device,
     syncTiming,
   });
-  return { services, native, host: pipe.host, copies, clock };
+  return { services, native, nativeGoogle, host: pipe.host, copies, clock };
 }
 
 /** La PC, con sus servicios de verdad y la carpeta compartida. */
@@ -637,4 +661,95 @@ test('si la carpeta ya no está, dice que hay que elegirla otra vez', async () =
   const status = await tel.services.sync.now();
   assert.match(status.lastError, /No se encuentra la carpeta de sincronización.*elígela otra vez/);
   await tel.services.close();
+});
+
+/** Conecta Google como lo hace Ajustes: el permiso y luego settings.set. */
+async function connectGoogle(p) {
+  const place = await p.host.connectGoogle();
+  if (place) await p.services.settings.set({ syncFolder: place });
+  return place;
+}
+
+test('dos teléfonos con la misma cuenta de Google se pasan todo, sin tocar carpetas', async () => {
+  const { dir } = newRoot();
+  const drive = fakeGoogleDrive();
+  const one = await phone(dir, { drive });
+  const two = await phone(dir, { drive, deviceId: '7a2d3b5f-9c4e-4d6f-8a81-2b3c4d5e6f70', clock: clockAt(START + MIN) });
+  assert.equal((await one.services.app.info()).capabilities.googleDrive, true);
+
+  const world = await one.services.worlds.add(sampleWorld());
+  const casa = await one.services.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 10, z: -20 });
+  assert.equal(await connectGoogle(one), GOOGLE_PLACE);
+  let status = await one.services.sync.now();
+  assert.equal(status.state, 'idle', status.lastError);
+  assert.equal(status.folderLabel, 'Google Drive');
+  assert.deepEqual(status.devices, []);
+
+  await connectGoogle(two);
+  status = await two.services.sync.now();
+  assert.equal(status.lastError, null);
+  assert.deepEqual(status.devices.map((d) => d.deviceId), [PHONE_ID]);
+  assert.deepEqual((await two.services.markers.list(world.id, 'overworld')).map((m) => m.name), ['Casa']);
+
+  two.clock.advance(MIN);
+  await two.services.markers.update(casa.id, { name: 'Casa del árbol' });
+  await two.services.sync.now();
+  one.clock.advance(3 * MIN);
+  await one.services.sync.now();
+  assert.deepEqual((await one.services.markers.list(world.id, 'overworld')).map((m) => m.name), ['Casa del árbol']);
+
+  assert.equal(drive.files.length, 2, 'un archivo por dispositivo');
+  assert.deepEqual(readdirSync(dir), []);
+  // Sin cambios no se vuelve a escribir.
+  const before = drive.requests.filter((r) => !r.startsWith('GET')).length;
+  await one.services.sync.now();
+  assert.equal(drive.requests.filter((r) => !r.startsWith('GET')).length, before);
+});
+
+test('cancelar en Google no cambia nada, y desconectar no borra lo que hay en Drive', async () => {
+  const { dir } = newRoot();
+  const drive = fakeGoogleDrive();
+  const tel = await phone(dir, { drive });
+  tel.nativeGoogle.state.answer = 'cancel';
+  assert.equal(await connectGoogle(tel), null);
+  assert.equal((await tel.services.sync.status()).state, 'off');
+  await assert.rejects(tel.services.settings.set({ syncFolder: GOOGLE_PLACE }), { message: GOOGLE_MESSAGES.NO_ACCESS });
+
+  tel.nativeGoogle.state.answer = 'accept';
+  await tel.services.worlds.add(sampleWorld());
+  await connectGoogle(tel);
+  await tel.services.sync.now();
+  await tel.services.settings.set({ syncFolder: null });
+  assert.equal((await tel.services.sync.status()).state, 'off');
+  assert.equal(drive.files.length, 1);
+  assert.equal((await tel.services.worlds.list()).length, 1);
+});
+
+test('si se quita el permiso o no hay internet lo dice, y se recupera solo', async () => {
+  const { dir } = newRoot();
+  const drive = fakeGoogleDrive({ accept: ['nuevo'] });
+  const nativeGoogle = fakeGooglePlugin(['vencido', 'nuevo']);
+  const tel = await phone(dir, { drive, nativeGoogle });
+  await tel.services.worlds.add(sampleWorld());
+  await connectGoogle(tel);
+  let status = await tel.services.sync.now();
+  assert.equal(status.lastError, null, 'el acceso vencido se cambia por otro sin molestar');
+  assert.deepEqual(nativeGoogle.state.cleared, ['vencido']);
+
+  nativeGoogle.state.offline = true;
+  status = await tel.services.sync.now();
+  assert.equal(status.state, 'error');
+  assert.equal(status.lastError, GOOGLE_MESSAGES.OFFLINE);
+  nativeGoogle.state.offline = false;
+  nativeGoogle.state.granted = false;
+  assert.equal((await tel.services.sync.now()).lastError, GOOGLE_MESSAGES.NO_ACCESS);
+  nativeGoogle.state.granted = true;
+  assert.equal((await tel.services.sync.now()).lastError, null);
+});
+
+test('un teléfono sin los servicios de Google no ofrece conectarse', async () => {
+  const { dir } = newRoot();
+  const tel = await phone(dir);
+  assert.equal((await tel.services.app.info()).capabilities.googleDrive, false);
+  await assert.rejects(tel.services.settings.set({ syncFolder: GOOGLE_PLACE }));
 });

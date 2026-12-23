@@ -19,11 +19,14 @@ import {
 } from '../../../core/worlds/atlas-file.mjs';
 import {
   DEVICE_NAME_MAX,
+  GOOGLE_LABEL,
+  GOOGLE_PLACE,
   applySyncPlan,
   buildSyncFile,
   collectRemotes,
   deviceIdFromFileName,
   isDeviceId,
+  isGooglePlace,
   newestPerDevice,
   parseSyncFile,
   planSync,
@@ -245,7 +248,7 @@ export function createMockAtlas(options = {}) {
 
   async function syncNow() {
     const folder = syncFolder();
-    if (!folder) throw new Error('La sincronización está apagada: primero elige una carpeta.');
+    if (!folder) throw new Error('La sincronización está apagada: primero conecta Google o elige una carpeta.');
     const known = await genVersions().catch(() => null);
     const knownGenVersions = known ? new Set(known) : { has: () => true };
     const { remotes, devices } = collectRemotes(readOtherDevices(folder), { knownGenVersions, previous: sync.devices });
@@ -271,6 +274,7 @@ export function createMockAtlas(options = {}) {
     return clone({
       state: folder ? (sync.lastError ? 'error' : 'idle') : 'off',
       folder,
+      folderLabel: isGooglePlace(folder) ? GOOGLE_LABEL : null,
       suggestedFolder: SUGGESTED_SYNC_FOLDER,
       deviceId,
       deviceName: state.settings.deviceName,
@@ -711,6 +715,10 @@ export function createMockAtlas(options = {}) {
         await syncNow();
         return syncStatus();
       },
+      async connectGoogle() {
+        // En el navegador no se conecta de verdad: se simula una carpeta vacía de Google Drive.
+        return GOOGLE_PLACE;
+      },
     },
 
     settings: {
@@ -741,7 +749,7 @@ export function createMockAtlas(options = {}) {
               if (typeof value !== 'boolean') throw new Error(`El ajuste "${key}" debe ser sí o no.`);
               break;
             case 'syncFolder':
-              if (value === null) break;
+              if (value === null || isGooglePlace(value)) break;
               if (typeof value !== 'string' || !/^([a-z]:[\\/]|\\\\|\/)/i.test(value.trim())) throw new Error('Elige una carpeta completa para sincronizar');
               value = value.trim();
               break;

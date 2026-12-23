@@ -2,7 +2,7 @@
 // (formato y unión de core/sync, aplicar con core/db/sync.mjs), con lo propio del teléfono:
 //
 // - La carpeta se lee y se escribe con el plugin FolderAccess, que corre en la ventana
-//   (sync-folder.mjs, host.mjs). Esa parte va fuera de la cola de la base: si el proveedor de
+//   (core/sync/folder-port.mjs, host.mjs), o Google Drive con internet (google-drive.mjs). Esa parte va fuera de la cola de la base: si el proveedor de
 //   OneDrive tarda en bajar un archivo, el mapa sigue respondiendo. Solo unir y aplicar
 //   (que es rápido) toma la cola.
 // - Las vueltas de sincronización y las escrituras del archivo propio van en fila (una a la
@@ -18,18 +18,26 @@
 
 import { SYNC_REVIVE_KEY } from '../../core/db/sync.mjs';
 import {
+  GOOGLE_LABEL,
+  NO_ACCESS_MESSAGE,
   blockedMessage,
   buildSyncFile,
   collectRemotes,
+  folderErrorMessage,
+  googleError,
+  isGooglePlace,
   parseReviveRecord,
   planSync,
+  readFolder,
+  readOwnFile,
   safetyKindFor,
   serializeSyncFile,
   syncFileDataKey,
   syncFileName,
   withConflicts,
+  writeOwnFile,
 } from '../../core/sync/index.mjs';
-import { NO_ACCESS_MESSAGE, folderErrorMessage, folderLabel, isTreeUri, readFolder, readOwnFile, writeOwnFile } from './sync-folder.mjs';
+import { folderLabel, isTreeUri } from './sync-folder.mjs';
 
 /** Tiempos de la sincronización en segundo plano (ms). */
 export const MOBILE_SYNC_TIMING = Object.freeze({
@@ -42,9 +50,13 @@ export const MOBILE_SYNC_TIMING = Object.freeze({
 
 export const SYNC_UNAVAILABLE = 'La sincronización solo funciona en la app del teléfono (aquí no está el selector de carpetas).';
 
+/** El error de cuando se perdió el permiso para el lugar elegido. */
+const noAccess = (uri, message = NO_ACCESS_MESSAGE) => (isGooglePlace(uri) ? googleError('NO_ACCESS') : new Error(message));
+
 /**
  * @param {{
- *   folder: import('./sync-folder.mjs').FolderPort|null,
+ *   folder: import('../../core/sync/folder-port.mjs').FolderPort|null,
+ *   google?: import('../../core/sync/folder-port.mjs').FolderPort|null,
  *   deviceId: string,
  *   appVersion: string,
  *   now: () => Date,
@@ -55,10 +67,11 @@ export const SYNC_UNAVAILABLE = 'La sincronización solo funciona en la app del 
  *   timing?: Partial<typeof MOBILE_SYNC_TIMING>,
  * }} options
  *   - folder: el plugin de la carpeta (null en el navegador: la sincronización no está).
+ *   - google: la carpeta oculta de Google Drive (ADR 0019), con las mismas operaciones; null si no hay.
  *   - exclusive: la cola de la base de los servicios.
  *   - safetyCopy: copia interna de la base (platform/mobile/sqlite.mjs).
  */
-export function createMobileSync({ folder, deviceId, appVersion, now, exclusive, repos, getEngine, safetyCopy, timing: timingIn = {} }) {
+export function createMobileSync({ folder: shared, google = null, deviceId, appVersion, now, exclusive, repos, getEngine, safetyCopy, timing: timingIn = {} }) {
   const timing = { ...MOBILE_SYNC_TIMING, ...timingIn };
   const sync = {
     running: false,
@@ -78,6 +91,9 @@ export function createMobileSync({ folder, deviceId, appVersion, now, exclusive,
   };
   /** Copia de los ajustes de sincronización, para dar el estado sin esperar la cola. */
   let conf = { folder: /** @type {string|null} */ (null), deviceName: '' };
+
+  /** Con qué se lee y se escribe el lugar elegido: la carpeta o Google. */
+  const portFor = (uri) => (isGooglePlace(uri) ? google : shared);
 
   let lane = Promise.resolve();
   /** Vueltas de sincronización y escrituras del archivo propio: una a la vez, en orden. */
@@ -99,7 +115,8 @@ export function createMobileSync({ folder, deviceId, appVersion, now, exclusive,
   }
 
   function refreshLabel(uri) {
-    if (!folder) return;
+    const folder = portFor(uri);
+    if (!folder || isGooglePlace(uri)) return;
     folder
       .describe(uri)
       .then((info) => {
@@ -121,7 +138,7 @@ export function createMobileSync({ folder, deviceId, appVersion, now, exclusive,
     if (conf.folder !== before.folder) {
       resetFor(conf.folder);
       // El permiso de la carpeta anterior ya no hace falta (Android limita cuántos se guardan).
-      if (before.folder && folder) folder.forget(before.folder).catch(() => {});
+      if (before.folder) portFor(before.folder)?.forget(before.folder).catch(() => {});
       syncSoon(timing.resume);
     } else if (conf.deviceName !== before.deviceName) {
       writeSoon();
@@ -130,15 +147,16 @@ export function createMobileSync({ folder, deviceId, appVersion, now, exclusive,
 
   /** Revisa la carpeta antes de guardarla en los ajustes. */
   async function checkFolder(uri) {
+    const folder = portFor(uri);
     if (!folder) throw new Error(SYNC_UNAVAILABLE);
-    if (!isTreeUri(uri)) throw new Error('Elige la carpeta con el botón «Elegir carpeta…».');
+    if (!isGooglePlace(uri) && !isTreeUri(uri)) throw new Error('Elige la carpeta con el botón «Elegir carpeta…».');
     let ok = false;
     try {
       ok = await folder.access(uri);
     } catch (error) {
       throw new Error(folderErrorMessage(error, 'No se pudo revisar la carpeta'));
     }
-    if (!ok) throw new Error('Bedrock Atlas no tiene permiso para usar esa carpeta. Elígela otra vez.');
+    if (!ok) throw noAccess(uri, 'Bedrock Atlas no tiene permiso para usar esa carpeta. Elígela otra vez.');
   }
 
   // ---------------------------------------------------------------- archivo propio
@@ -146,10 +164,11 @@ export function createMobileSync({ folder, deviceId, appVersion, now, exclusive,
   /**
    * Escribe el archivo de este dispositivo si no dice lo mismo que la base: porque algo cambió
    * aquí o porque alguien lo borró, lo cambió o lo duplicó en la carpeta. Va en la fila.
-   * @param {{ own?: import('./sync-folder.mjs').FolderFile[] }} [options] los archivos propios que hay, si se acaba de leer la carpeta
+   * @param {{ own?: import('../../core/sync/folder-port.mjs').FolderFile[] }} [options] los archivos propios que hay, si se acaba de leer la carpeta
    */
   async function writeOwn({ own } = {}) {
     const uri = conf.folder;
+    const folder = portFor(uri);
     if (!uri || !folder) return false;
     const file = await exclusive(async () =>
       buildSyncFile({
@@ -188,16 +207,18 @@ export function createMobileSync({ folder, deviceId, appVersion, now, exclusive,
   /** Lee los archivos de los demás, une, aplica y escribe el propio. Va en la fila. Nunca lanza. */
   async function syncOnce() {
     const uri = conf.folder;
-    if (!uri || !folder) return;
+    const folder = portFor(uri);
+    if (!uri) return;
     sync.running = true;
     try {
+      if (!folder) throw noAccess(uri);
       let ok;
       try {
         ok = await folder.access(uri);
       } catch (error) {
         throw new Error(folderErrorMessage(error, 'No se pudo revisar la carpeta de sincronización'));
       }
-      if (!ok) throw new Error(NO_ACCESS_MESSAGE);
+      if (!ok) throw noAccess(uri);
       const { entries, own } = await readFolder(folder, uri, deviceId);
       const engine = await getEngine();
       const knownGenVersions = new Set(engine.versions.map((v) => v.name));
@@ -255,7 +276,7 @@ export function createMobileSync({ folder, deviceId, appVersion, now, exclusive,
     return {
       state: !uri ? 'off' : sync.running ? 'syncing' : sync.lastError ? 'error' : 'idle',
       folder: uri,
-      folderLabel: uri ? (sync.label ?? folderLabel(uri)) : null,
+      folderLabel: uri ? (isGooglePlace(uri) ? GOOGLE_LABEL : (sync.label ?? folderLabel(uri))) : null,
       suggestedFolder: null,
       deviceId,
       deviceName: conf.deviceName,
@@ -314,8 +335,8 @@ export function createMobileSync({ folder, deviceId, appVersion, now, exclusive,
 
     /** "Sincronizar ahora". */
     now: async () => {
-      if (!folder) throw new Error(SYNC_UNAVAILABLE);
-      if (!conf.folder) throw new Error('La sincronización está apagada: primero elige una carpeta.');
+      if (!shared && !google) throw new Error(SYNC_UNAVAILABLE);
+      if (!conf.folder) throw new Error('La sincronización está apagada: primero conecta Google o elige una carpeta.');
       await inLane(syncOnce);
       return status();
     },
@@ -325,7 +346,7 @@ export function createMobileSync({ folder, deviceId, appVersion, now, exclusive,
 
     /** Empieza la sincronización en segundo plano (la app de verdad; las pruebas usan `now()`). */
     start() {
-      if (background || !folder) return;
+      if (background || (!shared && !google)) return;
       background = true;
       syncSoon(timing.start);
       startInterval();
