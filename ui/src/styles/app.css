@@ -252,6 +252,11 @@ a:hover {
   color: var(--text);
 }
 
+/* Punto rojo en Ajustes cuando falla la sincronización: solo en la barra del teléfono, que no tiene tarjetas. */
+.nav-alert {
+  display: none;
+}
+
 .backup-card {
   margin-top: auto;
   display: flex;
@@ -1060,8 +1065,18 @@ a:hover {
   width: min(260px, 100%);
 }
 
-.setting-help.warn-text {
+.setting-help.warn-text,
+.sync-devices .warn-text {
   color: var(--warn-text);
+}
+
+.sync-devices {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .sync-help summary {
@@ -1359,6 +1374,10 @@ a:hover {
   color: var(--accent);
 }
 
+.update-result[data-tone='warn'] {
+  color: var(--warn-text);
+}
+
 .update-result[data-tone='error'] {
   color: var(--danger);
 }
@@ -1380,8 +1399,9 @@ a:hover {
   color: var(--ok-text);
 }
 
-/* El aviso ya empuja todo hacia abajo: la tarjeta del respaldo va justo debajo. */
-.update-notice + .backup-card {
+/* La primera ya empuja todo hacia abajo: las demás tarjetas van justo debajo. */
+.update-notice + .backup-card,
+.backup-card + .backup-card {
   margin-top: -10px;
 }
 
@@ -1410,7 +1430,8 @@ a:hover {
     padding: 6px 10px;
   }
 
-  .update-notice + .backup-card {
+  .update-notice + .backup-card,
+  .backup-card + .backup-card {
     margin-top: 0;
   }
 
@@ -1503,6 +1524,7 @@ a:hover {
   }
 
   .nav-link {
+    position: relative; /* para el punto de aviso */
     width: 100%;
     min-height: 58px;
     flex-direction: column;
@@ -1516,6 +1538,17 @@ a:hover {
 
   .nav-link:hover {
     background: transparent;
+  }
+
+  .nav-alert {
+    display: block;
+    position: absolute;
+    top: 8px;
+    left: calc(50% + 9px);
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--danger);
   }
 
   .nav-link[aria-current='page'] {

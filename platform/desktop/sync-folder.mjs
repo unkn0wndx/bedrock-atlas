@@ -22,7 +22,7 @@ import {
 export const DEVICE_FILE = 'device.json';
 
 const MISSING =
-  'No se encuentra la carpeta de sincronización. Si la moviste o le cambiaste el nombre, elígela otra vez. Si está en la nube o en otro disco, puede que todavía no esté conectada.';
+  'No se encuentra la carpeta de sincronización. Si la moviste o le cambiaste el nombre, elígela otra vez. Si está en la nube o en otro disco, revisa que esté conectada.';
 const BUSY = 'El archivo está ocupado: puede que la nube lo esté subiendo o bajando. Se vuelve a intentar solo.';
 
 /** Esperas entre intentos de escribir el archivo propio cuando otro programa lo tiene abierto (ms). */

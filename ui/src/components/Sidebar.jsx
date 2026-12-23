@@ -1,9 +1,11 @@
 // Barra lateral (docs/design/canvas/Main.dc.html): marca, mundo actual, navegación y estado del respaldo.
+// Si la sincronización falla, una tarjeta lo dice; en la barra del teléfono, un punto en Ajustes.
 
 import { useCapabilities } from '../api/capabilities.js';
 import Icon from './Icon.jsx';
 import WorldThumbnail from './WorldThumbnail.jsx';
 import { PLATFORM_LABELS, capitalize, folderPlace, formatTimeAgo, keepText } from './format.js';
+import { showSyncSection, syncFailure, useSyncStatus } from './sync-status.js';
 import { useUpdateStatus } from './update-status.js';
 
 export const NAV_ITEMS = [
@@ -24,6 +26,7 @@ export const NAV_ITEMS = [
  */
 export default function Sidebar({ screen, world, backupStatus, settings, onNavigate }) {
   const caps = useCapabilities();
+  const syncError = syncFailure(useSyncStatus().status);
   const items = NAV_ITEMS.filter((item) => item.id !== 'backups' || caps.backups);
   return (
     <nav aria-label="Principal" className="sidebar">
@@ -65,12 +68,26 @@ export default function Sidebar({ screen, world, backupStatus, settings, onNavig
             >
               <Icon name={item.icon} />
               {item.label}
+              {item.id === 'settings' && syncError && (
+                <span className="nav-alert">
+                  <span className="visually-hidden">: la sincronización falló</span>
+                </span>
+              )}
             </button>
           </li>
         ))}
       </ul>
 
       {caps.updates && <UpdateNotice />}
+      {syncError && (
+        <SyncCard
+          error={syncError}
+          onOpen={() => {
+            onNavigate('settings');
+            showSyncSection();
+          }}
+        />
+      )}
       {caps.backups && <BackupCard status={backupStatus} settings={settings} onOpen={() => onNavigate('backups')} />}
     </nav>
   );
@@ -91,6 +108,20 @@ function UpdateNotice() {
         {status.installing ? 'Cerrando…' : 'Reiniciar e instalar'}
       </button>
     </div>
+  );
+}
+
+/** Solo aparece cuando la sincronización falla: si va bien, no hay nada que hacer. */
+function SyncCard({ error, onOpen }) {
+  return (
+    <button type="button" className="backup-card" onClick={onOpen}>
+      <span className="backup-card-headline">
+        <span className="status-dot" data-state="error" aria-hidden="true" />
+        La sincronización falló
+      </span>
+      <span className="backup-card-detail">{error}</span>
+      <span className="backup-card-link">Ver en Ajustes</span>
+    </button>
   );
 }
 

@@ -14,6 +14,7 @@ import Icon from '../components/Icon.jsx';
 import MenuButton from '../components/MenuButton.jsx';
 import WorldThumbnail from '../components/WorldThumbnail.jsx';
 import { PLATFORM_LABELS, capitalize, countInWords, formatBytes, formatDaysAgo, plural, reviewProgress } from '../components/format.js';
+import { showSyncSection } from '../components/sync-status.js';
 import AddWorldDialog from './dialogs/AddWorldDialog.jsx';
 import EditWorldDialog from './dialogs/EditWorldDialog.jsx';
 import { useWorldExport } from './dialogs/ExportWorldDialog.jsx';
@@ -24,19 +25,6 @@ import WorldFileIcon from './dialogs/WorldFileIcon.jsx';
 import './worlds.css';
 
 const sameFolder = (a, b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
-
-/** Muestra la sección Sincronización de Ajustes en cuanto se dibuja (Ajustes la tiene más abajo). */
-function showSyncSection() {
-  requestAnimationFrame(() =>
-    requestAnimationFrame(() => {
-      const title = document.getElementById('s-sincronizacion');
-      if (!title) return;
-      title.scrollIntoView({ block: 'start' });
-      title.tabIndex = -1;
-      title.focus({ preventScroll: true });
-    }),
-  );
-}
 
 /**
  * @param {{

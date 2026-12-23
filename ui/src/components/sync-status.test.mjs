@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createSyncStore, describeSync, syncPollDelay } from './sync-status.js';
+import { createSyncStore, describeSync, syncFailure, syncPollDelay } from './sync-status.js';
 
 const NOW = new Date('2026-12-22T21:05:00.000Z');
 const base = {
@@ -14,26 +14,62 @@ const base = {
   revision: 0,
   lastChanges: null,
   devices: [{ deviceId: '22222222-2222-4222-8222-222222222222', name: 'Teléfono', updatedAt: '2026-12-22T21:00:00.000Z', problem: null }],
+  joined: [],
 };
+const texts = (devices, now = NOW) => describeSync({ ...base, devices }, now).devices.map((d) => [d.text, d.warn]);
 const flush = () => new Promise((done) => setImmediate(done));
 
 test('describeSync dice el estado en palabras simples', () => {
-  assert.deepEqual(describeSync(base, NOW), { tone: 'ok', text: 'Sincronizado hace 2 min · Otros dispositivos: Teléfono', problems: [] });
-  assert.equal(describeSync({ ...base, devices: [] }, NOW).text, 'Sincronizado hace 2 min · Todavía no hay otros dispositivos en la carpeta');
-  assert.equal(describeSync({ ...base, lastSyncAt: null }, NOW).text.startsWith('Todavía no se sincroniza'), true);
+  assert.deepEqual(describeSync(base, NOW), {
+    tone: 'ok',
+    text: 'Sincronizado hace 2 min',
+    devices: [{ id: base.devices[0].deviceId, warn: false, text: 'Teléfono: actualizado hace 5 min' }],
+    joined: [],
+  });
+  assert.equal(describeSync({ ...base, lastSyncAt: null }, NOW).text, 'Todavía no se sincroniza');
   assert.equal(describeSync({ ...base, state: 'off', folder: null }, NOW).tone, 'muted');
   assert.equal(describeSync({ ...base, state: 'syncing' }, NOW).text, 'Sincronizando…');
   assert.deepEqual(describeSync({ ...base, state: 'error', lastError: 'No se encontró la carpeta.' }, NOW).text, 'No se encontró la carpeta.');
-  const withProblem = describeSync(
-    { ...base, devices: [...base.devices, { deviceId: 'x', name: 'Tableta', updatedAt: null, problem: 'El archivo está incompleto.' }] },
-    NOW,
-  );
-  assert.equal(withProblem.text, 'Sincronizado hace 2 min · Otros dispositivos: Teléfono');
-  assert.deepEqual(withProblem.problems, ['No se pudo leer lo de «Tableta»: El archivo está incompleto.']);
-  assert.deepEqual(describeSync({ ...base, devices: [{ deviceId: 'y', name: null, updatedAt: null, problem: 'El archivo está dañado.' }] }, NOW).problems, [
-    'No se pudo leer el archivo de otro dispositivo: El archivo está dañado.',
+  assert.deepEqual(describeSync(null), { tone: 'muted', text: '', devices: [], joined: [] });
+});
+
+test('sin otros dispositivos no dice que todo está bien: pregunta si se eligió la misma carpeta', () => {
+  const alone = describeSync({ ...base, devices: [] }, NOW);
+  assert.equal(alone.tone, 'muted');
+  assert.equal(alone.text, 'Sincronizado hace 2 min. Solo está este dispositivo. ¿Elegiste la misma carpeta en el otro?');
+});
+
+test('un dispositivo que no se pudo usar se dice con su nombre, y el estado deja de verse bien', () => {
+  const broken = { deviceId: 'x', name: 'Tableta', updatedAt: null, problem: 'El archivo está incompleto.' };
+  const result = describeSync({ ...base, devices: [...base.devices, broken] }, NOW);
+  assert.equal(result.tone, 'warn');
+  assert.deepEqual(result.devices.map((d) => [d.text, d.warn]), [['Teléfono: actualizado hace 5 min', false], ['Tableta: El archivo está incompleto.', true]]);
+  assert.deepEqual(texts([{ ...broken, name: null }]), [['Otro dispositivo: El archivo está incompleto.', true]]);
+});
+
+test('avisa si un dispositivo lleva días sin cambios, y deja de avisar si parece que ya no se usa', () => {
+  const at = (days) => [{ ...base.devices[0], updatedAt: new Date(NOW.getTime() - days * 86_400_000).toISOString() }];
+  assert.deepEqual(texts(at(2)), [['Teléfono: actualizado hace 2 días', false]]);
+  assert.deepEqual(texts(at(5)), [['Teléfono: sin cambios desde hace 5 días. Si lo usaste después, abre ahí la app y revisa su sincronización.', true]]);
+  assert.deepEqual(texts(at(90)), [['Teléfono: sin cambios desde hace 3 meses', false]]);
+  // Un reloj adelantado no da textos raros.
+  assert.deepEqual(texts(at(-1)), [['Teléfono: actualizado hace un momento', false]]);
+});
+
+test('dice qué mundos se juntaron', () => {
+  assert.deepEqual(describeSync({ ...base, joined: [{ name: 'Isla vieja', into: 'Isla' }, { name: 'Cueva', into: 'Cueva' }] }, NOW).joined, [
+    'Los mundos «Isla vieja» y «Isla» eran el mismo en tus otros dispositivos: quedaron juntos en «Isla».',
+    'Tenías dos veces el mundo «Cueva» y en tus otros dispositivos era uno solo: quedaron juntos.',
   ]);
-  assert.deepEqual(describeSync(null), { tone: 'muted', text: '', problems: [] });
+});
+
+test('el aviso fuera de Ajustes sale solo si falló, y no parpadea mientras se reintenta', () => {
+  const failed = { ...base, state: 'error', lastError: 'No se encuentra la carpeta.' };
+  assert.equal(syncFailure(failed), 'No se encuentra la carpeta.');
+  assert.equal(syncFailure({ ...failed, state: 'syncing' }), 'No se encuentra la carpeta.');
+  assert.equal(syncFailure({ ...failed, state: 'off', folder: null }), null);
+  assert.equal(syncFailure(base), null);
+  assert.equal(syncFailure(null), null);
 });
 
 test('el store pregunta seguido solo mientras sincroniza, y "Sincronizar ahora" muestra el resultado', async () => {

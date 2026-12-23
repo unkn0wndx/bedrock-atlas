@@ -6,10 +6,14 @@
 
 import { useSyncExternalStore } from 'react';
 import { atlas } from '../api/atlas.js';
-import { formatTimeAgo } from './format.js';
+import { formatDaysAgo, formatTimeAgo } from './format.js';
 
 const POLL_MS = 15_000;
 const POLL_BUSY_MS = 1_500;
+const DAY = 24 * 60 * 60_000;
+/** Desde cuántos días sin cambios de un dispositivo se avisa, y desde cuántos ya no (puede que no se use más). */
+const STALE_DAYS = 3;
+const FORGOTTEN_DAYS = 60;
 
 /** @typedef {import('../../../core/api/contract.mjs').SyncStatus} SyncStatus */
 
@@ -19,30 +23,68 @@ export function syncPollDelay(state) {
 }
 
 /**
- * Texto corto del estado y los avisos por dispositivo, en palabras simples.
+ * Un dispositivo: cuándo dejó cambios por última vez, o qué pasó con su archivo. Solo escribe
+ * cuando algo cambia, así que varios días sin novedades pueden ser normales: se dice qué revisar.
+ */
+function describeDevice(device, now) {
+  const name = device.name || 'Otro dispositivo';
+  if (device.problem) return { id: device.deviceId, warn: true, text: `${name}: ${device.problem}` };
+  if (!device.updatedAt) return { id: device.deviceId, warn: false, text: name };
+  const days = Math.floor((now.getTime() - Date.parse(device.updatedAt)) / DAY);
+  if (days < STALE_DAYS) return { id: device.deviceId, warn: false, text: `${name}: actualizado ${formatTimeAgo(device.updatedAt, now)}` };
+  const text = `${name}: sin cambios desde ${formatDaysAgo(device.updatedAt, now)}`;
+  if (days >= FORGOTTEN_DAYS) return { id: device.deviceId, warn: false, text };
+  return { id: device.deviceId, warn: true, text: `${text}. Si lo usaste después, abre ahí la app y revisa su sincronización.` };
+}
+
+/** Los mundos que se juntaron porque en los otros dispositivos eran uno solo (`status.joined`). */
+function describeJoin({ name, into }) {
+  return name === into
+    ? `Tenías dos veces el mundo «${into}» y en tus otros dispositivos era uno solo: quedaron juntos.`
+    : `Los mundos «${name}» y «${into}» eran el mismo en tus otros dispositivos: quedaron juntos en «${into}».`;
+}
+
+/**
+ * El estado, cada dispositivo y los avisos, en palabras simples.
  * @param {SyncStatus|null} status
  * @param {Date} [now]
- * @returns {{ tone: 'muted'|'ok'|'error', text: string, problems: string[] }}
+ * @returns {{ tone: 'muted'|'ok'|'warn'|'error', text: string, devices: Array<{ id: string, warn: boolean, text: string }>, joined: string[] }}
  */
 export function describeSync(status, now = new Date()) {
-  if (!status) return { tone: 'muted', text: '', problems: [] };
-  const problems = (status.devices ?? [])
-    .filter((d) => d.problem)
-    .map((d) => (d.name ? `No se pudo leer lo de «${d.name}»: ${d.problem}` : `No se pudo leer el archivo de otro dispositivo: ${d.problem}`));
-  switch (status.state) {
-    case 'off':
-      return { tone: 'muted', text: 'Apagada. Elige una carpeta para tener tus mundos en tus otros dispositivos.', problems: [] };
-    case 'syncing':
-      return { tone: 'muted', text: 'Sincronizando…', problems };
-    case 'error':
-      return { tone: 'error', text: status.lastError || 'No se pudo sincronizar. Se vuelve a intentar solo.', problems };
-    default: {
-      const when = status.lastSyncAt ? `Sincronizado ${formatTimeAgo(status.lastSyncAt, now)}` : 'Todavía no se sincroniza';
-      const names = (status.devices ?? []).filter((d) => !d.problem && d.name).map((d) => d.name);
-      const others = names.length ? `Otros dispositivos: ${names.join(', ')}` : 'Todavía no hay otros dispositivos en la carpeta';
-      return { tone: status.lastSyncAt ? 'ok' : 'muted', text: `${when} · ${others}`, problems };
-    }
+  if (!status) return { tone: 'muted', text: '', devices: [], joined: [] };
+  if (status.state === 'off') {
+    return { tone: 'muted', text: 'Apagada. Elige una carpeta para tener tus mundos en tus otros dispositivos.', devices: [], joined: [] };
   }
+  const devices = (status.devices ?? []).map((d) => describeDevice(d, now));
+  const joined = (status.joined ?? []).map(describeJoin);
+  if (status.state === 'syncing') return { tone: 'muted', text: 'Sincronizando…', devices, joined };
+  if (status.state === 'error') {
+    return { tone: 'error', text: status.lastError || 'No se pudo sincronizar. Se vuelve a intentar solo.', devices, joined };
+  }
+  if (!status.lastSyncAt) return { tone: 'muted', text: 'Todavía no se sincroniza', devices, joined };
+  const when = `Sincronizado ${formatTimeAgo(status.lastSyncAt, now)}`;
+  // Sin nadie más en la carpeta no hay nada sincronizado todavía: no se muestra como que todo está bien.
+  if (!devices.length) return { tone: 'muted', text: `${when}. Solo está este dispositivo. ¿Elegiste la misma carpeta en el otro?`, devices, joined };
+  if (status.devices.some((d) => d.problem)) return { tone: 'warn', text: `${when}, pero hay algo que revisar:`, devices, joined };
+  return { tone: 'ok', text: when, devices, joined };
+}
+
+/** El error de la sincronización para mostrarlo fuera de Ajustes, o null. Sigue mientras se reintenta. */
+export function syncFailure(status) {
+  return status && status.state !== 'off' && status.folder && status.lastError ? status.lastError : null;
+}
+
+/** Muestra la sección Sincronización de Ajustes en cuanto se dibuja (Ajustes la tiene más abajo). */
+export function showSyncSection() {
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const title = document.getElementById('s-sincronizacion');
+      if (!title) return;
+      title.scrollIntoView({ block: 'start' });
+      title.tabIndex = -1;
+      title.focus({ preventScroll: true });
+    }),
+  );
 }
 
 /**

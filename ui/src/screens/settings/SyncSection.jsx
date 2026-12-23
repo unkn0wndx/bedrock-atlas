@@ -1,9 +1,9 @@
-// Ajustes → Sincronización (ADR 0009): la carpeta compartida (por ejemplo una de OneDrive),
-// el nombre de este dispositivo, "Sincronizar ahora" y cómo va.
+// Ajustes → Sincronización (ADR 0009): la carpeta compartida (de OneDrive, Google Drive u otra
+// nube), el nombre de este dispositivo, "Sincronizar ahora" y cómo va cada dispositivo.
 // No hay cuentas ni servidores: cada dispositivo deja su archivo en la carpeta y lee los de los demás.
 //
 // En el teléfono (sin `folderPaths`) la carpeta se elige con el selector de Android, que no
-// sugiere OneDrive ni muestra rutas: los textos guían para elegir la misma carpeta de la PC.
+// sugiere ninguna ni muestra rutas: los textos guían para elegir la misma carpeta de la PC.
 
 import { useEffect, useId, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
@@ -22,7 +22,8 @@ const NAME_MAX = 40;
  */
 export default function SyncSection({ settings, save, onError }) {
   const { status, available, refresh, syncNow } = useSyncStatus();
-  const phone = !useCapabilities().folderPaths;
+  const caps = useCapabilities();
+  const phone = !caps.folderPaths;
   const [name, setName] = useState(settings.deviceName ?? '');
   const [now, setNow] = useState(() => new Date());
   const ids = { folder: useId(), name: useId(), nameHelp: useId(), state: useId() };
@@ -82,14 +83,7 @@ export default function SyncSection({ settings, save, onError }) {
           <span className="setting-help" title={folder && !phone ? folder : undefined}>
             {folderText ?? 'Ninguna: la sincronización está apagada'}
           </span>
-          {phone ? (
-            <PhoneFolderHelp />
-          ) : (
-            <span className="setting-help">
-              Elige una carpeta que también vean tus otros dispositivos, como una de OneDrive. Se pasan tus mundos, marcadores y estructuras
-              revisadas. Las fotos del mapa, los ajustes y los respaldos se quedan en cada dispositivo.
-            </span>
-          )}
+          {phone ? <PhoneFolderHelp /> : <DesktopFolderHelp canUseOneDrive={Boolean(suggested) && !folder} />}
         </div>
         <div className="sync-buttons">
           {!folder && suggested && (
@@ -140,11 +134,25 @@ export default function SyncSection({ settings, save, onError }) {
             <span className="setting-help update-result" data-tone={summary.tone} role="status">
               {summary.text}
             </span>
-            {summary.problems.map((text) => (
-              <span key={text} className="setting-help warn-text">
-                {text}
-              </span>
-            ))}
+            {summary.devices.length > 0 && (
+              <ul className="setting-help sync-devices" aria-label="Otros dispositivos">
+                {summary.devices.map((d) => (
+                  <li key={d.id} className={d.warn ? 'warn-text' : undefined}>
+                    {d.text}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {summary.joined.length > 0 && (
+              <ul className="setting-help sync-devices" aria-label="Mundos que se juntaron">
+                {summary.joined.map((text, i) => (
+                  <li key={i}>
+                    {text}
+                    {caps.backups && ' En Respaldos hay una copia de antes.'}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
           <button type="button" className="btn" onClick={syncNow} disabled={syncing} aria-describedby={ids.state}>
             {syncing ? 'Sincronizando…' : 'Sincronizar ahora'}
@@ -155,24 +163,59 @@ export default function SyncSection({ settings, save, onError }) {
   );
 }
 
-/** En el teléfono: qué carpeta elegir y qué hacer si OneDrive no aparece en el selector. */
+/** En la PC: qué carpeta sirve y cómo usar la misma en los otros dispositivos, con OneDrive o Google Drive. */
+function DesktopFolderHelp({ canUseOneDrive }) {
+  return (
+    <>
+      <span className="setting-help">
+        Elige una carpeta de tu nube que también vean tus otros dispositivos, como una de Google Drive u OneDrive. Se pasan tus mundos, marcadores
+        y estructuras revisadas. Las fotos del mapa, los ajustes y los respaldos se quedan en cada dispositivo.
+      </span>
+      <details className="sync-help">
+        <summary className="setting-help">¿Cómo lo configuro?</summary>
+        <ol className="setting-help sync-help-steps">
+          <li>
+            <strong>Con Google Drive:</strong> instala Google Drive para escritorio y entra con tu cuenta. Toca «Elegir carpeta…», abre la unidad
+            Google Drive › Mi unidad, crea una carpeta (por ejemplo Bedrock Atlas) y elígela.
+          </li>
+          <li>
+            <strong>Con OneDrive:</strong>{' '}
+            {canUseOneDrive
+              ? 'toca «Usar OneDrive». La carpeta es Bedrock Atlas › Sincronización.'
+              : 'toca «Elegir carpeta…» y elige o crea una carpeta dentro de la de OneDrive.'}
+          </li>
+          <li>
+            En tu teléfono u otra PC, entra a la nube con la misma cuenta y elige <strong>esa misma carpeta</strong> en Ajustes › Sincronización.
+            Aquí abajo debe aparecer el otro dispositivo.
+          </li>
+        </ol>
+      </details>
+    </>
+  );
+}
+
+/** En el teléfono: qué carpeta elegir y qué hacer si la nube no aparece en el selector. */
 function PhoneFolderHelp() {
   return (
     <>
       <span className="setting-help">
-        Elige la carpeta <strong>Bedrock Atlas › Sincronización</strong> de OneDrive, la misma que usa la app de la PC. Se pasan tus mundos,
-        marcadores y estructuras revisadas. Las fotos del mapa y los ajustes se quedan en cada dispositivo.
+        Elige la misma carpeta de tu nube (Google Drive, OneDrive u otra) que elegiste en la app de la PC. Se pasan tus mundos, marcadores y
+        estructuras revisadas. Las fotos del mapa y los ajustes se quedan en cada dispositivo.
       </span>
       <details className="sync-help">
         <summary className="setting-help">¿Cómo la encuentro?</summary>
         <ol className="setting-help sync-help-steps">
           <li>
-            Con la app de OneDrive instalada y con tu cuenta: toca «Elegir carpeta…», abre el menú (☰) del selector y elige <strong>OneDrive</strong>.
-            Entra a Bedrock Atlas › Sincronización y toca «Usar esta carpeta» y luego «Permitir».
+            Con la app de tu nube instalada y la misma cuenta que en la PC: toca «Elegir carpeta…», abre el menú (☰) del selector y elige{' '}
+            <strong>Drive</strong> u <strong>OneDrive</strong>. Entra a la carpeta que elegiste en la PC y toca «Usar esta carpeta» y luego
+            «Permitir».
           </li>
           <li>
-            Si OneDrive no aparece en el menú: instala una app como FolderSync o Autosync y haz que copie esa carpeta de OneDrive a una del teléfono
-            (por ejemplo Documentos › Bedrock Atlas › Sincronización) en los dos sentidos. Luego elige aquí esa carpeta del teléfono.
+            Con Google Drive, en la PC hace falta Google Drive para escritorio y que la carpeta esté dentro de <strong>Mi unidad</strong>.
+          </li>
+          <li>
+            Si tu nube no aparece en el menú o no deja usar la carpeta: instala una app como FolderSync o Autosync y haz que copie esa carpeta a una
+            del teléfono (por ejemplo Documentos › Bedrock Atlas) en los dos sentidos. Luego elige aquí esa carpeta del teléfono.
           </li>
         </ol>
       </details>
