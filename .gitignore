@@ -13,3 +13,6 @@ app/android/.idea/
 *.jks
 *.keystore
 keystore.properties
+
+# Credenciales de Google: nunca se suben (ADR 0019)
+client_secret*.json
