@@ -14,7 +14,7 @@ const root = mkdtempSync(join(tmpdir(), 'atlas-google-'));
 after(() => rmSync(root, { recursive: true, force: true }));
 
 function memoryVault(text = null) {
-  return { text, read() { return this.text; }, write(t) { this.text = t; }, clear() { this.text = null; } };
+  return { text, async read() { return this.text; }, async write(t) { this.text = t; }, async clear() { this.text = null; } };
 }
 
 /** `answer` cambia lo que responde el navegador; `reply`, lo que responde el servidor de accesos. */
@@ -132,21 +132,21 @@ test('desconectar olvida el permiso aquí y no le avisa a Google', async () => {
   await assert.rejects(auth.getToken(), { code: 'NO_ACCESS' });
 });
 
-test('el permiso queda cifrado en el disco; si no se puede cifrar, no se guarda', () => {
+test('el permiso queda cifrado en el disco; si no se puede cifrar, no se guarda', async () => {
   const path = join(root, 'google.json');
   const flip = (b) => Buffer.from(b.map((x) => x ^ 0x5a));
-  const crypt = { isEncryptionAvailable: () => true, encryptString: (t) => flip(Buffer.from(t)), decryptString: (b) => flip(b).toString() };
+  const crypt = { isAsyncEncryptionAvailable: async () => true, encryptStringAsync: async (t) => flip(Buffer.from(t)), decryptStringAsync: async (b) => ({ result: flip(b).toString() }) };
   const vault = createFileVault(path, crypt);
-  assert.equal(vault.read(), null);
-  vault.write('permiso-de-prueba');
+  assert.equal(await vault.read(), null);
+  await vault.write('permiso-de-prueba');
   assert.equal(readFileSync(path, 'utf8').includes('permiso-de-prueba'), false);
-  assert.equal(vault.read(), 'permiso-de-prueba');
+  assert.equal(await vault.read(), 'permiso-de-prueba');
   writeFileSync(path, 'dañado');
-  assert.equal(vault.read(), null);
-  vault.clear();
-  vault.clear();
-  assert.throws(() => createFileVault(path, { ...crypt, isEncryptionAvailable: () => false }).write('x'), /no puede guardar el permiso/);
-  assert.equal(vault.read(), null);
+  assert.equal(await vault.read(), null);
+  await vault.clear();
+  await vault.clear();
+  await assert.rejects(createFileVault(path, { ...crypt, isAsyncEncryptionAvailable: async () => false }).write('x'), /no puede guardar el permiso/);
+  assert.equal(await vault.read(), null);
 });
 
 test('las credenciales se leen del .json de Google; sin él, null', () => {

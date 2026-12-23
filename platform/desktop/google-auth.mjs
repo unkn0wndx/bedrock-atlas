@@ -48,24 +48,29 @@ export function readGoogleClient(path) {
 /**
  * Guarda un texto cifrado en un archivo.
  * @param {string} path
- * @param {{ isEncryptionAvailable: () => boolean, encryptString: (text: string) => Buffer, decryptString: (data: Buffer) => string }} crypt
+ * @param {{
+ *   isAsyncEncryptionAvailable: () => Promise<boolean>,
+ *   encryptStringAsync: (text: string) => Promise<Buffer>,
+ *   decryptStringAsync: (data: Buffer) => Promise<{ result: string }>,
+ * }} crypt
  *   `safeStorage` de Electron: usa la cuenta de Windows (o el llavero del sistema)
  */
 export function createFileVault(path, crypt) {
   return {
-    read() {
+    async read() {
       if (!existsSync(path)) return null;
       try {
-        return crypt.decryptString(Buffer.from(JSON.parse(readFileSync(path, 'utf8')).permiso, 'base64'));
+        const data = Buffer.from(JSON.parse(readFileSync(path, 'utf8')).permiso, 'base64');
+        return (await crypt.decryptStringAsync(data)).result;
       } catch {
         return null; // de otra cuenta de Windows, o dañado: hay que conectar otra vez
       }
     },
-    write(text) {
-      if (!crypt.isEncryptionAvailable()) throw new Error(MESSAGES.vault);
-      writeTextAtomic(path, JSON.stringify({ permiso: crypt.encryptString(text).toString('base64') }));
+    async write(text) {
+      if (!(await crypt.isAsyncEncryptionAvailable())) throw new Error(MESSAGES.vault);
+      writeTextAtomic(path, JSON.stringify({ permiso: (await crypt.encryptStringAsync(text)).toString('base64') }));
     },
-    clear() {
+    async clear() {
       rmSync(path, { force: true });
     },
   };
@@ -105,7 +110,7 @@ async function listenForCode(state, limitMs) {
 /**
  * @param {{
  *   client: { id: string, secret: string|null },
- *   vault: { read: () => string|null, write: (text: string) => void, clear: () => void },
+ *   vault: { read: () => Promise<string|null>, write: (text: string) => Promise<void>, clear: () => Promise<void> },
  *   open: (url: string) => Promise<unknown>|unknown,
  *   fetch?: typeof globalThis.fetch,
  *   now?: () => number,
@@ -141,7 +146,7 @@ export function createGoogleAuth({ client, vault, open, fetch = globalThis.fetch
 
   async function renew() {
     const started = generation;
-    const permission = vault.read();
+    const permission = await vault.read();
     if (!permission) throw googleError('NO_ACCESS');
     let reply;
     try {
@@ -154,7 +159,7 @@ export function createGoogleAuth({ client, vault, open, fetch = globalThis.fetch
     const reason = String(reply.body.error ?? `HTTP ${reply.status}`);
     if (reason === 'invalid_grant') {
       // El usuario quitó el permiso en su cuenta, o venció: ya no sirve.
-      vault.clear();
+      await vault.clear();
       throw googleError('NO_ACCESS', new Error(reason));
     }
     throw googleError(/client/.test(reason) ? 'OFF' : 'BUSY', new Error(reason));
@@ -203,7 +208,7 @@ export function createGoogleAuth({ client, vault, open, fetch = globalThis.fetch
         const { body } = reply;
         if (reply.status !== 200 || !body.access_token || !body.refresh_token) throw new Error(MESSAGES.google, { cause: new Error(body.error ?? `HTTP ${reply.status}`) });
         if (!String(body.scope ?? '').split(' ').includes(GOOGLE_SCOPE)) throw new Error(MESSAGES.denied);
-        vault.write(body.refresh_token);
+        await vault.write(body.refresh_token);
         generation++;
         keep(body);
         return true;
@@ -228,7 +233,7 @@ export function createGoogleAuth({ client, vault, open, fetch = globalThis.fetch
     async forget() {
       generation++;
       access = null;
-      vault.clear();
+      await vault.clear();
     },
   };
 }
