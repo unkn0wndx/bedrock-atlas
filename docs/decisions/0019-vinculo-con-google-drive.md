@@ -1,6 +1,6 @@
 # 0019. Vincular Google Drive con un botón
 
-Fecha: 2026-12-23. Estado: **en prueba**. El botón está hecho en la PC y en Android; falta probarlo en un teléfono con el cliente de Android antes de publicarlo.
+Fecha: 2026-12-23. Estado: **aceptada**. El botón está hecho y probado entre la PC y un teléfono; falta publicarlo (ver "Lo que queda").
 
 ## Contexto
 
@@ -21,7 +21,7 @@ Lo más fácil es un botón **"Conectar con Google"** en cada dispositivo: se in
 
 ## La prueba
 
-La PC y el teléfono usan clientes de OAuth distintos del mismo proyecto. Google dice que solo "la aplicación" que creó los datos de la carpeta oculta los puede ver, pero no si eso es el cliente o el proyecto, y lo que se encuentra en foros se contradice. De eso depende todo, así que se probó antes de escribir código en la app: `scripts/google-drive-check.mjs` crea archivos con un cliente y los busca con otro.
+La PC y el teléfono usan clientes de OAuth distintos del mismo proyecto. Google dice que solo "la aplicación" que creó los datos de la carpeta oculta los puede ver, pero no si eso es el cliente o el proyecto, y lo que se encuentra en foros se contradice. De eso depende todo, así que se probó antes de escribir código en la app, con un programa aparte que creaba archivos con un cliente y los buscaba con otro (ya no está en el repo).
 
 **Resultado (2026-12-23, dos clientes de escritorio del mismo proyecto):**
 
@@ -38,7 +38,15 @@ Qué se hace con cada resultado (se decidió antes de probar):
 | Solo ve el archivo normal | Se usa `drive.file`, con una carpeta "Bedrock Atlas" a la vista en Mi unidad. |
 | No ve ninguno | El botón no sirve así entre PC y teléfono. Se queda la carpeta compartida y se busca otra forma. |
 
-**Falta repetirla con un cliente de Android en un teléfono**, ya con el botón de la app. Si ahí no se ve la carpeta oculta, se vuelve a esta tabla. El programa de prueba se queda hasta entonces.
+**Resultado con Android (2026-12-23, un cliente de escritorio y uno de Android del mismo proyecto):** los dos ven la misma carpeta oculta. Se probó con la app de depuración en un Galaxy S26 Ultra, tocando «Conectar con Google», y del lado de la PC con los servicios de la app y datos temporales:
+
+| Qué | Resultado |
+|---|---|
+| Un mundo con un marcador, de la PC al teléfono | Llegó |
+| Un marcador nuevo, del teléfono a la PC | Llegó |
+| Renovar el acceso en la PC con el permiso guardado | Bien |
+
+Falta ver el botón con una cuenta en la ventana de la app de la PC: el cifrado del permiso se probó en Electron, pero por separado.
 
 ## Cómo quedó hecho
 
@@ -51,25 +59,19 @@ Qué se hace con cada resultado (se decidió antes de probar):
 - **Donde no se puede, no se ofrece.** La capacidad `googleDrive` es falsa en un teléfono sin los servicios de Google y en una copia de la app compilada sin credenciales. Ahí queda la carpeta compartida.
 - **La versión de depuración de Android es otra app** (`….prueba`, "Atlas prueba"), con sus propios datos y su propio cliente de Google. Se instala junto a la publicada sin tocarla.
 
-## Cómo hacer la prueba
+## Cómo se registró en Google
 
-Los pasos 1 a 6 ya están hechos (2026-12-23): el proyecto se llama "Bedrock Atlas" y tiene los clientes "Prueba A" y "Prueba B". Ninguno pidió pagar ni poner una tarjeta. Quedan aquí por si hay que repetirlos; los hace el dueño del proyecto con su cuenta. Los nombres son los de la consola en inglés.
+Ya está hecho (2026-12-23): el proyecto se llama "Bedrock Atlas" y tiene los clientes de prueba "Prueba A" y "Prueba B" (escritorio) y "Prueba Android". Nada pidió pagar ni poner una tarjeta. Queda aquí por si hay que repetirlo; lo hace el dueño del proyecto con su cuenta. Los nombres son los de la consola en inglés.
 
 1. Entrar a <https://console.cloud.google.com/> y crear un proyecto.
 2. En **APIs & Services › Library**, buscar **Google Drive API** y tocar **Enable**.
 3. En **Google Auth platform › Branding**, escribir el nombre de la app y un correo. En **Audience** elegir **External**. Al final hay que aceptar la política de datos de Google.
 4. En **Audience › Test users**, tocar **Add users** y agregar la cuenta de Google con la que se va a probar.
-5. En **Data Access › Add or remove scopes**, marcar `.../auth/drive.appdata` y `.../auth/drive.file`, y guardar.
-6. En **Clients › Create client**, elegir **Desktop app**, crearlo y **descargar el JSON en ese momento**: el secreto no se vuelve a mostrar. Repetir para tener dos.
-7. Guardar los dos JSON fuera del repo y correr:
+5. En **Data Access › Add or remove scopes**, marcar `.../auth/drive.appdata` y guardar.
+6. Para la PC, en **Clients › Create client**, elegir **Desktop app**, crearlo y **descargar el JSON en ese momento**: el secreto no se vuelve a mostrar. Se guarda fuera del repo.
+7. Para Android, en **Clients › Create client**, elegir **Android** y poner el id de la app y el SHA-1 de su llave. No da ningún secreto. Google avisa que puede tardar de 5 minutos a unas horas; en la prueba funcionó a los pocos minutos.
 
-   ```powershell
-   node scripts/google-drive-check.mjs "C:\ruta\cliente-a.json" "C:\ruta\cliente-b.json"
-   ```
-
-8. Dar permiso dos veces en el navegador, con la misma cuenta. Google avisa que la app no está verificada: es normal, es la propia.
-
-Al final dice qué ve el segundo cliente. Los archivos de prueba se borran solos.
+Mientras la app no esté publicada en la consola, Google avisa al conectar que no está verificada: es normal.
 
 ## Para publicarla
 
@@ -81,7 +83,7 @@ Al final dice qué ve el segundo cliente. Los archivos de prueba se borran solos
 
 Lo que queda, en orden:
 
-1. Probar el botón entre la PC y un teléfono, con un cliente de Android para la versión de depuración (id `io.github.unkn0wndx.bedrockatlas.prueba` y el SHA-1 de la llave de depuración).
+1. Probar el botón con una cuenta en la app de la PC ya armada.
 2. Quitar `drive.file` de Data Access: el botón solo usa `drive.appdata`.
 3. Crear los clientes definitivos, uno de escritorio y uno de Android (id `io.github.unkn0wndx.bedrockatlas` y el SHA-1 de la llave de la app), poner el secreto `GOOGLE_DESKTOP_CLIENT` en GitHub y borrar los de prueba.
 4. Sacar la versión con el botón, junto con la página y la política ya corregidas.

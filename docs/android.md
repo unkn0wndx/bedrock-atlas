@@ -102,7 +102,7 @@ Lo más fácil si hay una cuenta de Google: Ajustes → Sincronización → «Co
 - **La versión de depuración** (`npm run android:run`) tiene otro id, `io.github.unkn0wndx.bedrockatlas.prueba`, y se llama "Atlas prueba": se instala junto a la publicada y no comparte sus datos. El SHA-1 de su llave se ve con `keytool -list -v -keystore ~/.android/debug.keystore -storepass android`.
 - **Sin los servicios de Google** el botón no sale y queda la carpeta compartida.
 
-En el emulador (2026-12-23, Android 17, sin ninguna cuenta) se revisó que el botón abre la ventana de Google, que volver atrás no deja nada a medias ni muestra un error, y que el Worker llega a la API de Drive. Falta conectarlo con una cuenta.
+En el emulador (2026-12-23, Android 17, sin ninguna cuenta) se revisó que el botón abre la ventana de Google, que volver atrás no deja nada a medias ni muestra un error, y que el Worker llega a la API de Drive. Ese mismo día se conectó con una cuenta en un Galaxy S26 Ultra, y los mundos y marcadores pasaron entre el teléfono y la PC en los dos sentidos.
 
 ### Cómo está armado
 
