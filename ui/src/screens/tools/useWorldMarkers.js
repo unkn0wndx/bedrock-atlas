@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
+import { atlas } from '../../api/atlas.js';
 
 /**
- * Marcadores del mundo, pedidos a `window.atlas.markers.list(worldId)`.
- * Si `window.atlas` no existe (navegador sin la app) o la llamada falla, devuelve una lista vacía.
+ * Marcadores del mundo, de todas las dimensiones. Si no se pueden leer, devuelve una lista vacía.
  * @param {string} worldId
  * @param {number} [dataVersion] si sube, se vuelven a pedir (una sincronización trajo cambios)
  * @returns {{ markers: import('../../../../core/api/contract.mjs').Marker[], loaded: boolean }}
@@ -12,9 +12,8 @@ export function useWorldMarkers(worldId, dataVersion = 0) {
 
   useEffect(() => {
     let cancelled = false;
-    const api = globalThis.atlas?.markers;
-    Promise.resolve()
-      .then(() => (typeof api?.list === 'function' ? api.list(worldId) : []))
+    atlas.markers
+      .list(worldId)
       .then(
         (markers) => (Array.isArray(markers) ? markers : []),
         () => [],

@@ -1,36 +1,92 @@
 // "En esta zona" del panel de detalle: cuántas estructuras de cada tipo y cuántos marcadores
-// de cada categoría hay en lo que se ve, con sus íconos. Cada tipo es también un filtro (el
-// mismo de "Filtros" sobre el mapa): tocarlo lo oculta del mapa y tocarlo otra vez lo muestra.
+// de cada categoría hay en lo que se ve, con sus íconos. Tocar un tipo despliega sus
+// estructuras (de la más cercana al centro a la más lejana) para ir a una; el botón del ojo,
+// aparte, lo oculta o lo muestra en el mapa (el mismo filtro de "Filtros").
 // Un tipo que ocultas desde aquí se queda en su lugar (como "Oculto") para que lo puedas
-// volver a prender; los demás tipos ocultos salen abajo como botones chicos. Al prender uno,
+// volver a mostrar; los demás tipos ocultos salen abajo como botones chicos. Al mostrar uno,
 // su renglón espera un momento a que lleguen sus números (KEEP_MS) antes de irse si no hay.
-// La lista de una por una (children) queda en "Ver la lista".
+// La lista de una por una de todos los tipos (children) queda en "Ver la lista".
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { StructureIcon } from '../../map/icons.jsx';
+import { Glyph, StructureIcon } from '../../map/icons.jsx';
 import { MarkerIconArt } from '../../map/MarkerBadge.jsx';
+import { visibleOfType } from '../../map/map-search.mjs';
 import { markerIconId } from '../../map/marker-style.mjs';
-import { isUnreliable, countByCategory, countByType } from '../../map/type-filter.mjs';
+import { countByCategory, countByType, isUnreliable } from '../../map/type-filter.mjs';
 import { typeInfo } from '../../map/structure-types.mjs';
-import { ToggleTile } from './StructureFilter.jsx';
+import ItemButton from './ItemButton.jsx';
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const KEEP_MS = 2500;
+/** Estructuras de un tipo que se listan al desplegarlo. */
+const TYPE_LIST_LIMIT = 20;
+
+const EYE = 'M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z';
+const EYE_OFF = `${EYE}M4 4l16 16`;
+const CHEVRON = 'M6 9l6 6 6-6';
+
+/** Un tipo: el renglón que se despliega y, aparte, el ojo que lo oculta o lo muestra. */
+function TypeRow({ type, label, count, on, open, onToggleOpen, onToggleVisible, items, center, selectedKey, onPick }) {
+  const listId = useId();
+  const eyeLabel = `${on ? 'Ocultar' : 'Mostrar'} en el mapa: ${label}`;
+  const listed = on && open ? visibleOfType(items, type, center) : [];
+  return (
+    <li className="map-type" data-off={on ? undefined : 'true'}>
+      <div className="map-type-row">
+        <button type="button" className="map-type-main" aria-expanded={on && open} aria-controls={listed.length ? listId : undefined} disabled={!on || count === 0} onClick={onToggleOpen}>
+          <span className="map-toggle-icon" aria-hidden="true">
+            <StructureIcon type={type} size={32} />
+          </span>
+          <span className="map-toggle-text">
+            <span className="map-toggle-label">{label}</span>
+            {!on && <span className="map-toggle-hint">Oculto en el mapa</span>}
+          </span>
+          {on && <span className="map-toggle-count">{count}</span>}
+          {on && count > 0 && (
+            <span className="map-type-chevron" aria-hidden="true">
+              <Glyph d={CHEVRON} size={16} />
+            </span>
+          )}
+        </button>
+        <button type="button" className="map-type-eye" aria-label={eyeLabel} title={eyeLabel} onClick={onToggleVisible}>
+          <Glyph d={on ? EYE : EYE_OFF} size={20} />
+        </button>
+      </div>
+      {listed.length > 0 && (
+        <div className="map-type-list" id={listId}>
+          <ul className="map-zone-list" aria-label={label}>
+            {listed.slice(0, TYPE_LIST_LIMIT).map(({ item }) => (
+              <li key={item.key}>
+                <ItemButton item={item} selected={selectedKey === item.key} onPick={onPick} center={center} inType />
+              </li>
+            ))}
+          </ul>
+          {listed.length > TYPE_LIST_LIMIT && <p className="map-zone-hint">Se muestran las {TYPE_LIST_LIMIT} más cercanas al centro. Acércate para ver el resto.</p>}
+        </div>
+      )}
+    </li>
+  );
+}
 
 /**
  * @param {{
- *   items: { type: string }[],
+ *   items: import('../../map/marks.mjs').StructureItem[],
  *   markers: { category: string }[],
  *   typeFilter: { types: string[], enabled: Set<string>, farTypes: Set<string>, onToggle: (type: string) => void } | null,
  *   statusFiltered: boolean,
+ *   center: { x: number, z: number }|null,
+ *   selectedKey: string|null,
+ *   onPick: (item: import('../../map/marks.mjs').StructureItem) => void,
  *   children: import('react').ReactNode,
  * }} props
+ *   selectedKey: la estructura elegida (StructureItem.key). onPick: ir a una de la lista.
  */
-export default function ZoneSummary({ items, markers, typeFilter, statusFiltered, children }) {
+export default function ZoneSummary({ items, markers, typeFilter, statusFiltered, center, selectedKey, onPick, children }) {
   const titleId = useId();
   const titleRef = useRef(null);
   // Tipos que ocultaste desde aquí, con cuántos había (para que no cambien de lugar).
   const [kept, setKept] = useState(() => new Map());
+  const [openTypes, setOpenTypes] = useState(() => new Set());
 
   const counted = countByType(items);
   const enabled = typeFilter?.enabled ?? null;
@@ -54,7 +110,7 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
     );
   };
 
-  // Un tipo que volviste a prender y ya tiene sus números deja de necesitar su lugar guardado.
+  // Un tipo que volviste a mostrar y ya tiene sus números deja de necesitar su lugar guardado.
   useEffect(() => {
     if (!enabled || !kept.size) return;
     const stale = [...kept.keys()].filter((t) => enabled.has(t) && counts.has(t));
@@ -83,7 +139,7 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
       if (!a || a === document.body) titleRef.current?.focus({ preventScroll: true });
     });
 
-  function toggleRow(type) {
+  function toggleVisible(type) {
     if (!typeFilter) return;
     if (enabled.has(type)) {
       clearTimeout(timers.current.get(type));
@@ -102,6 +158,13 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
     keepFocus();
   }
 
+  const toggleOpen = (type) =>
+    setOpenTypes((s) => {
+      const next = new Set(s);
+      if (!next.delete(type)) next.add(type);
+      return next;
+    });
+
   return (
     <section className="map-zone" aria-labelledby={titleId}>
       <h3 id={titleId} ref={titleRef} tabIndex={-1} className="map-zone-title">
@@ -112,23 +175,23 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
       {statusFiltered && <p className="map-zone-hint">Algunos estados están ocultos. Cámbialo en la leyenda, abajo del mapa.</p>}
 
       {rows.length > 0 && (
-        <ul className="map-zone-types" aria-label="Por tipo. Toca un tipo para ocultarlo o mostrarlo en el mapa.">
-          {rows.map((r) => {
-            const on = enabled ? enabled.has(r.type) : true;
-            return (
-              <li key={r.type}>
-                <ToggleTile
-                  icon={<StructureIcon type={r.type} size={32} />}
-                  label={r.label}
-                  on={on}
-                  count={on ? r.count : null}
-                  hint={on ? null : 'Oculto en el mapa'}
-                  title={on ? `Ocultar en el mapa: ${r.label}` : `Mostrar en el mapa: ${r.label}`}
-                  onClick={() => toggleRow(r.type)}
-                />
-              </li>
-            );
-          })}
+        <ul className="map-zone-types" aria-label="Por tipo">
+          {rows.map((r) => (
+            <TypeRow
+              key={r.type}
+              type={r.type}
+              label={r.label}
+              count={r.count}
+              on={enabled ? enabled.has(r.type) : true}
+              open={openTypes.has(r.type)}
+              onToggleOpen={() => toggleOpen(r.type)}
+              onToggleVisible={() => toggleVisible(r.type)}
+              items={items}
+              center={center}
+              selectedKey={selectedKey}
+              onPick={onPick}
+            />
+          ))}
         </ul>
       )}
 

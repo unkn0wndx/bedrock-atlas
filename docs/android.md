@@ -40,7 +40,7 @@ Lo que se revisó en el emulador (Android 17, WebView 149, pantalla de 1280 × 2
 - Agregar un mundo con su semilla, abrir el mapa, moverlo con un dedo, acercar con dos dedos y con doble toque, tocar una estructura, cambiar su estado, agregar un marcador y buscarlo.
 - Cerrar la app a la fuerza (`am force-stop`), abrirla de nuevo y reinstalarla con `adb install -r`: el mundo, el estado y el marcador siguen ahí.
 - El botón Atrás: primero cierra el teclado, luego el diálogo, luego quita la selección o baja el panel, desde otra pantalla vuelve al mapa y, si no hay nada más, minimiza la app.
-- Con el teléfono acostado, la navegación pasa a la izquierda y el encabezado del mapa queda en un renglón.
+- Con el teléfono acostado, la navegación pasa a la izquierda, el encabezado del mapa queda en un renglón y el detalle se abre al lado del mapa, con una barra abajo para abrirlo.
 
 Los dos dedos se probaron con eventos táctiles de Chrome DevTools: el emulador no hace gestos de dos dedos con `adb`. Conviene revisarlos en un teléfono de verdad.
 

@@ -401,13 +401,13 @@
 /* En una columna con scroll, nada se encoge: cada parte mide lo que su contenido. */
 .map-tool-panel > *,
 .map-tool-points > *,
-.map-tool-result > * {
+.map-tool-slot > * {
   flex-shrink: 0;
 }
 .map-tool-panel .map-zone-hint {
   margin: 0;
 }
-/* Los botones largos ("Guardar portales como marcadores") bajan de renglón en vez de salirse. */
+/* Los botones largos ("Copiar coordenadas") bajan de renglón en vez de salirse. */
 .map-tool-panel .map-btn-row > button {
   white-space: normal;
   text-align: center;
@@ -416,10 +416,79 @@
   background: var(--nether-bg);
   color: var(--nether);
 }
+/* El resultado del atajo, o qué falta para tenerlo. Mide casi lo mismo con y sin resultado,
+   para que los campos de abajo no se muevan mientras se escribe. */
+.map-tool-slot {
+  min-height: 224px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.map-tool-wait {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px dashed var(--line-strong);
+  color: var(--text-2);
+  font-size: 13px;
+}
+.map-tool-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--ok-line);
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  font-size: 13px;
+}
+.map-tool-done svg {
+  flex: none;
+}
+
+/* Desde y Hasta: el lugar en un renglón y X y Z en otro. */
 .map-tool-points {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+.map-tool-point-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.map-tool-point-row + .map-tool-point-row {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.map-tool-place {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.map-tool-place > svg,
+.map-tool-place > .structure-icon {
+  flex: none;
+}
+.map-tool-place .tools-select {
+  flex: 1;
+  min-width: 0;
+}
+.map-tool-point-name {
+  flex: none;
+  width: 44px;
+  font-weight: 600;
+}
+.map-tool-point-row .tools-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
 }
 .map-tool-panel .tools-point {
   gap: 8px;
@@ -435,24 +504,15 @@
   min-height: 36px;
   padding: 0 12px;
 }
+.map-tool-pick-icon {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+}
 .map-tool-pick[aria-pressed='true'] {
-  border-color: #6ea8fe;
-  color: #6ea8fe;
-}
-.map-tool-result {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-/* El resultado del atajo en un panel angosto. */
-.map-tool-panel .tools-stats {
-  gap: 6px;
-}
-.map-tool-panel .tools-stat {
-  padding: 10px;
-}
-.map-tool-panel .tools-stat-value {
-  font-size: 19px;
+  border-color: var(--info);
+  color: var(--info);
 }
 .map-tool-range {
   font-family: var(--font-display);
@@ -594,4 +654,24 @@
 .marker-opt input:focus-visible + .marker-opt-face {
   outline: 2px solid var(--info);
   outline-offset: 3px;
+}
+
+/* Con el dedo, todo lo que se toca mide al menos 44 px. */
+@media (max-width: 599px), (pointer: coarse) {
+  .map-tool-pick,
+  .map-tool-back {
+    min-height: 44px;
+  }
+  .marker-opt-face,
+  .marker-icons-grid .marker-opt-auto .marker-opt-face {
+    height: 44px;
+  }
+  .marker-opt:not(.marker-opt-auto) .marker-opt-face {
+    width: 44px;
+    height: 44px;
+  }
+  .marker-swatches,
+  .marker-icons-grid {
+    gap: 4px;
+  }
 }

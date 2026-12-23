@@ -1,6 +1,7 @@
 // Panel de "Chunk de slimes más cercano" en el mapa: desde qué punto (X y Z escritas o un
-// punto elegido en el mapa), los bloques del chunk, cuánto caminar y hacia dónde, y que los slimes aparecen debajo de Y 40. Va en lugar del
-// detalle (al lado del mapa o en el panel de abajo). Cálculos en ui/src/map/slime-tool.mjs.
+// punto elegido en el mapa), los bloques del chunk, cuánto caminar y hacia dónde, y que los
+// slimes aparecen debajo de Y 40. Va en lugar del detalle (al lado del mapa o en el panel de
+// abajo). Cálculos en ui/src/map/slime-tool.mjs.
 
 import { SLIME_MAX_Y } from '../../../../core/tools/index.mjs';
 import { Icon, ToolIcon } from '../../map/icons.jsx';
@@ -33,7 +34,7 @@ export default function SlimeToolPanel({ tool, result, onTypePoint, onWait, onFo
           <ToolIcon name="slime" size={32} />
         </span>
         <div className="map-detail-title">
-          <h2>{def.label}</h2>
+          <h2 tabIndex={-1}>{def.label}</h2>
           <p>En Bedrock son los mismos en todos los mundos.</p>
         </div>
         <button type="button" className="map-icon-btn" aria-label="Cerrar el chunk de slimes" title="Cerrar" onClick={onClose}>

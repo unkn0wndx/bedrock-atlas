@@ -11,7 +11,10 @@
 // Un portal que ya conoces (un marcador de categoría portal) a PORTAL_PLACEMENT_RADIUS
 // bloques o menos de uno de estos, en la misma dimensión, se toma como ese mismo portal: si
 // el juego no encuentra portal, crea uno a esa distancia como mucho. Ese no se vuelve a
-// guardar y no cuenta para los avisos de "el juego puede mandarte a otro portal".
+// guardar ni a construir, y no cuenta para los avisos de "el juego puede mandarte a otro
+// portal": los avisos son por portales que no son de este viaje. La excepción es el de salida
+// en un viaje tan corto que queda cerca de por donde sales, mientras no tengas ahí un portal:
+// el juego puede mandarte de vuelta a él.
 
 import { PORTAL_PLACEMENT_RADIUS, distance, planNetherShortcut, toNether } from '../../../core/tools/index.mjs';
 import { formatBlocks } from './measure.mjs';
@@ -64,8 +67,8 @@ export function matchPortals(planned, known, radius = PORTAL_PLACEMENT_RADIUS) {
 const portalKey = (p) => p.id ?? `${p.dim ?? 'overworld'}|${p.x}|${p.z}`;
 
 /**
- * El plan con tus portales. Los que ya son el portal de llegada (exit o arrival) no generan
- * avisos; los demás sí, como en planNetherShortcut.
+ * El plan con tus portales. Los que ya son uno de los del viaje no generan avisos (el de
+ * salida, solo si ya tienes el de llegada); los demás sí, como en planNetherShortcut.
  * @param {Point} from
  * @param {Point} to
  * @param {KnownPortal[]} [knownPortals]
@@ -74,7 +77,8 @@ const portalKey = (p) => p.id ?? `${p.dim ?? 'overworld'}|${p.x}|${p.z}`;
 export function planShortcut(from, to, knownPortals = []) {
   const base = planNetherShortcut(from, to);
   const matches = matchPortals(plannedPortals(base, from), knownPortals);
-  const same = new Set([matches.exit, matches.arrival].filter(Boolean).map(portalKey));
+  const own = [matches.entry, matches.exit, matches.arrival, matches.arrival ? matches.origin : null];
+  const same = new Set(own.filter(Boolean).map(portalKey));
   const plan = planNetherShortcut(from, to, { knownPortals: knownPortals.filter((p) => !same.has(portalKey(p))) });
   return { plan, planned: plannedPortals(plan, from), matches };
 }
@@ -98,7 +102,7 @@ export function portalName(side, names = {}) {
 }
 
 /**
- * Marcadores para "Guardar portales como marcadores": los portales del plan que todavía no
+ * Marcadores para "Guardar los portales": los portales del plan que todavía no
  * tienes. Categoría portal, sin Y (el juego decide la altura).
  * @param {PlannedPortal[]} planned
  * @param {ReturnType<typeof matchPortals>} matches
@@ -110,15 +114,15 @@ export function portalMarkersToSave(planned, matches, names = {}) {
     .map((p) => ({ dim: p.dim, category: 'portal', name: portalName(p.side, names), x: p.x, y: null, z: p.z }));
 }
 
-/** Lo que dice el panel junto al botón de guardar. */
+/** Lo que dice el panel junto al botón de guardar (sin botón, si ya los tienes). */
 export function portalSaveHint(toSave) {
-  if (!toSave.length) return 'Ya tienes estos portales en tus marcadores.';
+  if (!toSave.length) return 'Ya tienes los portales de este viaje en tus marcadores.';
   const nether = toSave.filter((m) => m.dim === 'nether').length;
   const surface = toSave.length - nether;
   const parts = [];
   if (surface) parts.push(`${surface} en la superficie`);
   if (nether) parts.push(`${nether} en el Nether`);
-  return `Se ${toSave.length === 1 ? 'guarda 1' : `guardan ${toSave.length}`} en la categoría Portal: ${parts.join(' y ')}.`;
+  return `Se ${toSave.length === 1 ? 'guarda 1 marcador' : `guardan ${toSave.length} marcadores`}: ${parts.join(' y ')}.`;
 }
 
 /** Aviso después de guardar. */

@@ -83,12 +83,12 @@ test('el atajo espera primero la salida, después la llegada y luego nada', () =
 });
 
 test('poner la llegada primero hace esperar la salida; quitar un punto lo vuelve a pedir', () => {
-  let t = setNetherPoint(startTool('nether'), 'to', { x: 5, z: 5 }, 'm-2');
+  let t = setNetherPoint(startTool('nether'), 'to', { x: 5, z: 5 }, { markerId: 'm-2' });
   assert.equal(t.waiting, 'from');
   assert.equal(t.toId, 'm-2');
   t = setNetherPoint(t, 'from', { x: 0, z: 0 });
   assert.equal(t.waiting, null);
-  t = setNetherPoint(t, 'to', null, 'm-2');
+  t = setNetherPoint(t, 'to', null, { markerId: 'm-2' });
   assert.equal(t.to, null);
   assert.equal(t.toId, null, 'sin punto no queda marcador');
   assert.equal(t.waiting, 'to');
@@ -103,6 +103,17 @@ test('"Elegir en el mapa" espera ese punto y, otra vez, deja de esperar', () => 
   assert.deepEqual(moved.from, { x: 50, z: 60 });
   assert.equal(moved.waiting, null);
   assert.equal(waitFor(startTool('measure'), 'next').waiting, 'next', 'medir siempre espera');
+});
+
+test('un punto elegido en una estructura recuerda de qué tipo es, hasta que se corrige a mano', () => {
+  let t = pickPoint(startTool('nether'), { x: 136, z: -264 }, 'overworld', { type: 'village' });
+  assert.deepEqual([t.fromType, t.fromId], ['village', null]);
+  t = toolAfterMenu(t, 'nether-to', { x: 10, z: 10 }, 'nether', { type: 'fortress' });
+  assert.deepEqual([t.fromType, t.toType, t.waiting], ['village', 'fortress', null]);
+  t = setNetherPoint(t, 'to', { x: 1, z: 1 }, { markerId: 'm', type: 'village' });
+  assert.deepEqual([t.toId, t.toType], ['m', null], 'el nombre del marcador va primero');
+  t = typePoint(t, 'from', { x: 137, z: -264 });
+  assert.equal(t.fromType, null);
 });
 
 test('los campos X y Z: solo hay punto con los dos enteros', () => {
@@ -125,7 +136,7 @@ test('escribir los dos puntos del atajo da la ruta sin tocar el mapa', () => {
 });
 
 test('corregir un punto a mano le quita el marcador y no vuelve a esperar un clic', () => {
-  let t = setNetherPoint(setNetherPoint(startTool('nether'), 'from', { x: 1, z: 2 }, 'base'), 'to', { x: 9, z: 9 }, 'granja');
+  let t = setNetherPoint(setNetherPoint(startTool('nether'), 'from', { x: 1, z: 2 }, { markerId: 'base' }), 'to', { x: 9, z: 9 }, { markerId: 'granja' });
   t = typePoint(t, 'from', null);
   assert.deepEqual([t.from, t.fromId, t.waiting], [null, null, null]);
   t = typePoint(t, 'to', null);

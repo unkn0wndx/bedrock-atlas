@@ -1,0 +1,151 @@
+// Tus datos del mundo abierto: marcas de estructuras, marcadores y cuáles marcas quedaron
+// huérfanas. Las marcas se guardan con mark-saver.mjs (vuelve atrás si algo no se guardó).
+
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { atlas } from '../../api/atlas.js';
+import { createMarkSaver } from '../../map/mark-saver.mjs';
+import { markKey, orphanMarks, toItem } from '../../map/marks.mjs';
+import { useWorldMarkers } from '../tools/useWorldMarkers.js';
+
+const NO_MARKS = new Map();
+const NO_KEYS = new Set();
+
+/** Uno por mundo mientras la app está abierta: lo que no se guardó sigue ahí al volver al mapa. */
+const savers = new Map();
+
+function saverFor(world) {
+  const key = `${world.id}|${world.genVersion}`;
+  let saver = savers.get(key);
+  if (!saver) {
+    saver = createMarkSaver({
+      set: (payload) => atlas.marks.set(world.id, payload),
+      clear: (mark) => atlas.marks.clear(world.id, mark),
+      genVersion: world.genVersion,
+    });
+    savers.set(key, saver);
+  }
+  return saver;
+}
+
+/**
+ * @param {import('../../../../core/api/contract.mjs').World} world
+ * @param {'overworld'|'nether'|'end'} dim
+ * @param {{ client: import('../../map/engine-client.mjs').EngineClient|null, worldArg: object, dataVersion: number }} opts
+ *   Cuando sube dataVersion se vuelve a leer todo sin vaciar el mapa.
+ */
+export function useWorldData(world, dim, { client, worldArg, dataVersion }) {
+  const saver = saverFor(world);
+  const { dim: marksDim, marks: loadedMarks, failures } = useSyncExternalStore(saver.subscribe, saver.getState);
+  const marks = marksDim === dim ? loadedMarks : NO_MARKS;
+
+  const [markers, setMarkers] = useState([]);
+  /** Dimensión ya leída (null mientras llega). */
+  const [loadedDim, setLoadedDim] = useState(null);
+  const [error, setError] = useState(null);
+  const ready = loadedDim === dim;
+
+  useEffect(() => {
+    let alive = true;
+    setError(null);
+    Promise.all([atlas.marks.list(world.id, dim), atlas.markers.list(world.id, dim)]).then(
+      ([markList, markerList]) => {
+        if (!alive) return;
+        saver.load(dim, markList ?? []);
+        setMarkers(markerList ?? []);
+        setLoadedDim(dim);
+      },
+      (err) => alive && setError(String(err?.message ?? err)),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [saver, world.id, dim, dataVersion]);
+
+  // --- Marcadores ---------------------------------------------------------------------
+
+  // Marcadores de todas las dimensiones, para las herramientas (los portales del Nether, por
+  // ejemplo). Los de esta dimensión son los del mapa, así se ven al momento los cambios.
+  const [markersRev, setMarkersRev] = useState(0);
+  const { markers: fetched } = useWorldMarkers(world.id, dataVersion + markersRev);
+  const dimMarkers = useMemo(() => (ready ? markers.filter((m) => m.dim === dim) : []), [ready, markers, dim]);
+  const worldMarkers = useMemo(
+    () => (ready ? [...fetched.filter((m) => m.dim !== dim), ...dimMarkers] : fetched),
+    [fetched, dimMarkers, ready, dim],
+  );
+
+  /** Guarda varios marcadores. Si uno falla, los de antes ya quedaron: van en `created`. */
+  const createMarkers = useCallback(
+    async (list) => {
+      const created = [];
+      let failure = null;
+      try {
+        for (const data of list) created.push(await atlas.markers.create(world.id, data));
+      } catch (err) {
+        failure = err;
+      }
+      if (created.length) {
+        setMarkers((cur) => [...cur, ...created]);
+        setMarkersRev((r) => r + 1);
+      }
+      return { created, error: failure };
+    },
+    [world.id],
+  );
+  const updateMarker = useCallback(async (id, patch) => {
+    const m = await atlas.markers.update(id, patch);
+    setMarkers((cur) => cur.map((x) => (x.id === id ? m : x)));
+    return m;
+  }, []);
+  const removeMarker = useCallback(async (id) => {
+    await atlas.markers.remove(id);
+    setMarkers((cur) => cur.filter((x) => x.id !== id));
+  }, []);
+
+  // --- Huérfanas: marcas que ya no coinciden con una predicción de world.genVersion ---------
+
+  const markKeys = useMemo(() => [...marks.keys()].sort().join(';'), [marks]);
+  const [orphanKeys, setOrphanKeys] = useState(NO_KEYS);
+  const marksRef = useRef(marks);
+  marksRef.current = marks;
+  useEffect(() => {
+    const list = [...marksRef.current.values()];
+    if (!client || !list.length) {
+      setOrphanKeys((s) => (s.size ? NO_KEYS : s));
+      return undefined;
+    }
+    let alive = true;
+    client
+      .call('checkMarks', { world: worldArg, dim, marks: list.map(({ type, predX, predZ }) => ({ type, predX, predZ })) }, { priority: -150 })
+      .then((ok) => {
+        if (!alive || !ok) return;
+        setOrphanKeys(new Set(list.filter((_, i) => !ok[i]).map((m) => markKey(m.type, m.predX, m.predZ))));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [client, worldArg, dim, markKeys]);
+  const orphans = useMemo(
+    () => orphanMarks(marks, orphanKeys).map((m) => ({ ...toItem(m.type, m.predX, m.predZ, m, true), dim })),
+    [marks, orphanKeys, dim],
+  );
+
+  return {
+    /** true cuando las marcas y los marcadores de `dim` ya llegaron. */
+    ready,
+    error,
+    marks,
+    /** Cambios de marcas que no se pudieron guardar (mark-saver.mjs), de cualquier dimensión. */
+    failures,
+    saveMark: saver.save,
+    clearMark: saver.clear,
+    retryMark: saver.retry,
+    orphanKeys,
+    orphans,
+    markers: dimMarkers,
+    worldMarkers,
+    createMarkers,
+    updateMarker,
+    removeMarker,
+  };
+}

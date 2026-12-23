@@ -28,7 +28,7 @@ export default function MeasurePanel({ points, dim, onRemoveLast, onClear, onEnd
           <Glyph d={MEASURE_GLYPH} size={22} />
         </span>
         <div className="map-detail-title">
-          <h2>Medir distancia</h2>
+          <h2 tabIndex={-1}>Medir distancia</h2>
           <p>Haz clic o toca el mapa para agregar puntos. Arrastra un punto para moverlo.</p>
         </div>
         <button type="button" className="map-icon-btn" aria-label="Terminar de medir" title="Terminar" onClick={onEnd}>
