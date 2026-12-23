@@ -26,6 +26,18 @@
 
 Esta separación es la que permite usar `engine/`, `core/` y `ui/` sin cambios en el teléfono.
 
+## Cómo se dibuja el mapa
+
+`ui/src/map/MapView.jsx` tiene la vista (centro y acercamiento) y los gestos. De abajo hacia arriba, sobre el mapa van (ADR [0017](decisions/0017-dibujo-de-los-iconos-del-mapa.md)):
+
+1. **Biomas, chunks de slimes y cuadrícula**, en un lienzo (`map-canvas`). Los cuadros los calculan los workers del motor (`engine-client.mjs`, hasta 6 en la PC y 4 en el teléfono) y se guardan en una caché. Los chunks de slimes se recuerdan por regiones con un límite (`slime-chunks.mjs`).
+2. **Líneas de las estructuras movidas y spawn.**
+3. **Estructuras** (`PinLayer.jsx`): botones cuando hay pocas a la vista; cuando hay muchas, un segundo lienzo (`PinCanvas.jsx`) y solo son botones la que está bajo el cursor, la elegida y la que tiene el foco.
+4. **Mis marcadores**: siempre botones y siempre encima de las estructuras.
+5. **Lo que dibujan las herramientas, "Medir" y el menú del punto**, como hijos de `PinLayer`: se mueven con el mapa sin volver a dibujarse.
+
+Dónde va cada ícono, qué se junta en un grupo, qué hay bajo el cursor y a dónde llevan las flechas lo calcula `pin-layout.mjs`: funciones puras, con pruebas, en pixeles del mundo (`(bloque + 0.5) / bpp`), que no cambian al arrastrar. Las coordenadas del cursor se escriben directo en su texto, sin pasar por el estado de React.
+
 ## Modelo de datos (SQLite)
 
 Una sola base, `atlas.db`, en la carpeta de datos de la app (`app.getPath('userData')`). La abre `platform/desktop/database.mjs` con el `node:sqlite` integrado, en modo WAL y con llaves foráneas activas; `core/db/` recibe la conexión ya abierta y no importa nada de Node (ADR 0003). Seeds y versiones son texto, nunca ids del motor (AGENTS.md, reglas 2 y 3). Decisiones y porqués: [ADR 0004](decisions/0004-datos-y-respaldos.md).

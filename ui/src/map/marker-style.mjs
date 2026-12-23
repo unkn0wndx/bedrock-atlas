@@ -154,3 +154,14 @@ export const PIN_BOX = Object.freeze({ width: 30, height: 38, tipX: 15, tipY: 37
 export const PIN_PATH = 'M15 37C15 37 2 24.6 2 14A13 13 0 0 1 28 14C28 24.6 15 37 15 37Z';
 /** Contorno oscuro de todos los pines: separa cualquier color de los biomas claros y oscuros. */
 export const PIN_OUTLINE = '#0B0F0D';
+
+/** Esquina del ícono en un pin inclinado `tilt` grados sobre su punta: la cara gira, el ícono no. */
+export function tiltedIcon(tilt = 0) {
+  const b = PIN_BOX;
+  const a = (tilt * Math.PI) / 180;
+  const r = b.tipY - b.faceY;
+  return {
+    x: b.iconX + Math.round(Math.sin(a) * r),
+    y: b.iconY + Math.round(r - Math.cos(a) * r),
+  };
+}

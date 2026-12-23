@@ -9,21 +9,21 @@
 // La vista (centro y acercamiento) vive aquí para que mover el mapa no vuelva a
 // dibujar toda la pantalla. Afuera se avisa con onViewChange, como mucho cada 200 ms.
 
-import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isDoubleTap, movedBeyond, pinchFrame, pinchStep } from './gestures.mjs';
 import { drawGrid, gridColorsFrom } from './grid-lines.mjs';
-import { Glyph, ICONS, Icon, StructureIcon } from './icons.jsx';
-import { MarkerPinShape } from './MarkerBadge.jsx';
-import { markerStyle } from './marker-style.mjs';
+import { Glyph, ICONS, Icon } from './icons.jsx';
 import MeasureLayer, { MEASURE_GLYPH } from './MeasureLayer.jsx';
 import { LONG_PRESS_MS, pinPointOf } from './point-menu.mjs';
 import ToolLayer from './ToolLayer.jsx';
 import { drawMarkerPin, drawMeasureRoute } from './snapshot-draw.mjs';
 import { measureRoute } from './measure.mjs';
-import { ICON_GRID, PALETTE, iconRuns, pixelIconFor } from './pixel-icons.mjs';
-import { STATUS_INFO, statusLabel, typeInfo } from './structure-types.mjs';
+import { bppToSplit, centerOfItems, groupingOrder, layoutPins, markerTilts } from './pin-layout.mjs';
+import { drawGroup, drawPin, readStatusColors } from './pin-sprites.mjs';
+import PinLayer from './PinLayer.jsx';
+import { createSlimeChunks } from './slime-chunks.mjs';
+import { STATUS_INFO } from './structure-types.mjs';
 import { LruCache } from './tile-cache.mjs';
-import { isSlimeChunk } from '../../../core/tools/slime.mjs';
 import {
   SCALES,
   blockAt,
@@ -33,7 +33,6 @@ import {
   niceScaleBar,
   panBy,
   pickScale,
-  spreadOverlaps,
   tileKey,
   tileScreenRect,
   tileSpan,
@@ -51,7 +50,14 @@ const MAP_BG = '#0B0F0D'; // --map-bg
 const KEY_PAN_PX = 80;
 /** Más alejado que esto no se dibujan los chunks de slimes (no se distinguirían). */
 export const SLIME_MAX_BPP = 2;
+/** Un ícono cuyo centro queda fuera de la foto por menos que esto todavía se asoma. */
+const PIN_EDGE_PX = 26;
+/** Tras abrir un grupo, el segundo clic de un doble clic no elige lo que haya quedado debajo. */
+const GROUP_QUIET_MS = 450;
+/** Tras tocar un ícono del lienzo, el clic que manda el navegador después no cuenta otra vez. */
+const TAP_QUIET_MS = 120;
 const nf = new Intl.NumberFormat('es-MX');
+const slimeChunks = createSlimeChunks();
 
 export function createTileStore() {
   return new LruCache(TILE_CACHE_SIZE, (bmp) => bmp?.close?.());
@@ -73,147 +79,12 @@ async function toBitmap(res) {
   return c;
 }
 
-/** Colores de cada estado leídos de tokens.css ([data-status]), para dibujar la foto del mapa. */
-function readStatusColors(host) {
-  const out = {};
-  for (const { key } of STATUS_INFO) {
-    const el = document.createElement('span');
-    el.dataset.status = key;
-    host.appendChild(el);
-    const cs = getComputedStyle(el);
-    out[key] = {
-      ring: cs.getPropertyValue('--st-ring').trim(),
-      bg: cs.getPropertyValue('--st-bg').trim(),
-      fg: cs.getPropertyValue('--st-fg').trim(),
-      dashed: cs.getPropertyValue('--st-border').trim() === 'dashed',
-    };
-    el.remove();
-  }
-  return out;
+/** El marcador que sigue de `id` entre los que están bajo un punto de la pantalla. */
+function nextMarkerAt(clientX, clientY, id) {
+  const here = new Set(document.elementsFromPoint(clientX, clientY).map((el) => el.closest('[data-marker-id]')).filter(Boolean));
+  const ids = [...document.querySelectorAll('[data-marker-id]')].filter((el) => here.has(el)).map((el) => el.dataset.markerId);
+  return ids[(ids.indexOf(id) + 1) % ids.length] ?? id;
 }
-
-/** Tamaño del ícono dentro de la cara de 28 px del pin (map.css, .map-pin-face). */
-const PIN_ICON_PX = 20;
-const PIN_FACE_BASE = 0x0b0f0d; // mismo fondo que color-mix() en .map-pin-face
-
-/** Insignias de la esquina del pin (las mismas de map.css), en una caja de 8×8. */
-const STATUS_MARKS = {
-  completed: { d: 'M1.4 4.3l1.7 1.7 3.5-3.9', color: '#0b120e' },
-  missing: { d: 'M2 2l4 4M6 2L2 6', color: '#2a0d0a' },
-  moved: { d: 'M1.3 4h5M4.3 1.8L6.5 4 4.3 6.2', color: '#2a1f08' },
-};
-
-/** Fondo de la cara del pin: 20 % del color del aro sobre el fondo oscuro. */
-function pinFaceColor(ring) {
-  const m = /^#([0-9a-f]{6})$/i.exec(ring);
-  if (!m) return '#0b0f0d';
-  const a = parseInt(m[1], 16);
-  const ch = (shift) => Math.round(((a >> shift) & 255) * 0.2 + ((PIN_FACE_BASE >> shift) & 255) * 0.8);
-  return `rgb(${ch(16)}, ${ch(8)}, ${ch(0)})`;
-}
-
-/** Pin de estructura para la foto del mapa: igual que en pantalla (aro, ícono e insignia). */
-function drawPin(ctx, x, y, c, status, type) {
-  ctx.save();
-  ctx.translate(Math.round(x) - 14, Math.round(y) - 14);
-  ctx.beginPath();
-  ctx.roundRect(1, 1, 26, 26, 7);
-  ctx.fillStyle = pinFaceColor(c.ring);
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = c.ring;
-  if (c.dashed) ctx.setLineDash([3, 2]);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Cada pixel del dibujo se redondea a pixeles enteros para que no se vea borroso.
-  const off = (28 - PIN_ICON_PX) / 2;
-  const at = (v) => off + Math.round((v * PIN_ICON_PX) / ICON_GRID);
-  if (status === 'missing') {
-    ctx.filter = 'grayscale(1)';
-    ctx.globalAlpha = 0.55;
-  }
-  for (const r of iconRuns(pixelIconFor(type))) {
-    ctx.fillStyle = PALETTE[r.key];
-    ctx.fillRect(at(r.x), at(r.y), at(r.x + r.w) - at(r.x), at(r.y + 1) - at(r.y));
-  }
-  ctx.filter = 'none';
-  ctx.globalAlpha = 1;
-
-  const mark = STATUS_MARKS[status];
-  if (mark) {
-    ctx.beginPath();
-    ctx.arc(25.5, 2.5, 5.75, 0, Math.PI * 2);
-    ctx.fillStyle = c.ring;
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = '#0b0f0d';
-    ctx.stroke();
-    ctx.translate(21, -2);
-    ctx.scale(9 / 8, 9 / 8);
-    ctx.strokeStyle = mark.color;
-    ctx.lineWidth = 1.6;
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.stroke(new Path2D(mark.d));
-  }
-  ctx.restore();
-}
-
-function samePin(a, b) {
-  return (
-    a.left === b.left &&
-    a.top === b.top &&
-    a.selected === b.selected &&
-    a.onPick === b.onPick &&
-    a.item.key === b.item.key &&
-    a.item.status === b.item.status &&
-    a.item.orphan === b.item.orphan
-  );
-}
-
-const StructurePin = memo(function StructurePin({ item, left, top, selected, onPick }) {
-  const info = typeInfo(item.type);
-  const label = `${info.label}, ${statusLabel(item.status)}${item.orphan ? ', marca huérfana' : ''}`;
-  return (
-    <button
-      type="button"
-      className="map-pin"
-      style={{ left, top }}
-      aria-label={label}
-      aria-pressed={selected}
-      data-orphan={item.orphan ? 'true' : undefined}
-      data-x={item.x}
-      data-z={item.z}
-      onClick={() => onPick(item)}
-    >
-      <span className="map-pin-face" data-status={item.status}>
-        <StructureIcon type={item.type} size={PIN_ICON_PX} />
-      </span>
-    </button>
-  );
-}, samePin);
-
-const MarkerPin = memo(function MarkerPin({ marker, left, top, selected, onPick }) {
-  return (
-    <button
-      type="button"
-      className="map-marker"
-      style={{ left, top, '--marker-color': markerStyle(marker).color }}
-      aria-label={`Mi marcador: ${marker.name}`}
-      aria-pressed={selected}
-      data-x={marker.x}
-      data-z={marker.z}
-      data-marker-id={marker.id}
-      onClick={() => onPick(marker)}
-    >
-      <MarkerPinShape marker={marker} />
-      <span className="map-marker-label" aria-hidden="true">
-        {marker.name}
-      </span>
-    </button>
-  );
-});
 
 /**
  * @param {object} props
@@ -280,21 +151,27 @@ export default function MapView({
     cz: initialView?.cz ?? 0,
     bpp: clampBpp(initialView?.bpp ?? 2),
   }));
-  const [cursorPx, setCursorPx] = useState(null);
   const [loading, setLoading] = useState(false);
 
   const fullView = useMemo(() => ({ ...view, ...size }), [view, size]);
   const viewRef = useRef(fullView);
   const sizeRef = useRef(size);
   const propsRef = useRef(null);
-  propsRef.current = { client, world, dim, tileStore, showChunkGrid, showGridLines, showSlimeChunks, items, markers, measure, pick, onPointMenu, menuPoint };
+  propsRef.current = { client, world, dim, tileStore, showChunkGrid, showGridLines, showSlimeChunks, items, markers, measure, pick, onPointMenu, menuPoint, selection };
   const onViewChangeRef = useRef(onViewChange);
   onViewChangeRef.current = onViewChange;
   const disposedRef = useRef(false);
   const loadingRef = useRef(false);
   const rafRef = useRef(0);
   const panRef = useRef({ dx: 0, dy: 0, raf: 0 });
-  const cursorRafRef = useRef({ raf: 0, pos: null });
+  const cursorRafRef = useRef({ raf: 0, pos: null, onMap: false });
+  /** Dónde está el cursor (pixeles del mapa) o null. Fuera del estado: moverlo no redibuja nada. */
+  const cursorPxRef = useRef(null);
+  const coordsRef = useRef(null);
+  const pinsRef = useRef(null);
+  const hoverTimerRef = useRef(0);
+  /** Hasta cuándo se descartan los clics sobre los íconos (GROUP_QUIET_MS, TAP_QUIET_MS). */
+  const quietUntilRef = useRef(0);
   const dragRef = useRef(null);
   const anchorRef = useRef(null);
   const touchesRef = useRef(new Map()); // dedos sobre el mapa: pointerId → {x, y} de la pantalla
@@ -311,6 +188,7 @@ export default function MapView({
       cancelAnimationFrame(rafRef.current);
       cancelAnimationFrame(panRef.current.raf);
       cancelAnimationFrame(cursorRafRef.current.raf);
+      clearTimeout(hoverTimerRef.current);
       cancelAnimationFrame(gestureRef.current.raf);
     };
   }, []);
@@ -451,19 +329,16 @@ export default function MapView({
       ctx.fillStyle = 'rgba(87, 211, 140, 0.30)';
       ctx.strokeStyle = 'rgba(87, 211, 140, 0.75)';
       ctx.lineWidth = Math.max(1, dpr);
-      for (let cx = Math.floor(rect.x0 / 16); cx * 16 <= rect.x1; cx++) {
-        for (let cz = Math.floor(rect.z0 / 16); cz * 16 <= rect.z1; cz++) {
-          if (!isSlimeChunk(cx, cz)) continue;
-          const a = worldToScreen(v, cx * 16, cz * 16);
-          const b = worldToScreen(v, cx * 16 + 16, cz * 16 + 16);
-          const x = Math.round(a.sx * dpr);
-          const y = Math.round(a.sy * dpr);
-          const w2 = Math.round(b.sx * dpr) - x;
-          const h2 = Math.round(b.sy * dpr) - y;
-          ctx.fillRect(x, y, w2, h2);
-          ctx.strokeRect(x + 0.5, y + 0.5, w2 - 1, h2 - 1);
-        }
-      }
+      slimeChunks.forEachIn(rect, (cx, cz) => {
+        const a = worldToScreen(v, cx * 16, cz * 16);
+        const b = worldToScreen(v, cx * 16 + 16, cz * 16 + 16);
+        const x = Math.round(a.sx * dpr);
+        const y = Math.round(a.sy * dpr);
+        const w2 = Math.round(b.sx * dpr) - x;
+        const h2 = Math.round(b.sy * dpr) - y;
+        ctx.fillRect(x, y, w2, h2);
+        ctx.strokeRect(x + 0.5, y + 0.5, w2 - 1, h2 - 1);
+      });
       ctx.restore();
     }
 
@@ -512,6 +387,16 @@ export default function MapView({
     viewRef.current = fullView;
     draw();
   }, [fullView, world?.seed, world?.genVersion, dim, showChunkGrid, showGridLines, showSlimeChunks, client, draw]);
+
+  // Las coordenadas de abajo: el bloque bajo el cursor o, sin cursor, el del centro.
+  const showCoords = useCallback(() => {
+    const v = viewRef.current;
+    const p = cursorPxRef.current;
+    const b = p && v.width ? blockAt(v, p.x, p.y) : { x: Math.floor(v.cx), z: Math.floor(v.cz) };
+    const text = `X ${b.x} · Z ${b.z}`;
+    if (coordsRef.current && coordsRef.current.textContent !== text) coordsRef.current.textContent = text;
+  }, []);
+  useLayoutEffect(showCoords, [fullView, showCoords]);
 
   // Avisa afuera qué área se ve (para pedir estructuras y contar el progreso).
   const notifyRef = useRef({ last: 0, timer: 0 });
@@ -611,6 +496,7 @@ export default function MapView({
       if (e.target.closest?.('[data-map-overlay]')) return;
       e.preventDefault();
       closeMenu();
+      settleHover();
       const r = el.getBoundingClientRect();
       const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? r.height : 1;
       const factor = Math.pow(2, (-e.deltaY * unit) / 300);
@@ -643,8 +529,10 @@ export default function MapView({
     const r = sectionRef.current.getBoundingClientRect();
     const sx = clientX - r.left;
     const sy = clientY - r.top;
-    // Sobre un pin, el punto es el de la estructura o el marcador.
-    const pin = pinPointOf(target);
+    // Sobre un pin, el punto es el de la estructura o el marcador; sobre un grupo, el de la
+    // estructura que le da el lugar.
+    const drawn = pinsRef.current?.objectAt(sx, sy)?.item;
+    const pin = pinPointOf(target) ?? (drawn ? { x: drawn.x, z: drawn.z } : null);
     const b = pin ?? blockAt(viewRef.current, sx, sy);
     open(pin?.markerId ? { x: b.x, z: b.z, sx, sy, markerId: pin.markerId } : { x: b.x, z: b.z, sx, sy });
   }
@@ -654,6 +542,47 @@ export default function MapView({
     const p = propsRef.current.pick;
     if (p) p.onPick(blockAtClient(clientX, clientY), {});
     else onSelect?.(null);
+  }
+
+  /** Clic o toque sin arrastrar: primero lo que esté dibujado ahí en el lienzo de los íconos. */
+  function tapAt(clientX, clientY, dismiss) {
+    if (performance.now() < quietUntilRef.current) return;
+    const o = drawnAt(clientX, clientY);
+    if (o) openObject(o);
+    else if (!dismiss) tapEmpty(clientX, clientY);
+  }
+
+  /** Estructura o grupo del lienzo de los íconos bajo un punto de la pantalla (los botones se atienden solos). */
+  function drawnAt(clientX, clientY) {
+    const r = sectionRef.current.getBoundingClientRect();
+    return pinsRef.current?.objectAt(clientX - r.left, clientY - r.top) ?? null;
+  }
+
+  function openObject(o) {
+    quietUntilRef.current = performance.now() + TAP_QUIET_MS;
+    if (o.kind === 'group') openGroup(o);
+    else pickStructure(o.item);
+  }
+
+  // Lo que está bajo el cursor se resalta (en el lienzo hay que decírselo a PinLayer).
+  function updateHover() {
+    const c = cursorRafRef.current;
+    pinsRef.current?.hover(c.onMap && cursorPxRef.current && !dragRef.current ? pinsRef.current.objectAt(cursorPxRef.current.x, cursorPxRef.current.y) : null);
+  }
+
+  // Mientras el mapa se mueve bajo el cursor no se resalta nada; al parar, lo que haya quedado.
+  function settleHover() {
+    pinsRef.current?.hover(null);
+    clearTimeout(hoverTimerRef.current);
+    hoverTimerRef.current = window.setTimeout(updateHover, 150);
+  }
+
+  function capturePointer(e) {
+    try {
+      sectionRef.current.setPointerCapture(e.pointerId);
+    } catch {
+      // Sin captura el arrastre sigue funcionando mientras el puntero esté sobre el mapa.
+    }
   }
 
   function onContextMenu(e) {
@@ -675,13 +604,12 @@ export default function MapView({
     // Con el menú abierto, el primer clic solo lo cierra.
     const dismiss = Boolean(propsRef.current.menuPoint);
     closeMenu();
-    if (e.target.closest('button')) return;
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Sin captura el arrastre sigue funcionando mientras el puntero esté sobre el mapa.
-    }
-    dragRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, dismiss };
+    // Empezar sobre un pin también mueve el mapa, como con el dedo. El puntero se captura hasta
+    // que se mueve: si no, el pin no recibiría su clic.
+    const onPin = Boolean(e.target.closest('button'));
+    dragRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, dismiss, onPin };
+    if (onPin) return;
+    capturePointer(e);
     canvasRef.current?.focus({ preventScroll: true });
   }
 
@@ -692,19 +620,29 @@ export default function MapView({
     }
     const d = dragRef.current;
     if (d && d.id === e.pointerId) {
-      const dx = e.clientX - d.x;
-      const dy = e.clientY - d.y;
-      d.x = e.clientX;
-      d.y = e.clientY;
-      if (Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) > 4) d.moved = true;
-      if (dx || dy) queuePan(dx, dy);
+      if (!d.moved && Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) > 4) {
+        d.moved = true;
+        pinsRef.current?.hover(null);
+        if (d.onPin) capturePointer(e);
+      }
+      // Un clic en un pin con la mano un poco inquieta no mueve el mapa.
+      if (d.moved || !d.onPin) {
+        const dx = e.clientX - d.x;
+        const dy = e.clientY - d.y;
+        d.x = e.clientX;
+        d.y = e.clientY;
+        if (dx || dy) queuePan(dx, dy);
+      }
     }
     const c = cursorRafRef.current;
     c.pos = localPoint(e);
+    c.onMap = !e.target.closest('[data-map-overlay], .map-marker, .map-measure-point');
     if (!c.raf) {
       c.raf = requestAnimationFrame(() => {
         c.raf = 0;
-        setCursorPx(c.pos);
+        cursorPxRef.current = c.pos;
+        showCoords();
+        if (!dragRef.current) updateHover();
       });
     }
   }
@@ -717,14 +655,24 @@ export default function MapView({
     const d = dragRef.current;
     if (!d || d.id !== e.pointerId) return;
     dragRef.current = null;
-    if (!d.moved && !d.dismiss && e.type !== 'pointercancel') tapEmpty(e.clientX, e.clientY);
+    if (d.onPin) {
+      if (!d.moved) return; // el pin recibe su clic
+      suppressClickRef.current = true;
+      setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 0);
+      return;
+    }
+    if (!d.moved && e.type !== 'pointercancel') tapAt(e.clientX, e.clientY, d.dismiss);
   }
 
   function onPointerLeave() {
     if (!dragRef.current) {
       cancelAnimationFrame(cursorRafRef.current.raf);
       cursorRafRef.current.raf = 0;
-      setCursorPx(null);
+      cursorPxRef.current = null;
+      showCoords();
+      pinsRef.current?.hover(null);
     }
   }
 
@@ -810,6 +758,13 @@ export default function MapView({
       return;
     }
     if (t.onPin) return;
+    if (performance.now() < quietUntilRef.current) return;
+    const o = drawnAt(e.clientX, e.clientY);
+    if (o) {
+      lastTapRef.current = null;
+      openObject(o);
+      return;
+    }
     const tap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
     if (isDoubleTap(lastTapRef.current, tap)) {
       lastTapRef.current = null;
@@ -822,7 +777,9 @@ export default function MapView({
   }
 
   function onClickCapture(e) {
-    if (!suppressClickRef.current) return;
+    // detail es 0 cuando el clic viene del teclado: ese siempre cuenta.
+    const quiet = e.detail > 0 && performance.now() < quietUntilRef.current && e.target.closest('.map-pins');
+    if (!suppressClickRef.current && !quiet) return;
     suppressClickRef.current = false;
     e.stopPropagation();
     e.preventDefault();
@@ -831,6 +788,7 @@ export default function MapView({
   function onDoubleClick(e) {
     if (pointerTypeRef.current === 'touch') return; // el doble toque ya se atendió en onTouchUp
     if (e.target.closest('button, a, input, [data-map-overlay]')) return;
+    if (performance.now() < quietUntilRef.current || drawnAt(e.clientX, e.clientY)) return;
     const p = localPoint(e);
     zoomAround(2, p.x, p.y);
   }
@@ -883,10 +841,15 @@ export default function MapView({
     anchorRef.current = { x: Math.round(fullView.cx), z: Math.round(fullView.cz), bpp: fullView.bpp };
   }
   const anchor = anchorRef.current;
-  const origin = worldToScreen(fullView, anchor.x, anchor.z);
   const px = (x) => (x + 0.5 - anchor.x) / fullView.bpp;
   const pz = (z) => (z + 0.5 - anchor.z) / fullView.bpp;
-  const pinRect = fullView.width ? visibleRect(fullView, 40) : null;
+
+  const selectedKey = selection?.kind === 'structure' ? selection.key : null;
+  const ordered = useMemo(() => groupingOrder(items), [items]);
+  const objects = useMemo(
+    () => layoutPins(items, { bpp: view.bpp, selectedKey, ordered, markers }),
+    [items, ordered, markers, view.bpp, selectedKey],
+  );
 
   // Si una herramienta espera un punto, tocar un pin lo da en su lugar exacto en vez de elegirlo.
   const pickStructure = useCallback((item) => {
@@ -894,20 +857,52 @@ export default function MapView({
     if (p) p.onPick({ x: item.x, z: item.z }, {});
     else onSelect?.({ kind: 'structure', key: item.key, item });
   }, [onSelect]);
-  const pickMarker = useCallback((marker) => {
-    const p = propsRef.current.pick;
-    if (p) p.onPick({ x: marker.x, z: marker.z }, { markerId: marker.id });
-    else onSelect?.({ kind: 'marker', id: marker.id });
+  const pickMarker = useCallback((marker, e) => {
+    const { pick: p, selection: now } = propsRef.current;
+    if (p) {
+      p.onPick({ x: marker.x, z: marker.z }, { markerId: marker.id });
+      return;
+    }
+    // Otro clic donde hay varios marcadores encimados pasa al siguiente de los que están ahí
+    // (detail 1: ni el teclado ni el segundo clic de un doble clic).
+    const again = e?.detail === 1 && now?.kind === 'marker' && now.id === marker.id;
+    onSelect?.({ kind: 'marker', id: again ? nextMarkerAt(e.clientX, e.clientY, marker.id) : marker.id });
   }, [onSelect]);
 
-  const visibleItems = pinRect ? items.filter((it) => inRect(pinRect, it.x, it.z) || (it.moved && inRect(pinRect, it.predX, it.predZ))) : [];
-  const visibleMarkers = pinRect ? markers.filter((m) => inRect(pinRect, m.x, m.z)) : [];
-  const movedItems = visibleItems.filter((it) => it.moved);
-  // Estructuras en el mismo lugar (una fortaleza bajo una aldea) se ven lado a lado.
-  const pinShift = spreadOverlaps(visibleItems.map((it) => ({ x: px(it.x), y: pz(it.z) })));
-  const shiftOf = new Map(visibleItems.map((it, i) => [it.key, pinShift[i]]));
-  const selectedItem =
-    selection?.kind === 'structure' ? visibleItems.find((it) => it.key === selection.key) ?? null : null;
+  // Un grupo acerca el mapa hasta que sus estructuras se ven una por una.
+  const openGroup = useCallback(
+    (group) => {
+      const p = propsRef.current.pick;
+      if (p) {
+        p.onPick({ x: group.item.x, z: group.item.z }, {});
+        return;
+      }
+      quietUntilRef.current = performance.now() + GROUP_QUIET_MS;
+      const c = centerOfItems(group.members);
+      setView({ cx: c.x + 0.5, cz: c.z + 0.5, bpp: bppToSplit(ordered, group.members, viewRef.current.bpp) });
+    },
+    [ordered],
+  );
+
+  const focusMap = useCallback(() => canvasRef.current?.focus({ preventScroll: true }), []);
+
+  // Con las flechas se llegó a un ícono que no se ve: el mapa se mueve lo justo para mostrarlo.
+  const showBlock = useCallback(
+    (x, z) => {
+      const v = viewRef.current;
+      const p = worldToScreen(v, x + 0.5, z + 0.5);
+      const push = (at, total) => {
+        const edge = Math.min(48, total / 4);
+        const inside = Math.min(160, total / 3);
+        if (at < edge) return inside - at;
+        return at > total - edge ? total - inside - at : 0;
+      };
+      const dx = push(p.sx, v.width);
+      const dy = push(p.sy, v.height);
+      if (dx || dy) queuePan(dx, dy);
+    },
+    [queuePan],
+  );
 
   async function takeSnapshot() {
     const v = viewRef.current;
@@ -920,6 +915,22 @@ export default function MapView({
     ctx.drawImage(src, 0, 0, out.width, out.height);
     const rect = visibleRect(v);
     const colors = readStatusColors(sectionRef.current);
+    // En el mismo orden que en pantalla: estructuras, marcadores y la ruta de "Medir".
+    const { items: shownItems, markers: shownMarkers, selection: chosen } = propsRef.current;
+    const chosenKey = chosen?.kind === 'structure' ? chosen.key : null;
+    for (const o of layoutPins(shownItems, { bpp: v.bpp, selectedKey: chosenKey, markers: shownMarkers })) {
+      const x = Math.round(o.x - v.cx / v.bpp + v.width / 2);
+      const y = Math.round(o.y - v.cz / v.bpp + v.height / 2);
+      if (x < -PIN_EDGE_PX || y < -PIN_EDGE_PX || x > v.width + PIN_EDGE_PX || y > v.height + PIN_EDGE_PX) continue;
+      if (o.kind === 'group') drawGroup(ctx, x, y, colors, o.members);
+      else drawPin(ctx, x, y, colors, o.item);
+    }
+    const tilts = markerTilts(shownMarkers, v.bpp);
+    for (const m of shownMarkers) {
+      if (!inRect(rect, m.x, m.z)) continue;
+      const p = worldToScreen(v, m.x + 0.5, m.z + 0.5);
+      drawMarkerPin(ctx, p.sx, p.sy, m, tilts.get(m));
+    }
     const route = propsRef.current.measure?.points ?? [];
     if (route.length) {
       const pts = route.map((q) => {
@@ -927,18 +938,6 @@ export default function MapView({
         return { x: p.sx, y: p.sy };
       });
       drawMeasureRoute(ctx, pts, measureRoute(route).segments.map((seg) => seg.blocks));
-    }
-    for (const m of propsRef.current.markers) {
-      if (!inRect(rect, m.x, m.z)) continue;
-      const p = worldToScreen(v, m.x + 0.5, m.z + 0.5);
-      drawMarkerPin(ctx, p.sx, p.sy, m);
-    }
-    const shown = propsRef.current.items.filter((it) => inRect(rect, it.x, it.z));
-    const points = shown.map((it) => { const p = worldToScreen(v, it.x + 0.5, it.z + 0.5); return { x: p.sx, y: p.sy }; });
-    const shift = spreadOverlaps(points);
-    for (const [i, it] of shown.entries()) {
-      const p = { sx: points[i].x + shift[i], sy: points[i].y };
-      drawPin(ctx, p.sx, p.sy, colors[it.status] ?? colors.unchecked, colors[it.status] ? it.status : 'unchecked', it.type);
     }
     const blob = await new Promise((resolve) => out.toBlob(resolve, 'image/png'));
     if (!blob) throw new Error('No se pudo crear la imagen');
@@ -951,7 +950,6 @@ export default function MapView({
 
   // --- Información ----------------------------------------------------------------
 
-  const here = cursorPx && fullView.width ? blockAt(fullView, cursorPx.x, cursorPx.y) : { x: Math.floor(fullView.cx), z: Math.floor(fullView.cz) };
   const bar = niceScaleBar(fullView.bpp, 110);
 
   return (
@@ -978,51 +976,25 @@ export default function MapView({
         onKeyDown={onKeyDown}
       />
 
-      <div className="map-pins" style={{ transform: `translate3d(${origin.sx}px, ${origin.sy}px, 0)` }}>
-        {movedItems.length > 0 && (
-          <svg className="map-moved-lines" width="1" height="1" aria-hidden="true" focusable="false">
-            {movedItems.map((it) => (
-              <g key={it.key}>
-                <line x1={px(it.predX)} y1={pz(it.predZ)} x2={px(it.x)} y2={pz(it.z)} />
-                <circle cx={px(it.predX)} cy={pz(it.predZ)} r="4" />
-              </g>
-            ))}
-          </svg>
-        )}
-        {spawn && inRect(pinRect ?? { x0: 0, z0: 0, x1: 0, z1: 0 }, spawn.x, spawn.z) && (
-          <span className="map-spawn" role="img" aria-label={spawn.label} style={{ left: px(spawn.x), top: pz(spawn.z) }}>
-            <Glyph d="M12 2v5M12 17v5M2 12h5M17 12h5M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" size={26} strokeWidth={2.2} />
-          </span>
-        )}
-        {visibleMarkers.map((m) => (
-          <MarkerPin
-            key={m.id}
-            marker={m}
-            left={px(m.x)}
-            top={pz(m.z)}
-            selected={selection?.kind === 'marker' && selection.id === m.id}
-            onPick={pickMarker}
-          />
-        ))}
-        {visibleItems.map((it, i) => (
-          <StructurePin
-            key={it.key}
-            item={it}
-            left={px(it.x) + pinShift[i]}
-            top={pz(it.z)}
-            selected={selection?.kind === 'structure' && selection.key === it.key}
-            onPick={pickStructure}
-          />
-        ))}
-        {selectedItem && (
-          <span className="map-pin-label" style={{ left: px(selectedItem.x) + (shiftOf.get(selectedItem.key) ?? 0), top: pz(selectedItem.z) }} aria-hidden="true">
-            {typeInfo(selectedItem.type).label} · {selectedItem.orphan ? 'Huérfana' : statusLabel(selectedItem.status)}
-          </span>
-        )}
+      <PinLayer
+        ref={pinsRef}
+        view={fullView}
+        anchor={anchor}
+        objects={objects}
+        markers={markers}
+        spawn={spawn}
+        selection={selection}
+        onPickItem={pickStructure}
+        onPickMarker={pickMarker}
+        onOpenGroup={openGroup}
+        onMapKey={onKeyDown}
+        onReveal={showBlock}
+        onLeave={focusMap}
+      >
         {overlay && <ToolLayer shapes={overlay} px={px} pz={pz} bpp={fullView.bpp} />}
         {measure && <MeasureLayer points={measure.points} px={px} pz={pz} toBlock={blockAtClient} onMove={measure.onMove} />}
         {menuPoint && <span className="map-point-mark" style={{ left: px(menuPoint.x), top: pz(menuPoint.z) }} aria-hidden="true" />}
-      </div>
+      </PinLayer>
 
       {/* Mira del centro: en el teléfono las coordenadas de abajo son las de este punto. */}
       <span className="map-crosshair" aria-hidden="true" />
@@ -1030,9 +1002,7 @@ export default function MapView({
       {children}
 
       <div className="map-info" data-map-overlay ref={infoRef}>
-        <span className="map-coords" aria-live="off">
-          X {here.x} · Z {here.z}
-        </span>
+        <span className="map-coords" aria-live="off" ref={coordsRef} />
         <span className="map-scale">
           <span className="map-scale-bar" style={{ width: `${bar.px}px` }} aria-hidden="true" />
           {nf.format(bar.blocks)} {bar.blocks === 1 ? 'bloque' : 'bloques'}
