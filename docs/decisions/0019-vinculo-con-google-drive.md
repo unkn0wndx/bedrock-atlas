@@ -55,7 +55,7 @@ El mismo día se probó el botón en la ventana de la app de la PC, con el clien
 | Cerrar la app y abrirla otra vez | Sigue conectada y sincroniza |
 | «Desconectar» | Olvida el permiso y deja los datos; el otro cliente siguió conectado |
 
-Falta probar el cliente definitivo de Android, que solo funciona con el APK firmado con la llave de la app.
+El cliente definitivo de Android, que solo funciona con el APK firmado con la llave de la app, se probó con el del borrador de la 0.7.0 en el mismo teléfono: se conectó.
 
 ## Cómo quedó hecho
 
@@ -93,11 +93,10 @@ Mientras la app no esté publicada en la consola, Google avisa al conectar que n
 Lo que queda, en orden:
 
 1. Quitar `drive.file` de Data Access: el botón solo usa `drive.appdata`.
-2. Poner el secreto `GOOGLE_DESKTOP_CLIENT` en GitHub, con el .json de "Bedrock Atlas PC".
-3. Sacar la versión con el botón, junto con la página y la política ya corregidas, y probarla en un teléfono con el APK firmado.
-4. Tocar "Publish app" en la consola. Antes de eso solo entran las cuentas de prueba.
-5. Borrar los clientes "Prueba A" y "Prueba B". "Prueba Android" se queda: es el de la app de depuración.
-6. Si se quiere que salga el nombre, verificar la marca.
+2. Sacar la versión con el botón (0.7.0), junto con la página y la política ya corregidas.
+3. Tocar "Publish app" en la consola. Antes de eso solo entran las cuentas de prueba.
+4. Borrar los clientes "Prueba A" y "Prueba B". "Prueba Android" se queda: es el de la app de depuración.
+5. Si se quiere que salga el nombre, verificar la marca.
 
 ## Fuentes
 
