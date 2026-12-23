@@ -1,0 +1,79 @@
+/* La brújula de "Estoy aquí". El texto va a su lado y sigue por debajo: así el panel casi no
+   crece. */
+
+.map-here-way {
+  display: flow-root;
+}
+
+.map-here-way > span {
+  display: block;
+}
+
+.map-here-way > span + span {
+  margin-top: 4px;
+}
+
+.map-here-way .map-tool-range {
+  font-size: 18px;
+}
+
+.map-compass {
+  float: right;
+  margin: 0 -4px 0 4px;
+}
+
+.map-compass-ring {
+  fill: var(--bg);
+  stroke: var(--line-strong);
+  stroke-width: 2;
+}
+
+.map-compass-dark {
+  fill: var(--line-strong);
+}
+
+.map-compass-light {
+  fill: color-mix(in srgb, var(--muted) 35%, var(--overlay-line));
+}
+
+.map-compass text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.map-compass .map-compass-north {
+  fill: var(--text);
+  font-weight: 700;
+}
+
+.map-compass-needle {
+  transform-origin: 48px 48px;
+}
+
+/* La punta ancha y de color va hacia el destino; la cola es corta y gris. */
+.map-compass-tip {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.map-compass-tail {
+  fill: var(--muted);
+  stroke: var(--bg);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.map-compass-pin {
+  fill: var(--bg);
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .map-compass-needle {
+    transition: transform 0.4s ease-out;
+  }
+}

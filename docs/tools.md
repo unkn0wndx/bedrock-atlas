@@ -30,6 +30,7 @@ Todas devuelven `0` en lugar de `−0`.
 | Función | Qué hace |
 |---|---|
 | `planTravel(from, to)` | De un punto a otro de la misma dimensión: `distance` (redondeada), `direction`, `dx` y `dz` (lo que tienen que cambiar X y Z) y los segundos caminando y corriendo. En línea recta y sin contar la altura. |
+| `bearing(from, to)` | El rumbo exacto en grados, desde el norte y en el sentido del reloj: 0 es −Z y 90 es +X. `null` si es el mismo punto. Es el ángulo de la brújula de "Estoy aquí". |
 | `pointInDim(p, fromDim, toDim)` | El mismo lugar visto desde otra dimensión. Del Nether a la superficie da el centro de los 8 × 8 bloques que le tocan. `null` con el End, que no tiene equivalente. |
 
 **Velocidad al correr.** 5.612 bloques por segundo según la [wiki, Sprinting](https://minecraft.wiki/w/Sprinting) (`SPRINT_SPEED`). Igual que al caminar, no está confirmado para Bedrock: es para dar una idea.
@@ -159,6 +160,7 @@ Las herramientas están en el mapa: todas en el botón de la llave y algunas tam
 | [`ui/src/map/nearest-tool.mjs`](../ui/src/map/nearest-tool.mjs) | "Lo más cercano": qué se puede buscar, qué cuenta según tus marcas ("no existe" nunca, "movida" en su lugar real, las huérfanas que sí revisaste), lo que se dibuja y los textos. |
 | [`ui/src/map/nearest-search.mjs`](../ui/src/map/nearest-search.mjs) y [`biome-scan.mjs`](../ui/src/map/biome-scan.mjs) | La búsqueda por anillos y lo que el worker lee de los biomas. |
 | [`ui/src/map/here-tool.mjs`](../ui/src/map/here-tool.mjs) y [`here-memory.mjs`](../ui/src/map/here-memory.mjs) | "Estoy aquí": el camino al destino, el marcador de "Morí aquí" y lo que se recuerda de cada mundo en este equipo. |
+| [`ui/src/screens/map/HereCompass.jsx`](../ui/src/screens/map/HereCompass.jsx) | La brújula de "Estoy aquí": una rosa de los vientos con el norte arriba y la aguja hacia el destino. Solo es un apoyo: el rumbo también está escrito. |
 | [`ui/src/map/portals-tool.mjs`](../ui/src/map/portals-tool.mjs) | "Revisar mis portales": los renglones del panel, las líneas del mapa y el marcador del portal que falta. |
 | [`ui/src/screens/map/ToolPointFields.jsx`](../ui/src/screens/map/ToolPointFields.jsx) | Los campos X y Z de cada punto. Lo escrito se lee con `parseCoordinate`: en bloques de la superficie en el atajo y los slimes, y de la dimensión que se ve en "Lo más cercano". |
 
