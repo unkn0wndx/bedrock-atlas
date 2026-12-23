@@ -1,6 +1,6 @@
 # 0019. Vincular Google Drive con un botón
 
-Fecha: 2026-12-23. Estado: **aceptada**. El botón está hecho y probado entre la PC y un teléfono; falta publicarlo (ver "Lo que queda").
+Fecha: 2026-12-23. Estado: **aceptada**. El botón salió en la versión 0.7.0 y cualquiera con cuenta de Google lo puede usar.
 
 ## Contexto
 
@@ -80,8 +80,6 @@ Ya está hecho (2026-12-23): el proyecto se llama "Bedrock Atlas" y tiene los cl
 6. Para la PC, en **Clients › Create client**, elegir **Desktop app**, crearlo y **descargar el JSON en ese momento**: el secreto no se vuelve a mostrar. Se guarda fuera del repo.
 7. Para Android, en **Clients › Create client**, elegir **Android** y poner el id de la app y el SHA-1 de su llave. No da ningún secreto. Google avisa que puede tardar de 5 minutos a unas horas; en la prueba funcionó a los pocos minutos.
 
-Mientras la app no esté publicada en la consola, Google avisa al conectar que no está verificada: es normal.
-
 ## Para publicarla
 
 - En modo **Testing** solo entran las cuentas agregadas a mano (hasta 100) y el permiso vence a los 7 días. Sirve para probar, no para usarla a diario. Para que la use cualquiera hay que pasar a **In production** con **Audience › Publish app**.
@@ -90,13 +88,12 @@ Mientras la app no esté publicada en la consola, Google avisa al conectar que n
 - **El nombre y el logo son aparte.** Sin verificar la marca, quien se conecta ve el dominio en vez del nombre de la app, y todo lo demás funciona. La verificación es gratis; suele tardar minutos, o de 2 a 3 días hábiles si la revisa una persona. Pide demostrar en Search Console que el dominio es propio.
 - **El dominio gratis de GitHub Pages alcanza.** La consola aceptó `unkn0wndx.github.io` como dominio autorizado y, con la página publicada y las dos direcciones en Branding, **"Publish app" quedó encendido** (2026-12-23). No hay que comprar uno.
 
-Lo que queda, en orden:
+**Publicada el 2026-12-23:** se quitó `drive.file` de Data Access (el botón solo usa `drive.appdata`), se tocó "Publish app" y la consola quedó en "In production", sin pedir pagos ni verificación. El mismo día salieron la 0.7.0, la página y la política corregidas.
 
-1. Quitar `drive.file` de Data Access: el botón solo usa `drive.appdata`.
-2. Sacar la versión con el botón (0.7.0), junto con la página y la política ya corregidas.
-3. Tocar "Publish app" en la consola. Antes de eso solo entran las cuentas de prueba.
-4. Borrar los clientes "Prueba A" y "Prueba B". "Prueba Android" se queda: es el de la app de depuración.
-5. Si se quiere que salga el nombre, verificar la marca.
+Lo que queda:
+
+1. Borrar los clientes "Prueba A" y "Prueba B". "Prueba Android" se queda: es el de la app de depuración.
+2. Si se quiere que salga el nombre, verificar la marca.
 
 ## Fuentes
 
