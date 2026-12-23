@@ -685,7 +685,9 @@ a:hover {
 
 /* ---------- tablas ---------- */
 
+/* relative: los textos solo para lectores de pantalla se quedan adentro y no ensanchan la página. */
 .table-wrap {
+  position: relative;
   overflow-x: auto;
   border-radius: var(--radius-lg);
   border: 1px solid var(--line);
