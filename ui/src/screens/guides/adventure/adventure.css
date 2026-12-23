@@ -133,6 +133,7 @@
   font-family: var(--font-display);
   font-size: 22px;
   font-weight: 600;
+  line-height: 1.25;
 }
 
 .adventure-head-level {
@@ -149,7 +150,7 @@
 }
 
 .adventure-gains {
-  flex: 1 1 320px;
+  flex: 1 1 360px;
   display: flex;
   flex-direction: column;
   gap: 6px;
