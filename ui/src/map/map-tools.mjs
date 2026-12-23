@@ -17,12 +17,18 @@
 //   { id: 'measure', points, waiting: 'next' }   bloques de la dimensión que se ve
 //   { id: 'nether', from, to, fromId, toId, fromType, toType, waiting: 'from'|'to'|null }
 //   { id: 'slime', origin, waiting: 'origin'|null }
+//   { id: 'nearest', target, origin, originId, onlyUnchecked, at, waiting: 'origin'|null }
+//   { id: 'here', me, dest, waiting: 'dest'|null }       me y dest llevan su dimensión
+//   { id: 'portals', waiting: null }                     usa los portales que marcaste
+// "Lo más cercano" y "Estoy aquí" abren con algo puesto (`saved` en startTool): el centro del
+// mapa, y dónde dijiste que estabas la última vez.
 // `waiting` dice qué punto espera: mientras no es null, un clic o toque en el mapa elige ese
 // punto en lugar de elegir una estructura. Con null, un clic elige como siempre.
 // Los puntos del atajo por el Nether se guardan en bloques de la superficie aunque se elijan
 // en la vista del Nether (pointFromView); fromId y toId son el marcador de donde salieron, y
 // fromType y toType, el tipo de la estructura (para decir su nombre).
-// Un punto también se puede escribir en el panel, en bloques de la superficie (typePoint).
+// Un punto también se puede escribir en el panel (typePoint): en bloques de la superficie en el
+// atajo y los slimes; en los de la dimensión que se ve, en las demás.
 
 import { NETHER_SCALE, parseCoordinate, toOverworld } from '../../../core/tools/coords.mjs';
 import { addPoint, toBlock } from './measure.mjs';
@@ -34,10 +40,42 @@ import { addPoint, toBlock } from './measure.mjs';
  * @typedef {{ id: 'nether', from: Point|null, to: Point|null, fromId: string|null, toId: string|null, fromType: string|null, toType: string|null, waiting: 'from'|'to'|null }} NetherTool
  * @typedef {{ markerId?: string|null, type?: string|null }} PlaceInfo  de dónde salió un punto: un marcador o el tipo de una estructura
  * @typedef {{ id: 'slime', origin: Point|null, waiting: 'origin'|null }} SlimeTool
- * @typedef {MeasureTool|NetherTool|SlimeTool} MapTool
+ * @typedef {{ kind: 'structure'|'biome', id: string }} NearestTarget
+ * @typedef {{ id: 'nearest', target: NearestTarget|null, origin: Point|null, originId: string|null, onlyUnchecked: boolean, at: number, waiting: 'origin'|null }} NearestTool
+ *   originId: 'center' (el centro del mapa al abrirla), 'me' ("Tú") o el id de un marcador; null
+ *   si es un punto suelto. at: cuál de los encontrados se ve (0, el más cercano)
+ * @typedef {{ dim: Dim, x: number, z: number }} Place
+ * @typedef {Place & { markerId: string|null, type: string|null, death: boolean }} Destination
+ *   death: es donde moriste (lo pone "Morí aquí")
+ * @typedef {{ id: 'here', me: Place|null, dest: Destination|null, waiting: 'dest'|null }} HereTool
+ * @typedef {{ id: 'portals', waiting: null }} PortalsTool
+ * @typedef {MeasureTool|NetherTool|SlimeTool|NearestTool|HereTool|PortalsTool} MapTool
  */
 
+/** En el orden del menú: buscar y ubicarse, medir, los portales y al final los slimes. */
 export const MAP_TOOLS = Object.freeze([
+  {
+    id: 'nearest',
+    label: 'Lo más cercano',
+    icon: 'search',
+    dims: ['overworld', 'nether', 'end'],
+    // El punto y lo que se busca son de la dimensión que se ve.
+    keepOnDimChange: false,
+    points: [{ key: 'origin', label: 'Desde' }],
+    menu: [],
+  },
+  {
+    id: 'here',
+    label: 'Estoy aquí',
+    icon: 'here',
+    dims: ['overworld', 'nether', 'end'],
+    keepOnDimChange: true,
+    points: [
+      { key: 'me', label: 'Estoy en' },
+      { key: 'dest', label: 'Voy a' },
+    ],
+    menu: [{ id: 'here', label: 'Estoy aquí' }],
+  },
   {
     id: 'measure',
     label: 'Medir distancia',
@@ -61,6 +99,15 @@ export const MAP_TOOLS = Object.freeze([
       { id: 'nether-from', label: 'Ir por el Nether desde aquí' },
       { id: 'nether-to', label: 'Ir por el Nether hasta aquí' },
     ],
+  },
+  {
+    id: 'portals',
+    label: 'Revisar mis portales',
+    icon: 'portals',
+    dims: ['overworld', 'nether'],
+    keepOnDimChange: true,
+    points: [],
+    menu: [],
   },
   {
     id: 'slime',
@@ -124,12 +171,21 @@ export function pointFromView(p, dim) {
 }
 
 /**
- * Herramienta recién abierta, esperando su primer punto.
+ * Herramienta recién abierta. Las que se usan tocando el mapa esperan su primer punto; las que
+ * se usan desde su panel, no (en el teléfono, esperar un punto lo baja).
  * @param {string} id
+ * @param {object} [saved]  con lo que abre: { origin, originId } en "Lo más cercano"; { me, dest }
+ *   en "Estoy aquí"
  * @returns {MapTool|null}
  */
-export function startTool(id) {
+export function startTool(id, saved = {}) {
   switch (id) {
+    case 'nearest':
+      return { id, target: null, origin: saved?.origin ?? null, originId: saved?.originId ?? null, onlyUnchecked: false, at: 0, waiting: null };
+    case 'here':
+      return { id, me: saved?.me ?? null, dest: saved?.dest ?? null, waiting: null };
+    case 'portals':
+      return { id, waiting: null };
     case 'measure':
       return { id, points: [], waiting: 'next' };
     case 'nether':
@@ -164,6 +220,53 @@ export function setNetherPoint(tool, key, point, { markerId = null, type = null 
   return { ...next, waiting: netherMissing(next) };
 }
 
+// --- Lo más cercano ---------------------------------------------------------------------
+
+/**
+ * Cambia desde dónde o qué se busca. Siempre se vuelve al más cercano.
+ * @param {MapTool|null} tool
+ * @param {Partial<Pick<NearestTool, 'target'|'origin'|'originId'|'onlyUnchecked'>>} patch
+ */
+export function setNearest(tool, patch) {
+  if (tool?.id !== 'nearest') return tool;
+  const next = { ...tool, ...patch, at: 0 };
+  return next.origin ? { ...next, waiting: null } : next;
+}
+
+/**
+ * "Siguiente" (1) y "Anterior" (-1).
+ * @param {MapTool|null} tool
+ * @param {number} delta
+ * @param {number} count  cuántos se pueden ver: los conocidos, y uno más si se sigue buscando
+ */
+export function stepNearest(tool, delta, count) {
+  if (tool?.id !== 'nearest') return tool;
+  const last = Math.max(0, count - 1);
+  const at = Math.max(0, Math.min(Math.min(tool.at, last) + delta, last));
+  return at === tool.at ? tool : { ...tool, at };
+}
+
+// --- Estoy aquí -------------------------------------------------------------------------
+
+/** Pone "Tú" en un bloque de una dimensión (null: lo quita). El destino se queda. */
+export function setMe(tool, point, dim) {
+  if (tool?.id !== 'here') return tool;
+  return { ...tool, me: point ? { dim, ...toBlock(point) } : null };
+}
+
+/**
+ * Pone o quita (null) el destino.
+ * @param {MapTool|null} tool
+ * @param {Point|null} point
+ * @param {Dim} dim
+ * @param {PlaceInfo & { death?: boolean }} [info]
+ */
+export function setDestination(tool, point, dim, { markerId = null, type = null, death = false } = {}) {
+  if (tool?.id !== 'here') return tool;
+  const dest = point ? { dim, ...toBlock(point), markerId, type: markerId ? null : type, death } : null;
+  return { ...tool, dest, waiting: null };
+}
+
 /**
  * Un clic o toque en el mapa mientras la herramienta espera un punto.
  * @param {MapTool|null} tool
@@ -183,6 +286,8 @@ export function pickPoint(tool, p, dim, info = {}) {
     return q ? setNetherPoint(tool, tool.waiting, q, info) : tool;
   }
   if (tool.id === 'slime') return dim === 'overworld' ? { ...tool, origin: toBlock(p), waiting: null } : tool;
+  if (tool.id === 'nearest') return setNearest(tool, { origin: toBlock(p), originId: info.markerId ?? null });
+  if (tool.id === 'here') return setDestination(tool, p, dim, info);
   return tool;
 }
 
@@ -203,15 +308,17 @@ export function textFromPoint(p) {
 }
 
 /**
- * Un punto escrito en el panel, en bloques de la superficie (null: lo escrito no sirve o se
- * borró). Escribir nunca hace que la herramienta empiece a esperar un clic: en el teléfono eso
- * bajaría el panel a medio escribir. Si ya esperaba, pasa al punto que falte.
+ * Un punto escrito en el panel (null: lo escrito no sirve o se borró). Escribir nunca hace que
+ * la herramienta empiece a esperar un clic: en el teléfono eso bajaría el panel a medio
+ * escribir. Si ya esperaba, pasa al punto que falte.
  * @param {MapTool|null} tool
- * @param {string} key  'from' o 'to' en el atajo; 'origin' en los slimes
+ * @param {string} key  'from' o 'to' en el atajo; 'origin' en los slimes y lo más cercano; 'me'
+ *   en "Estoy aquí"
  * @param {Point|null} point
+ * @param {Dim} [dim]  la dimensión que se ve ("Estoy aquí" la necesita)
  * @returns {MapTool|null}
  */
-export function typePoint(tool, key, point) {
+export function typePoint(tool, key, point, dim = 'overworld') {
   if (tool?.id === 'nether' && (key === 'from' || key === 'to')) {
     const next = setNetherPoint(tool, key, point);
     return tool.waiting ? next : { ...next, waiting: null };
@@ -219,6 +326,8 @@ export function typePoint(tool, key, point) {
   if (tool?.id === 'slime' && key === 'origin') {
     return { ...tool, origin: point ? toBlock(point) : null, waiting: point ? null : tool.waiting };
   }
+  if (tool?.id === 'nearest' && key === 'origin') return setNearest(tool, { origin: point ? toBlock(point) : null, originId: null });
+  if (tool?.id === 'here' && key === 'me') return setMe(tool, point, dim);
   return tool;
 }
 
@@ -228,7 +337,7 @@ export function typePoint(tool, key, point) {
  * @param {string} key
  */
 export function waitFor(tool, key) {
-  if (!tool || tool.id === 'measure') return tool;
+  if (!tool || tool.id === 'measure' || tool.id === 'portals') return tool;
   return { ...tool, waiting: tool.waiting === key ? null : key };
 }
 
@@ -239,10 +348,13 @@ export function waitFor(tool, key) {
  * @param {Point} p  bloque de la vista
  * @param {Dim} dim
  * @param {PlaceInfo} [info]
+ * @param {Record<string, object>} [saved]  con lo que abre cada herramienta (ver startTool)
  * @returns {MapTool|null}
  */
-export function toolAfterMenu(tool, itemId, p, dim, info = {}) {
+export function toolAfterMenu(tool, itemId, p, dim, info = {}, saved = {}) {
   switch (itemId) {
+    case 'here':
+      return { ...setMe(tool?.id === 'here' ? tool : startTool('here', saved.here), p, dim), waiting: null };
     case 'measure':
       if (tool?.id === 'measure') return pickPoint({ ...tool, waiting: 'next' }, p, dim);
       return { id: 'measure', points: addPoint([], p), waiting: 'next' };

@@ -5,6 +5,7 @@
 // render-preview.mjs): recibe un motor ya cargado y no toca el DOM.
 
 import { DIM } from '../../../engine/index.mjs';
+import { biomeCells, biomeSpot } from './biome-scan.mjs';
 import { buildPalette, paintIds } from './palette.mjs';
 import { TILE_CELLS, tileCellOrigin } from './view.mjs';
 
@@ -94,6 +95,22 @@ export function createMapService(engine, { maxGenerators = 6 } = {}) {
     return g;
   }
 
+  // "Lo más cercano": los biomas viajan por su nombre, nunca por su id (AGENTS.md, regla 3).
+  const biomeIds = new Map();
+  function biomeId(genVersion, name) {
+    if (!biomeIds.has(genVersion)) {
+      const ids = new Map();
+      for (let id = 0; id < 256; id++) {
+        const n = engine.biomeName(genVersion, id);
+        if (n && !ids.has(n)) ids.set(n, id);
+      }
+      biomeIds.set(genVersion, ids);
+    }
+    const id = biomeIds.get(genVersion).get(name);
+    if (id === undefined) throw new Error(`Bioma desconocido: ${name}`);
+    return id;
+  }
+
   const ops = {
     info() {
       return {
@@ -120,6 +137,28 @@ export function createMapService(engine, { maxGenerators = 6 } = {}) {
       const g = gen(world, dim);
       const known = new Set(engine.structureTypes.map((t) => t.name));
       return marks.map((m) => known.has(m.type) && isPredicted(g, m.type, m.predX, m.predZ));
+    },
+    /** Celdas donde está un bioma (biome-scan.mjs), para "Lo más cercano". */
+    biomeCells({ world, dim, biome, y, rect, fine, origin }) {
+      const cells = biomeCells(gen(world, dim), { id: biomeId(world.genVersion, biome), y, rect, fine, origin });
+      return { result: cells, transfer: [cells.buffer] };
+    },
+    /** El punto más cercano de un bioma ya encontrado y si el mapa lo muestra con su color. */
+    biomeSpot({ world, dim, biome, y, near, origin }) {
+      const g = gen(world, dim);
+      const id = biomeId(world.genVersion, biome);
+      const spot = biomeSpot(g, { id, y, near, origin });
+      return { ...spot, onMap: g.biomeAt(spot.x, spot.z, BIOME_Y) === id };
+    },
+    /** Color de cada bioma en el mapa: { cherry_grove: '#c98fb0', … }. */
+    biomeColors({ genVersion, biomes }) {
+      const hex = (v) => v.toString(16).padStart(2, '0');
+      return Object.fromEntries(
+        biomes.map((name) => {
+          const o = biomeId(genVersion, name) * 4;
+          return [name, `#${hex(palette[o])}${hex(palette[o + 1])}${hex(palette[o + 2])}`];
+        }),
+      );
     },
   };
 

@@ -3,15 +3,23 @@
 // map-tools.mjs. Funciones puras (tool-views.test.mjs).
 //
 // Todas las funciones son opcionales, menos `summary`:
-// - result(tool, ctx): lo que calcula con sus puntos (null si le faltan). ctx: { portals }.
+// - result(tool, ctx): lo que calcula con sus puntos (null si le faltan). ctx es lo que hay en
+//   el mundo: { world, dim, portals, worldMarkers, marks, orphanKeys, search }.
+// - search: si le pregunta al motor por partes (use-tool-search.js): request(tool, ctx) dice
+//   qué buscar (null: nada) y more(tool, ctx), si hace falta otra parte. Lo encontrado hasta
+//   ahora llega en ctx.search.
 // - shapes(tool, result, dim): las figuras para ToolLayer.jsx.
 // - summary(tool, result, dim): el renglón del panel de abajo.
 // - viewPoints(tool, dim): los puntos que el mapa debe mostrar al escribirlos a mano.
-// - focus(tool, result): lo que se muestra en cuanto hay resultado: { key, points, minBpp?,
-//   maxBpp? }. El mapa se mueve cuando cambia `key`.
+// - focus(tool, result, dim): lo que se muestra en cuanto hay resultado: { key, points, minBpp?,
+//   maxBpp?, onlyIfHidden? }. El mapa se mueve cuando cambia `key`; con onlyIfHidden, solo si
+//   algún punto no se ve.
 
+import { hereFocus, hereResult, hereShapes, hereSummary } from './here-tool.mjs';
 import { measureSummary } from './measure.mjs';
+import { nearestFocus, nearestRequest, nearestResult, nearestShapes, nearestSummary, nearestWantsMore } from './nearest-tool.mjs';
 import { netherShapes, netherSummary, netherToolPlan, netherViewPoints } from './nether-tool.mjs';
+import { portalShapes, portalsResult, portalsSummary } from './portals-tool.mjs';
 import { slimeResult, slimeShapes, slimeSummary } from './slime-tool.mjs';
 
 /** Acercamiento al mostrar el chunk de slimes: de 4 pixeles por bloque (el chunk mide 64) a 2 bloques por pixel. */
@@ -29,6 +37,19 @@ function slimeFocus(tool, r) {
 }
 
 export const TOOL_VIEWS = Object.freeze({
+  nearest: {
+    search: { request: nearestRequest, more: nearestWantsMore },
+    result: nearestResult,
+    shapes: nearestShapes,
+    summary: nearestSummary,
+    focus: nearestFocus,
+  },
+  here: {
+    result: hereResult,
+    shapes: hereShapes,
+    summary: hereSummary,
+    focus: hereFocus,
+  },
   measure: {
     summary: (tool, _result, dim) => measureSummary(tool.points, dim),
   },
@@ -37,6 +58,11 @@ export const TOOL_VIEWS = Object.freeze({
     shapes: (tool, result, dim) => netherShapes(tool, result?.plan ?? null, dim),
     summary: (tool, result) => netherSummary(tool, result?.plan ?? null),
     viewPoints: netherViewPoints,
+  },
+  portals: {
+    result: (_tool, { portals }) => portalsResult(portals),
+    shapes: (_tool, result, dim) => portalShapes(result, dim),
+    summary: (_tool, result) => portalsSummary(result),
   },
   slime: {
     result: (tool) => slimeResult(tool.origin),

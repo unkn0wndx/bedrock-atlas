@@ -284,6 +284,23 @@
   stroke: #8fe388;
   stroke-dasharray: 4 5;
 }
+/* Portales: verde si conectan, amarillo si es lo más probable, rojo si hay algo que arreglar.
+   La raya también cambia, para no depender del color. */
+.map-tool-lines [data-variant='link-ok'] line:not(.map-tool-halo) {
+  stroke: #57d38c;
+  stroke-width: 3;
+  stroke-dasharray: none;
+}
+.map-tool-lines [data-variant='link-maybe'] line:not(.map-tool-halo) {
+  stroke: #f4b740;
+  stroke-width: 3;
+  stroke-dasharray: 14 7;
+}
+.map-tool-lines [data-variant='link-bad'] line:not(.map-tool-halo) {
+  stroke: #ff8a7a;
+  stroke-width: 3;
+  stroke-dasharray: 3 7;
+}
 .map-tool-line-label {
   position: absolute;
   transform: translate(-50%, -50%);
@@ -363,6 +380,61 @@
   white-space: nowrap;
 }
 
+/* Lo más cercano: un aro, para que el pin de la estructura se siga viendo adentro. */
+.map-tool-point[data-variant='hit'] .map-tool-point-mark {
+  left: -25px;
+  top: -25px;
+  width: 50px;
+  height: 50px;
+  border: 3px solid #8fe388;
+  background: transparent;
+  box-shadow: 0 0 0 2px rgba(11, 15, 13, 0.8), inset 0 0 0 2px rgba(11, 15, 13, 0.6);
+}
+.map-tool-point[data-variant='hit'] .map-tool-point-mark::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8fe388;
+  box-shadow: 0 0 0 2px #0b0f0d;
+}
+.map-tool-point[data-variant='hit'] .map-tool-point-label {
+  left: 32px;
+}
+/* "Tú": una flecha, con un color que no usa ningún otro punto. */
+.map-tool-point[data-variant='me'] {
+  z-index: 2;
+}
+.map-tool-point[data-variant='me'] .map-tool-point-mark {
+  left: -16px;
+  top: -16px;
+  width: 32px;
+  height: 32px;
+  border-color: #ffffff;
+  background: #1f6feb;
+  box-shadow: 0 0 0 2px #0b0f0d, 0 0 0 7px rgba(31, 111, 235, 0.35);
+}
+.map-tool-point[data-variant='me'] .map-tool-point-mark::after {
+  content: '';
+  width: 14px;
+  height: 14px;
+  background: #ffffff;
+  clip-path: polygon(50% 0, 96% 100%, 50% 76%, 4% 100%);
+}
+.map-tool-point[data-variant='me'] .map-tool-point-label {
+  left: 24px;
+}
+/* Un portal de la otra dimensión, en el punto que le toca en esta. */
+.map-tool-point[data-variant='far-portal'] .map-tool-point-mark {
+  width: 18px;
+  height: 18px;
+  left: -9px;
+  top: -9px;
+  border-radius: 4px;
+  border-color: #b48cff;
+  background: #0b0f0d;
+}
+
 /* El chunk de slimes: borde verde y un poco de relleno, aunque la capa de slimes esté apagada. */
 .map-tool-area {
   position: absolute;
@@ -412,7 +484,8 @@
   white-space: normal;
   text-align: center;
 }
-.map-tool-icon[data-tool='nether'] {
+.map-tool-icon[data-tool='nether'],
+.map-tool-icon[data-tool='portals'] {
   background: var(--nether-bg);
   color: var(--nether);
 }
@@ -532,6 +605,158 @@
 .map-tool-note strong {
   color: var(--text);
 }
+/* --- "Lo más cercano" ------------------------------------------------------------------- */
+
+/* El campo se queda arriba mientras se recorre la lista. */
+.map-target-search {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 8px;
+  background: var(--panel);
+}
+.map-target-group {
+  padding: 10px 10px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.map-target-option {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  /* Al recorrer la lista con las flechas, que la opción no quede debajo del campo. */
+  scroll-margin: 88px 0 12px;
+}
+.map-target-option:hover {
+  background: var(--hover);
+}
+.map-target-option[aria-selected='true'] {
+  background: var(--raised);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.map-biome-swatch {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  box-sizing: border-box;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--overlay-line);
+  background: var(--raised);
+}
+.map-target-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.map-tool-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  margin: -8px 0;
+  cursor: pointer;
+}
+.map-tool-check input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.map-near-box {
+  gap: 10px;
+}
+.map-near-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.map-near-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.map-near-progress progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.map-near-box .map-btn-row:empty {
+  display: none;
+}
+.map-tool-panel button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* --- "Estoy aquí" ----------------------------------------------------------------------- */
+
+.map-here-form .map-field-error {
+  margin: 0;
+}
+
+/* --- "Revisar mis portales" ------------------------------------------------------------- */
+
+.map-portal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.map-portal-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.map-portal-row[data-tone='bad'] {
+  border-color: var(--warn-line);
+}
+.map-portal-row h3 {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.map-portal-row h3 svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent);
+}
+.map-portal-row[data-tone='maybe'] h3 svg,
+.map-portal-row[data-tone='bad'] h3 svg {
+  color: var(--warn);
+}
+.map-portal-row p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.map-portal-row .map-portal-note {
+  color: var(--muted);
+}
+.map-portal-row .map-portal-fix {
+  color: var(--text);
+}
+
 /* "Volver a …" sobre el detalle de un pin, con una herramienta abierta. */
 .map-tool-back {
   align-self: flex-start;
@@ -659,7 +884,9 @@
 /* Con el dedo, todo lo que se toca mide al menos 44 px. */
 @media (max-width: 599px), (pointer: coarse) {
   .map-tool-pick,
-  .map-tool-back {
+  .map-tool-back,
+  .map-tool-check,
+  .map-target-option {
     min-height: 44px;
   }
   .marker-opt-face,

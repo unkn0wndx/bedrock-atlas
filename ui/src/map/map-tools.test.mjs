@@ -7,8 +7,12 @@ import {
   pointFromText,
   pointFromView,
   pointMenuItems,
+  setDestination,
+  setMe,
+  setNearest,
   setNetherPoint,
   startTool,
+  stepNearest,
   textFromPoint,
   toolAfterDimChange,
   toolAfterMenu,
@@ -32,17 +36,18 @@ test('cada herramienta declara lo que necesita el mapa', () => {
 });
 
 test('en qué dimensiones sirve cada una: el atajo no va en el End y los slimes solo en la superficie', () => {
-  assert.deepEqual(ids(toolsForDim('overworld')), ['measure', 'nether', 'slime']);
-  assert.deepEqual(ids(toolsForDim('nether')), ['measure', 'nether']);
-  assert.deepEqual(ids(toolsForDim('end')), ['measure']);
+  assert.deepEqual(ids(toolsForDim('overworld')), ['nearest', 'here', 'measure', 'nether', 'portals', 'slime']);
+  assert.deepEqual(ids(toolsForDim('nether')), ['nearest', 'here', 'measure', 'nether', 'portals']);
+  assert.deepEqual(ids(toolsForDim('end')), ['nearest', 'here', 'measure']);
+  assert.equal(toolAvailable('portals', 'end'), false);
   assert.equal(toolAvailable('nether', 'end'), false);
   assert.equal(toolAvailable('slime', 'nether'), false);
 });
 
 test('menú del punto según la dimensión', () => {
-  assert.deepEqual(ids(pointMenuItems('overworld')), ['marker', 'measure', 'nether-from', 'nether-to', 'slime', 'copy']);
-  assert.deepEqual(ids(pointMenuItems('nether')), ['marker', 'measure', 'nether-from', 'nether-to', 'copy']);
-  assert.deepEqual(ids(pointMenuItems('end')), ['marker', 'measure', 'copy']);
+  assert.deepEqual(ids(pointMenuItems('overworld')), ['marker', 'here', 'measure', 'nether-from', 'nether-to', 'slime', 'copy']);
+  assert.deepEqual(ids(pointMenuItems('nether')), ['marker', 'here', 'measure', 'nether-from', 'nether-to', 'copy']);
+  assert.deepEqual(ids(pointMenuItems('end')), ['marker', 'here', 'measure', 'copy']);
   const labels = Object.fromEntries(pointMenuItems('overworld').map((i) => [i.id, i.label]));
   assert.equal(labels.marker, 'Agregar marcador aquí');
   assert.equal(labels.measure, 'Medir desde aquí');
@@ -193,4 +198,66 @@ test('al cambiar de dimensión: medir se cierra, el atajo sigue salvo en el End,
   assert.equal(toolAfterDimChange(startTool('measure'), 'nether'), null);
   assert.equal(toolAfterDimChange(startTool('slime'), 'nether'), null);
   assert.equal(toolAfterDimChange(null, 'nether'), null);
+});
+
+test('lo más cercano: abre desde el centro del mapa sin esperar un clic', () => {
+  const t = startTool('nearest', { origin: { x: 5, z: -6 }, originId: 'center' });
+  assert.deepEqual([t.origin, t.originId, t.waiting, t.at], [{ x: 5, z: -6 }, 'center', null, 0]);
+  assert.equal(startTool('nearest').origin, null);
+});
+
+test('lo más cercano: cambiar qué o desde dónde vuelve al primero', () => {
+  let t = setNearest(startTool('nearest', { origin: { x: 0, z: 0 } }), { target: { kind: 'biome', id: 'desert' } });
+  t = stepNearest(t, 1, 5);
+  assert.equal(t.at, 1);
+  assert.equal(setNearest(t, { onlyUnchecked: true }).at, 0);
+  const picked = pickPoint(waitFor(t, 'origin'), { x: -8.5, z: 3 }, 'nether', { markerId: 'm' });
+  assert.deepEqual([picked.origin, picked.originId, picked.at, picked.waiting], [{ x: -9, z: 3 }, 'm', 0, null]);
+  const typed = typePoint(picked, 'origin', { x: 7, z: 7 }, 'nether');
+  assert.deepEqual([typed.origin, typed.originId], [{ x: 7, z: 7 }, null]);
+  assert.equal(typePoint(typed, 'origin', null).origin, null);
+  const other = startTool('slime');
+  assert.equal(setNearest(other, { at: 3 }), other);
+});
+
+test('"Siguiente" y "Anterior" no se salen de lo que se puede ver', () => {
+  const t = { ...startTool('nearest'), at: 2 };
+  assert.equal(stepNearest(t, 1, 3), t, 'ya es el último');
+  assert.equal(stepNearest(t, 1, 4).at, 3, 'el que sigue se está buscando');
+  assert.equal(stepNearest({ ...t, at: 0 }, -1, 3).at, 0);
+  assert.equal(stepNearest({ ...t, at: 3 }, -1, 3).at, 1, 'si el que venía no existió, se regresa desde el último');
+  assert.equal(stepNearest({ ...t, at: 0 }, 1, 0).at, 0);
+});
+
+test('estoy aquí: "Tú" y el destino guardan su dimensión', () => {
+  let t = startTool('here');
+  assert.deepEqual([t.me, t.dest, t.waiting], [null, null, null]);
+  t = setMe(t, { x: -0.5, z: 12.9 }, 'nether');
+  assert.deepEqual(t.me, { dim: 'nether', x: -1, z: 12 });
+  t = pickPoint(waitFor(t, 'dest'), { x: 136, z: -264 }, 'overworld', { type: 'village' });
+  assert.deepEqual(t.dest, { dim: 'overworld', x: 136, z: -264, markerId: null, type: 'village', death: false });
+  assert.equal(t.waiting, null);
+  t = setDestination(t, { x: 1, z: 2 }, 'end', { markerId: 'm', death: true });
+  assert.deepEqual(t.dest, { dim: 'end', x: 1, z: 2, markerId: 'm', type: null, death: true });
+  assert.equal(setDestination(t, null).dest, null);
+  assert.equal(setMe(t, null).me, null);
+  assert.deepEqual(typePoint(t, 'me', { x: 3, z: 4 }, 'end').me, { dim: 'end', x: 3, z: 4 });
+});
+
+test('estoy aquí: el menú del punto te mueve sin perder el destino', () => {
+  const dest = { dim: 'overworld', x: 9, z: 9, markerId: null, type: null, death: false };
+  const opened = toolAfterMenu(startTool('measure'), 'here', { x: 5, z: 5 }, 'overworld', {}, { here: { me: null, dest } });
+  assert.deepEqual([opened.id, opened.me, opened.dest], ['here', { dim: 'overworld', x: 5, z: 5 }, dest]);
+  const moved = toolAfterMenu(opened, 'here', { x: 6, z: 6 }, 'nether', {}, { here: null });
+  assert.deepEqual([moved.me, moved.dest], [{ dim: 'nether', x: 6, z: 6 }, dest]);
+});
+
+test('al cambiar de dimensión: "Estoy aquí" y los portales siguen; lo más cercano se cierra', () => {
+  const here = startTool('here');
+  assert.equal(toolAfterDimChange(here, 'end'), here);
+  const portals = startTool('portals');
+  assert.equal(toolAfterDimChange(portals, 'nether'), portals);
+  assert.equal(toolAfterDimChange(portals, 'end'), null);
+  assert.equal(toolAfterDimChange(startTool('nearest'), 'nether'), null);
+  assert.equal(waitFor(portals, 'x'), portals, 'no pide puntos');
 });

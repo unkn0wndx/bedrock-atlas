@@ -8,6 +8,7 @@
 //     use-map-tool.js     la herramienta abierta ("Medir" y las del botón "Herramientas"); su
 //                         panel es ToolPanel.jsx, y ahí dice cómo agregar otra
 //     use-view-memory.js  dónde estabas en cada mundo (dimensión, centro, acercamiento)
+//     use-here.js         "Tú": dónde dijiste que está tu personaje en cada mundo
 //     use-map-camera.js   mover el mapa contando lo que tapa el panel
 //     use-map-filters.js  qué se ve: tipos, estados, capas y los chunks de slimes (un ajuste:
 //                         cambiarlos aquí también los cambia en Ajustes, con onSettingsChanged)
@@ -26,8 +27,10 @@ import { Icon, MarkerShape, PixelIcon } from '../map/icons.jsx';
 import { pointMenuItems, toolDef } from '../map/map-tools.mjs';
 import MapView, { SLIME_MAX_BPP } from '../map/MapView.jsx';
 import { buildItems, coordsText, filterByStatus, markKey, progressOf, toItem } from '../map/marks.mjs';
+import { meShape } from '../map/here-tool.mjs';
 import { portalsSavedNotice } from '../map/nether-tool.mjs';
 import { LAYER_PIXEL_ICONS } from '../map/pixel-icons.mjs';
+import { portalsOf } from '../map/portals-tool.mjs';
 import { DIM_LABELS, isListedType, statusLabel, typeInfo } from '../map/structure-types.mjs';
 import { activeTypesFor, emptyViewHint, filterSections } from '../map/type-filter.mjs';
 import { useEngineValue, useStructurePredictions } from '../map/use-structures.mjs';
@@ -46,6 +49,7 @@ import MapToolsMenu from './map/MapToolsMenu.jsx';
 import StructureFilter from './map/StructureFilter.jsx';
 import ToolPanel from './map/ToolPanel.jsx';
 import { useEngineClient } from './map/use-engine-client.js';
+import { useHere } from './map/use-here.js';
 import { useMapCamera } from './map/use-map-camera.js';
 import { useMapLayers, useSettingSwitch, useStatusFilter, useTypeChoices } from './map/use-map-filters.js';
 import { useMapTool } from './map/use-map-tool.js';
@@ -267,10 +271,19 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
 
   // --- Herramientas -------------------------------------------------------------------
 
-  const portals = useMemo(
-    () => worldMarkers.filter((m) => m.category === 'portal').map((m) => ({ id: m.id, name: m.name, x: m.x, z: m.z, dim: m.dim })),
-    [worldMarkers],
+  const centerOfView = () => {
+    const v = camera.getView();
+    return v ? { x: Math.floor(v.cx), z: Math.floor(v.cz) } : { x: 0, z: 0 };
+  };
+  /** Con el panel completo no se ve el mapa: baja a media pantalla. */
+  const showMap = () => setSheet((s) => (s === 'full' ? 'half' : s));
+
+  /** Lo que las herramientas necesitan para calcular (ctx en tool-views.mjs). */
+  const toolWorld = useMemo(
+    () => ({ world: worldArg, worldMarkers, portals: portalsOf(worldMarkers), marks, orphanKeys }),
+    [worldArg, worldMarkers, marks, orphanKeys],
   );
+  const [here, rememberHere] = useHere(world.id);
   /** Qué estructura se ve justo en un punto (al tocar su pin, el punto es el suyo). */
   const shownItemsRef = useRef(shownItems);
   shownItemsRef.current = shownItems;
@@ -280,7 +293,9 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   }, []);
   const toolSession = useMapTool({
     dim,
-    portals,
+    client,
+    world: toolWorld,
+    saved: () => ({ nearest: { origin: centerOfView(), originId: 'center' }, here }),
     camera,
     viewRect,
     covered: layout === 'sheet',
@@ -293,12 +308,18 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     }, [closeMenus, select]),
   });
   const { tool } = toolSession;
+  // "Tú" y el destino se recuerdan al cambiarlos, aunque después se cierre la herramienta.
+  const hereTool = tool?.id === 'here' ? tool : null;
+  useEffect(() => {
+    if (hereTool && (hereTool.me !== here.me || hereTool.dest !== here.dest)) rememberHere(hereTool);
+  }, [hereTool, here, rememberHere]);
   const overlay = useMemo(() => {
     const point = foundPoint?.dim === dim ? foundPoint : null;
-    if (!point) return toolSession.shapes;
-    const shape = { kind: 'point', id: 'found', x: point.x, z: point.z, variant: 'target', label: `${axis('X', point.x)} · ${axis('Z', point.z)}` };
-    return [...(toolSession.shapes ?? []), shape];
-  }, [toolSession.shapes, foundPoint, dim]);
+    const me = meShape(here.me, dim);
+    if (!point && !me) return toolSession.shapes;
+    const shape = point && { kind: 'point', id: 'found', x: point.x, z: point.z, variant: 'target', label: `${axis('X', point.x)} · ${axis('Z', point.z)}` };
+    return [...(me ? [me] : []), ...(toolSession.shapes ?? []), ...(shape ? [shape] : [])];
+  }, [toolSession.shapes, foundPoint, dim, here.me]);
 
   const copyToClipboard = useCallback(
     async (text, done) => setNotice((await copyText(text)) ? done : 'No se pudieron copiar las coordenadas'),
@@ -319,6 +340,19 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     }
     const what = created.length ? `${portalsSavedNotice(created.length)}. Los demás no` : 'No se pudieron guardar los portales';
     fail('portals', what, error, () => savePortals(list.slice(created.length)));
+  }
+
+  /** Guarda un marcador sin pasar por el diálogo ("Morí aquí"). Da null si no se pudo. */
+  async function createMarker(marker) {
+    const { created, error } = await data.createMarkers([marker]);
+    if (error) {
+      fail('new-marker', `No se pudo guardar el marcador “${marker.name}”`, error, () => createMarker(marker));
+      return null;
+    }
+    closeAlert('new-marker');
+    setLayer('markers', true);
+    setNotice(`Marcador “${marker.name}” guardado`);
+    return created[0];
   }
 
   // --- Panel del detalle en una ventana chica (layout.js) --------------------------------
@@ -490,9 +524,35 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     setPendingPick({ ...r, dim: r.dim ?? dim });
   };
 
-  const centerOfView = () => {
-    const v = camera.getView();
-    return v ? { x: Math.floor(v.cx), z: Math.floor(v.cz) } : { x: 0, z: 0 };
+  /** Centra otra dimensión en un punto (o esta, si ya es la que se ve). */
+  const viewAt = (p) => ({ cx: p.x + 0.5, cz: p.z + 0.5, bpp: Math.min(bpp, PLACE_BPP) });
+
+  /** Lo que los paneles de las herramientas necesitan (ver ToolPanel.jsx). */
+  const toolData = {
+    dim,
+    genVersion: world.genVersion,
+    client,
+    typesHere,
+    enabled,
+    worldMarkers,
+    me: here.me,
+    centerOfView,
+    onDim: (next, p) => switchDim(next, p && viewAt(p)),
+    onShowPoints: (next, points) => {
+      if (next !== dim) switchDim(next);
+      if (points.length > 1) camera.fit(points);
+      else camera.fit([points[0]], { minBpp: 1 });
+      showMap();
+    },
+    onShowMap: showMap,
+    onOpenStructure: (item) => select({ kind: 'structure', key: item.key, item }),
+    onNewMarker: (initial, markerDim) => {
+      if (markerDim !== dim) switchDim(markerDim, viewAt(initial));
+      setMarkerDialog(initial);
+    },
+    onCreateMarker: createMarker,
+    onSavePortals: savePortals,
+    onCopy: copyToClipboard,
   };
 
   const closeMarkerDialog = useCallback(() => setMarkerDialog(null), []);
@@ -640,7 +700,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
         )}
         <MapSheet layout={layout} state={sheet} onChange={setSheet} summary={summary}>
           {tool && !selection ? (
-            <ToolPanel session={toolSession} data={{ dim, worldMarkers, onSavePortals: savePortals, onCopy: copyToClipboard }} />
+            <ToolPanel session={toolSession} data={toolData} />
           ) : (
             <DetailPanel
               before={

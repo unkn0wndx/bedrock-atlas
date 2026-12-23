@@ -3,18 +3,22 @@ import { test } from 'node:test';
 import { MAP_TOOLS, setNetherPoint, startTool, typePoint } from './map-tools.mjs';
 import { TOOL_VIEWS } from './tool-views.mjs';
 
+/** Un mundo sin nada guardado (ctx en tool-views.mjs). */
+const EMPTY = { world: { seed: '4242', genVersion: '1.21.60' }, dim: 'overworld', portals: [], worldMarkers: [], marks: new Map(), orphanKeys: new Set(), search: null };
+
 test('cada herramienta tiene su resumen y funciona recién abierta, sin puntos', () => {
   assert.deepEqual(Object.keys(TOOL_VIEWS).sort(), MAP_TOOLS.map((t) => t.id).sort());
   for (const { id, dims } of MAP_TOOLS) {
     const view = TOOL_VIEWS[id];
     const tool = startTool(id);
-    const result = view.result?.(tool, { portals: [] }) ?? null;
+    const result = view.result?.(tool, EMPTY) ?? null;
     assert.equal(result, null, id);
     for (const dim of dims) {
       assert.ok(view.summary(tool, result, dim).length > 0, id);
       assert.ok((view.shapes?.(tool, result, dim) ?? []).length === 0, id);
     }
-    assert.equal(view.focus?.(tool, result) ?? null, null, id);
+    assert.equal(view.focus?.(tool, result, 'overworld') ?? null, null, id);
+    assert.equal(view.search?.request(tool, EMPTY) ?? null, null, id);
   }
 });
 

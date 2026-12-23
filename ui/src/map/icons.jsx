@@ -62,9 +62,15 @@ export const ICONS = {
   filter: 'M4 5h16l-6 7.5V18l-4 2v-7.5z',
   grid: 'M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16',
   check: 'M5 12.5l4.5 4.5L19 7.5',
-  // Herramientas del mapa (map-tools.mjs): una regla, el marco de un portal y una llave.
+  next: 'M9 5l7 7-7 7',
+  help: 'M8.5 9a3.5 3.5 0 1 1 5.2 3.1c-1.2.7-1.7 1.4-1.7 2.9M12 19v.5',
+  // Herramientas del mapa (map-tools.mjs): una lupa, una flecha de "tú", una regla, el marco de
+  // un portal, dos portales unidos y una llave.
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.3 15.3L20.5 20.5',
+  here: 'M12 3l7.5 17.5L12 16.5l-7.5 4z',
   measure: 'M3 16.5L16.5 3l4.5 4.5L7.5 21zM7 12.5l2 2M10 9.5l2 2M13 6.5l2 2',
   portal: 'M6 3h12v18H6zM9.5 6.5h5v11h-5z',
+  portals: 'M3 5h6v14H3zM15 5h6v14h-6zM9 12h6',
   tools: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
 };
 

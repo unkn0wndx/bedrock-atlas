@@ -13,18 +13,27 @@ export const DIRECTION_WORDS = {
 };
 
 /**
+ * Un tiempo en pocas palabras: "menos de 1 min", "2.5 min", "1 h 5 min".
+ * @param {number} seconds
+ */
+export function formatDuration(seconds) {
+  const minutes = seconds / 60;
+  if (minutes < 1) return 'menos de 1 min';
+  if (minutes < 10) return `${minutes.toFixed(1)} min`;
+  if (minutes < 60) return `${Math.round(minutes)} min`;
+  const total = Math.round(minutes);
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}
+
+/**
  * Tiempo caminando, en frases cortas: "menos de 1 min", "2.5 min caminando", "1 h 5 min caminando".
  * @param {number} seconds
  */
 export function formatWalk(seconds) {
-  const minutes = seconds / 60;
-  if (minutes < 1) return 'menos de 1 min';
-  if (minutes < 10) return `${minutes.toFixed(1)} min caminando`;
-  if (minutes < 60) return `${Math.round(minutes)} min caminando`;
-  const total = Math.round(minutes);
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  return m ? `${h} h ${m} min caminando` : `${h} h caminando`;
+  const time = formatDuration(seconds);
+  return seconds < 60 ? time : `${time} caminando`;
 }
 
 /**

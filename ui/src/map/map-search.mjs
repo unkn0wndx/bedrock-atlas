@@ -88,6 +88,26 @@ function forms(word) {
 const matchesAll = (terms, words) => terms.every((t) => forms(t).some((f) => words.some((w) => w.startsWith(f))));
 
 /**
+ * Qué tan bien coincide lo escrito con un nombre: 2 por el nombre mismo, 1 por otras palabras
+ * con las que se busca, 0 nada. Sin acentos ni mayúsculas, en cualquier orden y con plurales.
+ * @param {string} text
+ * @param {string} label
+ * @param {string} [others]
+ */
+export function matchName(text, label, others = '') {
+  const terms = wordsOf(text);
+  if (!terms.length) return 0;
+  const words = wordsOf(label);
+  if (matchesAll(terms, words)) return 2;
+  return matchesAll(terms, [...words, ...wordsOf(others)]) ? 1 : 0;
+}
+
+/** Otras palabras con las que se busca un tipo de estructura, con el nombre del motor. */
+export function otherTypeNames(type) {
+  return `${OTHER_NAMES[type] ?? ''} ${type.replaceAll('_', ' ')}`;
+}
+
+/**
  * Tipos de estructura cuyo nombre coincide con lo escrito: primero los que coinciden por su
  * nombre en español y después los que lo hacen por otro nombre.
  * @param {string} text
@@ -97,14 +117,8 @@ const matchesAll = (terms, words) => terms.every((t) => forms(t).some((f) => wor
 export function matchTypes(text, types) {
   const terms = wordsOf(text);
   if (terms.join('').length < MIN_TYPE_LETTERS) return [];
-  const byLabel = [];
-  const byOther = [];
-  for (const type of types) {
-    const label = wordsOf(typeInfo(type).label);
-    if (matchesAll(terms, label)) byLabel.push(type);
-    else if (matchesAll(terms, [...label, ...wordsOf(OTHER_NAMES[type]), ...wordsOf(type.replaceAll('_', ' '))])) byOther.push(type);
-  }
-  return [...byLabel, ...byOther];
+  const matches = types.map((type) => ({ type, score: matchName(text, typeInfo(type).label, otherTypeNames(type)) }));
+  return [...matches.filter((m) => m.score === 2), ...matches.filter((m) => m.score === 1)].map((m) => m.type);
 }
 
 /**

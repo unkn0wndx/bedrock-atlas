@@ -3,17 +3,20 @@
 // map-tools.mjs; lo que calculan, dibujan y resumen, en tool-views.mjs; sus paneles, en
 // ToolPanel.jsx.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBackHandler } from '../../components/back-button.js';
 import { pickPoint, startTool, toolAfterDimChange, toolAfterMenu, typePoint } from '../../map/map-tools.mjs';
 import { TOOL_VIEWS } from '../../map/tool-views.mjs';
 import { movePoint } from '../../map/measure.mjs';
 import { inRect } from '../../map/view.mjs';
+import { useToolSearch } from './use-tool-search.js';
 
 /**
  * @param {{
  *   dim: 'overworld'|'nether'|'end',
- *   portals: import('../../../../core/tools/nether.mjs').KnownPortal[],
+ *   client: import('../../map/engine-client.mjs').EngineClient|null,
+ *   world: { world: { seed: string, genVersion: string }, portals: object[], worldMarkers: object[], marks: Map<string, object>, orphanKeys: Set<string> },
+ *   saved: () => Record<string, object>,
  *   camera: ReturnType<typeof import('./use-map-camera.js').useMapCamera>,
  *   viewRect: import('../../map/view.mjs').Rect|null,
  *   covered: boolean,
@@ -22,20 +25,28 @@ import { inRect } from '../../map/view.mjs';
  *   onCloseDetail: () => void,
  *   onBegin: () => void,
  * }} opts
+ *   world: lo que hay en el mundo, para los cálculos (ctx en tool-views.mjs); que no cambie en
+ *   cada render. saved: con lo que abre cada herramienta (startTool).
  *   covered: el panel puede tapar parte del mapa. placeInfo: qué hay en un punto tocado.
  *   detailOpen: encima de la herramienta se ve el detalle de un pin. onBegin: al abrir una
  *   (o darle un punto desde el menú) se quita la selección y se cierran los menús.
  */
-export function useMapTool({ dim, portals, camera, viewRect, covered, placeInfo, detailOpen, onCloseDetail, onBegin }) {
+export function useMapTool({ dim, client, world, saved, camera, viewRect, covered, placeInfo, detailOpen, onCloseDetail, onBegin }) {
   const [tool, setTool] = useState(null);
   const view = tool ? TOOL_VIEWS[tool.id] : null;
-  const result = useMemo(() => (tool ? TOOL_VIEWS[tool.id].result?.(tool, { portals }) ?? null : null), [tool, portals]);
+  const base = useMemo(() => ({ ...world, dim, search: null }), [world, dim]);
+  const request = view?.search?.request(tool, base) ?? null;
+  const finder = useToolSearch(client, request, (search) => view.search.more(tool, { ...base, search }));
+  const ctx = useMemo(() => ({ ...base, search: finder.search }), [base, finder.search]);
+  const result = useMemo(() => (tool ? TOOL_VIEWS[tool.id].result?.(tool, ctx) ?? null : null), [tool, ctx]);
   const shapes = useMemo(() => (tool ? TOOL_VIEWS[tool.id].shapes?.(tool, result, dim) ?? null : null), [tool, result, dim]);
 
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
   const begin = useCallback(
     (id) => {
       onBegin();
-      setTool(startTool(id));
+      setTool(startTool(id, savedRef.current()[id]));
     },
     [onBegin],
   );
@@ -76,23 +87,34 @@ export function useMapTool({ dim, portals, camera, viewRect, covered, placeInfo,
   /** Una opción del menú del punto (map-tools.mjs). */
   const fromMenu = (itemId, p) => {
     onBegin();
-    setTool((t) => toolAfterMenu(t, itemId, p, dim, p.markerId ? { markerId: p.markerId } : placeInfo(p)));
+    const info = p.markerId ? { markerId: p.markerId } : placeInfo(p);
+    const open = savedRef.current();
+    setTool((t) => toolAfterMenu(t, itemId, p, dim, info, open));
   };
 
-  // Lo que la herramienta quiere mostrar en cuanto tiene resultado (el chunk de slimes).
-  const focus = view?.focus?.(tool, result) ?? null;
+  // Lo que la herramienta quiere mostrar en cuanto tiene resultado (el chunk de slimes, lo más
+  // cercano). Un solo punto se centra sin cambiar el acercamiento.
+  const focus = view?.focus?.(tool, result, dim) ?? null;
   const showFocus = () => {
-    if (focus) camera.fit(focus.points, { minBpp: focus.minBpp, maxBpp: focus.maxBpp });
+    if (!focus) return;
+    const [first, ...others] = focus.points;
+    if (others.length) camera.fit(focus.points, { minBpp: focus.minBpp, maxBpp: focus.maxBpp });
+    else {
+      camera.centerOn(first.x, first.z);
+      camera.reveal(first.x, first.z);
+    }
   };
   useEffect(() => {
-    if (focus) showFocus();
+    if (!focus) return;
+    if (focus.onlyIfHidden && !covered && viewRect && focus.points.every((p) => inRect(viewRect, p.x, p.z))) return;
+    showFocus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus?.key]);
 
   /** X y Z escritas en el panel. Si lo escrito no se ve, el mapa se mueve hasta ahí. */
   const type = (key, p) => {
-    setTool((t) => typePoint(t, key, p));
-    const points = p ? view?.viewPoints?.(typePoint(tool, key, p), dim) ?? [] : [];
+    setTool((t) => typePoint(t, key, p, dim));
+    const points = p ? view?.viewPoints?.(typePoint(tool, key, p, dim), dim) ?? [] : [];
     if (!points.length || (!covered && viewRect && points.every((q) => inRect(viewRect, q.x, q.z)))) return;
     if (points.length > 1) camera.fit(points);
     else camera.centerOn(points[0].x, points[0].z);
@@ -102,6 +124,8 @@ export function useMapTool({ dim, portals, camera, viewRect, covered, placeInfo,
     tool,
     setTool,
     result,
+    /** La búsqueda por partes (use-tool-search.js), si la herramienta tiene una. */
+    finder,
     shapes,
     summary: view ? view.summary(tool, result, dim) : null,
     /** 'wait' si espera un punto, 'ready' si no, null sin herramienta. */
