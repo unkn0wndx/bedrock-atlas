@@ -1,0 +1,125 @@
+# Bedrock Atlas
+
+[English](README.md) · [Español](README.es.md) · **Português (Brasil)** · [Français](README.fr.md)
+
+Mapa da seed e diário para os seus mundos de **Minecraft Bedrock**, jogue você no PC, Xbox, PlayStation, Nintendo Switch ou celular. Veja onde ficam as vilas, os templos, as fortalezas e outras estruturas; anote quais já encontrou ou completou; coloque marcadores na sua base, nos baús e nos portais; e consulte poções, encantamentos, alturas para minerar e trocas com aldeões sem sair do app.
+
+**[⬇ Baixar para Windows](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · **[⬇ Baixar para Android](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · [Todas as versões](https://github.com/unkn0wndx/bedrock-atlas/releases)
+
+> [!NOTE]
+> **Por enquanto o app está só em espanhol.** Esta página está traduzida, mas os menus, os botões e os guias do app não. Os nomes dos botões em espanhol aparecem em *itálico* para você encontrá-los.
+
+![Mapa da seed de um mundo com suas estruturas](docs/screenshots/mapa.png)
+
+É grátis e tudo acontece no seu PC e no seu celular: sem contas, sem servidores e sem anúncios. O app só lê os arquivos do jogo, nunca os altera.
+
+## Instalar
+
+### No Windows
+
+1. Abra a [versão mais recente](https://github.com/unkn0wndx/bedrock-atlas/releases/latest) e baixe `Bedrock-Atlas-Setup-<versão>.exe`.
+2. Execute o arquivo. Como o instalador não é assinado, o Windows pode mostrar um aviso de proteção: clique em **Mais informações** → **Executar assim mesmo**.
+3. Escolha a pasta (ou deixe a sugerida). Ele não pede permissão de administrador: instala só para o seu usuário.
+
+Depois disso o app **se atualiza sozinho**: ao abrir, procura uma versão nova, baixa em segundo plano e instala quando você o fecha. Dá para desligar isso em *Ajustes* (Configurações). Se você desinstalar, seus dados continuam lá.
+
+Requisitos: Windows 10 ou 11 de 64 bits.
+
+### No Android
+
+1. No celular, abra a [versão mais recente](https://github.com/unkn0wndx/bedrock-atlas/releases/latest) e baixe `Bedrock-Atlas-<versão>.apk`.
+2. Abra o arquivo. Na primeira vez, o Android pede permissão para instalar apps pelo navegador ou pelo gerenciador de arquivos: permita e volte.
+3. Toque em **Instalar**. Como o app não está na Play Store, o Play Protect pode pedir uma confirmação.
+
+Para atualizar, baixe o APK novo e instale por cima: seus dados continuam lá. O app do celular não se atualiza sozinho.
+
+Requisitos: Android 8 ou mais novo, com o Chrome (ou o Android System WebView) atualizado.
+
+## O que ele faz
+
+### Mostra o mapa da sua seed
+
+Biomas da Superfície, do Nether e do End, com as estruturas de cada dimensão: vilas, templos, iglus, monumentos oceânicos, mansões da mata, portais arruinados, câmaras da provação, cidades ancestrais, fortalezas, fortalezas do Nether, bastiões, cidades do End e mais. Você pode mover o mapa, aproximar, ir a uma coordenada ou pesquisar. Em *Filtros* você escolhe quais estruturas ver, seus marcadores, os chunks de slime e uma **grade com coordenadas**.
+
+### Controla cada estrutura
+
+![Painel de uma vila com seu estado e suas notas](docs/screenshots/estructura.png)
+
+Toque em uma estrutura e marque como **encontrada**, **completada**, **não existe** ou **movida** (com a posição real), e escreva uma nota. A legenda funciona como filtro: por exemplo, para ver só o que falta conferir.
+
+### Guarda os seus marcadores
+
+Sua base, depósitos, portais e fazendas, com notas e o que você guarda em cada lugar. Pesquise uma palavra, como "ferro", e o mapa leva você ao lugar onde ele está. Há doze cores e vinte ícones.
+
+### Ajuda você a se locomover
+
+![Atalho pelo Nether desenhado no mapa](docs/screenshots/herramientas.png)
+
+As ferramentas ficam no mapa, no botão da chave inglesa, e algumas também com o botão direito ou um toque longo.
+
+- **O mais próximo** (*Lo más cercano*): a vila, o bosque de cerejeiras ou o que você procurar, com a distância e a direção.
+- **Estou aqui** (*Estoy aquí*): digite seu X e seu Z, escolha para onde vai e ele diz quanto falta e para que lado. **Morri aqui** (*Morí aquí*) guarda o lugar para você voltar e buscar suas coisas.
+- **Atalho pelo Nether** (*Atajo por el Nether*): onde colocar cada portal, onde você sai e quantos blocos economiza.
+- **Conferir meus portais** (*Revisar mis portales*): para onde leva cada portal que você marcou, quais estão cruzados e onde colocar o que falta.
+- **Chunk de slime mais próximo** (*Chunk de slimes más cercano*) e **medir distância** (*Medir distancia*).
+
+### Encontra a ferramenta pelo que aconteceu com você
+
+![Tela inicial com a busca e a barra rápida](docs/screenshots/inicio.png)
+
+*Inicio* tem uma busca que entende situações, como "me morí" (morri), e também coordenadas e itens. Abaixo ficam a barra rápida, o ponto onde você deixou o mapa e o que falta completar. A *Guía* explica passo a passo tudo o que o app faz, e o botão *Probar* (Testar) abre exatamente aquela função.
+
+### Traz cinco guias do jogo
+
+![Guia de mineração com a melhor altura para o diamante](docs/screenshots/guia-minar.png)
+
+São do Bedrock e se ajustam à versão do seu mundo:
+
+- **Poções:** escolha um efeito e veja o que precisa, onde conseguir e como preparar. Ou marque o que você tem e veja o que dá para preparar.
+- **Aventuras:** escolha para onde vai (monumento oceânico, fortaleza do Nether, o dragão e mais) e receba a lista de equipamentos e poções.
+- **Encantamentos:** quais combinam e em que ordem juntá-los na bigorna para gastar menos níveis.
+- **Mineração:** a melhor altura para cada minério, a picareta necessária e o que mais aparece ali.
+- **Aldeões:** qual profissão oferece o que você procura e de qual bloco ela precisa.
+
+### Faz backup e sincroniza as suas anotações
+
+![Tela de backups](docs/screenshots/respaldos.png)
+
+- **Backup automático (Windows):** diário por padrão, na pasta que você escolher. Se o PC tiver OneDrive, usa essa pasta. Guarda as últimas 30 cópias, e você pode restaurar qualquer uma, também em outro PC.
+- **Um mundo em um arquivo (Windows):** exporte um mundo para um arquivo `.atlas.json` e envie a um amigo, que pode juntá-lo ao dele sem perder nada.
+- **PC e celular com os mesmos dados:** em *Ajustes → Sincronización*, escolha nos dois a mesma pasta da sua nuvem (Google Drive, OneDrive ou outra). Os mundos, os marcadores e as estruturas conferidas passam de um para o outro, inclusive o que você apaga.
+
+Isso vale para o que você anota no app, não para os seus mundos do Minecraft.
+
+### Funciona com mundos de qualquer plataforma
+
+- **Neste PC:** o app encontra os mundos salvos pelo jogo e lê o nome, a seed e a versão.
+- **No console ou no celular:** digite a seed, que o jogo mostra ao editar o mundo, e a versão. Se você criou o mundo com uma seed de texto, o app a converte no número que o jogo usa.
+
+Cada mundo fica fixado na versão com que o mapa é calculado: atualizar o app ou o jogo não muda o seu mapa sem avisar.
+
+### O que o app do celular não tem
+
+O app de Android tem o mesmo mapa, as ferramentas, os marcadores, os guias e a sincronização. Backups em uma pasta, fotos do mapa, encontrar os mundos do dispositivo, arquivos `.atlas.json` e atualização automática são só do Windows.
+
+## Quão confiável é o mapa
+
+O mapa é calculado com o [cubiomes-bedrock](https://github.com/FragrantResult186/cubiomes-bedrock). Comparamos com o Chunkbase no Bedrock 1.21.120 – 1.21.132, e ele coincide em biomas, spawn, vilas, monumentos oceânicos, câmaras da provação, fortalezas, fortalezas do Nether e bastiões.
+
+- Templos do deserto e da selva e mansões às vezes aparecem onde não existem, porque dependem da altura do terreno. Para isso existe o estado **não existe**.
+- Geodos, lagos de lava e ravinas são pouco confiáveis e vêm desligados.
+- A versão mais nova que ele calcula é o Bedrock 26.60. O Bedrock 26.70 (cavernas de gelo) ainda não é compatível.
+
+## Estado do projeto
+
+Os apps de Windows e Android já estão publicados. Falta testar a sincronização em mais celulares e conferir dentro do jogo algumas ferramentas e dados dos guias. A lista completa está no [plano do projeto](docs/roadmap.md) (em espanhol).
+
+Encontrou um erro ou tem uma ideia? [Abra uma issue](https://github.com/unkn0wndx/bedrock-atlas/issues), de preferência em inglês ou espanhol.
+
+Quer programar? Os passos estão no [README em inglês](README.md#development).
+
+## Créditos
+
+O mapa usa o [cubiomes-bedrock](https://github.com/FragrantResult186/cubiomes-bedrock), um fork para Bedrock do [cubiomes](https://github.com/Cubitect/cubiomes) (licença MIT). Veja [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Os guias se baseiam nos [arquivos oficiais do Bedrock](https://github.com/Mojang/bedrock-samples) e na [Minecraft Wiki](https://minecraft.wiki). Os ícones foram desenhados para este projeto; não são texturas do jogo.
+
+Este projeto não é um produto oficial do Minecraft, nem é aprovado pela Mojang ou pela Microsoft, nem afiliado a elas. Minecraft é uma marca da Mojang AB.

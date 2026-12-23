@@ -1,0 +1,125 @@
+# Bedrock Atlas
+
+[English](README.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md) · **Français**
+
+Carte de la graine et carnet de bord pour vos mondes **Minecraft Bedrock**, que vous jouiez sur PC, Xbox, PlayStation, Nintendo Switch ou mobile. Voyez où se trouvent les villages, les temples, les forts et les autres structures ; notez celles que vous avez trouvées ou terminées ; placez des repères sur votre base, vos coffres et vos portails ; et consultez les potions, les enchantements, les hauteurs de minage et les échanges avec les villageois sans quitter l'application.
+
+**[⬇ Télécharger pour Windows](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · **[⬇ Télécharger pour Android](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · [Toutes les versions](https://github.com/unkn0wndx/bedrock-atlas/releases)
+
+> [!NOTE]
+> **Pour l'instant, l'application est uniquement en espagnol.** Cette page est traduite, mais pas les menus, les boutons ni les guides de l'application. Les noms des boutons en espagnol sont en *italique* pour vous aider à les trouver.
+
+![Carte de la graine d'un monde avec ses structures](docs/screenshots/mapa.png)
+
+C'est gratuit et tout se passe sur votre PC et votre téléphone : pas de compte, pas de serveur, pas de publicité. L'application lit seulement les fichiers du jeu, elle ne les modifie jamais.
+
+## Installer
+
+### Sur Windows
+
+1. Ouvrez la [dernière version](https://github.com/unkn0wndx/bedrock-atlas/releases/latest) et téléchargez `Bedrock-Atlas-Setup-<version>.exe`.
+2. Lancez-le. L'installateur n'est pas signé, donc Windows peut afficher un avertissement : cliquez sur **Informations complémentaires** → **Exécuter quand même**.
+3. Choisissez le dossier (ou gardez celui proposé). Aucun droit d'administrateur n'est demandé : l'installation ne concerne que votre utilisateur.
+
+Ensuite, l'application **se met à jour toute seule** : à l'ouverture, elle cherche une nouvelle version, la télécharge en arrière-plan et l'installe quand vous la fermez. Vous pouvez désactiver cela dans *Ajustes* (Paramètres). Si vous la désinstallez, vos données restent.
+
+Configuration requise : Windows 10 ou 11 en 64 bits.
+
+### Sur Android
+
+1. Sur votre téléphone, ouvrez la [dernière version](https://github.com/unkn0wndx/bedrock-atlas/releases/latest) et téléchargez `Bedrock-Atlas-<version>.apk`.
+2. Ouvrez le fichier. La première fois, Android demande l'autorisation d'installer des applications depuis votre navigateur ou votre gestionnaire de fichiers : acceptez, puis revenez.
+3. Touchez **Installer**. L'application n'est pas sur le Play Store, donc Play Protect peut vous demander de confirmer.
+
+Pour la mettre à jour, téléchargez le nouvel APK et installez-le par-dessus : vos données restent. L'application du téléphone ne se met pas à jour toute seule.
+
+Configuration requise : Android 8 ou plus récent, avec Chrome (ou Android System WebView) à jour.
+
+## Ce qu'elle fait
+
+### Affiche la carte de votre graine
+
+Les biomes de la Surface, du Nether et de l'End, avec les structures de chaque dimension : villages, temples, igloos, monuments sous-marins, manoirs des bois, portails en ruines, salles d'épreuve, villes antiques, forts, forteresses du Nether, vestiges de bastion, villes de l'End et plus encore. Vous pouvez déplacer la carte, zoomer, aller à des coordonnées ou faire une recherche. Dans *Filtros* (Filtres), vous choisissez les structures à afficher, vos repères, les chunks à slimes et une **grille avec les coordonnées**.
+
+### Garde la trace de chaque structure
+
+![Panneau d'un village avec son état et ses notes](docs/screenshots/estructura.png)
+
+Touchez une structure et marquez-la comme **trouvée**, **terminée**, **inexistante** ou **déplacée** (avec sa vraie position), puis écrivez une note. La légende sert de filtre : par exemple, pour voir seulement ce qu'il vous reste à vérifier.
+
+### Conserve vos propres repères
+
+Votre base, vos réserves, vos portails et vos fermes, avec des notes et ce que vous rangez à chaque endroit. Cherchez un mot, comme « fer », et la carte vous emmène là où vous l'avez rangé. Il y a douze couleurs et vingt icônes.
+
+### Vous aide à vous déplacer
+
+![Raccourci par le Nether tracé sur la carte](docs/screenshots/herramientas.png)
+
+Les outils sont sur la carte, sous le bouton en forme de clé, et certains aussi avec un clic droit ou un appui long.
+
+- **Le plus proche** (*Lo más cercano*) : le village, le bosquet de cerisiers ou ce que vous cherchez, avec la distance et la direction.
+- **Je suis ici** (*Estoy aquí*) : entrez votre X et votre Z, choisissez votre destination, et l'outil vous dit la distance et la direction. **Je suis mort ici** (*Morí aquí*) enregistre l'endroit pour aller récupérer vos affaires.
+- **Raccourci par le Nether** (*Atajo por el Nether*) : où construire chaque portail, où vous sortez et combien de blocs vous économisez.
+- **Vérifier mes portails** (*Revisar mis portales*) : où mène chaque portail que vous avez marqué, lesquels sont croisés et où placer celui qui manque.
+- **Chunk à slimes le plus proche** (*Chunk de slimes más cercano*) et **mesurer une distance** (*Medir distancia*).
+
+### Trouve l'outil selon ce qui vous arrive
+
+![Accueil avec sa recherche et sa barre rapide](docs/screenshots/inicio.png)
+
+*Inicio* (Accueil) a une recherche qui comprend les situations, comme « me morí » (je suis mort), ainsi que les coordonnées et les objets. En dessous se trouvent la barre rapide, l'endroit où vous avez laissé la carte et ce qu'il vous reste à terminer. La *Guía* (Guide) explique pas à pas tout ce que fait l'application, et son bouton *Probar* (Essayer) ouvre exactement cette fonction.
+
+### Contient cinq guides du jeu
+
+![Guide de minage avec la meilleure hauteur pour le diamant](docs/screenshots/guia-minar.png)
+
+Ils sont faits pour Bedrock et s'adaptent à la version de votre monde :
+
+- **Potions :** choisissez un effet et voyez ce qu'il vous faut, où le trouver et comment la préparer. Ou cochez ce que vous avez et voyez ce que vous pouvez préparer.
+- **Aventures :** choisissez votre destination (monument sous-marin, forteresse du Nether, le dragon et plus encore) et obtenez la liste de l'équipement et des potions.
+- **Enchantements :** lesquels vont ensemble et dans quel ordre les combiner sur l'enclume pour dépenser moins de niveaux.
+- **Minage :** la meilleure hauteur pour chaque minerai, la pioche nécessaire et ce qu'on trouve d'autre à cet endroit.
+- **Villageois :** quel métier propose ce que vous cherchez et de quel bloc il a besoin.
+
+### Sauvegarde et synchronise vos notes
+
+![Écran des sauvegardes](docs/screenshots/respaldos.png)
+
+- **Sauvegarde automatique (Windows) :** quotidienne par défaut, dans le dossier de votre choix. Si le PC a OneDrive, elle utilise ce dossier. Elle garde les 30 dernières copies, et vous pouvez restaurer n'importe laquelle, y compris sur un autre PC.
+- **Un monde dans un fichier (Windows) :** exportez un monde dans un fichier `.atlas.json` et envoyez-le à un ami, qui peut le fusionner avec le sien sans rien perdre.
+- **Les mêmes données sur PC et téléphone :** dans *Ajustes → Sincronización*, choisissez sur les deux le même dossier de votre cloud (Google Drive, OneDrive ou autre). Les mondes, les repères et les structures vérifiées passent de l'un à l'autre, y compris ce que vous supprimez.
+
+Cela concerne ce que vous notez dans l'application, pas vos mondes Minecraft eux-mêmes.
+
+### Fonctionne avec les mondes de toutes les plateformes
+
+- **Sur ce PC :** l'application trouve les mondes enregistrés par le jeu et lit leur nom, leur graine et leur version.
+- **Sur console ou téléphone :** entrez la graine, que le jeu affiche quand vous modifiez le monde, et la version. Si vous avez créé le monde avec une graine en texte, l'application la convertit en nombre, comme le jeu.
+
+Chaque monde reste fixé à la version avec laquelle sa carte est calculée : mettre à jour l'application ou le jeu ne change pas votre carte sans prévenir.
+
+### Ce que l'application du téléphone n'a pas
+
+L'application Android a la même carte, les outils, les repères, les guides et la synchronisation. Les sauvegardes dans un dossier, les photos de la carte, la recherche des mondes de l'appareil, les fichiers `.atlas.json` et la mise à jour automatique sont réservés à Windows.
+
+## Fiabilité de la carte
+
+La carte est calculée avec [cubiomes-bedrock](https://github.com/FragrantResult186/cubiomes-bedrock). Nous l'avons comparée à Chunkbase sur Bedrock 1.21.120 – 1.21.132, et elle correspond pour les biomes, le spawn, les villages, les monuments sous-marins, les salles d'épreuve, les forts, les forteresses du Nether et les bastions.
+
+- Les temples du désert et de la jungle et les manoirs apparaissent parfois là où ils n'existent pas, car ils dépendent de la hauteur du terrain. L'état **inexistante** sert à cela.
+- Les géodes, les lacs de lave et les ravins sont peu fiables et sont masqués par défaut.
+- La version la plus récente qu'elle sait calculer est Bedrock 26.60. Bedrock 26.70 (grottes de glace) n'est pas encore pris en charge.
+
+## État du projet
+
+Les applications Windows et Android sont publiées. Il reste à tester la synchronisation sur plus de téléphones et à vérifier dans le jeu certains outils et certaines données des guides. La liste complète est dans la [feuille de route](docs/roadmap.md) (en espagnol).
+
+Vous avez trouvé une erreur ou vous avez une idée ? [Ouvrez une issue](https://github.com/unkn0wndx/bedrock-atlas/issues), de préférence en anglais ou en espagnol.
+
+Vous voulez programmer ? Les étapes sont dans le [README en anglais](README.md#development).
+
+## Crédits
+
+La carte utilise [cubiomes-bedrock](https://github.com/FragrantResult186/cubiomes-bedrock), un fork pour Bedrock de [cubiomes](https://github.com/Cubitect/cubiomes) (licence MIT). Voir [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Les guides s'appuient sur les [fichiers officiels de Bedrock](https://github.com/Mojang/bedrock-samples) et sur le [Minecraft Wiki](https://minecraft.wiki). Les icônes ont été dessinées pour ce projet ; ce ne sont pas des textures du jeu.
+
+Ce projet n'est pas un produit officiel Minecraft. Il n'est ni approuvé par Mojang ou Microsoft, ni affilié à ces entreprises. Minecraft est une marque de Mojang AB.

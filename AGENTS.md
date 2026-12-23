@@ -4,7 +4,7 @@ Lee esto antes de cambiar algo. Si una regla de aquí choca con lo que te pidier
 
 ## Qué es
 
-App local, de escritorio y de teléfono, para mundos de Minecraft **Bedrock** de cualquier plataforma (PC, Xbox, PlayStation, Switch, teléfono): mapa de la seed, verificación de estructuras predichas, marcadores propios y respaldos. Visión y fases: [`README.md`](README.md) y [`docs/roadmap.md`](docs/roadmap.md).
+App local, de escritorio y de teléfono, para mundos de Minecraft **Bedrock** de cualquier plataforma (PC, Xbox, PlayStation, Switch, teléfono): mapa de la seed, verificación de estructuras predichas, marcadores propios y respaldos. Visión y fases: [`README.es.md`](README.es.md) y [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Mapa del repo
 
@@ -52,6 +52,7 @@ platform/
     db-worker.mjs       Worker que abre la base y responde cada método
     sync.mjs            Sincronización del teléfono (corre en el Worker; ADR 0011)
     host.mjs            El Worker le pide a la ventana leer y escribir en la carpeta (plugin de Android)
+README.md               Presentación en inglés; README.es.md, README.pt-BR.md y README.fr.md son sus traducciones (regla 8)
 scripts/
   android-signing-setup.ps1  Crea la llave de firma del APK y sube los secretos (se corre una vez; docs/release.md)
 docs/
@@ -86,7 +87,7 @@ npm run android:run          # compila la UI del teléfono, arma el APK y lo abr
 5. **Las correcciones del usuario son sagradas.** Un estado o corrección de estructura se identifica por `(mundo, dimensión, tipo, x, z predichos)`. Si una actualización del motor mueve una predicción, la marca vieja no se borra: se muestra como "huérfana" para que el usuario decida.
 6. **`engine/vendor/` no se edita.** Si el motor necesita un cambio, va en `bridge.c` o en flags de `build.mjs`. Si de verdad hay que parchear vendor, documenta el parche en `engine/UPSTREAM.md`.
 7. **Pruebas.** Todo cambio en `engine/` debe pasar `npm run test:engine`. Si cambian posiciones de las fixtures, no actualices el número para que pase: compara contra Chunkbase primero (docs/engine-update.md).
-8. **Idioma.** Textos de la interfaz y documentación en español latinoamericano. Nombres de código en inglés. En la interfaz se dice "semilla", como en el juego, y nada da por hecho en qué plataforma se juega.
+8. **Idioma.** Textos de la interfaz y documentación en español latinoamericano. La excepción es el README: `README.md` va en inglés, con traducciones en `README.es.md`, `README.pt-BR.md` y `README.fr.md`. Llevan las mismas secciones en el mismo orden (para programar, la de portugués y la de francés mandan a la de inglés) y se actualizan juntas, en el mismo cambio. Nombres de código en inglés. En la interfaz se dice "semilla", como en el juego, y nada da por hecho en qué plataforma se juega.
 9. **Commits.** Mensajes cortos en español, en imperativo ("Agrega respaldo automático"). Sin líneas de coautoría generadas por herramientas ni menciones a asistentes de IA en commits, código o documentación.
 10. **Decisiones.** Si cambias algo de la arquitectura, agrega un ADR en `docs/decisions/` con el contexto y el porqué.
 11. **La Guía va al día.** Toda función nueva o cambiada actualiza su ficha en `core/guide/features.mjs` en el mismo cambio: pasos, nombres de los botones, situaciones y a dónde lleva "Probar". `ui/src/screens/guide/coverage.test.mjs` falla si algo no tiene ficha y dice cuál. Las guías del juego (`core/guides/`) se revisan con cada versión nueva de Minecraft: qué cambió, desde qué versión y de dónde salió el dato (ADR 0020).
