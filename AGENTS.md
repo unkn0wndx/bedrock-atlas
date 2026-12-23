@@ -24,9 +24,12 @@ core/                   Dominio sin dependencias de plataforma (corre igual en e
   tools/                Coordenadas, atajo por el Nether y chunks de slimes (ver docs/tools.md)
   worlds/leveldat.mjs   Lector de level.dat (NBT little-endian) → nombre, seed, versión
 app/electron/           Proceso principal, preload (expone window.atlas) y lanzador de desarrollo
+app/mobile/             Entrada del teléfono: window.atlas sobre un Worker, botón Atrás, Vite y comandos android:*
+app/android/            Proyecto nativo de Android (Capacitor). Sus carpetas build/ no se suben
+capacitor.config.json   Id, nombre y carpeta de la UI del teléfono (dist-android/)
 ui/                     Interfaz en React (Vite). Solo usa window.atlas, el motor y core/tools
   src/App.jsx           Barra lateral y cambio de pantalla
-  src/api/              Cliente de window.atlas y la API en memoria con datos de ejemplo (mock.js)
+  src/api/              Cliente de window.atlas, la API en memoria (mock.js) y qué puede cada plataforma (capabilities.js)
   src/map/              Mapa: cuadros de biomas en un worker, caché, capas y cálculos de la vista
   src/screens/          Una pantalla por archivo (props en src/screens/README.md) y sus partes
   src/styles/tokens.css Colores y tipos del diseño (tema oscuro y claro)
@@ -35,11 +38,16 @@ platform/
     services.mjs        Implementa el contrato: abre la base, respaldos, mundos de la PC
     bedrock-worlds.mjs  Busca los mundos de Bedrock en esta PC (solo lectura)
     sync-folder.mjs     Id del dispositivo y archivos de la carpeta de sincronización
+  mobile/               Adaptadores del teléfono (ADR 0010)
+    services.mjs        Implementa el contrato sobre core/db; lo que no hay falla con un mensaje en español
+    sqlite.mjs          sqlite-wasm en OPFS con la forma de node:sqlite
+    db-worker.mjs       Worker que abre la base y responde cada método
 docs/
   architecture.md       Capas, modelo de datos, respaldos, sincronización
   engine-update.md      Procedimiento para actualizar el motor
   roadmap.md            Fases y criterios de "terminado"
   release.md            Instalador, actualizaciones y cómo publicar una versión
+  android.md            App de Android: compilar, probar, datos y lo que falta (sincronización, APK en CI)
   decisions/            Registro de decisiones (ADR). Agrega uno por cada decisión grande
   design/               Pantallas del prototipo (canvas/) y guía de estilo
 ```
@@ -54,6 +62,7 @@ npm start                    # compila la UI y abre la app como la usará el usu
 npm run dist                 # instalador de Windows en release/; publicar una versión: tag v* (docs/release.md)
 npm run build:engine         # requiere Emscripten activo (docs/engine-update.md)
 npm run probe -- --seed=<seed> --game=<versión del juego> [--dim=nether] [--radius=1500] [--png=out.png]
+npm run android:run          # compila la UI del teléfono, arma el APK y lo abre en el emulador o teléfono (docs/android.md)
 ```
 
 ## Reglas del proyecto

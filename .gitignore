@@ -6,3 +6,10 @@ release/
 Thumbs.db
 # engine/dist SÍ se sube: así la app no necesita Emscripten para compilar
 dist-ui/
+# App de Android (docs/android.md): la UI compilada para el teléfono, lo de Android Studio y
+# las llaves para firmar, que nunca se suben.
+dist-android/
+app/android/.idea/
+*.jks
+*.keystore
+keystore.properties

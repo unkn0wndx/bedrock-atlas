@@ -3,6 +3,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { atlas } from './api/atlas.js';
+import { CapabilitiesContext, capabilitiesOf, screenAvailable } from './api/capabilities.js';
+import { useBackHandler } from './components/back-button.js';
 import ScreenErrorBoundary from './components/ScreenErrorBoundary.jsx';
 import Sidebar, { NAV_ITEMS } from './components/Sidebar.jsx';
 import { useSyncStatus } from './components/sync-status.js';
@@ -52,6 +54,7 @@ export default function App() {
   const [currentWorldId, setCurrentWorldId] = useState(() => readStorage(STORAGE_WORLD));
   const [settings, setSettings] = useState(null);
   const [backupStatus, setBackupStatus] = useState(null);
+  const [caps, setCaps] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [attempt, setAttempt] = useState(0);
   // Sube cuando una sincronización trae cambios: las pantallas abiertas vuelven a pedir sus datos.
@@ -67,21 +70,25 @@ export default function App() {
     return list;
   }, []);
 
+  const canBackup = Boolean(caps?.backups);
   const refreshBackupStatus = useCallback(async () => {
+    if (!canBackup) return; // en el teléfono no hay respaldos
     try {
       setBackupStatus(await atlas.backups.status());
     } catch (err) {
       setBackupStatus({ lastBackupAt: null, lastResult: 'error', lastError: err.message, folder: '' });
     }
-  }, []);
+  }, [canBackup]);
 
-  // Carga inicial: ajustes y mundos. Los ajustes se cargan una vez y se pasan a las pantallas.
+  // Carga inicial: ajustes, mundos y lo que puede hacer la plataforma. Los ajustes se cargan
+  // una vez y se pasan a las pantallas.
   useEffect(() => {
     let alive = true;
     setLoadError(null);
-    Promise.all([atlas.settings.get(), atlas.worlds.list()])
-      .then(([s, list]) => {
+    Promise.all([atlas.settings.get(), atlas.worlds.list(), atlas.app.info().catch(() => null)])
+      .then(([s, list, info]) => {
         if (!alive) return;
+        setCaps(capabilitiesOf(info));
         setSettings(s);
         setWorlds(list);
         setScreen((prev) => prev ?? (list.length ? 'map' : 'worlds'));
@@ -132,11 +139,11 @@ export default function App() {
   }, [screen, currentId, loadWorlds]);
 
   const navigate = useCallback((next, nextParams = null) => {
-    if (!TITLES[next]) return;
+    if (!TITLES[next] || !screenAvailable(next, caps)) return;
     if (nextParams?.worldId) setCurrentWorldId(nextParams.worldId);
     setScreen(next);
     setParams(nextParams);
-  }, []);
+  }, [caps]);
 
   const openWorld = useCallback((id) => {
     setCurrentWorldId(id);
@@ -161,6 +168,9 @@ export default function App() {
   const onDataRestored = useCallback(async () => {
     await Promise.allSettled([loadWorlds(), refreshBackupStatus()]);
   }, [loadWorlds, refreshBackupStatus]);
+
+  // En el teléfono, "atrás" desde otra pantalla vuelve al mapa.
+  useBackHandler(Boolean(screen) && screen !== 'map', () => navigate('map'));
 
   // Una sincronización que trajo cambios (de otro dispositivo) se ve sin reabrir nada.
   const syncRevision = syncStatus?.revision;
@@ -193,7 +203,7 @@ export default function App() {
     );
   }
 
-  if (!settings || !screen) {
+  if (!settings || !screen || !caps) {
     return (
       <div className="app-message" aria-busy="true">
         <p className="muted">Abriendo Bedrock Atlas…</p>
@@ -228,13 +238,15 @@ export default function App() {
   }
 
   return (
-    <div className="app">
-      <Sidebar screen={screen} world={currentWorld} backupStatus={backupStatus} settings={settings} onNavigate={navigate} />
-      <main ref={mainRef} className="app-main" tabIndex={-1}>
-        <ScreenErrorBoundary key={screen} screenName={TITLES[screen]}>
-          {renderScreen()}
-        </ScreenErrorBoundary>
-      </main>
-    </div>
+    <CapabilitiesContext.Provider value={caps}>
+      <div className="app">
+        <Sidebar screen={screen} world={currentWorld} backupStatus={backupStatus} settings={settings} onNavigate={navigate} />
+        <main ref={mainRef} className="app-main" tabIndex={-1}>
+          <ScreenErrorBoundary key={screen} screenName={TITLES[screen]}>
+            {renderScreen()}
+          </ScreenErrorBoundary>
+        </main>
+      </div>
+    </CapabilitiesContext.Provider>
   );
 }

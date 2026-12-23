@@ -1,0 +1,51 @@
+// Lo que puede hacer cada plataforma. La interfaz esconde lo que la plataforma no tiene
+// (por ejemplo, en el teléfono no hay carpeta de respaldos ni mundos de la PC).
+//
+// `app.info()` devuelve `{ platform, capabilities }` además de la versión. Los dos campos
+// son opcionales: si faltan, es la app de escritorio y puede todo (así los servicios de
+// escritorio no tienen que cambiar). Un método que la plataforma no tiene igual existe
+// en `window.atlas`, pero falla con un mensaje en español: la interfaz nunca se rompe.
+
+/**
+ * @typedef {'desktop'|'android'} AppPlatform
+ *
+ * @typedef {object} Capabilities
+ * @property {boolean} localWorlds    Buscar mundos del juego en esta PC (worlds.detectLocal).
+ * @property {boolean} worldFiles     Exportar e importar archivos .atlas.json (worlds.export, previewImport, import).
+ * @property {boolean} backups        Respaldos en una carpeta (backups.*, ajuste backupFolder).
+ * @property {boolean} fileDialogs    Diálogos para elegir carpetas y archivos (dialog.*).
+ * @property {boolean} showInFolder   Abrir el explorador de archivos (app.showInFolder).
+ * @property {boolean} updates        Buscar e instalar versiones nuevas de la app (updates.*).
+ */
+
+export const CAPABILITY_KEYS = /** @type {const} */ (['localWorlds', 'worldFiles', 'backups', 'fileDialogs', 'showInFolder', 'updates']);
+
+/** @type {Readonly<Capabilities>} */
+export const DESKTOP_CAPABILITIES = Object.freeze(
+  /** @type {Capabilities} */ (Object.fromEntries(CAPABILITY_KEYS.map((key) => [key, true]))),
+);
+
+/** El teléfono (fase 1): el mapa, las estructuras, los marcadores y los mundos escritos a mano. */
+/** @type {Readonly<Capabilities>} */
+export const MOBILE_CAPABILITIES = Object.freeze(
+  /** @type {Capabilities} */ (Object.fromEntries(CAPABILITY_KEYS.map((key) => [key, false]))),
+);
+
+/**
+ * Capacidades a partir de lo que devolvió `app.info()`. Sin `capabilities`, es el escritorio.
+ * Una llave que la plataforma no informa cuenta como `false`.
+ * @param {{ capabilities?: Partial<Capabilities> }|null|undefined} info
+ * @returns {Capabilities}
+ */
+export function capabilitiesOf(info) {
+  const given = info?.capabilities ?? DESKTOP_CAPABILITIES;
+  return /** @type {Capabilities} */ (Object.fromEntries(CAPABILITY_KEYS.map((key) => [key, given[key] === true])));
+}
+
+/**
+ * @param {{ platform?: string }|null|undefined} info
+ * @returns {AppPlatform}
+ */
+export function platformOf(info) {
+  return info?.platform === 'android' ? 'android' : 'desktop';
+}

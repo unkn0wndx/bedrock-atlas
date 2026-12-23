@@ -1,5 +1,6 @@
 // Barra lateral (docs/design/canvas/Main.dc.html): marca, mundo actual, navegación y estado del respaldo.
 
+import { useCapabilities } from '../api/capabilities.js';
 import Icon from './Icon.jsx';
 import WorldThumbnail from './WorldThumbnail.jsx';
 import { PLATFORM_LABELS, capitalize, folderPlace, formatTimeAgo, keepText } from './format.js';
@@ -23,6 +24,8 @@ export const NAV_ITEMS = [
  * }} props
  */
 export default function Sidebar({ screen, world, backupStatus, settings, onNavigate }) {
+  const caps = useCapabilities();
+  const items = NAV_ITEMS.filter((item) => item.id !== 'backups' || caps.backups);
   return (
     <nav aria-label="Principal" className="sidebar">
       <div className="brand">
@@ -52,7 +55,7 @@ export default function Sidebar({ screen, world, backupStatus, settings, onNavig
       </button>
 
       <ul className="nav-list">
-        {NAV_ITEMS.map((item) => (
+        {items.map((item) => (
           <li key={item.id}>
             <button
               type="button"
@@ -68,8 +71,8 @@ export default function Sidebar({ screen, world, backupStatus, settings, onNavig
         ))}
       </ul>
 
-      <UpdateNotice />
-      <BackupCard status={backupStatus} settings={settings} onOpen={() => onNavigate('backups')} />
+      {caps.updates && <UpdateNotice />}
+      {caps.backups && <BackupCard status={backupStatus} settings={settings} onOpen={() => onNavigate('backups')} />}
     </nav>
   );
 }

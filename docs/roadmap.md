@@ -52,13 +52,17 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] Decidir dónde se publican las versiones: el repo es público y la app lee sus Releases (`docs/release.md`).
 - [ ] Firmar el instalador (opcional; sin firma, Windows SmartScreen avisa la primera vez).
 
-## Fase 5: teléfono (idea)
+## Fase 5: teléfono
 
-- [ ] Misma UI como app web instalable (PWA) o empaquetada con Capacitor.
+- [x] App de Android con Capacitor y la misma UI: mapa a pantalla completa, panel de abajo, navegación abajo, gestos táctiles y botón Atrás (ADR 0010, `docs/android.md`).
+- [x] Datos en el teléfono: `core/db` sin cambios sobre sqlite-wasm en OPFS, con FTS5; siguen ahí al cerrar y reinstalar la app.
+- [x] La interfaz esconde lo que el teléfono no tiene (mundos de la PC, respaldos en carpeta, archivos, actualizaciones) con `app.info().capabilities`.
+- [ ] Probar los gestos de dos dedos en un teléfono de verdad (en el emulador solo con eventos de DevTools).
+- [ ] APK firmado desde GitHub Actions (qué hace falta: `docs/android.md`).
 - [x] Sincronización por una carpeta compartida (OneDrive): cada dispositivo escribe su archivo y lee los de los demás, sin cuentas ni servidores. En escritorio y en la API en memoria (ADR 0009).
 - [x] Base: el archivo `.atlas.json` se une sin borrar nada y repetir la importación no cambia nada (sirve hoy para pasar datos a mano).
 - [x] Llevar la cuenta de lo que se borra (lápidas), para que un borrado también viaje entre dispositivos, con un respaldo `pre-sync` antes de borrar un mundo (ADR 0009).
-- [ ] Sincronización en el teléfono: falta su adaptador (guardar el id del dispositivo, leer y escribir la carpeta, temporizadores). La lógica de `core/sync/` es la misma.
+- [ ] Sincronización en el teléfono: falta su adaptador (guardar el id del dispositivo, leer y escribir la carpeta, temporizadores). La lógica de `core/sync/` es la misma. Para la carpeta hace falta un plugin con el selector de carpetas de Android (plan en `docs/android.md`).
 
 ## Pendientes del motor
 

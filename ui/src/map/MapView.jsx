@@ -1,10 +1,13 @@
 // Vista del mapa: lienzo con los cuadros de biomas, pines de estructuras y de
 // marcadores, arrastre, rueda, teclado, coordenadas bajo el cursor y barra de escala.
+// Con el dedo (teléfono): un dedo mueve, dos dedos acercan, doble toque acerca y un toque
+// elige; las coordenadas son las del centro (la mira).
 //
 // La vista (centro y acercamiento) vive aquí para que mover el mapa no vuelva a
 // dibujar toda la pantalla. Afuera se avisa con onViewChange, como mucho cada 200 ms.
 
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { isDoubleTap, movedBeyond, pinchFrame, pinchStep } from './gestures.mjs';
 import { Glyph, Icon, MarkerShape, StructureIcon } from './icons.jsx';
 import { ICON_GRID, PALETTE, iconRuns, pixelIconFor } from './pixel-icons.mjs';
 import { STATUS_INFO, statusLabel, typeInfo } from './structure-types.mjs';
@@ -252,6 +255,12 @@ export default function MapView({
   const cursorRafRef = useRef({ raf: 0, pos: null });
   const dragRef = useRef(null);
   const anchorRef = useRef(null);
+  const touchesRef = useRef(new Map()); // dedos sobre el mapa: pointerId → {x, y} de la pantalla
+  const touchRef = useRef(null); // el gesto con el dedo en curso
+  const lastTapRef = useRef(null);
+  const suppressClickRef = useRef(false);
+  const pointerTypeRef = useRef('mouse');
+  const gestureRef = useRef({ steps: [], raf: 0 });
 
   useEffect(() => {
     disposedRef.current = false;
@@ -260,6 +269,7 @@ export default function MapView({
       cancelAnimationFrame(rafRef.current);
       cancelAnimationFrame(panRef.current.raf);
       cancelAnimationFrame(cursorRafRef.current.raf);
+      cancelAnimationFrame(gestureRef.current.raf);
     };
   }, []);
 
@@ -503,6 +513,23 @@ export default function MapView({
     });
   }, []);
 
+  // Pasos de un gesto con dos dedos, juntados por cuadro de animación.
+  const queueGesture = useCallback((step) => {
+    const g = gestureRef.current;
+    g.steps.push(step);
+    if (g.raf) return;
+    g.raf = requestAnimationFrame(() => {
+      g.raf = 0;
+      const steps = g.steps;
+      g.steps = [];
+      setView((v) => {
+        let cur = { ...v, ...sizeRef.current };
+        for (const s of steps) cur = zoomAt(panBy(cur, s.dx, s.dy), s.factor, s.x, s.y);
+        return pickView(cur);
+      });
+    });
+  }, []);
+
   useImperativeHandle(
     ref,
     () => ({
@@ -511,9 +538,19 @@ export default function MapView({
       centerOn: (x, z, bpp) => setView((v) => pickView(centerOn(v, x, z, bpp ?? v.bpp))),
       zoomBy: (factor) => zoomAround(factor),
       snapshot: () => takeSnapshot(),
+      // Mueve el mapa si el bloque quedó tapado (por ejemplo, por el panel de abajo del teléfono).
+      reveal: (x, z, coverBottom = 0) => {
+        const v = viewRef.current;
+        if (!v.width || !v.height) return;
+        const p = worldToScreen(v, x + 0.5, z + 0.5);
+        const visibleH = Math.max(1, v.height - coverBottom);
+        const margin = Math.min(48, visibleH / 4);
+        if (p.sx >= margin && p.sx <= v.width - margin && p.sy >= margin && p.sy <= visibleH - margin) return;
+        queuePan(v.width / 2 - p.sx, visibleH / 2 - p.sy);
+      },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [zoomAround],
+    [zoomAround, queuePan],
   );
 
   useEffect(() => {
@@ -536,6 +573,12 @@ export default function MapView({
   }
 
   function onPointerDown(e) {
+    pointerTypeRef.current = e.pointerType;
+    if (e.pointerType === 'touch') {
+      onTouchDown(e);
+      return;
+    }
+    suppressClickRef.current = false;
     if (e.button !== 0 || e.target.closest('button, a, input, textarea, select, [data-map-overlay]')) return;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -547,6 +590,10 @@ export default function MapView({
   }
 
   function onPointerMove(e) {
+    if (e.pointerType === 'touch') {
+      onTouchMove(e);
+      return;
+    }
     const d = dragRef.current;
     if (d && d.id === e.pointerId) {
       const dx = e.clientX - d.x;
@@ -567,6 +614,10 @@ export default function MapView({
   }
 
   function onPointerUp(e) {
+    if (e.pointerType === 'touch') {
+      onTouchUp(e);
+      return;
+    }
     const d = dragRef.current;
     if (!d || d.id !== e.pointerId) return;
     dragRef.current = null;
@@ -582,7 +633,79 @@ export default function MapView({
     }
   }
 
+  // --- Con el dedo -------------------------------------------------------------------
+
+  function onTouchDown(e) {
+    if (e.target.closest('a, input, textarea, select, [data-map-overlay]')) return;
+    const touches = touchesRef.current;
+    if (touches.size === 0) {
+      // Empezar sobre un pin también mueve el mapa; si el dedo no se movió, el pin recibe su clic.
+      touchRef.current = { start: { x: e.clientX, y: e.clientY }, moved: false, multi: false, onPin: Boolean(e.target.closest('button')) };
+      suppressClickRef.current = false;
+    }
+    if (!touchRef.current) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size > 1) touchRef.current.multi = true;
+  }
+
+  function onTouchMove(e) {
+    const touches = touchesRef.current;
+    const p = touches.get(e.pointerId);
+    const t = touchRef.current;
+    if (!p || !t) return;
+    if (touches.size >= 2) {
+      const [a, b] = touches.values();
+      const prev = pinchFrame(a, b);
+      p.x = e.clientX;
+      p.y = e.clientY;
+      const step = pinchStep(prev, pinchFrame(a, b));
+      const r = sectionRef.current.getBoundingClientRect();
+      queueGesture({ ...step, x: step.x - r.left, y: step.y - r.top });
+      t.moved = true;
+      return;
+    }
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (!t.moved && movedBeyond(t.start, p)) t.moved = true;
+    if (dx || dy) queuePan(dx, dy);
+  }
+
+  function onTouchUp(e) {
+    const touches = touchesRef.current;
+    if (!touches.delete(e.pointerId)) return;
+    const t = touchRef.current;
+    if (touches.size > 0 || !t) return; // el dedo que queda sigue moviendo el mapa
+    touchRef.current = null;
+    if (e.type === 'pointercancel') return;
+    if (t.moved || t.multi) {
+      // Si el gesto empezó sobre un pin, ese pin no se elige al soltar.
+      suppressClickRef.current = t.onPin;
+      lastTapRef.current = null;
+      return;
+    }
+    if (t.onPin) return;
+    const tap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+    if (isDoubleTap(lastTapRef.current, tap)) {
+      lastTapRef.current = null;
+      const p = localPoint(e);
+      zoomAround(2, p.x, p.y);
+      return;
+    }
+    lastTapRef.current = tap;
+    onSelect?.(null); // tocar el mapa vacío quita la selección
+  }
+
+  function onClickCapture(e) {
+    if (!suppressClickRef.current) return;
+    suppressClickRef.current = false;
+    e.stopPropagation();
+    e.preventDefault();
+  }
+
   function onDoubleClick(e) {
+    if (pointerTypeRef.current === 'touch') return; // el doble toque ya se atendió en onTouchUp
     if (e.target.closest('button, a, input, [data-map-overlay]')) return;
     const p = localPoint(e);
     zoomAround(2, p.x, p.y);
@@ -700,6 +823,7 @@ export default function MapView({
       onPointerCancel={onPointerUp}
       onPointerLeave={onPointerLeave}
       onDoubleClick={onDoubleClick}
+      onClickCapture={onClickCapture}
     >
       <canvas
         ref={canvasRef}
@@ -752,6 +876,9 @@ export default function MapView({
           </span>
         )}
       </div>
+
+      {/* Mira del centro: en el teléfono las coordenadas de abajo son las de este punto. */}
+      <span className="map-crosshair" aria-hidden="true" />
 
       {children}
 

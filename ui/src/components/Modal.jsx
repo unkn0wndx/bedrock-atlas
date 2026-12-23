@@ -1,7 +1,9 @@
-// Diálogo modal con <dialog>.showModal(): el resto de la app queda inerte, Escape cierra,
-// el foco se queda dentro (Tab y Mayús+Tab dan la vuelta) y al cerrar vuelve a donde estaba.
+// Diálogo modal con <dialog>.showModal(): el resto de la app queda inerte, Escape (o "atrás"
+// en el teléfono) cierra, el foco se queda dentro (Tab y Mayús+Tab dan la vuelta) y al cerrar
+// vuelve a donde estaba.
 
 import { useEffect, useId, useRef } from 'react';
+import { useBackHandler } from './back-button.js';
 import Icon from './Icon.jsx';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -23,6 +25,9 @@ export default function Modal({ open, onClose, title, lead, showClose = false, b
   const returnFocus = useRef(null);
   const titleId = useId();
   const leadId = useId();
+  useBackHandler(open, () => {
+    if (!busy) onClose();
+  });
 
   useEffect(() => {
     const dialog = ref.current;

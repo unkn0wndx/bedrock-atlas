@@ -19,6 +19,8 @@ files:
   - "!app/electron/dev.mjs"
   - core/**/*
   - platform/**/*
+  # Lo del teléfono no va en el instalador (app/mobile y app/android ya quedan fuera).
+  - "!platform/mobile/**/*"
   - engine/index.mjs
   - engine/dist/**/*
   - dist-ui/**/*

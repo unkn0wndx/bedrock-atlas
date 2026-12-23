@@ -1180,3 +1180,293 @@
     overflow: visible;
   }
 }
+
+/* --- Teléfono: mapa a pantalla completa y el detalle en un panel que sube -------------
+   Misma condición que PHONE_QUERY en ui/src/components/phone.js. En el escritorio el
+   envoltorio del panel no ocupa lugar y no hay manija ni mira. */
+
+.map-sheet {
+  display: contents;
+}
+.map-sheet-handle,
+.map-crosshair {
+  display: none;
+}
+
+@media (max-width: 599px), (pointer: coarse) and (max-height: 499px) {
+  .map-screen {
+    --sheet-peek: 60px;
+    overflow: hidden;
+  }
+
+  /* Encabezado en dos renglones: mundo y "Agregar marcador"; dimensión y búsqueda. */
+  .map-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title title add'
+      'dims search search';
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px 10px;
+  }
+  .map-title {
+    grid-area: title;
+    min-width: 0;
+  }
+  .map-title h1 {
+    font-size: 18px;
+  }
+  .map-meta {
+    flex-wrap: nowrap;
+    gap: 12px;
+    margin-top: 2px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .map-meta-lock {
+    display: none;
+  }
+  .map-add-marker {
+    grid-area: add;
+    min-height: 40px;
+    padding: 0 12px;
+  }
+  .map-dims {
+    grid-area: dims;
+  }
+  .map-dims button {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+  .map-search {
+    grid-area: search;
+    min-width: 0;
+  }
+  .map-search input {
+    height: 42px;
+  }
+  .map-search-popup {
+    left: auto;
+    right: 0;
+    width: calc(100vw - 24px);
+    max-height: 50vh;
+  }
+
+  .map-banner {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
+
+  .map-body {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    flex-direction: row;
+    overflow: hidden;
+  }
+  .map-section {
+    position: absolute;
+    inset: 0;
+    height: auto;
+    min-height: 0;
+    flex: none;
+  }
+
+  /* Mira del centro: con el dedo, las coordenadas de la leyenda son las de este punto. */
+  .map-crosshair {
+    display: block;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    pointer-events: none;
+    opacity: 0.85;
+  }
+  .map-crosshair::before,
+  .map-crosshair::after {
+    content: '';
+    position: absolute;
+    background: #e6ece8;
+    box-shadow: 0 0 0 1px rgba(5, 8, 7, 0.55);
+  }
+  .map-crosshair::before {
+    left: 10px;
+    top: 0;
+    width: 2px;
+    height: 22px;
+  }
+  .map-crosshair::after {
+    left: 0;
+    top: 10px;
+    width: 22px;
+    height: 2px;
+  }
+
+  /* Capas arriba y leyenda abajo en un solo renglón que se desliza de lado. */
+  .map-chips {
+    left: 0;
+    right: 0;
+    top: 8px;
+    padding: 0 12px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+  .map-chip,
+  .map-chips-hint {
+    flex: none;
+    touch-action: pan-x;
+  }
+  .map-info {
+    left: 8px;
+    bottom: calc(var(--sheet-peek) + 8px);
+    max-width: calc(100% - 68px);
+    flex-wrap: nowrap;
+    gap: 10px;
+    padding: 6px 10px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+    touch-action: pan-x;
+  }
+  .map-info > *,
+  .map-legend-filter > * {
+    flex: none;
+    touch-action: pan-x;
+  }
+  .map-legend-filter {
+    flex-wrap: nowrap;
+  }
+  .map-coords {
+    min-width: 0;
+  }
+  /* Primero en el renglón: si no, queda escondido al final y el mapa negro parece roto. */
+  .map-loading {
+    order: -1;
+    color: var(--text);
+  }
+  .map-controls {
+    right: 8px;
+    bottom: calc(var(--sheet-peek) + 8px);
+  }
+  .map-toast {
+    bottom: calc(var(--sheet-peek) + var(--map-info-h, 44px) + 18px);
+  }
+
+  /* El panel de abajo: cerrado deja ver solo la manija; a media pantalla tapa el 45 %
+     (SHEET_HALF_SHOWN en MapSheet.jsx); completo tapa todo el mapa. */
+  .map-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border-top: 1px solid var(--line-strong);
+    border-radius: 16px 16px 0 0;
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+    transform: translateY(calc(var(--sheet-offset) + var(--sheet-drag, 0px)));
+    transition: transform 0.22s ease-out;
+    will-change: transform;
+  }
+  .map-sheet[data-sheet='peek'] {
+    --sheet-offset: calc(100% - var(--sheet-peek));
+  }
+  .map-sheet[data-sheet='half'] {
+    --sheet-offset: 55%;
+  }
+  .map-sheet[data-sheet='full'] {
+    --sheet-offset: 0%;
+  }
+  .map-sheet[data-dragging] {
+    transition: none;
+  }
+  .map-sheet-handle {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: var(--sheet-peek);
+    padding: 8px 16px 10px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-weight: 600;
+    touch-action: none;
+  }
+  .map-sheet-grip {
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line-strong);
+  }
+  .map-sheet-summary {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Los diálogos quedan entre las barras del sistema, también con el teclado abierto. */
+  .map-dialog {
+    top: env(safe-area-inset-top);
+    bottom: env(safe-area-inset-bottom);
+    width: calc(100vw - 24px);
+    max-height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+    overflow-y: auto;
+  }
+
+  .map-panel {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    max-width: none;
+    gap: 16px;
+    padding: 4px 16px 24px;
+    border: 0;
+    background: transparent;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* Teléfonos angostos: "Agregar marcador" queda solo con el ícono (el nombre lo sigue leyendo
+   el lector de pantalla). */
+@media (max-width: 379px) {
+  .map-add-marker-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* Teléfono acostado: encabezado en un renglón y controles en fila, para que quepa el mapa. */
+@media (pointer: coarse) and (max-height: 499px) and (orientation: landscape) {
+  .map-header {
+    grid-template-columns: minmax(0, 1fr) auto minmax(160px, 1fr) auto;
+    grid-template-areas: 'title dims search add';
+    padding: 6px 12px;
+  }
+  .map-controls {
+    flex-direction: row;
+  }
+  .map-controls button + button {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .map-info {
+    max-width: calc(100% - 252px);
+  }
+}

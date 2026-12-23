@@ -1,14 +1,16 @@
 // Diálogos del mapa: agregar marcador e ir a coordenadas.
-// Usan <dialog> nativo: atrapa el foco, Esc lo cierra y el fondo queda inerte.
+// Usan <dialog> nativo: atrapa el foco, Esc (o "atrás" en el teléfono) lo cierra y el fondo queda inerte.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { MARKER_CATEGORIES } from '../../../../core/api/contract.mjs';
+import { useBackHandler } from '../../components/back-button.js';
 import { Icon } from '../../map/icons.jsx';
 import { parseCoord } from '../../map/marks.mjs';
 import { MARKER_CATEGORY_LABELS } from '../../map/structure-types.mjs';
 
 function useModal(onClose) {
   const ref = useRef(null);
+  useBackHandler(true, onClose);
   useEffect(() => {
     const d = ref.current;
     if (d && !d.open) {

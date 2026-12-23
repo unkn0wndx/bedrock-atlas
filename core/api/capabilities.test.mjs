@@ -1,0 +1,33 @@
+// Pruebas de las capacidades por plataforma.
+
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { CAPABILITY_KEYS, DESKTOP_CAPABILITIES, MOBILE_CAPABILITIES, capabilitiesOf, platformOf } from './capabilities.mjs';
+
+test('sin capacidades en app.info es el escritorio y puede todo', () => {
+  for (const info of [undefined, null, {}, { version: '0.1.0' }]) {
+    assert.deepEqual(capabilitiesOf(info), DESKTOP_CAPABILITIES);
+    assert.equal(platformOf(info), 'desktop');
+  }
+  assert.ok(CAPABILITY_KEYS.every((key) => DESKTOP_CAPABILITIES[key] === true));
+});
+
+test('el teléfono no tiene lo de la PC', () => {
+  const info = { platform: 'android', capabilities: MOBILE_CAPABILITIES };
+  assert.equal(platformOf(info), 'android');
+  assert.deepEqual(capabilitiesOf(info), MOBILE_CAPABILITIES);
+  assert.ok(CAPABILITY_KEYS.every((key) => MOBILE_CAPABILITIES[key] === false));
+});
+
+test('una llave que falta o no es true cuenta como false, y las desconocidas se ignoran', () => {
+  const caps = capabilitiesOf({ capabilities: { backups: true, updates: 'sí', nueva: true } });
+  assert.deepEqual(Object.keys(caps), [...CAPABILITY_KEYS]);
+  assert.equal(caps.backups, true);
+  assert.equal(caps.updates, false);
+  assert.equal(caps.localWorlds, false);
+  assert.equal('nueva' in caps, false);
+});
+
+test('una plataforma desconocida se trata como escritorio', () => {
+  assert.equal(platformOf({ platform: 'ios' }), 'desktop');
+});

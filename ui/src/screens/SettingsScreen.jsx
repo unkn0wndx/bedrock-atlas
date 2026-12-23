@@ -4,6 +4,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import { atlas } from '../api/atlas.js';
+import { useCapabilities } from '../api/capabilities.js';
 import Icon from '../components/Icon.jsx';
 import Switch from '../components/Switch.jsx';
 import { SCHEDULE_LABELS, friendlyFolder } from '../components/format.js';
@@ -35,6 +36,7 @@ const NEXT_UNSUPPORTED = { '26.60': { version: '26.70', missing: 'las cuevas de 
  */
 export default function SettingsScreen({ settings, onSettingsChanged }) {
   const [info, setInfo] = useState(null);
+  const caps = useCapabilities(); // en el teléfono no hay respaldos ni actualizaciones
   const [pending, setPending] = useState(null);
   const [error, setError] = useState(null);
   const [status, setStatus] = useState('');
@@ -148,7 +150,7 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
           ))}
         </section>
 
-        <section aria-labelledby="s-respaldos" className="settings-section">
+        <section aria-labelledby="s-respaldos" className="settings-section" hidden={!caps.backups}>
           <h2 id="s-respaldos" className="eyebrow settings-title">
             Respaldos
           </h2>
@@ -219,13 +221,14 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
           )}
         </section>
 
-        <UpdatesSection checkUpdates={!!current.checkUpdates} onCheckUpdatesChange={(value) => save({ checkUpdates: value })} />
+        {caps.updates && <UpdatesSection checkUpdates={!!current.checkUpdates} onCheckUpdatesChange={(value) => save({ checkUpdates: value })} />}
 
         <section aria-labelledby="s-app" className="settings-section">
           <h2 id="s-app" className="eyebrow settings-title">
             App
           </h2>
-          <div className="setting-row">
+          {!caps.backups && <PhoneDataRow version={info?.version} />}
+          <div className="setting-row" hidden={!caps.backups}>
             <div className="setting-label">
               <span className="strong">Tus datos</span>
               <span className="setting-help">
@@ -243,6 +246,21 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
             </button>
           </div>
         </section>
+      </div>
+    </div>
+  );
+}
+
+/** En el teléfono: dónde quedan los datos (todavía no hay respaldos ni sincronización). */
+function PhoneDataRow({ version }) {
+  return (
+    <div className="setting-row">
+      <div className="setting-label">
+        <span className="strong">Tus datos</span>
+        <span className="setting-help">
+          Se guardan dentro de la app, en este teléfono. Si desinstalas la app o borras sus datos desde los ajustes del teléfono, se pierden.
+        </span>
+        {version && <span className="setting-help small">Bedrock Atlas {version}</span>}
       </div>
     </div>
   );

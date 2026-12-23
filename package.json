@@ -15,19 +15,29 @@
     "build:engine": "node engine/build.mjs",
     "dev:ui": "vite --config ui/vite.config.mjs",
     "build:ui": "vite build --config ui/vite.config.mjs",
+    "dev:android-ui": "vite --config app/mobile/vite.config.mjs",
+    "build:android-ui": "vite build --config app/mobile/vite.config.mjs",
     "probe": "node engine/test/probe.mjs",
     "dev": "node app/electron/dev.mjs",
     "start": "npm run build:ui && electron .",
     "smoke": "npm run build:ui && electron . --smoke",
     "dist": "npm run build:ui && electron-builder --win --publish never",
-    "icon": "node build/make-icon.mjs"
+    "icon": "node build/make-icon.mjs",
+    "android:sync": "node app/mobile/android.mjs sync",
+    "android:build": "node app/mobile/android.mjs build",
+    "android:run": "node app/mobile/android.mjs run"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource/space-grotesk": "^5.3.1",
+    "@sqlite.org/sqlite-wasm": "^3.55.0-build1",
     "@vitejs/plugin-react": "^6.4.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",

@@ -7,8 +7,13 @@
 //   del motor (AGENTS.md, regla 4).
 // - Las marcas del usuario se leen y guardan con window.atlas.marks; las que ya no
 //   coinciden con ninguna predicción se muestran como huérfanas (regla 5).
+// - En el teléfono el mapa ocupa toda la pantalla y el detalle es un panel que sube
+//   desde abajo (MapSheet); "atrás" quita la selección o baja el panel.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCapabilities } from '../api/capabilities.js';
+import { useBackHandler } from '../components/back-button.js';
+import { usePhoneLayout } from '../components/phone.js';
 import { createEngineClient } from '../map/engine-client.mjs';
 import { Icon } from '../map/icons.jsx';
 import MapView, { createTileStore } from '../map/MapView.jsx';
@@ -26,13 +31,14 @@ import {
   toItem,
   toggleStatus,
 } from '../map/marks.mjs';
-import { DIM_LABELS, activeTypes, defaultLayers, groupsForTypes } from '../map/structure-types.mjs';
+import { DIM_LABELS, activeTypes, defaultLayers, groupsForTypes, statusLabel, typeInfo } from '../map/structure-types.mjs';
 import { useEngineValue, useStructurePredictions } from '../map/use-structures.mjs';
 import { inRect } from '../map/view.mjs';
 import DetailPanel from './map/DetailPanel.jsx';
 import { GoToDialog, MarkerDialog } from './map/Dialogs.jsx';
 import LayerChips from './map/LayerChips.jsx';
 import MapHeader from './map/MapHeader.jsx';
+import MapSheet, { SHEET_HALF_SHOWN } from './map/MapSheet.jsx';
 import './map/map.css';
 
 const DEFAULT_BPP = 2;
@@ -116,12 +122,17 @@ async function copyText(text) {
 }
 
 function EmptyState({ onNavigate }) {
+  const caps = useCapabilities();
   return (
     <div className="map-screen map-screen-empty">
       <div className="map-empty">
         <Icon name="world" size={40} strokeWidth={1.6} />
         <h1>Todavía no hay un mundo abierto</h1>
-        <p>Agrega un mundo de tu PC, o escribe la seed de uno de Xbox, para ver su mapa.</p>
+        <p>
+          {caps.localWorlds
+            ? 'Agrega un mundo de tu PC, o escribe la seed de uno de Xbox, para ver su mapa.'
+            : 'Agrega un mundo escribiendo su seed para ver su mapa.'}
+        </p>
         <button type="button" className="map-btn-primary" onClick={() => onNavigate?.('worlds')}>
           Ir a Mis mundos
         </button>
@@ -160,6 +171,9 @@ function WorldMap({ world, settings, client, tileStore, engineError, dataVersion
   const [notice, setNotice] = useState('');
   const [loadError, setLoadError] = useState(null);
   const [hiddenStatuses, setHiddenStatuses] = useHiddenStatuses();
+  const phone = usePhoneLayout();
+  const [sheet, setSheet] = useState('peek');
+  const bodyRef = useRef(null);
 
   // El ajuste "Poco confiables" manda sobre la capa.
   const showUnreliable = Boolean(settings?.showUnreliable);
@@ -303,6 +317,34 @@ function WorldMap({ world, settings, client, tileStore, engineError, dataVersion
     return { ...toItem(base.type, base.predX, base.predZ, marks.get(selection.key), orphanKeys.has(selection.key)), dim: base.dim };
   }, [selection, marks, orphanKeys]);
   const selectedMarker = selection?.kind === 'marker' ? markers.find((m) => m.id === selection.id) ?? null : null;
+
+  // --- Panel de abajo (teléfono) ------------------------------------------------------
+
+  // Elegir algo abre el panel a media pantalla; quitar la selección lo baja.
+  const selectionKey = selection ? `${selection.kind}|${selection.key ?? selection.id}` : null;
+  useEffect(() => {
+    setSheet((s) => (selectionKey ? (s === 'peek' ? 'half' : s) : 'peek'));
+  }, [selectionKey]);
+
+  // Si el panel tapa lo elegido, el mapa se mueve para que se vea arriba del panel.
+  const selectedPoint = selectedItem ?? selectedMarker;
+  const revealKey = phone && sheet === 'half' ? selectionKey : null;
+  useEffect(() => {
+    if (!revealKey || !selectedPoint) return;
+    mapRef.current?.reveal(selectedPoint.x, selectedPoint.z, (bodyRef.current?.clientHeight ?? 0) * SHEET_HALF_SHOWN);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealKey]);
+
+  useBackHandler(phone && (Boolean(selection) || sheet !== 'peek'), () => {
+    if (selection) setSelection(null);
+    else setSheet('peek');
+  });
+
+  const sheetSummary = selectedItem
+    ? `${typeInfo(selectedItem.type).label} · ${selectedItem.orphan ? 'Huérfana' : statusLabel(selectedItem.status)}`
+    : selectedMarker
+      ? `Mi marcador · ${selectedMarker.name}`
+      : `En esta zona: ${zoneItems.length} ${zoneItems.length === 1 ? 'estructura' : 'estructuras'} · ${progress.checked} de ${progress.total} revisadas`;
 
   // --- Acciones -----------------------------------------------------------------------
 
@@ -513,7 +555,7 @@ function WorldMap({ world, settings, client, tileStore, engineError, dataVersion
           Este mundo viene de un mapa descargado: las estructuras predichas pueden no estar donde dice el mapa.
         </p>
       )}
-      <div className="map-body">
+      <div className="map-body" ref={bodyRef}>
         {tileStore && (
           <MapView
             ref={mapRef}
@@ -552,28 +594,30 @@ function WorldMap({ world, settings, client, tileStore, engineError, dataVersion
             </div>
           </MapView>
         )}
-        <DetailPanel
-          item={selectedItem}
-          marker={selectedMarker}
-          genVersion={world.genVersion}
-          spawn={spawn}
-          center={center}
-          progress={progress}
-          zoneItems={zoneItems}
-          zoneMarkers={zoneMarkers}
-          orphans={orphans}
-          hiddenByZoom={active.tooFar}
-          statusFiltered={hiddenStatuses.size > 0}
-          selection={selection}
-          onSave={saveMark}
-          onClearMark={clearMark}
-          onCopy={copyCoords}
-          onMarkerHere={(p) => setMarkerDialog(p)}
-          onEditMarker={(m) => setMarkerDialog({ ...m })}
-          onRemoveMarker={removeMarker}
-          onSelect={select}
-          onFocusItem={focusItem}
-        />
+        <MapSheet state={sheet} onChange={setSheet} summary={sheetSummary}>
+          <DetailPanel
+            item={selectedItem}
+            marker={selectedMarker}
+            genVersion={world.genVersion}
+            spawn={spawn}
+            center={center}
+            progress={progress}
+            zoneItems={zoneItems}
+            zoneMarkers={zoneMarkers}
+            orphans={orphans}
+            hiddenByZoom={active.tooFar}
+            statusFiltered={hiddenStatuses.size > 0}
+            selection={selection}
+            onSave={saveMark}
+            onClearMark={clearMark}
+            onCopy={copyCoords}
+            onMarkerHere={(p) => setMarkerDialog(p)}
+            onEditMarker={(m) => setMarkerDialog({ ...m })}
+            onRemoveMarker={removeMarker}
+            onSelect={select}
+            onFocusItem={focusItem}
+          />
+        </MapSheet>
       </div>
       {markerDialog && (
         <MarkerDialog initial={markerDialog} dimLabel={DIM_LABELS[dim]} onSubmit={(data) => saveMarker(data, markerDialog.id)} onClose={closeMarkerDialog} />
