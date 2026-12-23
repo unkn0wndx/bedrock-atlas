@@ -5,7 +5,7 @@ import { BOOK_CHESTS, BOOK_SOURCES, ITEMS } from '../../../../../core/guides/enc
 import { STRUCTURE_TYPES } from '../../../map/structure-types.mjs';
 import { anvilPlan } from '../../../../../core/guides/enchanting/plan.mjs';
 import { ITEM_ICONS } from './icons.mjs';
-import { levels, stepText } from './text.js';
+import { joinOr, levels, resultText, stepText } from './text.js';
 
 test('cada objeto tiene su ícono', () => {
   assert.deepEqual(Object.keys(ITEM_ICONS).sort(), Object.keys(ITEMS).sort());
@@ -35,11 +35,19 @@ test('los pasos se leen bien', () => {
     'Une la maza con el libro del paso 2',
   ]);
   assert.deepEqual(texts({ wind_burst: 3 }, 'mace'), [
+    'Une la maza con el libro de Ráfaga de viento I',
+    'Une la maza con otro libro de Ráfaga de viento I',
     'Une dos libros de Ráfaga de viento I',
-    'Une dos libros de Ráfaga de viento I',
-    'Une el libro del paso 1 con el libro del paso 2',
     'Une la maza con el libro del paso 3',
   ]);
+  assert.deepEqual(anvilPlan({ wind_burst: 3 }).steps.map(resultText), [
+    null,
+    'Ráfaga de viento sube a nivel II.',
+    'Queda un libro con Ráfaga de viento II.',
+    'Ráfaga de viento sube a nivel III.',
+  ]);
+  assert.equal(joinOr(['a']), 'a');
+  assert.equal(joinOr(['a', 'b', 'c']), 'a, b o c');
   assert.equal(levels(1), '1 nivel');
   assert.equal(levels(12), '12 niveles');
 });

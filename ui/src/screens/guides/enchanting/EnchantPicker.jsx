@@ -70,7 +70,7 @@ export default function EnchantPicker({ headRef, item, options, picks, combos, o
 
       {list(useful)}
       {curses.length > 0 && (
-        <details className="enchanting-curses" open={showCurses} onToggle={(e) => setShowCurses(e.currentTarget.open)}>
+        <details className="enchanting-more" open={showCurses} onToggle={(e) => setShowCurses(e.currentTarget.open)}>
           <summary>{curses.length > 1 ? 'Maldiciones' : 'Maldición'}</summary>
           {list(curses)}
         </details>

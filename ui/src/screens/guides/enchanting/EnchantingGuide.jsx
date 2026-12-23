@@ -3,7 +3,7 @@
 // core/guides/enchanting.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { choiceFor, cleanChoices, combosFor, knownItem, optionsFor, picksIn, setLevel, setPicks, setUses, toggleHave, togglePick } from '../../../../../core/guides/enchanting/choices.mjs';
+import { choiceFor, cleanChoices, combosFor, knownItem, optionsFor, picksIn, setLevel, setMade, setPicks, setUses, toggleHave, togglePick } from '../../../../../core/guides/enchanting/choices.mjs';
 import { ENCHANTMENTS, ITEMS } from '../../../../../core/guides/enchanting/data.mjs';
 import { anvilPlan, booksNeeded } from '../../../../../core/guides/enchanting/plan.mjs';
 import { gameGuide } from '../../../../../core/guides/registry.mjs';
@@ -41,7 +41,7 @@ export default function EnchantingGuide({ world, params, onBack, onFind, onOpenG
   const item = choices.item && inVersion(ITEMS[choices.item], version) ? choices.item : null;
   const choice = choiceFor(choices, item);
   const picks = useMemo(() => picksIn(choice.picks, version), [choice.picks, version]);
-  const plan = useMemo(() => anvilPlan(picks, choice.uses), [picks, choice.uses]);
+  const plan = useMemo(() => anvilPlan(picks, choice.uses, choice.made), [picks, choice.uses, choice.made]);
   const open = picking || !item;
 
   // El botón que se tocó desaparece: el foco pasa a lo que salió en su lugar.
@@ -92,11 +92,14 @@ export default function EnchantingGuide({ world, params, onBack, onFind, onOpenG
       {!open && plan && (
         <div className="guide-columns">
           <AnvilCard
+            key={item}
             item={item}
             plan={plan}
             picks={picks}
             uses={choice.uses}
+            made={choice.made}
             onUses={(uses) => change((c) => setUses(c, item, uses))}
+            onMade={(id, times) => change((c) => setMade(c, item, id, times))}
             onRemove={(ids) => change((c) => setPicks(c, item, Object.fromEntries(Object.entries(choiceFor(c, item).picks).filter(([id]) => !ids.includes(id)))))}
           />
           <section className="guide-card enchanting-needs" aria-labelledby="enchanting-needs">

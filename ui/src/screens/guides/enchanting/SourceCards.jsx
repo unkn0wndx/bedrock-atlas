@@ -1,6 +1,7 @@
 // De dónde salen los libros, y cómo armar la mesa para tener la opción de nivel 30.
 
-import { BOOK_CHESTS, TABLE, TRADE_EXPERIMENT_SINCE } from '../../../../../core/guides/enchanting/data.mjs';
+import { BOOK_CHESTS, ITEMS, TABLE, TRADE_EXPERIMENT_SINCE, TRADE_EXPERIMENT_UNSOLD } from '../../../../../core/guides/enchanting/data.mjs';
+import { joinNames } from '../../../../../core/guides/enchanting/plan.mjs';
 import { inVersion } from '../../../../../core/guides/version.mjs';
 import { PixelIcon } from '../../../map/icons.jsx';
 import FindOnMap from '../kit/FindOnMap.jsx';
@@ -11,6 +12,7 @@ const VILLAGE = { kind: 'structure', id: 'village', dim: 'overworld' };
 /** @param {{ version: string, world: object|null, onFind: (place: object) => void, onVillagers: () => void }} props */
 export function BooksCard({ version, world, onFind, onVillagers }) {
   const chests = BOOK_CHESTS.filter((p) => inVersion(p, version));
+  const unsold = TRADE_EXPERIMENT_UNSOLD.map((id) => ITEMS[id]).filter((i) => inVersion(i, version));
   return (
     <section className="guide-card" aria-labelledby="enchanting-books">
       <h2 id="enchanting-books" className="guide-subtitle">
@@ -55,7 +57,9 @@ export function BooksCard({ version, world, onFind, onVillagers }) {
         <strong>¿Te salió de un nivel más bajo?</strong> Une dos iguales en el yunque y sube uno: dos de nivel III hacen uno de nivel IV.
       </p>
       {inVersion({ since: TRADE_EXPERIMENT_SINCE }, version) && (
-        <p className="enchanting-foot muted">Si tu mundo tiene prendido el experimento de intercambios de aldeanos, cada bioma vende libros distintos y Reparación solo la da el bibliotecario maestro del pantano.</p>
+        <p className="enchanting-foot muted">
+          Si tu mundo tiene prendido el experimento de intercambios de aldeanos, cada bioma vende libros distintos y Reparación solo la da el bibliotecario maestro del pantano. Los que son solo para {joinNames(unsold.map((i) => i.name.toLowerCase()))} ya no los vende nadie.
+        </p>
       )}
     </section>
   );
@@ -102,7 +106,7 @@ export function TableCard() {
           </li>
         </ol>
       </div>
-      <p className="enchanting-foot muted">La mesa elige al azar. Úsala para el objeto o para libros, y completa lo que falte en el yunque.</p>
+      <p className="enchanting-foot muted">La mesa elige al azar. Úsala para el objeto o para libros, y completa lo que falte en el yunque. Si al objeto le sale algo que choca con lo que quieres, quítaselo antes en la afiladora: se lleva todos sus encantamientos.</p>
     </section>
   );
 }

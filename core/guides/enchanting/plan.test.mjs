@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ITEMS } from './data.mjs';
-import { anvilPlan, booksFor, booksNeeded, enchantLabel, joinNames } from './plan.mjs';
+import { anvilPlan, booksFor, booksNeeded, enchantLabel, joinNames, maxMade } from './plan.mjs';
 
 test('los pasos de un pico: el objeto a la izquierda y los libros a la derecha', () => {
   const plan = anvilPlan({ efficiency: 5, fortune: 3, unbreaking: 3, mending: 1 });
@@ -16,14 +16,15 @@ test('los pasos de un pico: el objeto a la izquierda y los libros a la derecha',
   });
   const last = plan.steps.at(-1);
   assert.equal(last.left.kind, 'item');
-  assert.deepEqual([...last.left.enchants, ...last.right.enchants].map(([id]) => id).sort(), ['efficiency', 'fortune', 'mending', 'unbreaking']);
+  assert.deepEqual(Object.fromEntries(last.result.enchants), { efficiency: 5, fortune: 3, unbreaking: 3, mending: 1 });
 });
 
 test('sin nada elegido no hay plan; con uno es un solo paso', () => {
   assert.equal(anvilPlan({}), null);
   const { steps, total } = anvilPlan({ mending: 1 });
   assert.equal(total, 2);
-  assert.deepEqual(steps, [{ left: { kind: 'item', enchants: [], from: null }, right: { kind: 'book', enchants: [['mending', 1]], from: null }, cost: 2, over: false }]);
+  const enchants = [['mending', 1]];
+  assert.deepEqual(steps, [{ left: { kind: 'item', enchants: [], from: null }, right: { kind: 'book', enchants, from: null }, result: { kind: 'item', enchants, from: 1 }, cost: 2, over: false }]);
 });
 
 test('los usos previos del objeto encarecen el primer paso', () => {
@@ -53,16 +54,41 @@ test('con todo lo que acepta cada objeto, en un objeto nuevo, se puede', () => {
   }
 });
 
-test('Ráfaga de viento III: se arma con 4 libros de nivel I', () => {
+test('Ráfaga de viento II y III: con libros de nivel I, por partes si sale más barato', () => {
   assert.deepEqual(booksFor('wind_burst', 3), { level: 1, amount: 4 });
   assert.deepEqual(booksFor('wind_burst', 1), { level: 1, amount: 1 });
   assert.deepEqual(booksFor('sharpness', 5), { level: 5, amount: 1 });
   const { steps, total } = anvilPlan({ wind_burst: 3 });
-  // I+I dos veces (2 y 2), II+II (2 más los usos de los dos) y al final a la maza (6 más 3 de usos).
-  assert.deepEqual(steps.map((s) => s.cost), [2, 2, 4, 9]);
-  assert.equal(total, 17);
-  assert.deepEqual(steps[2].left, { kind: 'book', enchants: [['wind_burst', 2]], from: 1 });
-  assert.deepEqual(steps[2].right, { kind: 'book', enchants: [['wind_burst', 2]], from: 2 });
+  // Armar antes el libro III costaría 17. Poniendo dos I en la maza y luego un II, 13.
+  assert.deepEqual(steps.map((s) => s.cost), [2, 3, 2, 6]);
+  assert.equal(total, 13);
+  assert.deepEqual(steps[1].result, { kind: 'item', enchants: [['wind_burst', 2]], from: 2 });
+  assert.deepEqual(steps[2].result, { kind: 'book', enchants: [['wind_burst', 2]], from: 3 });
+  assert.deepEqual(steps[3].result, { kind: 'item', enchants: [['wind_burst', 3]], from: 4 });
+  assert.equal(anvilPlan({ wind_burst: 2 }).total, 5);
+  assert.equal(anvilPlan({ density: 5, wind_burst: 2 }).total, 13);
+  assert.equal(anvilPlan({ density: 5, wind_burst: 3 }).total, 21);
+});
+
+test('al quitar algo caro, los libros iguales se quitan juntos', () => {
+  const plan = anvilPlan({ wind_burst: 3, mending: 1 }, 5);
+  assert.equal(plan.possible, false);
+  assert.deepEqual(plan.drop, [{ ids: ['wind_burst'], total: 33 }]);
+});
+
+test('un libro que ya se unió cobra más', () => {
+  assert.equal(maxMade('sharpness', 5), 4);
+  assert.equal(maxMade('mending', 1), 0);
+  assert.equal(maxMade('wind_burst', 3), 0, 'esos los juntan los pasos');
+  const sword = { sharpness: 5, looting: 3, fire_aspect: 2, unbreaking: 3, mending: 1 };
+  const total = (made) => anvilPlan(sword, 0, made).total;
+  assert.equal(total({}), 31);
+  assert.equal(total({ sharpness: 1, looting: 1, unbreaking: 1 }), 39);
+  assert.equal(total({ sharpness: 1, looting: 1, fire_aspect: 1, unbreaking: 1 }), 41);
+  // Con 3 uniones en cada uno, el cargo de los libros ya no deja juntar todo.
+  const worn = anvilPlan({ sharpness: 5, power: 5, efficiency: 5, impaling: 5, density: 5 }, 0, { sharpness: 4, power: 4, efficiency: 4, impaling: 4, density: 4 });
+  assert.equal(worn.possible, false);
+  assert.ok(worn.drop.length > 0);
 });
 
 test('de dónde sale cada libro', () => {
@@ -74,6 +100,16 @@ test('de dónde sale cada libro', () => {
   assert.deepEqual([wind.label, wind.amount, wind.places[0].id], ['Ráfaga de viento I', 2, 'trial_chambers']);
   assert.match(quick.note, /juntando iguales/);
   assert.doesNotMatch(booksNeeded({ silk_touch: 1 }, '26.60')[0].note, /iguales/);
+});
+
+test('antes de la 1.19.40 los bibliotecarios no vendían las maldiciones', () => {
+  const [old] = booksNeeded({ vanishing: 1 }, '1.19.30');
+  assert.match(old.note, /tampoco lo venden/);
+  assert.deepEqual(old.places.map((p) => p.id), ['stronghold']);
+  const [now] = booksNeeded({ vanishing: 1 }, '1.19.40');
+  assert.match(now.note, /Lo vende un bibliotecario/);
+  assert.deepEqual(now.places.map((p) => p.id), ['village', 'stronghold']);
+  assert.match(booksNeeded({ mending: 1 }, '1.19.30')[0].note, /Lo vende un bibliotecario/);
 });
 
 test('un lugar que no existe en esa versión no se ofrece', () => {

@@ -20,9 +20,10 @@
  * @property {number} book      niveles que cobra el yunque por cada nivel que da un libro
  * @property {number} item      lo mismo, si lo da otro objeto en vez de un libro
  * @property {BookSource} source
- * @property {number} [bookMax] el nivel más alto del que se encuentra un libro; los de arriba
- *                              hay que hacerlos juntando libros iguales
+ * @property {1} [bookMax]      su libro solo se encuentra en nivel I; los de arriba hay que
+ *                              hacerlos juntando iguales (a lo más uno así en cada objeto)
  * @property {boolean} [curse]
+ * @property {string} [soldSince]  desde qué versión lo venden los bibliotecarios, si no fue siempre
  * @property {string} [since]   core/guides/version.mjs
  */
 
@@ -59,8 +60,8 @@ export const ENCHANTMENTS = Object.freeze({
   riptide: { name: 'Aguas revueltas', does: 'En el agua o bajo la lluvia, el tridente te lanza a ti con él.', max: 3, book: 2, item: 4, source: 'common' },
   // Armadura
   protection: { name: 'Protección', does: 'Baja casi todo tipo de daño.', max: 4, book: 1, item: 1, source: 'common' },
-  fire_protection: { name: 'Protección contra el fuego', does: 'Baja el daño de fuego y lava, y ardes menos tiempo.', max: 4, book: 1, item: 2, source: 'common' },
-  blast_protection: { name: 'Protección de ráfagas', does: 'Baja el daño y el empuje de las explosiones.', max: 4, book: 2, item: 4, source: 'common' },
+  fire_protection: { name: 'Protección contra el fuego', does: 'Baja el daño de fuego y lava.', max: 4, book: 1, item: 2, source: 'common' },
+  blast_protection: { name: 'Protección de ráfagas', does: 'Baja el daño de las explosiones.', max: 4, book: 2, item: 4, source: 'common' },
   projectile_protection: { name: 'Protección contra proyectiles', does: 'Baja el daño de flechas y otros proyectiles.', max: 4, book: 1, item: 2, source: 'common' },
   respiration: { name: 'Respiración', does: 'Aguantas más tiempo bajo el agua.', max: 3, book: 2, item: 4, source: 'common' },
   aqua_affinity: { name: 'Afinidad acuática', does: 'Minas bajo el agua sin hacerte lento.', max: 1, book: 2, item: 4, source: 'common' },
@@ -74,8 +75,8 @@ export const ENCHANTMENTS = Object.freeze({
   unbreaking: { name: 'Irrompible', does: 'Dura más antes de romperse.', max: 3, book: 1, item: 2, source: 'common' },
   mending: { name: 'Reparación', does: 'Se repara con la experiencia que recoges.', max: 1, book: 2, item: 4, source: 'treasure' },
   // Maldiciones
-  binding: { name: 'Maldición de atadura', does: 'No te la puedes quitar hasta morir o hasta que se rompa.', max: 1, book: 4, item: 8, source: 'treasure', curse: true },
-  vanishing: { name: 'Maldición de desaparición', does: 'Si mueres, el objeto desaparece.', max: 1, book: 4, item: 8, source: 'treasure', curse: true },
+  binding: { name: 'Maldición de atadura', does: 'No te la puedes quitar hasta morir o hasta que se rompa.', max: 1, book: 4, item: 8, source: 'treasure', curse: true, soldSince: '1.19.40' },
+  vanishing: { name: 'Maldición de desaparición', does: 'Si mueres, el objeto desaparece.', max: 1, book: 4, item: 8, source: 'treasure', curse: true, soldSince: '1.19.40' },
 });
 
 /** Cada grupo: solo cabe uno en el mismo objeto. */
@@ -273,12 +274,14 @@ const overworld = (id, since) => ({ kind: 'structure', id, dim: 'overworld', ...
 /**
  * De dónde sale cada clase de libro y dónde buscarlo en el mapa. En `treasure` van solo los
  * cofres cuya tabla del juego dice que dan encantamientos de tesoro.
- * @type {Readonly<Record<BookSource, { note: string, places: BookPlace[] }>>}
+ * `unsold`: la nota mientras los bibliotecarios no lo venden (`soldSince`).
+ * @type {Readonly<Record<BookSource, { note: string, unsold?: string, places: BookPlace[] }>>}
  */
 export const BOOK_SOURCES = Object.freeze({
   common: { note: 'De un bibliotecario o de la mesa.', places: [] },
   treasure: {
     note: 'No sale en la mesa. Lo vende un bibliotecario, y a veces sale al pescar o en cofres.',
+    unsold: 'No sale en la mesa, y en esta versión tampoco lo venden. A veces sale al pescar o en cofres.',
     places: [overworld('village'), overworld('stronghold')],
   },
   nether: {
@@ -318,3 +321,6 @@ export const TABLE = Object.freeze({
 
 /** Desde esta versión, con el experimento de intercambios, cada bibliotecario vende según su bioma. */
 export const TRADE_EXPERIMENT_SINCE = '1.20.30';
+
+/** Con ese experimento ya no se venden los encantamientos que solo van en estos objetos. */
+export const TRADE_EXPERIMENT_UNSOLD = Object.freeze(['crossbow', 'fishing_rod', 'trident', 'mace', 'spear']);

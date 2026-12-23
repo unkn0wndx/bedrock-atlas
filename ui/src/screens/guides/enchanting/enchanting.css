@@ -179,7 +179,7 @@
   margin-right: 10px;
 }
 
-.enchanting-curses > summary {
+.enchanting-more > summary {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -189,11 +189,11 @@
   cursor: pointer;
 }
 
-.enchanting-curses > summary::-webkit-details-marker {
+.enchanting-more > summary::-webkit-details-marker {
   display: none;
 }
 
-.enchanting-curses > summary::before {
+.enchanting-more > summary::before {
   content: '';
   width: 7px;
   height: 7px;
@@ -203,7 +203,7 @@
   transform: rotate(-45deg);
 }
 
-.enchanting-curses[open] > summary::before {
+.enchanting-more[open] > summary::before {
   transform: rotate(45deg);
 }
 
@@ -211,6 +211,28 @@
 
 .enchanting-uses {
   max-width: 340px;
+}
+
+.enchanting-made {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.enchanting-made label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px;
+  align-items: center;
+  gap: 12px;
+}
+
+.enchanting-marked {
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
 }
 
 .enchanting-totals {

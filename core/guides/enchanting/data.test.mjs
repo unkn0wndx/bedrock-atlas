@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { guideVersion } from '../version.mjs';
 import { conflicts } from './anvil.mjs';
-import { BOOK_SOURCES, ENCHANTMENTS, EXCLUSIVE, ITEMS, ITEM_GROUPS } from './data.mjs';
+import { BOOK_SOURCES, ENCHANTMENTS, EXCLUSIVE, ITEMS, ITEM_GROUPS, TRADE_EXPERIMENT_UNSOLD } from './data.mjs';
 
 test('cada objeto acepta encantamientos que existen y está en un solo grupo', () => {
   for (const [id, item] of Object.entries(ITEMS)) {
@@ -23,7 +23,12 @@ test('cada encantamiento va en algún objeto y sus números tienen sentido', () 
     assert.equal(e.book, Math.max(1, e.item / 2), id);
     assert.ok(BOOK_SOURCES[e.source], id);
     if (e.since) assert.ok(guideVersion(e.since), id);
+    if (e.bookMax) assert.equal(e.bookMax, 1, id);
+    if (e.soldSince) assert.ok(guideVersion(e.soldSince) && BOOK_SOURCES[e.source].unsold, id);
   }
+  // El cálculo del yunque junta libros iguales de un solo encantamiento a la vez.
+  for (const [id, item] of Object.entries(ITEMS)) assert.ok(item.accepts.filter((e) => ENCHANTMENTS[e].bookMax).length <= 1, id);
+  for (const id of TRADE_EXPERIMENT_UNSOLD) assert.ok(ITEMS[id], id);
   for (const id of EXCLUSIVE.flat()) assert.ok(ENCHANTMENTS[id], id);
 });
 

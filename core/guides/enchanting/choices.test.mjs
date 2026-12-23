@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { choiceFor, cleanChoices, combosFor, isCombo, knownItem, optionsFor, picksIn, setLevel, setPicks, setUses, toggleHave, togglePick } from './choices.mjs';
+import { choiceFor, cleanChoices, combosFor, isCombo, knownItem, optionsFor, picksIn, setLevel, setMade, setPicks, setUses, toggleHave, togglePick } from './choices.mjs';
 
 const EMPTY = { item: null, anvil: false, items: {} };
 
@@ -10,15 +10,20 @@ test('lo guardado se revisa: lo dañado o viejo se quita', () => {
     item: 'sword',
     anvil: true,
     items: {
-      sword: { picks: { sharpness: 9, smite: 2, looting: 0, power: 3, mending: 1, hasOwnProperty: 1 }, uses: 99, have: ['sharpness', 'smite', 'levels', 'levels', 4] },
-      boots: { picks: ['x'], uses: -2, have: 'x' },
+      sword: { picks: { sharpness: 9, smite: 2, looting: 0, power: 3, mending: 1, hasOwnProperty: 1 }, uses: 99, made: { sharpness: 4, mending: 1, looting: 1, constructor: 1 }, have: ['sharpness', 'smite', 'levels', 'levels', 4] },
+      mace: { picks: { wind_burst: 3, density: 4, unbreaking: 3, fire_aspect: 2 }, made: { wind_burst: 1, density: 4, unbreaking: 1.5, fire_aspect: '1' } },
+      boots: { picks: ['x'], uses: -2, made: 'x', have: 'x' },
       hat: { picks: {} },
     },
   };
   assert.deepEqual(cleanChoices(saved), {
     item: 'sword',
     anvil: true,
-    items: { sword: { picks: { sharpness: 5, mending: 1 }, uses: 6, have: ['sharpness', 'levels'] }, boots: { picks: {}, uses: 0, have: [] } },
+    items: {
+      sword: { picks: { sharpness: 5, mending: 1 }, uses: 6, made: { sharpness: 4 }, have: ['sharpness', 'levels'] },
+      mace: { picks: { wind_burst: 3, density: 4, unbreaking: 3, fire_aspect: 2 }, uses: 0, made: {}, have: [] },
+      boots: { picks: {}, uses: 0, made: {}, have: [] },
+    },
   });
   assert.deepEqual(cleanChoices(JSON.parse(JSON.stringify(cleanChoices(saved)))), cleanChoices(saved));
 });
@@ -40,8 +45,25 @@ test('al cambiar un libro o los usos se despaloma lo que ya no es cierto', () =>
   c = setLevel(c, 'sword', 'sharpness', 4);
   assert.deepEqual(choiceFor(c, 'sword').have, ['mending']);
   c = setUses(toggleHave(c, 'sword', 'levels'), 'sword', 2);
-  assert.deepEqual(choiceFor(c, 'sword'), { picks: { sharpness: 4, mending: 1 }, uses: 2, have: ['mending'] });
+  assert.deepEqual(choiceFor(c, 'sword'), { picks: { sharpness: 4, mending: 1 }, uses: 2, made: {}, have: ['mending'] });
   assert.deepEqual(choiceFor(toggleHave(c, 'sword', 'mending'), 'sword').have, []);
+});
+
+test('lo anotado de un libro que se juntó se guarda, y se quita si el libro cambia', () => {
+  let c = setPicks(EMPTY, 'sword', { sharpness: 5, looting: 3, mending: 1 });
+  const made = () => choiceFor(c, 'sword').made;
+  c = setMade(toggleHave(toggleHave(c, 'sword', 'levels'), 'sword', 'looting'), 'sword', 'sharpness', 2);
+  assert.deepEqual(made(), { sharpness: 2 });
+  assert.deepEqual(choiceFor(c, 'sword').have, ['looting'], 'cambió cuántos niveles hacen falta');
+  c = setMade(setMade(c, 'sword', 'looting', 9), 'sword', 'power', 1);
+  assert.deepEqual(made(), { sharpness: 2, looting: 2 });
+  assert.deepEqual(cleanChoices(JSON.parse(JSON.stringify(c))), c);
+  c = setMade(c, 'sword', 'looting', 0);
+  assert.deepEqual(made(), { sharpness: 2 });
+  c = togglePick(c, 'sword', 'looting');
+  assert.deepEqual(made(), { sharpness: 2 }, 'quitar otro no lo toca');
+  c = setLevel(c, 'sword', 'sharpness', 4);
+  assert.deepEqual(made(), {});
 });
 
 test('las opciones dicen con qué chocan y qué no existe todavía', () => {

@@ -51,10 +51,12 @@ export function mergeEnchants(target, sacrifice, { item = null, fromBook = true 
 }
 
 /**
- * Un libro (o varios ya unidos) listo para el plan.
+ * Un libro listo para el plan.
  * @typedef {object} Leaf
  * @property {number} value  niveles que cobra el yunque por ponerlo
  * @property {number} uses   veces que ya pasó por el yunque
+ * @property {boolean} [copy]  uno de varios libros iguales de nivel I que juntos suben de nivel: 2
+ *   hacen el II y 4 el III. Todos los que lo traigan son del mismo encantamiento.
  */
 
 /**
@@ -103,6 +105,8 @@ function offer(t, cell, total, max, right, leftUses, rightUses) {
  * Con 9 libros revisa unas 20 mil particiones: unos milisegundos.
  *
  * El objeto siempre va a la izquierda. Entre libros, a la derecha va el que cuesta menos poner.
+ * Los iguales (`copy`) entran sueltos: como solo se cobra lo que sube, a veces conviene ponerlos
+ * en el objeto por partes en vez de armar primero el libro.
  *
  * @param {Leaf[]} books
  * @param {{ uses?: number, limit?: number }} [options]  uses: veces que el objeto ya pasó por el
@@ -112,11 +116,22 @@ function offer(t, cell, total, max, right, leftUses, rightUses) {
  */
 export function searchOrders(books, { uses = 0, limit = ANVIL_LIMIT } = {}) {
   const size = 1 << books.length;
-  const value = new Float64Array(size);
+  const value = new Float64Array(size); // lo que cuesta poner el conjunto, sin los iguales
+  const copies = new Uint8Array(size);
   for (let s = 1; s < size; s++) {
-    const low = 31 - Math.clz32(s & -s);
-    value[s] = value[s & (s - 1)] + books[low].value;
+    const [book, rest] = [books[31 - Math.clz32(s & -s)], s & (s - 1)];
+    value[s] = value[rest] + (book.copy ? 0 : book.value);
+    copies[s] = copies[rest] + (book.copy ? 1 : 0);
   }
+  const perLevel = books.find((b) => b.copy)?.value ?? 0;
+  // Lo que se cobra por poner `right` en `left`, sin los usos. Infinity: se gastaría un igual sin
+  // que suba el nivel (juntar un II con un I), y eso nunca ayuda.
+  const gain = (left, right) => {
+    const [had, more] = [copies[left], copies[right]];
+    if (!more) return value[right];
+    if (more & (more - 1) || (had && had !== more)) return Infinity;
+    return value[right] + perLevel * (had ? 1 : 1 + Math.log2(more));
+  };
   const libs = table(size); // solo libros
   const item = table(size); // el objeto con esos libros puestos
   books.forEach((b, i) => offer(libs, (1 << i) * MAX_USES + b.uses, 0, 0, 0, 0, 0));
@@ -124,13 +139,15 @@ export function searchOrders(books, { uses = 0, limit = ANVIL_LIMIT } = {}) {
 
   // Une lo de `left` (libros, o el objeto con ellos) con el libro `right`, con todos los usos posibles.
   const join = (t, s, left, right) => {
+    const own = gain(left, right);
+    if (own === Infinity) return;
     for (let lu = 0; lu < MAX_USES - 1; lu++) {
       const l = left * MAX_USES + lu;
       if (t.total[l] === Infinity) continue;
       for (let ru = 0; ru < MAX_USES - 1; ru++) {
         const r = right * MAX_USES + ru;
         if (libs.total[r] === Infinity) continue;
-        const step = value[right] + usePenalty(lu) + usePenalty(ru);
+        const step = own + usePenalty(lu) + usePenalty(ru);
         if (step > limit) break; // con más usos a la derecha solo sube
         const cell = s * MAX_USES + Math.max(lu, ru) + 1;
         offer(t, cell, t.total[l] + libs.total[r] + step, Math.max(t.max[l], libs.max[r], step), right, lu, ru);
@@ -142,7 +159,9 @@ export function searchOrders(books, { uses = 0, limit = ANVIL_LIMIT } = {}) {
     // Primero los libros entre sí: al objeto se le puede poner de una vez el libro con todos.
     for (let right = (s - 1) & s; right; right = (right - 1) & s) {
       const left = s ^ right;
-      if (value[right] < value[left] || (value[right] === value[left] && right > left)) join(libs, s, left, right);
+      // De las dos formas de unir los mismos libros queda lo mismo: basta la más barata.
+      const [cost, turned] = [gain(left, right), gain(right, left)];
+      if (cost < turned || (cost === turned && right > left)) join(libs, s, left, right);
     }
     for (let right = s; right; right = (right - 1) & s) join(item, s, s ^ right, right);
   }
@@ -156,7 +175,7 @@ export function searchOrders(books, { uses = 0, limit = ANVIL_LIMIT } = {}) {
   const branch = (t, s, cell, leftTree) => {
     const right = t.right[cell];
     const [lu, ru] = [t.leftUses[cell], t.rightUses[cell]];
-    return { left: leftTree(s ^ right, lu), right: bookTree(right, ru), cost: value[right] + usePenalty(lu) + usePenalty(ru) };
+    return { left: leftTree(s ^ right, lu), right: bookTree(right, ru), cost: gain(s ^ right, right) + usePenalty(lu) + usePenalty(ru) };
   };
 
   return (want = size - 1) => {

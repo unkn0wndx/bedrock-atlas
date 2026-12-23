@@ -4,6 +4,7 @@
 import { availability } from '../version.mjs';
 import { conflicts } from './anvil.mjs';
 import { ENCHANTMENTS, ITEMS } from './data.mjs';
+import { maxMade } from './plan.mjs';
 
 /** Con 6 usos el puro cargo pasa del límite: ya no se le puede poner nada. */
 export const MAX_ITEM_USES = 6;
@@ -12,6 +13,8 @@ export const MAX_ITEM_USES = 6;
  * @typedef {object} ItemChoice
  * @property {Record<string, number>} picks  encantamiento → nivel
  * @property {number} uses    veces que el objeto ya pasó por el yunque (0 a MAX_ITEM_USES)
+ * @property {Record<string, number>} made  encantamiento → veces que su libro ya se unió para subir
+ *   de nivel. Solo los que se unieron.
  * @property {string[]} have  lo palomeado: libros (por encantamiento) y 'levels'
  *
  * @typedef {object} Choices
@@ -21,7 +24,7 @@ export const MAX_ITEM_USES = 6;
  */
 
 /** @type {ItemChoice} */
-const EMPTY = Object.freeze({ picks: Object.freeze({}), uses: 0, have: Object.freeze([]) });
+const EMPTY = Object.freeze({ picks: Object.freeze({}), uses: 0, made: Object.freeze({}), have: Object.freeze([]) });
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 
@@ -43,8 +46,12 @@ export function cleanChoices(saved) {
       if (fits && Number.isInteger(level) && level >= 1) picks[e] = Math.min(level, ENCHANTMENTS[e].max);
     }
     const uses = Number.isInteger(was.uses) ? Math.min(Math.max(was.uses, 0), MAX_ITEM_USES) : 0;
+    const made = {};
+    for (const [e, times] of Object.entries(isObject(was.made) ? was.made : {})) {
+      if (Object.hasOwn(picks, e) && Number.isInteger(times) && times >= 1 && times <= maxMade(e, picks[e])) made[e] = times;
+    }
     const have = Array.isArray(was.have) ? [...new Set(was.have)].filter((h) => h === 'levels' || (typeof h === 'string' && Object.hasOwn(picks, h))) : [];
-    items[id] = { picks, uses, have };
+    items[id] = { picks, uses, made, have };
   }
   return { item: knownItem(from.item), anvil: from.anvil === true, items };
 }
@@ -54,11 +61,17 @@ export function choiceFor(choices, item) {
   return choices.items[item] ?? EMPTY;
 }
 
-/** Un cambio en lo elegido: lo que ya tenías de un libro que cambió, y los niveles, se despaloma. */
+const withChoice = (choices, item, choice) => ({ ...choices, items: { ...choices.items, [item]: choice } });
+
+/** Lo palomeado sin los niveles: cambió la cuenta. */
+const withoutLevels = (have) => have.filter((h) => h !== 'levels');
+
+/** Un cambio en lo elegido: lo anotado de un libro que cambió, y los niveles, se quita. */
 function withPicks(choices, item, picks) {
   const was = choiceFor(choices, item);
-  const have = was.have.filter((h) => h !== 'levels' && picks[h] && picks[h] === was.picks[h]);
-  return { ...choices, items: { ...choices.items, [item]: { ...was, picks, have } } };
+  const same = (id) => Boolean(picks[id]) && picks[id] === was.picks[id];
+  const made = Object.fromEntries(Object.entries(was.made).filter(([id]) => same(id)));
+  return withChoice(choices, item, { ...was, picks, made, have: withoutLevels(was.have).filter(same) });
 }
 
 /** Prende o apaga un encantamiento. Al prenderlo va en su nivel más alto. */
@@ -82,7 +95,16 @@ export function setPicks(choices, item, picks) {
 
 export function setUses(choices, item, uses) {
   const was = choiceFor(choices, item);
-  return { ...choices, items: { ...choices.items, [item]: { ...was, uses, have: was.have.filter((h) => h !== 'levels') } } };
+  return withChoice(choices, item, { ...was, uses, have: withoutLevels(was.have) });
+}
+
+/** Anota cuántas veces ya se unió un libro para llegar a su nivel (0: ya venía así). */
+export function setMade(choices, item, id, times) {
+  const was = choiceFor(choices, item);
+  if (!was.picks[id]) return choices;
+  const { [id]: _, ...made } = was.made;
+  if (times > 0) made[id] = Math.min(times, maxMade(id, was.picks[id]));
+  return withChoice(choices, item, { ...was, made, have: withoutLevels(was.have) });
 }
 
 /** Palomea algo de "Lo que necesitas": 'anvil', 'levels' o un libro. */
@@ -90,7 +112,7 @@ export function toggleHave(choices, item, id) {
   if (id === 'anvil') return { ...choices, anvil: !choices.anvil };
   const was = choiceFor(choices, item);
   const have = was.have.includes(id) ? was.have.filter((h) => h !== id) : [...was.have, id];
-  return { ...choices, items: { ...choices.items, [item]: { ...was, have } } };
+  return withChoice(choices, item, { ...was, have });
 }
 
 /** Solo lo que existe en esa versión. Lo demás no se borra: sigue ahí si cambias de versión. */

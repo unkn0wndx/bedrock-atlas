@@ -134,13 +134,72 @@ test('encuentra lo mismo que probar todos los órdenes', () => {
   assert.ok(impossible > 0, 'también prueba casos donde no se puede');
 });
 
+/**
+ * Todas las formas de unir de verdad (con mergeEnchants) hasta que el objeto quede con todo a su
+ * nivel, aunque se gaste un libro sin que nada suba. Lo que ya se revisó no se repite.
+ */
+function everyMerge(books, want, uses, limit) {
+  const seen = new Map();
+  const key = (p) => JSON.stringify([Object.entries(p.enchants).sort(), p.uses]);
+  const better = (a, b) => a.total - b.total || a.uses - b.uses || a.max - b.max;
+  const go = (item, pile) => {
+    const state = [key(item), ...pile.map(key).sort()].join('|');
+    if (seen.has(state)) return seen.get(state);
+    let best = null;
+    if (!pile.length && Object.entries(want).every(([id, level]) => item.enchants[id] === level)) best = { total: 0, uses: item.uses, max: 0 };
+    const tryStep = (left, right, next) => {
+      const { cost, result } = mergeEnchants(left.enchants, right.enchants);
+      const step = cost + usePenalty(left.uses) + usePenalty(right.uses);
+      if (step > limit) return;
+      const rest = next({ enchants: result, uses: Math.max(left.uses, right.uses) + 1 });
+      const found = rest && { total: rest.total + step, uses: rest.uses, max: Math.max(rest.max, step) };
+      if (found && (!best || better(found, best) < 0)) best = found;
+    };
+    pile.forEach((right, r) => {
+      const rest = pile.filter((_, i) => i !== r);
+      tryStep(item, right, (made) => go(made, rest));
+      rest.forEach((left, l) => tryStep(left, right, (made) => go(item, [...rest.filter((_, i) => i !== l), made])));
+    });
+    seen.set(state, best);
+    return best;
+  };
+  return go({ enchants: {}, uses }, books);
+}
+
+test('los libros iguales de Ráfaga de viento entran sueltos: lo mismo que probar todas las formas', () => {
+  const others = [{}, { density: 5 }, { mending: 1 }, { breach: 4 }, { density: 5, mending: 1 }, { unbreaking: 3, fire_aspect: 2 }];
+  let checked = 0;
+  for (const level of [2, 3]) {
+    for (const other of others) {
+      for (const [uses, made] of [[0, 0], [1, 0], [3, 0], [0, 2], [2, 1], [5, 0]]) {
+        const copies = Array.from({ length: 2 ** (level - 1) }, () => ({ enchants: { wind_burst: 1 }, uses: 0, copy: true }));
+        const books = [...Object.entries(other).map(([id, l]) => ({ enchants: { [id]: l }, uses: made })), ...copies];
+        const found = searchOrders(books.map((b) => ({ ...b, value: mergeEnchants({}, b.enchants).cost })), { uses })();
+        const best = everyMerge(books, { wind_burst: level, ...other }, uses, ANVIL_LIMIT);
+        const where = JSON.stringify({ level, other, uses, made });
+        assert.deepEqual(found && { total: found.total, uses: found.uses, max: found.maxStep }, best, where);
+        if (!found) continue;
+        const done = replay(found.tree, books, { id: 'mace', uses });
+        assert.equal(done.total, found.total, where);
+        assert.deepEqual(done.enchants, { wind_burst: level, ...other }, where);
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked > 40, `solo ${checked} se pueden`);
+});
+
 test('con 9 libros responde rápido', () => {
-  const ids = ['protection', 'feather_falling', 'depth_strider', 'soul_speed', 'thorns', 'unbreaking', 'mending', 'binding', 'vanishing'];
-  const times = Array.from({ length: 6 }, () => {
-    const start = performance.now();
-    searchOrders(leaves(ids))();
-    return performance.now() - start;
-  });
-  const best = Math.min(...times); // el mejor de varios: la máquina puede estar ocupada
-  assert.ok(best < 60, `tardó ${best.toFixed(1)} ms`);
+  const boots = leaves(['protection', 'feather_falling', 'depth_strider', 'soul_speed', 'thorns', 'unbreaking', 'mending', 'binding', 'vanishing']);
+  const mace = [...leaves(['density', 'fire_aspect', 'unbreaking', 'mending', 'vanishing']), ...Array.from({ length: 4 }, () => ({ value: 2, uses: 0, copy: true }))];
+  const mixed = boots.map((b, i) => ({ ...b, uses: i % 3 }));
+  for (const [name, books] of Object.entries({ boots, mace, mixed })) {
+    const times = Array.from({ length: 6 }, () => {
+      const start = performance.now();
+      searchOrders(books)();
+      return performance.now() - start;
+    });
+    const best = Math.min(...times); // el mejor de varios: la máquina puede estar ocupada
+    assert.ok(best < 60, `${name}: tardó ${best.toFixed(1)} ms`);
+  }
 });
