@@ -10,19 +10,18 @@
 // - points: los puntos que pide, en orden ({ key, label });
 // - menu: lo que agrega al menú del punto ({ id, label, activeLabel? }; activeLabel es el
 //   texto mientras está abierta).
-// Lo que se ve va aparte, en la interfaz: su panel (MeasurePanel.jsx, NetherToolPanel.jsx,
-// SlimeToolPanel.jsx) y lo que dibuja: una lista de figuras para ToolLayer.jsx, calculada
-// con funciones puras (nether-tool.mjs, slime-tool.mjs). "Medir" dibuja con MeasureLayer.jsx
-// porque sus puntos se arrastran.
+// Lo que calcula, dibuja y resume va en tool-views.mjs, y su panel, en ToolPanel.jsx. "Medir"
+// dibuja con MeasureLayer.jsx porque sus puntos se arrastran.
 //
 // Solo hay una herramienta abierta a la vez. Su estado:
 //   { id: 'measure', points, waiting: 'next' }   bloques de la dimensión que se ve
-//   { id: 'nether', from, to, fromId, toId, waiting: 'from'|'to'|null }
+//   { id: 'nether', from, to, fromId, toId, fromType, toType, waiting: 'from'|'to'|null }
 //   { id: 'slime', origin, waiting: 'origin'|null }
 // `waiting` dice qué punto espera: mientras no es null, un clic o toque en el mapa elige ese
 // punto en lugar de elegir una estructura. Con null, un clic elige como siempre.
 // Los puntos del atajo por el Nether se guardan en bloques de la superficie aunque se elijan
-// en la vista del Nether (pointFromView); fromId y toId son el marcador de donde salieron.
+// en la vista del Nether (pointFromView); fromId y toId son el marcador de donde salieron, y
+// fromType y toType, el tipo de la estructura (para decir su nombre).
 // Un punto también se puede escribir en el panel, en bloques de la superficie (typePoint).
 
 import { NETHER_SCALE, parseCoordinate, toOverworld } from '../../../core/tools/coords.mjs';
@@ -32,7 +31,8 @@ import { addPoint, toBlock } from './measure.mjs';
  * @typedef {'overworld'|'nether'|'end'} Dim
  * @typedef {{ x: number, z: number }} Point
  * @typedef {{ id: 'measure', points: Point[], waiting: 'next' }} MeasureTool
- * @typedef {{ id: 'nether', from: Point|null, to: Point|null, fromId: string|null, toId: string|null, waiting: 'from'|'to'|null }} NetherTool
+ * @typedef {{ id: 'nether', from: Point|null, to: Point|null, fromId: string|null, toId: string|null, fromType: string|null, toType: string|null, waiting: 'from'|'to'|null }} NetherTool
+ * @typedef {{ markerId?: string|null, type?: string|null }} PlaceInfo  de dónde salió un punto: un marcador o el tipo de una estructura
  * @typedef {{ id: 'slime', origin: Point|null, waiting: 'origin'|null }} SlimeTool
  * @typedef {MeasureTool|NetherTool|SlimeTool} MapTool
  */
@@ -133,7 +133,7 @@ export function startTool(id) {
     case 'measure':
       return { id, points: [], waiting: 'next' };
     case 'nether':
-      return { id, from: null, to: null, fromId: null, toId: null, waiting: 'from' };
+      return { id, from: null, to: null, fromId: null, toId: null, fromType: null, toType: null, waiting: 'from' };
     case 'slime':
       return { id, origin: null, waiting: 'origin' };
     default:
@@ -154,13 +154,13 @@ function netherMissing(t) {
  * @param {NetherTool} tool
  * @param {'from'|'to'} key
  * @param {Point|null} point
- * @param {string|null} [markerId]  marcador del que salió el punto (para su nombre)
+ * @param {PlaceInfo} [info]  de dónde salió el punto (para su nombre)
  * @returns {NetherTool}
  */
-export function setNetherPoint(tool, key, point, markerId = null) {
+export function setNetherPoint(tool, key, point, { markerId = null, type = null } = {}) {
   if (tool?.id !== 'nether' || (key !== 'from' && key !== 'to')) return tool;
   const p = point ? toBlock(point) : null;
-  const next = { ...tool, [key]: p, [`${key}Id`]: p ? markerId ?? null : null };
+  const next = { ...tool, [key]: p, [`${key}Id`]: p ? markerId : null, [`${key}Type`]: p && !markerId ? type : null };
   return { ...next, waiting: netherMissing(next) };
 }
 
@@ -169,10 +169,10 @@ export function setNetherPoint(tool, key, point, markerId = null) {
  * @param {MapTool|null} tool
  * @param {Point} p  bloque de la vista
  * @param {Dim} dim  dimensión que se ve
- * @param {{ markerId?: string|null }} [info]  si se tocó un marcador
+ * @param {PlaceInfo} [info]  si se tocó un marcador o una estructura
  * @returns {MapTool|null}
  */
-export function pickPoint(tool, p, dim, { markerId = null } = {}) {
+export function pickPoint(tool, p, dim, info = {}) {
   if (!tool?.waiting) return tool;
   if (tool.id === 'measure') {
     const points = addPoint(tool.points, p);
@@ -180,7 +180,7 @@ export function pickPoint(tool, p, dim, { markerId = null } = {}) {
   }
   if (tool.id === 'nether') {
     const q = pointFromView(p, dim);
-    return q ? setNetherPoint(tool, tool.waiting, q, markerId) : tool;
+    return q ? setNetherPoint(tool, tool.waiting, q, info) : tool;
   }
   if (tool.id === 'slime') return dim === 'overworld' ? { ...tool, origin: toBlock(p), waiting: null } : tool;
   return tool;
@@ -238,10 +238,10 @@ export function waitFor(tool, key) {
  * @param {string} itemId
  * @param {Point} p  bloque de la vista
  * @param {Dim} dim
- * @param {{ markerId?: string|null }} [info]
+ * @param {PlaceInfo} [info]
  * @returns {MapTool|null}
  */
-export function toolAfterMenu(tool, itemId, p, dim, { markerId = null } = {}) {
+export function toolAfterMenu(tool, itemId, p, dim, info = {}) {
   switch (itemId) {
     case 'measure':
       if (tool?.id === 'measure') return pickPoint({ ...tool, waiting: 'next' }, p, dim);
@@ -250,7 +250,7 @@ export function toolAfterMenu(tool, itemId, p, dim, { markerId = null } = {}) {
     case 'nether-to': {
       if (!toolAvailable('nether', dim)) return tool;
       const base = tool?.id === 'nether' ? tool : startTool('nether');
-      return setNetherPoint(base, itemId === 'nether-from' ? 'from' : 'to', pointFromView(p, dim), markerId);
+      return setNetherPoint(base, itemId === 'nether-from' ? 'from' : 'to', pointFromView(p, dim), info);
     }
     case 'slime':
       return toolAvailable('slime', dim) ? { id: 'slime', origin: toBlock(p), waiting: null } : tool;

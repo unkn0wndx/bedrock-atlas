@@ -66,15 +66,28 @@ test('el portal que ya es el de llegada no avisa; los demás portales cercanos s
   assert.deepEqual(planShortcut(from, to).plan, planNetherShortcut(from, to));
 });
 
-test('en un viaje corto, tu portal de entrada en el Nether sigue avisando cerca del nuevo', () => {
+test('los portales de este viaje no avisan entre ellos, aunque queden cerca', () => {
   const a = { x: 0, z: 0 };
-  const b = { x: 800, z: 0 }; // en el Nether, de (0, 0) a (100, 0)
+  const b = { x: 800, z: 0 }; // en el Nether, de (0, 0) a (100, 0): a menos de 128 bloques
   const entry = { id: 'e', dim: 'nether', x: 2, z: 1 };
   const exit = { id: 'x', dim: 'nether', x: 101, z: 3 };
   const r = planShortcut(a, b, [entry, exit]);
   assert.equal(r.matches.entry.id, 'e');
   assert.equal(r.matches.exit.id, 'x');
-  assert.deepEqual(r.plan.nearbyPortals.netherTarget.map((p) => p.id), ['e'], 'los dos se pueden mezclar');
+  assert.deepEqual(r.plan.warnings, []);
+  // Un portal que no es de este viaje sí avisa.
+  const other = { id: 'o', dim: 'nether', x: 60, z: 0 };
+  assert.deepEqual(planShortcut(a, b, [entry, exit, other]).plan.nearbyPortals.netherTarget.map((p) => p.id), ['o']);
+});
+
+test('en un viaje muy corto, tu portal de salida avisa mientras no tengas el de llegada', () => {
+  const a = { x: 0, z: 0 };
+  const b = { x: 100, z: 0 };
+  const origin = { id: 's', dim: 'overworld', x: 0, z: 0 };
+  const r = planShortcut(a, b, [origin]);
+  assert.deepEqual(r.plan.nearbyPortals.arrival.map((p) => p.id), ['s'], 'el juego puede mandarte de vuelta a ese');
+  const arrival = { id: 'l', dim: 'overworld', x: 100, z: 4 };
+  assert.deepEqual(planShortcut(a, b, [origin, arrival]).plan.warnings, []);
 });
 
 test('la herramienta sin los dos puntos no tiene plan', () => {
@@ -103,16 +116,15 @@ test('guardar portales: los que faltan, con categoría portal y sin Y', () => {
   // Lo guardado ya no se vuelve a guardar.
   const again = planShortcut(from, to, list.map((m, i) => ({ ...m, id: `m${i}` })).concat({ id: 'n1', dim: 'nether', x: 16, z: -14 }));
   assert.deepEqual(portalMarkersToSave(again.planned, again.matches), []);
-  // Los guardados no avisan; tu portal de entrada sí, porque queda a menos de 128 del nuevo.
-  assert.deepEqual(again.plan.warnings, ['portal-near-nether-target']);
-  assert.deepEqual(again.plan.nearbyPortals.netherTarget.map((p) => p.id), ['n1']);
+  // Ninguno de los cuatro avisa: son los de este viaje.
+  assert.deepEqual(again.plan.warnings, []);
 });
 
 test('textos de guardar', () => {
   const mk = (dim) => ({ dim });
-  assert.equal(portalSaveHint([]), 'Ya tienes estos portales en tus marcadores.');
-  assert.equal(portalSaveHint([mk('nether')]), 'Se guarda 1 en la categoría Portal: 1 en el Nether.');
-  assert.equal(portalSaveHint([mk('overworld'), mk('nether'), mk('overworld')]), 'Se guardan 3 en la categoría Portal: 2 en la superficie y 1 en el Nether.');
+  assert.equal(portalSaveHint([]), 'Ya tienes los portales de este viaje en tus marcadores.');
+  assert.equal(portalSaveHint([mk('nether')]), 'Se guarda 1 marcador: 1 en el Nether.');
+  assert.equal(portalSaveHint([mk('overworld'), mk('nether'), mk('overworld')]), 'Se guardan 3 marcadores: 2 en la superficie y 1 en el Nether.');
   assert.equal(portalsSavedNotice(0), 'Ya tenías estos portales en tus marcadores');
   assert.equal(portalsSavedNotice(1), 'Se guardó 1 portal en tus marcadores');
   assert.equal(portalsSavedNotice(4), 'Se guardaron 4 portales en tus marcadores');
