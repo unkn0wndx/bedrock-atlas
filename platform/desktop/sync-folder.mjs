@@ -28,7 +28,8 @@ const BUSY = 'El archivo está ocupado: puede que la nube lo esté subiendo o ba
 /** Esperas entre intentos de escribir el archivo propio cuando otro programa lo tiene abierto (ms). */
 export const WRITE_RETRIES = Object.freeze({ normal: [100, 250, 500], quit: [100, 250, 500, 1000, 1000] });
 
-const isLocked = (error) => ['EPERM', 'EBUSY', 'EACCES'].includes(error?.code);
+// EISDIR: hay una carpeta donde va el archivo (en Windows ese caso da EPERM).
+const isLocked = (error) => ['EPERM', 'EBUSY', 'EACCES', 'EISDIR'].includes(error?.code);
 const isGone = (error) => ['ENOENT', 'ENOTDIR'].includes(error?.code);
 
 /**
