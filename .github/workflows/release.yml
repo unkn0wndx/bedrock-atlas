@@ -52,6 +52,22 @@ jobs:
         timeout-minutes: 3
         run: '"release/win-unpacked/Bedrock Atlas.exe" --smoke'
 
+      # electron-builder sube el .exe, el .blockmap y latest.yml al mismo tiempo. Si el
+      # borrador todavía no existe, cada subida crea el suyo y quedan dos borradores con
+      # los archivos repartidos (pasó en v0.1.0). Creándolo antes, todos van al mismo.
+      - name: Crear el borrador de la versión
+        shell: bash
+        run: |
+          if gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -qx "$GITHUB_REF_NAME"; then
+            echo "Ya existe una versión para $GITHUB_REF_NAME"
+          else
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "${GITHUB_REF_NAME#v}" \
+              --notes "Instalador de Windows: descarga Bedrock-Atlas-Setup-${GITHUB_REF_NAME#v}.exe. Si ya tienes la app, se actualiza sola."
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+
       - name: Instalador y publicación
         run: npx electron-builder --win --prepackaged release/win-unpacked --publish always
         env:

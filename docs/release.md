@@ -60,7 +60,7 @@ Solo lo que la app usa al correr (lista `files` de `electron-builder.yml`): `app
 
    El tag tiene que ser `v` + la versión de `package.json`; si no coinciden, el workflow se detiene.
 
-2. El workflow **Publicar versión** (`release.yml`) corre en Windows: `npm ci`, `npm test`, compila la interfaz, arma la app, le pasa la prueba de humo y sube a GitHub Releases un **borrador** con el instalador, `latest.yml` y el `.blockmap`.
+2. El workflow **Publicar versión** (`release.yml`) corre en Windows: `npm ci`, `npm test`, compila la interfaz, arma la app, le pasa la prueba de humo, crea un **borrador** en GitHub Releases y sube ahí el instalador, `latest.yml` y el `.blockmap`. El borrador se crea antes de subir porque electron-builder sube los tres archivos a la vez y, si no existe, cada subida crea uno propio (pasó en v0.1.0).
 
 3. En GitHub, abre el borrador, escribe qué cambió y dale **Publicar**. Hasta ese momento nadie lo ve: la app instalada solo toma versiones publicadas (no borradores ni pre-release).
 
