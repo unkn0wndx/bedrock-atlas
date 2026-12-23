@@ -7,7 +7,7 @@ El prototipo vive en un lienzo de diseño (privado del dueño del repo). Aquí e
 
 | Pantalla | Archivo | Qué muestra |
 |---|---|---|
-| Mapa | `Main.dc.html` | Mapa de biomas, estructuras con su estado, mis marcadores, capas, panel de detalle con estado, coordenadas reales si está movida y notas. Los filtros por tipo, la cuadrícula, el color e ícono de los marcadores, el menú del punto y "Medir" se agregaron después (ver abajo) |
+| Mapa | `Main.dc.html` | Mapa de biomas, estructuras con su estado, mis marcadores, capas, panel de detalle con estado, coordenadas reales si está movida y notas. Los filtros por tipo, la cuadrícula, el color e ícono de los marcadores, el menú del punto, "Medir" y las herramientas en el mapa se agregaron después (ver abajo) |
 | Mis mundos | `Mundos.dc.html` | Tarjetas de mundos con versión fijada y progreso, aviso de generación nueva, mundos encontrados en la PC |
 | Herramientas | `Herramientas.dc.html` | Atajo por el Nether (dónde poner cada portal) y chunks de slimes |
 | Respaldos | `Respaldos.dc.html` | Estado, carpeta, qué se guarda y qué no, historial, fotos del mapa |
@@ -78,7 +78,7 @@ El color nunca es la única pista: cada estado cambia también el aro (sólido o
 
 ## Menú del punto
 
-- **Clic derecho** en el mapa (en el teléfono, **mantener el dedo quieto** medio segundo) abre un menú chico en ese punto, con una mira mientras está abierto: **Agregar marcador aquí** (el diálogo ya trae X y Z; la Y queda vacía), **Medir desde aquí** y **Copiar coordenadas**. Sobre un pin, el punto es el de la estructura o el marcador.
+- **Clic derecho** en el mapa (en el teléfono, **mantener el dedo quieto** medio segundo) abre un menú chico en ese punto, con una mira mientras está abierto: **Agregar marcador aquí** (el diálogo ya trae X y Z; la Y queda vacía), **Medir desde aquí**, lo de cada herramienta que sirve en esa dimensión (ver abajo) y **Copiar coordenadas**. Sobre un pin, el punto es el de la estructura o el marcador.
 - Un clic normal sigue igual: elige estructuras y marcadores, y en un lugar vacío quita la selección. El botón **Agregar marcador** de arriba sigue usando el centro de la vista.
 - Se cierra con Esc, con Atrás en el teléfono, tocando afuera, moviendo el mapa o con la rueda. El primer clic afuera solo lo cierra. Flechas, Inicio y Fin se mueven entre las opciones.
 
@@ -87,6 +87,17 @@ El color nunca es la única pista: cada estado cambia también el aro (sólido o
 - El botón de la regla (con los del acercamiento) prende **Medir**: cada clic o toque agrega un punto y se unen con una línea punteada, con los bloques de cada tramo encima. Tocar un pin pone el punto justo en esa estructura o marcador. Arrastrar el mapa lo sigue moviendo; arrastrar un punto lo mueve.
 - El panel (abajo en el teléfono) dice el total, el equivalente **por el Nether** (total ÷ 8) o **en la superficie** si mides en el Nether (total × 8), y cada punto con su tramo. Tiene **Quitar el último punto**, **Borrar todo** y **Terminar** (también Esc o el botón de la regla).
 - La distancia es en línea recta entre los puntos, sin la altura, en bloques enteros; el total es la suma de los tramos que se ven. La ruta sale en la foto del mapa. El cálculo está en `ui/src/map/measure.mjs` (con pruebas).
+
+## Herramientas en el mapa
+
+- Junto a la regla hay un botón con una **llave**: **Herramientas**. Abre un menú con las que sirven en la dimensión que ves (Medir distancia, Atajo por el Nether, Chunk de slimes más cercano), con la abierta marcada. Tocar el mapa lo cierra sin quitar la selección.
+- Hay **una herramienta abierta a la vez**. Su panel va en lugar del detalle (abajo en el teléfono, a media pantalla cuando ya tiene resultado) y lo que dibuja va sobre el mapa sin tapar los pines: se siguen tocando.
+- Mientras una herramienta **espera un punto** (el botón **Elegir en el mapa** se ve apretado y el cursor es una mira), un clic o toque en el mapa da ese punto; sobre un pin, su lugar exacto. Si no espera nada, un clic elige como siempre: el detalle del pin sale con **Volver a «…»** arriba y la herramienta sigue dibujada.
+- **Esc**, **Atrás** en el teléfono, la **X** del panel o **Terminar** cierran la herramienta. Si encima se ve el detalle de un pin, primero se vuelve a ella.
+- **Atajo por el Nether** (superficie y Nether; en el End no está). En el menú del punto: **Ir por el Nether desde aquí** e **Ir por el Nether hasta aquí**. El panel tiene Desde y Hasta (un marcador de la lista o **Elegir en el mapa**), el mismo resultado que la tarjeta de Herramientas, **Guardar portales como marcadores** (solo los que faltan, categoría Portal) y **Copiar coordenadas**. En la superficie se ven el punto de salida (portal), el destino (punto azul), por dónde sales (portal, "Sales aquí") y la ruta directa punteada con sus bloques. En el Nether, dónde apareces y dónde construyes (portales naranjas) y el camino entre ellos, en línea continua.
+- **Chunk de slimes más cercano** (solo superficie). Desde el menú del punto o eligiendo un punto. El mapa se centra en el chunk y lo resalta con borde verde aunque la capa de slimes esté apagada; una línea punteada verde va del punto hasta su borde. El panel dice los bloques del chunk, cuánto caminar y hacia dónde, y que los slimes salen debajo de Y 40. Al cerrar, se quita el resaltado.
+- En **Herramientas**, cada tarjeta tiene **Ver en el mapa**: abre el mapa con esa herramienta y lo que tiene escrito. Si falta un punto, el mapa lo pide.
+- Colores fijos sobre el mapa, como "Medir": blanco para la superficie, `--nether` para el Nether, verde para los slimes, morado para los portales.
 
 ## Textos
 

@@ -5,6 +5,7 @@ Cálculos rápidos que no dependen del motor: coordenadas, atajo por el Nether y
 - Código: [`core/tools/`](../core/tools/) (funciones puras, sin DOM ni Node; se importan desde `core/tools/index.mjs`).
 - Pruebas: `core/tools/*.test.mjs` (corren con `npm test`).
 - Pantalla: [`ui/src/screens/ToolsScreen.jsx`](../ui/src/screens/ToolsScreen.jsx) y sus partes en `ui/src/screens/tools/`.
+- En el mapa: el atajo por el Nether y el chunk de slimes más cercano también se usan desde el mapa (ver [En el mapa](#en-el-mapa) y el ADR [0012](decisions/0012-herramientas-en-el-mapa.md)).
 - Diseño: [`design/canvas/Herramientas.dc.html`](design/canvas/Herramientas.dc.html).
 
 Revisado el 2026-12-22. Cada dato del juego dice de dónde sale y si está confirmado.
@@ -48,6 +49,12 @@ También devuelve `overworldDistance`, `netherDistance` y `saved` (redondeados, 
 | `portal-near-nether-target` | Hay un portal conocido del Nether en el mismo cuadrado alrededor de `netherTo`. | Quizá ya tienes un portal que te sirve, o el nuevo y ese se van a mezclar al volver. |
 
 `nearbyPortals.arrival` y `nearbyPortals.netherTarget` traen los portales de cada aviso, del más cercano al más lejano, con su `distance`.
+
+**El mismo portal.** La pantalla y el mapa no llaman a `planNetherShortcut` directo sino a `planShortcut` de [`ui/src/map/nether-tool.mjs`](../ui/src/map/nether-tool.mjs). Primero ve si ya tienes alguno de los cuatro portales del viaje: un portal conocido de la misma dimensión a `PORTAL_PLACEMENT_RADIUS` (16) bloques o menos del lugar del plan cuenta como ese mismo portal, porque el juego, si no encuentra uno, lo crea a esa distancia como mucho. Los cuatro, en orden: tu portal de salida (superficie, en `from`), donde apareces (Nether, `netherFrom`), el que construyes (Nether, `netherTo`) y por donde sales (superficie, `arrival`).
+
+- El que ya es el portal que construyes o por donde sales no genera avisos: no es "otro portal". Los demás avisan igual que antes.
+- El resultado dice "Ya tienes un portal ahí" con su nombre, y "Guardar portales como marcadores" solo guarda los que faltan (categoría `portal`, sin Y, con el nombre del lugar: "Portal de Base principal").
+- Un portal tuyo que es tu portal de salida o donde apareces sí puede avisar si queda cerca de `netherTo` o de `arrival`: el juego podría usarlo al volver.
 
 ### Qué hace el juego (Bedrock)
 
@@ -95,3 +102,18 @@ chunk de slimes  ⇔  MT19937(semilla).primera_salida % 10 == 0
 - En Bedrock aparecen de uno en uno, no en grupos de 4 como en Java. Informativo; la app no lo usa.
 
 **Sin confirmar.** No comparamos contra el juego ni contra Chunkbase. Para revisarlo en el juego: el chunk (−1, 0) va de X −16 a −1 y de Z 0 a 15, y debajo de Y 40 deberían aparecer slimes aunque haya luz.
+
+## En el mapa
+
+Las dos herramientas también están en el mapa, con el mismo cálculo (decisión en el ADR [0012](decisions/0012-herramientas-en-el-mapa.md)). Cómo se ven y se usan: [`design/README.md`](design/README.md#herramientas-en-el-mapa).
+
+| Archivo | Qué tiene |
+|---|---|
+| [`ui/src/map/map-tools.mjs`](../ui/src/map/map-tools.mjs) | Las herramientas del mapa (`MAP_TOOLS`: "Medir", atajo por el Nether, chunk de slimes): en qué dimensión sirven, los puntos que piden, lo que agregan al menú del punto y cómo cambia la herramienta abierta con cada clic. |
+| [`ui/src/map/nether-tool.mjs`](../ui/src/map/nether-tool.mjs) | `planShortcut` (el mismo portal, arriba), los portales para guardar, el texto para copiar y lo que se dibuja en la superficie y en el Nether. |
+| [`ui/src/map/slime-tool.mjs`](../ui/src/map/slime-tool.mjs) | `slimeResult(origen)`: el chunk de `nearestSlimeChunk`, sus bloques (de `x0` a `x1`, bordes incluidos), el bloque más cercano, la distancia redondeada y el rumbo hasta él. |
+| [`ui/src/map/tool-handoff.mjs`](../ui/src/map/tool-handoff.mjs) | "Ver en el mapa" desde las tarjetas. |
+
+**Puntos del Nether.** El atajo guarda sus dos puntos en bloques de la superficie. Si eliges un punto en la vista del Nether, el bloque del Nether `(x, z)` se toma como `(x × 8 + 4, z × 8 + 4)` de la superficie, el centro de los 8 × 8 bloques que le tocan: así `toNether` devuelve el mismo bloque del Nether, y el resultado y el dibujo no se corren. Elegir un marcador del Nether hace lo mismo.
+
+Un chunk de slimes en el mapa se resalta aunque la capa "Chunks de slimes" esté apagada, y el mapa se centra en él.

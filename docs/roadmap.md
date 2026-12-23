@@ -30,6 +30,7 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] Búsqueda de texto (FTS5) que lleva el mapa al resultado.
 - [x] Conversión de coordenadas Overworld ↔ Nether (÷8). (`core/tools/coords.mjs`)
 - [x] Herramientas: atajo por el Nether (dónde poner cada portal y dónde sales) y chunks de slimes, también como capa del mapa. (`core/tools/`, `docs/tools.md`)
+- [x] Herramientas en el mapa: botón "Herramientas" junto a "Medir", atajo por el Nether desde y hasta un punto (con la ruta dibujada en la superficie y en el Nether, y guardar los portales como marcadores), chunk de slimes más cercano y "Ver en el mapa" desde cada tarjeta. (ADR 0012, `ui/src/map/map-tools.mjs`)
 - [ ] Probar en el juego el atajo por el Nether y un par de chunks de slimes.
 
 **Terminado cuando:** una marca o marcador sobrevive reinicios y se encuentra con la búsqueda.
