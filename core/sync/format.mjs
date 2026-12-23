@@ -6,11 +6,14 @@
 //
 // Formato 1 (texto UTF-8, JSON):
 //   { kind: "bedrock-atlas-sync", format: 1, app: { version }, device: { id, name }, writtenAt,
-//     worlds:  [{ id, aliases, name, seed, platform, gameVersion, genVersion, isCustomMap, createdAt, updatedAt }],
+//     worlds:  [{ id, aliases, name, seed, platform, platformAt, gameVersion, genVersion, isCustomMap, createdAt, updatedAt }],
 //     marks:   [{ worldId, dim, type, predX, predZ, status, realX, realY, realZ, note, genVersion, updatedAt }],
 //     markers: [{ id, worldId, dim, category, name, x, y, z, color, icon, note, contents, createdAt, updatedAt }],
-//     deleted: { worlds: [{ id, deletedAt }], markers: [{ id, deletedAt }],
+//     deleted: { worlds: [{ id, deletedAt }], markers: [{ id, worldId, deletedAt }],
 //                marks: [{ worldId, dim, type, predX, predZ, deletedAt }] } }
+//
+// `platformAt` y el `worldId` de los marcadores borrados llegaron con el ADR 0014: la versión
+// 0.5.0 no los escribe (se leen como null) y los ignora si vienen.
 //
 // No lleva fotos del mapa, ajustes, respaldos, la carpeta del juego ni la última vez que
 // se abrió un mundo: son de cada dispositivo. Los campos que no se conocen se ignoran;
@@ -23,10 +26,12 @@ import { inFile, isPlainObject, isoText, markKeyOf, parseList, parseMark, parseM
 export const SYNC_FILE_KIND = 'bedrock-atlas-sync';
 /** Un archivo de sincronización más grande que esto no se intenta leer (no lleva fotos). */
 export const SYNC_FILE_MAX_BYTES = 64 * 1024 * 1024;
+/** `code` del error de un archivo que escribió una versión más nueva de la app. */
+export const NEWER_FORMAT = 'NEWER_FORMAT';
 export const DEVICE_NAME_MAX = 40;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const FILE_RE = /^atlas-sync-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.json$/;
+const FILE_RE = /^atlas-sync-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?: \(\d{1,4}\))?\.json$/;
 const ID_RE = /^[\w.:-]{1,100}$/;
 const MAX_ALIASES = 100;
 
@@ -40,6 +45,7 @@ const MAX_ALIASES = 100;
  * @property {string} name
  * @property {string} seed
  * @property {import('../api/contract.mjs').Platform} platform
+ * @property {string|null} [platformAt]  Cuándo se cambió la plataforma; null si nunca se cambió.
  * @property {string|null} gameVersion
  * @property {string} genVersion
  * @property {boolean} isCustomMap
@@ -49,12 +55,13 @@ const MAX_ALIASES = 100;
  * @typedef {StructureMark & { worldId: string }} SyncMark
  * @typedef {Marker} SyncMarker
  * @typedef {{ worldId: string, dim: string, type: string, predX: number, predZ: number, deletedAt: string }} DeletedMark
+ * @typedef {{ id: string, worldId?: string|null, deletedAt: string }} DeletedMarker   worldId: null si no se sabe.
  *
  * @typedef {object} SyncState          Lo que se sincroniza de una base (o lo que trae un archivo).
  * @property {SyncWorld[]} worlds
  * @property {SyncMark[]} marks
  * @property {SyncMarker[]} markers
- * @property {{ worlds: Array<{ id: string, deletedAt: string }>, markers: Array<{ id: string, deletedAt: string }>, marks: DeletedMark[] }} deleted
+ * @property {{ worlds: Array<{ id: string, deletedAt: string }>, markers: DeletedMarker[], marks: DeletedMark[] }} deleted
  *
  * @typedef {object} SyncFile
  * @property {string} kind
@@ -79,8 +86,10 @@ export function syncFileName(deviceId) {
 }
 
 /**
- * Id del dispositivo dueño de un archivo, o null si el archivo no es de sincronización
- * (los `.tmp` y las copias de conflicto que hace OneDrive, como "atlas-sync-…-PC.json", no cuentan).
+ * Id del dispositivo dueño de un archivo, o null si el archivo no es de sincronización.
+ * Cuentan también las copias "atlas-sync-… (1).json" que hace Google Drive cuando hay dos con el
+ * mismo nombre: una puede ser la buena (ver `newestPerDevice`). No cuentan los `.tmp` ni las
+ * copias de conflicto de OneDrive ("atlas-sync-…-PC.json"), que siempre son la versión vieja.
  */
 export function deviceIdFromFileName(name) {
   const m = typeof name === 'string' ? FILE_RE.exec(name) : null;
@@ -116,6 +125,7 @@ export function canonicalState(state) {
         name: w.name,
         seed: String(w.seed),
         platform: w.platform,
+        platformAt: w.platformAt ?? null,
         gameVersion: w.gameVersion ?? null,
         genVersion: w.genVersion,
         isCustomMap: !!w.isCustomMap,
@@ -159,7 +169,7 @@ export function canonicalState(state) {
       .sort((a, b) => cmp(a.id, b.id)),
     deleted: {
       worlds: deleted.worlds.map((t) => ({ id: t.id, deletedAt: t.deletedAt })).sort((a, b) => cmp(a.id, b.id)),
-      markers: deleted.markers.map((t) => ({ id: t.id, deletedAt: t.deletedAt })).sort((a, b) => cmp(a.id, b.id)),
+      markers: deleted.markers.map((t) => ({ id: t.id, worldId: t.worldId ?? null, deletedAt: t.deletedAt })).sort((a, b) => cmp(a.id, b.id)),
       marks: deleted.marks
         .map((t) => ({ worldId: t.worldId, dim: t.dim, type: t.type, predX: t.predX, predZ: t.predZ, deletedAt: t.deletedAt }))
         .sort(markOrder),
@@ -193,7 +203,7 @@ export function serializeSyncFile(file) {
 
 /**
  * Lo que importa del archivo para saber si cambió: todo menos la fecha en que se escribió
- * y la versión de la app. Si no cambió, no hace falta volver a escribirlo (ni que OneDrive lo suba).
+ * y la versión de la app. Si no cambió, no hace falta volver a escribirlo (ni que la nube lo suba).
  */
 export function syncFileDataKey(file) {
   return JSON.stringify({ device: file.device, state: canonicalState(file.state) });
@@ -203,8 +213,8 @@ export function syncFileDataKey(file) {
 
 /**
  * Lee y valida el archivo de otro dispositivo. O todo está bien o lanza un error con un
- * mensaje que puede ver el usuario: un archivo a medias (OneDrive todavía lo está bajando),
- * dañado o de una versión más nueva de la app no se usa y se vuelve a intentar después.
+ * mensaje que puede ver el usuario: un archivo a medias (la nube todavía lo está bajando),
+ * dañado o de una versión más nueva de la app (`code` NEWER_FORMAT) no se usa y se vuelve a intentar después.
  * @param {string|Uint8Array} input
  * @param {{ expectedDeviceId?: string|null }} [options] el id que dice el nombre del archivo
  * @returns {SyncFile}
@@ -226,12 +236,14 @@ export function parseSyncFile(input, { expectedDeviceId = null } = {}) {
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new Error('El archivo está incompleto o dañado. Si OneDrive lo está bajando, se arregla solo.');
+    throw new Error('El archivo está incompleto o dañado. Si todavía se está bajando, se arregla solo.');
   }
   if (!isPlainObject(raw) || raw.kind !== SYNC_FILE_KIND) throw new Error('El archivo no es de sincronización de Bedrock Atlas.');
   if (!Number.isSafeInteger(raw.format) || raw.format < 1) throw new Error('El archivo no es de sincronización de Bedrock Atlas.');
   if (raw.format > SYNC_FILE_FORMAT) {
-    throw new Error(`Lo escribió una versión más nueva de la app (formato ${raw.format}). Actualiza Bedrock Atlas en este dispositivo.`);
+    throw Object.assign(new Error(`Lo escribió una versión más nueva de la app (formato ${raw.format}). Actualiza Bedrock Atlas en este dispositivo.`), {
+      code: NEWER_FORMAT,
+    });
   }
   if (!isPlainObject(raw.device) || !isDeviceId(raw.device.id)) throw new Error('El archivo no dice de qué dispositivo es.');
   if (expectedDeviceId && raw.device.id !== expectedDeviceId) {
@@ -267,7 +279,19 @@ export function parseSyncFile(input, { expectedDeviceId = null } = {}) {
     markers,
     deleted: {
       worlds: maxById(parseList(deleted.worlds, 'deleted.worlds', 'mundos borrados', (t) => ({ id: idText(t.id, 'el id'), deletedAt: isoText(t.deletedAt, 'la fecha de borrado') }), (_t, i) => `el mundo borrado ${i + 1}`)),
-      markers: maxById(parseList(deleted.markers, 'deleted.markers', 'marcadores borrados', (t) => ({ id: idText(t.id, 'el id'), deletedAt: isoText(t.deletedAt, 'la fecha de borrado') }), (_t, i) => `el marcador borrado ${i + 1}`)),
+      markers: maxById(
+        parseList(
+          deleted.markers,
+          'deleted.markers',
+          'marcadores borrados',
+          (t) => ({
+            id: idText(t.id, 'el id'),
+            worldId: t.worldId == null ? null : idText(t.worldId, 'el mundo del marcador'),
+            deletedAt: isoText(t.deletedAt, 'la fecha de borrado'),
+          }),
+          (_t, i) => `el marcador borrado ${i + 1}`,
+        ),
+      ),
       marks: maxByKey(
         parseList(
           deleted.marks,
@@ -314,6 +338,7 @@ function parseWorldRecord(w) {
     name: requiredText(w.name, 'el nombre del mundo', 100),
     seed: seedFromFile(w.seed),
     platform: oneOf(w.platform, PLATFORMS, 'Plataforma'),
+    platformAt: w.platformAt == null ? null : isoText(w.platformAt, 'la fecha de la plataforma'),
     gameVersion: gameVersionText(w.gameVersion),
     genVersion: genVersionText(w.genVersion),
     isCustomMap: w.isCustomMap == null ? false : bool(w.isCustomMap, 'mapa descargado'),

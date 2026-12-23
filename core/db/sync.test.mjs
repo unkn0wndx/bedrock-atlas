@@ -91,6 +91,114 @@ test('un borrado de otro dispositivo se aplica con la fecha del borrado', () => 
   const plan = syncInto(phone, pc);
   assert.deepEqual(plan.markers.remove.map((x) => x.id), [m.id]);
   assert.equal(phone.repos.markers.get(m.id), null);
-  assert.deepEqual(phone.repos.sync.exportState().deleted.markers, [{ id: m.id, deletedAt }]);
+  assert.deepEqual(phone.repos.sync.exportState().deleted.markers, [{ id: m.id, worldId: w.id, deletedAt }]);
   assert.equal(syncInto(phone, pc).hasWork, false);
+});
+
+test('la plataforma del mundo viaja, y otro cambio más nuevo de un archivo viejo no la regresa', () => {
+  const pc = open('2026-12-22T12:00:00.000Z');
+  const phone = open('2026-12-22T13:00:00.000Z');
+  const w = pc.repos.worlds.add({ name: 'Mundo de prueba', seed: '4242', platform: 'xbox', genVersion: '1.21.60' });
+  syncInto(phone, pc);
+  phone.repos.worlds.update(w.id, { platform: 'playstation' });
+  syncInto(pc, phone);
+  assert.equal(pc.repos.worlds.get(w.id).platform, 'playstation');
+  assert.equal(syncInto(phone, pc).hasWork, false);
+
+  // Así publica el mundo la 0.5.0: con su plataforma de antes, sin `platformAt`, y más nuevo.
+  const old = pc.repos.sync.exportState();
+  old.worlds = old.worlds.map(({ platformAt, ...rest }) => ({ ...rest, platform: 'xbox', name: 'Renombrado', updatedAt: '2026-12-22T20:00:00.000Z' }));
+  const plan = planSync({ local: pc.repos.sync.exportState(), remotes: [{ deviceId: DEVICES[1], state: old }], now: pc.at() });
+  pc.repos.sync.applyPlan(plan);
+  const got = pc.repos.worlds.get(w.id);
+  assert.deepEqual([got.name, got.platform], ['Renombrado', 'playstation']);
+});
+
+test('juntar dos mundos que eran el mismo pasa sus marcas, marcadores, fotos y carpeta al que queda', () => {
+  const pc = open();
+  const add = (name, extra) => pc.repos.worlds.add({ name, seed: '4242', platform: 'pc', genVersion: '1.21.60', ...extra });
+  const village = { dim: 'overworld', type: 'village', predX: 1, predZ: 2, genVersion: '1.21.60' };
+  const into = add('Isla');
+  const from = add('Isla vieja', { sourceFolder: 'C:\\Mundos\\isla' });
+  pc.repos.marks.set(into.id, { ...village, status: 'found' });
+  pc.repos.marks.set(from.id, { ...village, status: 'completed' });
+  pc.repos.marks.set(from.id, { ...village, type: 'igloo', status: 'missing' });
+  const kept = pc.repos.markers.create(from.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 0, z: 0 });
+  const gone = pc.repos.markers.create(from.id, { dim: 'overworld', category: 'base', name: 'Pozo', x: 5, z: 5 });
+  pc.repos.markers.remove(gone.id);
+  const png = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82, 7);
+  pc.repos.snapshots.save(from.id, { dim: 'overworld', genVersion: '1.21.60', x0: 0, z0: 0, x1: 8, z1: 8, scale: 1, png });
+
+  // Otro dispositivo sabe que los dos son el mismo.
+  const linked = pc.repos.sync.exportState();
+  linked.worlds = [{ ...linked.worlds.find((w) => w.id === into.id), aliases: [from.id] }];
+  linked.marks = [];
+  linked.markers = [];
+  linked.deleted = { worlds: [], markers: [], marks: [] };
+  const plan = planSync({ local: pc.repos.sync.exportState(), remotes: [{ deviceId: DEVICES[1], state: linked }], now: pc.at() });
+  assert.equal(plan.worlds.join.length, 1);
+  pc.repos.sync.applyPlan(plan);
+
+  assert.deepEqual(pc.repos.worlds.list().map((w) => [w.id, w.sourceFolder]), [[into.id, 'C:\\Mundos\\isla']]);
+  assert.deepEqual(pc.repos.worlds.aliases(into.id), [from.id]);
+  assert.deepEqual(pc.repos.marks.list(into.id, 'overworld').map((m) => [m.type, m.status]).sort(), [['igloo', 'missing'], ['village', 'completed']]);
+  assert.deepEqual(pc.repos.markers.list(into.id).map((m) => m.id), [kept.id]);
+  assert.equal(pc.repos.snapshots.list(into.id).length, 1);
+  const dead = pc.repos.sync.exportState().deleted;
+  assert.deepEqual([dead.worlds, dead.markers.map((t) => [t.id, t.worldId])], [[], [[gone.id, into.id]]]);
+  assert.deepEqual(pc.db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('un marcador con el id repetido en otro mundo cambia de id en la base y nada se pisa', () => {
+  const pc = open();
+  const phone = open('2026-12-22T12:30:00.000Z');
+  const w1 = pc.repos.worlds.add({ name: 'Isla', seed: '4242', platform: 'pc', genVersion: '1.21.60' });
+  const w2 = phone.repos.worlds.add({ name: 'Isla (importado)', seed: '4242', platform: 'pc', genVersion: '1.21.60' });
+  const insert = 'INSERT INTO marker (id, world_id, dim, category, name, x, z, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?)';
+  pc.db.prepare(insert).run('m1', w1.id, 'overworld', 'base', 'Casa', w1.createdAt, w1.createdAt);
+  phone.db.prepare(insert).run('m1', w2.id, 'overworld', 'base', 'Casa', w1.createdAt, w1.createdAt);
+  syncInto(pc, phone);
+  syncInto(phone, pc);
+  for (const { repos } of [pc, phone]) {
+    const ids = [w1, w2].map((w) => repos.markers.list(w.id).map((m) => m.id));
+    assert.deepEqual([ids[0], ids[1].length, ids[1][0] !== 'm1'], [['m1'], 1, true]);
+    assert.equal(repos.search.query(w2.id, 'casa').length, 1); // la búsqueda sigue al id nuevo
+  }
+  assert.equal(syncInto(pc, phone).hasWork, false);
+});
+
+test('un cambio hecho después de recibir datos de un reloj adelantado queda más nuevo que ellos', () => {
+  const ahead = open('2026-12-22T18:00:00.000Z'); // esta PC va 6 horas adelantada
+  const here = open('2026-12-22T12:00:00.000Z');
+  const village = { dim: 'overworld', type: 'village', predX: 1, predZ: 2, genVersion: '1.21.60' };
+  const w = ahead.repos.worlds.add({ name: 'Mundo de prueba', seed: '4242', platform: 'pc', genVersion: '1.21.60' });
+  const a = ahead.repos.markers.create(w.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 0, z: 0 });
+  const b = ahead.repos.markers.create(w.id, { dim: 'overworld', category: 'base', name: 'Pozo', x: 5, z: 5 });
+  ahead.repos.marks.set(w.id, { ...village, status: 'found' });
+  ahead.repos.marks.set(w.id, { ...village, type: 'igloo', status: 'found' });
+  syncInto(here, ahead);
+
+  // Aquí se cambia todo después de recibirlo, con un reloj que dice una hora anterior.
+  here.repos.worlds.update(w.id, { name: 'Renombrado', platform: 'switch' });
+  here.repos.markers.update(a.id, { name: 'Casa nueva' });
+  here.repos.markers.remove(b.id);
+  here.repos.marks.set(w.id, { ...village, status: 'completed' });
+  here.repos.marks.clear(w.id, { ...village, type: 'igloo' });
+  for (const [target, source] of [[ahead, here], [here, ahead]]) {
+    syncInto(target, source);
+    const got = target.repos.worlds.get(w.id);
+    assert.deepEqual([got.name, got.platform], ['Renombrado', 'switch']);
+    assert.deepEqual(target.repos.markers.list(w.id).map((m) => m.name), ['Casa nueva']);
+    assert.deepEqual(target.repos.marks.list(w.id, 'overworld').map((m) => [m.type, m.status]), [['village', 'completed']]);
+  }
+
+  // Volver a marcar lo que se quitó allá, y borrar el mundo entero, también ganan.
+  here.repos.marks.set(w.id, { ...village, type: 'igloo', status: 'found' });
+  syncInto(ahead, here);
+  assert.equal(ahead.repos.marks.list(w.id, 'overworld').length, 2);
+  ahead.repos.markers.create(w.id, { dim: 'overworld', category: 'base', name: 'Torre', x: 9, z: 9 });
+  syncInto(here, ahead);
+  here.repos.worlds.remove(w.id);
+  syncInto(ahead, here);
+  assert.deepEqual([here, ahead].map((d) => d.repos.worlds.list().length), [0, 0]);
 });

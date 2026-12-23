@@ -52,7 +52,7 @@ function toMarker(row) {
 
 /**
  * @param {(sql: string) => any} q
- * @param {{ now: () => string, newId: () => string, worldExists: (id: string) => boolean,
+ * @param {{ now: (...seen: Array<string|null|undefined>) => string, newId: () => string, worldExists: (id: string) => boolean,
  *   tombstones: ReturnType<typeof import('./tombstones.mjs').createTombstones> }} ctx
  */
 export function createMarkerRepository(q, { now, newId, worldExists, tombstones }) {
@@ -102,7 +102,8 @@ export function createMarkerRepository(q, { now, newId, worldExists, tombstones 
     update(id, patch) {
       requireObject(patch, 'Cambios del marcador');
       checkKeys(patch, FIELDS, 'Marcador');
-      if (!this.get(id)) throw new Error('No existe ese marcador');
+      const current = this.get(id);
+      if (!current) throw new Error('No existe ese marcador');
       const sets = [];
       const args = [];
       for (const field of FIELDS) {
@@ -112,7 +113,7 @@ export function createMarkerRepository(q, { now, newId, worldExists, tombstones 
       }
       if (sets.length) {
         sets.push('updated_at = ?');
-        args.push(now());
+        args.push(now(current.updatedAt));
         q(`UPDATE marker SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
       }
       return this.get(id);
@@ -120,8 +121,9 @@ export function createMarkerRepository(q, { now, newId, worldExists, tombstones 
 
     /** Borra el marcador y deja su lápida (para que el borrado viaje al sincronizar). */
     remove(id) {
-      if (!this.get(id)) return;
-      tombstones.putMarker(id, now());
+      const current = this.get(id);
+      if (!current) return;
+      tombstones.putMarker(id, now(current.updatedAt), current.worldId);
       q('DELETE FROM marker WHERE id = ?').run(id);
     },
   };

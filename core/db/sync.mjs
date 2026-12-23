@@ -9,9 +9,17 @@ import { transaction } from './sql.mjs';
 
 /**
  * Llave de meta: lápidas que se conocían al restaurar un respaldo (JSON, ver reviveRecord en
- * core/sync/merge.mjs). Se borra después de la próxima sincronización.
+ * core/sync/merge.mjs). Se queda para siempre: un dispositivo que estuvo apagado puede traer esas
+ * lápidas mucho después (ADR 0014).
  */
 export const SYNC_REVIVE_KEY = 'sync.revive';
+
+/**
+ * Llave de meta: la base se dañó y se recuperó (platform/desktop/recovery.mjs). El archivo propio
+ * que quedó en la carpeta puede tener cambios más nuevos que el respaldo: la primera sincronización
+ * lo une como si fuera de otro dispositivo antes de volver a escribirlo, y borra esta llave.
+ */
+export const SYNC_RECOVERED_KEY = 'sync.recovered';
 
 /**
  * @param {(sql: string) => any} q
@@ -31,7 +39,7 @@ export function createSyncRepository(q, db, { tombstones }) {
         aliases.get(r.world_id).push(r.alias);
       }
       const worlds = q(
-        'SELECT id, name, seed, platform, game_version, gen_version, is_custom_map, created_at, updated_at FROM world ORDER BY id',
+        'SELECT id, name, seed, platform, platform_at, game_version, gen_version, is_custom_map, created_at, updated_at FROM world ORDER BY id',
       )
         .all()
         .map((r) => ({
@@ -40,6 +48,7 @@ export function createSyncRepository(q, db, { tombstones }) {
           name: r.name,
           seed: r.seed,
           platform: r.platform,
+          platformAt: r.platform_at,
           gameVersion: r.game_version,
           genVersion: r.gen_version,
           isCustomMap: r.is_custom_map === 1,
@@ -96,18 +105,34 @@ export function createSyncRepository(q, db, { tombstones }) {
      */
     applyPlan(plan) {
       if (!plan.hasWork) return;
+      const markWhere = 'world_id = ? AND dim = ? AND type = ? AND pred_x = ? AND pred_z = ?';
       transaction(db, () => {
+        for (const j of plan.worlds.join) {
+          for (const m of j.dropMarks) q(`DELETE FROM structure_mark WHERE ${markWhere}`).run(m.worldId, m.dim, m.type, m.predX, m.predZ);
+          for (const table of ['structure_mark', 'marker', 'snapshot', 'world_alias']) {
+            q(`UPDATE ${table} SET world_id = ? WHERE world_id = ?`).run(j.into, j.from);
+          }
+          tombstones.moveWorld(j.from, j.into);
+          // La carpeta del juego no se puede repetir: primero se va el mundo que sobra.
+          const folder = q('SELECT source_folder FROM world WHERE id = ?').get(j.from)?.source_folder ?? null;
+          q('DELETE FROM world WHERE id = ?').run(j.from);
+          q('UPDATE world SET source_folder = coalesce(source_folder, ?) WHERE id = ?').run(folder, j.into);
+        }
         for (const w of plan.worlds.remove) q('DELETE FROM world WHERE id = ?').run(w.id);
         for (const w of plan.worlds.insert) {
           q(
-            `INSERT INTO world (id, name, seed, platform, game_version, gen_version, source_folder, is_custom_map, created_at, updated_at, last_opened_at)
-             VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, NULL)`,
-          ).run(w.id, w.name, w.seed, w.platform, w.gameVersion, w.genVersion, w.isCustomMap ? 1 : 0, w.createdAt, w.updatedAt);
+            `INSERT INTO world (id, name, seed, platform, platform_at, game_version, gen_version, source_folder, is_custom_map, created_at, updated_at, last_opened_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, NULL)`,
+          ).run(w.id, w.name, w.seed, w.platform, w.platformAt, w.gameVersion, w.genVersion, w.isCustomMap ? 1 : 0, w.createdAt, w.updatedAt);
           for (const alias of w.aliases) q('INSERT INTO world_alias (alias, world_id) VALUES (?, ?) ON CONFLICT (alias) DO NOTHING').run(alias, w.id);
         }
         for (const w of plan.worlds.update) {
-          q('UPDATE world SET name = ?, game_version = ?, gen_version = ?, is_custom_map = ?, updated_at = ? WHERE id = ?').run(
+          q(
+            'UPDATE world SET name = ?, platform = ?, platform_at = ?, game_version = ?, gen_version = ?, is_custom_map = ?, updated_at = ? WHERE id = ?',
+          ).run(
             w.name,
+            w.platform,
+            w.platformAt,
             w.gameVersion,
             w.genVersion,
             w.isCustomMap ? 1 : 0,
@@ -119,6 +144,8 @@ export function createSyncRepository(q, db, { tombstones }) {
           q('INSERT INTO world_alias (alias, world_id) VALUES (?, ?) ON CONFLICT (alias) DO NOTHING').run(a.alias, a.worldId);
         }
 
+        for (const id of plan.markers.drop) q('DELETE FROM marker WHERE id = ?').run(id);
+        for (const m of plan.markers.rename) q('UPDATE marker SET id = ? WHERE id = ?').run(m.to, m.from);
         for (const m of plan.markers.remove) q('DELETE FROM marker WHERE id = ?').run(m.id);
         for (const m of plan.markers.insert) {
           q(
@@ -133,7 +160,6 @@ export function createSyncRepository(q, db, { tombstones }) {
           ).run(m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, m.updatedAt, m.id);
         }
 
-        const markWhere = 'world_id = ? AND dim = ? AND type = ? AND pred_x = ? AND pred_z = ?';
         for (const m of plan.marks.remove) q(`DELETE FROM structure_mark WHERE ${markWhere}`).run(m.worldId, m.dim, m.type, m.predX, m.predZ);
         for (const m of plan.marks.insert) {
           q(
@@ -150,7 +176,7 @@ export function createSyncRepository(q, db, { tombstones }) {
 
         for (const t of plan.deleted.worlds.put) tombstones.putWorld(t.id, t.deletedAt);
         for (const id of plan.deleted.worlds.remove) tombstones.removeWorld(id);
-        for (const t of plan.deleted.markers.put) tombstones.putMarker(t.id, t.deletedAt);
+        for (const t of plan.deleted.markers.put) tombstones.putMarker(t.id, t.deletedAt, t.worldId);
         for (const id of plan.deleted.markers.remove) tombstones.removeMarker(id);
         for (const t of plan.deleted.marks.put) tombstones.putMark(t.worldId, t, t.deletedAt);
         for (const t of plan.deleted.marks.remove) tombstones.removeMark(t.worldId, t);

@@ -389,7 +389,8 @@ export function importedWorldName(name, existingNames, max = 100) {
  * - Marcas: misma (dimensión, tipo, X y Z predichas) = la misma estructura. Si está en los
  *   dos lados se queda la de `updatedAt` más nuevo; si no está, se agrega.
  * - Marcadores: mismo id = el mismo marcador, con la misma regla de `updatedAt`. Si el id ya
- *   es de otro mundo de esta base, se usa `deriveMarkerId(id, worldId)`.
+ *   es de otro mundo de esta base, se usa `deriveMarkerId(id, worldId)`. Si el mundo ya tiene el
+ *   derivado (lo importó así, o la sincronización le cambió el id), ese es el marcador.
  * - Fotos: se agregan salvo que ya haya una igual (`snapshotKeyOf`).
  *
  * Con fechas iguales gana lo que ya está. Importar el mismo archivo dos veces no cambia nada.
@@ -400,11 +401,12 @@ export function importedWorldName(name, existingNames, max = 100) {
  *   marks: Array<{ dim: string, type: string, predX: number, predZ: number, updatedAt: string }>,
  *   markers: Array<{ id: string, updatedAt: string }>,
  *   snapshots: Array<{ dim: string, genVersion: string, x0: number, z0: number, x1: number, z1: number, createdAt: string }>,
- *   markerOwner: (id: string) => string|null,   mundo dueño de ese id en la base, o null si está libre
+ *   markerOwner: (id: string) => string|null,   mundo dueño de ese id en la base (también si ahí se borró), o null si está libre
+ *   aliases?: string[],                         otros ids del mundo en otros dispositivos (sincronización)
  *   newId: () => string,
  * }} target  lo que ya tiene el mundo destino
  */
-export function planImport(file, { worldId, marks, markers, snapshots, markerOwner, newId }) {
+export function planImport(file, { worldId, marks, markers, snapshots, markerOwner, aliases = [], newId }) {
   const plan = {
     marks: { insert: /** @type {StructureMark[]} */ ([]), update: /** @type {StructureMark[]} */ ([]) },
     markers: { insert: /** @type {WorldFileMarker[]} */ ([]), update: /** @type {WorldFileMarker[]} */ ([]) },
@@ -420,9 +422,10 @@ export function planImport(file, { worldId, marks, markers, snapshots, markerOwn
 
   const markersById = new Map(markers.map((m) => [m.id, m]));
   const used = new Set();
-  const usable = (id) => !used.has(id) && (markersById.has(id) || !markerOwner(id));
+  const usable = (id) => !used.has(id) && (markersById.has(id) || (markerOwner(id) ?? worldId) === worldId);
+  const derivedHere = (id) => [worldId, ...aliases].map((w) => deriveMarkerId(id, w)).find((x) => markersById.has(x) && !used.has(x));
   for (const m of file.markers) {
-    let id = m.id;
+    let id = markersById.has(m.id) ? m.id : (derivedHere(m.id) ?? m.id);
     if (!usable(id)) id = deriveMarkerId(m.id, worldId);
     if (!usable(id)) id = newId(); // solo si dos ids chocan de verdad
     used.add(id);

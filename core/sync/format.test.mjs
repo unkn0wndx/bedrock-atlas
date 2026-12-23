@@ -74,6 +74,33 @@ test('rechaza archivos a medias, de otra app o de una versión más nueva, con m
   assert.equal(parseSyncFile(JSON.stringify({ ...raw, extra: 1 })).state.worlds.length, 1);
 });
 
+test('las copias numeradas que hace Google Drive son del mismo dispositivo', () => {
+  assert.equal(deviceIdFromFileName(`atlas-sync-${DEVICE} (1).json`), DEVICE);
+  assert.equal(deviceIdFromFileName(`atlas-sync-${DEVICE} (12).json`), DEVICE);
+  for (const name of [`atlas-sync-${DEVICE} (1).json.tmp`, `atlas-sync-${DEVICE}(1).json`, `atlas-sync-${DEVICE} (x).json`, `atlas-sync-${DEVICE} - copia.json`]) {
+    assert.equal(deviceIdFromFileName(name), null, name);
+  }
+});
+
+test('la fecha de la plataforma y el mundo de cada lápida van en el archivo; sin ellos se lee igual', () => {
+  const state = sampleState();
+  state.worlds[0].platformAt = AT;
+  state.deleted.markers[0].worldId = 'w1';
+  const file = build(state);
+  const back = parseSyncFile(serializeSyncFile(file)).state;
+  assert.equal(back.worlds[0].platformAt, AT);
+  assert.equal(back.deleted.markers[0].worldId, 'w1');
+  assert.notEqual(syncFileDataKey(file), syncFileDataKey(build())); // un cambio de esos también se publica
+
+  // Así lo escribe la 0.5.0.
+  const old = JSON.parse(serializeSyncFile(build()));
+  delete old.worlds[0].platformAt;
+  delete old.deleted.markers[0].worldId;
+  const read = parseSyncFile(JSON.stringify(old)).state;
+  assert.equal(read.worlds[0].platformAt, null);
+  assert.equal(read.deleted.markers[0].worldId, null);
+});
+
 test('nombres de archivo: solo los de la app; las copias de conflicto de OneDrive no cuentan', () => {
   assert.equal(syncFileName(DEVICE), `atlas-sync-${DEVICE}.json`);
   assert.equal(deviceIdFromFileName(`atlas-sync-${DEVICE}.json`), DEVICE);

@@ -23,7 +23,17 @@ import { createWorldRepository } from './worlds.mjs';
 export function createRepositories(db, { now = () => new Date(), newId = () => globalThis.crypto.randomUUID(), settingsDefaults = {} } = {}) {
   const q = statementCache(db);
   const tombstones = createTombstones(q);
-  const ctx = { now: () => now().toISOString(), newId, tombstones };
+  /**
+   * Fecha de un cambio: ahora, o un milisegundo después de lo que se reemplaza si eso trae una
+   * fecha más nueva (lo escribió un dispositivo con el reloj adelantado). Sin esto, lo que se
+   * edita o se borra aquí perdería contra la versión que se tenía a la vista (ADR 0014).
+   * @param {...(string|null|undefined)} seen fechas de lo que se reemplaza
+   */
+  const stamp = (...seen) => {
+    const after = seen.map((s) => (s == null ? NaN : Date.parse(s) + 1)).filter(Number.isFinite);
+    return new Date(Math.max(now().getTime(), ...after)).toISOString();
+  };
+  const ctx = { now: stamp, newId, tombstones };
   const worlds = createWorldRepository(q, db, ctx);
   const withWorld = { ...ctx, worldExists: (id) => worlds.exists(id) };
   return {

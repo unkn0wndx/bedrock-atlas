@@ -184,6 +184,15 @@ ALTER TABLE world RENAME COLUMN platform_v3 TO platform;
 CREATE TRIGGER world_changed_au AFTER UPDATE OF name, seed, platform, game_version, gen_version, source_folder, is_custom_map ON world BEGIN ${BUMP} END;
 `;
 
+// Lo que le faltaba a la sincronización (ADR 0014). En lo que ya existe quedan vacías, igual que
+// en lo que llega de una versión que no las manda.
+// - deleted_marker.world_id: de qué mundo era el marcador borrado.
+// - world.platform_at: cuándo se cambió la plataforma (null si nunca se cambió).
+const V4 = `
+ALTER TABLE deleted_marker ADD COLUMN world_id TEXT;
+ALTER TABLE world ADD COLUMN platform_at TEXT;
+`;
+
 /**
  * @typedef {{ version: number, name: string, up: (db: any) => void }} Migration
  * @type {readonly Migration[]}
@@ -192,6 +201,7 @@ export const MIGRATIONS = Object.freeze([
   { version: 1, name: 'Esquema inicial', up: (db) => db.exec(V1) },
   { version: 2, name: 'Sincronización: lápidas y alias de mundos', up: (db) => db.exec(V2) },
   { version: 3, name: 'Más plataformas', up: (db) => db.exec(V3) },
+  { version: 4, name: 'Sincronización: el mundo de lo borrado y la fecha de la plataforma', up: (db) => db.exec(V4) },
 ]);
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

@@ -4,9 +4,11 @@
 // validado. Al importar se conservan las fechas del archivo (`updatedAt`, `createdAt`):
 // son las que deciden qué versión gana al unir y las que hacen que importar dos veces
 // el mismo archivo no cambie nada. Por eso no se usan marks.set ni markers.create, que
-// ponen la fecha de ahora.
+// ponen la fecha de ahora. La excepción es lo que se había borrado de ese mundo: si el archivo
+// lo trae de vuelta es porque el usuario lo quiere recuperar, y con su fecha vieja la próxima
+// sincronización lo volvería a borrar (ADR 0014).
 
-import { importedWorldName, planImport } from '../worlds/atlas-file.mjs';
+import { importedWorldName, isNewer, planImport } from '../worlds/atlas-file.mjs';
 import { transaction } from './sql.mjs';
 
 const IMPORT_MODES = ['new', 'merge'];
@@ -14,10 +16,14 @@ const IMPORT_MODES = ['new', 'merge'];
 /**
  * @param {(sql: string) => any} q
  * @param {any} db
- * @param {{ newId: () => string }} ctx
+ * @param {{ now: (...seen: Array<string|null|undefined>) => string, newId: () => string,
+ *   tombstones: ReturnType<typeof import('./tombstones.mjs').createTombstones> }} ctx
  * @param {ReturnType<typeof import('./worlds.mjs').createWorldRepository>} worlds
  */
-export function createTransferRepository(q, db, { newId }, worlds) {
+export function createTransferRepository(q, db, { now, newId, tombstones }, worlds) {
+  /** Fecha de algo que vuelve: la suya, o ahora si se había borrado después. */
+  const returnedAt = (updatedAt, deletedAt) => (deletedAt == null || isNewer(updatedAt, deletedAt) ? updatedAt : now(deletedAt));
+
   return {
     /**
      * Todo lo de un mundo para armar su archivo: el mundo, sus marcas (de las tres
@@ -122,15 +128,19 @@ export function createTransferRepository(q, db, { newId }, worlds) {
           snapshots: q(
             'SELECT dim, gen_version AS genVersion, x0, z0, x1, z1, created_at AS createdAt FROM snapshot WHERE world_id = ?',
           ).all(worldId),
-          markerOwner: (id) => q('SELECT world_id FROM marker WHERE id = ?').get(id)?.world_id ?? null,
+          // Un id que se borró en otro mundo tampoco está libre: su lápida es de allá.
+          markerOwner: (id) => q('SELECT world_id FROM marker WHERE id = ?').get(id)?.world_id ?? tombstones.markerAt(id)?.worldId ?? null,
+          aliases: worlds.aliases(worldId),
           newId,
         });
 
         for (const m of plan.marks.insert) {
+          const updatedAt = returnedAt(m.updatedAt, tombstones.markAt(worldId, m));
+          tombstones.removeMark(worldId, m);
           q(
             `INSERT INTO structure_mark (world_id, dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, gen_version, updated_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          ).run(worldId, m.dim, m.type, m.predX, m.predZ, m.status, m.realX, m.realY, m.realZ, m.note, m.genVersion, m.updatedAt);
+          ).run(worldId, m.dim, m.type, m.predX, m.predZ, m.status, m.realX, m.realY, m.realZ, m.note, m.genVersion, updatedAt);
         }
         for (const m of plan.marks.update) {
           q(
@@ -139,10 +149,12 @@ export function createTransferRepository(q, db, { newId }, worlds) {
           ).run(m.status, m.realX, m.realY, m.realZ, m.note, m.genVersion, m.updatedAt, worldId, m.dim, m.type, m.predX, m.predZ);
         }
         for (const m of plan.markers.insert) {
+          const updatedAt = returnedAt(m.updatedAt, tombstones.markerAt(m.id)?.deletedAt);
+          tombstones.removeMarker(m.id);
           q(
             `INSERT INTO marker (id, world_id, dim, category, name, x, y, z, color, icon, note, contents, created_at, updated_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          ).run(m.id, worldId, m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, m.createdAt, m.updatedAt);
+          ).run(m.id, worldId, m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, m.createdAt, updatedAt);
         }
         for (const m of plan.markers.update) {
           // La fecha de creación se queda la de aquí: es el mismo marcador.

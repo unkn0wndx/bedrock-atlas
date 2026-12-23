@@ -79,6 +79,8 @@ test('la migración 3 acepta más plataformas sin perder marcas, marcadores ni a
   const seq = createRepositories(db).meta.changeSeq();
 
   assert.deepEqual(migrate(db, MIGRATIONS.filter((m) => m.version <= 3)).applied, [3]);
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+  migrate(db); // los repositorios usan el esquema más nuevo
 
   const repos = createRepositories(db);
   assert.equal(repos.meta.changeSeq(), seq); // migrar no cuenta como un cambio del usuario
@@ -94,4 +96,20 @@ test('la migración 3 acepta más plataformas sin perder marcas, marcadores ni a
   assert.throws(() => repos.worlds.add({ name: 'x', seed: '1', platform: 'pc', genVersion: '26.60', sourceFolder: 'c:\\mundos\\B' }), /ya está/);
   repos.worlds.remove('a');
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM marker').get().n, 0); // el borrado en cascada sigue
+});
+
+test('la migración 4 conserva las lápidas de antes, que no dicen de qué mundo eran', () => {
+  const db = new DatabaseSync(':memory:');
+  migrate(db, MIGRATIONS.filter((m) => m.version <= 3));
+  db.exec(`
+    INSERT INTO world (id, name, seed, platform, gen_version, created_at, updated_at) VALUES ('a', 'Isla', '4242', 'switch', '26.60', 't0', 't0');
+    INSERT INTO deleted_marker (id, deleted_at) VALUES ('m', '2026-12-22T12:00:00.000Z');
+  `);
+  const seq = db.prepare("SELECT value FROM meta WHERE key = 'change_seq'").get()?.value;
+  assert.deepEqual(migrate(db, MIGRATIONS.filter((m) => m.version <= 4)).applied, [4]);
+  const repos = createRepositories(db);
+  assert.equal(String(repos.meta.changeSeq()), String(seq ?? 0));
+  const state = repos.sync.exportState();
+  assert.deepEqual(state.deleted.markers, [{ id: 'm', deletedAt: '2026-12-22T12:00:00.000Z', worldId: null }]);
+  assert.deepEqual(state.worlds.map((w) => [w.platform, w.platformAt]), [['switch', null]]);
 });
