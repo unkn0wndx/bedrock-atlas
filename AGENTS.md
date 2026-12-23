@@ -4,7 +4,7 @@ Lee esto antes de cambiar algo. Si una regla de aquí choca con lo que te pidier
 
 ## Qué es
 
-App de escritorio local para mundos de Minecraft **Bedrock** (PC y Xbox): mapa de la seed, verificación de estructuras predichas, marcadores propios y respaldos. Visión y fases: [`README.md`](README.md) y [`docs/roadmap.md`](docs/roadmap.md).
+App local, de escritorio y de teléfono, para mundos de Minecraft **Bedrock** de cualquier plataforma (PC, Xbox, PlayStation, Switch, teléfono): mapa de la seed, verificación de estructuras predichas, marcadores propios y respaldos. Visión y fases: [`README.md`](README.md) y [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Mapa del repo
 
@@ -23,6 +23,7 @@ core/                   Dominio sin dependencias de plataforma (corre igual en e
   sync/                 Sincronización por carpeta: formato del archivo de cada dispositivo y cómo se une (ADR 0009)
   tools/                Coordenadas, atajo por el Nether y chunks de slimes (ver docs/tools.md)
   worlds/leveldat.mjs   Lector de level.dat (NBT little-endian) → nombre, seed, versión
+  worlds/game-version.mjs  Numeración de las versiones del juego ("1.26.60" y "26.60" son la misma); también la usa engine/index.mjs
 app/electron/           Proceso principal, preload (expone window.atlas) y lanzador de desarrollo
 app/mobile/             Entrada del teléfono: window.atlas sobre un Worker, botón Atrás, Vite y comandos android:*
 app/android/            Proyecto nativo de Android (Capacitor). Sus carpetas build/ no se suben
@@ -97,4 +98,6 @@ npm run android:run          # compila la UI del teléfono, arma el APK y lo abr
 `%APPDATA%\Minecraft Bedrock\Users\<id>\games\com.mojang\minecraftWorlds\<carpeta>\`
 con `levelname.txt` (nombre) y `level.dat` (NBT little-endian con cabecera de 8 bytes; `RandomSeed` es un long y `lastOpenedWithVersion` una lista de enteros). Las versiones viejas del juego usaban `%LOCALAPPDATA%\Packages\Microsoft.MinecraftUWP_8wekyb3d8bbwe\LocalState\games\com.mojang\minecraftWorlds`. Solo se leen: la app nunca escribe en la carpeta del juego.
 
-En Xbox no hay acceso a archivos: el usuario escribe la seed (Configuración del mundo → Semilla) y la versión.
+En consola y en el teléfono no hay acceso a esos archivos: el usuario escribe la semilla (Editar mundo → Juego → Semilla) y la versión. Dónde se juega es solo informativo: la misma semilla y versión dan el mismo mapa en todas (ADR 0016).
+
+`lastOpenedWithVersion` puede traer la versión 26.60 como `[26, 60, …]` o `[1, 26, 60, …]`: no está confirmado cuál escribe el juego. `core/worlds/game-version.mjs` lee las dos como `26.60`. En la interfaz se dice "semilla", como en el juego; en el código, `seed`.

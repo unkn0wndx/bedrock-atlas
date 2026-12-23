@@ -1,6 +1,6 @@
 # Bedrock Atlas
 
-Mapa de la seed y bitácora para tus mundos de **Minecraft Bedrock**, de PC o de Xbox. Ves dónde caen las aldeas, templos, fortalezas y demás estructuras; anotas cuáles ya encontraste o completaste, pones marcadores en tu base, tus cofres y tus portales, y todo se respalda solo en OneDrive.
+Mapa de la seed y bitácora para tus mundos de **Minecraft Bedrock**, juegues en PC, Xbox, PlayStation, Nintendo Switch o teléfono. Ves dónde caen las aldeas, templos, fortalezas y demás estructuras; anotas cuáles ya encontraste o completaste, pones marcadores en tu base, tus cofres y tus portales, y todo se respalda solo en OneDrive.
 
 **[⬇ Descargar para Windows](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · **[⬇ Descargar para Android](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · [Todas las versiones](https://github.com/unkn0wndx/bedrock-atlas/releases)
 
@@ -66,10 +66,13 @@ Un respaldo diario y al cerrar, a la carpeta que elijas (por defecto OneDrive), 
 
 La app de Android tiene el mismo mapa, los estados de las estructuras, los marcadores y las herramientas. Para tener lo mismo en los dos, elige en Ajustes → Sincronización la carpeta **Bedrock Atlas › Sincronización** de OneDrive (la misma que usa la PC): se pasan los mundos, los marcadores y las estructuras revisadas, también lo que borras.
 
-### Mundos de PC y de Xbox
+### Tus mundos, juegues donde juegues
 
-- **PC:** la app encuentra tus mundos y lee su nombre, seed y versión (solo lectura).
-- **Xbox:** escribes la seed (Configuración del mundo → Semilla) y la versión. Si creaste el mundo con una seed de texto, la app la convierte al número que usa el juego.
+- **En la PC:** la app encuentra tus mundos y lee su nombre, semilla y versión (solo lectura).
+- **En consola o teléfono:** escribes la semilla (Editar mundo → Juego → Semilla) y la versión. Si creaste el mundo con una semilla de texto, la app la convierte al número que usa el juego.
+- **El mapa de tu mundo de la PC en el teléfono:** escribe ahí su semilla, que está en su tarjeta con un botón para copiarla, o tráelo con la sincronización, con todo lo que anotaste.
+
+En el menú **Más** de cada mundo puedes corregir el nombre, dónde lo juegas y la versión, o borrarlo de la app (el mundo del juego no se toca).
 
 Cada mundo queda fijado a la versión de generación con la que se calcula su mapa: actualizar la app o el juego no te cambia el mapa sin avisar.
 

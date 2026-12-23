@@ -30,7 +30,7 @@ Esta separación es la que permite usar `engine/`, `core/` y `ui/` sin cambios e
 
 Una sola base, `atlas.db`, en la carpeta de datos de la app (`app.getPath('userData')`). La abre `platform/desktop/database.mjs` con el `node:sqlite` integrado, en modo WAL y con llaves foráneas activas; `core/db/` recibe la conexión ya abierta y no importa nada de Node (ADR 0003). Seeds y versiones son texto, nunca ids del motor (AGENTS.md, reglas 2 y 3). Decisiones y porqués: [ADR 0004](decisions/0004-datos-y-respaldos.md).
 
-El esquema vive en `core/db/migrations.mjs` (versión 2). Resumido:
+El esquema vive en `core/db/migrations.mjs` (versión 3). Resumido:
 
 ```sql
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -41,7 +41,7 @@ CREATE TABLE world (
   name           TEXT NOT NULL,
   seed           TEXT NOT NULL,              -- entero de 64 bits como texto
   platform       TEXT NOT NULL,              -- 'pc' | 'xbox' | 'playstation' | 'switch' | 'mobile' | 'otro' (la lista vive en PLATFORMS del contrato)
-  game_version   TEXT,                       -- p. ej. '1.21.132' (informativo)
+  game_version   TEXT,                       -- p. ej. '1.21.132' (informativo; al leer, '1.26.60' es '26.60')
   gen_version    TEXT NOT NULL,              -- versión del motor fijada, p. ej. '1.21.60'
   source_folder  TEXT,                       -- carpeta del juego si vino de la PC (única, sin distinguir mayúsculas)
   is_custom_map  INTEGER NOT NULL DEFAULT 0, -- mapa descargado: el mapa de seed no aplica
@@ -120,6 +120,8 @@ CREATE TABLE deleted_mark   (world_id TEXT, dim TEXT, type TEXT, pred_x INTEGER,
 ### Servicios
 
 `platform/desktop/services.mjs` (`createServices({ dataDir, env, now })`) implementa `core/api/contract.mjs` método por método sobre los repositorios de `core/db/`. Todas las llamadas pasan por una cola, una a la vez, para que ninguna vea la base a medio restaurar (`sync.status()` es la excepción: no espera, para poder mostrar "Sincronizando…"). La sincronización en segundo plano arranca con `startBackgroundSync()`, que llama el proceso principal fuera de la prueba de humo; `close()` la detiene. `worlds.add` sin `genVersion` la calcula con `engine.versionForGame()` (o la más nueva si no hay versión del juego); las versiones de generación que llegan se revisan contra las que conoce el motor. `dialog.pickFolder` lo maneja el proceso principal.
+
+`worlds.detectLocal` lee los mundos de la PC y, en los que ya están agregados, anota la versión del juego si cambió (`gameVersion`; nunca `genVersion`, regla 4). Con eso puede salir el aviso "Hay una generación más nueva". La interfaz la llama al abrir la app, con `{ sizes: false }` para no medir las carpetas, y al entrar a Mis mundos. Solo escribe si la versión es otra: en la sincronización gana el mundo editado al último, así que si todavía no se ha leído lo de los otros dispositivos, primero sincroniza y después anota.
 
 ## Respaldos
 

@@ -4,7 +4,7 @@ La misma interfaz de React, `core/` y el motor en WebAssembly, empaquetados con 
 
 ## Qué tiene
 
-- **Sí:** el mapa (superficie, Nether y End), los estados y notas de las estructuras, los marcadores con su búsqueda, las herramientas, los mundos escritos a mano (seed y versión, como los de Xbox) y la sincronización por carpeta con la PC (ADR 0009).
+- **Sí:** el mapa (superficie, Nether y End), los estados y notas de las estructuras, los marcadores con su búsqueda, las herramientas, los mundos de cualquier plataforma, también los de la PC, escritos con su semilla y su versión (agregar, editar y borrar), y la sincronización por carpeta con la PC (ADR 0009).
 - **No:** buscar mundos de la PC, respaldos en una carpeta, exportar o importar `.atlas.json`, diálogos de archivos (salvo el selector de la carpeta de sincronización) y actualizaciones automáticas. La interfaz los esconde (ver `core/api/capabilities.mjs`) y, si algo los llama, falla con un mensaje en español.
 
 ## Requisitos
@@ -37,7 +37,7 @@ Nada de esto entra en el instalador de Windows: `electron-builder.yml` deja fuer
 
 Lo que se revisó en el emulador (Android 17, WebView 149, pantalla de 1280 × 2856):
 
-- Agregar un mundo de Xbox con su seed, abrir el mapa, moverlo con un dedo, acercar con dos dedos y con doble toque, tocar una estructura, cambiar su estado, agregar un marcador y buscarlo.
+- Agregar un mundo con su semilla, abrir el mapa, moverlo con un dedo, acercar con dos dedos y con doble toque, tocar una estructura, cambiar su estado, agregar un marcador y buscarlo.
 - Cerrar la app a la fuerza (`am force-stop`), abrirla de nuevo y reinstalarla con `adb install -r`: el mundo, el estado y el marcador siguen ahí.
 - El botón Atrás: primero cierra el teclado, luego el diálogo, luego quita la selección o baja el panel, desde otra pantalla vuelve al mapa y, si no hay nada más, minimiza la app.
 - Con el teléfono acostado, la navegación pasa a la izquierda y el encabezado del mapa queda en un renglón.

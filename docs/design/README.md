@@ -8,11 +8,11 @@ El prototipo vive en un lienzo de diseño (privado del dueño del repo). Aquí e
 | Pantalla | Archivo | Qué muestra |
 |---|---|---|
 | Mapa | `Main.dc.html` | Mapa de biomas, estructuras con su estado, mis marcadores, capas, panel de detalle con estado, coordenadas reales si está movida y notas. Los filtros por tipo, la cuadrícula, el color e ícono de los marcadores, el menú del punto, "Medir" y las herramientas en el mapa se agregaron después (ver abajo) |
-| Mis mundos | `Mundos.dc.html` | Tarjetas de mundos con versión fijada y progreso, aviso de generación nueva, mundos encontrados en la PC |
+| Mis mundos | `Mundos.dc.html` | Tarjetas de mundos con versión fijada y progreso, aviso de generación nueva, mundos encontrados en la PC. La semilla con su botón de copiar, el menú "Más" (editar, exportar, borrar) y la primera vez en el teléfono se agregaron después (ADR 0016) |
 | Herramientas | `Herramientas.dc.html` | Atajo por el Nether (dónde poner cada portal) y chunks de slimes. La pantalla ya no existe: todo está en el mapa (ADR 0013) |
 | Respaldos | `Respaldos.dc.html` | Estado, carpeta, qué se guarda y qué no, historial, fotos del mapa |
 | Ajustes | `Ajustes.dc.html` | Tema, opciones del mapa, respaldos, versión del motor, app |
-| Agregar mundo de Xbox | `AgregarXbox.dc.html` | Nombre, seed y versión escritos a mano |
+| Agregar mundo | `AgregarXbox.dc.html` | Nombre, semilla y versión escritos a mano. El prototipo era para una sola consola; en la app primero se elige dónde juegas (ADR 0016) |
 | Restaurar respaldo | `RestaurarRespaldo.dc.html` | Confirmación con lo que va a pasar |
 
 ## Estilo
