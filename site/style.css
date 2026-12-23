@@ -1,0 +1,56 @@
+/* Página pública. Mismos colores que la app (ui/src/styles/tokens.css). */
+:root {
+  --bg: #0E1311; --panel: #151B18; --line: #25302B; --line-strong: #3A4842;
+  --text: #E6ECE8; --muted: #A3B1AA; --accent: #57D38C; --on-accent: #0B120E; --link: #8FDDB0;
+  --note-bg: #221C0E; --note-line: #5A4615; --note-text: #FFD98A;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --bg: #F3F6F4; --panel: #FFFFFF; --line: #D9E1DC; --line-strong: #A9B7AF;
+    --text: #121A16; --muted: #56645D; --accent: #17804A; --on-accent: #FFFFFF; --link: #14693D;
+    --note-bg: #FFF6DF; --note-line: #E2C27A; --note-text: #6B4B08;
+    color-scheme: light;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--text); font: 1.0625rem/1.6 system-ui, 'Segoe UI', sans-serif; }
+.wrap { width: min(100% - 2.5rem, 68rem); margin-inline: auto; }
+.text { max-width: 44rem; }
+a { color: var(--link); text-underline-offset: 0.2em; }
+a:focus-visible, summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3 { line-height: 1.2; text-wrap: balance; }
+h1 { font-size: clamp(2rem, 5vw, 3.1rem); letter-spacing: -0.02em; margin: 0 0 1rem; }
+h2 { font-size: clamp(1.4rem, 3vw, 1.9rem); letter-spacing: -0.01em; margin: 0 0 0.75rem; }
+h3 { font-size: 1.1rem; margin: 0 0 0.35rem; }
+p, ul, ol { margin: 0 0 1rem; }
+li + li { margin-top: 0.4rem; }
+code { font: 0.9em ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem; padding-block: 1.1rem; }
+.brand { display: flex; align-items: center; gap: 0.6rem; margin-right: auto; font-weight: 700; color: inherit; text-decoration: none; }
+.brand img { width: 32px; height: 32px; }
+.top nav { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+
+.hero { padding-block: clamp(2rem, 6vw, 4rem) 2rem; }
+.lead { font-size: 1.2rem; color: var(--muted); max-width: 44rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.75rem 0 1rem; }
+.btn { display: inline-flex; align-items: center; min-height: 48px; padding: 0.6rem 1.25rem; border-radius: 10px; font-weight: 650; text-decoration: none; background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent); }
+.btn.alt { background: transparent; color: var(--text); border-color: var(--line-strong); }
+.small { font-size: 0.95rem; color: var(--muted); }
+.note { border: 1px solid var(--note-line); background: var(--note-bg); color: var(--note-text); border-radius: 10px; padding: 0.8rem 1rem; max-width: 44rem; }
+
+.shot { display: block; width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line-strong); }
+.main { margin-bottom: 2.5rem; }
+.feature { display: grid; gap: 1.5rem 3rem; align-items: center; padding-block: 2.5rem; border-top: 1px solid var(--line); }
+@media (min-width: 56rem) { .feature { grid-template-columns: 5fr 7fr; } }
+.plain { padding-block: 2.5rem; border-top: 1px solid var(--line); }
+.start > * { max-width: 44rem; }
+.doc { padding-block: 1.5rem 3rem; }
+.doc h2 { margin-top: 2.25rem; }
+details { border-bottom: 1px solid var(--line); padding-block: 0.9rem; max-width: 44rem; }
+summary { cursor: pointer; font-weight: 650; }
+details p { margin: 0.6rem 0 0; }
+footer { border-top: 1px solid var(--line); padding-block: 1.75rem 3rem; color: var(--muted); font-size: 0.95rem; }

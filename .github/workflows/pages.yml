@@ -1,0 +1,49 @@
+name: Página
+
+# Publica la página de site/ en GitHub Pages cuando cambia en main. Las imágenes son las mismas
+# del README: se copian aquí para no tenerlas dos veces en el repo.
+#
+# Antes de la primera vez: Settings › Pages › Source › GitHub Actions.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'site/**'
+      - 'docs/screenshots/**'
+      - 'build/icon.png'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Junta la página con sus imágenes
+        run: |
+          cp -r site _site
+          mkdir _site/img
+          cp docs/screenshots/*.png build/icon.png _site/img/
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v5
