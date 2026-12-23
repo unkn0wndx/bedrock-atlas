@@ -230,3 +230,9 @@ test('desde la 1.21.70 el marco del cartógrafo no es seguro', () => {
   assert.deepEqual(frame('1.21.60').map((t) => t.note), [undefined]);
   assert.deepEqual(frame('1.21.70').map((t) => t.note), ['No les toca a todos.']);
 });
+
+test('con el experimento, los libros que se quitan son de objetos que existen en esa versión', () => {
+  assert.match(experimentNote('librarian', '1.20.40'), /solo para ballesta, caña de pescar ni tridente\./);
+  assert.match(experimentNote('librarian', '1.21.60'), /tridente ni maza\./);
+  assert.match(experimentNote('librarian', '26.70'), /maza ni lanza\./);
+});

@@ -2,6 +2,8 @@
 // experimento de intercambios. Los textos van aquí para que las pruebas revisen sus lugares y
 // lo que depende de la versión.
 
+import { ITEMS as ENCHANTABLE, TRADE_EXPERIMENT_UNSOLD } from '../enchanting/data.mjs';
+import { inVersion } from '../version.mjs';
 import { WANDERING_TRADER, jobInfo } from './jobs.mjs';
 import { atLeast } from './search.mjs';
 
@@ -93,6 +95,12 @@ export const EXPERIMENT_BIOMES = Object.freeze([
   { kind: 'biome', id: 'jungle', dim: 'overworld' },
 ]);
 
+/** "ballesta, caña de pescar ni tridente": de qué ya no hay libros, de lo que existe en esa versión. */
+function unsoldBooks(version) {
+  const names = TRADE_EXPERIMENT_UNSOLD.filter((id) => inVersion(ENCHANTABLE[id], version)).map((id) => ENCHANTABLE[id].name.toLowerCase());
+  return `${names.slice(0, -1).join(', ')} ni ${names.at(-1)}`;
+}
+
 /**
  * Lo que cambia para un oficio si el mundo tiene prendido el experimento, o null si nada.
  * El cartógrafo y el comerciante errante salieron de él en la 1.21.70: desde ahí son así para todos.
@@ -102,7 +110,7 @@ export function experimentNote(job, version) {
   const inExperiment = atLeast(version, '1.20.30');
   const later = atLeast(version, '1.20.40');
   const shipped = atLeast(version, '1.21.70');
-  if (job === 'librarian' && inExperiment) return 'Los libros dependen de dónde es el bibliotecario, y ya no vende los de ballesta, caña de pescar ni tridente.';
+  if (job === 'librarian' && inExperiment) return `Los libros dependen de dónde es el bibliotecario, y ya no vende los que son solo para ${unsoldBooks(version)}.`;
   if (job === 'armorer' && later) return 'La armadura de diamante también cuesta diamantes, y la cota de malla solo la venden los de selva y pantano.';
   if (job === 'cartographer' && later && !shipped) return 'Ya vende los mapas de aldeas que llegaron a todos en la 1.21.70.';
   if (job === WANDERING_TRADER.id && inExperiment && !shipped) return 'También te compra cosas y vende troncos, como para todos desde la 1.21.70.';
