@@ -3,11 +3,15 @@ package io.github.unkn0wndx.bedrockatlas
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.database.ContentObserver
+import android.database.Cursor
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.Settings
+import android.util.Log
 import androidx.activity.result.ActivityResult
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
@@ -24,8 +28,10 @@ import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
 /**
@@ -38,7 +44,9 @@ import org.json.JSONObject
  * Todo lo que toca archivos corre en un hilo aparte, una operación a la vez y en orden: un
  * proveedor en la nube puede tardar en bajar un archivo y eso no debe trabar la app.
  *
- * Errores: `code` NO_ACCESS (no hay permiso para la carpeta), NOT_FOUND, TOO_LARGE, NOT_TEXT, IO.
+ * Errores: `code` NO_ACCESS (no hay permiso para la carpeta), NOT_FOUND, LOADING (la nube no terminó
+ * de cargar la carpeta), PROVIDER (la nube avisó de un error), TOO_LARGE, NOT_TEXT, IO. Los mensajes
+ * de los que ve el usuario están en platform/mobile/sync-folder.mjs.
  */
 @CapacitorPlugin(name = "FolderAccess")
 class FolderAccessPlugin : Plugin() {
@@ -52,6 +60,9 @@ class FolderAccessPlugin : Plugin() {
         val flags: Int,
         val isDirectory: Boolean,
     )
+
+    /** Un problema con su código y un mensaje que puede ver el usuario. */
+    private class FolderException(val code: String, message: String) : IOException(message)
 
     // ---------------------------------------------------------------- id del dispositivo
 
@@ -183,7 +194,7 @@ class FolderAccessPlugin : Plugin() {
 
     // ---------------------------------------------------------------- archivos
 
-    /** { files: [{ name, size, lastModified }] }: los archivos (no las carpetas) de la carpeta. */
+    /** { files: [{ id, name, size, lastModified }] }: los archivos (no las carpetas) de la carpeta. */
     @PluginMethod
     fun listFiles(call: PluginCall) {
         val tree = accessibleTree(call) ?: return
@@ -193,6 +204,7 @@ class FolderAccessPlugin : Plugin() {
                 for (c in children(tree)) {
                     if (c.isDirectory) continue
                     val f = JSObject()
+                    f.put("id", c.documentId)
                     f.put("name", c.name)
                     f.put("size", c.size)
                     f.put("lastModified", c.lastModified)
@@ -207,23 +219,23 @@ class FolderAccessPlugin : Plugin() {
         }
     }
 
-    /** { text }: el archivo completo como texto UTF-8. */
+    /**
+     * { text }: el archivo completo como texto UTF-8. Con `id` (el de listFiles) lee justo ese: en
+     * Google Drive puede haber dos con el mismo nombre. Sin él, el más nuevo con ese nombre.
+     */
     @PluginMethod
     fun readFile(call: PluginCall) {
         val tree = accessibleTree(call) ?: return
         val name = fileName(call) ?: return
+        val id = call.getString("id")
         io.execute {
             try {
-                val child = find(tree, name)
-                if (child == null) {
+                val documentId = id ?: find(tree, name)?.documentId
+                if (documentId == null) {
                     call.reject("No está el archivo $name.", "NOT_FOUND")
                     return@execute
                 }
-                if (child.size > MAX_BYTES) {
-                    call.reject("El archivo es demasiado grande.", "TOO_LARGE")
-                    return@execute
-                }
-                val bytes = readBytes(DocumentsContract.buildDocumentUriUsingTree(tree, child.documentId))
+                val bytes = readBytes(DocumentsContract.buildDocumentUriUsingTree(tree, documentId))
                 if (bytes == null) {
                     call.reject("El archivo es demasiado grande.", "TOO_LARGE")
                     return@execute
@@ -254,6 +266,9 @@ class FolderAccessPlugin : Plugin() {
      * archivo nunca queda a medias, a lo más falta un momento (mode "rename"). Si no (algunos
      * proveedores en la nube no renombran), lo reescribe encima con "wt" (mode "truncate"): si
      * otro dispositivo lo lee justo a medias, lo salta y lo vuelve a leer en la próxima vuelta.
+     *
+     * Al terminar queda un solo archivo: se borran los repetidos (Google Drive deja tener dos con el
+     * mismo nombre) y las copias "<nombre> (1).json".
      */
     @PluginMethod
     fun writeFile(call: PluginCall) {
@@ -285,7 +300,8 @@ class FolderAccessPlugin : Plugin() {
         val existing = children(tree)
         // Un .tmp que quedó de una vez anterior (la app se cerró a medias) se borra.
         for (c in existing) if (c.name == tmpName) deleteQuietly(DocumentsContract.buildDocumentUriUsingTree(tree, c.documentId))
-        val target = existing.filter { it.name == name && !it.isDirectory }.maxByOrNull { it.lastModified }
+        val same = existing.filter { it.name == name && !it.isDirectory }
+        val copies = existing.filter { !it.isDirectory && isCopyOf(it.name, name) }
 
         val tmpUri = try {
             DocumentsContract.createDocument(resolver, parent, "application/octet-stream", tmpName)
@@ -295,17 +311,20 @@ class FolderAccessPlugin : Plugin() {
         if (tmpUri != null) {
             val tmp = describeDocument(tmpUri)
             val canRename = tmp != null && tmp.name == tmpName && (tmp.flags and Document.FLAG_SUPPORTS_RENAME) != 0
-            val canDelete = target == null || (target.flags and Document.FLAG_SUPPORTS_DELETE) != 0
+            val canDelete = same.all { (it.flags and Document.FLAG_SUPPORTS_DELETE) != 0 }
             if (canRename && canDelete) {
                 writeBytes(tmpUri, bytes)
-                if (target != null) DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, target.documentId))
+                for (c in same) DocumentsContract.deleteDocument(resolver, DocumentsContract.buildDocumentUriUsingTree(tree, c.documentId))
                 val renamed = try {
                     DocumentsContract.renameDocument(resolver, tmpUri, name)
                 } catch (_: Exception) {
                     null
                 }
                 val after = (renamed ?: tmpUri).let { uri -> runCatching { describeDocument(uri) }.getOrNull()?.let { uri to it } }
-                if (after != null && after.second.name == name) return "rename"
+                if (after != null && after.second.name == name) {
+                    for (c in copies) deleteQuietly(DocumentsContract.buildDocumentUriUsingTree(tree, c.documentId))
+                    return "rename"
+                }
                 // No se renombró como se esperaba: se escribe directo y se borra lo que quedó.
                 after?.let { deleteQuietly(it.first) }
                 return truncateWrite(tree, parent, name, bytes)
@@ -316,25 +335,47 @@ class FolderAccessPlugin : Plugin() {
     }
 
     private fun truncateWrite(tree: Uri, parent: Uri, name: String, bytes: ByteArray): String {
-        val target = find(tree, name)
+        val files = children(tree).filter { !it.isDirectory }
+        val target = files.filter { it.name == name }.maxByOrNull { it.lastModified }
         val uri = if (target != null) {
             DocumentsContract.buildDocumentUriUsingTree(tree, target.documentId)
         } else {
             val created = DocumentsContract.createDocument(context.contentResolver, parent, "application/json", name)
-                ?: throw IOException("No se pudo crear $name en la carpeta.")
+                ?: throw FolderException("IO", "La carpeta no dejó crear el archivo. Elige otra.")
             val got = describeDocument(created)?.name
             if (got != null && got != name) {
                 deleteQuietly(created)
-                throw IOException("La carpeta le cambió el nombre al archivo ($got). Elige otra carpeta.")
+                throw FolderException("IO", "La carpeta le cambió el nombre al archivo. Elige otra.")
             }
             created
         }
         writeBytes(uri, bytes)
+        for (c in files) {
+            if (c.documentId != target?.documentId && (c.name == name || isCopyOf(c.name, name))) {
+                deleteQuietly(DocumentsContract.buildDocumentUriUsingTree(tree, c.documentId))
+            }
+        }
         return "truncate"
+    }
+
+    /** ¿Es una copia numerada de `name`? ("algo.json" → "algo (1).json") */
+    private fun isCopyOf(other: String, name: String): Boolean {
+        val dot = name.lastIndexOf('.').let { if (it < 0) name.length else it }
+        val base = name.substring(0, dot)
+        val extension = name.substring(dot)
+        if (!other.startsWith("$base (") || !other.endsWith(")$extension")) return false
+        val number = other.substring(base.length + 2, other.length - extension.length - 1)
+        return number.length in 1..4 && number.all { it in '0'..'9' }
     }
 
     // ---------------------------------------------------------------- ayudas
 
+    /**
+     * Lo que hay en la carpeta, completo. Las nubes contestan enseguida con lo que tienen guardado y
+     * EXTRA_LOADING mientras traen el resto: se espera su aviso y se pregunta otra vez. Si a los
+     * LOADING_LIMIT_MS sigue cargando, falla: con una lista a medias parecería que falta un archivo, y
+     * escribirlo de nuevo dejaría dos.
+     */
     private fun children(tree: Uri): List<Child> {
         val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
         val columns = arrayOf(
@@ -345,22 +386,54 @@ class FolderAccessPlugin : Plugin() {
             Document.COLUMN_FLAGS,
             Document.COLUMN_MIME_TYPE,
         )
-        val out = ArrayList<Child>()
-        val cursor = context.contentResolver.query(uri, columns, null, null, null) ?: throw IOException("La carpeta no respondió.")
-        cursor.use { c ->
-            while (c.moveToNext()) {
-                val id = c.getString(0) ?: continue
-                out.add(
-                    Child(
-                        documentId = id,
-                        name = c.getString(1) ?: "",
-                        size = if (c.isNull(2)) 0L else c.getLong(2),
-                        lastModified = if (c.isNull(3)) 0L else c.getLong(3),
-                        flags = if (c.isNull(4)) 0 else c.getInt(4),
-                        isDirectory = c.getString(5) == Document.MIME_TYPE_DIR,
-                    ),
-                )
+        val deadline = SystemClock.elapsedRealtime() + LOADING_LIMIT_MS
+        while (true) {
+            val cursor = context.contentResolver.query(uri, columns, null, null, null)
+                ?: throw FolderException("IO", "La carpeta no respondió.")
+            cursor.use { c ->
+                val error = c.extras?.getString(DocumentsContract.EXTRA_ERROR)
+                if (error != null) throw FolderException("PROVIDER", error)
+                if (c.extras?.getBoolean(DocumentsContract.EXTRA_LOADING, false) != true) return readChildren(c)
+                val left = deadline - SystemClock.elapsedRealtime()
+                if (left <= 0) throw FolderException("LOADING", "La carpeta todavía se está cargando.")
+                awaitChange(c, minOf(left, LOADING_CHECK_MS))
             }
+        }
+    }
+
+    /**
+     * Espera a que el proveedor avise que cambió la lista, o `ms` si no avisa (algunos no lo hacen).
+     * El cursor sigue abierto mientras tanto: cerrarlo puede cancelar la carga.
+     */
+    private fun awaitChange(cursor: Cursor, ms: Long) {
+        val changed = CountDownLatch(1)
+        val observer = object : ContentObserver(null) {
+            override fun onChange(selfChange: Boolean) {
+                changed.countDown()
+            }
+        }
+        cursor.registerContentObserver(observer)
+        try {
+            changed.await(ms, TimeUnit.MILLISECONDS)
+        } finally {
+            cursor.unregisterContentObserver(observer)
+        }
+    }
+
+    private fun readChildren(c: Cursor): List<Child> {
+        val out = ArrayList<Child>()
+        while (c.moveToNext()) {
+            val id = c.getString(0) ?: continue
+            out.add(
+                Child(
+                    documentId = id,
+                    name = c.getString(1) ?: "",
+                    size = if (c.isNull(2)) 0L else c.getLong(2),
+                    lastModified = if (c.isNull(3)) 0L else c.getLong(3),
+                    flags = if (c.isNull(4)) 0 else c.getInt(4),
+                    isDirectory = c.getString(5) == Document.MIME_TYPE_DIR,
+                ),
+            )
         }
         return out
     }
@@ -411,7 +484,7 @@ class FolderAccessPlugin : Plugin() {
             null
         } catch (_: UnsupportedOperationException) {
             null
-        } ?: resolver.openOutputStream(uri, "w") ?: throw IOException("No se pudo abrir el archivo para escribir.")
+        } ?: resolver.openOutputStream(uri, "w") ?: throw FolderException("IO", "La carpeta no dejó abrir el archivo para escribir.")
         output.use {
             it.write(bytes)
             it.flush()
@@ -478,7 +551,14 @@ class FolderAccessPlugin : Plugin() {
         when (e) {
             is SecurityException -> call.reject("Bedrock Atlas ya no tiene permiso para usar la carpeta. Elígela otra vez.", "NO_ACCESS")
             is FileNotFoundException -> call.reject("No se encontró el archivo o la carpeta.", "NOT_FOUND")
-            else -> call.reject(e.message ?: e.javaClass.simpleName, "IO")
+            is FolderException -> call.reject(e.message, e.code)
+            else -> {
+                // El almacenamiento del teléfono avisa así que la carpeta ya no está donde estaba.
+                val missing = e is IllegalArgumentException && e.message?.contains("FileNotFoundException") == true
+                Log.w(TAG, "Falló una operación en la carpeta de sincronización", e)
+                if (missing) call.reject("No se encontró el archivo o la carpeta.", "NOT_FOUND")
+                else call.reject("La app donde está la carpeta no respondió bien. Se vuelve a intentar solo.", "IO")
+            }
         }
     }
 
@@ -488,11 +568,16 @@ class FolderAccessPlugin : Plugin() {
     }
 
     private companion object {
+        const val TAG = "FolderAccess"
         const val DEVICE_FILE = "atlas-device.json"
         const val MAX_BYTES = 64L * 1024 * 1024
+
+        /** Cuánto se espera a que la nube termine de cargar la carpeta (menos que HOST_TIMEOUT_MS de host.mjs). */
+        const val LOADING_LIMIT_MS = 20_000L
+        const val LOADING_CHECK_MS = 1_500L
         const val EXTERNAL_STORAGE = "com.android.externalstorage.documents"
         const val READ_WRITE = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         val UUID_RE = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
-        val NAME_RE = Regex("^[A-Za-z0-9._-]{1,200}$")
+        val NAME_RE = Regex("^[A-Za-z0-9._-]{1,200}( \\(\\d{1,4}\\)\\.json)?$")
     }
 }

@@ -15,9 +15,10 @@
  * - device()                      → { id, name }: id de este dispositivo (fuera de la base) y su nombre.
  * - access(uri)                   → boolean: ¿sigue el permiso para la carpeta?
  * - describe(uri)                 → { name, documentId, authority, provider }: para mostrar la carpeta.
- * - list(uri)                     → [{ name, size, lastModified }]: los archivos de la carpeta.
- * - read(uri, name)               → texto UTF-8 del archivo.
- * - write(uri, name, text)        → { size, mode }: escribe (o reemplaza) el archivo.
+ * - list(uri)                     → [{ id, name, size, lastModified }]: los archivos de la carpeta. Falla si la nube
+ *                                   todavía no la termina de cargar: nunca da una lista a medias.
+ * - read(uri, name, id)           → texto UTF-8 del archivo. Con id lee justo ese (puede haber dos con el mismo nombre).
+ * - write(uri, name, text)        → { size, mode }: escribe (o reemplaza) el archivo y borra sus copias.
  * - forget(uri)                   → suelta el permiso de una carpeta que ya no se usa.
  */
 export const HOST_OPS = Object.freeze(['device', 'access', 'describe', 'list', 'read', 'write', 'forget']);
@@ -25,7 +26,10 @@ export const HOST_OPS = Object.freeze(['device', 'access', 'describe', 'list', '
 /** Eventos de la ventana: la app volvió al frente o se fue al fondo. */
 export const HOST_EVENTS = Object.freeze(['foreground', 'background']);
 
-/** Cuánto se espera una respuesta de la ventana (el proveedor de OneDrive puede tardar en bajar un archivo). */
+/**
+ * Cuánto se espera una respuesta de la ventana (la nube puede tardar en bajar un archivo). Más que lo que
+ * el plugin espera a que cargue la carpeta (LOADING_LIMIT_MS), para que llegue su mensaje y no este.
+ */
 export const HOST_TIMEOUT_MS = 90_000;
 
 /**
@@ -84,7 +88,7 @@ export function createFolderPort(call) {
       const files = await call('list', uri);
       return Array.isArray(files) ? files : [];
     },
-    read: async (uri, name) => String(await call('read', uri, name)),
+    read: async (uri, name, id = null) => String(await call('read', uri, name, id)),
     write: (uri, name, text) => call('write', uri, name, text),
     forget: async (uri) => {
       await call('forget', uri);

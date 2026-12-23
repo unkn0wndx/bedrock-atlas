@@ -26,6 +26,8 @@ import {
   safetyKindFor,
   serializeSyncFile,
   syncFileDataKey,
+  syncFileName,
+  withConflicts,
 } from '../../core/sync/index.mjs';
 import { NO_ACCESS_MESSAGE, folderErrorMessage, folderLabel, isTreeUri, readFolder, readOwnFile, writeOwnFile } from './sync-folder.mjs';
 
@@ -35,6 +37,7 @@ export const MOBILE_SYNC_TIMING = Object.freeze({
   resume: 1_500, // después de volver al frente
   interval: 3 * 60_000, // revisión periódica mientras está al frente
   write: 4_000, // después de un cambio local, para escribir el archivo propio
+  retry: 30_000, // si algo falló (la nube seguía cargando la carpeta, por ejemplo)
 });
 
 export const SYNC_UNAVAILABLE = 'La sincronización solo funciona en la app del teléfono (aquí no está el selector de carpetas).';
@@ -65,8 +68,13 @@ export function createMobileSync({ folder, deviceId, appVersion, now, exclusive,
     lastChanges: null,
     devices: [],
     label: /** @type {string|null} */ (null),
-    /** Carpeta y contenido del último archivo propio escrito (para no reescribirlo igual). */
-    written: { folder: /** @type {string|null} */ (null), key: /** @type {string|null} */ (null) },
+    /** Mundos que se juntaron en otro desde que se abrió la app (ADR 0014). */
+    joined: /** @type {Array<{ name: string, into: string }>} */ ([]),
+    /**
+     * El último archivo propio escrito: carpeta, contenido y tamaño (para no reescribirlo igual).
+     * `files`: cuántos archivos propios había; si al escribir no se pudieron borrar las copias, no se insiste.
+     */
+    written: { folder: /** @type {string|null} */ (null), key: /** @type {string|null} */ (null), size: /** @type {number|null} */ (null), files: 1 },
   };
   /** Copia de los ajustes de sincronización, para dar el estado sin esperar la cola. */
   let conf = { folder: /** @type {string|null} */ (null), deviceName: '' };
@@ -136,10 +144,11 @@ export function createMobileSync({ folder, deviceId, appVersion, now, exclusive,
   // ---------------------------------------------------------------- archivo propio
 
   /**
-   * Escribe el archivo de este dispositivo si su contenido cambió. Va en la fila.
-   * @param {{ ownPresent?: boolean }} [options] si se sabe, ¿está el archivo propio en la carpeta?
+   * Escribe el archivo de este dispositivo si no dice lo mismo que la base: porque algo cambió
+   * aquí o porque alguien lo borró, lo cambió o lo duplicó en la carpeta. Va en la fila.
+   * @param {{ own?: import('./sync-folder.mjs').FolderFile[] }} [options] los archivos propios que hay, si se acaba de leer la carpeta
    */
-  async function writeOwn({ ownPresent } = {}) {
+  async function writeOwn({ own } = {}) {
     const uri = conf.folder;
     if (!uri || !folder) return false;
     const file = await exclusive(async () =>
@@ -151,18 +160,26 @@ export function createMobileSync({ folder, deviceId, appVersion, now, exclusive,
       }),
     );
     const key = syncFileDataKey(file);
-    const known = sync.written.folder === uri ? sync.written.key : null;
-    if (known === key && ownPresent !== false) return false;
-    if (known === null && ownPresent !== false) {
-      // Recién abierta la app: si el archivo de la carpeta ya dice lo mismo, no se toca.
-      const onDisk = await readOwnFile(folder, uri, deviceId);
-      if (onDisk && syncFileDataKey(onDisk) === key) {
-        sync.written = { folder: uri, key };
-        return false;
+    const written = sync.written.folder === uri ? sync.written : { folder: uri, key: null, size: null, files: 1 };
+    const main = own?.find((f) => f.name === syncFileName(deviceId));
+    const missing = own !== undefined && !main;
+    const copies = (own?.length ?? 0) > written.files;
+    // Sin tamaño (algunas nubes no lo dicen) cuenta como igual.
+    const touched = main !== undefined && written.size !== null && Number(main.size) > 0 && Number(main.size) !== written.size;
+    const emptied = main !== undefined && written.size !== null && Number(main.size) === 0;
+    if (!missing && !copies) {
+      if (written.key === key && !touched && !emptied) return false;
+      if (written.key === null || touched || emptied) {
+        // Recién abierta la app, o el archivo cambió en la carpeta: si dice lo mismo, no se toca.
+        const onDisk = await readOwnFile(folder, uri, deviceId);
+        if (onDisk && syncFileDataKey(onDisk) === key) {
+          if (conf.folder === uri) sync.written = { ...written, key, size: main ? Number(main.size) : written.size };
+          return false;
+        }
       }
     }
-    await writeOwnFile(folder, uri, deviceId, serializeSyncFile(file));
-    if (conf.folder === uri) sync.written = { folder: uri, key };
+    const result = await writeOwnFile(folder, uri, deviceId, serializeSyncFile(file));
+    if (conf.folder === uri) sync.written = { folder: uri, key, size: Number(result?.size) || null, files: Math.max(1, own?.length ?? written.files) };
     return true;
   }
 
@@ -181,7 +198,7 @@ export function createMobileSync({ folder, deviceId, appVersion, now, exclusive,
         throw new Error(folderErrorMessage(error, 'No se pudo revisar la carpeta de sincronización'));
       }
       if (!ok) throw new Error(NO_ACCESS_MESSAGE);
-      const { entries, ownPresent } = await readFolder(folder, uri, deviceId);
+      const { entries, own } = await readFolder(folder, uri, deviceId);
       const engine = await getEngine();
       const knownGenVersions = new Set(engine.versions.map((v) => v.name));
       const { remotes, devices } = collectRemotes(entries, { knownGenVersions, previous: sync.devices });
@@ -202,29 +219,34 @@ export function createMobileSync({ folder, deviceId, appVersion, now, exclusive,
             blocked = blockedMessage(error);
           }
         }
-        if (!blocked) {
-          if (plan.hasWork) rep.sync.applyPlan(plan);
-          rep.meta.set(SYNC_REVIVE_KEY, null);
-        }
+        if (!blocked && plan.hasWork) rep.sync.applyPlan(plan);
         return { plan, blocked };
       });
       if (!result) return;
 
-      await writeOwn({ ownPresent });
-      sync.devices = devices;
-      sync.lastError = result.blocked;
-      if (!result.blocked) {
-        sync.lastSyncAt = now().toISOString();
-        if (result.plan.changed) {
-          sync.revision++;
-          sync.lastChanges = { ...result.plan.summary };
-        }
+      const { plan, blocked } = result;
+      // Antes de escribir: si eso falla, la interfaz igual tiene que mostrar lo que ya llegó.
+      if (!blocked && plan.changed) {
+        sync.revision++;
+        sync.lastChanges = { ...plan.summary };
+        sync.joined.push(...plan.worlds.join.map((j) => ({ name: j.name, into: j.intoName })));
       }
+      sync.devices = withConflicts(devices, plan.conflicts);
+      await writeOwn({ own });
+
+      sync.lastError = blocked;
+      if (!blocked) sync.lastSyncAt = now().toISOString();
     } catch (error) {
-      sync.lastError = String(error?.message ?? error);
+      failed(error);
     } finally {
       sync.running = false;
     }
+  }
+
+  /** Anota el error y vuelve a intentar pronto, si la app sigue al frente. */
+  function failed(error) {
+    sync.lastError = String(error?.message ?? error);
+    syncSoon(timing.retry);
   }
 
   /** @returns {import('../../core/api/contract.mjs').SyncStatus} */
@@ -242,6 +264,7 @@ export function createMobileSync({ folder, deviceId, appVersion, now, exclusive,
       revision: sync.revision,
       lastChanges: sync.lastChanges ? { ...sync.lastChanges } : null,
       devices: uri ? sync.devices.map((d) => ({ ...d })) : [],
+      joined: sync.joined.map((j) => ({ ...j })),
     };
   }
 
@@ -267,7 +290,7 @@ export function createMobileSync({ folder, deviceId, appVersion, now, exclusive,
     try {
       await writeOwn();
     } catch (error) {
-      sync.lastError = String(error?.message ?? error);
+      failed(error);
     }
   }
 
