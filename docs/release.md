@@ -64,14 +64,18 @@ Solo lo que la app usa al correr (lista `files` de `electron-builder.yml`): `app
 
 2. El workflow **Publicar versión** (`release.yml`) tiene tres trabajos:
    - **draft** (Linux, unos segundos): revisa que el tag coincida con `package.json` y crea el **borrador** en GitHub Releases. Va primero porque electron-builder sube sus tres archivos a la vez y, si el borrador no existe, cada subida crea uno propio (pasó en v0.1.0).
-   - **windows**: `npm ci`, `npm test`, compila la interfaz, arma la app, le pasa la prueba de humo y sube al borrador el instalador, `latest.yml` y el `.blockmap`.
+   - **windows**: `npm ci`, `npm test`, compila la interfaz, arma la app, revisa que traiga `resources/app-update.yml` (sin él la app instalada no puede actualizarse), le pasa la prueba de humo y sube al borrador el instalador, `latest.yml` y el `.blockmap`.
    - **android** (Linux, al mismo tiempo que el de Windows): `npm ci`, `npm test`, compila la UI del teléfono, arma el APK firmado (`assembleRelease`, con R8), revisa la firma con `apksigner` y lo sube al borrador como `Bedrock-Atlas-<versión>.apk` (`gh release upload --clobber`, así volver a correrlo lo reemplaza). También agrega a las notas una línea para Android.
 
    Los dos últimos no dependen uno del otro: si el APK falla, el instalador sale igual. **Si faltan los secretos de la firma**, el trabajo de Android no arma nada, termina en verde con el aviso "Sin APK de Android" y la versión sale solo con el instalador. Después de crear los secretos se puede volver a correr solo ese trabajo (en la página del workflow, «Re-run jobs» → android).
 
    Si el trabajo de Windows falla, el borrador queda creado y sin instalador: corrige y vuelve a correr el workflow (reusa el mismo borrador), o bórralo en GitHub.
 
-3. En GitHub, abre el borrador, revisa que estén el instalador y el APK, escribe qué cambió y dale **Publicar**. Hasta ese momento nadie lo ve: la app instalada solo toma versiones publicadas (no borradores ni pre-release).
+   Volver a correr un trabajo usa el workflow y el código **del commit del tag**. Si lo que falló fue el propio workflow o el código, sube el arreglo a `main` y mueve el tag a ese commit (`git tag -f v<versión>` y `git push -f origin v<versión>`): el workflow corre otra vez y reemplaza los archivos del mismo borrador (pasó en v0.3.0). Solo mientras la versión siga en borrador; un tag de una versión publicada no se mueve.
+
+3. En GitHub, en la lista de versiones (Releases), abre el borrador con su botón de editar (el lápiz). Revisa que estén el instalador, `latest.yml`, el `.blockmap` y el APK, escribe qué cambió, deja marcado «Latest» y dale **Publicar**. Hasta ese momento nadie lo ve: la app instalada solo toma versiones publicadas (no borradores ni pre-release).
+
+   No abras el borrador escribiendo la dirección `/releases/edit/v<versión>`: como el borrador todavía no tiene ese nombre, GitHub crea otra versión, vacía y publicada, y las apps instaladas dicen "no se encontraron versiones publicadas" hasta que se borra (pasó en v0.2.0).
 
 Para que el workflow publique directo sin borrador, cambia `releaseType: draft` por `release` en `electron-builder.yml`.
 
