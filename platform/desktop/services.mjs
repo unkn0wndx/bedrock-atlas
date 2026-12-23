@@ -5,24 +5,30 @@
 // cada método a su canal de IPC: 'worlds.list' → services.worlds.list(...args).
 // 'dialog.pickFolder' no está aquí: lo maneja el proceso principal con el diálogo de Electron.
 // Al cerrar la app: `await services.onQuit()` (escribe el archivo de sincronización y hace el
-// respaldo automático si toca) y luego `await services.close()`.
+// respaldo automático si toca) y luego `await services.close()`. Si Windows se apaga con la app
+// abierta eso no corre: `startBackgroundBackups()` revisa al abrir y cada cierto tiempo.
+// Si atlas.db está dañada, createServices() falla con DamagedDatabaseError y el proceso
+// principal ofrece restaurar un respaldo (recovery.mjs).
 // La sincronización en segundo plano (ADR 0009) solo corre si se llama a `startBackgroundSync()`.
 //
 // Todas las llamadas pasan por una cola, una a la vez: ninguna ve la base a medio
 // restaurar y ningún cambio se pierde mientras se copia un respaldo.
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { hostname } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { BACKUP_KINDS, WORLD_FILE_EXTENSION } from '../../core/api/contract.mjs';
 import {
   backupsToRotate,
   compareNewestFirst,
   isEmptySummary,
+  isOwnBackup,
+  lastAutoBackupAt,
   readBackupSummary,
   shouldAutoBackup,
+  shouldAutoBackupWhileOpen,
 } from '../../core/backup/index.mjs';
-import { MIGRATIONS, createRepositories, getSchemaVersion, migrate } from '../../core/db/index.mjs';
+import { MIGRATIONS, createRepositories, getSchemaVersion, migrate, readableDbError } from '../../core/db/index.mjs';
 import { SYNC_REVIVE_KEY } from '../../core/db/sync.mjs';
 import { gameVersionText } from '../../core/db/validate.mjs';
 import {
@@ -47,10 +53,20 @@ import {
   worldFileCounts,
 } from '../../core/worlds/atlas-file.mjs';
 import { loadEngine, toSeed } from '../../engine/index.mjs';
-import { backupFilePath, defaultBackupFolder, listBackupFiles, writeBackup } from './backups.mjs';
-import { bedrockWorldRoots } from './bedrock-worlds.mjs';
-import { inspectDatabaseFile, openDatabase, removeSidecarFiles } from './database.mjs';
+import { backupFilePath, defaultBackupFolder, listBackupFiles, removeStaleTemps, writeBackup } from './backups.mjs';
+import {
+  DamagedDatabaseError,
+  assertDatabaseHeader,
+  inspectDatabaseFile,
+  isDamagedError,
+  isFileBusy,
+  isIntact,
+  openDatabase,
+  replaceDatabase,
+} from './database.mjs';
+import { assertOutsideGameFolder, isInside } from './folders.mjs';
 import { detectLocalWorlds } from './local-worlds.mjs';
+import { DB_FILE, DEVICE_SETTINGS, LAST_SEQ_KEY, STATUS_KEYS, localBackupFolder, saveDeviceSettings } from './recovery.mjs';
 import {
   loadDeviceId,
   readOtherDevices,
@@ -61,15 +77,17 @@ import {
   writeTextAtomic,
 } from './sync-folder.mjs';
 
-export const DB_FILE = 'atlas.db';
+export { DB_FILE };
 
-// Estado de los respaldos en esta PC (tabla meta). Al restaurar no se toma el del
-// respaldo: se conserva el de esta PC, igual que la carpeta de respaldos.
-const STATUS_KEYS = ['backup.last_at', 'backup.last_result', 'backup.last_error'];
-// Valor de meta.change_seq en el último respaldo: si cambió, hubo cambios desde entonces.
-const LAST_SEQ_KEY = 'backup.last_seq';
-// Ajustes de cada dispositivo: restaurar un respaldo no los toma del respaldo.
-const DEVICE_SETTINGS = ['backupFolder', 'syncFolder', 'deviceName'];
+// En meta: un respaldo descubrió que una parte de la base está dañada. Al abrir la app se ofrece
+// restaurar uno sano.
+const DAMAGED_KEY = 'db.damaged';
+
+/** Tiempos de la revisión de respaldos con la app abierta (ms). */
+const BACKUP_TIMING = Object.freeze({
+  start: 20_000, // después de abrir la app, para no competir con la carga de la ventana
+  interval: 30 * 60_000,
+});
 
 /** Tiempos de la sincronización en segundo plano (ms). */
 const SYNC_TIMING = Object.freeze({
@@ -98,6 +116,8 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  *   migrations?: readonly import('../../core/db/migrations.mjs').Migration[],
  *   hostName?: string,
  *   syncTiming?: Partial<typeof SYNC_TIMING>,
+ *   backupTiming?: Partial<typeof BACKUP_TIMING>,
+ *   ignoreDamage?: boolean,
  * }} options
  *   - dataDir: carpeta de datos de la app (en Electron, `app.getPath('userData')`). Ahí vive atlas.db.
  *   - env: variables de entorno de donde salen OneDrive, Documentos y la carpeta del juego.
@@ -106,6 +126,8 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  *   - migrations: solo se cambia en pruebas.
  *   - hostName: nombre de la PC, para el nombre del dispositivo por defecto.
  *   - syncTiming: tiempos de la sincronización en segundo plano (para pruebas).
+ *   - backupTiming: tiempos de la revisión de respaldos con la app abierta (para pruebas).
+ *   - ignoreDamage: abre aunque se sepa que una parte de la base está dañada (lo pidió el usuario).
  */
 export async function createServices({
   dataDir,
@@ -115,6 +137,8 @@ export async function createServices({
   migrations = MIGRATIONS,
   hostName = hostname(),
   syncTiming = {},
+  backupTiming = {},
+  ignoreDamage = false,
 } = /** @type {any} */ ({})) {
   if (!dataDir) throw new Error('Falta la carpeta de datos de la app');
   const dir = resolve(dataDir);
@@ -139,9 +163,23 @@ export async function createServices({
   let tail = Promise.resolve();
   /** Corre `fn` cuando terminen las llamadas anteriores. */
   function exclusive(fn) {
-    const run = tail.then(() => fn());
+    const run = tail
+      .then(() => fn())
+      .catch((error) => {
+        if (isDamagedError(error)) noteDamage();
+        throw readableDbError(error);
+      });
     tail = run.catch(() => {});
     return run;
+  }
+
+  /** La base tiene una parte dañada: la próxima vez que se abra la app se ofrece restaurar (assertReadable). */
+  function noteDamage(rep = repos) {
+    try {
+      rep?.meta.set(DAMAGED_KEY, '1');
+    } catch {
+      // tampoco se puede escribir: si no abre, se ofrece igual
+    }
   }
 
   const r = () => {
@@ -169,21 +207,33 @@ export async function createServices({
     id: file.id,
     kind: file.kind,
     createdAt: file.createdAt,
+    device: file.device && { name: file.device.name, own: isOwnBackup(file, deviceId) },
     sizeBytes: file.sizeBytes,
     summary,
   });
 
   /** Hace un respaldo de `conn` (por defecto la base abierta). Supone que ya se tiene la cola. */
   async function makeBackup(kind, { conn = db, rep = repos, folder = undefined } = {}) {
-    const target = folder ?? rep.settings.get().backupFolder;
+    const settings = rep.settings.get();
+    const target = folder ?? settings.backupFolder;
     const seq = rep.meta.changeSeq();
     const summary = readBackupSummary(conn);
     let file;
     try {
-      file = await writeBackup(conn, target, kind, now());
+      assertOutsideGameFolder(target, env);
+      file = await writeBackup(conn, target, kind, now(), { id: deviceId, name: settings.deviceName });
     } catch (error) {
-      rep.meta.setMany({ 'backup.last_result': 'error', 'backup.last_error': error.message });
-      throw new Error(`No se pudo hacer el respaldo en ${target}: ${error.message}`);
+      const damaged = isDamagedError(error);
+      if (damaged) noteDamage(rep);
+      const why = damaged
+        ? 'Una parte de tus datos está dañada y ya no se pueden respaldar. Cierra Bedrock Atlas y vuelve a abrirlo: te va a ofrecer restaurar el último respaldo sano.'
+        : readableDbError(error).message;
+      try {
+        rep.meta.setMany({ 'backup.last_result': 'error', 'backup.last_error': why });
+      } catch {
+        // sin espacio tampoco se puede anotar: lo que importa es el error de abajo
+      }
+      throw new Error(damaged ? why : `No se pudo hacer el respaldo en ${target}: ${why}`, { cause: error });
     }
     summaryCache.set(file.path, { sizeBytes: file.sizeBytes, mtimeMs: file.mtimeMs, summary });
     rep.meta.setMany({
@@ -192,12 +242,12 @@ export async function createServices({
       'backup.last_error': null,
       [LAST_SEQ_KEY]: seq,
     });
-    if (kind === 'auto') rotate(target, rep.settings.get().backupKeep);
+    if (kind === 'auto') rotate(target, settings.backupKeep);
     return toBackup(file, summary);
   }
 
   function rotate(folder, keep) {
-    for (const id of backupsToRotate(listBackupFiles(folder), keep)) {
+    for (const id of backupsToRotate(listBackupFiles(folder), keep, deviceId)) {
       const path = join(folder, id);
       try {
         rmSync(path);
@@ -205,6 +255,42 @@ export async function createServices({
       } catch {
         // OneDrive puede tenerlo abierto; se vuelve a intentar en la próxima rotación
       }
+    }
+  }
+
+  /** Respaldos que hizo la revisión con la app abierta, en esta sesión. */
+  const madeWhileOpen = new Set();
+
+  /**
+   * Hace un respaldo automático si toca. Supone que ya se tiene la cola. Nunca falla: si no se
+   * pudo, el error queda en `backups.status()`.
+   *
+   * Los que se hicieron con la app abierta no cuentan al cerrar: si no, el de la mañana dejaría
+   * sin respaldo lo que se anotó en el día.
+   * @param {{ quitting: boolean }} options
+   */
+  async function autoBackup({ quitting }) {
+    if (!repos) return null;
+    try {
+      const rep = repos;
+      const settings = rep.settings.get();
+      const at = now();
+      const files = listBackupFiles(settings.backupFolder).filter((b) => !quitting || !madeWhileOpen.has(b.id));
+      const changed = rep.meta.changeSeq() > Number(rep.meta.get(LAST_SEQ_KEY) ?? 0);
+      const input = {
+        schedule: settings.backupSchedule,
+        now: at,
+        lastAutoAt: lastAutoBackupAt(files, { deviceId, now: at }),
+        changedSinceLastBackup: changed,
+      };
+      // Al cerrar, si ya hubo uno en esta sesión y nada cambió después, sería la misma copia.
+      const due = quitting ? shouldAutoBackup(input) && (changed || !madeWhileOpen.size) : shouldAutoBackupWhileOpen(input);
+      if (!due || isEmptySummary(readBackupSummary(db))) return null;
+      const backup = await makeBackup('auto');
+      if (!quitting) madeWhileOpen.add(backup.id);
+      return backup;
+    } catch {
+      return null;
     }
   }
 
@@ -227,15 +313,6 @@ export async function createServices({
     return out.sort(compareNewestFirst).map((f) => toBackup(f, f.summary));
   }
 
-  /** Copia `source` encima de atlas.db (la base tiene que estar cerrada). */
-  function replaceDatabaseWith(source) {
-    const tmp = `${dbPath}.restore`;
-    rmSync(tmp, { force: true });
-    copyFileSync(source, tmp);
-    removeSidecarFiles(dbPath);
-    renameSync(tmp, dbPath);
-  }
-
   /** Abre atlas.db después de reemplazarla. No hace respaldo pre-migration: lo que se abre ya es un respaldo. */
   function openReplaced() {
     const conn = openDatabase(dbPath);
@@ -246,6 +323,27 @@ export async function createServices({
       throw error;
     }
     attach(conn);
+  }
+
+  /**
+   * Vuelve a abrir la base después de no poder restaurar, para que la app siga sirviendo.
+   * @param {string|null} safetyPath la copia de antes, si atlas.db ya se había reemplazado; null si sigue siendo la de siempre
+   * @returns {string} cómo quedaron los datos
+   */
+  function goBack(safetyPath) {
+    closeDb();
+    let same = true;
+    try {
+      if (safetyPath) replaceDatabase(dbPath, safetyPath);
+    } catch {
+      same = false; // no se pudo poner la copia de antes: se abre lo que haya en el disco
+    }
+    try {
+      openReplaced();
+    } catch {
+      return `Cierra Bedrock Atlas y vuelve a abrirlo.${safetyPath ? ` Hay una copia de todo como estaba en ${safetyPath}.` : ''}`;
+    }
+    return same ? 'Tus datos quedaron como estaban.' : 'Lo que tenías antes está en el respaldo «Antes de restaurar».';
   }
 
   async function restore(id) {
@@ -268,15 +366,16 @@ export async function createServices({
     };
 
     closeDb();
+    let replaced = false;
     try {
-      replaceDatabaseWith(source);
+      replaceDatabase(dbPath, source);
+      replaced = true;
       openReplaced();
     } catch (error) {
-      // Vuelve al estado de antes con la copia que se acaba de hacer.
-      closeDb();
-      replaceDatabaseWith(safetyPath);
-      openReplaced();
-      throw new Error(`No se pudo restaurar el respaldo (${error.message}). Tus datos quedaron como estaban.`);
+      const why = isFileBusy(error)
+        ? 'otro programa tiene abierto el archivo de tus datos (atlas.db). Ciérralo y vuelve a intentarlo'
+        : readableDbError(error).message;
+      throw new Error(`No se pudo restaurar el respaldo: ${why.replace(/\.$/, '')}. ${goBack(replaced ? safetyPath : null)}`, { cause: error });
     }
 
     const restored = r();
@@ -290,11 +389,27 @@ export async function createServices({
     return { safetyBackupId: safety.id };
   }
 
+  const backupTimers = [];
+
   // ---------------------------------------------------------------- abrir
 
+  /** Falla si la base no se puede usar: lee lo primero que pide la interfaz. */
+  function assertReadable(conn) {
+    const rep = repositoriesFor(conn);
+    rep.settings.get();
+    rep.worlds.list();
+    if (ignoreDamage || !rep.meta.get(DAMAGED_KEY)) return;
+    if (!isIntact(conn)) throw new DamagedDatabaseError(undefined, { openable: true });
+    rep.meta.set(DAMAGED_KEY, null);
+  }
+
   async function open() {
-    const conn = openDatabase(dbPath);
+    rmSync(`${dbPath}.restore`, { force: true }); // de una restauración que se cortó a la mitad
+    assertDatabaseHeader(dbPath);
+    /** @type {import('node:sqlite').DatabaseSync|null} */
+    let conn = null;
     try {
+      conn = openDatabase(dbPath);
       const version = getSchemaVersion(conn);
       if (version > 0 && version < latestSchema) {
         // Base con datos y esquema viejo: respaldo antes de migrar.
@@ -303,15 +418,18 @@ export async function createServices({
           await makeBackup('pre-migration', { conn, rep });
         } catch {
           // Si la carpeta elegida no está (p. ej. un disco desconectado), se guarda junto a la base.
-          await makeBackup('pre-migration', { conn, rep, folder: join(dir, 'Respaldos') });
+          await makeBackup('pre-migration', { conn, rep, folder: localBackupFolder(dir) });
         }
       }
       migrate(conn, migrations);
+      assertReadable(conn);
     } catch (error) {
-      conn.close();
-      throw error;
+      conn?.close();
+      if (error instanceof DamagedDatabaseError) throw error;
+      throw isDamagedError(error) ? new DamagedDatabaseError(undefined, { cause: error }) : readableDbError(error);
     }
     attach(conn);
+    saveDeviceSettings(dir, r().settings);
   }
 
   await open();
@@ -567,6 +685,13 @@ export async function createServices({
 
       remove: (id) =>
         afterChange(exclusive(async () => {
+          const world = r().worlds.get(id);
+          if (!world) return; // ya no está
+          try {
+            await makeBackup('pre-delete');
+          } catch (error) {
+            throw new Error(`No se borró «${world.name}»: antes de borrar un mundo se guarda un respaldo y no se pudo. ${error.message}`, { cause: error });
+          }
           r().worlds.remove(id);
         })),
 
@@ -718,6 +843,7 @@ export async function createServices({
           if (isObject(patch) && patch.backupFolder !== undefined) {
             const folder = typeof patch.backupFolder === 'string' ? patch.backupFolder.trim() : '';
             if (!folder || !isAbsolute(folder)) throw new Error('Elige una carpeta completa para los respaldos');
+            assertOutsideGameFolder(folder, env);
             try {
               mkdirSync(folder, { recursive: true });
             } catch (error) {
@@ -725,6 +851,7 @@ export async function createServices({
             }
           }
           const settings = r().settings.set(patch);
+          saveDeviceSettings(dir, r().settings);
           const before = syncConf.deviceName;
           if (readSyncConf()) {
             rewatch();
@@ -750,6 +877,26 @@ export async function createServices({
     },
 
     /**
+     * Empieza a revisar si toca un respaldo automático poco después de abrir la app y cada cierto
+     * tiempo mientras está abierta: al apagar Windows con la app abierta, `onQuit()` no corre.
+     * Solo la app de verdad; `close()` lo detiene.
+     */
+    startBackgroundBackups() {
+      if (backupTimers.length) return;
+      const { start, interval } = { ...BACKUP_TIMING, ...backupTiming };
+      const check = () => exclusive(() => autoBackup({ quitting: false }));
+      const first = setTimeout(async () => {
+        await check();
+        await exclusive(async () => {
+          if (!repos) return;
+          for (const folder of [repos.settings.get().backupFolder, localBackupFolder(dir)]) removeStaleTemps(folder, { deviceId, now: now() });
+        }).catch(() => {});
+      }, start);
+      backupTimers.push(first, setInterval(check, interval));
+      for (const timer of backupTimers) timer.unref?.();
+    },
+
+    /**
      * Llamar al cerrar la app. Hace un respaldo automático si toca según el ajuste:
      * - daily-on-close: si el último automático tiene más de ~20 horas (o no hay).
      * - weekly: si tiene más de ~7 días.
@@ -768,28 +915,13 @@ export async function createServices({
         } catch {
           // sin conexión o la carpeta no está: se escribe la próxima vez que se abra la app
         }
-        try {
-          const rep = repos;
-          const settings = rep.settings.get();
-          const autos = listBackupFiles(settings.backupFolder)
-            .filter((b) => b.kind === 'auto')
-            .sort(compareNewestFirst);
-          const due = shouldAutoBackup({
-            schedule: settings.backupSchedule,
-            now: now(),
-            lastAutoAt: autos[0]?.createdAt ?? null,
-            changedSinceLastBackup: rep.meta.changeSeq() > Number(rep.meta.get(LAST_SEQ_KEY) ?? 0),
-          });
-          if (!due || isEmptySummary(readBackupSummary(db))) return null;
-          return await makeBackup('auto');
-        } catch {
-          return null;
-        }
+        return autoBackup({ quitting: true });
       }),
 
-    /** Detiene la sincronización en segundo plano y cierra la base. Después de esto cualquier llamada falla. */
+    /** Detiene lo que corre en segundo plano y cierra la base. Después de esto cualquier llamada falla. */
     close: () => {
       stopBackground();
+      for (const timer of backupTimers.splice(0)) clearTimeout(timer);
       return exclusive(async () => closeDb());
     },
   };
@@ -798,12 +930,6 @@ export async function createServices({
 // ---------------------------------------------------------------- archivos .atlas.json
 
 const lowerFirst = (text) => (text ? text.charAt(0).toLowerCase() + text.slice(1) : text);
-
-/** ¿`path` está dentro de `folder` (o es esa carpeta)? Sin distinguir mayúsculas, como Windows. */
-function isInside(path, folder) {
-  const rel = relative(folder.toLowerCase(), path.toLowerCase());
-  return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
-}
 
 /**
  * Ruta final del archivo a exportar: completa, con la extensión y nunca dentro de la
@@ -815,11 +941,7 @@ function exportTarget(filePath, env) {
   const chosen = filePath.trim();
   if (!isAbsolute(chosen)) throw new Error('Elige la carpeta completa donde guardar el archivo');
   let target = resolve(withWorldFileExtension(chosen));
-  for (const root of bedrockWorldRoots(env)) {
-    if (isInside(target, root.base)) {
-      throw new Error('No guardamos archivos en la carpeta de mundos del juego. Elige otra carpeta, por ejemplo Documentos.');
-    }
-  }
+  assertOutsideGameFolder(target, env);
   if (!existsSync(dirname(target))) throw new Error(`No existe la carpeta ${dirname(target)}`);
   if (target !== resolve(chosen)) {
     const base = target.slice(0, -WORLD_FILE_EXTENSION.length);
@@ -836,11 +958,7 @@ function syncFolderTarget(value, { env, dataDir }) {
   const chosen = value.trim();
   if (!chosen || !isAbsolute(chosen)) throw new Error('Elige una carpeta completa para sincronizar');
   const folder = resolve(chosen);
-  for (const root of bedrockWorldRoots(env)) {
-    if (isInside(folder, root.base)) {
-      throw new Error('No guardamos archivos en la carpeta de mundos del juego. Elige otra, por ejemplo una de OneDrive.');
-    }
-  }
+  assertOutsideGameFolder(folder, env);
   if (isInside(folder, dataDir)) throw new Error('Elige una carpeta fuera de los datos de la app, por ejemplo una de OneDrive.');
   try {
     mkdirSync(folder, { recursive: true });

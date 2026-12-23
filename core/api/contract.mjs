@@ -36,7 +36,7 @@ export function platformFileFormat(platforms) {
 }
 
 export const MARKER_CATEGORIES = /** @type {const} */ (['base', 'storage', 'portal', 'farm', 'other']);
-export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restore', 'pre-migration', 'pre-gen-change', 'pre-import', 'pre-sync']);
+export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restore', 'pre-migration', 'pre-gen-change', 'pre-import', 'pre-sync', 'pre-delete']);
 
 /** Versión más nueva del formato `.atlas.json` (exportar e importar un mundo) que se sabe leer. */
 export const WORLD_FILE_FORMAT = 2;
@@ -135,8 +135,10 @@ export const SYNC_FILE_FORMAT = 2;
  *
  * @typedef {object} Backup
  * @property {string} id                 Nombre del archivo, sin carpeta.
- * @property {'auto'|'manual'|'pre-restore'|'pre-migration'|'pre-gen-change'|'pre-import'|'pre-sync'} kind
+ * @property {'auto'|'manual'|'pre-restore'|'pre-migration'|'pre-gen-change'|'pre-import'|'pre-sync'|'pre-delete'} kind
  * @property {string} createdAt
+ * @property {{ name: string, own: boolean }|null} device   De qué dispositivo es (ADR 0015). own: de este.
+ *   Null en los respaldos de la 0.5.0 y anteriores, que no lo decían.
  * @property {number} sizeBytes
  * @property {{ worlds: number, markers: number, marks: number, snapshots: number }} summary
  *
@@ -229,7 +231,7 @@ export const API = {
   'worlds.detectLocal': '() => DetectedWorld[]',
   'worlds.add': '({ name, seed, platform, gameVersion, genVersion?, sourceFolder?, isCustomMap? }) => World  // sin genVersion, se calcula con el motor',
   'worlds.update': '(id, { name?, platform?, gameVersion?, genVersion?, isCustomMap?, lastOpenedAt? }) => World  // cambiar genVersion hace antes un respaldo pre-gen-change',
-  'worlds.remove': '(id) => void',
+  'worlds.remove': '(id) => void  // antes respalda (pre-delete; en el teléfono, una copia interna); si no se puede, no borra y falla',
   'worlds.export': '(id, filePath) => WorldExport  // escribe un .atlas.json con el mundo, sus marcas, marcadores y fotos',
   'worlds.previewImport': '(filePath) => WorldFilePreview  // lee y valida el archivo sin cambiar nada',
   'worlds.import': '(filePath, { mode: "new"|"merge", targetWorldId? }) => WorldImport  // nunca borra marcas ni marcadores; antes respalda (pre-import)',

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { LATEST_SCHEMA_VERSION, migrate } from '../../core/db/index.mjs';
-import { backupFilePath, defaultBackupFolder, listBackupFiles, writeBackup } from './backups.mjs';
+import { backupFilePath, defaultBackupFolder, listBackupFiles, removeStaleTemps, writeBackup } from './backups.mjs';
 import { inspectDatabaseFile, openDatabase } from './database.mjs';
 
 const roots = [];
@@ -51,4 +51,29 @@ test('escribe el respaldo como un solo archivo y la lista ignora lo demás', asy
   assert.deepEqual(inspectDatabaseFile(a.path, { check: true }), { schemaVersion: LATEST_SCHEMA_VERSION, summary: { worlds: 0, markers: 0, marks: 0, snapshots: 0 } });
   assert.equal(backupFilePath(folder, a.id), a.path);
   assert.throws(() => backupFilePath(folder, 'notas.txt'), /no es válido/);
+});
+
+test('borra los .tmp viejos de este dispositivo y nada más', () => {
+  const folder = join(tempDir(), 'Respaldos');
+  mkdirSync(folder);
+  const now = new Date(2026, 11, 22, 21, 5, 0);
+  const own = '0b7f6c1e-3d2a-4c5b-9e8f-7a6b5c4d3e2f';
+  const put = (name, hours) => {
+    writeFileSync(join(folder, name), 'a medias');
+    const at = new Date(now.getTime() - hours * 3600_000);
+    utimesSync(join(folder, name), at, at);
+    return name;
+  };
+  put('atlas-2026-12-20T21-05-00-auto_PC_0b7f6c1e.db.tmp', 48);
+  put('atlas-2026-12-20T21-05-00-auto_PC_0b7f6c1e.db.tmp-journal', 48);
+  put('atlas-2026-12-20T21-05-00-auto.db.tmp', 48); // de una versión vieja
+  const stay = [
+    put('atlas-2026-12-20T21-05-00-auto_PC_0b7f6c1e.db', 48),
+    put('atlas-2026-12-20T21-05-00-auto_Laptop_a1b2c3d4.db.tmp', 48), // de otra PC
+    put('atlas-2026-12-22T21-04-00-auto_PC_0b7f6c1e.db.tmp', 1), // reciente
+    put('notas.db.tmp', 48),
+  ];
+  removeStaleTemps(folder, { deviceId: own, now });
+  assert.deepEqual(readdirSync(folder).sort(), stay.sort());
+  removeStaleTemps(join(folder, 'no-existe'), { deviceId: own, now }); // no falla
 });

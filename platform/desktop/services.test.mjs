@@ -33,7 +33,7 @@ async function setup({ env: extraEnv = {}, ...options } = {}) {
   const clock = { now: () => new Date(t), advance: (ms) => (t += ms) };
   const env = { OneDrive: join(root, 'OneDrive'), ...extraEnv };
   const dataDir = join(root, 'datos');
-  const open = (more = {}) => createServices({ dataDir, env, now: clock.now, ...options, ...more });
+  const open = (more = {}) => createServices({ dataDir, env, now: clock.now, hostName: 'PC de prueba', ...options, ...more });
   const services = await open();
   return { root, dataDir, env, clock, services, open, backupDir: join(root, 'OneDrive', 'Bedrock Atlas', 'Respaldos') };
 }
@@ -179,7 +179,8 @@ test('un respaldo manual es un solo archivo con la fecha, el tipo y su resumen',
   await services.markers.create(w.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 0, z: 0 });
 
   const b = await services.backups.create();
-  assert.equal(b.id, 'atlas-2026-12-22T21-05-00-manual.db');
+  assert.match(b.id, /^atlas-2026-12-22T21-05-00-manual_PC de prueba_[0-9a-f]{8}\.db$/);
+  assert.deepEqual(b.device, { name: 'PC de prueba', own: true });
   assert.equal(b.kind, 'manual');
   assert.equal(b.createdAt, new Date(2026, 11, 22, 21, 5, 0).toISOString());
   assert.deepEqual(b.summary, { worlds: 1, markers: 1, marks: 0, snapshots: 0 });
@@ -196,7 +197,7 @@ test('un respaldo manual es un solo archivo con la fecha, el tipo y su resumen',
 
   // Otro en el mismo segundo no pisa al primero.
   const second = await services.backups.create('manual');
-  assert.equal(second.id, 'atlas-2026-12-22T21-05-00-manual-2.db');
+  assert.equal(second.id, b.id.replace('-manual_', '-manual-2_'));
   assert.deepEqual((await services.backups.list()).map((x) => x.id), [second.id, b.id]);
   await assert.rejects(services.backups.create('semanal'), /Tipo de respaldo no válido/);
 });
@@ -331,7 +332,7 @@ test('restaurar devuelve los datos y antes guarda una copia que permite deshacer
 
   clock.advance(60_000);
   const { safetyBackupId } = await services.backups.restore(before.id);
-  assert.match(safetyBackupId, /^atlas-2026-12-22T21-07-00-pre-restore\.db$/);
+  assert.match(safetyBackupId, /^atlas-2026-12-22T21-07-00-pre-restore_/);
   assert.equal((await services.worlds.get(w.id)).name, 'Mundo principal');
   assert.deepEqual((await services.markers.list(w.id)).map((m) => m.name), ['Bodega']);
   assert.deepEqual(await services.marks.list(w.id), []);
@@ -437,7 +438,7 @@ test('si la carpeta de respaldos no está, el pre-migration queda junto a la bas
   await migrated.close();
   const local = readdirSync(join(dataDir, 'Respaldos'));
   assert.equal(local.length, 1);
-  assert.match(local[0], /-pre-migration\.db$/);
+  assert.match(local[0], /-pre-migration_.*\.db$/);
 });
 
 test('no abre una base de una versión más nueva de la app', async () => {
