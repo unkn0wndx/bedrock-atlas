@@ -6,7 +6,10 @@ import { atlas } from './api/atlas.js';
 import { CapabilitiesContext, capabilitiesOf, screenAvailable } from './api/capabilities.js';
 import { useBackHandler } from './components/back-button.js';
 import ScreenErrorBoundary from './components/ScreenErrorBoundary.jsx';
-import Sidebar, { NAV_ITEMS } from './components/Sidebar.jsx';
+import Icon from './components/Icon.jsx';
+import Sidebar from './components/Sidebar.jsx';
+import { NAV_ITEMS } from './components/nav-items.js';
+import { spotlight } from './components/spotlight.js';
 import { useSyncStatus } from './components/sync-status.js';
 import BackupsScreen from './screens/BackupsScreen.jsx';
 import GuideScreen from './screens/GuideScreen.jsx';
@@ -19,14 +22,16 @@ import './styles/app.css';
 const TITLES = Object.fromEntries(NAV_ITEMS.map((item) => [item.id, item.label]));
 const STORAGE_WORLD = 'atlas.currentWorldId';
 const STORAGE_THEME = 'atlas.theme';
+/** El mapa y la Guía ponen su propio «Volver a …». */
+const OWN_RETURN = new Set(['map', 'guide']);
 
 /**
  * A dónde se fue dentro de una pantalla (navigate en screens/README.md).
- * @typedef {{ page: string|null, params: object|null, intent: import('./map/map-intent.mjs').MapIntent|null, returnTo: { screen: string, page?: string|null, params?: object|null, label: string }|null }} Route
+ * @typedef {{ page: string|null, params: object|null, spot: string|null, intent: import('./map/map-intent.mjs').MapIntent|null, returnTo: { screen: string, page?: string|null, params?: object|null, label: string }|null }} Route
  */
 
 /** @type {Route} */
-const NO_ROUTE = Object.freeze({ page: null, params: null, intent: null, returnTo: null });
+const NO_ROUTE = Object.freeze({ page: null, params: null, spot: null, intent: null, returnTo: null });
 
 function readStorage(key) {
   try {
@@ -212,13 +217,21 @@ export default function App() {
     Promise.allSettled([loadWorlds(), refreshBackupStatus()]);
   }, [syncRevision, loadWorlds, refreshBackupStatus]);
 
-  // Al cambiar de pantalla, el foco va al contenido (salvo que se haya usado la barra lateral).
+  // Al cambiar de pantalla, el foco va al contenido (salvo que se haya usado la barra lateral, o
+  // que la pantalla ya haya enfocado algo suyo).
   useEffect(() => {
     if (!screen) return;
     document.title = `${TITLES[screen]} · Bedrock Atlas`;
     const active = document.activeElement;
-    if (mainRef.current && !active?.closest?.('nav')) mainRef.current.focus({ preventScroll: true });
+    if (mainRef.current && !active?.closest?.('nav') && !mainRef.current.contains(active)) mainRef.current.focus({ preventScroll: true });
   }, [screen, route.page]);
+
+  // Lo que la guía quiere señalar en la pantalla que abrió (data-spot). `route` cambia en cada
+  // navegación, así que pedir lo mismo otra vez lo vuelve a señalar.
+  const { spot } = route;
+  const spotAt = useRef(null);
+  spotAt.current = spot;
+  useEffect(() => (spotAt.current ? spotlight(spotAt.current) : undefined), [screen, spot, returnTo]);
 
   if (loadError) {
     return (
@@ -256,7 +269,16 @@ export default function App() {
           />
         );
       case 'guide':
-        return <GuideScreen world={currentWorld} page={route.page} params={route.params} onNavigate={navigate} dataVersion={dataVersion} />;
+        return (
+          <GuideScreen
+            world={currentWorld}
+            page={route.page}
+            params={route.params}
+            returnTo={returnTo ? { label: returnTo.label, onReturn: goBack } : null}
+            onNavigate={navigate}
+            dataVersion={dataVersion}
+          />
+        );
       case 'map':
         return (
           <MapScreen
@@ -271,7 +293,7 @@ export default function App() {
           />
         );
       case 'worlds':
-        return <WorldsScreen worlds={worlds} currentWorldId={currentId} onOpenWorld={openWorld} onNavigate={navigate} onWorldsChanged={onWorldsChanged} />;
+        return <WorldsScreen worlds={worlds} currentWorldId={currentId} params={route.params} onOpenWorld={openWorld} onNavigate={navigate} onWorldsChanged={onWorldsChanged} />;
       case 'backups':
         return (
           <BackupsScreen
@@ -294,7 +316,13 @@ export default function App() {
     <CapabilitiesContext.Provider value={caps}>
       <div className="app">
         <Sidebar screen={screen} world={currentWorld} backupStatus={backupStatus} settings={settings} onNavigate={navigate} />
-        <main ref={mainRef} className="app-main" tabIndex={-1}>
+        <main ref={mainRef} className="app-main" tabIndex={-1} data-return={returnTo && !OWN_RETURN.has(screen) ? '' : undefined}>
+          {returnTo && !OWN_RETURN.has(screen) && (
+            <button type="button" className="app-return" onClick={goBack}>
+              <Icon name="back" />
+              Volver a «{returnTo.label}»
+            </button>
+          )}
           <ScreenErrorBoundary key={screen} screenName={TITLES[screen]}>
             {renderScreen()}
           </ScreenErrorBoundary>

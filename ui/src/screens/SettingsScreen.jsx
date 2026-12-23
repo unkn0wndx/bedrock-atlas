@@ -117,7 +117,7 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
           <h2 id="s-apariencia" className="eyebrow settings-title">
             Apariencia
           </h2>
-          <div className="setting-row">
+          <div className="setting-row" data-spot="theme">
             <span className="setting-label strong" id="tema-label">
               Tema
             </span>
@@ -136,7 +136,7 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
             Mapa
           </h2>
           {MAP_SWITCHES.map((s) => (
-            <div className="setting-row" key={s.key}>
+            <div className="setting-row" key={s.key} data-spot={s.key}>
               <div className="setting-label">
                 <span id={`${s.key}-label`} className="strong">
                   {s.label}
@@ -154,7 +154,7 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
           <h2 id="s-respaldos" className="eyebrow settings-title">
             Respaldos
           </h2>
-          <div className="setting-row">
+          <div className="setting-row" data-spot="backupFolder">
             <div className="setting-label">
               <span className="strong" id={ids.folder}>
                 Carpeta
@@ -167,7 +167,7 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
               Cambiar…
             </button>
           </div>
-          <div className="setting-row">
+          <div className="setting-row" data-spot="backupSchedule">
             <label htmlFor={ids.schedule} className="setting-label strong">
               Respaldo automático
             </label>
@@ -200,7 +200,7 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
           <h2 id="s-motor" className="eyebrow settings-title">
             Generación de mapas
           </h2>
-          <div className="setting-row setting-row-stack">
+          <div className="setting-row setting-row-stack" data-spot="engine-version">
             <div className="setting-split">
               <span className="strong">Versión más nueva que sabe calcular</span>
               <span className="display-value">{newest ? `Bedrock ${newest}` : '…'}</span>
@@ -228,7 +228,7 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
             App
           </h2>
           {!caps.backups && <PhoneDataRow version={info?.version} />}
-          <div className="setting-row" hidden={!caps.backups}>
+          <div className="setting-row" data-spot="copy-all" hidden={!caps.backups}>
             <div className="setting-label">
               <span className="strong">Tus datos</span>
               <span className="setting-help">
@@ -290,7 +290,7 @@ function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
       <h2 id="s-actualizaciones" className="eyebrow settings-title">
         Actualizaciones
       </h2>
-      <div className="setting-row">
+      <div className="setting-row" data-spot="updates">
         <div className="setting-label">
           <span className="strong" id={versionId}>
             {status?.currentVersion ? `Versión ${status.currentVersion}` : 'Versión'}

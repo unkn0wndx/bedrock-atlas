@@ -1,0 +1,160 @@
+// Las tarjetas de Inicio: "Te falta completar", "Lo último que hiciste", "Para empezar" (un mundo
+// sin nada anotado) y las guías del juego. Los datos los arma home-data.mjs.
+
+import { useState } from 'react';
+import { featuresByCategory, featureOf } from '../../../../core/guide/features.mjs';
+import Icon from '../../components/Icon.jsx';
+import { StructureIcon } from '../../map/icons.jsx';
+import { MarkerChip } from '../../map/MarkerBadge.jsx';
+import { findIntent } from '../../map/map-intent.mjs';
+import FeatureIcon, { FeatureSlot } from '../guide/FeatureIcon.jsx';
+import { byDay, pendingStructures, recentActivity } from './home-data.mjs';
+
+const MAX_PENDING = 3;
+
+function StatusIcon({ type, status }) {
+  return (
+    <span className="home-chip" data-status={status}>
+      <StructureIcon type={type} size={16} />
+    </span>
+  );
+}
+
+function Row({ icon, title, meta, onPick }) {
+  const inside = (
+    <>
+      <span className="home-row-icon" aria-hidden="true">
+        {icon}
+      </span>
+      <span className="home-row-text">
+        <span className="home-row-title">{title}</span>
+        {meta && <span className="home-row-meta">{meta}</span>}
+      </span>
+    </>
+  );
+  return (
+    <li>
+      {onPick ? (
+        <button type="button" className="home-row" onClick={onPick}>
+          {inside}
+          <Icon name="arrowRight" size={16} color="var(--muted)" />
+        </button>
+      ) : (
+        <div className="home-row">{inside}</div>
+      )}
+    </li>
+  );
+}
+
+function Card({ id, title, note, children }) {
+  return (
+    <section className="home-card" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      {note && <p className="home-card-note">{note}</p>}
+      {children}
+    </section>
+  );
+}
+
+/**
+ * Lo que marcaste como Encontrada, con distancia desde "Tú" o desde donde dejaste el mapa.
+ * @param {{ marks: object[], place: { view: object|null, me: object|null }, onShow: (pick: object) => void }} props
+ */
+export function PendingCard({ marks, place, onShow }) {
+  const [all, setAll] = useState(false);
+  const { me, view } = place;
+  const from = me ?? (view && { dim: view.dim, x: Math.floor(view.cx), z: Math.floor(view.cz) });
+  const list = pendingStructures(marks, from);
+  const shown = all ? list : list.slice(0, MAX_PENDING);
+  const rest = list.length - shown.length;
+  return (
+    <Card
+      id="inicio-falta"
+      title="Te falta completar"
+      note={!list.length ? 'Cuando marques una estructura como Encontrada, sale aquí hasta que la completes.' : list.some((p) => p.travel) ? (me ? 'Desde donde dijiste que estás.' : 'Desde donde dejaste el mapa.') : null}
+    >
+      {list.length > 0 && (
+        <ul className="home-rows">
+          {shown.map((p) => (
+            <Row key={p.key} icon={<StatusIcon type={p.type} status="found" />} title={p.label} meta={p.note ? `${p.where}. ${p.note}` : p.where} onPick={() => onShow(p.pick)} />
+          ))}
+        </ul>
+      )}
+      {rest > 0 && (
+        <button type="button" className="btn-link home-more" onClick={() => setAll(true)}>
+          Ver {rest} más
+        </button>
+      )}
+    </Card>
+  );
+}
+
+/** @param {{ world: object, marks: object[], markers: object[], onShow: (pick: object) => void }} props */
+export function RecentCard({ world, marks, markers, onShow }) {
+  const days = byDay(recentActivity({ world, marks, markers }));
+  return (
+    <Card id="inicio-ultimo" title="Lo último que hiciste">
+      {days.map((day) => (
+        <div key={day.label} className="home-day">
+          <h3 className="home-day-title">{day.label}</h3>
+          <ul className="home-rows">
+            {day.items.map((a) => (
+              <Row
+                key={a.key}
+                icon={a.marker ? <MarkerChip marker={a.marker} size={28} /> : a.type ? <StatusIcon type={a.type} status={a.status} /> : <FeatureIcon icon="sprout" />}
+                title={a.text}
+                onPick={a.pick && (() => onShow(a.pick))}
+              />
+            ))}
+          </ul>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+/** Lo primero que conviene hacer en un mundo sin nada anotado. */
+const FIRST_STEPS = [
+  { id: 'add-marker', title: 'Guarda dónde está tu casa', meta: 'Con un marcador no la pierdes.', intent: { type: 'marker', initial: { category: 'base' } } },
+  { id: 'nearest', title: 'Busca la aldea más cercana', meta: 'Desde el centro de tu mapa.', intent: findIntent({ kind: 'structure', id: 'village', dim: 'overworld' }) },
+  { id: 'here', title: 'Di dónde estás', meta: 'Te dice hacia dónde caminar.', intent: { type: 'tool', tool: 'here' } },
+];
+
+/** @param {{ onIntent: (intent: object) => void }} props */
+export function StartCard({ onIntent }) {
+  return (
+    <Card id="inicio-empezar" title="Para empezar">
+      <ul className="home-rows">
+        {FIRST_STEPS.map((s) => (
+          <Row key={s.id} icon={<FeatureIcon icon={featureOf(s.id).icon} />} title={s.title} meta={s.meta} onPick={() => onIntent(s.intent)} />
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+const GAME_GUIDES = featuresByCategory().find((c) => c.id === 'guides').features;
+
+/** @param {{ onOpen: (id: string) => void, onAll: () => void }} props */
+export function GuidesCard({ onOpen, onAll }) {
+  return (
+    <section className="home-card" aria-labelledby="inicio-guias">
+      <div className="home-card-head">
+        <h2 id="inicio-guias">Guías del juego</h2>
+        <button type="button" className="btn-link home-more" onClick={onAll}>
+          Ver toda la Guía
+        </button>
+      </div>
+      <ul className="home-guides">
+        {GAME_GUIDES.map((g) => (
+          <li key={g.id}>
+            <button type="button" className="slot-item" title={g.summary} data-feature={g.id} onClick={() => onOpen(g.id)}>
+              <FeatureSlot icon={g.icon} />
+              <span className="slot-label">{g.short}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

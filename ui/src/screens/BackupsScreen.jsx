@@ -129,7 +129,7 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
               {exporter.exportingId ? 'Exportando…' : 'Exportar este mundo'}
             </button>
           )}
-          <button type="button" className="btn btn-primary" onClick={backupNow} disabled={creating === 'busy'}>
+          <button type="button" className="btn btn-primary" data-spot="backup-now" onClick={backupNow} disabled={creating === 'busy'}>
             <Icon name="backups" size={16} strokeWidth={2.2} />
             {creating === 'busy' ? 'Respaldando…' : creating === 'done' ? 'Respaldo listo' : 'Respaldar ahora'}
           </button>
@@ -207,7 +207,7 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
 
         <section aria-labelledby="historial" className="section">
           <div className="section-head">
-            <h2 id="historial" className="section-title">
+            <h2 id="historial" className="section-title" data-spot="history">
               Historial
             </h2>
             {list?.length > 0 && <span className="section-note">{historyNote(list, keep)}</span>}

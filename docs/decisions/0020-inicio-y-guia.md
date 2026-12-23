@@ -1,0 +1,53 @@
+# 0020. Inicio, la Guía y las guías del juego
+
+Fecha: 2026-12-23. Estado: aceptada.
+
+## Contexto
+
+La app ya tenía muchas funciones, pero había que conocerlas para encontrarlas: están repartidas entre el menú de herramientas, los filtros, el panel de una estructura, el menú de un punto y Ajustes. Quien muere en el juego no piensa "Estoy aquí", piensa "me morí". Y al jugar hacen falta respuestas que no son de la app, como qué lleva una poción o a qué altura hay diamante.
+
+Lo que no se podía romper:
+
+- Una ayuda que se queda vieja es peor que no tener. Tiene que ser difícil cambiar algo y olvidar explicarlo.
+- `core/` no sabe de pantallas ni de plataformas (AGENTS.md, regla 1).
+- En el teléfono no hay respaldos en carpeta, archivos ni mundos de la PC: ahí la ayuda no puede mandar a un botón que no existe.
+- La app no ve el juego. No sabe qué hiciste; solo lo que anotaste.
+
+## Decisión
+
+### Una sola lista
+
+- **Cada función tiene una ficha en `core/guide/features.mjs`**: qué hace, pasos, cuándo sirve, palabras y situaciones con las que se busca, y a dónde lleva "Probar". De esa lista salen la Guía, el buscador y la barra de Inicio. Con los textos en cada pantalla habría tres versiones de lo mismo.
+- **"Probar" abre justo eso** con la misma navegación de siempre: `intent` para lo que hace el mapa y `spot` para señalar un botón de otra pantalla. Regresa a la ficha.
+- **Las guías del juego son una categoría más**, la primera. Su lista (`core/guides/registry.mjs`) va aparte porque cada una tiene su propia pantalla y sus datos por versión.
+
+### Las pruebas la mantienen viva
+
+`ui/src/screens/guide/coverage.test.mjs` compara la lista con lo que la app tiene de verdad: herramientas (`MAP_TOOLS`), pantallas (`NAV_ITEMS`), menú de un punto (`pointMenuItems`), ajustes, capacidades y guías del juego. Falla si algo no tiene ficha, si una ficha explica algo que ya no existe, si nombra un botón que no está en la interfaz o si "Probar" no lleva a ningún lado. El mensaje dice qué falta y dónde agregarlo.
+
+No puede saber si un paso está bien explicado ni si cambió lo que hace un botón con el mismo nombre. Para eso está la regla 11 de AGENTS.md: la ficha se cambia junto con la función.
+
+### Inicio
+
+- **El buscador toma el lugar de la pantalla mientras se escribe.** Junta situaciones, funciones, guías, marcadores, notas, estructuras, biomas y coordenadas. Usa lo que ya resolvía la búsqueda del mapa.
+- **"Lo último que hiciste" sale de las fechas de marcas y marcadores.** No se guarda un historial: sería otra cosa que respaldar, sincronizar y borrar. Por eso de cada cosa se ve solo lo último, y lo borrado no aparece.
+- **"Te falta completar" es lo que está en Encontrada**, del más cercano al más lejano, desde "Tú" o desde donde quedó el mapa.
+- **Con mundos, la app sigue abriendo en el mapa.** Sin mundos, en Inicio: "Aquí va tu mundo" pide la semilla con el mismo formulario de siempre.
+- **Las teclas 1 a 9 solo funcionan en Inicio** y nunca mientras se escribe o hay un diálogo abierto. En el mapa ya hay otras teclas.
+
+### Lo anotado en las guías se queda en el equipo
+
+Lo que palomeas en una guía del juego (ingredientes, encantamientos que ya tienes) se guarda por mundo en `localStorage` (`atlas.guides`), no en la base:
+
+- Es una lista de pendientes del momento, no un dato del mundo como una marca o un marcador.
+- En la base habría que migrar el esquema, respaldarlo y decidir cómo se une cuando dos dispositivos palomean cosas distintas (ADR 0014).
+- Es lo mismo que ya se hace con "Tú" (ADR 0018) y con dónde quedó el mapa.
+
+## Consecuencias
+
+- Agregar una herramienta, una pantalla o un ajuste sin su ficha hace fallar `npm test`.
+- Cambiar el texto de un botón que nombra una ficha también. Es a propósito.
+- Lo palomeado en la PC no se ve en el teléfono y no va en los respaldos. Si alguien lo pide, hay que pasarlo a la base.
+- Las guías del juego dependen de datos que cambian con Minecraft. Cada dato dice desde qué versión vale y hay que revisarlos cuando sale una nueva.
+- En el teléfono la Guía no está en la barra de abajo, donde no caben seis botones: se abre desde Inicio.
+- Con seis pantallas, en la ventana más chica la navegación va sin íconos para quedar en un renglón.

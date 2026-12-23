@@ -20,7 +20,7 @@ export default function MapHeader({ world, spawn, dim, onDim, search, onAddMarke
           </span>
         </div>
       </div>
-      <div role="group" aria-label="Dimensión" className="map-dims">
+      <div role="group" aria-label="Dimensión" className="map-dims" data-spot="dimensions">
         {DIMS.map((d) => (
           <button key={d} type="button" aria-pressed={dim === d} onClick={() => onDim(d)}>
             {DIM_LABELS[d]}

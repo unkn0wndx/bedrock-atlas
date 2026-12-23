@@ -1,4 +1,20 @@
-// Inicio: seguir donde te quedaste, atajos y lo último del mundo abierto.
+// Inicio: buscar por lo que te pasó, la barra rápida, seguir donde te quedaste, lo que te falta
+// completar, lo último que hiciste y las guías del juego. Sin mundos, "Aquí va tu mundo". Las
+// partes están en screens/home/.
+
+import { useState } from 'react';
+import { useBackHandler } from '../components/back-button.js';
+import WorldSwitch from '../components/WorldSwitch.jsx';
+import { usePhoneLayout } from '../components/phone.js';
+import { openFeature } from './guide/open-feature.js';
+import ContinueCard from './home/ContinueCard.jsx';
+import FirstWorld from './home/FirstWorld.jsx';
+import { GuidesCard, PendingCard, RecentCard, StartCard } from './home/HomeCards.jsx';
+import HomeSearch from './home/HomeSearch.jsx';
+import QuickBar from './home/QuickBar.jsx';
+import { useLastPlace, useWorldNotes } from './home/use-world-notes.js';
+import './guides/kit/guides.css';
+import './home/home.css';
 
 /**
  * @param {{
@@ -12,14 +28,70 @@
  *   onWorldsChanged: () => Promise<void>,
  * }} props
  */
-export default function HomeScreen({ onNavigate }) {
+export default function HomeScreen({ world, dataVersion, onNavigate, onOpenWorld, onWorldsChanged }) {
+  if (!world) return <FirstWorld onNavigate={onNavigate} onOpenWorld={onOpenWorld} onWorldsChanged={onWorldsChanged} />;
+  return <WorldHome key={world.id} world={world} dataVersion={dataVersion} onNavigate={onNavigate} />;
+}
+
+const HERE = { screen: 'home', label: 'Inicio' };
+
+function WorldHome({ world, dataVersion, onNavigate }) {
+  const phone = usePhoneLayout();
+  const [text, setText] = useState('');
+  const notes = useWorldNotes(world.id, dataVersion);
+  const place = useLastPlace(world);
+
+  const searching = text.trim() !== '';
+  const toMap = (intent = null) => onNavigate('map', { intent });
+  const show = (pick) => toMap({ type: 'pick', pick });
+  // En el teléfono la Guía no está abajo: lleva su propio regreso.
+  const openGuide = () => onNavigate('guide', { returnTo: phone ? HERE : null });
+  useBackHandler(searching, () => setText(''));
+  const empty = notes.ready && !notes.error && !notes.marks.length && !notes.markers.length;
+
+  const bar = (
+    <QuickBar
+      phone={phone}
+      onPick={(feature) => (feature.id === 'guide' ? openGuide() : openFeature(feature, { world, onNavigate }))}
+    />
+  );
+  const seguir = <ContinueCard world={world} place={place} notes={notes} onOpen={() => toMap()} />;
+  const guides = <GuidesCard onOpen={(id) => onNavigate('guide', { page: id, returnTo: HERE })} onAll={openGuide} />;
+  const activity = notes.ready && !notes.error && (
+    <>
+      {empty ? <StartCard onIntent={toMap} /> : <PendingCard marks={notes.marks} place={place} onShow={show} />}
+      <RecentCard world={world} marks={notes.marks} markers={notes.markers} onShow={show} />
+    </>
+  );
+
   return (
     <div className="screen">
-      <div className="page">
-        <h1 className="page-title">Inicio</h1>
-        <button type="button" className="btn" onClick={() => onNavigate('map')}>
-          Seguir en el mapa
-        </button>
+      <div className="page home" data-phone={phone || undefined}>
+        <h1 className={phone ? 'visually-hidden' : 'page-title'}>{phone ? 'Inicio' : '¿Qué quieres hacer?'}</h1>
+        {phone && !searching && (
+          <div className="home-top">
+            <WorldSwitch world={world} onOpen={() => onNavigate('worlds')} />
+            {seguir}
+            {bar}
+          </div>
+        )}
+        {/* Con su key, el campo no pierde lo escrito ni el foco cuando cambia lo de alrededor. */}
+        <HomeSearch key="buscar" world={world} phone={phone} text={text} onText={setText} onNavigate={onNavigate} />
+        {!searching && !phone && bar}
+        {!searching && notes.error && (
+          <div className="notice notice-error" role="alert">
+            <span>No se pudieron leer tus marcas y marcadores: {notes.error}</span>
+          </div>
+        )}
+        {!searching && (
+          <div className="home-columns">
+            <div className="home-column">
+              {!phone && seguir}
+              {guides}
+            </div>
+            <div className="home-column">{activity}</div>
+          </div>
+        )}
       </div>
     </div>
   );

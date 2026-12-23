@@ -1,10 +1,11 @@
-// Imágenes chicas del mapa de biomas, hechas con el motor: miniaturas de las tarjetas
-// y la "foto del mapa" que se guarda antes de cambiar la generación de un mundo.
+// Imágenes chicas del mapa de biomas, hechas con el motor: miniaturas de las tarjetas, el
+// pedazo de mapa de Inicio y la "foto del mapa" que se guarda antes de cambiar la generación de un mundo.
 // El mapa interactivo vive en ui/src/map; esto solo pinta un rectángulo de biomas.
 
 import { DIM } from '../../../engine/index.mjs';
 import { loadSharedEngine } from '../api/generations.js';
 import { buildPalette, paintIds } from '../map/palette.mjs';
+import { SCALES } from '../map/view.mjs';
 
 // Misma paleta suavizada que el mapa interactivo, para que miniaturas y fotos se vean igual.
 let palette = null;
@@ -70,6 +71,41 @@ export function worldThumbnailUrl(world) {
     thumbnails.set(key, job);
   }
   return thumbnails.get(key);
+}
+
+/** Lado mínimo de una celda en el pedazo de mapa de Inicio, en píxeles: se ve bien y es rápido. */
+const PREVIEW_CELL_PX = 2;
+
+/**
+ * Un pedazo del mapa, como se vería al abrirlo ahí.
+ * @param {{ seed: string, genVersion: string }} world
+ * @param {{ dim: 'overworld'|'nether'|'end', cx: number, cz: number, bpp: number }} view  el centro en bloques y los bloques por píxel
+ * @param {{ width: number, height: number }} size  en píxeles
+ * @returns {Promise<{ url: string, left: number, top: number, width: number, height: number }>}
+ *   url: blob:, hay que soltarla con URL.revokeObjectURL. left y top: píxeles desde el centro de la vista
+ */
+export async function mapPreview(world, { dim, cx, cz, bpp }, { width, height }) {
+  const engine = await loadSharedEngine();
+  await breathe();
+  const scale = SCALES.find((s) => s / bpp >= PREVIEW_CELL_PX) ?? SCALES.at(-1);
+  const col = Math.floor((cx - (width / 2) * bpp) / scale);
+  const row = Math.floor((cz - (height / 2) * bpp) / scale);
+  const cols = Math.ceil((width * bpp) / scale) + 1;
+  const rows = Math.ceil((height * bpp) / scale) + 1;
+  const rgba = biomeRgba(engine, { seed: world.seed, genVersion: world.genVersion, dim, x0: col * scale, z0: row * scale, width: cols, height: rows, scale });
+  const url = URL.createObjectURL(await toPngBlob(rgba, cols, rows));
+  return { url, left: (col * scale - cx) / bpp, top: (row * scale - cz) / bpp, width: (cols * scale) / bpp, height: (rows * scale) / bpp };
+}
+
+/** Dónde aparece tu personaje la primera vez, calculado con el motor. */
+export async function estimateSpawn({ seed, genVersion }) {
+  const engine = await loadSharedEngine();
+  const world = engine.world({ version: genVersion, seed, dim: DIM.overworld });
+  try {
+    return world.estimateSpawn();
+  } finally {
+    world.dispose();
+  }
 }
 
 /**

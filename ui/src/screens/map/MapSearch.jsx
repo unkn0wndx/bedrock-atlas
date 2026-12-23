@@ -79,11 +79,13 @@ function TypeSection({ section, onPick, onShowType }) {
  *   scope: Parameters<typeof typeSections>[1],
  *   onPick: (result: object) => void,
  *   onShowType: (type: string) => void,
+ *   ask?: { text: string, key: number }|null,
  * }} props
  *   scope: lo que hay en el mapa (typeSections). onPick recibe uno de los resultados que
- *   describe map-search.mjs. onShowType: muestra en el mapa un tipo oculto.
+ *   describe map-search.mjs. onShowType: muestra en el mapa un tipo oculto. ask: otra pantalla
+ *   pidió buscar: con `key` nueva, pone ese texto y deja el campo listo para escribir.
  */
-export default function MapSearch({ worldId, dim, scope, onPick, onShowType }) {
+export default function MapSearch({ worldId, dim, scope, onPick, onShowType, ask = null }) {
   const id = useId();
   const [text, setText] = useState('');
   /** Marcadores y notas que encontró la base de datos (null: todavía no se busca). */
@@ -94,6 +96,15 @@ export default function MapSearch({ worldId, dim, scope, onPick, onShowType }) {
   const boxRef = useRef(null);
   const inputRef = useRef(null);
   const quietFocusRef = useRef(false);
+
+  const askKey = ask?.key;
+  useEffect(() => {
+    if (!askKey) return;
+    setText(ask.text);
+    setOpen(true);
+    inputRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askKey]);
 
   const query = text.trim();
   useEffect(() => {

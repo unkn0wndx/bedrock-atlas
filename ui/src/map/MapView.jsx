@@ -466,6 +466,7 @@ export default function MapView({
     ref,
     () => ({
       getView: () => pickView(viewRef.current),
+      getSize: () => sizeRef.current,
       setView: (v) => setView({ cx: v.cx, cz: v.cz, bpp: clampBpp(v.bpp) }),
       centerOn: (x, z, bpp) => setView((v) => pickView(centerOn(v, x, z, bpp ?? v.bpp))),
       // Muestra todos esos bloques (lo de una herramienta); coverBottom: lo que tapa el panel de abajo.
@@ -1060,13 +1061,13 @@ export default function MapView({
       </div>
 
       <div className="map-controls" data-map-overlay>
-        <button type="button" aria-label="Acercar" title="Acercar" onClick={() => zoomAround(2)}>
+        <button type="button" data-spot="zoom" aria-label="Acercar" title="Acercar" onClick={() => zoomAround(2)}>
           <Icon name="plus" size={20} />
         </button>
         <button type="button" aria-label="Alejar" title="Alejar" onClick={() => zoomAround(0.5)}>
           <Icon name="minus" size={20} />
         </button>
-        <button type="button" aria-label="Centrar en el spawn" title="Centrar en el spawn" onClick={onCenterSpawn}>
+        <button type="button" data-spot="spawn" aria-label="Centrar en el spawn" title="Centrar en el spawn" onClick={onCenterSpawn}>
           <Icon name="spawn" size={18} />
         </button>
         <button type="button" aria-label="Ir a coordenadas" title="Ir a coordenadas" onClick={onGoTo}>
@@ -1096,7 +1097,7 @@ export default function MapView({
           </button>
         )}
         {onSnapshot && (
-          <button type="button" aria-label="Guardar foto del mapa" title="Guardar foto del mapa" onClick={onSnapshot}>
+          <button type="button" data-spot="snapshot" aria-label="Guardar foto del mapa" title="Guardar foto del mapa" onClick={onSnapshot}>
             <Icon name="camera" size={18} />
           </button>
         )}
