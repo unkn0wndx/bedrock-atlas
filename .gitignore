@@ -16,3 +16,4 @@ keystore.properties
 
 # Credenciales de Google: nunca se suben (ADR 0019)
 client_secret*.json
+platform/desktop/google-client.json

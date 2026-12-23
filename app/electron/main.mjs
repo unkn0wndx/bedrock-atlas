@@ -20,8 +20,9 @@
 //   npm run smoke   --smoke: ventana oculta, revisa window.atlas y sale con 0 o 1
 //   npm run dist    instalador en release/; la app instalada corre desde resources/app.asar
 //   ATLAS_MOCK=1    fuerza los datos de ejemplo en memoria (solo en desarrollo)
+//   ATLAS_GOOGLE_CLIENT=<ruta>  las credenciales de Google para probar «Conectar con Google» en desarrollo (ADR 0019)
 
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, safeStorage, session, shell } from 'electron';
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -37,6 +38,9 @@ const ROOT = resolve(HERE, '..', '..');
 const DIST_UI = join(ROOT, 'dist-ui');
 const SERVICES_FILE = join(ROOT, 'platform', 'desktop', 'services.mjs');
 const RECOVERY_FILE = join(ROOT, 'platform', 'desktop', 'recovery.mjs');
+const GOOGLE_AUTH_FILE = join(ROOT, 'platform', 'desktop', 'google-auth.mjs');
+/** Las credenciales de Google de la app instalada: las pone scripts/google-client.mjs al compilar. */
+const GOOGLE_CLIENT_FILE = join(ROOT, 'platform', 'desktop', 'google-client.json');
 const PRELOAD = join(HERE, 'preload.cjs');
 
 const DEV_URL = process.env.ATLAS_DEV_SERVER_URL || null;
@@ -104,8 +108,7 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
 } else {
   app.on('second-instance', () => {
     if (mainWindow) {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
+      focusMainWindow();
     } else if (loadUi && quitFlow.reopen()) {
       // La ventana ya se cerró y se está terminando el respaldo: en vez de salir, se abre otra vez.
       openMainWindow();
@@ -159,6 +162,12 @@ async function start() {
   loadUi();
 }
 
+function focusMainWindow() {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+}
+
 function openMainWindow() {
   const win = createWindow();
   mainWindow = win;
@@ -196,10 +205,31 @@ async function loadServices(dataDir) {
 /** Los servicios de verdad, o null si los datos están dañados y el usuario prefirió cerrar. */
 async function openDesktopServices(dataDir) {
   const { createServices } = await import(pathToFileURL(SERVICES_FILE).href);
-  const create = (options) => createServices({ dataDir, ...options });
+  const google = SMOKE ? null : await openGoogle(dataDir);
+  const create = (options) => createServices({ dataDir, google, ...options });
   if (SMOKE) return create(); // nunca abre diálogos
   const { createRecovery } = await import(pathToFileURL(RECOVERY_FILE).href);
   return openWithRecovery({ create, createRecovery: () => createRecovery({ dataDir }), ask: (options) => dialog.showMessageBox(options) });
+}
+
+/** El permiso de Google (ADR 0019), o null si esta copia de la app no trae sus credenciales. */
+async function openGoogle(dataDir) {
+  const { GOOGLE_VAULT_FILE, createFileVault, createGoogleAuth, readGoogleClient } = await import(pathToFileURL(GOOGLE_AUTH_FILE).href);
+  const client = readGoogleClient((!app.isPackaged && process.env.ATLAS_GOOGLE_CLIENT) || GOOGLE_CLIENT_FILE);
+  if (!client) return null;
+  const auth = createGoogleAuth({
+    client,
+    vault: createFileVault(join(dataDir, GOOGLE_VAULT_FILE), safeStorage),
+    open: (url) => shell.openExternal(url),
+  });
+  return {
+    ...auth,
+    async connect() {
+      const connected = await auth.connect();
+      focusMainWindow(); // el permiso se dio en el navegador: la app vuelve al frente
+      return connected;
+    },
+  };
 }
 
 // ---------- IPC ----------

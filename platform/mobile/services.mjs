@@ -6,7 +6,7 @@
 // .atlas.json, diálogos, actualizaciones) igual existe, pero falla con un mensaje en
 // español; `app.info().capabilities` le dice a la interfaz qué esconder.
 //
-// La sincronización por carpeta (ADR 0009) está en sync.mjs: la carpeta se lee y se escribe
+// La sincronización por carpeta (ADR 0009) está en core/sync/port-sync.mjs: la carpeta se lee y se escribe
 // con el plugin FolderAccess desde la ventana (`folder`, ver host.mjs). La sincronización en
 // segundo plano solo corre si se llama a `startBackgroundSync()`; `lifecycle` dice cuándo la
 // app se va al fondo o vuelve. Ninguno de los dos es parte de window.atlas.
@@ -17,9 +17,10 @@ import { MOBILE_CAPABILITIES } from '../../core/api/capabilities.mjs';
 import { MIGRATIONS, createRepositories, getSchemaVersion, migrate, readableDbError } from '../../core/db/index.mjs';
 import { gameVersionText } from '../../core/db/validate.mjs';
 import { cleanDeviceName, isDeviceId } from '../../core/sync/index.mjs';
+import { createPortSync } from '../../core/sync/port-sync.mjs';
 import { loadEngine, toSeed } from '../../engine/index.mjs';
 import { MOBILE_METHODS } from './methods.mjs';
-import { createMobileSync } from './sync.mjs';
+import { PHONE_FOLDER } from './sync-folder.mjs';
 
 /** Mensajes de lo que no está en el teléfono. Los ve el usuario. */
 export const UNAVAILABLE = Object.freeze({
@@ -51,7 +52,7 @@ const unavailable = (message) => async () => {
  *   folder?: import('../../core/sync/folder-port.mjs').FolderPort|null,
  *   google?: import('../../core/sync/folder-port.mjs').FolderPort|null,
  *   device?: { id?: string, name?: string }|null,
- *   syncTiming?: Partial<typeof import('./sync.mjs').MOBILE_SYNC_TIMING>,
+ *   syncTiming?: Partial<typeof import('../../core/sync/port-sync.mjs').PORT_SYNC_TIMING>,
  * }} options
  *   - db: conexión abierta con la forma de DatabaseSync (platform/mobile/sqlite.mjs). Los servicios la migran.
  *   - dataDir: dónde viven los datos, solo para mostrarlo.
@@ -126,8 +127,9 @@ export async function createMobileServices({
     return repos;
   };
 
-  const sync = createMobileSync({
+  const sync = createPortSync({
     folder: deviceId ? folder : null,
+    folderKind: PHONE_FOLDER,
     google: deviceId ? google : null,
     deviceId: deviceId ?? globalThis.crypto.randomUUID(),
     appVersion,

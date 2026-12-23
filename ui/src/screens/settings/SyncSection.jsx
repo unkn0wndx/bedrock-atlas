@@ -6,7 +6,7 @@
 // En el teléfono (sin `folderPaths`) la carpeta se elige con el selector de Android, que no
 // sugiere ninguna ni muestra rutas: los textos guían para elegir la misma carpeta de la PC.
 
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
 import { useCapabilities } from '../../api/capabilities.js';
 import { friendlyFolder } from '../../components/format.js';
@@ -29,6 +29,7 @@ export default function SyncSection({ settings, save, onError }) {
   const [name, setName] = useState(settings.deviceName ?? '');
   const [now, setNow] = useState(() => new Date());
   const [connecting, setConnecting] = useState(false);
+  const attempt = useRef(0);
   const ids = { google: useId(), folder: useId(), name: useId(), nameHelp: useId(), state: useId() };
   const folder = settings.syncFolder ?? null;
   const google = isGooglePlace(folder);
@@ -60,14 +61,17 @@ export default function SyncSection({ settings, save, onError }) {
     }
   }
 
+  // En la PC el permiso se da en el navegador: si se cerró, se puede abrir otra vez sin esperar, y
+  // solo cuenta el último intento.
   async function connectGoogle() {
+    const mine = ++attempt.current;
     setConnecting(true);
     try {
       await chooseFolder(await atlas.sync.connectGoogle());
     } catch (err) {
       onError(err.message);
     } finally {
-      setConnecting(false);
+      if (mine === attempt.current) setConnecting(false);
     }
   }
 
@@ -107,6 +111,11 @@ export default function SyncSection({ settings, save, onError }) {
                 Lo más fácil: conecta la misma cuenta de Google en cada dispositivo. La app solo puede ver su propia carpeta, no el resto de tu Drive.
               </span>
             )}
+            {connecting && !phone && (
+              <span className="setting-help" role="status">
+                Sigue en tu navegador: elige tu cuenta y acepta. Si cerraste la página, ábrela otra vez.
+              </span>
+            )}
           </div>
           <div className="sync-buttons">
             {google ? (
@@ -114,8 +123,8 @@ export default function SyncSection({ settings, save, onError }) {
                 Desconectar
               </button>
             ) : (
-              <button type="button" className={folder ? 'btn' : 'btn btn-primary'} onClick={connectGoogle} disabled={connecting} aria-describedby={ids.google}>
-                {connecting ? 'Conectando…' : 'Conectar con Google'}
+              <button type="button" className={folder ? 'btn' : 'btn btn-primary'} onClick={connectGoogle} disabled={connecting && phone} aria-describedby={ids.google}>
+                {!connecting ? 'Conectar con Google' : phone ? 'Conectando…' : 'Abrir otra vez'}
               </button>
             )}
           </div>

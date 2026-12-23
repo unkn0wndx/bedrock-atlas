@@ -19,8 +19,7 @@ import { createServices } from '../desktop/services.mjs';
 import { createFolderPort, createGoogleToken, createHostClient, serveHostRequest } from './host.mjs';
 import { createMobileServices } from './services.mjs';
 import { openMemoryDatabase } from './sqlite.mjs';
-import { folderLabel, isTreeUri } from './sync-folder.mjs';
-import { SYNC_UNAVAILABLE } from './sync.mjs';
+import { SYNC_UNAVAILABLE, folderLabel, isTreeUri } from './sync-folder.mjs';
 
 const MIN = 60_000;
 const START = Date.UTC(2026, 11, 22, 21, 5);

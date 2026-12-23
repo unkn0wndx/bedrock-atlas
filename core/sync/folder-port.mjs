@@ -66,23 +66,49 @@ export async function readFolder(folder, uri, ownDeviceId) {
       own.push(f);
       continue;
     }
-    const copy = f.name !== syncFileName(deviceId);
-    try {
-      if (Number(f.size) > SYNC_FILE_MAX_BYTES) throw new Error('El archivo es demasiado grande.');
-      const text = await folder.read(uri, f.name, f.id);
-      entries.push({ deviceId, copy, file: parseSyncFile(String(text), { expectedDeviceId: deviceId }), problem: null });
-    } catch (error) {
-      if (error?.code === 'NO_ACCESS') throw new Error(folderErrorMessage(error));
-      const problem =
-        error?.code === 'NOT_FOUND'
-          ? 'El archivo desapareció mientras se leía. Se vuelve a intentar solo.'
-          : error?.code === 'TIMEOUT'
-            ? 'El archivo tardó demasiado en abrirse (puede que la nube lo esté bajando). Se vuelve a intentar solo.'
-            : error?.message || 'No se pudo leer el archivo.';
-      entries.push({ deviceId, copy, file: null, problem });
-    }
+    entries.push((await readEntry(folder, uri, f, deviceId)).entry);
   }
   return { entries: newestPerDevice(entries), own };
+}
+
+/**
+ * Lee un archivo de la lista. `unknown`: no se sabe qué trae (no se pudo leer, o es de una versión
+ * más nueva de la app); si solo está dañado es false.
+ */
+async function readEntry(folder, uri, f, deviceId) {
+  const copy = f.name !== syncFileName(deviceId);
+  try {
+    if (Number(f.size) > SYNC_FILE_MAX_BYTES) throw new Error('El archivo es demasiado grande.');
+    const text = await folder.read(uri, f.name, f.id);
+    return { entry: { deviceId, copy, file: parseSyncFile(String(text), { expectedDeviceId: deviceId }), problem: null }, unknown: false };
+  } catch (error) {
+    if (error?.code === 'NO_ACCESS') throw new Error(folderErrorMessage(error));
+    const problem =
+      error?.code === 'NOT_FOUND'
+        ? 'El archivo desapareció mientras se leía. Se vuelve a intentar solo.'
+        : error?.code === 'TIMEOUT'
+          ? 'El archivo tardó demasiado en abrirse (puede que la nube lo esté bajando). Se vuelve a intentar solo.'
+          : error?.message || 'No se pudo leer el archivo.';
+    return { entry: { deviceId, copy, file: null, problem }, unknown: error?.code != null };
+  }
+}
+
+/**
+ * Lo que este dispositivo había dejado (contando las copias), para unirlo después de recuperar una
+ * base dañada. Null si no hay nada que sirva; falla si no se sabe qué trae: antes de reescribirlo
+ * hay que poder leerlo.
+ * @param {FolderFile[]} own los archivos propios que dio readFolder
+ * @returns {Promise<import('./round.mjs').FolderEntry|null>}
+ */
+export async function readOwnDevice(folder, uri, deviceId, own) {
+  const entries = [];
+  for (const f of own) {
+    const { entry, unknown } = await readEntry(folder, uri, f, deviceId);
+    if (unknown) throw new Error(`Todavía no se pudo leer lo que este dispositivo había guardado. ${entry.problem}`);
+    entries.push(entry);
+  }
+  const [newest] = newestPerDevice(entries);
+  return newest?.file ? newest : null;
 }
 
 /** El archivo propio tal como está en la carpeta (o null si no está o no se puede leer). */

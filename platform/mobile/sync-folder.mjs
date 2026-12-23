@@ -38,4 +38,9 @@ export function folderLabel(uri, info = null) {
   return name || provider || 'Carpeta elegida';
 }
 
+export const SYNC_UNAVAILABLE = 'La sincronización solo funciona en la app del teléfono (aquí no está el selector de carpetas).';
+
+/** Lo propio de la carpeta del teléfono para createPortSync (core/sync/port-sync.mjs). */
+export const PHONE_FOLDER = Object.freeze({ accepts: isTreeUri, label: folderLabel, unavailable: SYNC_UNAVAILABLE });
+
 const clean = (text) => (typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, 80) : '');

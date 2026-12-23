@@ -37,6 +37,9 @@ import {
   buildSyncFile,
   cleanDeviceName,
   collectRemotes,
+  createGoogleDrivePort,
+  GOOGLE_PLACE,
+  isGooglePlace,
   parseReviveRecord,
   planSync,
   reviveRecord,
@@ -45,6 +48,7 @@ import {
   syncFileDataKey,
   withConflicts,
 } from '../../core/sync/index.mjs';
+import { createPortSync } from '../../core/sync/port-sync.mjs';
 import {
   WORLD_FILE_MAX_BYTES,
   buildWorldFile,
@@ -104,6 +108,15 @@ const SYNC_TIMING = Object.freeze({
   retry: 30_000, // si algo falló (la carpeta no estaba, el archivo estaba ocupado)
 });
 
+/** Cuánto se espera a Google al cerrar la app (ms). */
+const GOOGLE_QUIT_MS = 4_000;
+
+/** Espera a `promise`, pero no más de `ms`. */
+function withinTime(promise, ms) {
+  let timer;
+  return Promise.race([promise, new Promise((resolve) => (timer = setTimeout(resolve, ms)))]).finally(() => clearTimeout(timer));
+}
+
 function readAppVersion() {
   try {
     return JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version ?? '0.0.0';
@@ -125,6 +138,7 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  *   syncTiming?: Partial<typeof SYNC_TIMING>,
  *   backupTiming?: Partial<typeof BACKUP_TIMING>,
  *   ignoreDamage?: boolean,
+ *   google?: { connect: () => Promise<boolean>, getToken: (options?: { rejected?: string }) => Promise<string>, forget: () => Promise<void>, fetch?: typeof globalThis.fetch }|null,
  * }} options
  *   - dataDir: carpeta de datos de la app (en Electron, `app.getPath('userData')`). Ahí vive atlas.db.
  *   - env: variables de entorno de donde salen OneDrive, Documentos y la carpeta del juego.
@@ -134,6 +148,7 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  *   - hostName: nombre de la PC, para el nombre del dispositivo por defecto.
  *   - syncTiming: tiempos de la sincronización en segundo plano (para pruebas).
  *   - backupTiming: tiempos de la revisión de respaldos con la app abierta (para pruebas).
+ *   - google: el permiso para Google Drive (platform/desktop/google-auth.mjs); null: la app no trae sus credenciales.
  *   - ignoreDamage: abre aunque se sepa que una parte de la base está dañada (lo pidió el usuario).
  */
 export async function createServices({
@@ -146,6 +161,7 @@ export async function createServices({
   syncTiming = {},
   backupTiming = {},
   ignoreDamage = false,
+  google = null,
 } = /** @type {any} */ ({})) {
   if (!dataDir) throw new Error('Falta la carpeta de datos de la app');
   const dir = resolve(dataDir);
@@ -514,12 +530,32 @@ export async function createServices({
     /** El último archivo propio escrito: carpeta, contenido y huella en el disco (para no reescribirlo igual). */
     written: { folder: /** @type {string|null} */ (null), key: /** @type {string|null} */ (null), stamp: /** @type {string|null} */ (null) },
   };
+  /**
+   * Con Google Drive (ADR 0019) todo va por aquí, fuera de la cola de la base: internet puede
+   * tardar. Con una carpeta, por lo de abajo. Es una cosa o la otra: cada parte solo ve su ajuste.
+   */
+  const cloud = createPortSync({
+    google: google && createGoogleDrivePort({ getToken: google.getToken, forget: google.forget, ...(google.fetch && { fetch: google.fetch }) }),
+    deviceId,
+    appVersion,
+    now,
+    exclusive,
+    repos: r,
+    getEngine,
+    safetyCopy: (kind) => makeBackup(kind),
+    timing: syncTiming,
+  });
+  const cloudSettings = (s) => ({ ...s, syncFolder: isGooglePlace(s.syncFolder) ? s.syncFolder : null });
+  const onGoogle = () => cloud.status().folder !== null;
+
   /** Copia de los ajustes de sincronización, para dar el estado sin esperar la cola. */
   let syncConf = { folder: /** @type {string|null} */ (null), deviceName: '' };
   function readSyncConf() {
     const s = r().settings.get();
-    const changed = s.syncFolder !== syncConf.folder;
-    syncConf = { folder: s.syncFolder, deviceName: s.deviceName };
+    cloud.settingsChanged(cloudSettings(s));
+    const folder = isGooglePlace(s.syncFolder) ? null : s.syncFolder;
+    const changed = folder !== syncConf.folder;
+    syncConf = { folder, deviceName: s.deviceName };
     if (changed) {
       sync.lastSyncAt = null;
       sync.lastError = null;
@@ -622,6 +658,11 @@ export async function createServices({
   /** @returns {import('../../core/api/contract.mjs').SyncStatus} */
   function syncStatus() {
     const folder = syncConf.folder;
+    const drive = cloud.status();
+    // Lo que llegó por los dos lados desde que se abrió la app: la interfaz mira si `revision` cambió.
+    const revision = sync.revision + drive.revision;
+    const joined = [...sync.joined, ...drive.joined].map((j) => ({ ...j }));
+    if (drive.folder) return { ...drive, suggestedFolder, revision, joined };
     return {
       state: !folder ? 'off' : sync.running ? 'syncing' : sync.lastError ? 'error' : 'idle',
       folder,
@@ -630,10 +671,10 @@ export async function createServices({
       deviceName: syncConf.deviceName,
       lastSyncAt: folder ? sync.lastSyncAt : null,
       lastError: folder ? sync.lastError : null,
-      revision: sync.revision,
+      revision,
       lastChanges: sync.lastChanges ? { ...sync.lastChanges } : null,
       devices: folder ? sync.devices.map((d) => ({ ...d })) : [],
-      joined: sync.joined.map((j) => ({ ...j })),
+      joined,
     };
   }
 
@@ -651,6 +692,7 @@ export async function createServices({
   }
 
   function writeSoon() {
+    cloud.afterChange();
     if (!background || !syncConf.folder) return;
     clearTimeout(timers.write);
     timers.write = setTimeout(
@@ -703,12 +745,14 @@ export async function createServices({
    * juego no vuelve atrás, y dos PC con el mismo mundo no se la cambian una a la otra.
    * El mapa no cambia (regla 4): con la versión nueva, la app puede avisar que hay otra generación.
    */
-  function noteGameVersions(found) {
+  async function noteGameVersions(found) {
+    const seen = new Map(found.filter((d) => d.gameVersion && !d.error).map((d) => [d.sourceFolder.toLowerCase(), d.gameVersion]));
+    const read = (w) => (w.sourceFolder ? seen.get(w.sourceFolder.toLowerCase()) : undefined);
+    const isNewer = (w) => read(w) !== undefined && (!w.gameVersion || compareVersions(read(w), w.gameVersion) > 0);
+    const outdated = () => r().worlds.list().filter(isNewer);
+    const waitsForGoogle = await exclusive(async () => background && onGoogle() && !cloud.status().lastSyncAt && outdated().length > 0);
+    if (waitsForGoogle) await cloud.now(); // fuera de la cola: la toma para unir
     return exclusive(async () => {
-      const seen = new Map(found.filter((d) => d.gameVersion && !d.error).map((d) => [d.sourceFolder.toLowerCase(), d.gameVersion]));
-      const read = (w) => (w.sourceFolder ? seen.get(w.sourceFolder.toLowerCase()) : undefined);
-      const isNewer = (w) => read(w) !== undefined && (!w.gameVersion || compareVersions(read(w), w.gameVersion) > 0);
-      const outdated = () => r().worlds.list().filter(isNewer);
       if (!outdated().length) return;
       // Anotarla deja a este mundo como el editado más recientemente. Si todavía no llega lo de
       // los otros dispositivos, un nombre cambiado allá se perdería: primero se sincroniza.
@@ -752,7 +796,7 @@ export async function createServices({
             version: appVersion,
             newestGenVersion: engine.versions[engine.versions.length - 1].name,
             dataDir: dir,
-            capabilities: { ...DESKTOP_CAPABILITIES, googleDrive: false },
+            capabilities: { ...DESKTOP_CAPABILITIES, googleDrive: google !== null },
           };
         }),
     },
@@ -934,28 +978,35 @@ export async function createServices({
           const result = await restore(id);
           if (readSyncConf()) rewatch();
           syncSoon(timing.watch);
+          cloud.soon();
           return result;
         }),
     },
 
     sync: {
       status: async () => syncStatus(),
-      now: () =>
-        exclusive(async () => {
-          if (!syncConf.folder) throw new Error('La sincronización está apagada: primero elige una carpeta.');
-          await syncOnce();
-          return syncStatus();
-        }),
+      now: async () => {
+        if (onGoogle()) await cloud.now();
+        else {
+          await exclusive(async () => {
+            if (!syncConf.folder) throw new Error('La sincronización está apagada: primero conecta Google o elige una carpeta.');
+            await syncOnce();
+          });
+        }
+        return syncStatus();
+      },
       connectGoogle: async () => {
-        throw new Error('Conectar con Google todavía no está en la app de la PC.');
+        if (!google) throw new Error('Esta versión de la app no se puede conectar con Google. Usa una carpeta compartida.');
+        return (await google.connect()) ? GOOGLE_PLACE : null;
       },
     },
 
     settings: {
       get: () => exclusive(async () => r().settings.get()),
-      set: (patch) =>
-        exclusive(async () => {
-          if (isObject(patch) && typeof patch.syncFolder === 'string') {
+      set: async (patch) => {
+        if (isObject(patch) && isGooglePlace(patch.syncFolder)) await cloud.checkFolder(patch.syncFolder);
+        return exclusive(async () => {
+          if (isObject(patch) && typeof patch.syncFolder === 'string' && !isGooglePlace(patch.syncFolder)) {
             patch = { ...patch, syncFolder: syncFolderTarget(patch.syncFolder, { env, dataDir: dir }) };
           }
           if (isObject(patch) && patch.backupFolder !== undefined) {
@@ -978,7 +1029,8 @@ export async function createServices({
             writeSoon();
           }
           return settings;
-        }),
+        });
+      },
     },
 
     /**
@@ -990,6 +1042,7 @@ export async function createServices({
       background = true;
       rewatch();
       syncSoon(timing.start);
+      cloud.start();
       timers.interval = setInterval(() => exclusive(syncOnce), timing.interval);
       timers.interval.unref?.();
     },
@@ -1023,8 +1076,10 @@ export async function createServices({
      * Nunca falla: si el respaldo no se pudo hacer, el error queda en `backups.status()`.
      * @returns {Promise<import('../../core/api/contract.mjs').Backup|null>}
      */
-    onQuit: () =>
-      exclusive(async () => {
+    onQuit: async () => {
+      // Con Google puede no haber internet: se espera poco, para que quede tiempo para el respaldo.
+      if (repos) await withinTime(cloud.flush(), GOOGLE_QUIT_MS);
+      return exclusive(async () => {
         if (!repos) return null;
         // Primero el archivo de sincronización: lo último que se cambió llega a los otros dispositivos.
         clearTimeout(timers.write);
@@ -1034,11 +1089,13 @@ export async function createServices({
           // sin conexión o la carpeta no está: se escribe la próxima vez que se abra la app
         }
         return autoBackup({ quitting: true });
-      }),
+      });
+    },
 
     /** Detiene lo que corre en segundo plano y cierra la base. Después de esto cualquier llamada falla. */
     close: () => {
       stopBackground();
+      cloud.stop();
       for (const timer of backupTimers.splice(0)) clearTimeout(timer);
       return exclusive(async () => closeDb());
     },

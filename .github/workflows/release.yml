@@ -73,6 +73,13 @@ jobs:
       - run: npm test
       - run: npm run build:ui
 
+      # Las credenciales de Google para «Conectar con Google» (ADR 0019) no están en el repositorio.
+      # Sin el secreto la app se arma igual, sin ese botón.
+      - name: Credenciales de Google
+        run: node scripts/google-client.mjs
+        env:
+          GOOGLE_DESKTOP_CLIENT: ${{ secrets.GOOGLE_DESKTOP_CLIENT }}
+
       # Arma el instalador y deja la app sin empaquetar en release/win-unpacked. Sin `--dir`: con
       # ese destino electron-builder no escribe resources/app-update.yml y la app instalada no puede
       # buscar actualizaciones (pasó en v0.2.0 y v0.3.0). El paso de publicar empaqueta esta misma
