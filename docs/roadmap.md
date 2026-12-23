@@ -74,6 +74,15 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [ ] Probar la sincronización en un teléfono de verdad. El plan A no sirvió (2026-12-22: OneDrive no apareció en el selector); falta el plan C (Google Drive en la PC y en el teléfono) o, si Drive no deja, el plan B con FolderSync o Autosync. Ver docs/android.md.
 - [ ] Pantalla para volver a una copia interna del teléfono (`atlas-pre-sync-…`). Hoy se vuelve atrás desde un respaldo de la PC.
 
+## Fase 6: Inicio, Guía y guías del juego
+
+- [x] Inicio: buscador por situación, barra rápida (teclas 1 a 9), seguir donde te quedaste, lo que falta completar, lo último que hiciste y las guías del juego. Sin mundos, "Aquí va tu mundo". (ADR 0020)
+- [x] Guía: una página por función, con sus pasos y "Probar", y una hoja de teclas y gestos. Una prueba avisa si a algo le falta su ficha. (`core/guide/`)
+- [ ] Guías del juego: pociones, aventuras, encantamientos, minar y aldeanos. (`core/guides/`)
+- [ ] Revisar las guías del juego con cada versión nueva de Minecraft.
+
+**Terminado cuando:** toda función de la app se encuentra desde Inicio por lo que hace o por lo que te pasó, y cada guía dice con qué versión calcula.
+
 ## Pendientes del motor
 
 - [ ] Soportar Bedrock 26.70 cuando upstream lo agregue (revisado el 2026-12-22: upstream sigue en 26.60).

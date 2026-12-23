@@ -22,6 +22,8 @@ core/                   Dominio sin dependencias de plataforma (corre igual en e
   backup/               Nombres, rotación y horario de los respaldos (lógica pura)
   sync/                 Sincronización por carpeta: formato del archivo de cada dispositivo y cómo se une (ADR 0009 y 0014)
   tools/                Coordenadas, viajes, atajo por el Nether, revisión de portales, slimes y lo más cercano (ver docs/tools.md)
+  guide/                Lo que explica la Guía: una ficha por función (features.mjs) y las teclas y gestos (controls.mjs) (ADR 0020)
+  guides/               Las guías del juego: lista (registry.mjs), datos y cuentas de cada una en su carpeta
   worlds/leveldat.mjs   Lector de level.dat (NBT little-endian) → nombre, seed, versión
   worlds/game-version.mjs  Numeración de las versiones del juego ("1.26.60" y "26.60" son la misma); también la usa engine/index.mjs
 app/electron/           Proceso principal, preload (expone window.atlas) y lanzador de desarrollo
@@ -35,6 +37,7 @@ ui/                     Interfaz en React (Vite). Solo usa window.atlas, el moto
   src/api/              Cliente de window.atlas, la API en memoria (mock.js) y qué puede cada plataforma (capabilities.js)
   src/map/              Mapa: cuadros de biomas en un worker, caché, capas y cálculos de la vista
   src/screens/          Una pantalla por archivo (props en src/screens/README.md) y sus partes
+    home/, guide/       Las partes de Inicio y de la Guía; guides/, las pantallas de las guías del juego
   src/styles/tokens.css Colores y tipos del diseño (tema oscuro y claro)
 platform/
   desktop/              Adaptadores de Node/Electron
@@ -86,6 +89,7 @@ npm run android:run          # compila la UI del teléfono, arma el APK y lo abr
 8. **Idioma.** Textos de la interfaz y documentación en español latinoamericano. Nombres de código en inglés. En la interfaz se dice "semilla", como en el juego, y nada da por hecho en qué plataforma se juega.
 9. **Commits.** Mensajes cortos en español, en imperativo ("Agrega respaldo automático"). Sin líneas de coautoría generadas por herramientas ni menciones a asistentes de IA en commits, código o documentación.
 10. **Decisiones.** Si cambias algo de la arquitectura, agrega un ADR en `docs/decisions/` con el contexto y el porqué.
+11. **La Guía va al día.** Toda función nueva o cambiada actualiza su ficha en `core/guide/features.mjs` en el mismo cambio: pasos, nombres de los botones, situaciones y a dónde lleva "Probar". `ui/src/screens/guide/coverage.test.mjs` falla si algo no tiene ficha y dice cuál. Las guías del juego (`core/guides/`) se revisan con cada versión nueva de Minecraft: qué cambió, desde qué versión y de dónde salió el dato (ADR 0020).
 
 ## Lo que sabemos del motor
 
