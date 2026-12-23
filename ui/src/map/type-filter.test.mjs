@@ -8,6 +8,7 @@ import {
   countByCategory,
   countByType,
   defaultTypeOn,
+  emptyViewHint,
   enabledTypes,
   filterSections,
   filterSummary,
@@ -111,6 +112,13 @@ test('cada tipo usa el alejamiento máximo de su capa y avisa cuáles quedaron l
   assert.equal(off.marked.has('village'), false);
 });
 
+test('tus marcas de un tipo que no sale en los filtros se siguen viendo', () => {
+  const { predicted, marked, farTypes } = activeTypesFor(['village'], new Set(), 64);
+  assert.ok(marked.has('dungeon') && marked.has('end_gateway'));
+  assert.equal(predicted.has('dungeon'), false, 'no se le piden al motor');
+  assert.equal(farTypes.has('dungeon'), false, 'no pide acercarse para verlas');
+});
+
 test('el panel agrupa las comunes, luego minas y tesoros, y al final las poco confiables', () => {
   const sections = filterSections(['ravine', 'mineshaft', 'village', 'monument', 'cueva_de_hielo', 'pillager_outpost']);
   assert.deepEqual(
@@ -155,4 +163,10 @@ test('la zona cuenta por tipo (de más a menos) y los marcadores por categoría'
     countByCategory(markers).map((r) => [r.label, r.count]),
     [['Base', 1], ['Granja', 2], ['rara', 1]],
   );
+});
+
+test('sin estructuras a la vista dice hacia dónde ir', () => {
+  assert.match(emptyViewHint({ dim: 'end', bpp: 2, center: { x: 0, z: 0 } }), /ciudades del End.*1,000 bloques.*aléjate o muévete/);
+  assert.equal(emptyViewHint({ dim: 'end', bpp: 2, center: { x: 5000, z: 0 } }), 'No hay estructuras a la vista: aléjate o muévete');
+  assert.equal(emptyViewHint({ dim: 'overworld', bpp: 8, center: { x: 0, z: 0 } }), 'No hay estructuras a la vista: muévete', 'más lejos se dejan de ver');
 });
