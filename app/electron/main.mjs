@@ -8,8 +8,11 @@
 //   en memoria; la app instalada nunca (ADR 0005).
 // - Los diálogos, el Explorador y las actualizaciones (app/electron/updater.mjs) los responde
 //   este proceso: MAIN_HANDLERS.
-// - Al cerrar, llama a services.onQuit() (archivo de sincronización y respaldo automático) con un tiempo máximo.
-// - Fuera de la prueba de humo, arranca la sincronización en segundo plano (ADR 0009).
+// - Al cerrar, llama a services.onQuit() (archivo de sincronización y respaldo automático) con un
+//   tiempo máximo (app/electron/quit.mjs).
+// - Fuera de la prueba de humo, arranca la sincronización en segundo plano (ADR 0009) y la revisión
+//   de respaldos con la app abierta (ADR 0015).
+// - Si atlas.db está dañada, pregunta qué hacer (app/electron/recover-database.mjs, ADR 0015).
 //
 // Modos:
 //   npm run dev     ATLAS_DEV_SERVER_URL=http://localhost:5173/  (lo pone app/electron/dev.mjs)
@@ -25,12 +28,15 @@ import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { API_METHODS } from '../../core/api/contract.mjs';
+import { createQuitFlow } from './quit.mjs';
+import { openWithRecovery } from './recover-database.mjs';
 import { createUpdater } from './updater.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
 const DIST_UI = join(ROOT, 'dist-ui');
 const SERVICES_FILE = join(ROOT, 'platform', 'desktop', 'services.mjs');
+const RECOVERY_FILE = join(ROOT, 'platform', 'desktop', 'recovery.mjs');
 const PRELOAD = join(HERE, 'preload.cjs');
 
 const DEV_URL = process.env.ATLAS_DEV_SERVER_URL || null;
@@ -83,15 +89,28 @@ let servicesKind = 'none';
 let mainWindow = null;
 /** @type {ReturnType<typeof createUpdater>|null} */
 let updater = null;
+/** Carga la interfaz en la ventana; null mientras la app todavía se está abriendo. */
+let loadUi = /** @type {(() => void)|null} */ (null);
+
+const quitFlow = createQuitFlow({
+  onQuit: () => services?.onQuit?.(),
+  quit: () => app.quit(),
+  timeoutMs: QUIT_TIMEOUT_MS,
+});
 
 if (!SMOKE && !app.requestSingleInstanceLock()) {
   // Ya hay una ventana abierta: la otra instancia la trae al frente.
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (!mainWindow) return;
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    } else if (loadUi && quitFlow.reopen()) {
+      // La ventana ya se cerró y se está terminando el respaldo: en vez de salir, se abre otra vez.
+      openMainWindow();
+      loadUi();
+    }
   });
   hardenWebContents();
   setupQuit();
@@ -110,20 +129,21 @@ async function start() {
 
   const dataDir = app.getPath('userData');
   ({ services, kind: servicesKind } = await loadServices(dataDir));
+  if (!services) {
+    // Los datos están dañados y el usuario prefirió cerrar sin tocar nada.
+    app.quit();
+    return;
+  }
   updater = createUpdater({
     currentVersion: app.getVersion(),
     // Solo la app instalada se actualiza; la prueba de humo nunca busca versiones.
     supported: app.isPackaged && !SMOKE,
     autoCheckEnabled: async () => (await services?.settings?.get?.())?.checkUpdates !== false,
-    prepareQuit,
-    cancelQuit,
+    prepareQuit: quitFlow.prepare,
+    cancelQuit: quitFlow.cancel,
   });
   registerIpc();
-
-  mainWindow = createWindow();
-  mainWindow.on('closed', () => {
-    mainWindow = null;
-  });
+  openMainWindow();
 
   if (SMOKE) {
     await runSmoke(mainWindow, url);
@@ -133,7 +153,18 @@ async function start() {
   mainWindow.once('ready-to-show', () => updater?.scheduleStartupCheck());
   // Sincronización por carpeta: no hace nada mientras no se elija una carpeta en Ajustes.
   services?.startBackgroundSync?.();
-  mainWindow.loadURL(url).catch((err) => console.error('[atlas] No se pudo cargar la interfaz:', err));
+  // Respaldos: por si la vez pasada Windows se apagó con la app abierta (ahí no corre onQuit).
+  services?.startBackgroundBackups?.();
+  loadUi = () => mainWindow?.loadURL(url).catch((err) => console.error('[atlas] No se pudo cargar la interfaz:', err));
+  loadUi();
+}
+
+function openMainWindow() {
+  const win = createWindow();
+  mainWindow = win;
+  win.on('closed', () => {
+    if (mainWindow === win) mainWindow = null;
+  });
 }
 
 // ---------- servicios ----------
@@ -143,13 +174,11 @@ async function loadServices(dataDir) {
     // La app instalada no trae la API en memoria (ui/src/api/mock.js no se empaqueta):
     // si los servicios no cargan, falla con un error visible (ADR 0005).
     if (FORCE_MOCK) console.warn('[atlas] ATLAS_MOCK=1 no aplica en la app instalada.');
-    const mod = await import(pathToFileURL(SERVICES_FILE).href);
-    return { services: await mod.createServices({ dataDir }), kind: 'desktop' };
+    return { services: await openDesktopServices(dataDir), kind: 'desktop' };
   }
   if (!FORCE_MOCK && existsSync(SERVICES_FILE)) {
     try {
-      const mod = await import(pathToFileURL(SERVICES_FILE).href);
-      return { services: await mod.createServices({ dataDir }), kind: 'desktop' };
+      return { services: await openDesktopServices(dataDir), kind: 'desktop' };
     } catch (err) {
       // Mientras se arma la app, un módulo que falta no debe impedir abrirla en desarrollo.
       if (err?.code !== 'ERR_MODULE_NOT_FOUND') throw err;
@@ -162,6 +191,15 @@ async function loadServices(dataDir) {
   }
   const { createMockAtlas } = await import('../../ui/src/api/mock.js');
   return { services: createMockAtlas({ version: app.getVersion(), dataDir }), kind: 'mock' };
+}
+
+/** Los servicios de verdad, o null si los datos están dañados y el usuario prefirió cerrar. */
+async function openDesktopServices(dataDir) {
+  const { createServices } = await import(pathToFileURL(SERVICES_FILE).href);
+  const create = (options) => createServices({ dataDir, ...options });
+  if (SMOKE) return create(); // nunca abre diálogos
+  const { createRecovery } = await import(pathToFileURL(RECOVERY_FILE).href);
+  return openWithRecovery({ create, createRecovery: () => createRecovery({ dataDir }), ask: (options) => dialog.showMessageBox(options) });
 }
 
 // ---------- IPC ----------
@@ -351,60 +389,14 @@ function registerAppProtocol() {
 
 // ---------- cierre ----------
 
-let quitDone = false; // el cierre normal (respaldo) ya corrió: la app puede salir
-let quitRequested = false; // before-quit está esperando el respaldo para salir
-/** @type {Promise<void>|null} */
-let quitPromise = null;
-
-/** Corre el cierre normal una sola vez. Lo usan cerrar la app y "Reiniciar e instalar". */
-function prepareQuit() {
-  quitPromise ??= runQuitHook().finally(() => {
-    quitDone = true;
-  });
-  return quitPromise;
-}
-
-/** El instalador de la actualización no arrancó: la app sigue abierta y al cerrar vuelve a respaldar. */
-function cancelQuit() {
-  quitDone = false;
-  quitPromise = null;
-}
-
 function setupQuit() {
   if (SMOKE) {
     // La prueba de humo sale con app.exit() y nunca corre onQuit: no debe escribir respaldos.
     app.on('window-all-closed', () => {});
     return;
   }
-  app.on('before-quit', (event) => {
-    if (quitDone) return;
-    event.preventDefault();
-    if (quitRequested) return;
-    quitRequested = true;
-    prepareQuit().then(() => {
-      quitRequested = false;
-      app.quit();
-    });
-  });
+  app.on('before-quit', quitFlow.beforeQuit);
   app.on('window-all-closed', () => app.quit());
-}
-
-async function runQuitHook() {
-  if (typeof services?.onQuit !== 'function') return;
-  let timer;
-  const timeout = new Promise((done) => {
-    timer = setTimeout(() => {
-      console.warn(`[atlas] El respaldo al cerrar tardó más de ${QUIT_TIMEOUT_MS / 1000} s; la app se cierra sin esperarlo.`);
-      done();
-    }, QUIT_TIMEOUT_MS);
-  });
-  try {
-    await Promise.race([Promise.resolve().then(() => services.onQuit()), timeout]);
-  } catch (err) {
-    console.error('[atlas] Falló el respaldo al cerrar:', err);
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 function fatal(err) {
