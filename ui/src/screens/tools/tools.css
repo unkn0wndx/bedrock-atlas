@@ -1,9 +1,6 @@
 /* Pantalla de herramientas. Diseño: docs/design/canvas/Herramientas.dc.html.
    Solo usa variables de ui/src/styles/tokens.css. */
 .tools {
-  /* Fondo del número del paso 2 (Nether oscuro). Si se usa en otra pantalla, pásalo a tokens.css. */
-  --tools-nether-bg: #3A1D14;
-
   height: 100%;
   overflow: auto;
   box-sizing: border-box;
@@ -123,7 +120,7 @@
   background: var(--raised);
   font-weight: 600;
 }
-.tools-step-num--nether { background: var(--tools-nether-bg); color: var(--nether); }
+.tools-step-num--nether { background: var(--nether-bg); color: var(--nether); }
 .tools-step-num--out { background: var(--accent); color: var(--on-accent); }
 .tools-step-text { padding-top: 3px; }
 
@@ -184,6 +181,15 @@
   cursor: pointer;
 }
 .tools-button:hover { filter: brightness(1.08); }
+.tools-button--secondary {
+  background: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+}
+.tools-button--secondary:hover { filter: none; background: var(--hover); }
+
+/* "Ver en el mapa" al final de cada tarjeta. */
+.tools-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Lugar elegido: la ficha del marcador (color e ícono) junto a la lista. */
 .tools-place { display: flex; align-items: center; gap: 8px; min-width: 0; }

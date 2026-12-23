@@ -25,6 +25,7 @@
   --warn: #F4B740;          /* movida, mis marcadores, avisos */
   --danger: #F27B6B;        /* no existe */
   --nether: #FF9C7A;
+  --nether-bg: #3A1D14;     /* fondo oscuro de lo del Nether (el número del paso 2); igual en los dos temas */
 
   --ok-bg: #12261A;   --ok-line: #285A3B;   --ok-text: #C7F0D6;
   --warn-bg: #221C0E; --warn-line: #5A4615; --warn-text: #FFD98A; --warn-body: #D8CFB8;

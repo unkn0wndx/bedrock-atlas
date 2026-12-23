@@ -37,9 +37,12 @@ function cellTitle(c) {
 
 /**
  * Tarjeta "Chunks de slimes".
- * @param {{ start: { x: number, z: number }|null }} props  Punto inicial (p. ej. tu base).
+ * @param {{ start: { x: number, z: number }|null,
+ *           onShowOnMap?: (origin: { x: number, z: number }|null) => void }} props
+ *   start: punto inicial (p. ej. tu base). onShowOnMap: "Ver en el mapa" con el punto escrito
+ *   (null si está mal escrito).
  */
-export default function SlimeChunksCard({ start }) {
+export default function SlimeChunksCard({ start, onShowOnMap }) {
   const [point, setPoint] = useState(() => ({
     x: start ? String(start.x) : '0',
     z: start ? String(start.z) : '0',
@@ -105,6 +108,18 @@ export default function SlimeChunksCard({ start }) {
         </>
       ) : (
         <p className="tools-hint">Escribe X y Z para ver los chunks de alrededor.</p>
+      )}
+
+      {onShowOnMap && (
+        <div className="tools-actions">
+          <button
+            type="button"
+            className="tools-button tools-button--secondary"
+            onClick={() => onShowOnMap(x === null || z === null ? null : { x, z })}
+          >
+            Ver en el mapa
+          </button>
+        </div>
       )}
     </section>
   );

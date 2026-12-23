@@ -315,6 +315,7 @@ export default function DetailPanel({
   onRestyleMarker,
   onSelect,
   onFocusItem,
+  before = null,
 }) {
   const close = () => onSelect(null);
   const sorted = center
@@ -324,6 +325,7 @@ export default function DetailPanel({
 
   return (
     <aside className="map-panel" aria-label="Detalle de la estructura">
+      {before}
       {item ? (
         <StructureDetail
           key={item.key}
