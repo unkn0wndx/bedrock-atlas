@@ -1,8 +1,13 @@
 name: Publicar versión
 
-# Al subir un tag v* (por ejemplo v0.2.0) arma el instalador de Windows y lo sube a
-# GitHub Releases como borrador, con latest.yml para las actualizaciones automáticas.
-# Ver docs/release.md.
+# Al subir un tag v* (por ejemplo v0.2.0) arma el instalador de Windows y el APK de Android y
+# los sube a GitHub Releases como borrador, con latest.yml para las actualizaciones automáticas
+# de Windows. Ver docs/release.md.
+#
+#   borrador ──┬── windows  (instalador)
+#              └── android  (APK; si faltan los secretos de la firma, se salta con un aviso)
+#
+# El APK nunca frena al instalador: los dos trabajos corren a la vez y solo dependen del borrador.
 
 on:
   push:
@@ -21,7 +26,38 @@ env:
   ELECTRON_SKIP_BINARY_DOWNLOAD: 1
 
 jobs:
+  draft:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: El tag coincide con la versión de package.json
+        run: |
+          expected="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "$expected" ]; then
+            echo "::error::El tag $GITHUB_REF_NAME no coincide con la versión de package.json ($expected)."
+            exit 1
+          fi
+
+      # electron-builder sube el .exe, el .blockmap y latest.yml al mismo tiempo. Si el
+      # borrador todavía no existe, cada subida crea el suyo y quedan dos borradores con
+      # los archivos repartidos (pasó en v0.1.0). Creándolo antes, todos van al mismo, y el
+      # APK también.
+      - name: Crear el borrador de la versión
+        run: |
+          if gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -qx "$GITHUB_REF_NAME"; then
+            echo "Ya existe una versión para $GITHUB_REF_NAME"
+          else
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "${GITHUB_REF_NAME#v}" \
+              --notes "Instalador de Windows: descarga Bedrock-Atlas-Setup-${GITHUB_REF_NAME#v}.exe. Si ya tienes la app, se actualiza sola."
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+
   windows:
+    needs: draft
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -30,15 +66,6 @@ jobs:
         with:
           node-version: 24
           cache: npm
-
-      - name: El tag coincide con la versión de package.json
-        shell: bash
-        run: |
-          expected="v$(node -p "require('./package.json').version")"
-          if [ "$GITHUB_REF_NAME" != "$expected" ]; then
-            echo "::error::El tag $GITHUB_REF_NAME no coincide con la versión de package.json ($expected)."
-            exit 1
-          fi
 
       - run: npm ci
       - run: npm test
@@ -52,23 +79,111 @@ jobs:
         timeout-minutes: 3
         run: '"release/win-unpacked/Bedrock Atlas.exe" --smoke'
 
-      # electron-builder sube el .exe, el .blockmap y latest.yml al mismo tiempo. Si el
-      # borrador todavía no existe, cada subida crea el suyo y quedan dos borradores con
-      # los archivos repartidos (pasó en v0.1.0). Creándolo antes, todos van al mismo.
-      - name: Crear el borrador de la versión
-        shell: bash
-        run: |
-          if gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -qx "$GITHUB_REF_NAME"; then
-            echo "Ya existe una versión para $GITHUB_REF_NAME"
-          else
-            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "${GITHUB_REF_NAME#v}" \
-              --notes "Instalador de Windows: descarga Bedrock-Atlas-Setup-${GITHUB_REF_NAME#v}.exe. Si ya tienes la app, se actualiza sola."
-          fi
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-
       - name: Instalador y publicación
         run: npx electron-builder --win --prepackaged release/win-unpacked --publish always
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  android:
+    needs: draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Los secretos no se pueden usar en un `if:`; se revisan aquí y los pasos siguientes
+      # miran el resultado. Sin la llave no se arma nada: un APK sin firmar no se instala y uno
+      # firmado con otra llave no se podría actualizar después.
+      - name: Revisar los secretos de la firma
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=""
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::warning title=Sin APK de Android::Faltan los secretos de la firma:$missing. Esta versión sale solo con el instalador de Windows. Para armar el APK, corre una vez scripts/android-signing-setup.ps1 (docs/release.md) y vuelve a correr este trabajo."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v7
+        if: steps.signing.outputs.ready == 'true'
+      - uses: actions/setup-node@v7
+        if: steps.signing.outputs.ready == 'true'
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        if: steps.signing.outputs.ready == 'true'
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            app/android/**/*.gradle*
+            app/android/gradle/wrapper/gradle-wrapper.properties
+
+      # El runner ya trae el SDK de Android; la plataforma 37 puede que no. (`yes || true` para
+      # que el pipefail de bash no falle cuando sdkmanager termina y `yes` se queda sin salida.)
+      - name: Plataforma del SDK de Android
+        if: steps.signing.outputs.ready == 'true'
+        run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
+
+      - run: npm ci
+        if: steps.signing.outputs.ready == 'true'
+      - run: npm test
+        if: steps.signing.outputs.ready == 'true'
+
+      - name: UI del teléfono
+        if: steps.signing.outputs.ready == 'true'
+        run: npm run android:sync
+
+      # La llave se escribe en la carpeta temporal del runner (fuera del repositorio) y se borra
+      # al terminar, pase lo que pase.
+      - name: Armar el APK firmado
+        if: steps.signing.outputs.ready == 'true'
+        working-directory: app/android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/bedrock-atlas-release.jks"
+          trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          unset ANDROID_KEYSTORE_BASE64
+          chmod +x gradlew
+          ./gradlew assembleRelease --console=plain --no-daemon
+
+      - name: Revisar la firma y ponerle nombre
+        if: steps.signing.outputs.ready == 'true'
+        run: |
+          apk=app/android/app/build/outputs/apk/release/app-release.apk
+          if [ ! -f "$apk" ]; then
+            echo "::error::No salió $apk (¿quedó sin firmar?)."
+            exit 1
+          fi
+          build_tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$build_tools/apksigner" verify --print-certs "$apk" | grep -E '^Signer #1 certificate (DN|SHA-256)'
+          mkdir -p release
+          cp "$apk" "release/Bedrock-Atlas-${GITHUB_REF_NAME#v}.apk"
+
+      - name: Subir el APK al borrador
+        if: steps.signing.outputs.ready == 'true'
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release upload "$GITHUB_REF_NAME" "release/Bedrock-Atlas-$version.apk" --clobber
+          notes="$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)"
+          line="Android: descarga Bedrock-Atlas-$version.apk en el teléfono y ábrelo. Si ya tienes la app, se instala encima y tus datos se quedan."
+          if ! printf '%s' "$notes" | grep -qF "Bedrock-Atlas-$version.apk"; then
+            gh release edit "$GITHUB_REF_NAME" --notes "$(printf '%s\n\n%s' "$notes" "$line")"
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
