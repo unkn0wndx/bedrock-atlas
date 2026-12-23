@@ -87,7 +87,7 @@ São do Bedrock e se ajustam à versão do seu mundo:
 
 - **Backup automático (Windows):** diário por padrão, na pasta que você escolher. Se o PC tiver OneDrive, usa essa pasta. Guarda as últimas 30 cópias, e você pode restaurar qualquer uma, também em outro PC.
 - **Um mundo em um arquivo (Windows):** exporte um mundo para um arquivo `.atlas.json` e envie a um amigo, que pode juntá-lo ao dele sem perder nada.
-- **PC e celular com os mesmos dados:** em *Ajustes → Sincronización*, escolha nos dois a mesma pasta da sua nuvem (Google Drive, OneDrive ou outra). Os mundos, os marcadores e as estruturas conferidas passam de um para o outro, inclusive o que você apaga.
+- **PC e celular com os mesmos dados:** em *Ajustes → Sincronización*, toque em *Conectar con Google* e use a mesma conta nos dois. Se preferir outra nuvem, escolha nos dois a mesma pasta compartilhada, por exemplo uma do OneDrive. Os mundos, os marcadores e as estruturas conferidas passam de um para o outro, inclusive o que você apaga.
 
 Isso vale para o que você anota no app, não para os seus mundos do Minecraft.
 

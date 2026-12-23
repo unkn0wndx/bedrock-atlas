@@ -87,7 +87,7 @@ Made for Bedrock Edition and adjusted to the version of your world:
 
 - **Automatic backups (Windows):** daily by default, to the folder you choose. If the PC has OneDrive, it uses that folder. It keeps the last 30 copies, and you can restore any of them, also on another PC.
 - **One world in a file (Windows):** export a world to an `.atlas.json` file and share it with a friend, who can merge it with theirs without losing anything.
-- **PC and phone with the same data:** in *Ajustes → Sincronización* (Settings → Sync), choose the same folder of your cloud (Google Drive, OneDrive or another) on both. Worlds, markers and checked structures travel between them, and so does what you delete.
+- **PC and phone with the same data:** in *Ajustes → Sincronización* (Settings → Sync), tap *Conectar con Google* (Connect with Google) and use the same account on both. If you prefer another cloud, choose the same shared folder on both instead, for example one from OneDrive. Worlds, markers and checked structures travel between them, and so does what you delete.
 
 This covers what you write down in the app, not your Minecraft worlds themselves.
 

@@ -87,7 +87,7 @@ Ils sont faits pour Bedrock et s'adaptent à la version de votre monde :
 
 - **Sauvegarde automatique (Windows) :** quotidienne par défaut, dans le dossier de votre choix. Si le PC a OneDrive, elle utilise ce dossier. Elle garde les 30 dernières copies, et vous pouvez restaurer n'importe laquelle, y compris sur un autre PC.
 - **Un monde dans un fichier (Windows) :** exportez un monde dans un fichier `.atlas.json` et envoyez-le à un ami, qui peut le fusionner avec le sien sans rien perdre.
-- **Les mêmes données sur PC et téléphone :** dans *Ajustes → Sincronización*, choisissez sur les deux le même dossier de votre cloud (Google Drive, OneDrive ou autre). Les mondes, les repères et les structures vérifiées passent de l'un à l'autre, y compris ce que vous supprimez.
+- **Les mêmes données sur PC et téléphone :** dans *Ajustes → Sincronización*, touchez *Conectar con Google* et utilisez le même compte sur les deux. Si vous préférez un autre cloud, choisissez sur les deux le même dossier partagé, par exemple un dossier OneDrive. Les mondes, les repères et les structures vérifiées passent de l'un à l'autre, y compris ce que vous supprimez.
 
 Cela concerne ce que vous notez dans l'application, pas vos mondes Minecraft eux-mêmes.
 

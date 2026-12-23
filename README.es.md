@@ -87,7 +87,7 @@ Son de Bedrock y se ajustan a la versión de tu mundo:
 
 - **Respaldo automático (Windows):** cada día, si no lo cambias, a la carpeta que elijas. Si la PC tiene OneDrive, usa esa. Guarda las últimas 30 copias y puedes volver a cualquiera, también en otra PC.
 - **Un mundo en un archivo (Windows):** exporta un mundo a un archivo `.atlas.json` y mándaselo a un amigo, que lo une con el suyo sin perder nada.
-- **La PC y el teléfono con lo mismo:** en Ajustes → Sincronización, elige en los dos la misma carpeta de tu nube (Google Drive, OneDrive u otra). Se pasan los mundos, los marcadores y las estructuras revisadas, también lo que borras.
+- **La PC y el teléfono con lo mismo:** en Ajustes → Sincronización, toca «Conectar con Google» y usa la misma cuenta en los dos. Si prefieres otra nube, elige en los dos la misma carpeta compartida, por ejemplo una de OneDrive. Se pasan los mundos, los marcadores y las estructuras revisadas, también lo que borras.
 
 Esto es lo que anotas en la app, no tus mundos de Minecraft.
 
