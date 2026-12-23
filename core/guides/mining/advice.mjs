@@ -115,7 +115,7 @@ const BIOME_TEXT = {
     { until: OLD, text: 'En las tierras baldías hay mucho más, de Y\u00a032 a 79.' },
   ],
   emerald: [
-    { since: NEW, text: 'Solo en biomas de montaña: picos, laderas nevadas, arboledas, prados y colinas ventosas.' },
+    { since: NEW, text: 'Solo en biomas de montaña: picos, laderas nevadas, arboledas, prados, arboledas de cerezos y colinas ventosas.' },
     { until: OLD, text: 'Solo en las montañas.' },
   ],
 };
@@ -164,7 +164,7 @@ export function miningSteps(ore, version, biome = ore.home ?? null) {
   if (ore.id === 'ancient_debris') {
     return [
       `Baja en escalera hasta ${yText(15)}, adentro del netherrack. El mar de lava llega a ${yText(worldShape('nether', version).lava)}.`,
-      'Haz un túnel largo. Los escombros nunca salen pegados al aire: en las cuevas no los vas a ver.',
+      'Haz un túnel largo. Los escombros casi nunca quedan pegados al aire: en las cuevas es raro verlos.',
       'Con dinamita vas más rápido: pon una en el piso cada 5 bloques. No rompe los escombros.',
       'El agua desaparece en el Nether. Lleva bloques para tapar la lava y una poción de resistencia al fuego.',
     ];

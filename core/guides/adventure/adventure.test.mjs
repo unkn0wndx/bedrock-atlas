@@ -102,9 +102,10 @@ test('lo que cambió de una versión a otra: siempre se ve una sola de las dos, 
 
 test('un destino que no existe en la versión del mundo lo dice; con experimento, se puede ver', () => {
   assert.equal(tripPlan('trial_chambers', '1.20.50', 'solo').availability, 'no');
-  assert.equal(tripPlan('trial_chambers', '1.20.80', 'solo').availability, 'experiment');
+  assert.equal(tripPlan('trial_chambers', '1.20.80', 'solo').availability, 'no');
   assert.equal(tripPlan('trial_chambers', '1.21', 'solo').availability, 'yes');
   assert.equal(tripPlan('ancient_city', '1.18.10', 'solo').availability, 'no');
+  assert.equal(tripPlan('ancient_city', '1.18.30', 'solo').availability, 'experiment');
   assert.equal(tripPlan('ancient_city', '1.19', 'solo').availability, 'yes');
   assert.equal(tripPlan('bastion', '1.14', 'solo').availability, 'no');
   assert.equal(tripPlan('fortress', '1.2', 'solo').availability, 'yes');
@@ -112,7 +113,7 @@ test('un destino que no existe en la versión del mundo lo dice; con experimento
   assert.equal(canVisit('raid', '1.8'), false);
 });
 
-test('el asalto empieza distinto antes y después de la 1.21', () => {
+test('la invasión empieza distinto antes y después de la 1.21', () => {
   const before = tripPlan('raid', '1.20.81', 'solo');
   const after = tripPlan('raid', '1.21', 'solo');
   const items = (plan) => plan.stages.flatMap((s) => [...s.must, ...s.help]).map((r) => r.item);
