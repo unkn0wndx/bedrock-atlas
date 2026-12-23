@@ -52,14 +52,35 @@ El color nunca es la única pista: cada estado cambia también el aro (sólido o
 - El panel tiene **Mostrar todas** y **Ocultar todas** y un botón por tipo de estructura de la dimensión, con su ícono de 32 px y su nombre, en tres secciones: *Estructuras*, *Minas y tesoros* (son muchas: se ven solo de cerca) y *Poco confiables* (con aviso; "Mostrar todas" no las prende). Abajo, *En el mapa*: Mis marcadores, Spawn, Chunks de slimes (solo en la superficie) y Cuadrícula.
 - Cada botón es un interruptor (`aria-pressed`). Prendido: borde sólido de acento, fondo teñido y palomita; las poco confiables prendidas van en ámbar. Apagado: borde punteado, texto tenue, ícono apagado y la casilla vacía. Así el color no es la única pista.
 - Si un tipo prendido no se ve porque el mapa está muy lejos, su botón dice "Acércate para verlas" (cada tipo tiene su propio límite, el de su capa en `structure-types.mjs`). Junto al botón Filtros aparece "Acércate para ver más estructuras".
-- Lo elegido se recuerda en el equipo (`localStorage`: `atlas.map.typeChoices` y `atlas.map.layers`). Sin nada guardado, salen como su capa: minas, tesoros enterrados y mazmorras apagados; las poco confiables siguen el ajuste "Estructuras poco confiables" y lo que se elija en el mapa para ellas no se guarda. Un tipo nuevo del motor sale prendido.
+- **Mazmorra** (`dungeon`) y **Portal del End** (`end_gateway`) no salen en los filtros ni en la búsqueda: el motor no calcula dónde están (`UNLISTED_TYPES` en `structure-types.mjs`). Si ya hay una marca guardada de uno de esos tipos, se sigue viendo.
+- Si no hay ninguna estructura a la vista, junto al botón Filtros sale una pista. En el End, cerca del centro, dice que las ciudades están a más de 1 000 bloques.
+- Lo elegido se recuerda en el equipo (`localStorage`: `atlas.map.typeChoices` y `atlas.map.layers`). Sin nada guardado, salen como su capa: minas y tesoros enterrados apagados; las poco confiables siguen el ajuste "Estructuras poco confiables" y lo que se elija en el mapa para ellas no se guarda. Un tipo nuevo del motor sale prendido.
 - **Chunks de slimes** es el mismo ajuste de Ajustes: cambiarlo en un lado lo cambia en el otro.
 
 ## En esta zona
 
-- El panel de detalle dice cuántas estructuras y marcadores hay en lo que se ve, y abajo un botón por tipo con su ícono, su nombre y cuántas hay. Tocarlo lo oculta del mapa (el mismo filtro del panel): se queda en su lugar como "Oculto en el mapa" para poder prenderlo otra vez.
+- El panel de detalle dice cuántas estructuras y marcadores hay en lo que se ve, y abajo un renglón por tipo con su ícono, su nombre y cuántas hay. Tocarlo despliega sus estructuras, de la más cercana al centro a la más lejana, con sus coordenadas, su estado y su distancia; tocar una abre su detalle. El **ojo** de la derecha oculta el tipo del mapa (el mismo filtro del panel): se queda en su lugar como "Oculto en el mapa" para poder prenderlo otra vez.
 - Los marcadores van en pastillas ámbar por categoría, con el ícono de la categoría (Base 1, Granja 2). Los tipos que están muy lejos salen en "Acércate para ver" y los demás tipos ocultos en "Ocultos en el mapa", como botones chicos de 44 px que los vuelven a mostrar.
 - La lista de una por una sigue en "Ver la lista". El filtro por estado de la leyenda también cuenta aquí ("con filtro").
+
+## Buscar
+
+- El campo de arriba encuentra tres cosas: **coordenadas** ("184 -96", "184, 70, -96" o "X 184 Z -96"; Enter va a ese punto), **tipos de estructura** por su nombre ("aldea", "naufragios": las que ya se ven en el mapa, de la más cercana al centro a la más lejana) y tus **marcadores y notas** de todo el mundo.
+- Si el tipo está oculto, ofrece **Mostrar**; si está muy lejos o no es de esa dimensión, lo dice. Enter abre el primer resultado; las flechas se mueven entre ellos.
+
+## Cuando algo no se guarda
+
+- El cambio se ve al momento, pero si no se pudo guardar el mapa vuelve a lo último guardado: nunca muestra como guardado algo que no lo está. Sale un aviso rojo entre el encabezado y el mapa, con lo que falló y **Reintentar**, que no se cierra solo.
+- Lo que escribiste en la nota se queda en el campo, con "Esta nota todavía no se guarda". Los campos no dejan pasar de lo que cabe (nombre 100 letras, notas 5 000) y avisan cuando falta poco.
+
+## Ventana chica y teléfono
+
+- **Ventana de más de 900 px:** el detalle va al lado del mapa.
+- **Ventana chica (hasta 900 × 720, por ejemplo la mínima de 720 × 520) y teléfono acostado:** el mapa ocupa el ancho y abajo queda una barra con lo elegido o lo de la zona. Al tocarla, o al elegir algo, el detalle se abre a la derecha y el mapa se hace más angosto: no tapa nada. El encabezado del mapa va en uno o dos renglones.
+- **Teléfono parado y ventana angosta y alta:** el detalle sube desde abajo (cerrado, a la mitad o completo).
+- La leyenda se acomoda según lo que mide el mapa: si es angosto o bajito va en un renglón que se desliza, con una flecha en el borde mientras hay más; en un mapa bajito los botones pasan a una fila sobre ella.
+- Con el dedo, todo lo que se toca mide 44 px o más. En los diálogos, Guardar se queda abajo, siempre a la vista.
+- El mapa recuerda dónde estabas en cada mundo y dimensión, también al cerrar la app.
 
 ## Cuadrícula
 
@@ -92,9 +113,9 @@ El color nunca es la única pista: cada estado cambia también el aro (sólido o
 
 - Junto a la regla hay un botón con una **llave**: **Herramientas**. Abre un menú con las que sirven en la dimensión que ves (Medir distancia, Atajo por el Nether, Chunk de slimes más cercano), con la abierta marcada. Tocar el mapa lo cierra sin quitar la selección.
 - Hay **una herramienta abierta a la vez**. Su panel va en lugar del detalle (abajo en el teléfono, a media pantalla cuando ya tiene resultado) y lo que dibuja va sobre el mapa sin tapar los pines: se siguen tocando.
-- Mientras una herramienta **espera un punto** (el botón **Elegir en el mapa** se ve apretado y el cursor es una mira), un clic o toque en el mapa da ese punto; sobre un pin, su lugar exacto. Si no espera nada, un clic elige como siempre: el detalle del pin sale con **Volver a «…»** arriba y la herramienta sigue dibujada.
+- Mientras una herramienta **espera un punto** (el botón de la mira, o **Elegir en el mapa**, se ve apretado y el cursor es una mira), un clic o toque en el mapa da ese punto; sobre un pin, su lugar exacto. Si no espera nada, un clic elige como siempre: el detalle del pin sale con **Volver a «…»** arriba y la herramienta sigue dibujada.
 - **Esc**, **Atrás** en el teléfono, la **X** del panel o **Terminar** cierran la herramienta. Si encima se ve el detalle de un pin, primero se vuelve a ella.
-- **Atajo por el Nether** (superficie y Nether; en el End no está). En el menú del punto: **Ir por el Nether desde aquí** e **Ir por el Nether hasta aquí**. El panel tiene Desde y Hasta (un marcador de la lista, **X y Z escritas** o **Elegir en el mapa**), el resultado, **Guardar portales como marcadores** (solo los que faltan, categoría Portal) y **Copiar coordenadas**. En la superficie se ven el punto de salida (portal), el destino (punto azul), por dónde sales (portal, "Sales aquí") y la ruta directa punteada con sus bloques. En el Nether, dónde apareces y dónde construyes (portales naranjas) y el camino entre ellos, en línea continua.
+- **Atajo por el Nether** (superficie y Nether; en el End no está). En el menú del punto: **Ir por el Nether desde aquí** e **Ir por el Nether hasta aquí**. El panel tiene arriba el resultado y **Guardar los portales** (solo los que faltan, categoría Portal); después Desde y Hasta (un marcador de la lista, **X y Z escritas** o la mira para elegir en el mapa, con el nombre del marcador o la estructura elegida), los pasos y **Copiar coordenadas**. El lugar del resultado mide lo mismo antes de tenerlo, para que los campos no se muevan. En la superficie se ven el punto de salida (portal), el destino (punto azul), por dónde sales (portal, "Sales aquí") y la ruta directa punteada con sus bloques. En el Nether, dónde apareces y dónde construyes (portales naranjas) y el camino entre ellos, en línea continua.
 - **Chunk de slimes más cercano** (solo superficie). Desde el menú del punto, escribiendo X y Z o eligiendo un punto. El mapa se centra en el chunk y lo resalta con borde verde aunque la capa de slimes esté apagada; una línea punteada verde va del punto hasta su borde. El panel dice los bloques del chunk, cuánto caminar y hacia dónde, y que los slimes salen debajo de Y 40. Al cerrar, se quita el resaltado.
 - **X y Z se pueden escribir** en los dos paneles, en bloques de la superficie. Los campos se llenan solos con lo que se elige. El resultado cambia al dejar de escribir y, si el punto no se ve, el mapa se mueve hasta ahí. Un campo que no es un entero se marca en rojo y el resultado se quita. En el teléfono el panel sube completo mientras se escribe.
 - Colores fijos sobre el mapa, como "Medir": blanco para la superficie, `--nether` para el Nether, verde para los slimes, morado para los portales.

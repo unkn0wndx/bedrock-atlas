@@ -50,9 +50,8 @@ También devuelve `overworldDistance`, `netherDistance` y `saved` (redondeados, 
 
 **El mismo portal.** El mapa no llama a `planNetherShortcut` directo sino a `planShortcut` de [`ui/src/map/nether-tool.mjs`](../ui/src/map/nether-tool.mjs). Primero ve si ya tienes alguno de los cuatro portales del viaje: un portal conocido de la misma dimensión a `PORTAL_PLACEMENT_RADIUS` (16) bloques o menos del lugar del plan cuenta como ese mismo portal, porque el juego, si no encuentra uno, lo crea a esa distancia como mucho. Los cuatro, en orden: tu portal de salida (superficie, en `from`), donde apareces (Nether, `netherFrom`), el que construyes (Nether, `netherTo`) y por donde sales (superficie, `arrival`).
 
-- El que ya es el portal que construyes o por donde sales no genera avisos: no es "otro portal". Los demás avisan igual que antes.
-- El resultado dice "Ya tienes un portal ahí" con su nombre, y "Guardar portales como marcadores" solo guarda los que faltan (categoría `portal`, sin Y, con el nombre del lugar: "Portal de Base principal").
-- Un portal tuyo que es tu portal de salida o donde apareces sí puede avisar si queda cerca de `netherTo` o de `arrival`: el juego podría usarlo al volver.
+- Los portales del viaje no generan avisos: no son "otro portal". Los demás sí. La excepción es tu portal de salida en un viaje tan corto que queda cerca de `arrival`: avisa mientras no tengas el portal de llegada, porque el juego puede mandarte de vuelta a él.
+- Los pasos nombran los que ya tienes ("Entra al Nether por tu Portal de Aldea…") en lugar de pedir construirlos, y "Guardar los portales" solo guarda los que faltan (categoría `portal`, sin Y, con el nombre del lugar: "Portal de Base principal").
 
 ### Qué hace el juego (Bedrock)
 
@@ -109,6 +108,7 @@ Las dos herramientas están en el mapa (botón de la llave o clic derecho en un 
 |---|---|
 | [`ui/src/map/map-tools.mjs`](../ui/src/map/map-tools.mjs) | Las herramientas del mapa (`MAP_TOOLS`: "Medir", atajo por el Nether, chunk de slimes): en qué dimensión sirven, los puntos que piden, lo que agregan al menú del punto y cómo cambia la herramienta abierta con cada clic. |
 | [`ui/src/map/nether-tool.mjs`](../ui/src/map/nether-tool.mjs) | `planShortcut` (el mismo portal, arriba), los portales para guardar, el texto para copiar y lo que se dibuja en la superficie y en el Nether. |
+| [`ui/src/map/tool-views.mjs`](../ui/src/map/tool-views.mjs) | Lo que cada herramienta calcula, dibuja, resume y muestra en el mapa, con la misma forma para todas (`TOOL_VIEWS`). |
 | [`ui/src/map/slime-tool.mjs`](../ui/src/map/slime-tool.mjs) | `slimeResult(origen)`: el chunk de `nearestSlimeChunk`, sus bloques (de `x0` a `x1`, bordes incluidos), el bloque más cercano, la distancia redondeada y el rumbo hasta él. |
 | [`ui/src/screens/map/ToolPointFields.jsx`](../ui/src/screens/map/ToolPointFields.jsx) | Los campos X y Z de cada punto. Lo escrito se lee con `parseCoordinate`, en bloques de la superficie. |
 

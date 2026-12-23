@@ -41,4 +41,5 @@ Opción 3.
 - La foto del mapa no incluye lo que dibujan el atajo y el chunk de slimes (sí la ruta de "Medir", como antes).
 - Con varios portales tuyos juntos el dibujo puede encimarse con tus pines: lo de la herramienta va debajo de los pines para que se sigan tocando, y las etiquetas que chocan se esconden.
 - Guardar los portales hace una llamada a `atlas.markers.create` por portal, en orden. Si una falla, las anteriores quedan guardadas y el aviso lo dice.
-- Un portal tuyo que es tu portal de salida o donde apareces sigue pudiendo avisar si queda cerca de donde construyes o de por donde sales: es lo que calcula `core/tools` y puede pasar en el juego.
+- Un portal tuyo que es tu portal de salida o donde apareces sigue pudiendo avisar si queda cerca de donde construyes o de por donde sales: es lo que calcula `core/tools` y puede pasar en el juego. **Cambió el 2026-12-23:** los portales del propio viaje ya no avisan, porque después de guardarlos el panel advertía de los que él mismo había propuesto (ver `docs/tools.md`).
+- **2026-12-23:** lo que cada herramienta calcula, dibuja y resume pasó a `ui/src/map/tool-views.mjs`, su estado a `screens/map/use-map-tool.js` y sus paneles a `screens/map/ToolPanel.jsx`. Agregar una ya no cambia `MapScreen`: los pasos están en `ui/src/screens/README.md`.
