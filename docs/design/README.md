@@ -46,6 +46,17 @@ El color nunca es la única pista: cada estado cambia también el aro (sólido o
 - Son decorativos (`aria-hidden`): el nombre lo dice el texto de al lado o el `aria-label` del pin.
 - Para un tipo nuevo: agrega sus 16 filas en `PIXEL_ICONS` con el nombre del motor como llave. `pixel-icons.test.mjs` revisa que todos los tipos tengan ícono, el tamaño y las letras. Mientras no tenga dibujo, sale con el genérico (bloque de piedra con "?").
 
+## Íconos sobre el mapa
+
+- **De cerca** (hasta 2 bloques por pixel) cada estructura es un pin en su lugar. Las que caen en el mismo punto, como una fortaleza debajo de una aldea, se acomodan en fila.
+- **De lejos**, las que se encimarían se juntan en un **grupo**: un círculo oscuro con cuántas son. Es redondo para que no se confunda con un pin. El aro se reparte por estado, con los colores de la tabla de arriba, y lleva un contorno ámbar punteado si adentro hay una marca huérfana. Las que caben siguen como pin.
+- El grupo está en el lugar real de una de sus estructuras, nunca en un punto intermedio donde no hay nada. Al pasar el cursor o llegar con el teclado, una etiqueta dice qué tiene: "Aldea (2), Naufragio y 3 más".
+- **Tocar un grupo acerca el mapa** hasta que sus estructuras se ven una por una. Si una herramienta espera un punto o se está midiendo, da el lugar del grupo, igual que un pin.
+- La estructura elegida siempre se ve sola y en su lugar, aunque el mapa esté lejos. Los filtros se aplican antes de agrupar: lo oculto no cuenta en el número.
+- **Mis marcadores van siempre encima** y nunca entran en un grupo. De lejos, la estructura que quedaría detrás de uno se corre unos pixeles para que los dos se vean y se puedan tocar. Los que se taparían entre sí se abren como **abanico**: cada uno conserva la punta en su bloque y el ícono derecho. Si aun así uno queda tapado, otro clic en el mismo lugar pasa al siguiente.
+- **Teclado:** todos los íconos son una sola parada de Tab. Las flechas pasan al más cercano hacia ese lado (el mapa se mueve si no se ve) y Enter lo elige o abre el grupo. El nombre de cada uno lleva sus coordenadas: "Portal en ruinas, X 136, Z -264, Sin revisar".
+- Con muchos íconos a la vista se dibujan en un lienzo. Se tienen que ver igual que los botones: si cambia `.map-pin-face` (`map.css`) o `.map-group-face` (`ui/src/map/pins.css`), cambia también `drawPin` o `drawGroup` (`ui/src/map/pin-sprites.mjs`), que además se usan en la foto del mapa.
+
 ## Filtros del mapa
 
 - Arriba a la izquierda del mapa va un solo botón, **Filtros · 14 de 18 estructuras**, que abre un panel encima del mapa (no lo tapa todo el tiempo). Se cierra con la X, con Esc, tocando afuera o con Atrás en el teléfono. En el teléfono el panel ocupa el ancho.
@@ -78,7 +89,7 @@ El color nunca es la única pista: cada estado cambia también el aro (sólido o
 
 ## Menú del punto
 
-- **Clic derecho** en el mapa (en el teléfono, **mantener el dedo quieto** medio segundo) abre un menú chico en ese punto, con una mira mientras está abierto: **Agregar marcador aquí** (el diálogo ya trae X y Z; la Y queda vacía), **Medir desde aquí**, lo de cada herramienta que sirve en esa dimensión (ver abajo) y **Copiar coordenadas**. Sobre un pin, el punto es el de la estructura o el marcador.
+- **Clic derecho** en el mapa (en el teléfono, **mantener el dedo quieto** medio segundo) abre un menú chico en ese punto, con una mira mientras está abierto: **Agregar marcador aquí** (el diálogo ya trae X y Z; la Y queda vacía), **Medir desde aquí**, lo de cada herramienta que sirve en esa dimensión (ver abajo) y **Copiar coordenadas**. Sobre un pin, el punto es el de la estructura o el marcador; sobre un grupo, el de la estructura que le da el lugar.
 - Un clic normal sigue igual: elige estructuras y marcadores, y en un lugar vacío quita la selección. El botón **Agregar marcador** de arriba sigue usando el centro de la vista.
 - Se cierra con Esc, con Atrás en el teléfono, tocando afuera, moviendo el mapa o con la rueda. El primer clic afuera solo lo cierra. Flechas, Inicio y Fin se mueven entre las opciones.
 
