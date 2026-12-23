@@ -63,6 +63,7 @@ El formato sigue siendo el 1. `platformAt` y el `worldId` de los marcadores borr
 
 - No junta mundos ni cambia ids repetidos: ahí se pueden ver dos mundos iguales hasta que se actualice.
 - Si se cambia la plataforma de un mundo entre PC, Xbox y otro, ese dispositivo deja de unir ese mundo hasta que se actualice. No pierde nada.
+- Si ahí se borra un marcador, no dice de qué mundo era, y ese borrado no cuenta como actividad: un mundo borrado antes en otro dispositivo se borra igual, si no le hicieron otro cambio después.
 - Un archivo con las plataformas nuevas usa el formato 2 (ADR 0016) y ahí pide actualizar.
 
 ## Alternativas que descartamos
