@@ -141,7 +141,7 @@ export default function MapView({
   toolsOpen = false,
   onPointMenu,
   menuPoint = null,
-  label = 'Mapa de la seed',
+  label = 'Mapa de la semilla',
   children,
 }) {
   const sectionRef = useRef(null);

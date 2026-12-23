@@ -1,6 +1,6 @@
 // Campos X y Z de un punto de una herramienta del mapa, en bloques de la superficie. Se
-// llenan con lo que se elige en el mapa o en la lista, y también se pueden escribir (en Xbox
-// es lo más fácil: las coordenadas se leen en la tele).
+// llenan con lo que se elige en el mapa o en la lista, y también se pueden escribir (en una
+// consola es lo más fácil: las coordenadas se leen en la tele).
 //
 // Lo escrito se manda al dejar de escribir un momento, con Enter o al salir del campo, para
 // que el mapa no salte con cada número. Lo que está en los campos es siempre lo que se usa:

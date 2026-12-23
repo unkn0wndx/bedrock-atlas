@@ -90,7 +90,7 @@ test('no une mundos de otra seed y rechaza archivos que no existen o están dañ
   await assert.rejects(atlas.worlds.import('D:\\nuevo.atlas.json', { mode: 'new' }), /versión más nueva de la app/);
   const { file } = await atlas.worlds.export('world-principal', 'D:\\Exportados\\principal.atlas.json');
   const backupsBefore = (await atlas.backups.list()).length;
-  await assert.rejects(atlas.worlds.import(file, { mode: 'merge', targetWorldId: 'world-isla' }), /otra seed/);
+  await assert.rejects(atlas.worlds.import(file, { mode: 'merge', targetWorldId: 'world-isla' }), /otra semilla/);
   await assert.rejects(atlas.worlds.import(file, { mode: 'merge', targetWorldId: 'no-existe' }), /No existe el mundo/);
   await assert.rejects(atlas.worlds.import(file, { mode: 'reemplazar' }), /mundo nuevo o se une/);
   await assert.rejects(atlas.worlds.previewImport('D:\\no-esta.atlas.json'), /No se encontró el archivo/);

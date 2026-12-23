@@ -211,10 +211,10 @@ function parseWorld(w) {
 
 /** La seed va como texto de un entero de 64 bits con signo, escrito sin ceros de más (regla 2). */
 export function seedFromFile(value) {
-  const bad = 'La seed debe ser un número entero de 64 bits escrito como texto (por ejemplo "-1835621934").';
+  const bad = 'La semilla debe ser un número entero de 64 bits escrito como texto (por ejemplo "-1835621934").';
   if (typeof value !== 'string' || !/^-?\d{1,20}$/.test(value)) throw new Error(bad);
   const n = BigInt(value);
-  if (n < INT64_MIN || n > INT64_MAX) throw new Error('La seed no cabe en 64 bits.');
+  if (n < INT64_MIN || n > INT64_MAX) throw new Error('La semilla no cabe en 64 bits.');
   if (n.toString() !== value) throw new Error(bad);
   return value;
 }

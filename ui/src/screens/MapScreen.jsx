@@ -35,7 +35,7 @@ import { DIM_LABELS, isListedType, statusLabel, typeInfo } from '../map/structur
 import { activeTypesFor, emptyViewHint, filterSections } from '../map/type-filter.mjs';
 import { useEngineValue, useStructurePredictions } from '../map/use-structures.mjs';
 import { inRect } from '../map/view.mjs';
-import { copyText } from './map/copy-text.js';
+import { copyText } from '../components/clipboard.js';
 import DetailPanel from './map/DetailPanel.jsx';
 import { GoToDialog, MarkerDialog } from './map/Dialogs.jsx';
 import { axis } from './map/ItemButton.jsx';
@@ -100,7 +100,7 @@ function EmptyState({ onNavigate }) {
         <p>
           {caps.localWorlds
             ? 'Agrega un mundo de esta PC, o escribe la semilla de uno de consola o teléfono, para ver su mapa.'
-            : 'Agrega un mundo escribiendo su seed para ver su mapa.'}
+            : 'Agrega un mundo escribiendo su semilla para ver su mapa.'}
         </p>
         <button type="button" className="map-btn-primary" onClick={() => onNavigate?.('worlds')}>
           Ir a Mis mundos
@@ -650,7 +650,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
               setPointMenu(p);
             }}
             menuPoint={pointMenu}
-            label={`Mapa de la seed · ${DIM_LABELS[dim]}`}
+            label={`Mapa de la semilla · ${DIM_LABELS[dim]}`}
           >
             <StructureFilter
               sections={sections}

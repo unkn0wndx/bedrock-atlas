@@ -83,7 +83,7 @@ npm run android:run          # compila la UI del teléfono, arma el APK y lo abr
 5. **Las correcciones del usuario son sagradas.** Un estado o corrección de estructura se identifica por `(mundo, dimensión, tipo, x, z predichos)`. Si una actualización del motor mueve una predicción, la marca vieja no se borra: se muestra como "huérfana" para que el usuario decida.
 6. **`engine/vendor/` no se edita.** Si el motor necesita un cambio, va en `bridge.c` o en flags de `build.mjs`. Si de verdad hay que parchear vendor, documenta el parche en `engine/UPSTREAM.md`.
 7. **Pruebas.** Todo cambio en `engine/` debe pasar `npm run test:engine`. Si cambian posiciones de las fixtures, no actualices el número para que pase: compara contra Chunkbase primero (docs/engine-update.md).
-8. **Idioma.** Textos de la interfaz y documentación en español latinoamericano. Nombres de código en inglés.
+8. **Idioma.** Textos de la interfaz y documentación en español latinoamericano. Nombres de código en inglés. En la interfaz se dice "semilla", como en el juego, y nada da por hecho en qué plataforma se juega.
 9. **Commits.** Mensajes cortos en español, en imperativo ("Agrega respaldo automático"). Sin líneas de coautoría generadas por herramientas ni menciones a asistentes de IA en commits, código o documentación.
 10. **Decisiones.** Si cambias algo de la arquitectura, agrega un ADR en `docs/decisions/` con el contexto y el porqué.
 

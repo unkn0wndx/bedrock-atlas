@@ -106,7 +106,7 @@ export function createTransferRepository(q, db, { now, newId, tombstones }, worl
           const target = worlds.get(targetWorldId);
           if (!target) throw new Error('No existe el mundo con el que quieres unir el archivo');
           if (target.seed !== file.world.seed) {
-            throw new Error(`No se puede unir con «${target.name}»: tiene otra seed. Solo se unen mundos con la misma seed.`);
+            throw new Error(`No se puede unir con «${target.name}»: tiene otra semilla. Solo se unen mundos con la misma semilla.`);
           }
           worldId = target.id;
         } else {

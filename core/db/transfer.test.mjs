@@ -189,7 +189,7 @@ test('no une mundos con distinta seed', () => {
   const { world } = fill(repos);
   const file = roundTrip(repos, world.id);
   const other = repos.worlds.add({ name: 'Otro', seed: '777', platform: 'pc', genVersion: '1.21.60' });
-  assert.throws(() => repos.transfer.importFile(file, { mode: 'merge', targetWorldId: other.id }), /otra seed/);
+  assert.throws(() => repos.transfer.importFile(file, { mode: 'merge', targetWorldId: other.id }), /otra semilla/);
   assert.throws(() => repos.transfer.importFile(file, { mode: 'merge', targetWorldId: 'no-existe' }), /No existe el mundo/);
   assert.throws(() => repos.transfer.importFile(file, { mode: 'reemplazar' }), /mundo nuevo o se une/);
   assert.equal(count(db, 'world'), 2);

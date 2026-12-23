@@ -93,7 +93,7 @@ test('agrega mundos y calcula la generación con el motor si no viene', async (t
 
   await assert.rejects(services.worlds.add(sampleWorld({ genVersion: '9.9' })), /no existe/);
   await assert.rejects(services.worlds.add(sampleWorld({ seed: 'hola' })), /Seed no numérica/);
-  await assert.rejects(services.worlds.add(sampleWorld({ seed: '' })), /Falta la seed/);
+  await assert.rejects(services.worlds.add(sampleWorld({ seed: '' })), /Falta la semilla/);
   await assert.rejects(services.worlds.add(sampleWorld({ gameVersion: 'reciente' })), /Versión del juego no válida/);
   assert.equal((await services.worlds.list()).length, 3);
 

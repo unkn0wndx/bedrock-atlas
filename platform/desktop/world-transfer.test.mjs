@@ -221,7 +221,7 @@ test('no une con un mundo de otra seed ni con uno que no existe, y no respalda e
   const { world } = await fillWorld(pc.services);
   const other = await pc.services.worlds.add({ name: 'Otro', seed: '777', platform: 'xbox' });
   const { file } = await pc.services.worlds.export(world.id, join(exports, 'mundo.atlas.json'));
-  await assert.rejects(pc.services.worlds.import(file, { mode: 'merge', targetWorldId: other.id }), /otra seed/);
+  await assert.rejects(pc.services.worlds.import(file, { mode: 'merge', targetWorldId: other.id }), /otra semilla/);
   await assert.rejects(pc.services.worlds.import(file, { mode: 'merge', targetWorldId: 'no-existe' }), /No existe el mundo/);
   await assert.rejects(pc.services.worlds.import(file, { mode: 'merge' }), /No existe el mundo/);
   await assert.rejects(pc.services.worlds.import(file, { mode: 'todo' }), /mundo nuevo o se une/);
@@ -246,7 +246,7 @@ test('un archivo roto, ajeno o de una versión más nueva no cambia nada', async
     [write('otro.json', { hola: 'mundo' }), /no es de Bedrock Atlas/],
     [write('nuevo.atlas.json', { ...raw, format: WORLD_FILE_FORMAT + 1 }), /versión más nueva de la app/],
     [write('gen.atlas.json', { ...raw, world: { ...raw.world, genVersion: '99.1' } }), /generación 99\.1.*Actualiza/],
-    [write('seed.atlas.json', { ...raw, world: { ...raw.world, seed: '18446744073709551615' } }), /seed/],
+    [write('seed.atlas.json', { ...raw, world: { ...raw.world, seed: '18446744073709551615' } }), /semilla/],
     [write('estado.atlas.json', { ...raw, marks: [...raw.marks, { ...raw.marks[0], predX: 1, status: 'perdida' }] }), /marca 3.*"perdida"/],
   ];
   const before = JSON.stringify(await pc.services.worlds.list());

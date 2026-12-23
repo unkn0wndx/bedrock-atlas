@@ -66,9 +66,9 @@ export function bool(value, label) {
  */
 export function seedText(value) {
   const text = typeof value === 'bigint' ? value.toString() : typeof value === 'string' ? value.trim() : null;
-  if (!text || !/^-?\d{1,20}$/.test(text)) throw new Error('La seed debe ser un número entero');
+  if (!text || !/^-?\d{1,20}$/.test(text)) throw new Error('La semilla debe ser un número entero');
   const n = BigInt(text);
-  if (n < INT64_MIN || n > INT64_MAX) throw new Error('La seed no cabe en 64 bits');
+  if (n < INT64_MIN || n > INT64_MAX) throw new Error('La semilla no cabe en 64 bits');
   return n.toString();
 }
 

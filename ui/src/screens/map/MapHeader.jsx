@@ -12,7 +12,7 @@ export default function MapHeader({ world, spawn, dim, onDim, search, onAddMarke
       <div className="map-title">
         <h1>{world.name}</h1>
         <div className="map-meta">
-          <span>Seed {world.seed}</span>
+          <span>Semilla {world.seed}</span>
           <span>{spawn ? `Spawn ${spawn.x}, ${spawn.z}` : 'Spawn…'}</span>
           <span className="map-meta-lock">
             <Icon name="lock" size={12} />

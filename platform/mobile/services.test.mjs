@@ -85,7 +85,7 @@ test('un mundo escrito a mano: la generación sale de la versión del juego', as
   assert.equal(latest.genVersion, engine.versions[engine.versions.length - 1].name);
   assert.deepEqual((await services.worlds.list()).map((w) => w.name).sort(), ['Isla de Xbox', 'Sin versión']);
   await assert.rejects(services.worlds.add(xboxWorld({ genVersion: '9.9.9' })), /no existe/);
-  await assert.rejects(services.worlds.add({ name: 'x', seed: ' ', platform: 'xbox' }), /Falta la seed/);
+  await assert.rejects(services.worlds.add({ name: 'x', seed: ' ', platform: 'xbox' }), /Falta la semilla/);
 });
 
 test('estados de estructuras, marcadores y búsqueda', async () => {

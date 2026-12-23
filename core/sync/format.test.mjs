@@ -68,7 +68,7 @@ test('rechaza archivos a medias, de otra app o de una versión más nueva, con m
   assert.throws(() => parseSyncFile(text, { expectedDeviceId: '11111111-1111-4111-8111-111111111111' }), /otro dispositivo/);
   assert.throws(() => parseSyncFile(JSON.stringify({ ...raw, deleted: undefined })), /falta la lista de borrados/);
   assert.throws(() => parseSyncFile(JSON.stringify({ ...raw, markers: [{ ...raw.markers[0], category: 'castillo' }] })), /marcador 1.*categoría/);
-  assert.throws(() => parseSyncFile(JSON.stringify({ ...raw, worlds: [{ ...raw.worlds[0], seed: 12 }] })), /mundo 1.*seed/);
+  assert.throws(() => parseSyncFile(JSON.stringify({ ...raw, worlds: [{ ...raw.worlds[0], seed: 12 }] })), /mundo 1.*semilla/);
   assert.throws(() => parseSyncFile(JSON.stringify({ ...raw, markers: [raw.markers[0], raw.markers[0]] })), /mismo id/);
   // Lo que no se conoce se ignora.
   assert.equal(parseSyncFile(JSON.stringify({ ...raw, extra: 1 })).state.worlds.length, 1);

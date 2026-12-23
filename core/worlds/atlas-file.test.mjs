@@ -100,7 +100,7 @@ test('un formato más nuevo pide actualizar la app', () => {
 
 test('la seed debe ser un entero de 64 bits escrito como texto', () => {
   for (const seed of ['abc', '', 4242, '9223372036854775808', '-9223372036854775809', '0042', '1e5', ' 42']) {
-    assert.throws(() => parseWorldFile(tampered((f) => (f.world.seed = seed))), /seed/, String(seed));
+    assert.throws(() => parseWorldFile(tampered((f) => (f.world.seed = seed))), /semilla/, String(seed));
   }
   for (const seed of ['9223372036854775807', '-9223372036854775808', '0', '-1']) {
     assert.equal(parseWorldFile(tampered((f) => (f.world.seed = seed))).world.seed, seed);

@@ -23,7 +23,7 @@ import { createMobileSync } from './sync.mjs';
 
 /** Mensajes de lo que no está en el teléfono. Los ve el usuario. */
 export const UNAVAILABLE = Object.freeze({
-  localWorlds: 'En el teléfono no se buscan mundos de la PC. Agrega el mundo escribiendo su seed.',
+  localWorlds: 'En el teléfono no se buscan mundos de la PC. Agrega el mundo escribiendo su semilla.',
   worldFiles: 'Exportar e importar archivos .atlas.json todavía no está en el teléfono. Hazlo desde la app de la PC.',
   backups: 'Los respaldos en una carpeta solo están en la app de la PC. En el teléfono tus datos se guardan dentro de la app.',
   dialogs: 'En el teléfono solo se elige la carpeta de sincronización (Ajustes → Sincronización).',
@@ -191,7 +191,7 @@ export async function createMobileServices({
       add: (input) =>
         afterChange(exclusive(async () => {
           if (!isObject(input)) throw new Error('Mundo: faltan los datos');
-          if (input.seed == null || String(input.seed).trim() === '') throw new Error('Falta la seed');
+          if (input.seed == null || String(input.seed).trim() === '') throw new Error('Falta la semilla');
           const engine = await getEngine();
           const seed = toSeed(input.seed).toString();
           let genVersion = input.genVersion;

@@ -1,6 +1,6 @@
 # Bedrock Atlas
 
-Mapa de la seed y bitácora para tus mundos de **Minecraft Bedrock**, juegues en PC, Xbox, PlayStation, Nintendo Switch o teléfono. Ves dónde caen las aldeas, templos, fortalezas y demás estructuras; anotas cuáles ya encontraste o completaste, pones marcadores en tu base, tus cofres y tus portales, y todo se respalda solo en OneDrive.
+Mapa de la semilla y bitácora para tus mundos de **Minecraft Bedrock**, juegues en PC, Xbox, PlayStation, Nintendo Switch o teléfono. Ves dónde caen las aldeas, templos, fortalezas y demás estructuras; anotas cuáles ya encontraste o completaste, pones marcadores en tu base, tus cofres y tus portales, y todo se respalda solo en OneDrive.
 
 **[⬇ Descargar para Windows](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · **[⬇ Descargar para Android](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · [Todas las versiones](https://github.com/unkn0wndx/bedrock-atlas/releases)
 
@@ -32,7 +32,7 @@ Requisitos: Android 8 o más nuevo, con Chrome (o Android System WebView) al dí
 
 ## Qué puedes hacer
 
-### Ver el mapa de tu seed
+### Ver el mapa de tu semilla
 
 Biomas de la superficie, el Nether y el End, con las estructuras de cada dimensión: aldeas, templos, iglús, monumentos, mansiones, portales en ruinas, cámaras de desafío, ciudades antiguas, fortalezas, bastiones, ciudades del End y más. Cada tipo tiene su propio ícono en pixel art. Puedes moverte, acercarte, ir a unas coordenadas o buscar. En **Filtros** eliges qué tipos ver (uno por uno, con su ícono), tus marcadores, los chunks de slimes y una **cuadrícula con coordenadas**; el panel de la derecha cuenta cuántas hay de cada tipo en lo que ves.
 

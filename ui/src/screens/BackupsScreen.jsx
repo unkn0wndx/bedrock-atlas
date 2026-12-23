@@ -193,7 +193,7 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
           <div className="info-box">
             <span className="strong">Qué se guarda</span>
             <ul className="bullets">
-              <li>Tus mundos con su seed y su versión de generación</li>
+              <li>Tus mundos con su semilla y su versión de generación</li>
               <li>Marcadores, notas y lo que hay en cada cofre</li>
               <li>Estados y correcciones de cada estructura</li>
               <li>Fotos del mapa de cada versión que usaste</li>

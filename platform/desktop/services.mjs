@@ -707,7 +707,7 @@ export async function createServices({
       add: (input) =>
         afterChange(exclusive(async () => {
           if (!isObject(input)) throw new Error('Mundo: faltan los datos');
-          if (input.seed == null || String(input.seed).trim() === '') throw new Error('Falta la seed');
+          if (input.seed == null || String(input.seed).trim() === '') throw new Error('Falta la semilla');
           const engine = await getEngine();
           const seed = toSeed(input.seed).toString();
           let genVersion = input.genVersion;
@@ -788,7 +788,7 @@ export async function createServices({
             const target = rep.worlds.get(options.targetWorldId);
             if (!target) throw new Error('No existe el mundo con el que quieres unir el archivo');
             if (target.seed !== file.world.seed) {
-              throw new Error(`No se puede unir con «${target.name}»: tiene otra seed. Solo se unen mundos con la misma seed.`);
+              throw new Error(`No se puede unir con «${target.name}»: tiene otra semilla. Solo se unen mundos con la misma semilla.`);
             }
           }
           // Respaldo de todo antes de cambiar nada; nunca se borra solo (no rota).
