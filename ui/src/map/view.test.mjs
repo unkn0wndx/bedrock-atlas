@@ -17,6 +17,7 @@ import {
   tileRect,
   tileScreenRect,
   tilesForRect,
+  viewToFit,
   visibleRect,
   worldToScreen,
   zoomAt,
@@ -174,4 +175,30 @@ test('spreadOverlaps acomoda tres pines juntos sin que se encimen', () => {
   const xs = spreadOverlaps(pts).map((d, i) => pts[i].x + d);
   assert.deepEqual(xs, [-16, 10, 36]);
   assert.deepEqual(spreadOverlaps([]), []);
+});
+
+test('viewToFit muestra todos los puntos con margen, en potencias de 2', () => {
+  const pts = [{ x: 120, z: -120 }, { x: -240, z: 410 }];
+  const v = viewToFit(pts, 800, 600);
+  assert.equal(v.bpp, 2, '531 bloques de alto en 456 pixeles: 1.16, sube a 2');
+  close(v.cx, (-240 + 121) / 2);
+  close(v.cz, (-120 + 411) / 2);
+  const full = { ...v, width: 800, height: 600 };
+  for (const p of pts) {
+    const s = worldToScreen(full, p.x + 0.5, p.z + 0.5);
+    assert.ok(s.sx >= 72 && s.sx <= 728 && s.sy >= 72 && s.sy <= 528, `${p.x}, ${p.z} se ve`);
+  }
+  assert.equal(viewToFit([], 800, 600), null);
+  assert.equal(viewToFit([{ x: 5, z: 5 }], 800, 600).bpp, 0.5, 'un solo punto: lo más cerca que deja minBpp');
+  assert.equal(viewToFit([{ x: 0, z: 0 }, { x: 1e7, z: 0 }], 800, 600).bpp, MAX_BPP);
+});
+
+test('viewToFit deja los puntos arriba de lo que tapa el panel', () => {
+  const pts = [{ x: 0, z: 0 }, { x: 0, z: 400 }];
+  const v = viewToFit(pts, 400, 800, { coverBottom: 360 });
+  const full = { ...v, width: 400, height: 800 };
+  for (const p of pts) {
+    const s = worldToScreen(full, p.x + 0.5, p.z + 0.5);
+    assert.ok(s.sy >= 72 && s.sy <= 800 - 360 - 72, `Z ${p.z} queda arriba del panel (${s.sy})`);
+  }
 });

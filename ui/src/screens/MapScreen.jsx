@@ -1,6 +1,6 @@
 // Pantalla del mapa (diseño: docs/design/canvas/Main.dc.html).
 //
-// Props: { world, settings, onNavigate, onSettingsChanged, dataVersion } (ver ui/src/screens/README.md).
+// Props: { world, settings, onNavigate, onSettingsChanged, params, dataVersion } (ver ui/src/screens/README.md).
 // - Cuando sube dataVersion (una sincronización trajo cambios) se vuelven a leer las marcas
 //   y los marcadores sin vaciar el mapa.
 // - El mapa se calcula siempre con world.genVersion, nunca con la versión más nueva
@@ -14,9 +14,15 @@
 // - En el teléfono el mapa ocupa toda la pantalla y el detalle es un panel que sube
 //   desde abajo (MapSheet); "atrás" quita la selección o baja el panel.
 // - Clic derecho (o mantener el dedo) en el mapa abre el menú de ese punto
-//   (MapContextMenu): agregar un marcador ahí, medir desde ahí o copiar las coordenadas.
-// - "Medir" (botón del mapa) une puntos en una ruta; mientras se mide, el panel muestra
-//   la ruta (MeasurePanel) en lugar del detalle.
+//   (MapContextMenu): agregar un marcador ahí, medir desde ahí, lo de cada herramienta y
+//   copiar las coordenadas.
+// - Herramientas del mapa (map-tools.mjs): "Medir" (su botón) y las del botón
+//   "Herramientas": atajo por el Nether y chunk de slimes más cercano. Hay una abierta a la
+//   vez (`tool`); su panel va en lugar del detalle y lo que dibuja, sobre el mapa. Mientras
+//   espera un punto, un clic lo da en vez de elegir. Esc, Atrás o cerrar su panel la cierran.
+//   Elegir un pin con una herramienta abierta muestra su detalle con "Volver a …".
+// - Desde Herramientas, "Ver en el mapa" llega como params (tool-handoff.mjs): abre esa
+//   herramienta una vez y muestra sus puntos.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCapabilities } from '../api/capabilities.js';
@@ -24,6 +30,10 @@ import { useBackHandler } from '../components/back-button.js';
 import { usePhoneLayout } from '../components/phone.js';
 import { createEngineClient } from '../map/engine-client.mjs';
 import { Icon, MarkerShape, PixelIcon } from '../map/icons.jsx';
+import { pickPoint, pointFromView, pointMenuItems, setNetherPoint, startTool, toolAfterDimChange, toolAfterMenu, toolDef, waitFor } from '../map/map-tools.mjs';
+import { netherCopyText, netherShapes, netherSummary, netherToolPlan, portalMarkersToSave, portalsSavedNotice } from '../map/nether-tool.mjs';
+import { slimeCopyText, slimeResult, slimeShapes, slimeSummary } from '../map/slime-tool.mjs';
+import { handoffFocus, toolFromHandoff } from '../map/tool-handoff.mjs';
 import MapView, { SLIME_MAX_BPP, createTileStore } from '../map/MapView.jsx';
 import {
   buildItems,
@@ -44,13 +54,18 @@ import { DIM_LABELS, statusLabel, typeInfo } from '../map/structure-types.mjs';
 import { activeTypesFor, filterSections } from '../map/type-filter.mjs';
 import { useEngineValue, useStructurePredictions } from '../map/use-structures.mjs';
 import { inRect } from '../map/view.mjs';
-import { addPoint, measureSummary, movePoint, removeLastPoint } from '../map/measure.mjs';
+import { measureSummary, movePoint, removeLastPoint } from '../map/measure.mjs';
+import { markerName } from './tools/text.js';
+import { useWorldMarkers } from './tools/useWorldMarkers.js';
 import DetailPanel from './map/DetailPanel.jsx';
 import { GoToDialog, MarkerDialog } from './map/Dialogs.jsx';
 import MapContextMenu from './map/MapContextMenu.jsx';
 import MapHeader from './map/MapHeader.jsx';
 import MapSheet, { SHEET_HALF_SHOWN } from './map/MapSheet.jsx';
+import MapToolsMenu from './map/MapToolsMenu.jsx';
 import MeasurePanel from './map/MeasurePanel.jsx';
+import NetherToolPanel from './map/NetherToolPanel.jsx';
+import SlimeToolPanel from './map/SlimeToolPanel.jsx';
 import StructureFilter from './map/StructureFilter.jsx';
 import { useMapLayers, useSettingSwitch, useTypeChoices } from './map/use-map-filters.js';
 import './map/map.css';
@@ -59,8 +74,13 @@ import './map/map-tools.css';
 
 const DEFAULT_BPP = 2;
 const FOCUS_BPP = 1;
+/** Acercamiento al mostrar el chunk de slimes: de 4 pixeles por bloque (el chunk mide 64) a 2 bloques por pixel. */
+const SLIME_FOCUS_MIN_BPP = 0.25;
+const SLIME_FOCUS_MAX_BPP = 2;
 const EMPTY_PROGRESS = { total: 0, checked: 0, counts: {}, pct: 0 };
 const STORAGE_HIDDEN = 'atlas.map.hiddenStatuses';
+/** Params de "Ver en el mapa" ya usados: cada uno abre su herramienta una sola vez. */
+const usedHandoffs = new WeakSet();
 
 /** Estados ocultos en el mapa; se recuerdan entre sesiones en este equipo. */
 function useHiddenStatuses() {
@@ -157,7 +177,7 @@ function EmptyState({ onNavigate }) {
   );
 }
 
-export default function MapScreen({ world, settings, onNavigate, onSettingsChanged, dataVersion = 0 }) {
+export default function MapScreen({ world, settings, onNavigate, onSettingsChanged, params = null, dataVersion = 0 }) {
   const engine = useEngineClient(Boolean(world));
   if (!world) return <EmptyState onNavigate={onNavigate} />;
   return (
@@ -169,12 +189,13 @@ export default function MapScreen({ world, settings, onNavigate, onSettingsChang
       client={engine.client}
       tileStore={engine.tileStore}
       engineError={engine.error}
+      params={params}
       dataVersion={dataVersion}
     />
   );
 }
 
-function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engineError, dataVersion }) {
+function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engineError, params, dataVersion }) {
   const atlas = window.atlas;
   const mapRef = useRef(null);
   const worldArg = useMemo(() => ({ seed: world.seed, genVersion: world.genVersion }), [world.seed, world.genVersion]);
@@ -192,11 +213,13 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   const phone = usePhoneLayout();
   const [sheet, setSheet] = useState('peek');
   const bodyRef = useRef(null);
-  /** Menú del punto abierto: { x, z, sx, sy } o null. */
+  /** Menú del punto abierto: { x, z, sx, sy, markerId? } o null. */
   const [pointMenu, setPointMenu] = useState(null);
-  /** Puntos de "Medir"; null si no se está midiendo. */
-  const [measurePoints, setMeasurePoints] = useState(null);
-  const measuring = measurePoints !== null;
+  /** Menú del botón "Herramientas" abierto: { sx, sy } del botón, o null. */
+  const [toolsMenu, setToolsMenu] = useState(null);
+  /** Herramienta abierta (map-tools.mjs) o null. */
+  const [tool, setTool] = useState(null);
+  const measuring = tool?.id === 'measure';
 
   const onSlimeError = useCallback((err) => setNotice(`No se pudo cambiar el ajuste: ${err?.message ?? err}`), []);
   const [slimes, toggleSlimes] = useSettingSwitch(settings, 'showSlimeChunks', onSettingsChanged, onSlimeError);
@@ -235,6 +258,8 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   const marksRef = useRef(marks);
   const marksDimRef = useRef(null);
   const [markers, setMarkers] = useState([]);
+  /** De qué dimensión son los `markers` cargados (null mientras llegan). */
+  const [markersDim, setMarkersDim] = useState(null);
   /** Mundo y dimensión ya cargados: volver a leerlos (dataVersion) no vacía el mapa mientras llegan. */
   const loadedRef = useRef(null);
 
@@ -246,6 +271,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
       marksRef.current = new Map();
       setMarks(marksRef.current);
       setMarkers([]);
+      setMarkersDim(null);
       setLoadError(null);
     }
     Promise.all([atlas.marks.list(world.id, dim), atlas.markers.list(world.id, dim)]).then(
@@ -256,6 +282,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
         loadedRef.current = loadKey;
         setMarks(marksRef.current);
         setMarkers(markerList ?? []);
+        setMarkersDim(dim);
       },
       (err) => alive && setLoadError(String(err?.message ?? err)),
     );
@@ -263,6 +290,15 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
       alive = false;
     };
   }, [atlas, world.id, dim, dataVersion]);
+
+  // Marcadores de todas las dimensiones, para las herramientas (los portales del Nether, por
+  // ejemplo). Los de esta dimensión son los del mapa, así se ven al momento los cambios.
+  const [markersRev, setMarkersRev] = useState(0);
+  const { markers: fetchedMarkers } = useWorldMarkers(world.id, dataVersion + markersRev);
+  const worldMarkers = useMemo(
+    () => (markersDim === dim ? [...fetchedMarkers.filter((m) => m.dim !== dim), ...markers] : fetchedMarkers),
+    [fetchedMarkers, markers, markersDim, dim],
+  );
 
   // Marcas huérfanas: las que ya no coinciden con una predicción de world.genVersion.
   const markKeys = useMemo(() => [...marks.keys()].sort().join(';'), [marks]);
@@ -342,11 +378,22 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
 
   // --- Panel de abajo (teléfono) ------------------------------------------------------
 
-  // Elegir algo abre el panel a media pantalla; quitar la selección lo baja.
+  // Elegir algo abre el panel a media pantalla; quitar la selección lo baja (salvo que vuelva
+  // al resultado de una herramienta).
   const selectionKey = selection ? `${selection.kind}|${selection.key ?? selection.id}` : null;
+  /** En qué va la herramienta: 'wait' si espera un punto, 'ready' si ya tiene su resultado. */
+  const toolStage = tool ? (tool.waiting ? 'wait' : 'ready') : null;
+  const toolStageRef = useRef(toolStage);
+  toolStageRef.current = toolStage;
   useEffect(() => {
-    setSheet((s) => (selectionKey ? (s === 'peek' ? 'half' : s) : 'peek'));
+    setSheet((s) => (selectionKey ? (s === 'peek' ? 'half' : s) : toolStageRef.current === 'ready' ? s : 'peek'));
   }, [selectionKey]);
+  // Mientras la herramienta espera un punto el panel queda abajo (se ve el mapa); con el
+  // resultado sube a media pantalla.
+  useEffect(() => {
+    if (toolStage === 'wait') setSheet('peek');
+    else if (toolStage === 'ready') setSheet((s) => (s === 'peek' ? 'half' : s));
+  }, [toolStage, tool?.id]);
 
   // Si el panel tapa lo elegido, el mapa se mueve para que se vea arriba del panel.
   const selectedPoint = selectedItem ?? selectedMarker;
@@ -362,41 +409,167 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     else setSheet('peek');
   });
 
-  // --- Medir ----------------------------------------------------------------------------
+  // --- Herramientas (map-tools.mjs) -------------------------------------------------------
 
-  const startMeasure = useCallback((first) => {
+  const beginTool = useCallback((id) => {
     setPointMenu(null);
+    setToolsMenu(null);
     setSelection(null);
-    setSheet('peek');
-    setMeasurePoints(first ? addPoint([], first) : []);
+    setTool(startTool(id));
   }, []);
-  const endMeasure = useCallback(() => setMeasurePoints(null), []);
-  const measure = useMemo(
-    () =>
-      measuring
-        ? {
-            points: measurePoints,
-            onAdd: (p) => setMeasurePoints((pts) => (pts ? addPoint(pts, p) : pts)),
-            onMove: (i, p) => setMeasurePoints((pts) => (pts ? movePoint(pts, i, p) : pts)),
-            onEnd: endMeasure,
-          }
-        : null,
-    [measuring, measurePoints, endMeasure],
-  );
-  useBackHandler(phone && measuring, endMeasure);
-  // Esc termina de medir (si el foco está en el mapa, MapView ya lo atendió).
+  const endTool = useCallback(() => {
+    setTool(null);
+    setToolsMenu(null);
+  }, []);
+  // Esc, Atrás y cerrar: si encima de la herramienta se ve el detalle de un pin, se vuelve a
+  // ella; si no, se cierra.
+  const cancelTool = useCallback(() => {
+    if (selection) setSelection(null);
+    else endTool();
+  }, [selection, endTool]);
+  useBackHandler(phone && Boolean(tool), cancelTool);
+  // Esc cierra la herramienta (si el foco está en el mapa, MapView ya lo atendió).
   useEffect(() => {
-    if (!measuring) return undefined;
+    if (!tool) return undefined;
     const onKey = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented || e.target.closest?.('dialog, input, textarea, select')) return;
-      endMeasure();
+      cancelTool();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [measuring, endMeasure]);
+  }, [tool, cancelTool]);
 
-  const sheetSummary = measuring
-    ? measureSummary(measurePoints, dim)
+  // Un clic o toque en el mapa mientras la herramienta espera un punto.
+  const pick = useMemo(
+    () => (tool?.waiting ? { onPick: (p, info) => setTool((t) => pickPoint(t, p, dim, info)) } : null),
+    [tool?.waiting, dim],
+  );
+  const measure = useMemo(
+    () =>
+      measuring
+        ? { points: tool.points, onMove: (i, p) => setTool((t) => (t?.id === 'measure' ? { ...t, points: movePoint(t.points, i, p) } : t)) }
+        : null,
+    [measuring, tool],
+  );
+
+  const markerOf = useCallback((id) => worldMarkers.find((m) => m.id === id) ?? null, [worldMarkers]);
+  const portals = useMemo(
+    () => worldMarkers.filter((m) => m.category === 'portal').map((m) => ({ id: m.id, name: m.name, x: m.x, z: m.z, dim: m.dim })),
+    [worldMarkers],
+  );
+  // Lugares para el atajo: los de la superficie y después los del Nether.
+  const netherPlaces = useMemo(
+    () => [...worldMarkers.filter((m) => m.dim === 'overworld'), ...worldMarkers.filter((m) => m.dim === 'nether')],
+    [worldMarkers],
+  );
+  const netherResult = useMemo(() => (tool?.id === 'nether' ? netherToolPlan(tool, portals) : null), [tool, portals]);
+  const portalNames = useMemo(() => {
+    const name = (id) => {
+      const m = id ? markerOf(id) : null;
+      return m ? markerName(m) : null;
+    };
+    return tool?.id === 'nether' ? { fromName: name(tool.fromId), toName: name(tool.toId) } : {};
+  }, [tool, markerOf]);
+  const portalsToSave = useMemo(
+    () => (netherResult ? portalMarkersToSave(netherResult.planned, netherResult.matches, portalNames) : []),
+    [netherResult, portalNames],
+  );
+  const slime = useMemo(() => (tool?.id === 'slime' ? slimeResult(tool.origin) : null), [tool]);
+  const overlay = useMemo(() => {
+    if (tool?.id === 'nether') return netherShapes(tool, netherResult?.plan ?? null, dim);
+    if (tool?.id === 'slime' && dim === 'overworld') return slimeShapes(tool, slime);
+    return null;
+  }, [tool, netherResult, slime, dim]);
+
+  // Mover el mapa para mostrar lo de una herramienta. Si el mapa todavía no está, se hace
+  // en cuanto aparezca (al llegar desde Herramientas).
+  const pendingFocusRef = useRef(null);
+  const viewInfoRef = useRef(viewInfo);
+  viewInfoRef.current = viewInfo;
+  const coverBottom = () => (phone ? (bodyRef.current?.clientHeight ?? 0) * SHEET_HALF_SHOWN : 0);
+  const focusTool = useCallback((f) => {
+    if (mapRef.current && viewInfoRef.current) f(mapRef.current);
+    else pendingFocusRef.current = f;
+  }, []);
+  useEffect(() => {
+    const f = pendingFocusRef.current;
+    if (!f || !mapRef.current || !viewInfo) return;
+    pendingFocusRef.current = null;
+    f(mapRef.current);
+  }, [viewInfo]);
+
+  // El chunk de slimes se centra en cuanto se calcula (y con "Centrar en el chunk"), lo más
+  // cerca que se pueda sin perder de vista el punto de partida: el punto y su reflejo
+  // alrededor del chunk dejan al chunk en el centro.
+  const origin = tool?.id === 'slime' ? tool.origin : null;
+  const focusSlime = useCallback(() => {
+    if (!slime?.found || !origin) return;
+    const c = slime.center;
+    const pts = [origin, { x: 2 * c.x - origin.x, z: 2 * c.z - origin.z }, { x: slime.x0, z: slime.z0 }, { x: slime.x1, z: slime.z1 }];
+    focusTool((map) => map.fit(pts, { coverBottom: coverBottom(), minBpp: SLIME_FOCUS_MIN_BPP, maxBpp: SLIME_FOCUS_MAX_BPP }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slime, origin, focusTool, phone]);
+  const slimeKey = slime?.found && origin ? `${slime.cx},${slime.cz}|${origin.x},${origin.z}` : null;
+  useEffect(() => {
+    if (slimeKey) focusSlime();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slimeKey]);
+
+  // "Ver en el mapa" desde Herramientas: abre esa herramienta una vez, sin centrar en el spawn.
+  useEffect(() => {
+    if (!params || usedHandoffs.has(params)) return;
+    const t = toolFromHandoff(params, world.id);
+    if (!t) return;
+    usedHandoffs.add(params);
+    centeredRef.current = true;
+    setTool(t);
+    const pts = handoffFocus(t);
+    if (pts.length > 1) focusTool((map) => map.fit(pts, { coverBottom: coverBottom() }));
+    else if (pts.length === 1) focusTool((map) => map.centerOn(pts[0].x, pts[0].z));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params, world.id]);
+
+  const [savingPortals, setSavingPortals] = useState(false);
+  const savePortals = useCallback(async () => {
+    if (!portalsToSave.length || savingPortals) return;
+    setSavingPortals(true);
+    const created = [];
+    let error = null;
+    try {
+      for (const data of portalsToSave) created.push(await atlas.markers.create(world.id, data));
+    } catch (err) {
+      error = err;
+    }
+    setSavingPortals(false);
+    if (created.length) {
+      setMarkers((list) => [...list, ...created.filter((m) => m.dim === dim)]);
+      setMarkersRev((r) => r + 1);
+      setLayer('markers', true);
+    }
+    const why = error?.message ?? error;
+    setNotice(
+      !error
+        ? portalsSavedNotice(created.length)
+        : created.length
+          ? `${portalsSavedNotice(created.length)}. Los demás no: ${why}`
+          : `No se pudieron guardar los portales: ${why}`,
+    );
+  }, [atlas, world.id, dim, portalsToSave, savingPortals, setLayer]);
+
+  const copyToolText = useCallback(async (text, done) => {
+    setNotice((await copyText(text)) ? done : 'No se pudieron copiar las coordenadas');
+  }, []);
+
+  const toolSummary = !tool
+    ? null
+    : tool.id === 'measure'
+      ? measureSummary(tool.points, dim)
+      : tool.id === 'nether'
+        ? netherSummary(tool, netherResult?.plan ?? null)
+        : slimeSummary(tool, slime);
+
+  const sheetSummary = tool && !selection
+    ? toolSummary
     : selectedItem
     ? `${typeInfo(selectedItem.type).label} · ${selectedItem.orphan ? 'Huérfana' : statusLabel(selectedItem.status)}`
     : selectedMarker
@@ -497,7 +670,8 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
       if (next !== dim) {
         setSelection(null);
         setPointMenu(null);
-        setMeasurePoints(null);
+        setToolsMenu(null);
+        setTool((t) => toolAfterDimChange(t, next));
         setDim(next);
       }
     },
@@ -615,6 +789,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   const closeMarkerDialog = useCallback(() => setMarkerDialog(null), []);
   const closeGoTo = useCallback(() => setGoTo(null), []);
   const closePointMenu = useCallback(() => setPointMenu(null), []);
+  const closeToolsMenu = useCallback(() => setToolsMenu(null), []);
 
   const center = viewInfo ? { x: Math.floor(viewInfo.cx), z: Math.floor(viewInfo.cz) } : null;
 
@@ -680,8 +855,19 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
             onGoTo={() => setGoTo(centerOfView())}
             onSnapshot={atlas.snapshots?.save ? saveSnapshot : undefined}
             measure={measure}
-            onToggleMeasure={() => (measuring ? endMeasure() : startMeasure(null))}
-            onPointMenu={setPointMenu}
+            pick={pick}
+            onCancelTool={tool ? cancelTool : undefined}
+            overlay={overlay}
+            onToggleMeasure={() => (measuring ? endTool() : beginTool('measure'))}
+            onOpenTools={(anchor) => {
+              setPointMenu(null);
+              setToolsMenu((m) => (m ? null : anchor));
+            }}
+            toolsOpen={Boolean(toolsMenu)}
+            onPointMenu={(p) => {
+              setToolsMenu(null);
+              setPointMenu(p);
+            }}
             menuPoint={pointMenu}
             label={`Mapa de la seed · ${DIM_LABELS[dim]}`}
           >
@@ -711,36 +897,77 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
             {pointMenu && (
               <MapContextMenu
                 point={pointMenu}
-                measuring={measuring}
-                onAddMarker={(p) => {
+                items={pointMenuItems(dim, tool)}
+                onAction={(id, p) => {
                   setPointMenu(null);
-                  setMarkerDialog({ x: p.x, y: null, z: p.z });
-                }}
-                onMeasure={(p) => {
-                  if (!measuring) return startMeasure(p);
-                  setPointMenu(null);
-                  measure.onAdd(p);
-                }}
-                onCopy={(p) => {
-                  setPointMenu(null);
-                  copyCoords(p.x, null, p.z);
+                  if (id === 'marker') setMarkerDialog({ x: p.x, y: null, z: p.z });
+                  else if (id === 'copy') copyCoords(p.x, null, p.z);
+                  else {
+                    setSelection(null);
+                    setTool((t) => toolAfterMenu(t, id, p, dim, { markerId: p.markerId }));
+                  }
                 }}
                 onClose={closePointMenu}
+              />
+            )}
+            {toolsMenu && (
+              <MapToolsMenu
+                anchor={toolsMenu}
+                dim={dim}
+                active={tool?.id ?? null}
+                onStart={(id) => {
+                  setToolsMenu(null);
+                  if (tool?.id !== id) beginTool(id);
+                }}
+                onClose={closeToolsMenu}
               />
             )}
           </MapView>
         )}
         <MapSheet state={sheet} onChange={setSheet} summary={sheetSummary}>
-          {measuring ? (
+          {tool && !selection && tool.id === 'measure' ? (
             <MeasurePanel
-              points={measurePoints}
+              points={tool.points}
               dim={dim}
-              onRemoveLast={() => setMeasurePoints((pts) => (pts ? removeLastPoint(pts) : pts))}
-              onClear={() => setMeasurePoints((pts) => (pts ? [] : pts))}
-              onEnd={endMeasure}
+              onRemoveLast={() => setTool((t) => (t?.id === 'measure' ? { ...t, points: removeLastPoint(t.points) } : t))}
+              onClear={() => setTool((t) => (t?.id === 'measure' ? { ...t, points: [] } : t))}
+              onEnd={endTool}
+            />
+          ) : tool && !selection && tool.id === 'nether' ? (
+            <NetherToolPanel
+              tool={tool}
+              result={netherResult}
+              places={netherPlaces}
+              markerOf={markerOf}
+              toSave={portalsToSave}
+              saving={savingPortals}
+              onSetPoint={(key, m) =>
+                setTool((t) => setNetherPoint(t, key, m.dim === 'nether' ? pointFromView(m, 'nether') : { x: m.x, z: m.z }, m.id))
+              }
+              onWait={(key) => setTool((t) => waitFor(t, key))}
+              onSavePortals={savePortals}
+              onCopy={() => netherResult && copyToolText(netherCopyText(netherResult.planned), 'Coordenadas de los portales copiadas')}
+              onClose={endTool}
+            />
+          ) : tool && !selection && tool.id === 'slime' ? (
+            <SlimeToolPanel
+              tool={tool}
+              result={slime}
+              onWait={() => setTool((t) => waitFor(t, 'origin'))}
+              onFocus={focusSlime}
+              onCopy={() => slime?.found && copyToolText(slimeCopyText(slime), 'Coordenadas del chunk copiadas')}
+              onClose={endTool}
             />
           ) : (
           <DetailPanel
+            before={
+              tool && selection ? (
+                <button type="button" className="map-tool-back" onClick={() => setSelection(null)}>
+                  <Icon name="back" size={18} />
+                  Volver a «{toolDef(tool.id).label}»
+                </button>
+              ) : null
+            }
             item={selectedItem}
             marker={selectedMarker}
             genVersion={world.genVersion}

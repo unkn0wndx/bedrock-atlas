@@ -1,0 +1,93 @@
+// Lo que dibuja una herramienta del mapa (map-tools.mjs) encima de los biomas: líneas,
+// puntos y áreas, en bloques de la dimensión que se ve. Las figuras las calculan funciones
+// puras (nether-tool.mjs, slime-tool.mjs):
+//   { kind: 'line', id, from, to, variant: 'surface'|'nether'|'guide', label? }
+//   { kind: 'point', id, x, z, variant: 'portal'|'nether-portal'|'target'|'origin', label? }
+//   { kind: 'area', id, x0, z0, x1, z1, variant: 'slime', label? }   bloques con los bordes
+// Va dentro de .map-pins (se mueve con el mapa): px y pz dan el centro de un bloque en
+// pixeles de ese contenedor y bpp los bloques por pixel. Es decorativo (los datos están en
+// el panel de la herramienta) y no recibe clics: los pines de abajo se siguen tocando.
+// Estilos en screens/map/map-tools.css.
+
+import { Glyph, ICONS } from './icons.jsx';
+
+/** Una línea más corta que esto en pantalla no lleva etiqueta (no cabría). */
+const MIN_LABEL_PX = 72;
+/** Dos etiquetas de punto más cerca que esto se encimarían: se deja la primera. */
+const LABEL_GAP_PX = 30;
+/** Un área más chica que esto en pantalla se dibuja como un aro (no se vería). */
+const MIN_AREA_PX = 14;
+
+const POINT_GLYPH = { portal: ICONS.portal, 'nether-portal': ICONS.portal };
+
+/**
+ * @param {{
+ *   shapes: object[],
+ *   px: (x: number) => number,
+ *   pz: (z: number) => number,
+ *   bpp: number,
+ * }} props
+ */
+export default function ToolLayer({ shapes, px, pz, bpp }) {
+  if (!shapes?.length) return null;
+  const lines = shapes.filter((s) => s.kind === 'line');
+  const areas = shapes.filter((s) => s.kind === 'area');
+  const points = shapes.filter((s) => s.kind === 'point');
+
+  // Las etiquetas de los puntos no se enciman: si dos quedan juntas, se ve la primera.
+  const labeled = [];
+  const showLabel = points.map((p) => {
+    if (!p.label) return false;
+    const at = { x: px(p.x), y: pz(p.z) };
+    if (labeled.some((q) => Math.abs(q.x - at.x) < LABEL_GAP_PX * 2 && Math.abs(q.y - at.y) < LABEL_GAP_PX)) return false;
+    labeled.push(at);
+    return true;
+  });
+
+  return (
+    <>
+      {areas.map((a) => {
+        const w = (a.x1 - a.x0 + 1) / bpp;
+        const h = (a.z1 - a.z0 + 1) / bpp;
+        const small = Math.min(w, h) < MIN_AREA_PX;
+        const style = small
+          ? { left: px((a.x0 + a.x1) / 2), top: pz((a.z0 + a.z1) / 2) }
+          : { left: px(a.x0 - 0.5), top: pz(a.z0 - 0.5), width: w, height: h };
+        return (
+          <span key={a.id} className="map-tool-area" data-variant={a.variant} data-small={small ? 'true' : undefined} style={style} aria-hidden="true">
+            {a.label && !small && h >= 40 && <span className="map-tool-area-label">{a.label}</span>}
+          </span>
+        );
+      })}
+
+      {lines.length > 0 && (
+        <svg className="map-tool-lines" width="1" height="1" aria-hidden="true" focusable="false">
+          {lines.map((l) => (
+            <g key={l.id} data-variant={l.variant}>
+              <line className="map-tool-halo" x1={px(l.from.x)} y1={pz(l.from.z)} x2={px(l.to.x)} y2={pz(l.to.z)} />
+              <line x1={px(l.from.x)} y1={pz(l.from.z)} x2={px(l.to.x)} y2={pz(l.to.z)} />
+            </g>
+          ))}
+        </svg>
+      )}
+      {lines.map((l) => {
+        if (!l.label) return null;
+        const a = { x: px(l.from.x), y: pz(l.from.z) };
+        const b = { x: px(l.to.x), y: pz(l.to.z) };
+        if (Math.hypot(b.x - a.x, b.y - a.y) < MIN_LABEL_PX) return null;
+        return (
+          <span key={`label-${l.id}`} className="map-tool-line-label" data-variant={l.variant} style={{ left: (a.x + b.x) / 2, top: (a.y + b.y) / 2 }} aria-hidden="true">
+            {l.label}
+          </span>
+        );
+      })}
+
+      {points.map((p, i) => (
+        <span key={p.id} className="map-tool-point" data-variant={p.variant} data-id={p.id} style={{ left: px(p.x), top: pz(p.z) }} aria-hidden="true">
+          <span className="map-tool-point-mark">{POINT_GLYPH[p.variant] && <Glyph d={POINT_GLYPH[p.variant]} size={14} strokeWidth={2.4} />}</span>
+          {showLabel[i] && <span className="map-tool-point-label">{p.label}</span>}
+        </span>
+      ))}
+    </>
+  );
+}

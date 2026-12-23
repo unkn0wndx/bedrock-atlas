@@ -46,3 +46,7 @@ test('sobre un pin, el punto es el de la estructura o el marcador', () => {
   assert.equal(pinPointOf(fakeTarget({ dataset: { x: '1.5', z: '2' } })), null);
   assert.equal(pinPointOf(null), null);
 });
+
+test('sobre un marcador, también dice cuál es', () => {
+  assert.deepEqual(pinPointOf(fakeTarget({ dataset: { x: '96', z: '-150', markerId: 'marker-portal' } })), { x: 96, z: -150, markerId: 'marker-portal' });
+});

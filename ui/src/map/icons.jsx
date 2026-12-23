@@ -2,7 +2,7 @@
 // pixel art propio para las estructuras (pixel-icons.mjs).
 // Siempre decorativos: el texto o el aria-label del botón dice qué hacen.
 
-import { ICON_GRID, iconLayers, rowLayers } from './pixel-icons.mjs';
+import { ICON_GRID, LAYER_PIXEL_ICONS, iconLayers, rowLayers } from './pixel-icons.mjs';
 
 /**
  * Ícono en pixel art de un tipo de estructura. Se ve nítido en múltiplos de 16 px
@@ -53,6 +53,7 @@ export const ICONS = {
   goto: 'M4 12h13M12 6l6 6-6 6',
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
   close: 'M6 6l12 12M18 6L6 18',
+  back: 'M15 5l-7 7 7 7',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   pin: 'M12 21s-7-6.4-7-11.7a7 7 0 0 1 14 0C19 14.6 12 21 12 21zM12 7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
   warning: 'M12 3l10 18H2zM12 10v5M12 18v.5',
@@ -61,10 +62,23 @@ export const ICONS = {
   filter: 'M4 5h16l-6 7.5V18l-4 2v-7.5z',
   grid: 'M4 4h16v16H4zM9.3 4v16M14.7 4v16M4 9.3h16M4 14.7h16',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  // Herramientas del mapa (map-tools.mjs): una regla, el marco de un portal y una llave.
+  measure: 'M3 16.5L16.5 3l4.5 4.5L7.5 21zM7 12.5l2 2M10 9.5l2 2M13 6.5l2 2',
+  portal: 'M6 3h12v18H6zM9.5 6.5h5v11h-5z',
+  tools: 'M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z',
 };
 
 export function Icon({ name, size = 18, strokeWidth = 2 }) {
   return <Glyph d={ICONS[name]} size={size} strokeWidth={strokeWidth} />;
+}
+
+/**
+ * Ícono de una herramienta del mapa o de una opción de sus menús (la llave `icon` de
+ * map-tools.mjs): un trazo de ICONS o, para los slimes, el slime en pixel art.
+ */
+export function ToolIcon({ name, size = 18 }) {
+  if (name === 'slime') return <PixelIcon rows={LAYER_PIXEL_ICONS.slime_chunks} size={size >= 32 ? 32 : 16} />;
+  return ICONS[name] ? <Glyph d={ICONS[name]} size={size} /> : null;
 }
 
 /** Pin ámbar de "Mis marcadores" (el del diseño). */

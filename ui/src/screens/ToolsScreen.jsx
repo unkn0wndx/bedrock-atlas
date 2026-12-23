@@ -1,5 +1,8 @@
 // Pantalla de herramientas: atajo por el Nether y chunks de slimes.
 // Diseño: docs/design/canvas/Herramientas.dc.html. Cálculos: core/tools (docs/tools.md).
+// Sirve sobre todo para escribir coordenadas (en Xbox no hay otra forma). Cada tarjeta tiene
+// "Ver en el mapa": abre el mapa con esa herramienta y lo que tiene escrito (tool-handoff.mjs).
+import { netherHandoff, slimeHandoff } from '../map/tool-handoff.mjs';
 import NetherShortcutCard from './tools/NetherShortcutCard.jsx';
 import SlimeChunksCard from './tools/SlimeChunksCard.jsx';
 import { useWorldMarkers } from './tools/useWorldMarkers.js';
@@ -22,7 +25,7 @@ function NoWorld({ onNavigate }) {
   );
 }
 
-function WorldTools({ world, dataVersion }) {
+function WorldTools({ world, dataVersion, onNavigate }) {
   const { markers, loaded } = useWorldMarkers(world.id, dataVersion);
   const places = markers.filter((m) => m.dim === 'overworld');
   const portals = markers
@@ -41,8 +44,17 @@ function WorldTools({ world, dataVersion }) {
         </p>
       </header>
       <div className="tools-cards">
-        <NetherShortcutCard key={`nether:${key}`} places={places} portals={portals} />
-        <SlimeChunksCard key={`slime:${key}`} start={base ? { x: base.x, z: base.z } : null} />
+        <NetherShortcutCard
+          key={`nether:${key}`}
+          places={places}
+          portals={portals}
+          onShowOnMap={onNavigate ? (points) => onNavigate('map', netherHandoff(world.id, points)) : undefined}
+        />
+        <SlimeChunksCard
+          key={`slime:${key}`}
+          start={base ? { x: base.x, z: base.z } : null}
+          onShowOnMap={onNavigate ? (origin) => onNavigate('map', slimeHandoff(world.id, origin)) : undefined}
+        />
       </div>
     </div>
   );
@@ -54,5 +66,5 @@ function WorldTools({ world, dataVersion }) {
  */
 export default function ToolsScreen({ world, onNavigate, dataVersion = 0 }) {
   if (!world) return <NoWorld onNavigate={onNavigate} />;
-  return <WorldTools key={world.id} world={world} dataVersion={dataVersion} />;
+  return <WorldTools key={world.id} world={world} dataVersion={dataVersion} onNavigate={onNavigate} />;
 }

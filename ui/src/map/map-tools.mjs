@@ -1,0 +1,235 @@
+// Herramientas del mapa: cuáles hay, en qué dimensiones sirven, qué agregan al menú del
+// punto y cómo cambia la herramienta abierta al elegir un punto. Funciones puras
+// (map-tools.test.mjs).
+//
+// Cada herramienta de MAP_TOOLS declara:
+// - id, label (como sale en el botón "Herramientas" del mapa) e icon (llave de MenuIcon);
+// - dims: dónde sirve. Al pasar a una dimensión que no está, se cierra;
+// - keepOnDimChange: si sigue abierta al pasar a otra dimensión donde también sirve (sus
+//   puntos no dependen de la vista);
+// - points: los puntos que pide, en orden ({ key, label });
+// - menu: lo que agrega al menú del punto ({ id, label, activeLabel? }; activeLabel es el
+//   texto mientras está abierta).
+// Lo que se ve va aparte, en la interfaz: su panel (MeasurePanel.jsx, NetherToolPanel.jsx,
+// SlimeToolPanel.jsx) y lo que dibuja: una lista de figuras para ToolLayer.jsx, calculada
+// con funciones puras (nether-tool.mjs, slime-tool.mjs). "Medir" dibuja con MeasureLayer.jsx
+// porque sus puntos se arrastran.
+//
+// Solo hay una herramienta abierta a la vez. Su estado:
+//   { id: 'measure', points, waiting: 'next' }   bloques de la dimensión que se ve
+//   { id: 'nether', from, to, fromId, toId, waiting: 'from'|'to'|null }
+//   { id: 'slime', origin, waiting: 'origin'|null }
+// `waiting` dice qué punto espera: mientras no es null, un clic o toque en el mapa elige ese
+// punto en lugar de elegir una estructura. Con null, un clic elige como siempre.
+// Los puntos del atajo por el Nether se guardan en bloques de la superficie aunque se elijan
+// en la vista del Nether (pointFromView); fromId y toId son el marcador de donde salieron.
+
+import { NETHER_SCALE, toOverworld } from '../../../core/tools/coords.mjs';
+import { addPoint, toBlock } from './measure.mjs';
+
+/**
+ * @typedef {'overworld'|'nether'|'end'} Dim
+ * @typedef {{ x: number, z: number }} Point
+ * @typedef {{ id: 'measure', points: Point[], waiting: 'next' }} MeasureTool
+ * @typedef {{ id: 'nether', from: Point|null, to: Point|null, fromId: string|null, toId: string|null, waiting: 'from'|'to'|null }} NetherTool
+ * @typedef {{ id: 'slime', origin: Point|null, waiting: 'origin'|null }} SlimeTool
+ * @typedef {MeasureTool|NetherTool|SlimeTool} MapTool
+ */
+
+export const MAP_TOOLS = Object.freeze([
+  {
+    id: 'measure',
+    label: 'Medir distancia',
+    icon: 'measure',
+    dims: ['overworld', 'nether', 'end'],
+    keepOnDimChange: false,
+    points: [],
+    menu: [{ id: 'measure', label: 'Medir desde aquí', activeLabel: 'Agregar a la medición' }],
+  },
+  {
+    id: 'nether',
+    label: 'Atajo por el Nether',
+    icon: 'portal',
+    dims: ['overworld', 'nether'],
+    keepOnDimChange: true,
+    points: [
+      { key: 'from', label: 'Desde' },
+      { key: 'to', label: 'Hasta' },
+    ],
+    menu: [
+      { id: 'nether-from', label: 'Ir por el Nether desde aquí' },
+      { id: 'nether-to', label: 'Ir por el Nether hasta aquí' },
+    ],
+  },
+  {
+    id: 'slime',
+    label: 'Chunk de slimes más cercano',
+    icon: 'slime',
+    dims: ['overworld'],
+    keepOnDimChange: true,
+    points: [{ key: 'origin', label: 'Desde' }],
+    menu: [{ id: 'slime', label: 'Chunk de slimes más cercano' }],
+  },
+]);
+
+export function toolDef(id) {
+  return MAP_TOOLS.find((t) => t.id === id) ?? null;
+}
+
+/** true si la herramienta sirve en esa dimensión. */
+export function toolAvailable(id, dim) {
+  return Boolean(toolDef(id)?.dims.includes(dim));
+}
+
+/** Herramientas del botón "Herramientas" en esta dimensión. */
+export function toolsForDim(dim) {
+  return MAP_TOOLS.filter((t) => t.dims.includes(dim));
+}
+
+/**
+ * Opciones del menú del punto, en orden: agregar marcador, lo de cada herramienta que sirve
+ * aquí y copiar coordenadas.
+ * @param {Dim} dim
+ * @param {MapTool|null} [tool]  la herramienta abierta
+ * @returns {{ id: string, label: string, icon: string, tool?: string }[]}
+ */
+export function pointMenuItems(dim, tool = null) {
+  const items = [{ id: 'marker', label: 'Agregar marcador aquí', icon: 'pin' }];
+  for (const def of toolsForDim(dim)) {
+    for (const m of def.menu) {
+      const label = tool?.id === def.id && m.activeLabel ? m.activeLabel : m.label;
+      items.push({ id: m.id, label, icon: def.icon, tool: def.id });
+    }
+  }
+  items.push({ id: 'copy', label: 'Copiar coordenadas', icon: 'copy' });
+  return items;
+}
+
+/**
+ * Un bloque de la vista en bloques de la superficie. En el Nether, el centro de los 8 × 8
+ * bloques de la superficie que le tocan: así toNether() devuelve el mismo bloque del Nether.
+ * En el End no hay equivalente (null).
+ * @param {Point} p
+ * @param {Dim} dim
+ * @returns {Point|null}
+ */
+export function pointFromView(p, dim) {
+  const b = toBlock(p);
+  if (dim === 'overworld') return b;
+  if (dim !== 'nether') return null;
+  const o = toOverworld(b);
+  const half = NETHER_SCALE / 2;
+  return { x: o.x + half, z: o.z + half };
+}
+
+/**
+ * Herramienta recién abierta, esperando su primer punto.
+ * @param {string} id
+ * @returns {MapTool|null}
+ */
+export function startTool(id) {
+  switch (id) {
+    case 'measure':
+      return { id, points: [], waiting: 'next' };
+    case 'nether':
+      return { id, from: null, to: null, fromId: null, toId: null, waiting: 'from' };
+    case 'slime':
+      return { id, origin: null, waiting: 'origin' };
+    default:
+      return null;
+  }
+}
+
+/** Qué punto le falta al atajo por el Nether (el de salida primero). */
+function netherMissing(t) {
+  if (!t.from) return 'from';
+  if (!t.to) return 'to';
+  return null;
+}
+
+/**
+ * Pone el punto de salida ('from') o de llegada ('to') del atajo, en bloques de la
+ * superficie. Después espera el que falte, o nada si ya están los dos.
+ * @param {NetherTool} tool
+ * @param {'from'|'to'} key
+ * @param {Point|null} point
+ * @param {string|null} [markerId]  marcador del que salió el punto (para su nombre)
+ * @returns {NetherTool}
+ */
+export function setNetherPoint(tool, key, point, markerId = null) {
+  if (tool?.id !== 'nether' || (key !== 'from' && key !== 'to')) return tool;
+  const p = point ? toBlock(point) : null;
+  const next = { ...tool, [key]: p, [`${key}Id`]: p ? markerId ?? null : null };
+  return { ...next, waiting: netherMissing(next) };
+}
+
+/**
+ * Un clic o toque en el mapa mientras la herramienta espera un punto.
+ * @param {MapTool|null} tool
+ * @param {Point} p  bloque de la vista
+ * @param {Dim} dim  dimensión que se ve
+ * @param {{ markerId?: string|null }} [info]  si se tocó un marcador
+ * @returns {MapTool|null}
+ */
+export function pickPoint(tool, p, dim, { markerId = null } = {}) {
+  if (!tool?.waiting) return tool;
+  if (tool.id === 'measure') {
+    const points = addPoint(tool.points, p);
+    return points === tool.points ? tool : { ...tool, points };
+  }
+  if (tool.id === 'nether') {
+    const q = pointFromView(p, dim);
+    return q ? setNetherPoint(tool, tool.waiting, q, markerId) : tool;
+  }
+  if (tool.id === 'slime') return dim === 'overworld' ? { ...tool, origin: toBlock(p), waiting: null } : tool;
+  return tool;
+}
+
+/**
+ * "Elegir en el mapa": espera ese punto; si ya lo esperaba, deja de esperar.
+ * @param {MapTool|null} tool
+ * @param {string} key
+ */
+export function waitFor(tool, key) {
+  if (!tool || tool.id === 'measure') return tool;
+  return { ...tool, waiting: tool.waiting === key ? null : key };
+}
+
+/**
+ * Una opción de herramienta del menú del punto (ver pointMenuItems).
+ * @param {MapTool|null} tool  la abierta ahora
+ * @param {string} itemId
+ * @param {Point} p  bloque de la vista
+ * @param {Dim} dim
+ * @param {{ markerId?: string|null }} [info]
+ * @returns {MapTool|null}
+ */
+export function toolAfterMenu(tool, itemId, p, dim, { markerId = null } = {}) {
+  switch (itemId) {
+    case 'measure':
+      if (tool?.id === 'measure') return pickPoint({ ...tool, waiting: 'next' }, p, dim);
+      return { id: 'measure', points: addPoint([], p), waiting: 'next' };
+    case 'nether-from':
+    case 'nether-to': {
+      if (!toolAvailable('nether', dim)) return tool;
+      const base = tool?.id === 'nether' ? tool : startTool('nether');
+      return setNetherPoint(base, itemId === 'nether-from' ? 'from' : 'to', pointFromView(p, dim), markerId);
+    }
+    case 'slime':
+      return toolAvailable('slime', dim) ? { id: 'slime', origin: toBlock(p), waiting: null } : tool;
+    default:
+      return tool;
+  }
+}
+
+/**
+ * Lo que queda abierto al pasar a otra dimensión: "Medir" se cierra (sus puntos son de la
+ * vista) y las demás siguen si sirven allá.
+ * @param {MapTool|null} tool
+ * @param {Dim} dim  la dimensión nueva
+ */
+export function toolAfterDimChange(tool, dim) {
+  if (!tool) return null;
+  const def = toolDef(tool.id);
+  return def && def.keepOnDimChange && def.dims.includes(dim) ? tool : null;
+}

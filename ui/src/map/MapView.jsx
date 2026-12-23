@@ -2,8 +2,9 @@
 // marcadores, arrastre, rueda, teclado, coordenadas bajo el cursor y barra de escala.
 // Con el dedo (teléfono): un dedo mueve, dos dedos acercan, doble toque acerca y un toque
 // elige; las coordenadas son las del centro (la mira).
-// Clic derecho (o mantener el dedo quieto) abre el menú de ese punto (onPointMenu). Con
-// "Medir" prendido (measure), cada clic o toque agrega un punto en lugar de elegir.
+// Clic derecho (o mantener el dedo quieto) abre el menú de ese punto (onPointMenu). Mientras
+// una herramienta espera un punto (pick; "Medir" siempre), cada clic o toque da ese punto en
+// lugar de elegir. Lo que dibuja la herramienta va en overlay (ToolLayer.jsx).
 //
 // La vista (centro y acercamiento) vive aquí para que mover el mapa no vuelva a
 // dibujar toda la pantalla. Afuera se avisa con onViewChange, como mucho cada 200 ms.
@@ -11,11 +12,12 @@
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isDoubleTap, movedBeyond, pinchFrame, pinchStep } from './gestures.mjs';
 import { drawGrid, gridColorsFrom } from './grid-lines.mjs';
-import { Glyph, Icon, StructureIcon } from './icons.jsx';
+import { Glyph, ICONS, Icon, StructureIcon } from './icons.jsx';
 import { MarkerPinShape } from './MarkerBadge.jsx';
 import { markerStyle } from './marker-style.mjs';
 import MeasureLayer, { MEASURE_GLYPH } from './MeasureLayer.jsx';
 import { LONG_PRESS_MS, pinPointOf } from './point-menu.mjs';
+import ToolLayer from './ToolLayer.jsx';
 import { drawMarkerPin, drawMeasureRoute } from './snapshot-draw.mjs';
 import { measureRoute } from './measure.mjs';
 import { ICON_GRID, PALETTE, iconRuns, pixelIconFor } from './pixel-icons.mjs';
@@ -36,6 +38,7 @@ import {
   tileScreenRect,
   tileSpan,
   tilesForRect,
+  viewToFit,
   visibleRect,
   worldToScreen,
   zoomAt,
@@ -201,6 +204,7 @@ const MarkerPin = memo(function MarkerPin({ marker, left, top, selected, onPick 
       aria-pressed={selected}
       data-x={marker.x}
       data-z={marker.z}
+      data-marker-id={marker.id}
       onClick={() => onPick(marker)}
     >
       <MarkerPinShape marker={marker} />
@@ -222,9 +226,17 @@ const MarkerPin = memo(function MarkerPin({ marker, left, top, selected, onPick 
  * @param {import('../../../core/api/contract.mjs').Marker[]} props.markers
  * @param {{x: number, z: number, label: string}|null} props.spawn
  * @param {{kind: 'structure', key: string}|{kind: 'marker', id: string}|null} props.selection
- * @param {{ points: {x: number, z: number}[], onAdd: Function, onMove: Function, onEnd: Function }|null} [props.measure]
- *   "Medir" prendido: los clics agregan puntos (ver MeasureLayer.jsx).
- * @param {(p: {x: number, z: number, sx: number, sy: number}|null) => void} [props.onPointMenu]
+ * @param {{ points: {x: number, z: number}[], onMove: Function }|null} [props.measure]
+ *   la ruta de "Medir": se dibuja y sus puntos se arrastran (ver MeasureLayer.jsx).
+ * @param {{ onPick: (p: {x: number, z: number}, info: {markerId?: string}) => void }|null} [props.pick]
+ *   una herramienta espera un punto: un clic o toque en el mapa (o en un pin, con su lugar
+ *   exacto) lo da en vez de elegir; Enter da el centro de la vista.
+ * @param {() => void} [props.onCancelTool]  Esc sobre el mapa cierra la herramienta abierta
+ * @param {object[]|null} [props.overlay]  figuras de la herramienta abierta (ToolLayer.jsx)
+ * @param {(anchor: {sx: number, sy: number}) => void} [props.onOpenTools]
+ *   muestra el botón "Herramientas" (junto a "Medir"); anchor: el botón, en pixeles del mapa
+ * @param {boolean} [props.toolsOpen]  su menú está abierto
+ * @param {(p: {x: number, z: number, sx: number, sy: number, markerId?: string}|null) => void} [props.onPointMenu]
  *   abre (o cierra, con null) el menú de un punto: bloque y pixel dentro del mapa.
  * @param {{x: number, z: number}|null} [props.menuPoint]  dónde se dibuja la mira mientras el menú está abierto
  */
@@ -249,7 +261,12 @@ export default function MapView({
   onGoTo,
   onSnapshot,
   measure = null,
+  pick = null,
+  onCancelTool,
+  overlay = null,
   onToggleMeasure,
+  onOpenTools,
+  toolsOpen = false,
   onPointMenu,
   menuPoint = null,
   label = 'Mapa de la seed',
@@ -270,7 +287,7 @@ export default function MapView({
   const viewRef = useRef(fullView);
   const sizeRef = useRef(size);
   const propsRef = useRef(null);
-  propsRef.current = { client, world, dim, tileStore, showChunkGrid, showGridLines, showSlimeChunks, items, markers, measure, onPointMenu, menuPoint };
+  propsRef.current = { client, world, dim, tileStore, showChunkGrid, showGridLines, showSlimeChunks, items, markers, measure, pick, onPointMenu, menuPoint };
   const onViewChangeRef = useRef(onViewChange);
   onViewChangeRef.current = onViewChange;
   const disposedRef = useRef(false);
@@ -565,6 +582,12 @@ export default function MapView({
       getView: () => pickView(viewRef.current),
       setView: (v) => setView({ cx: v.cx, cz: v.cz, bpp: clampBpp(v.bpp) }),
       centerOn: (x, z, bpp) => setView((v) => pickView(centerOn(v, x, z, bpp ?? v.bpp))),
+      // Muestra todos esos bloques (lo de una herramienta); coverBottom: lo que tapa el panel de abajo.
+      fit: (points, { coverBottom = 0, minBpp, maxBpp } = {}) => {
+        const { width, height } = sizeRef.current;
+        const v = width && height ? viewToFit(points, width, height, { coverBottom, minBpp, maxBpp }) : null;
+        if (v) setView(v);
+      },
       zoomBy: (factor) => zoomAround(factor),
       snapshot: () => takeSnapshot(),
       // Mueve el mapa si el bloque quedó tapado (por ejemplo, por el panel de abajo del teléfono).
@@ -621,14 +644,15 @@ export default function MapView({
     const sx = clientX - r.left;
     const sy = clientY - r.top;
     // Sobre un pin, el punto es el de la estructura o el marcador.
-    const b = pinPointOf(target) ?? blockAt(viewRef.current, sx, sy);
-    open({ x: b.x, z: b.z, sx, sy });
+    const pin = pinPointOf(target);
+    const b = pin ?? blockAt(viewRef.current, sx, sy);
+    open(pin?.markerId ? { x: b.x, z: b.z, sx, sy, markerId: pin.markerId } : { x: b.x, z: b.z, sx, sy });
   }
 
-  /** Clic o toque sin arrastrar sobre el mapa vacío: agrega un punto al medir, o quita la selección. */
+  /** Clic o toque sin arrastrar sobre el mapa vacío: da el punto a la herramienta que lo espera, o quita la selección. */
   function tapEmpty(clientX, clientY) {
-    const m = propsRef.current.measure;
-    if (m) m.onAdd(blockAtClient(clientX, clientY));
+    const p = propsRef.current.pick;
+    if (p) p.onPick(blockAtClient(clientX, clientY), {});
     else onSelect?.(null);
   }
 
@@ -838,13 +862,13 @@ export default function MapView({
         break;
       case 'Escape':
         if (propsRef.current.menuPoint) closeMenu();
-        else if (measure) measure.onEnd();
+        else if (onCancelTool) onCancelTool();
         else onSelect?.(null);
         break;
       case 'Enter':
-        // Al medir, Enter agrega el centro de la vista.
-        if (!measure) return;
-        measure.onAdd({ x: Math.floor(viewRef.current.cx), z: Math.floor(viewRef.current.cz) });
+        // Si una herramienta espera un punto (al medir, por ejemplo), Enter da el centro de la vista.
+        if (!pick) return;
+        pick.onPick({ x: Math.floor(viewRef.current.cx), z: Math.floor(viewRef.current.cz) }, {});
         break;
       default:
         return;
@@ -864,15 +888,15 @@ export default function MapView({
   const pz = (z) => (z + 0.5 - anchor.z) / fullView.bpp;
   const pinRect = fullView.width ? visibleRect(fullView, 40) : null;
 
-  // Al medir, tocar un pin agrega un punto en su lugar en vez de elegirlo.
+  // Si una herramienta espera un punto, tocar un pin lo da en su lugar exacto en vez de elegirlo.
   const pickStructure = useCallback((item) => {
-    const m = propsRef.current.measure;
-    if (m) m.onAdd({ x: item.x, z: item.z });
+    const p = propsRef.current.pick;
+    if (p) p.onPick({ x: item.x, z: item.z }, {});
     else onSelect?.({ kind: 'structure', key: item.key, item });
   }, [onSelect]);
   const pickMarker = useCallback((marker) => {
-    const m = propsRef.current.measure;
-    if (m) m.onAdd({ x: marker.x, z: marker.z });
+    const p = propsRef.current.pick;
+    if (p) p.onPick({ x: marker.x, z: marker.z }, { markerId: marker.id });
     else onSelect?.({ kind: 'marker', id: marker.id });
   }, [onSelect]);
 
@@ -943,14 +967,14 @@ export default function MapView({
       onDoubleClick={onDoubleClick}
       onClickCapture={onClickCapture}
       onContextMenu={onContextMenu}
-      data-measuring={measure ? 'true' : undefined}
+      data-picking={pick ? 'true' : undefined}
     >
       <canvas
         ref={canvasRef}
         className="map-canvas"
         tabIndex={0}
         role="img"
-        aria-label="Mapa de biomas. Arrastra para moverte y usa la rueda para acercar. Con el teclado: flechas para moverte, más y menos para acercar o alejar, Inicio para volver al spawn. Clic derecho en un punto para agregar un marcador o medir desde ahí. Las estructuras de esta zona están en el panel."
+        aria-label="Mapa de biomas. Arrastra para moverte y usa la rueda para acercar. Con el teclado: flechas para moverte, más y menos para acercar o alejar, Inicio para volver al spawn. Clic derecho en un punto para agregar un marcador, medir o usar una herramienta desde ahí. Las estructuras de esta zona están en el panel."
         onKeyDown={onKeyDown}
       />
 
@@ -995,6 +1019,7 @@ export default function MapView({
             {typeInfo(selectedItem.type).label} · {selectedItem.orphan ? 'Huérfana' : statusLabel(selectedItem.status)}
           </span>
         )}
+        {overlay && <ToolLayer shapes={overlay} px={px} pz={pz} bpp={fullView.bpp} />}
         {measure && <MeasureLayer points={measure.points} px={px} pz={pz} toBlock={blockAtClient} onMove={measure.onMove} />}
         {menuPoint && <span className="map-point-mark" style={{ left: px(menuPoint.x), top: pz(menuPoint.z) }} aria-hidden="true" />}
       </div>
@@ -1067,6 +1092,24 @@ export default function MapView({
         {onToggleMeasure && (
           <button type="button" className="map-measure-toggle" aria-label="Medir distancia" title={measure ? 'Terminar de medir' : 'Medir distancia'} aria-pressed={Boolean(measure)} onClick={onToggleMeasure}>
             <Glyph d={MEASURE_GLYPH} size={18} />
+          </button>
+        )}
+        {onOpenTools && (
+          <button
+            type="button"
+            className="map-tools-toggle"
+            aria-label="Herramientas"
+            title="Herramientas"
+            aria-haspopup="menu"
+            aria-expanded={toolsOpen}
+            data-tools-toggle
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              const s = sectionRef.current.getBoundingClientRect();
+              onOpenTools({ sx: r.left - s.left, sy: r.top - s.top });
+            }}
+          >
+            <Glyph d={ICONS.tools} size={18} />
           </button>
         )}
         {onSnapshot && (

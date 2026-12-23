@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { parseCoordinate, planNetherShortcut } from '../../../../core/tools/index.mjs';
+import { parseCoordinate } from '../../../../core/tools/index.mjs';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
+import { planShortcut } from '../../map/nether-tool.mjs';
 import CoordFields from './CoordFields.jsx';
-import { DIRECTION_WORDS, blocksAway, formatWalk, markerName } from './text.js';
+import ShortcutResult from './ShortcutResult.jsx';
+import { markerName } from './text.js';
 
 const OTHER = 'other';
 
@@ -15,14 +17,6 @@ function defaultPoints(places) {
   const base = places.find((m) => m.category === 'base') ?? places[0];
   const target = places.find((m) => m !== base);
   return { a: base ? fromMarker(base) : blank(), b: target ? fromMarker(target) : blank() };
-}
-
-function WarnIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" strokeWidth="2" aria-hidden="true">
-      <path d="M12 3l10 18H2zM12 10v5M12 18h.01" />
-    </svg>
-  );
 }
 
 function PointFieldset({ legend, selectLabel, point, places, onChange }) {
@@ -55,13 +49,23 @@ function PointFieldset({ legend, selectLabel, point, places, onChange }) {
   );
 }
 
+/** Un punto con X y Z escritos bien, o null. */
+function pointOf(p) {
+  const x = parseCoordinate(p.x);
+  const z = parseCoordinate(p.z);
+  return x === null || z === null ? null : { x, z };
+}
+
 /**
  * Tarjeta "Atajo por el Nether".
  * @param {{ places: import('../../../../core/api/contract.mjs').Marker[],
- *           portals: import('../../../../core/tools/nether.mjs').KnownPortal[] }} props
+ *           portals: import('../../../../core/tools/nether.mjs').KnownPortal[],
+ *           onShowOnMap?: (points: { from: {x: number, z: number}|null, to: {x: number, z: number}|null,
+ *                                    fromId: string|null, toId: string|null }) => void }} props
  *   places: marcadores de la superficie para elegir. portals: portales conocidos (cualquier dimensión).
+ *   onShowOnMap: "Ver en el mapa" con lo que tiene escrito ahora (un punto mal escrito va como null).
  */
-export default function NetherShortcutCard({ places, portals }) {
+export default function NetherShortcutCard({ places, portals, onShowOnMap }) {
   const [points, setPoints] = useState(() => defaultPoints(places));
   const { a, b } = points;
 
@@ -70,10 +74,9 @@ export default function NetherShortcutCard({ places, portals }) {
     return m ? markerName(m) : 'ese punto';
   };
 
-  const from = { x: parseCoordinate(a.x), z: parseCoordinate(a.z) };
-  const to = { x: parseCoordinate(b.x), z: parseCoordinate(b.z) };
-  const ready = [from.x, from.z, to.x, to.z].every((v) => v !== null);
-  const plan = ready ? planNetherShortcut(from, to, { knownPortals: portals }) : null;
+  const from = pointOf(a);
+  const to = pointOf(b);
+  const result = from && to ? planShortcut(from, to, portals) : null;
 
   return (
     <section className="tools-card tools-card--nether" aria-labelledby="tools-portal-title">
@@ -101,102 +104,30 @@ export default function NetherShortcutCard({ places, portals }) {
         />
       </div>
 
-      {plan ? (
-        <ShortcutResult plan={plan} fromName={nameOf(a)} toName={nameOf(b)} />
+      {result ? (
+        <ShortcutResult plan={result.plan} matches={result.matches} from={from} fromName={nameOf(a)} toName={nameOf(b)} />
       ) : (
         <p className="tools-hint">Escribe X y Z de los dos puntos para ver la ruta.</p>
       )}
+
+      {onShowOnMap && (
+        <div className="tools-actions">
+          <button
+            type="button"
+            className="tools-button tools-button--secondary"
+            onClick={() =>
+              onShowOnMap({
+                from,
+                to,
+                fromId: a.place === OTHER ? null : a.place,
+                toId: b.place === OTHER ? null : b.place,
+              })
+            }
+          >
+            Ver en el mapa
+          </button>
+        </div>
+      )}
     </section>
-  );
-}
-
-/** @param {{ plan: import('../../../../core/tools/nether.mjs').NetherShortcut, fromName: string, toName: string }} props */
-function ShortcutResult({ plan, fromName, toName }) {
-  const { netherFrom: na, netherTo: nb, arrival: out } = plan;
-  const portalWarnings = [];
-  const nearArrival = plan.nearbyPortals.arrival[0];
-  if (nearArrival) {
-    portalWarnings.push(
-      <li key="arrival">
-        Ya hay un portal tuyo, <strong>{markerName(nearArrival)}</strong>, {blocksAway(nearArrival.distance)} de donde
-        sales: el juego puede mandarte a ese en lugar de crear uno nuevo.
-      </li>,
-    );
-  }
-  const nearTarget = plan.nearbyPortals.netherTarget[0];
-  if (nearTarget) {
-    portalWarnings.push(
-      <li key="nether">
-        En el Nether ya tienes un portal, <strong>{markerName(nearTarget)}</strong>, {blocksAway(nearTarget.distance)}{' '}
-        de donde construirías el nuevo. Puede que te sirva ese, o que los dos se mezclen.
-      </li>,
-    );
-  }
-
-  return (
-    <>
-      <div className="tools-stats">
-        <div className="tools-stat">
-          <span>Por la superficie</span>
-          <span className="tools-stat-value">{plan.overworldDistance}</span>
-          <span>bloques · {formatWalk(plan.walkSeconds.overworld)}</span>
-        </div>
-        <div className="tools-stat tools-stat--nether">
-          <span>Por el Nether</span>
-          <span className="tools-stat-value">{plan.netherDistance}</span>
-          <span>bloques · {formatWalk(plan.walkSeconds.nether)}</span>
-        </div>
-        <div className="tools-stat tools-stat--saved">
-          <span>Te ahorras</span>
-          <span className="tools-stat-value">{plan.saved}</span>
-          <span>bloques de camino</span>
-        </div>
-      </div>
-
-      <ol className="tools-steps">
-        <li className="tools-step">
-          <span className="tools-step-num" aria-hidden="true">1</span>
-          <span className="tools-step-text">
-            Entra al Nether desde tu portal en {fromName}. Saldrás cerca de{' '}
-            <strong>X {na.x}, Z {na.z}</strong> del Nether.
-          </span>
-        </li>
-        <li className="tools-step">
-          <span className="tools-step-num tools-step-num--nether" aria-hidden="true">2</span>
-          <span className="tools-step-text">
-            {plan.direction ? (
-              <>
-                Camina {plan.netherDistance} bloques hacia el {DIRECTION_WORDS[plan.direction]} y construye un portal en{' '}
-              </>
-            ) : (
-              <>Ahí mismo construye un portal, en </>
-            )}
-            <strong>X {nb.x}, Z {nb.z}</strong> del Nether.
-          </span>
-        </li>
-        <li className="tools-step">
-          <span className="tools-step-num tools-step-num--out" aria-hidden="true">3</span>
-          <span className="tools-step-text">
-            Al cruzarlo apareces cerca de <strong>X {out.x}, Z {out.z}</strong> en la superficie,{' '}
-            {blocksAway(plan.arrivalOffset)} de {toName}.
-          </span>
-        </li>
-      </ol>
-
-      <div className="tools-warn" role="note">
-        <WarnIcon />
-        {portalWarnings.length ? (
-          <ul className="tools-warn-list">
-            {portalWarnings}
-            <li>Deja los portales separados para que no se mezclen.</li>
-          </ul>
-        ) : (
-          <span>
-            Si ya hay otro portal cerca del punto de salida, el juego puede mandarte a ese. Deja los portales separados
-            para que no se mezclen.
-          </span>
-        )}
-      </div>
-    </>
   );
 }

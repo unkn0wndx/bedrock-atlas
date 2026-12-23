@@ -92,6 +92,32 @@ export function centerOn(view, x, z, bpp = view.bpp) {
 }
 
 /**
+ * Centro y acercamiento para que se vean todos los bloques, con `padding` pixeles de margen.
+ * `coverBottom` son los pixeles de abajo que tapa algo (el panel del teléfono): los bloques
+ * quedan centrados en lo que sí se ve. El acercamiento va en potencias de 2, como los botones
+ * de más y menos, entre `minBpp` y `maxBpp`.
+ * @param {{x: number, z: number}[]} points
+ * @param {number} width
+ * @param {number} height
+ * @returns {{ cx: number, cz: number, bpp: number }|null}  null sin puntos
+ */
+export function viewToFit(points, width, height, { padding = 72, coverBottom = 0, minBpp = 0.5, maxBpp = MAX_BPP } = {}) {
+  if (!points.length) return null;
+  const xs = points.map((p) => p.x);
+  const zs = points.map((p) => p.z);
+  // Cada bloque ocupa de x a x + 1.
+  const x0 = Math.min(...xs);
+  const x1 = Math.max(...xs) + 1;
+  const z0 = Math.min(...zs);
+  const z1 = Math.max(...zs) + 1;
+  const w = Math.max(1, width - 2 * padding);
+  const h = Math.max(1, height - coverBottom - 2 * padding);
+  const raw = Math.max((x1 - x0) / w, (z1 - z0) / h);
+  const bpp = clampBpp(Math.min(maxBpp, Math.max(minBpp, 2 ** Math.ceil(Math.log2(raw)))));
+  return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2 + (coverBottom / 2) * bpp, bpp };
+}
+
+/**
  * Escala del motor para un nivel de acercamiento: la más fina cuya celda mida
  * al menos MIN_CELL_PX en pantalla. El lienzo la estira sin suavizar.
  */

@@ -23,14 +23,17 @@ export function placeMenu(anchor, menu, area, { gap = 12, margin = 8 } = {}) {
 
 /**
  * Coordenadas del pin que está bajo el puntero, si hay uno (lee data-x y data-z del pin).
- * Así el menú sobre una estructura o un marcador usa su lugar exacto.
+ * Así el menú sobre una estructura o un marcador usa su lugar exacto. Sobre un marcador
+ * (data-marker-id) también dice cuál es, para que una herramienta use su nombre.
  * @param {{ closest?: (sel: string) => any }|null} target
- * @returns {{x: number, z: number}|null}
+ * @returns {{x: number, z: number, markerId?: string}|null}
  */
 export function pinPointOf(target) {
   const pin = target?.closest?.('[data-x][data-z]');
   if (!pin) return null;
   const x = Number(pin.dataset?.x ?? pin.getAttribute?.('data-x'));
   const z = Number(pin.dataset?.z ?? pin.getAttribute?.('data-z'));
-  return Number.isInteger(x) && Number.isInteger(z) ? { x, z } : null;
+  if (!Number.isInteger(x) || !Number.isInteger(z)) return null;
+  const markerId = pin.dataset?.markerId ?? pin.getAttribute?.('data-marker-id') ?? null;
+  return markerId ? { x, z, markerId } : { x, z };
 }
