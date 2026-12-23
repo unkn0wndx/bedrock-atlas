@@ -1,11 +1,16 @@
 // "Revisar el cambio": pasar un mundo a una generación más nueva, siempre por decisión del usuario.
 // Antes de cambiar se guarda una foto del mapa actual y el servicio hace un respaldo pre-gen-change.
+// En el teléfono esa foto y ese respaldo quedan dentro de la app y todavía no se pueden abrir desde
+// ahí: el texto lo dice en lugar de prometer que se puede volver.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
+import { useCapabilities } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
 import Modal from '../../components/Modal.jsx';
 import { captureMapPhoto } from '../../components/map-image.js';
+import { createEngineClient } from '../../map/engine-client.mjs';
+import { countOrphans, orphansText } from './gen-change.js';
 
 /**
  * @param {{
@@ -31,9 +36,38 @@ export default function GenChangeDialog({ change, onClose, onChanged }) {
   );
 }
 
+/**
+ * Cuántas marcas se quedarían sin estructura. Se calcula en un worker, para no trabar el diálogo.
+ * @returns {{ total: number, orphans: number, already: number }|'error'|null}  null mientras calcula
+ */
+function useOrphanCount(world, target) {
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    const client = createEngineClient(1);
+    setResult(null);
+    countOrphans({
+      listMarks: (dim) => atlas.marks.list(world.id, dim),
+      check: (dim, genVersion, marks) => client.call('checkMarks', { world: { seed: world.seed, genVersion }, dim, marks }),
+      from: world.genVersion,
+      to: target,
+    })
+      .then((r) => alive && setResult(r))
+      .catch(() => alive && setResult('error'))
+      .finally(() => client.dispose());
+    return () => {
+      alive = false;
+      client.dispose();
+    };
+  }, [world.id, world.seed, world.genVersion, target]);
+  return result;
+}
+
 function GenChangeBody({ change, onClose, onChanged, busy, setBusy }) {
   const { world, target } = change;
   const from = world.genVersion;
+  const caps = useCapabilities();
+  const orphans = useOrphanCount(world, target);
   const [step, setStep] = useState('idle'); // idle → photo → switch
   const [error, setError] = useState(null);
 
@@ -57,18 +91,28 @@ function GenChangeBody({ change, onClose, onChanged, busy, setBusy }) {
   }
 
   const label = step === 'photo' ? 'Guardando la foto…' : step === 'switch' ? 'Respaldando y cambiando…' : `Cambiar a ${target}`;
+  const orphansLine = orphans === null ? 'Revisando tus marcas…' : orphans === 'error' ? 'No pudimos revisar cuántas de tus marcas cambiarían.' : orphansText(orphans);
 
   return (
     <>
       <div className="stack-6">
         <span className="strong">Qué va a pasar</span>
         <ul className="bullets">
-          <li>Guardamos una foto del mapa como se ve ahora, con la generación {from}.</li>
-          <li>Hacemos un respaldo de todo antes del cambio, por si quieres volver.</li>
+          {caps.backups && (
+            <>
+              <li>Guardamos una foto del mapa como se ve ahora, con la generación {from}.</li>
+              <li>Hacemos un respaldo de todo antes del cambio, por si quieres volver.</li>
+            </>
+          )}
           <li>El mapa pasa a calcularse con {target}. Algunas estructuras pueden cambiar de lugar.</li>
           <li>Tus marcas no se borran: las que ya no coincidan quedan aparte para que decidas qué hacer con ellas.</li>
+          {!caps.backups && <li>En el teléfono todavía no hay forma de volver a la generación {from}.</li>}
         </ul>
       </div>
+
+      <p className="strong" role="status">
+        {orphansLine}
+      </p>
 
       <div className="notice notice-warn">
         <Icon name="warning" strokeWidth={2} color="var(--warn)" className="notice-icon" />
