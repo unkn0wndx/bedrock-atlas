@@ -27,9 +27,10 @@ export async function folderSize(dir) {
 /**
  * @param {Record<string, string|undefined>} env
  * @param {(folder: string) => boolean} isAdded
+ * @param {{ sizes?: boolean }} [options]  sizes: false no mide las carpetas (sizeBytes queda en 0): al abrir la app solo importan las versiones
  * @returns {Promise<import('../../core/api/contract.mjs').DetectedWorld[]>}
  */
-export async function detectLocalWorlds(env, isAdded) {
+export async function detectLocalWorlds(env, isAdded, { sizes = true } = {}) {
   const found = await listBedrockWorlds(env);
   return Promise.all(
     found.map(async (w) => ({
@@ -37,7 +38,7 @@ export async function detectLocalWorlds(env, isAdded) {
       name: w.name || basename(w.folder),
       seed: w.seed ?? null,
       gameVersion: w.gameVersion ?? null,
-      sizeBytes: await folderSize(w.folder).catch(() => 0),
+      sizeBytes: sizes ? await folderSize(w.folder).catch(() => 0) : 0,
       lastPlayedAt: w.lastPlayed ? w.lastPlayed.toISOString() : null,
       alreadyAdded: isAdded(w.folder),
       isCustomMap: Boolean(w.fromTemplate),

@@ -492,6 +492,93 @@ function snapshotTree(dir) {
     .sort();
 }
 
+test('al detectar, anota la versión nueva del juego en los mundos ya agregados y no cambia su mapa', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'atlas-test-'));
+  roots.push(root);
+  const folder = join(root, 'AppData', 'Minecraft Bedrock', 'Users', '1234', 'games', 'com.mojang', 'minecraftWorlds', 'mundo1');
+  mkdirSync(folder, { recursive: true });
+  const play = (version) => writeFileSync(join(folder, 'level.dat'), buildLevelDat({ name: 'Mundo', seed: 4242n, version }));
+  play([1, 21, 132, 1, 0]);
+
+  let time = new Date(2026, 11, 22, 12, 0, 0).getTime();
+  const services = await createServices({
+    dataDir: join(root, 'datos'),
+    env: { OneDrive: join(root, 'OneDrive'), APPDATA: join(root, 'AppData') },
+    now: () => new Date((time += 1000)),
+  });
+  t.after(() => services.close());
+  const [found] = await services.worlds.detectLocal();
+  const pc = await services.worlds.add({ name: 'Mundo', seed: found.seed, platform: 'pc', gameVersion: found.gameVersion, sourceFolder: found.sourceFolder });
+  const byHand = await services.worlds.add({ name: 'Otro', seed: '4242', platform: 'playstation', gameVersion: '1.21.120' });
+  assert.equal(pc.genVersion, '1.21.60');
+
+  // Misma versión: no se toca nada (si no, la sincronización mandaría un cambio que no existe).
+  await services.worlds.detectLocal();
+  assert.deepEqual(await services.worlds.get(pc.id), pc);
+
+  // El juego se actualizó y el mundo se abrió con la versión nueva.
+  play([1, 26, 60, 1, 0]);
+  const [quick] = await services.worlds.detectLocal({ sizes: false });
+  assert.equal(quick.sizeBytes, 0);
+  const updated = await services.worlds.get(pc.id);
+  assert.equal(updated.gameVersion, '26.60');
+  assert.equal(updated.genVersion, '1.21.60', 'el mapa no cambia solo');
+  assert.notEqual(updated.updatedAt, pc.updatedAt);
+  assert.deepEqual(await services.worlds.get(byHand.id), byHand);
+
+  // La otra numeración es la misma versión.
+  play([26, 60, 0, 1, 0]);
+  await services.worlds.detectLocal();
+  assert.deepEqual(await services.worlds.get(pc.id), updated);
+
+  // Un archivo dañado no borra la versión que ya se sabía.
+  writeFileSync(join(folder, 'level.dat'), Uint8Array.of(1, 2, 3));
+  await services.worlds.detectLocal();
+  assert.equal((await services.worlds.get(pc.id)).gameVersion, '26.60');
+});
+
+test('anotar la versión nueva al abrir no pisa un nombre que se cambió en otro dispositivo', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'atlas-test-'));
+  roots.push(root);
+  const shared = join(root, 'Compartida');
+  const folder = join(root, 'AppData', 'Minecraft Bedrock', 'Users', '1234', 'games', 'com.mojang', 'minecraftWorlds', 'mundo1');
+  mkdirSync(folder, { recursive: true });
+  const play = (version) => writeFileSync(join(folder, 'level.dat'), buildLevelDat({ name: 'Mundo', seed: 4242n, version }));
+  play([1, 21, 132, 1, 0]);
+  let time = new Date(2026, 11, 22, 12, 0, 0).getTime();
+  const now = () => new Date((time += 1000));
+  const openPc = () =>
+    createServices({
+      dataDir: join(root, 'pc'),
+      env: { OneDrive: join(root, 'OneDrive'), APPDATA: join(root, 'AppData') },
+      now,
+      syncTiming: { start: 60_000, watch: 60_000, write: 60_000 }, // en la prueba nada corre solo
+    });
+
+  let pc = await openPc();
+  const [found] = await pc.worlds.detectLocal();
+  const world = await pc.worlds.add({ name: 'Mundo', seed: found.seed, platform: 'pc', gameVersion: found.gameVersion, sourceFolder: found.sourceFolder });
+  await pc.settings.set({ syncFolder: shared });
+  await pc.sync.now();
+  await pc.close();
+
+  // Con la PC cerrada, el teléfono le cambia el nombre y el juego se actualiza.
+  const phone = await createServices({ dataDir: join(root, 'telefono'), env: { OneDrive: join(root, 'OneDrive2') }, now });
+  t.after(() => phone.close());
+  await phone.settings.set({ syncFolder: shared });
+  await phone.sync.now();
+  await phone.worlds.update(world.id, { name: 'Casa nueva' });
+  await phone.sync.now();
+  play([1, 26, 60, 1, 0]);
+
+  pc = await openPc();
+  t.after(() => pc.close());
+  pc.startBackgroundSync();
+  await pc.worlds.detectLocal({ sizes: false });
+  const after = await pc.worlds.get(world.id);
+  assert.deepEqual([after.name, after.gameVersion, after.genVersion], ['Casa nueva', '26.60', '1.21.60']);
+});
+
 test('encuentra los mundos de la PC sin escribir en la carpeta del juego', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'atlas-test-'));
   roots.push(root);

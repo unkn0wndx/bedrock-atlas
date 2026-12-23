@@ -30,6 +30,7 @@ import {
   syncFileDataKey,
   syncFileName,
 } from '../../../core/sync/index.mjs';
+import { normalizeGameVersion } from '../../../core/worlds/game-version.mjs';
 import { genForGame, loadGenVersions } from './generations.js';
 import { encodePng } from './png.js';
 import { parseSeed, parseWorldName } from './validate.js';
@@ -326,6 +327,10 @@ export function createMockAtlas(options = {}) {
       },
 
       async detectLocal() {
+        for (const d of state.detected) {
+          const w = state.worlds.find((x) => x.sourceFolder === d.sourceFolder);
+          if (w && d.gameVersion && normalizeGameVersion(w.gameVersion) !== d.gameVersion) Object.assign(w, { gameVersion: d.gameVersion, updatedAt: nowIso() });
+        }
         return clone(
           state.detected.map((d) => ({
             ...d,

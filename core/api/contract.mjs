@@ -69,7 +69,7 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {string} name
  * @property {string|null} seed
  * @property {string|null} gameVersion
- * @property {number} sizeBytes
+ * @property {number} sizeBytes           0 si se pidió sin tamaños.
  * @property {string|null} lastPlayedAt
  * @property {boolean} alreadyAdded
  * @property {boolean} [isCustomMap]     Mapa descargado (plantilla o aventura): la UI lo avisa y lo pasa a worlds.add.
@@ -226,7 +226,7 @@ export const API = {
 
   'worlds.list': '() => World[]',
   'worlds.get': '(id) => World|null',
-  'worlds.detectLocal': '() => DetectedWorld[]',
+  'worlds.detectLocal': '({ sizes? }) => DetectedWorld[]  // anota la versión del juego en los ya agregados si cambió; sizes: false no mide las carpetas (más rápido)',
   'worlds.add': '({ name, seed, platform, gameVersion, genVersion?, sourceFolder?, isCustomMap? }) => World  // sin genVersion, se calcula con el motor',
   'worlds.update': '(id, { name?, platform?, gameVersion?, genVersion?, isCustomMap?, lastOpenedAt? }) => World  // cambiar genVersion hace antes un respaldo pre-gen-change',
   'worlds.remove': '(id) => void',

@@ -492,6 +492,26 @@ export async function createServices({
       return value;
     });
 
+  // ---------------------------------------------------------------- mundos de la PC
+
+  /**
+   * Anota la versión del juego en los mundos de esta PC que ya están agregados, solo si cambió.
+   * El mapa no cambia (regla 4): con la versión nueva, la app puede avisar que hay otra generación.
+   */
+  function noteGameVersions(found) {
+    return exclusive(async () => {
+      const seen = new Map(found.filter((d) => d.gameVersion && !d.error).map((d) => [d.sourceFolder.toLowerCase(), d.gameVersion]));
+      const read = (w) => (w.sourceFolder ? seen.get(w.sourceFolder.toLowerCase()) : undefined);
+      const outdated = () => r().worlds.list().filter((w) => read(w) !== undefined && read(w) !== w.gameVersion);
+      if (!outdated().length) return;
+      // Anotarla deja a este mundo como el editado más recientemente. Si todavía no llega lo de
+      // los otros dispositivos, un nombre cambiado allá se perdería: primero se sincroniza.
+      if (background && syncConf.folder && !sync.lastSyncAt) await syncOnce();
+      for (const w of outdated()) r().worlds.update(w.id, { gameVersion: read(w) });
+      writeSoon();
+    });
+  }
+
   // ---------------------------------------------------------------- motor
 
   async function assertGenVersion(name) {
@@ -530,9 +550,11 @@ export async function createServices({
       list: () => exclusive(async () => r().worlds.list()),
       get: (id) => exclusive(async () => r().worlds.get(id)),
 
-      detectLocal: async () => {
+      detectLocal: async (options) => {
         const added = await exclusive(async () => new Set(r().worlds.sourceFolders().map((f) => f.toLowerCase())));
-        return detectLocalWorlds(env, (folder) => added.has(folder.toLowerCase()));
+        const found = await detectLocalWorlds(env, (folder) => added.has(folder.toLowerCase()), { sizes: options?.sizes !== false });
+        await noteGameVersions(found);
+        return found;
       },
 
       add: (input) =>
