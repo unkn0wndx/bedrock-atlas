@@ -3,18 +3,24 @@
 
 import { MARKER_ICONS } from './marker-icons.mjs';
 import { PALETTE, iconRuns } from './pixel-icons.mjs';
-import { PIN_BOX, PIN_OUTLINE, PIN_PATH, markerStyle } from './marker-style.mjs';
+import { PIN_BOX, PIN_OUTLINE, PIN_PATH, markerStyle, tiltedIcon } from './marker-style.mjs';
 import { formatBlocks } from './measure.mjs';
 
 /**
  * Pin de un marcador con la punta en (x, y), igual que en pantalla.
  * @param {CanvasRenderingContext2D} ctx
+ * @param {number} [tilt]  grados que se inclina sobre su punta (markerTilts)
  */
-export function drawMarkerPin(ctx, x, y, marker) {
+export function drawMarkerPin(ctx, x, y, marker, tilt = 0) {
   const s = markerStyle(marker);
   const b = PIN_BOX;
+  const icon = tiltedIcon(tilt);
   ctx.save();
   ctx.translate(Math.round(x) - b.tipX, Math.round(y) - b.tipY);
+  ctx.save();
+  ctx.translate(b.tipX, b.tipY);
+  ctx.rotate((tilt * Math.PI) / 180);
+  ctx.translate(-b.tipX, -b.tipY);
   ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
   ctx.shadowBlur = 3;
   ctx.shadowOffsetY = 1;
@@ -30,9 +36,10 @@ export function drawMarkerPin(ctx, x, y, marker) {
   ctx.arc(b.faceX, b.faceY, b.faceR, 0, Math.PI * 2);
   ctx.fillStyle = s.face;
   ctx.fill();
+  ctx.restore();
   for (const r of iconRuns((MARKER_ICONS[s.icon] ?? MARKER_ICONS.flag).rows)) {
     ctx.fillStyle = PALETTE[r.key];
-    ctx.fillRect(b.iconX + r.x, b.iconY + r.y, r.w, 1);
+    ctx.fillRect(icon.x + r.x, icon.y + r.y, r.w, 1);
   }
   ctx.restore();
 }

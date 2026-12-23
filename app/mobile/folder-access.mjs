@@ -9,7 +9,8 @@ const FolderAccess = registerPlugin('FolderAccess');
 
 /**
  * Las operaciones de HOST_OPS (platform/mobile/host.mjs), más `pickFolder`, sobre el plugin.
- * Los errores del plugin traen `code`: NO_ACCESS (se perdió el permiso), NOT_FOUND, TOO_LARGE, NOT_TEXT, IO.
+ * Los errores del plugin traen `code`: NO_ACCESS (se perdió el permiso), NOT_FOUND, LOADING (la nube no
+ * terminó de cargar la carpeta), PROVIDER (la nube avisó de un error), TOO_LARGE, NOT_TEXT, IO.
  * @param {any} plugin
  */
 export function createFolderHost(plugin) {
@@ -19,7 +20,7 @@ export function createFolderHost(plugin) {
     access: async (uri) => (await plugin.hasAccess({ uri }))?.access === true,
     describe: (uri) => plugin.describe({ uri }),
     list: async (uri) => (await plugin.listFiles({ uri }))?.files ?? [],
-    read: async (uri, name) => (await plugin.readFile({ uri, name }))?.text ?? '',
+    read: async (uri, name, id) => (await plugin.readFile(id ? { uri, name, id } : { uri, name }))?.text ?? '',
     write: (uri, name, text) => plugin.writeFile({ uri, name, text }),
     forget: async (uri) => {
       await plugin.releaseAccess({ uri });

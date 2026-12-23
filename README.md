@@ -64,7 +64,7 @@ Un respaldo diario y al cerrar, a la carpeta que elijas (por defecto OneDrive), 
 
 ### En el teléfono, con lo mismo que en la PC
 
-La app de Android tiene el mismo mapa, los estados de las estructuras, los marcadores y las herramientas. Para tener lo mismo en los dos, elige en Ajustes → Sincronización la carpeta **Bedrock Atlas › Sincronización** de OneDrive (la misma que usa la PC): se pasan los mundos, los marcadores y las estructuras revisadas, también lo que borras.
+La app de Android tiene el mismo mapa, los estados de las estructuras, los marcadores y las herramientas. Para tener lo mismo en los dos, elige en Ajustes → Sincronización la misma carpeta de tu nube (Google Drive, OneDrive u otra) en la PC y en el teléfono, con tu cuenta de siempre: se pasan los mundos, los marcadores y las estructuras revisadas, también lo que borras.
 
 ### Tus mundos, juegues donde juegues
 
@@ -94,7 +94,7 @@ El motor es [cubiomes-bedrock](https://github.com/FragrantResult186/cubiomes-bed
 | 2. Verificación | Estados de estructuras, correcciones, marcadores, búsqueda | ✅ Listo (falta probar las herramientas en el juego) |
 | 3. Respaldos | Respaldo automático a OneDrive, restaurar, exportar mundo, capturas del mapa | ✅ Listo |
 | 4. Actualizaciones | Instalador y actualización automática desde GitHub Releases | ✅ Listo |
-| 5. Teléfono | App de Android sincronizada con la PC por una carpeta de OneDrive | En camino |
+| 5. Teléfono | App de Android sincronizada con la PC por una carpeta de tu nube | En camino |
 
 El detalle de cada fase está en [`docs/roadmap.md`](docs/roadmap.md).
 

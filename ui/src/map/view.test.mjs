@@ -177,6 +177,43 @@ test('spreadOverlaps acomoda tres pines juntos sin que se encimen', () => {
   assert.deepEqual(spreadOverlaps([]), []);
 });
 
+/** spreadOverlaps como era antes de la rejilla: compara cada punto con todos los grupos. */
+function spreadOneByOne(points, minPx = 16, stepPx = 26) {
+  const dx = points.map(() => 0);
+  const groups = [];
+  points.forEach((p, i) => {
+    const g = groups.find((c) => Math.abs(c.x - p.x) < minPx && Math.abs(c.y - p.y) < minPx);
+    if (g) g.members.push(i);
+    else groups.push({ x: p.x, y: p.y, members: [i] });
+  });
+  for (const g of groups) {
+    const n = g.members.length;
+    if (n < 2) continue;
+    g.members.forEach((i, k) => {
+      dx[i] = g.x - points[i].x + (k - (n - 1) / 2) * stepPx;
+    });
+  }
+  return dx;
+}
+
+test('spreadOverlaps con rejilla da exactamente lo mismo que comparar todos contra todos', () => {
+  let s = 11;
+  const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
+  let moved = 0;
+  for (let round = 0; round < 200; round++) {
+    const count = Math.floor(rnd() * 300);
+    const size = 60 + rnd() * 1500;
+    // La mitad de las veces en múltiplos de 8, para caer justo en los bordes de las casillas.
+    const at = round % 2 ? () => (rnd() - 0.5) * size : () => Math.round(((rnd() - 0.5) * size) / 8) * 8;
+    const pts = Array.from({ length: count }, () => ({ x: at(), y: at() }));
+    const expected = spreadOneByOne(pts);
+    assert.deepEqual(spreadOverlaps(pts), expected, `vuelta ${round}: ${count} puntos en ${size}`);
+    assert.deepEqual(spreadOverlaps(pts, 30, 40), spreadOneByOne(pts, 30, 40));
+    moved += expected.filter(Boolean).length;
+  }
+  assert.ok(moved > 1000, 'los datos al azar sí tienen puntos encimados');
+});
+
 test('viewToFit muestra todos los puntos con margen, en potencias de 2', () => {
   const pts = [{ x: 120, z: -120 }, { x: -240, z: 410 }];
   const v = viewToFit(pts, 800, 600);

@@ -52,7 +52,7 @@ function toWorld(row, stats = emptyStats()) {
 /**
  * @param {(sql: string) => any} q
  * @param {any} db
- * @param {{ now: () => string, newId: () => string, tombstones: ReturnType<typeof import('./tombstones.mjs').createTombstones> }} ctx
+ * @param {{ now: (...seen: Array<string|null|undefined>) => string, newId: () => string, tombstones: ReturnType<typeof import('./tombstones.mjs').createTombstones> }} ctx
  */
 export function createWorldRepository(q, db, { now, newId, tombstones }) {
   /** Estadísticas de un mundo, o de todos si `worldId` es null. */
@@ -159,7 +159,14 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
         args.push(value);
       };
       if (patch.name !== undefined) put('name', requiredText(patch.name, 'el nombre del mundo', 100));
-      if (patch.platform !== undefined) put('platform', oneOf(patch.platform, PLATFORMS, 'Plataforma'));
+      if (patch.platform !== undefined) {
+        const platform = oneOf(patch.platform, PLATFORMS, 'Plataforma');
+        put('platform', platform);
+        // Lleva su propia fecha: la versión 0.5.0 no la conoce y repite la plataforma de antes (ADR 0014).
+        if (platform !== current.platform) {
+          put('platform_at', now(q('SELECT platform_at FROM world WHERE id = ?').get(id).platform_at));
+        }
+      }
       if (patch.gameVersion !== undefined) put('game_version', gameVersionText(patch.gameVersion));
       if (patch.genVersion !== undefined) put('gen_version', genVersionText(patch.genVersion));
       if (patch.isCustomMap !== undefined) put('is_custom_map', bool(patch.isCustomMap, 'mapa descargado') ? 1 : 0);
@@ -169,7 +176,7 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
       }
       if (!sets.length) return current;
       // Abrir el mundo no es una edición: no cambia updated_at.
-      if (edited) put('updated_at', now());
+      if (edited) put('updated_at', now(current.updatedAt));
       q(`UPDATE world SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
       return this.get(id);
     },
@@ -183,13 +190,21 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
 
     /**
      * Borra el mundo con sus marcas, marcadores y fotos. No toca la carpeta del juego.
-     * Deja una lápida con su id y sus alias para que el borrado llegue a los otros dispositivos.
+     * Deja una lápida con su id y sus alias para que el borrado llegue a los otros dispositivos,
+     * con una fecha más nueva que todo lo que se conoce del mundo (también lo borrado adentro).
      */
     remove(id) {
       transaction(db, () => {
         if (!this.exists(id)) return;
-        const at = now();
-        for (const worldId of [id, ...this.aliases(id)]) tombstones.putWorld(worldId, at);
+        const ids = [id, ...this.aliases(id)];
+        const last = q(
+          `SELECT updated_at, platform_at,
+             (SELECT max(updated_at) FROM structure_mark WHERE world_id = world.id) AS mark_at,
+             (SELECT max(updated_at) FROM marker WHERE world_id = world.id) AS marker_at
+           FROM world WHERE id = ?`,
+        ).get(id);
+        const at = now(last.updated_at, last.platform_at, last.mark_at, last.marker_at, ...ids.map((w) => tombstones.lastInWorld(w)));
+        for (const worldId of ids) tombstones.putWorld(worldId, at);
         q('DELETE FROM world WHERE id = ?').run(id);
       });
     },

@@ -78,11 +78,11 @@ En el escritorio nada de esto cambia: sin `capabilities` en `app.info()` la inte
 
 ## Sincronización
 
-El teléfono usa la misma carpeta y el mismo formato que la PC (ADR 0009): escribe solo `atlas-sync-<id>.json` y lee los de los demás. La unión es la de `core/sync` (`planSync`, `collectRemotes`, `safetyKindFor`) y `core/db/sync.mjs`, igual que en el escritorio. Por qué así: [ADR 0011](decisions/0011-sincronizacion-en-el-telefono.md).
+El teléfono usa la misma carpeta y el mismo formato que la PC (ADR 0009): escribe solo `atlas-sync-<id>.json` y lee los de los demás. La unión es la de `core/sync` (`planSync`, `collectRemotes`, `safetyKindFor`) y `core/db/sync.mjs`, igual que en el escritorio. Por qué así: [ADR 0011](decisions/0011-sincronizacion-en-el-telefono.md) y [ADR 0014](decisions/0014-sincronizacion-que-no-pierde-datos.md).
 
 ### Para el usuario
 
-Ajustes → Sincronización → «Elegir carpeta…» abre el selector de carpetas de Android. Ahí se elige la carpeta **Bedrock Atlas › Sincronización** de OneDrive, «Usar esta carpeta» y «Permitir». La sección muestra la carpeta como "Teléfono › Documents › …" o "OneDrive › Sincronización" y el mismo estado que en la PC.
+Ajustes → Sincronización → «Elegir carpeta…» abre el selector de carpetas de Android. Ahí se elige la misma carpeta de la nube que en la PC, «Usar esta carpeta» y «Permitir». «¿Cómo la encuentro?» explica los pasos para Google Drive y OneDrive, y el plan B. La sección muestra la carpeta como "Teléfono › Documents › …" o "OneDrive › Sincronización" y el mismo estado que en la PC.
 
 - **Plan A: OneDrive en el selector.** Con la app de OneDrive instalada y con sesión, "OneDrive" aparece en el menú (☰) del selector y se elige la carpeta directamente.
 - **Plan B: una copia en el teléfono.** Si OneDrive no aparece, una app como FolderSync o Autosync copia esa carpeta de OneDrive a una del teléfono (por ejemplo Documentos › Bedrock Atlas › Sincronización) en los dos sentidos, y en Bedrock Atlas se elige esa carpeta local. Funciona sin conexión; los cambios tardan lo que tarde esa app en copiar.
@@ -92,11 +92,13 @@ Los dos textos están en Ajustes, en "¿Cómo la encuentro?" (`ui/src/screens/se
 
 ### Cómo está armado
 
-- **El plugin `FolderAccess`** (`FolderAccessPlugin.kt`, registrado en `MainActivity`) usa el Storage Access Framework, así que sirve con cualquier proveedor del selector: `pickFolder()` abre `ACTION_OPEN_DOCUMENT_TREE` y guarda el permiso (`takePersistableUriPermission`, lectura y escritura); `hasAccess`, `releaseAccess`, `describe`, `listFiles`, `readFile` (UTF-8 estricto, hasta 64 MiB) y `writeFile`. Todo corre en un hilo aparte, una operación a la vez. Los errores traen `code`: `NO_ACCESS`, `NOT_FOUND`, `TOO_LARGE`, `NOT_TEXT` o `IO`.
-- **Escribir:** primero `<nombre>.tmp`, después se borra el archivo viejo y se renombra el `.tmp` (`mode: "rename"`), como en la PC. Si el proveedor no deja renombrar o borrar (pasa con algunos de la nube), se reescribe el archivo encima con `"wt"` (`mode: "truncate"`). En ese caso otro dispositivo puede leerlo a medias: le sale inválido, lo salta y lo vuelve a leer en la próxima vuelta. Un archivo que falta por un momento no borra nada (los borrados solo viajan como lápidas).
+- **El plugin `FolderAccess`** (`FolderAccessPlugin.kt`, registrado en `MainActivity`) usa el Storage Access Framework, así que sirve con cualquier proveedor del selector: `pickFolder()` abre `ACTION_OPEN_DOCUMENT_TREE` y guarda el permiso (`takePersistableUriPermission`, lectura y escritura); `hasAccess`, `releaseAccess`, `describe`, `listFiles`, `readFile` (UTF-8 estricto, hasta 64 MiB) y `writeFile`. Todo corre en un hilo aparte, una operación a la vez. Los errores traen `code`: `NO_ACCESS`, `NOT_FOUND`, `LOADING`, `PROVIDER`, `TOO_LARGE`, `NOT_TEXT` o `IO`; `platform/mobile/sync-folder.mjs` los pasa a palabras simples.
+- **Escribir:** primero `<nombre>.tmp`, después se borran el archivo viejo y sus repetidos, y se renombra el `.tmp` (`mode: "rename"`), como en la PC. Si el proveedor no deja renombrar o borrar (pasa con algunos de la nube), se reescribe el archivo encima con `"wt"` (`mode: "truncate"`). En ese caso otro dispositivo puede leerlo a medias: le sale inválido, lo salta y lo vuelve a leer en la próxima vuelta. Un archivo que falta por un momento no borra nada (los borrados solo viajan como lápidas).
 - **Quién hace qué:** la sincronización corre en el Worker de la base (`platform/mobile/sync.mjs`), junto a los datos. El plugin solo existe en la ventana, así que el Worker le pide cada operación por `postMessage` (`platform/mobile/host.mjs`: `{ kind: 'host', id, op, args }` y la respuesta `{ kind: 'host-reply', … }`, con 90 s de espera). Leer y escribir la carpeta pasa fuera de la cola de la base; planear, hacer la copia interna y aplicar, dentro, así la interfaz nunca ve la base a medias. El selector (`dialog.pickFolder`) lo abre la ventana directamente.
+- **Lista a medias:** un proveedor de la nube puede entregar la lista mientras todavía carga (`EXTRA_LOADING`). El plugin espera a que termine, hasta 20 s; si no termina falla con `LOADING`, y si el proveedor da un error (`EXTRA_ERROR`), con `PROVIDER`. Esa vuelta no escribe nada, el estado lo dice y se repite a los 30 s. Sin esto parecería que el archivo propio no existe y se crearía otro con el mismo nombre.
+- **Repetidos:** la nube acepta dos archivos con el mismo nombre, así que `listFiles` devuelve el id de cada uno y `readFile` lee por id. De cada dispositivo se usa el más nuevo. Al escribir, el plugin borra todos los repetidos propios, también los que terminan en ` (N).json`.
 - **El id del dispositivo** lo da el plugin (`device()`): un UUID en `no_backup/atlas-device.json`, y como nombre el del teléfono en los ajustes de Android. Sin plugin (la UI del teléfono abierta en un navegador) no hay sincronización y Ajustes lo dice.
-- **El permiso:** se guarda la dirección `content://…/tree/…` en el ajuste `syncFolder`. Antes de cada vuelta se revisa que el permiso siga; si se perdió (se desinstaló OneDrive o se quitó en los ajustes), el estado dice "Bedrock Atlas ya no tiene permiso para usar la carpeta de sincronización. Elígela otra vez en Ajustes." Cambiar o apagar la carpeta suelta el permiso anterior.
+- **El permiso:** se guarda la dirección `content://…/tree/…` en el ajuste `syncFolder`. Antes de cada vuelta se revisa que el permiso siga; si se perdió (se desinstaló la app de la nube o se quitó en los ajustes), el estado dice "Bedrock Atlas ya no tiene permiso para usar la carpeta de sincronización. Elígela otra vez en Ajustes." Cambiar o apagar la carpeta suelta el permiso anterior.
 
 ### Cuándo sincroniza
 
@@ -108,7 +110,7 @@ Los dos textos están en Ajustes, en "¿Cómo la encuentro?" (`ui/src/screens/se
 
 ### Copias internas y cómo volver atrás
 
-Antes de aplicar un borrado de mundo que viene de otro dispositivo se guarda `atlas-pre-sync-<fecha>.db`; si solo cambia una generación, `atlas-pre-gen-change-<fecha>.db`. Si la copia falla, esa vuelta no aplica nada y el estado dice "No se sincronizó para no arriesgar tus datos: …". Se quedan las 3 más nuevas de cada tipo.
+Antes de aplicar un borrado de mundo que viene de otro dispositivo, o de juntar dos mundos que eran el mismo, se guarda `atlas-pre-sync-<fecha>.db`; si solo cambia una generación, `atlas-pre-gen-change-<fecha>.db`. Si la copia falla, esa vuelta no aplica nada y el estado dice "No se sincronizó para no arriesgar tus datos: …". Se quedan las 3 más nuevas de cada tipo.
 
 Todavía no hay pantalla para volver a una de esas copias en el teléfono (está en el roadmap). Mientras tanto:
 
@@ -132,6 +134,7 @@ Para repetirlo: `adb shell 'mkdir -p "/sdcard/Documents/Bedrock Atlas/Sincroniza
 
 - El plan A: si el proveedor de OneDrive muestra los archivos nuevos de los otros dispositivos sin abrir OneDrive, si deja renombrar (si no, se usa `"wt"`) y qué hace sin conexión.
 - El plan B con FolderSync o Autosync.
+- El plan C: si Drive deja «Usar esta carpeta», y si avisa con `EXTRA_LOADING` mientras carga. La espera, los errores y la limpieza de repetidos se probaron con un proveedor de mentira (`platform/mobile/sync.test.mjs`); del plugin solo se revisó que compile.
 
 ## Versión de producción y APK de GitHub Actions
 

@@ -177,10 +177,16 @@ export class EngineClient {
   }
 }
 
-/** Cuántos workers usar: uno por núcleo libre, entre 1 y 4. */
-export function defaultPoolSize() {
-  const cores = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2;
-  return Math.max(1, Math.min(4, cores - 1));
+/**
+ * Cuántos workers usar: uno por núcleo libre, hasta 6 en la PC y 4 en el teléfono. En la PC, 6
+ * llenan el mapa visible un poco antes que 4 (ADR 0017); en el teléfono no se ha medido, y cada
+ * worker carga su propio motor en memoria.
+ * @param {{ hardwareConcurrency?: number, userAgent?: string }} [device]
+ */
+export function defaultPoolSize(device = typeof navigator === 'undefined' ? {} : navigator) {
+  const cores = device.hardwareConcurrency || 2;
+  const most = /Android/i.test(device.userAgent ?? '') ? 4 : 6;
+  return Math.max(1, Math.min(most, cores - 1));
 }
 
 /** Cliente con workers reales (solo en el navegador o Electron). */

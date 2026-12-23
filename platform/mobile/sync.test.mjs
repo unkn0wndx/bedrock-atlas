@@ -473,3 +473,168 @@ async function waitFor(check, timeoutMs = 3000) {
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
 }
+
+// ---------------------------------------------------------------- la carpeta en una nube
+
+/**
+ * El plugin sobre una nube como Google Drive: deja tener dos archivos con el mismo nombre, y
+ * mientras carga la carpeta el plugin falla con LOADING. `writeFile` hace lo que FolderAccessPlugin.kt:
+ * escribe en uno y borra los repetidos y las copias "(1)".
+ */
+function fakeCloudPlugin() {
+  const base = fakeNativePlugin('sin-carpeta');
+  let nextId = 1;
+  const cloud = {
+    files: /** @type {Array<{ id: string, name: string, text: string, lastModified: number }>} */ ([]),
+    loading: false,
+    failWrites: null,
+    writes: 0,
+    put(name, text, lastModified = nextId) {
+      const file = { id: `doc-${nextId++}`, name, text, lastModified };
+      cloud.files.push(file);
+      return file;
+    },
+    named: (name) => cloud.files.filter((f) => f.name === name),
+  };
+  const list = () => {
+    if (cloud.loading) throw nativeError('La carpeta todavía se está cargando.', 'LOADING');
+    return cloud.files;
+  };
+  const plugin = {
+    ...base,
+    async listFiles() {
+      return { files: list().map((f) => ({ id: f.id, name: f.name, size: Buffer.byteLength(f.text), lastModified: f.lastModified })) };
+    },
+    async readFile({ name, id }) {
+      const found = id ? cloud.files.find((f) => f.id === id) : list().filter((f) => f.name === name).sort((a, b) => b.lastModified - a.lastModified)[0];
+      if (!found) throw nativeError(`No está el archivo ${name}.`, 'NOT_FOUND');
+      return { text: found.text };
+    },
+    async writeFile({ name, text }) {
+      list();
+      if (cloud.failWrites) throw cloud.failWrites;
+      cloud.writes++;
+      const copies = new RegExp(`^${name.replace('.json', '')}( \\(\\d+\\))?\\.json$`);
+      cloud.files = cloud.files.filter((f) => !copies.test(f.name));
+      cloud.put(name, text);
+      return { size: Buffer.byteLength(text), mode: 'rename' };
+    },
+  };
+  return { cloud, plugin };
+}
+
+/** Lo que publicaría una PC con un mundo. */
+async function pcFile(name = 'Mundo de prueba') {
+  const { root, dir } = newRoot();
+  const desk = await pc(root, dir);
+  const world = await desk.services.worlds.add(sampleWorld());
+  await desk.services.sync.now();
+  const fileName = syncFileName((await desk.services.sync.status()).deviceId);
+  const old = readFileSync(join(dir, fileName), 'utf8');
+  desk.clock.advance(MIN);
+  await desk.services.worlds.update(world.id, { name });
+  await desk.services.sync.now();
+  const text = readFileSync(join(dir, fileName), 'utf8');
+  await desk.services.close();
+  return { fileName, old, text, world };
+}
+
+test('si la nube no terminó de cargar la carpeta, lo dice y no escribe otro archivo propio', async () => {
+  const { cloud, plugin } = fakeCloudPlugin();
+  const tel = await phone('sin-carpeta', { native: plugin });
+  await chooseFolder(tel);
+  await tel.services.sync.now();
+  assert.equal(cloud.named(syncFileName(PHONE_ID)).length, 1);
+
+  await tel.services.worlds.add(sampleWorld());
+  cloud.loading = true;
+  let status = await tel.services.sync.now();
+  assert.equal(status.state, 'error');
+  assert.match(status.lastError, /La nube todavía está cargando la carpeta/);
+  assert.equal(cloud.writes, 1);
+
+  cloud.loading = false;
+  status = await tel.services.sync.now();
+  assert.equal(status.lastError, null);
+  assert.equal(cloud.named(syncFileName(PHONE_ID)).length, 1);
+  assert.equal(JSON.parse(cloud.named(syncFileName(PHONE_ID))[0].text).worlds.length, 1);
+  await tel.services.close();
+});
+
+test('de los archivos repetidos de otro dispositivo usa el que se escribió al último', async () => {
+  const { fileName, old, text, world } = await pcFile('Nombre nuevo');
+  // Con el mismo nombre (como los guarda Google Drive) y como copia "(1)", con lo nuevo en uno u otro.
+  for (const [first, second, secondName] of [[old, text, fileName], [text, old, fileName], [old, text, fileName.replace('.json', ' (1).json')]]) {
+    const { cloud, plugin } = fakeCloudPlugin();
+    cloud.put(fileName, first);
+    cloud.put(secondName, second);
+    const tel = await phone('sin-carpeta', { native: plugin });
+    await chooseFolder(tel);
+    const status = await tel.services.sync.now();
+    assert.deepEqual(status.devices.map((d) => [d.name, d.problem]), [['PC-SALA', null]]);
+    assert.equal((await tel.services.worlds.get(world.id)).name, 'Nombre nuevo');
+    assert.equal(cloud.files.length, 3, 'los de otros dispositivos no se tocan');
+    await tel.services.close();
+  }
+});
+
+test('las copias del archivo propio no son otro dispositivo y se limpian al escribir', async () => {
+  const { cloud, plugin } = fakeCloudPlugin();
+  const tel = await phone('sin-carpeta', { native: plugin });
+  await chooseFolder(tel);
+  await tel.services.sync.now();
+  const own = syncFileName(PHONE_ID);
+  cloud.put(own, cloud.files[0].text);
+  cloud.put(own.replace('.json', ' (1).json'), cloud.files[0].text);
+  const status = await tel.services.sync.now();
+  assert.deepEqual([status.lastError, status.devices], [null, []]);
+  assert.deepEqual(cloud.files.map((f) => f.name), [own]);
+  const writes = cloud.writes;
+  await tel.services.sync.now();
+  assert.equal(cloud.writes, writes, 'sin cambios no se vuelve a escribir');
+  await tel.services.close();
+});
+
+test('si alguien vacía o cambia el archivo propio del teléfono, se vuelve a escribir solo', async () => {
+  const { cloud, plugin } = fakeCloudPlugin();
+  const tel = await phone('sin-carpeta', { native: plugin });
+  await chooseFolder(tel);
+  await tel.services.worlds.add(sampleWorld());
+  await tel.services.sync.now();
+  for (const text of ['', '{ a medias']) {
+    cloud.files[0].text = text;
+    assert.equal((await tel.services.sync.now()).lastError, null);
+    assert.equal(JSON.parse(cloud.files[0].text).worlds.length, 1);
+  }
+  await tel.services.close();
+});
+
+test('si no se puede escribir, igual se avisa a la interfaz de lo que llegó, sin detalles técnicos', async () => {
+  const { fileName, text, world } = await pcFile();
+  const { cloud, plugin } = fakeCloudPlugin();
+  cloud.put(fileName, text);
+  cloud.failWrites = nativeError('La carpeta no dejó crear el archivo. Elige otra.', 'IO');
+  const tel = await phone('sin-carpeta', { native: plugin });
+  await chooseFolder(tel);
+  const status = await tel.services.sync.now();
+  assert.equal(status.state, 'error');
+  assert.equal(status.lastError, 'No se pudo guardar en la carpeta de sincronización: la carpeta no dejó crear el archivo. Elige otra.');
+  assert.deepEqual([status.revision, status.lastChanges.worlds, status.devices.length], [1, 1, 1]);
+  assert.ok(await tel.services.worlds.get(world.id));
+  cloud.failWrites = null;
+  assert.deepEqual([(await tel.services.sync.now()).lastError, (await tel.services.sync.status()).revision], [null, 1]);
+  await tel.services.close();
+});
+
+test('si la carpeta ya no está, dice que hay que elegirla otra vez', async () => {
+  const { dir } = newRoot();
+  const tel = await phone(dir);
+  await chooseFolder(tel);
+  await tel.services.sync.now();
+  tel.native.listFiles = async () => {
+    throw nativeError('No se encontró el archivo o la carpeta.', 'NOT_FOUND');
+  };
+  const status = await tel.services.sync.now();
+  assert.match(status.lastError, /No se encuentra la carpeta de sincronización.*elígela otra vez/);
+  await tel.services.close();
+});

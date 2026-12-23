@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { planSync } from '../sync/index.mjs';
 import { buildWorldFile, parseWorldFile, serializeWorldFile } from '../worlds/atlas-file.mjs';
 import { createRepositories, migrate } from './index.mjs';
 
@@ -209,4 +210,54 @@ test('si algo falla a la mitad, la base queda como estaba', () => {
   assert.deepEqual(['world', 'structure_mark', 'marker', 'snapshot'].map((t) => count(b.db, t)), before);
   assert.equal(b.repos.meta.changeSeq(), seq);
   assert.equal(b.repos.worlds.list().length, 1);
+});
+
+test('importar un archivo recupera lo que se había borrado, y la sincronización ya no lo vuelve a borrar', () => {
+  const { repos, setClock } = database();
+  const { world, chest } = fill(repos);
+  const village = { dim: 'overworld', type: 'village', predX: 96, predZ: -208 };
+  const file = roundTrip(repos, world.id);
+  setClock('2026-12-22T18:00:00.000Z');
+  repos.markers.remove(chest.id);
+  repos.marks.clear(world.id, village);
+  // Otro dispositivo ya recibió los borrados.
+  const other = { deviceId: 'otro', state: structuredClone(repos.sync.exportState()) };
+
+  const result = repos.transfer.importFile(file, { mode: 'merge', targetWorldId: world.id });
+  assert.deepEqual([result.added.marks, result.added.markers], [1, 1]);
+  assert.deepEqual(repos.sync.exportState().deleted, { worlds: [], markers: [], marks: [] });
+  const plan = planSync({ local: repos.sync.exportState(), remotes: [other], now: '2026-12-22T19:00:00.000Z' });
+  assert.deepEqual([plan.markers.remove, plan.marks.remove], [[], []]);
+  repos.sync.applyPlan(plan);
+  assert.ok(repos.markers.get(chest.id));
+  assert.equal(repos.marks.list(world.id, 'overworld').length, 1);
+
+  // Lo que no se había borrado conserva su fecha, y repetir no agrega nada.
+  const again = repos.transfer.importFile(file, { mode: 'merge', targetWorldId: world.id });
+  assert.deepEqual([again.added, again.updated], [{ marks: 0, markers: 0, snapshots: 0 }, { marks: 0, markers: 0 }]);
+});
+
+test('volver a importar para unir no duplica los marcadores que la sincronización cambió de id', () => {
+  const origin = database('o');
+  const { world } = fill(origin.repos);
+  const file = roundTrip(origin.repos, world.id);
+  // El mismo archivo, agregado como mundo nuevo en dos dispositivos y con otro nombre en uno.
+  const [pc, phone] = [database('pc', '2026-12-22T14:00:00.000Z'), database('tel', '2026-12-22T15:00:00.000Z')];
+  const onPc = pc.repos.transfer.importFile(file, { mode: 'new' }).worldId;
+  const onPhone = phone.repos.transfer.importFile(file, { mode: 'new' }).worldId;
+  phone.repos.worlds.update(onPhone, { name: 'Copia del teléfono' });
+  const pull = (to, from) =>
+    to.repos.sync.applyPlan(
+      planSync({ local: to.repos.sync.exportState(), remotes: [{ deviceId: 'x', state: from.repos.sync.exportState() }], now: '2026-12-22T16:00:00.000Z' }),
+    );
+  pull(pc, phone);
+  pull(phone, pc);
+  for (const { repos } of [pc, phone]) {
+    for (const id of [onPc, onPhone]) {
+      assert.equal(repos.markers.list(id).length, 2);
+      const again = repos.transfer.importFile(file, { mode: 'merge', targetWorldId: id });
+      assert.equal(again.added.markers, 0);
+      assert.equal(repos.markers.list(id).length, 2);
+    }
+  }
 });

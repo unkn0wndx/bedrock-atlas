@@ -10,6 +10,7 @@ import { BACKUP_KINDS, DIMENSIONS, MARKER_CATEGORIES, PLATFORMS, STRUCTURE_STATU
 import {
   buildWorldFile,
   importedWorldName,
+  isNewer,
   parseWorldFile,
   planImport,
   serializeWorldFile,
@@ -20,15 +21,18 @@ import {
   DEVICE_NAME_MAX,
   applySyncPlan,
   buildSyncFile,
+  collectRemotes,
   deviceIdFromFileName,
-  genVersionsIn,
   isDeviceId,
+  newestPerDevice,
   parseSyncFile,
   planSync,
   reviveRecord,
+  safetyKindFor,
   serializeSyncFile,
   syncFileDataKey,
   syncFileName,
+  withConflicts,
 } from '../../../core/sync/index.mjs';
 import { normalizeGameVersion } from '../../../core/worlds/game-version.mjs';
 import { genForGame, loadGenVersions } from './generations.js';
@@ -61,7 +65,11 @@ const GB = 1024 * MB;
  */
 export function createMockAtlas(options = {}) {
   const now = options.now ?? (() => new Date());
-  const nowIso = () => now().toISOString();
+  /** Ahora, o un milisegundo después de lo que se reemplaza si eso trae una fecha más nueva (ADR 0014). */
+  const nowIso = (...seen) => {
+    const after = seen.map((s) => (s == null ? NaN : Date.parse(s) + 1)).filter(Number.isFinite);
+    return new Date(Math.max(now().getTime(), ...after)).toISOString();
+  };
   const genVersions = options.genVersions ?? defaultGenVersions;
   let counter = 0;
   const newId = (prefix) => `${prefix}-${(++counter).toString(36)}-${now().getTime().toString(36)}`;
@@ -76,7 +84,7 @@ export function createMockAtlas(options = {}) {
 
   // Sincronización (ADR 0009): el archivo de cada dispositivo vive en `files`, en la carpeta elegida.
   const deviceId = isDeviceId(options.deviceId) ? options.deviceId : randomDeviceId();
-  const sync = { lastSyncAt: null, lastError: null, revision: 0, lastChanges: null, devices: [], writtenKey: null, revive: null };
+  const sync = { lastSyncAt: null, lastError: null, revision: 0, lastChanges: null, devices: [], joined: [], written: null, revive: null };
 
   // ---------- utilidades internas ----------
 
@@ -92,7 +100,8 @@ export function createMockAtlas(options = {}) {
     const marks = Object.fromEntries(STRUCTURE_STATUS.map((s) => [s, 0]));
     for (const m of state.marks) if (m.worldId === w.id) marks[m.status]++;
     const markers = state.markers.filter((m) => m.worldId === w.id).length;
-    return clone({ ...w, stats: { marks, markers } });
+    const { platformAt, ...world } = w; // la fecha de la plataforma es solo de la sincronización
+    return clone({ ...world, stats: { marks, markers } });
   }
 
   function publicMark(m) {
@@ -180,6 +189,7 @@ export function createMockAtlas(options = {}) {
       marks: state.marks,
       markers: state.markers,
       deleted: state.deleted,
+      snapshots: state.snapshots, // no viajan, pero si dos mundos se juntan se van con el que queda
     };
   }
 
@@ -190,7 +200,7 @@ export function createMockAtlas(options = {}) {
       return w;
     });
     const ids = new Set(worlds.map((w) => w.id));
-    state = { ...state, worlds, marks: next.marks, markers: next.markers, deleted: next.deleted, aliases, snapshots: state.snapshots.filter((x) => ids.has(x.worldId)) };
+    state = { ...state, worlds, marks: next.marks, markers: next.markers, deleted: next.deleted, aliases, snapshots: next.snapshots.filter((x) => ids.has(x.worldId)) };
   }
 
   const syncFolder = () => state.settings.syncFolder;
@@ -204,53 +214,56 @@ export function createMockAtlas(options = {}) {
       writtenAt: nowIso(),
       state: syncState(),
     });
-    const key = `${folder}|${syncFileDataKey(file)}`;
+    const key = syncFileDataKey(file);
     const path = inFolder(folder, syncFileName(deviceId));
-    if (key === sync.writtenKey && files.has(path)) return;
-    files.set(path, serializeSyncFile(file));
-    sync.writtenKey = key;
+    // Si alguien lo borró o lo cambió en la carpeta, se vuelve a escribir.
+    if (sync.written?.path === path && sync.written.key === key && files.get(path) === sync.written.text) return;
+    const text = serializeSyncFile(file);
+    files.set(path, text);
+    sync.written = { path, key, text };
+  }
+
+  /** Los archivos de los otros dispositivos que hay en la carpeta, uno por dispositivo. */
+  function readOtherDevices(folder) {
+    const prefix = inFolder(folder, '');
+    const entries = [];
+    for (const [path, text] of [...files].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      if (!path.startsWith(prefix)) continue;
+      const name = path.slice(prefix.length);
+      const id = deviceIdFromFileName(name);
+      if (!id || id === deviceId) continue;
+      const entry = { deviceId: id, copy: name !== syncFileName(id), file: null, problem: null };
+      try {
+        entry.file = parseSyncFile(text, { expectedDeviceId: id });
+      } catch (error) {
+        entry.problem = error.message;
+      }
+      entries.push(entry);
+    }
+    return newestPerDevice(entries);
   }
 
   async function syncNow() {
     const folder = syncFolder();
     if (!folder) throw new Error('La sincronización está apagada: primero elige una carpeta.');
     const known = await genVersions().catch(() => null);
-    const prefix = inFolder(folder, '');
-    const remotes = [];
-    const devices = [];
-    const before = new Map(sync.devices.map((d) => [d.deviceId, d]));
-    for (const [path, text] of [...files].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
-      if (!path.startsWith(prefix)) continue;
-      const id = deviceIdFromFileName(path.slice(prefix.length));
-      if (!id || id === deviceId) continue;
-      let file = null;
-      let problem = null;
-      try {
-        file = parseSyncFile(text, { expectedDeviceId: id });
-        const unknown = known && genVersionsIn(file.state).find((v) => !known.includes(v));
-        if (unknown) problem = `Usa la generación ${unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas en este dispositivo.`;
-        else remotes.push({ deviceId: id, state: file.state });
-      } catch (error) {
-        problem = error.message;
-      }
-      const last = before.get(id); // si esta vez no se pudo leer, lo que se sabía de la vez anterior
-      devices.push({ deviceId: id, name: file?.device.name ?? last?.name ?? null, updatedAt: file?.writtenAt ?? last?.updatedAt ?? null, problem });
-    }
+    const knownGenVersions = known ? new Set(known) : { has: () => true };
+    const { remotes, devices } = collectRemotes(readOtherDevices(folder), { knownGenVersions, previous: sync.devices });
     const plan = planSync({ local: syncState(), remotes, now: nowIso(), revive: sync.revive });
     if (plan.hasWork) {
-      if (plan.worlds.remove.length) makeBackup('pre-sync');
-      else if (plan.genChanges.length) makeBackup('pre-gen-change');
+      const kind = safetyKindFor(plan);
+      if (kind) makeBackup(kind);
       setSyncState(applySyncPlan(syncState(), plan));
     }
-    sync.revive = null;
-    writeOwnSyncFile();
-    sync.devices = devices;
-    sync.lastError = null;
-    sync.lastSyncAt = nowIso();
     if (plan.changed) {
       sync.revision++;
       sync.lastChanges = { ...plan.summary };
+      sync.joined.push(...plan.worlds.join.map((j) => ({ name: j.name, into: j.intoName })));
     }
+    sync.devices = withConflicts(devices, plan.conflicts);
+    writeOwnSyncFile();
+    sync.lastError = null;
+    sync.lastSyncAt = nowIso();
   }
 
   function syncStatus() {
@@ -266,6 +279,7 @@ export function createMockAtlas(options = {}) {
       revision: sync.revision,
       lastChanges: sync.lastChanges,
       devices: folder ? sync.devices : [],
+      joined: sync.joined,
     });
   }
 
@@ -330,7 +344,7 @@ export function createMockAtlas(options = {}) {
       async detectLocal() {
         for (const d of state.detected) {
           const w = state.worlds.find((x) => x.sourceFolder === d.sourceFolder);
-          if (w && d.gameVersion && normalizeGameVersion(w.gameVersion) !== d.gameVersion) Object.assign(w, { gameVersion: d.gameVersion, updatedAt: nowIso() });
+          if (w && d.gameVersion && normalizeGameVersion(w.gameVersion) !== d.gameVersion) Object.assign(w, { gameVersion: d.gameVersion, updatedAt: nowIso(w.updatedAt) });
         }
         return clone(
           state.detected.map((d) => ({
@@ -387,6 +401,7 @@ export function createMockAtlas(options = {}) {
         if (patch.platform !== undefined) {
           if (!PLATFORMS.includes(patch.platform)) throw new Error(`Plataforma desconocida: "${patch.platform}".`);
           next.platform = patch.platform;
+          if (next.platform !== w.platform) next.platformAt = nowIso(w.platformAt);
         }
         if (patch.gameVersion !== undefined) next.gameVersion = patch.gameVersion ?? null;
         if (patch.isCustomMap !== undefined) next.isCustomMap = !!patch.isCustomMap;
@@ -397,16 +412,19 @@ export function createMockAtlas(options = {}) {
           makeBackup('pre-gen-change'); // primero se respalda cómo estaba
           next.genVersion = patch.genVersion;
         }
-        next.updatedAt = nowIso();
+        next.updatedAt = nowIso(w.updatedAt);
         Object.assign(w, next);
         return withStats(w);
       },
 
       async remove(id) {
-        findWorld(id);
+        const w = findWorld(id);
         makeBackup('pre-delete');
-        const deletedAt = nowIso();
-        for (const wid of [id, ...(state.aliases[id] ?? [])]) putTomb(state.deleted.worlds, (t) => t.id === wid, { id: wid, deletedAt });
+        const ids = [id, ...(state.aliases[id] ?? [])];
+        // Más nueva que todo lo que se conoce del mundo, también lo que se borró adentro.
+        const inside = [...state.marks, ...state.markers, ...state.deleted.marks, ...state.deleted.markers].filter((x) => ids.includes(x.worldId));
+        const deletedAt = nowIso(w.updatedAt, w.platformAt, ...inside.map((x) => x.updatedAt ?? x.deletedAt));
+        for (const wid of ids) putTomb(state.deleted.worlds, (t) => t.id === wid, { id: wid, deletedAt });
         delete state.aliases[id];
         state.worlds = state.worlds.filter((w) => w.id !== id);
         state.marks = state.marks.filter((m) => m.worldId !== id);
@@ -483,13 +501,23 @@ export function createMockAtlas(options = {}) {
           marks: next.marks.filter((m) => m.worldId === worldId),
           markers: next.markers.filter((m) => m.worldId === worldId),
           snapshots: next.snapshots.filter((s) => s.worldId === worldId),
-          markerOwner: (markerId) => next.markers.find((m) => m.id === markerId)?.worldId ?? null,
+          markerOwner: (markerId) => (next.markers.find((m) => m.id === markerId) ?? state.deleted.markers.find((t) => t.id === markerId))?.worldId ?? null,
+          aliases: state.aliases[worldId] ?? [],
           newId: () => newId('marker'),
         });
         const sameMarkOf = (m) => (x) => sameMark(x, worldId, m);
-        for (const m of plan.marks.insert) next.marks.push({ worldId, ...m });
+        // Lo que se había borrado y vuelve con el archivo queda con la fecha de ahora: con la vieja, la
+        // próxima sincronización lo volvería a borrar (ADR 0014).
+        next.deleted = { ...state.deleted, marks: [...state.deleted.marks], markers: [...state.deleted.markers] };
+        const comeBack = (list, isIt, item) => {
+          const i = list.findIndex(isIt);
+          if (i < 0) return item;
+          const [{ deletedAt }] = list.splice(i, 1);
+          return isNewer(item.updatedAt, deletedAt) ? item : { ...item, updatedAt: nowIso(deletedAt) };
+        };
+        for (const m of plan.marks.insert) next.marks.push({ worldId, ...comeBack(next.deleted.marks, sameMarkOf(m), m) });
         for (const m of plan.marks.update) next.marks[next.marks.findIndex(sameMarkOf(m))] = { worldId, ...m };
-        for (const m of plan.markers.insert) next.markers.push({ ...m, worldId });
+        for (const m of plan.markers.insert) next.markers.push({ ...comeBack(next.deleted.markers, (t) => t.id === m.id, m), worldId });
         for (const m of plan.markers.update) {
           const i = next.markers.findIndex((x) => x.id === m.id);
           next.markers[i] = { ...m, worldId, createdAt: next.markers[i].createdAt };
@@ -520,6 +548,8 @@ export function createMockAtlas(options = {}) {
         if (!STRUCTURE_STATUS.includes(input.status)) throw new Error(`Estado desconocido: "${input.status}".`);
         const predX = checkCoord(input.predX, 'X predicha');
         const predZ = checkCoord(input.predZ, 'Z predicha');
+        const key = { dim: input.dim, type: String(input.type), predX, predZ };
+        const before = [...state.marks, ...state.deleted.marks].filter((x) => sameMark(x, worldId, key));
         const mark = {
           worldId,
           dim: input.dim,
@@ -532,7 +562,7 @@ export function createMockAtlas(options = {}) {
           realZ: optCoord(input.realZ, 'Z'),
           note: optText(input.note),
           genVersion: input.genVersion ?? w.genVersion,
-          updatedAt: nowIso(),
+          updatedAt: nowIso(...before.map((x) => x.updatedAt ?? x.deletedAt)),
         };
         const i = state.marks.findIndex((m) => sameMark(m, worldId, mark));
         if (i >= 0) state.marks[i] = mark;
@@ -543,9 +573,10 @@ export function createMockAtlas(options = {}) {
 
       async clear(worldId, key = {}) {
         findWorld(worldId);
-        if (!state.marks.some((m) => sameMark(m, worldId, key))) return;
+        const current = state.marks.find((m) => sameMark(m, worldId, key));
+        if (!current) return;
         const { dim, type, predX, predZ } = key;
-        putTomb(state.deleted.marks, (t) => sameMark(t, worldId, key), { worldId, dim, type, predX, predZ, deletedAt: nowIso() });
+        putTomb(state.deleted.marks, (t) => sameMark(t, worldId, key), { worldId, dim, type, predX, predZ, deletedAt: nowIso(current.updatedAt) });
         state.marks = state.marks.filter((m) => !sameMark(m, worldId, key));
       },
     },
@@ -569,16 +600,16 @@ export function createMockAtlas(options = {}) {
         const i = state.markers.findIndex((m) => m.id === id);
         if (i < 0) throw new Error('No encontramos ese marcador.');
         const current = state.markers[i];
-        const marker = buildMarker(current, { ...current, ...patch }, nowIso());
+        const marker = buildMarker(current, { ...current, ...patch }, nowIso(current.updatedAt));
         state.markers[i] = marker;
         return clone(marker);
       },
 
       async remove(id) {
-        const before = state.markers.length;
-        state.markers = state.markers.filter((m) => m.id !== id);
-        if (state.markers.length === before) throw new Error('No encontramos ese marcador.');
-        putTomb(state.deleted.markers, (t) => t.id === id, { id, deletedAt: nowIso() });
+        const current = state.markers.find((m) => m.id === id);
+        if (!current) throw new Error('No encontramos ese marcador.');
+        state.markers = state.markers.filter((m) => m !== current);
+        putTomb(state.deleted.markers, (t) => t.id === id, { id, worldId: current.worldId, deletedAt: nowIso(current.updatedAt) });
       },
     },
 
@@ -725,7 +756,7 @@ export function createMockAtlas(options = {}) {
           next[key] = value;
         }
         if (next.syncFolder !== state.settings.syncFolder) {
-          Object.assign(sync, { lastSyncAt: null, lastError: null, lastChanges: null, devices: [], writtenKey: null });
+          Object.assign(sync, { lastSyncAt: null, lastError: null, lastChanges: null, devices: [], written: null });
         }
         state.settings = next;
         return clone(next);

@@ -51,7 +51,7 @@ export function markKey(input) {
 
 /**
  * @param {(sql: string) => any} q
- * @param {{ now: () => string, worldExists: (id: string) => boolean,
+ * @param {{ now: (...seen: Array<string|null|undefined>) => string, worldExists: (id: string) => boolean,
  *   tombstones: ReturnType<typeof import('./tombstones.mjs').createTombstones> }} ctx
  */
 export function createMarkRepository(q, { now, worldExists, tombstones }) {
@@ -103,12 +103,14 @@ export function createMarkRepository(q, { now, worldExists, tombstones }) {
         throw new Error('Para una estructura movida escribe las coordenadas X y Z reales');
       }
 
+      // Más nueva que lo que reemplaza: la marca de antes, o su lápida si se había quitado.
+      const at = now(previous?.updatedAt, tombstones.markAt(worldId, key));
       q(
         `INSERT INTO structure_mark (world_id, ${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (world_id, dim, type, pred_x, pred_z) DO UPDATE SET
            status = excluded.status, real_x = excluded.real_x, real_y = excluded.real_y, real_z = excluded.real_z,
            note = excluded.note, gen_version = excluded.gen_version, updated_at = excluded.updated_at`,
-      ).run(worldId, key.dim, key.type, key.predX, key.predZ, status, realX, realY, realZ, note, genVersion, now());
+      ).run(worldId, key.dim, key.type, key.predX, key.predZ, status, realX, realY, realZ, note, genVersion, at);
       // Si se había borrado antes, esta marca es más nueva: la lápida ya no sirve.
       tombstones.removeMark(worldId, key);
       return get(worldId, key);
@@ -120,8 +122,9 @@ export function createMarkRepository(q, { now, worldExists, tombstones }) {
      */
     clear(worldId, input) {
       const key = markKey(input);
-      if (!get(worldId, key)) return;
-      tombstones.putMark(worldId, key, now());
+      const current = get(worldId, key);
+      if (!current) return;
+      tombstones.putMark(worldId, key, now(current.updatedAt));
       q('DELETE FROM structure_mark WHERE world_id = ? AND dim = ? AND type = ? AND pred_x = ? AND pred_z = ?').run(
         worldId,
         key.dim,

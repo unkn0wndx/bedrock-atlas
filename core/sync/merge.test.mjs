@@ -387,3 +387,214 @@ describe('después de restaurar un respaldo', () => {
     assert.equal(parseReviveRecord(null), null);
   });
 });
+
+describe('borrar algo de adentro también es tocar el mundo', () => {
+  const tomb = (id, worldId, min) => ({ id, worldId, deletedAt: T(min) });
+
+  test('una lápida vieja del mundo no lo borra porque se borró un marcador', () => {
+    // El mundo se borró en la PC (T5), pero el teléfono lo había editado adentro después (T6): se queda.
+    const pc = device('pc', state({ worlds: [world('w1')] }));
+    const phone = device('phone', state({ worlds: [world('w1')], markers: [marker('m1', 'w1', { updatedAt: T(6) })] }));
+    const tablet = device('tablet', state({ deleted: { worlds: [{ id: 'w1', deletedAt: T(5) }] } }));
+    sync(phone, [tablet]);
+    sync(pc, [phone, tablet]);
+    // Se borra justo el marcador que lo salvó. La tablet, apagada, sigue publicando su lápida.
+    phone.state.markers = [];
+    phone.state.deleted.markers = [tomb('m1', 'w1', 9)];
+    assert.deepEqual(sync(phone, [pc, tablet]).worlds.remove, []);
+    assert.deepEqual(sync(pc, [phone, tablet]).worlds.remove, []);
+    assert.deepEqual([pc, phone].map((d) => d.state.worlds.map((w) => w.id)), [['w1'], ['w1']]);
+    sync(tablet, [pc, phone]);
+    assert.deepEqual(tablet.state.worlds.map((w) => w.id), ['w1']);
+    for (const [a, others] of [[pc, [phone, tablet]], [phone, [pc, tablet]], [tablet, [pc, phone]]]) noWork(sync(a, others));
+  });
+
+  test('tampoco si el marcador se borró en una versión que no dice de qué mundo era', () => {
+    const phone = device('phone', state({ worlds: [world('w1')], markers: [marker('m1', 'w1', { updatedAt: T(6) })] }));
+    const pc = device('pc', state({ deleted: { worlds: [{ id: 'w1', deletedAt: T(5) }] } }));
+    sync(phone, [pc]);
+    // El mundo que gana contra la lápida se queda con una fecha más nueva que ella.
+    assert.ok(phone.state.worlds[0].updatedAt > T(5));
+    phone.state.markers = [];
+    phone.state.deleted.markers = [{ id: 'm1', deletedAt: T(9), worldId: null }];
+    sync(phone, [pc]);
+    assert.deepEqual(phone.state.worlds.map((w) => w.id), ['w1']);
+  });
+
+  test('borrar el mundo después de borrar algo adentro sí lo borra', () => {
+    const phone = device('phone', state({ worlds: [world('w1')], deleted: { markers: [tomb('m1', 'w1', 9)] } }));
+    const pc = device('pc', state({ deleted: { worlds: [{ id: 'w1', deletedAt: T(10) }] } }));
+    sync(phone, [pc]);
+    assert.deepEqual(phone.state.worlds, []);
+  });
+
+  test('borrar uno de dos mundos iguales no borra el otro, aunque después se unan', () => {
+    // La PC tenía dos mundos con la misma seed y borró w2; el teléfono dice que w1 y w2 son el mismo.
+    const pc = device('pc', state({ worlds: [world('w1')], deleted: { worlds: [{ id: 'w2', deletedAt: T(9) }] } }));
+    const phone = device('phone', state({ worlds: [world('w1', { aliases: ['w2'] })] }));
+    sync(phone, [pc]);
+    sync(pc, [phone]);
+    assert.deepEqual([pc, phone].map((d) => d.state.worlds.map((w) => w.id)), [['w1'], ['w1']]);
+    noWork(sync(phone, [pc]));
+    noWork(sync(pc, [phone]));
+  });
+});
+
+describe('la plataforma del mundo', () => {
+  test('viaja al cambiarla y el mundo se sigue reconociendo por su id', () => {
+    const pc = device('pc', state({ worlds: [world('w1')], markers: [marker('m1', 'w1')] }));
+    const phone = device('phone');
+    sync(phone, [pc]);
+    pc.state.worlds[0] = { ...pc.state.worlds[0], platform: 'playstation', platformAt: T(5), updatedAt: T(5) };
+    const plan = sync(phone, [pc]);
+    assert.deepEqual([plan.worlds.insert.length, plan.worlds.update.length, plan.conflicts.length], [0, 1, 0]);
+    assert.deepEqual(phone.state.worlds.map((w) => [w.id, w.platform]), [['w1', 'playstation']]);
+    noWork(sync(phone, [pc]));
+    noWork(sync(pc, [phone]));
+  });
+
+  test('también por un alias; por seed y nombre se sigue pidiendo la misma', () => {
+    const pc = device('pc', state({ worlds: [world('w1', { platform: 'switch', platformAt: T(5) })] }));
+    const linked = device('phone', state({ worlds: [world('w2', { aliases: ['w1'] })] }));
+    sync(linked, [pc]);
+    assert.deepEqual(linked.state.worlds.map((w) => [w.id, w.platform]), [['w2', 'switch']]);
+    const apart = device('tablet', state({ worlds: [world('w3')] }));
+    sync(apart, [pc]);
+    assert.equal(apart.state.worlds.length, 2);
+  });
+
+  test('un dispositivo con la 0.5.0 no regresa la de antes, aunque edite el mundo después o en la misma fecha', () => {
+    const phone = device('phone', state({ worlds: [world('w1', { platform: 'playstation', platformAt: T(5), updatedAt: T(5) })] }));
+    for (const updatedAt of [T(5), T(9)]) {
+      // La 0.5.0 no conoce `platformAt` y sigue diciendo la plataforma que ella tiene.
+      const old = device('pc', state({ worlds: [world('w1', { name: 'Isla nueva', platform: 'xbox', updatedAt })] }));
+      sync(phone, [old]);
+      assert.equal(phone.state.worlds[0].platform, 'playstation');
+    }
+    assert.equal(phone.state.worlds[0].name, 'Isla nueva'); // lo demás sí es lo último
+  });
+
+  test('si se cambió en los dos lados gana la última, sin importar quién editó lo demás después', () => {
+    const pc = device('pc', state({ worlds: [world('w1', { platform: 'switch', platformAt: T(6), updatedAt: T(6) })] }));
+    const phone = device('phone', state({ worlds: [world('w1', { platform: 'mobile', platformAt: T(5), name: 'Otra', updatedAt: T(8) })] }));
+    sync(pc, [phone]);
+    sync(phone, [pc]);
+    for (const d of [pc, phone]) assert.deepEqual(d.state.worlds.map((w) => [w.platform, w.name]), [['switch', 'Otra']]);
+    noWork(sync(pc, [phone]));
+  });
+});
+
+describe('el mismo id de marcador en dos mundos', () => {
+  // El mismo .atlas.json importado como mundo nuevo en dos dispositivos, con otro nombre en uno.
+  const both = () => [
+    device('pc', state({ worlds: [world('w1')], markers: [marker('m1', 'w1'), marker('m2', 'w1', { name: 'Bodega' })] })),
+    device('phone', state({ worlds: [world('w2', { name: 'Isla (importado)', createdAt: T(1) })], markers: [marker('m1', 'w2'), marker('m2', 'w2', { name: 'Bodega' })] })),
+  ];
+  const inWorld = (dev, id) => dev.state.markers.filter((m) => m.worldId === id).map((m) => m.name).sort();
+
+  test('cada mundo se queda con los suyos, con los mismos ids en los dos', () => {
+    const [pc, phone] = both();
+    sync(pc, [phone]);
+    sync(phone, [pc]);
+    sync(pc, [phone]);
+    for (const d of [pc, phone]) {
+      assert.deepEqual(inWorld(d, 'w1'), ['Bodega', 'Casa']);
+      assert.deepEqual(inWorld(d, 'w2'), ['Bodega', 'Casa']);
+      assert.equal(new Set(d.state.markers.map((m) => m.id)).size, 4);
+    }
+    assert.deepEqual(view(pc), view(phone));
+    noWork(sync(pc, [phone]));
+    noWork(sync(phone, [pc]));
+  });
+
+  test('editar o borrar uno no toca al del otro mundo', () => {
+    const [pc, phone] = both();
+    sync(pc, [phone]);
+    sync(phone, [pc]);
+    sync(pc, [phone]);
+    pc.state.markers = pc.state.markers.map((m) => (m.worldId === 'w1' && m.name === 'Casa' ? { ...m, name: 'Casa vieja', updatedAt: T(20) } : m));
+    const gone = phone.state.markers.find((m) => m.worldId === 'w2' && m.name === 'Bodega');
+    phone.state.markers = phone.state.markers.filter((m) => m !== gone);
+    phone.state.deleted.markers.push({ id: gone.id, worldId: 'w2', deletedAt: T(21) });
+    sync(pc, [phone]);
+    sync(phone, [pc]);
+    for (const d of [pc, phone]) {
+      assert.deepEqual(inWorld(d, 'w1'), ['Bodega', 'Casa vieja']);
+      assert.deepEqual(inWorld(d, 'w2'), ['Casa']);
+    }
+  });
+
+  test('borrarlo antes de sincronizar tampoco lo borra en el otro', () => {
+    const [pc, phone] = both();
+    pc.state.markers = pc.state.markers.filter((m) => m.id !== 'm1');
+    pc.state.deleted.markers = [{ id: 'm1', worldId: 'w1', deletedAt: T(30) }];
+    sync(phone, [pc]);
+    sync(pc, [phone]);
+    sync(phone, [pc]);
+    for (const d of [pc, phone]) {
+      assert.deepEqual(inWorld(d, 'w1'), ['Bodega']);
+      assert.deepEqual(inWorld(d, 'w2'), ['Bodega', 'Casa']);
+    }
+  });
+});
+
+describe('mundos con la misma seed y nombres repetidos o cambiados', () => {
+  test('dos con el mismo nombre en un dispositivo y uno en otro: ninguno se queda sin unir', () => {
+    const pc = device('pc', state({ worlds: [world('w1'), world('w2', { createdAt: T(1) })], markers: [marker('a', 'w1'), marker('b', 'w2')] }));
+    const phone = device('phone', state({ worlds: [world('w3', { createdAt: T(2) })], markers: [marker('c', 'w3')] }));
+    const plans = [sync(phone, [pc]), sync(pc, [phone]), sync(phone, [pc])];
+    assert.ok(plans.every((p) => p.conflicts.length === 0 && p.worlds.remove.length === 0));
+    assert.deepEqual([pc, phone].map((d) => [d.state.worlds.length, d.state.markers.length]), [[2, 3], [2, 3]]);
+    assert.deepEqual(view(pc), view(phone));
+    noWork(sync(pc, [phone]));
+    noWork(sync(phone, [pc]));
+  });
+
+  test('si los alias dicen que dos de aquí son el mismo, se juntan en uno sin perder nada', () => {
+    // La PC renombró su copia antes de unirse; el teléfono sabe que w1 y w2 son el mismo.
+    const village = { type: 'village', predX: 96, predZ: -208 };
+    const pc = device('pc', state({
+      worlds: [world('w1', { updatedAt: T(2), sourceFolder: null }), world('w2', { name: 'Otro nombre', createdAt: T(1), sourceFolder: 'C:\\Mundos\\isla' })],
+      marks: [mark('w1', village), mark('w2', { ...village, status: 'completed', updatedAt: T(4) }), mark('w2', { type: 'igloo' })],
+      markers: [marker('a', 'w1'), marker('b', 'w2', { name: 'Granja' })],
+    }));
+    const phone = device('phone', state({ worlds: [world('w1', { aliases: ['w2'] })] }));
+    const plan = sync(pc, [phone]);
+    assert.deepEqual(plan.worlds.join.map((j) => [j.from, j.into, j.name, j.intoName]), [['w2', 'w1', 'Otro nombre', 'Isla del norte']]);
+    assert.equal(plan.changed, true);
+    assert.deepEqual(plan.worlds.remove, []);
+    assert.deepEqual(pc.state.worlds.map((w) => [w.id, w.aliases, w.sourceFolder]), [['w1', ['w2'], 'C:\\Mundos\\isla']]);
+    assert.deepEqual(pc.state.markers.map((m) => [m.id, m.worldId]), [['a', 'w1'], ['b', 'w1']]);
+    assert.deepEqual(pc.state.marks.map((m) => [m.worldId, m.type, m.status]).sort(), [['w1', 'igloo', 'found'], ['w1', 'village', 'completed']]);
+    assert.deepEqual(pc.state.deleted.worlds, []); // no se borró nada
+    sync(phone, [pc]);
+    noWork(sync(pc, [phone]));
+    noWork(sync(phone, [pc]));
+  });
+
+  test('el mismo id con otra seed no se une y se dice de qué dispositivo es', () => {
+    const pc = device('pc', state({ worlds: [world('w1')] }));
+    const phone = device('phone', state({ worlds: [world('w1', { seed: '77', name: 'Tocado a mano' })], markers: [marker('m1', 'w1')] }));
+    const plan = sync(pc, [phone]);
+    assert.deepEqual(plan.conflicts, [{ deviceId: ID.phone, worldId: 'w1', name: 'Tocado a mano' }]);
+    assert.deepEqual(pc.state.worlds.map((w) => w.seed), ['-1835621934']);
+  });
+});
+
+test('lo restaurado se queda aunque la lápida vieja llegue mucho después, y borrarlo otra vez sí cuenta', () => {
+  const pc = device('pc', state({ worlds: [world('w1')], markers: [marker('m1', 'w1')] }));
+  const revive = reviveRecord({ worlds: [], markers: [{ id: 'm1', worldId: 'w1', deletedAt: T(5) }], marks: [] });
+  // Primera ronda sin nadie más: el registro se conserva.
+  noWork(sync(pc, [], { revive, now: T(10) }));
+  // Un dispositivo que estaba apagado trae la lápida de antes de restaurar.
+  const late = device('phone', state({ worlds: [world('w1')], deleted: { markers: [{ id: 'm1', worldId: 'w1', deletedAt: T(5) }] } }));
+  sync(pc, [late], { revive, now: T(20) });
+  assert.deepEqual(pc.state.markers.map((m) => m.id), ['m1']);
+  sync(late, [pc], { now: T(21) });
+  assert.deepEqual(late.state.markers.map((m) => m.id), ['m1']);
+  // Ahora sí se borra de verdad.
+  late.state.markers = [];
+  late.state.deleted.markers = [{ id: 'm1', worldId: 'w1', deletedAt: T(30) }];
+  sync(pc, [late], { revive, now: T(31) });
+  assert.deepEqual(pc.state.markers, []);
+});

@@ -5,6 +5,7 @@
 export {
   DEVICE_NAME_MAX,
   SYNC_FILE_KIND,
+  NEWER_FORMAT,
   SYNC_FILE_MAX_BYTES,
   buildSyncFile,
   canonicalState,
@@ -18,4 +19,4 @@ export {
   syncFileName,
 } from './format.mjs';
 export { applySyncPlan, normalizeWorldName, parseReviveRecord, planSync, reviveRecord } from './merge.mjs';
-export { blockedMessage, collectRemotes, safetyKindFor } from './round.mjs';
+export { blockedMessage, collectRemotes, newestPerDevice, safetyKindFor, withConflicts } from './round.mjs';

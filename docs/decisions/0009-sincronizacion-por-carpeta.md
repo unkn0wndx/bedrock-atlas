@@ -1,6 +1,6 @@
 # 0009. Sincronización por una carpeta compartida
 
-Fecha: 2026-12-22. Estado: aceptada. Reemplaza la idea del registro de operaciones que estaba en `docs/architecture.md`.
+Fecha: 2026-12-22. Estado: aceptada; el ADR [0014](0014-sincronizacion-que-no-pierde-datos.md) corrige casos de borrados, relojes, nombres repetidos y archivos copiados. Reemplaza la idea del registro de operaciones que estaba en `docs/architecture.md`.
 
 ## Contexto
 

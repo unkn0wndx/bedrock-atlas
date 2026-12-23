@@ -9,7 +9,31 @@ import { genVersionsIn } from './format.mjs';
  * @property {string} deviceId
  * @property {import('./format.mjs').SyncFile|null} file   null si no se pudo usar.
  * @property {string|null} problem        Por qué no se pudo usar (en palabras simples).
+ * @property {boolean} [copy]             El nombre es de una copia: "atlas-sync-… (1).json".
  */
+
+/**
+ * Deja un solo archivo por dispositivo. Google Drive puede guardar dos con el mismo nombre y
+ * mostrar uno como "atlas-sync-… (1).json"; no siempre es el viejo, así que se usa el que se
+ * escribió al último. Si el de nombre exacto no se pudo leer se dice, aunque sirva una copia.
+ * @param {FolderEntry[]} entries
+ * @returns {FolderEntry[]}
+ */
+export function newestPerDevice(entries) {
+  const out = new Map();
+  for (const entry of entries) {
+    const list = out.get(entry.deviceId);
+    if (list) list.push(entry);
+    else out.set(entry.deviceId, [entry]);
+  }
+  return [...out].map(([deviceId, list]) => {
+    let file = null;
+    for (const e of list) if (e.file && (!file || Date.parse(e.file.writtenAt) > Date.parse(file.writtenAt))) file = e.file;
+    const main = list.find((e) => !e.copy);
+    const problem = main ? main.problem : file ? null : (list.find((e) => e.problem)?.problem ?? null);
+    return { deviceId, file, problem };
+  });
+}
 
 /**
  * Separa los archivos que se pueden unir de los que no y arma la lista de dispositivos que
@@ -46,15 +70,31 @@ export function collectRemotes(entries, { knownGenVersions, previous = [] }) {
 }
 
 /**
+ * Los dispositivos, con el aviso de los mundos que no se pudieron unir (`plan.conflicts`).
+ * @param {import('../api/contract.mjs').SyncDevice[]} devices
+ * @param {ReturnType<typeof import('./merge.mjs').planSync>['conflicts']} conflicts
+ * @returns {import('../api/contract.mjs').SyncDevice[]}
+ */
+export function withConflicts(devices, conflicts) {
+  if (!conflicts.length) return devices;
+  return devices.map((d) => {
+    const names = [...new Set(conflicts.filter((c) => c.deviceId === d.deviceId).map((c) => `«${c.name}»`))];
+    if (d.problem || !names.length) return d;
+    const what = names.length === 1 ? `El mundo ${names[0]} no se unió` : `Los mundos ${names.join(', ')} no se unieron`;
+    return { ...d, problem: `${what}: aquí ya hay uno con el mismo id y otra semilla. Lo demás sí se sincroniza.` };
+  });
+}
+
+/**
  * Qué copia de seguridad hay que hacer antes de aplicar un plan: `pre-sync` si borra un
- * mundo (cubre también los cambios de generación), `pre-gen-change` si solo cambia la
+ * mundo o junta dos en uno (cubre también los cambios de generación), `pre-gen-change` si solo cambia la
  * generación de alguno (regla 4), o null si no hace falta ninguna.
  * @param {ReturnType<typeof import('./merge.mjs').planSync>} plan
  * @returns {'pre-sync'|'pre-gen-change'|null}
  */
 export function safetyKindFor(plan) {
   if (!plan.hasWork) return null;
-  if (plan.worlds.remove.length) return 'pre-sync';
+  if (plan.worlds.remove.length || plan.worlds.join.length) return 'pre-sync';
   if (plan.genChanges.length) return 'pre-gen-change';
   return null;
 }

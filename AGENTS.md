@@ -20,7 +20,7 @@ core/                   Dominio sin dependencias de plataforma (corre igual en e
   api/contract.mjs      Contrato entre la UI (window.atlas) y los servicios. Cámbialo aquí primero
   db/                   Esquema, migraciones y repositorios de SQLite (reciben la conexión ya abierta)
   backup/               Nombres, rotación y horario de los respaldos (lógica pura)
-  sync/                 Sincronización por carpeta: formato del archivo de cada dispositivo y cómo se une (ADR 0009)
+  sync/                 Sincronización por carpeta: formato del archivo de cada dispositivo y cómo se une (ADR 0009 y 0014)
   tools/                Coordenadas, atajo por el Nether y chunks de slimes (ver docs/tools.md)
   worlds/leveldat.mjs   Lector de level.dat (NBT little-endian) → nombre, seed, versión
   worlds/game-version.mjs  Numeración de las versiones del juego ("1.26.60" y "26.60" son la misma); también la usa engine/index.mjs

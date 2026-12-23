@@ -11,6 +11,7 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { compareNewestFirst, isOwnBackup } from '../../core/backup/index.mjs';
 import { LATEST_SCHEMA_VERSION, createRepositories, migrate } from '../../core/db/index.mjs';
+import { SYNC_RECOVERED_KEY } from '../../core/db/sync.mjs';
 import { defaultBackupFolder, listBackupFiles } from './backups.mjs';
 import { inspectDatabaseFile, isFileBusy, moveDatabase, removeSidecarFiles } from './database.mjs';
 import { loadDeviceId, writeTextAtomic } from './sync-folder.mjs';
@@ -160,6 +161,8 @@ export function createRecovery({ dataDir, env = process.env, now = () => new Dat
         'backup.last_result': backup?.own ? 'ok' : null,
         'backup.last_error': null,
         [LAST_SEQ_KEY]: repos.meta.changeSeq(), // lo que hay ya está en un respaldo
+        // Lo que se cambió después del respaldo puede seguir en el archivo de sincronización (ADR 0014).
+        [SYNC_RECOVERED_KEY]: '1',
       });
     } finally {
       conn.close();

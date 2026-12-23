@@ -1,18 +1,27 @@
-// Unir lo de este dispositivo con lo de los demás (ADR 0009). Sin dependencias de plataforma.
+// Unir lo de este dispositivo con lo de los demás (ADR 0009 y 0014). Sin dependencias de plataforma.
 //
 // `planSync` mira el estado local y los archivos de los otros dispositivos a la vez y dice
 // qué hay que cambiar en la base local. No escribe nada: aplicar el plan es trabajo de
 // core/db/sync.mjs (o de la API en memoria). Reglas:
 //
-// - Mundos: el mismo id es el mismo mundo. Si dos dispositivos agregaron por separado el
-//   mismo mundo (p. ej. uno de Xbox escrito a mano en los dos), se reconocen por la misma
-//   seed, plataforma y nombre (sin distinguir mayúsculas) y quedan unidos con un alias que
-//   se guarda y se publica: después ya no depende del nombre. Nombre, versiones y "mapa
-//   descargado" se toman del registro con el `updatedAt` más nuevo.
-// - Marcas: (mundo, dimensión, tipo, X y Z predichas), como la regla 5. Marcadores: su id.
-//   Se queda la versión con el `updatedAt` más nuevo; cada marca conserva su generación.
+// - Mundos: el mismo id (o un alias conocido) es el mismo mundo, aunque le hayan cambiado el
+//   nombre o la plataforma. Si dos dispositivos agregaron por separado el mismo mundo (p. ej.
+//   uno de consola escrito a mano en los dos), se reconocen por la misma seed, plataforma y
+//   nombre (sin distinguir mayúsculas) y quedan unidos con un alias que se guarda y se publica:
+//   después ya no depende del nombre. Dos mundos que algún dispositivo tiene por separado
+//   nunca se unen por el nombre. Si aun así los alias dicen que dos de aquí son el mismo (se
+//   renombraron mientras no había conexión), se juntan en uno (`worlds.join`).
+// - Nombre, versiones y "mapa descargado" se toman del registro con el `updatedAt` más nuevo.
+//   La plataforma lleva su propia fecha (`platformAt`): la versión 0.5.0 no la conoce, y sin
+//   ella regresaría la de antes cada vez que edita el mundo.
+// - Marcas: (mundo, dimensión, tipo, X y Z predichas), como la regla 5. Marcadores: su mundo y
+//   su id. Se queda la versión con el `updatedAt` más nuevo; cada marca conserva su generación.
+// - Un mismo id de marcador en dos mundos distintos (el mismo .atlas.json importado en dos PC)
+//   son dos marcadores: uno de los mundos les cambia el id, el mismo en todos los dispositivos.
 // - Borrados: una lápida más nueva que lo último que se editó borra; algo editado después
-//   del borrado gana y vuelve. Un mundo cuenta como editado si cambió él o algo de adentro.
+//   del borrado gana y vuelve. Un mundo cuenta como editado si cambió él, o si se editó o se
+//   borró algo de adentro. El que gana contra una lápida se queda con una fecha más nueva que
+//   ella: así la lápida ya no lo borra después, cuando se quite lo que lo salvó.
 // - Empates: con la misma fecha y distinto contenido gana siempre el mismo (el de texto
 //   "mayor"), en todos los dispositivos, para que todos terminen igual. Con el mismo
 //   contenido no se cambia nada. Un borrado y una edición con la misma fecha: gana la edición.
@@ -20,8 +29,11 @@
 // - Después de restaurar un respaldo (`revive`), lo que el respaldo trae y ya estaba borrado
 //   aquí antes de restaurar (por este u otro dispositivo) vuelve: se marca como editado ahora
 //   (o justo después de la lápida, si un reloj va adelantado), así gana en todos lados.
-//   No depende de los relojes: se recuerdan las lápidas que se conocían al restaurar.
-//   Un borrado que llega después sí se aplica.
+//   No depende de los relojes: se recuerdan las lápidas que se conocían al restaurar, para
+//   siempre, porque un dispositivo apagado puede traerlas mucho después. Borrarlo otra vez sí
+//   se respeta: esa lápida es más nueva que la que se recuerda.
+
+import { deriveMarkerId } from '../worlds/atlas-file.mjs';
 
 /** Orden de textos que no depende del idioma del sistema (igual en todos los dispositivos). */
 const cmpText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -96,6 +108,95 @@ function push(map, key, value) {
   else map.set(key, [value]);
 }
 
+const overlaps = (a, b) => [...a].some((x) => b.has(x));
+
+/** La plataforma que se cambió al último; si nunca se cambió, la de texto "mayor" (igual en todos). */
+function pickPlatform(records) {
+  const best = records.reduce((a, b) => {
+    const dt = time(b.platformAt) - time(a.platformAt) || 0; // los dos sin fecha: -Infinity - -Infinity
+    return dt > 0 || (dt === 0 && b.platform > a.platform) ? b : a;
+  });
+  return { platform: best.platform, platformAt: best.platformAt ?? null };
+}
+
+/**
+ * Pasa todo lo de un mundo a otro que resultó ser el mismo. Si los dos tienen la misma marca se
+ * queda la más nueva; las que sobran vuelven en `dropMarks`.
+ */
+function joinWorld(state, { from, into }) {
+  const best = new Map();
+  const extra = new Set();
+  for (const m of state.marks) {
+    if (m.worldId !== from && m.worldId !== into) continue;
+    const key = markKeyText(m);
+    const other = best.get(key);
+    const winner = other ? pickWinner([other, m], markContent) : m;
+    if (other) extra.add(winner === m ? other : m);
+    best.set(key, winner);
+  }
+  const move = (x) => (x.worldId === from ? { ...x, worldId: into } : x);
+  const markTombs = new Map();
+  for (const t of state.deleted.marks.map(move)) {
+    const key = `${t.worldId}|${markKeyText(t)}`;
+    if (!markTombs.has(key) || isAfter(t.deletedAt, markTombs.get(key).deletedAt)) markTombs.set(key, t);
+  }
+  return {
+    state: {
+      ...state,
+      marks: state.marks.filter((m) => !extra.has(m)).map(move),
+      markers: state.markers.map(move),
+      deleted: { ...state.deleted, markers: state.deleted.markers.map(move), marks: [...markTombs.values()] },
+    },
+    dropMarks: [...extra].map((m) => ({ worldId: m.worldId, dim: m.dim, type: m.type, predX: m.predX, predZ: m.predZ })),
+  };
+}
+
+/**
+ * Decide con qué id queda cada marcador (`g.finalId`), para que ninguno se repita entre mundos.
+ *
+ * Normalmente es el suyo. Si el mismo id está en dos mundos (el mismo archivo importado como dos
+ * mundos distintos), el mundo más viejo lo conserva y en el otro pasa a `deriveMarkerId(id, mundo)`:
+ * todos los dispositivos llegan al mismo id sin ponerse de acuerdo. Y al revés: si un mundo tiene
+ * un marcador y también el derivado de ese (porque dos mundos resultaron el mismo, o porque un
+ * dispositivo trae el id de antes), son el mismo marcador y se quedan con el derivado.
+ */
+function nameMarkers(groups) {
+  const idsIn = (g) => new Set([...g.markers.keys(), ...g.markerTombs.keys()]);
+  const everywhere = new Set(groups.flatMap((g) => [...idsIn(g)]));
+  const users = new Map();
+  for (const g of groups) {
+    const ids = idsIn(g);
+    const copies = new Map(); // id → otros ids del mismo marcador en este mundo
+    const derived = new Set();
+    for (const id of g.ids.size > 1 ? everywhere : ids) {
+      const found = [...g.ids].map((worldId) => deriveMarkerId(id, worldId)).filter((x) => ids.has(x));
+      if (!found.length) continue;
+      for (const x of found) derived.add(x);
+      const same = ids.has(id) ? [id, ...found] : found;
+      for (const x of same) for (const y of same) if (x !== y) push(copies, x, y);
+    }
+    for (const id of ids) {
+      if (g.finalId.has(id)) continue;
+      const same = [id];
+      const seen = new Set(same);
+      for (const x of same) for (const y of copies.get(x) ?? []) if (!seen.has(y)) seen.add(y) && same.push(y);
+      const name = same.filter((x) => derived.has(x)).sort(cmpText)[0] ?? id;
+      for (const x of same) g.finalId.set(x, name);
+    }
+    for (const name of new Set(g.finalId.values())) push(users, name, g);
+  }
+  for (const [name, list] of users) {
+    if (list.length < 2) continue;
+    // Los mundos ya vienen del más viejo al más nuevo; uno donde ya se borró no se queda con el id.
+    const lives = (g) => [...g.finalId].some(([id, final]) => final === name && g.markers.has(id));
+    const [, ...others] = [...list].sort((a, b) => Number(lives(b)) - Number(lives(a)));
+    for (const g of others) {
+      const other = deriveMarkerId(name, [...g.ids].sort(cmpText)[0]);
+      for (const [id, final] of [...g.finalId]) if (final === name) g.finalId.set(id, other);
+    }
+  }
+}
+
 function emptyPlan() {
   return {
     worlds: {
@@ -103,17 +204,27 @@ function emptyPlan() {
       update: /** @type {any[]} */ ([]),
       remove: /** @type {Array<{ id: string, name: string, deletedAt: string }>} */ ([]),
       aliases: /** @type {Array<{ alias: string, worldId: string }>} */ ([]),
+      /** Dos mundos de aquí que resultaron el mismo: lo de `from` pasa a `into`. `dropMarks`: marcas repetidas que sobran. */
+      join: /** @type {Array<{ from: string, into: string, name: string, intoName: string, dropMarks: any[] }>} */ ([]),
     },
     marks: { insert: /** @type {any[]} */ ([]), update: /** @type {any[]} */ ([]), remove: /** @type {any[]} */ ([]) },
-    markers: { insert: /** @type {any[]} */ ([]), update: /** @type {any[]} */ ([]), remove: /** @type {Array<{ id: string, name: string }>} */ ([]) },
+    markers: {
+      insert: /** @type {any[]} */ ([]),
+      update: /** @type {any[]} */ ([]),
+      remove: /** @type {Array<{ id: string, name: string }>} */ ([]),
+      /** Marcadores que cambian de id porque otro mundo usa el mismo. */
+      rename: /** @type {Array<{ from: string, to: string }>} */ ([]),
+      /** Filas repetidas del mismo marcador: se quitan sin lápida, su contenido queda en la otra. */
+      drop: /** @type {string[]} */ ([]),
+    },
     deleted: {
       worlds: { put: /** @type {Array<{ id: string, deletedAt: string }>} */ ([]), remove: /** @type {string[]} */ ([]) },
-      markers: { put: /** @type {Array<{ id: string, deletedAt: string }>} */ ([]), remove: /** @type {string[]} */ ([]) },
+      markers: { put: /** @type {Array<{ id: string, worldId: string|null, deletedAt: string }>} */ ([]), remove: /** @type {string[]} */ ([]) },
       marks: { put: /** @type {any[]} */ ([]), remove: /** @type {any[]} */ ([]) },
     },
     /** Mundos a los que les cambia la generación (antes hay que respaldar, regla 4). */
     genChanges: /** @type {Array<{ worldId: string, name: string, from: string, to: string }>} */ ([]),
-    /** Mundos de otros dispositivos que no se pudieron unir (mismo id con otra seed, etc.). */
+    /** Mundos de otros dispositivos que no se pudieron unir: mismo id con otra seed (un archivo tocado a mano). */
     conflicts: /** @type {Array<{ deviceId: string|null, worldId: string, name: string }>} */ ([]),
     revived: 0,
     summary: { worlds: 0, marks: 0, markers: 0, removed: 0 },
@@ -131,162 +242,193 @@ function emptyPlan() {
  *   local: import('./format.mjs').SyncState,
  *   remotes?: Array<{ deviceId: string, state: import('./format.mjs').SyncState }>,
  *   now: string,                 fecha de ahora (ISO), solo para lo que vuelve después de restaurar
- *   revive?: ReviveRecord|null,  lápidas que se conocían al restaurar un respaldo, si todavía no se sincronizó desde entonces
+ *   revive?: ReviveRecord|null,  lápidas que se conocían al restaurar un respaldo, si alguna vez se restauró
  * }} input
  */
 export function planSync({ local, remotes = [], now, revive = null }) {
   const sortedRemotes = [...remotes].sort((a, b) => cmpText(a.deviceId, b.deviceId));
   const docs = [local, ...sortedRemotes.map((r) => r.state)];
-  const deviceOf = (d) => (d === 0 ? null : sortedRemotes[d - 1].deviceId);
   const plan = emptyPlan();
   /** ¿Esta lápida ya se conocía al restaurar? Entonces no borra lo que el respaldo trajo. */
   const knownAtRestore = (map, key, deletedAt) => revive != null && map?.[key] != null && !isAfter(deletedAt, map[key]);
 
-  // ---------------------------------------------------------------- mundos
+  // ---------------------------------------------------------------- qué mundos son el mismo
 
   const worldTomb = maxBy(docs.flatMap((doc) => doc.deleted.worlds), (t) => t.id);
   const localWorldTomb = new Map(local.deleted.worlds.map((t) => [t.id, t.deletedAt]));
-  // Lo último que se tocó adentro de cada mundo de cada archivo (marcas y marcadores).
-  const contentAt = docs.map((doc) => {
-    const at = new Map();
-    for (const x of [...doc.marks, ...doc.markers]) {
-      if (!at.has(x.worldId) || isAfter(x.updatedAt, at.get(x.worldId))) at.set(x.worldId, x.updatedAt);
-    }
-    return at;
-  });
+  const tombIds = docs.map((doc) => new Set(doc.deleted.worlds.map((t) => t.id)));
+  // Lo último que se tocó adentro de cada mundo: marcas y marcadores, editados o borrados.
+  const insideAt = new Map();
+  const touch = (worldId, at) => {
+    if (worldId != null && (!insideAt.has(worldId) || isAfter(at, insideAt.get(worldId)))) insideAt.set(worldId, at);
+  };
+  for (const doc of docs) {
+    for (const x of [...doc.marks, ...doc.markers]) touch(x.worldId, x.updatedAt);
+    for (const t of [...doc.deleted.marks, ...doc.deleted.markers]) touch(t.worldId, t.deletedAt);
+  }
 
   /**
-   * Un grupo es un mundo: el local (si hay) y los registros de los otros archivos que son
-   * ese mismo mundo. Cada archivo aporta a lo más un registro por grupo.
+   * Un grupo es un mundo: todos los registros, de aquí y de los otros archivos, que son ese
+   * mismo mundo. `ids` junta los de todos, con sus alias.
    */
-  const groups = [];
+  const groups = new Set();
   const groupOfId = new Map();
-  const docWorldGroup = docs.map(() => new Map());
+  const groupOfRecord = docs.map(() => new Map());
+  const idsOf = (rec) => [rec.id, ...(rec.aliases ?? [])];
 
-  function newGroup(rec) {
-    const g = { local: null, members: [], ids: new Set(), docs: new Set(), names: new Set(), seed: rec.seed, platform: rec.platform, dead: false, localId: null };
-    groups.push(g);
+  function newGroup(seed) {
+    const g = {
+      seed,
+      ids: new Set(),
+      members: /** @type {Array<{ d: number, rec: any }>} */ ([]),
+      local: null,
+      localId: /** @type {string|null} */ (null),
+      dead: false,
+      markers: new Map(),
+      markerTombs: new Map(),
+      localTombIds: new Set(),
+      finalId: new Map(),
+    };
+    groups.add(g);
     return g;
   }
-  function join(g, d, rec) {
-    g.members.push({ d, rec });
-    g.docs.add(d);
-    g.names.add(normalizeWorldName(rec.name));
-    if (d === 0) g.local = rec;
-    docWorldGroup[d].set(rec.id, g);
-    for (const id of [rec.id, ...(rec.aliases ?? [])]) {
-      if (groupOfId.has(id)) continue;
-      groupOfId.set(id, g);
+  function addIds(g, ids) {
+    for (const id of ids) {
       g.ids.add(id);
+      groupOfId.set(id, g);
     }
   }
-  const canJoin = (g, d, rec) => !g.docs.has(d) && g.seed === rec.seed && g.platform === rec.platform;
-  const tombOf = (g) => latest([...g.ids].map((id) => worldTomb.get(id)));
-  const activityOf = (g) => latest(g.members.flatMap(({ d, rec }) => [rec.updatedAt, contentAt[d].get(rec.id)]));
+  function addRecord(g, d, rec) {
+    g.members.push({ d, rec });
+    groupOfRecord[d].set(rec.id, g);
+    addIds(g, idsOf(rec));
+  }
+  function absorb(g, other) {
+    for (const { d, rec } of other.members) addRecord(g, d, rec);
+    groups.delete(other);
+  }
+  const oldest = (g) => g.members.reduce((best, m) => (worldOrder(m.rec, best) < 0 ? m.rec : best), g.members[0].rec);
+
+  const allTombs = (g) => latest([...g.ids].map((id) => worldTomb.get(id)));
+  /**
+   * La lápida que puede borrar al mundo. No cuenta la de un id que algún dispositivo borró
+   * teniendo a este por separado: ahí se borró el otro, no este.
+   */
+  const tombOf = (g) =>
+    latest(
+      [...g.ids]
+        .filter((id) => !g.members.some(({ d, rec }) => tombIds[d].has(id) && !idsOf(rec).includes(id)))
+        .map((id) => worldTomb.get(id)),
+    );
+  const activityOf = (g) =>
+    latest([...g.members.flatMap(({ rec }) => [rec.updatedAt, rec.platformAt]), ...[...g.ids].map((id) => insideAt.get(id))]);
   /** Todas las lápidas del mundo ya se conocían al restaurar: el mundo del respaldo se queda. */
   const revivesWorld = (g) =>
-    g.local != null && revive != null && [...g.ids].every((id) => !worldTomb.has(id) || knownAtRestore(revive.worlds, id, worldTomb.get(id)));
-  const isDead = (g) => {
-    const t = tombOf(g);
-    return t != null && isAfter(t, activityOf(g)) && !revivesWorld(g);
+    revive != null &&
+    g.members.some((m) => m.d === 0) &&
+    [...g.ids].every((id) => !worldTomb.has(id) || knownAtRestore(revive.worlds, id, worldTomb.get(id)));
+  const isBeaten = (g) => {
+    const tomb = tombOf(g);
+    return tomb != null && isAfter(tomb, activityOf(g));
   };
-  /** Grupo al que ya apunta alguno de sus ids; null si apunta pero no se puede unir; undefined si no se conoce. */
-  function linked(d, rec) {
-    let known = false;
-    for (const id of [rec.id, ...(rec.aliases ?? [])]) {
-      const g = groupOfId.get(id);
-      if (!g) continue;
-      known = true;
-      if (canJoin(g, d, rec)) return g;
+
+  // 1. Por id o alias. Un alias aprendido en un tercer dispositivo también une.
+  const seedOf = new Map();
+  docs.forEach((doc, d) => {
+    for (const rec of [...doc.worlds].sort(worldOrder)) {
+      const ids = idsOf(rec);
+      if (ids.some((id) => seedOf.has(id) && seedOf.get(id) !== rec.seed)) {
+        plan.conflicts.push({ deviceId: d === 0 ? null : sortedRemotes[d - 1].deviceId, worldId: rec.id, name: rec.name });
+        continue;
+      }
+      for (const id of ids) seedOf.set(id, rec.seed);
+      const [first, ...rest] = new Set(ids.map((id) => groupOfId.get(id)).filter(Boolean));
+      const g = first ?? newGroup(rec.seed);
+      for (const other of rest) absorb(g, other);
+      addRecord(g, d, rec);
     }
-    return known ? null : undefined;
-  }
-  const conflict = (d, rec) => plan.conflicts.push({ deviceId: deviceOf(d), worldId: rec.id, name: rec.name });
+  });
 
-  for (const w of [...local.worlds].sort(worldOrder)) join(newGroup(w), 0, w);
-
-  // 1. Por id (el mismo id o un alias conocido), hasta que nada cambie: un alias recién
-  //    aprendido puede unir el registro de un tercer dispositivo.
-  let pending = [];
-  for (let d = 1; d < docs.length; d++) for (const rec of [...docs[d].worlds].sort(worldOrder)) pending.push({ d, rec });
-  for (let progress = true; progress; ) {
-    progress = false;
-    pending = pending.filter(({ d, rec }) => {
-      const g = linked(d, rec);
-      if (g === undefined) return true;
-      if (g) join(g, d, rec);
-      else conflict(d, rec);
-      progress = true;
-      return false;
-    });
-  }
-
-  // 2. Lo que queda: por seed, plataforma y nombre; si no, es un mundo nuevo. Un registro
-  //    que su propia lápida ya borró no se une por nombre con otro mundo.
-  for (const { d, rec } of pending) {
-    const g0 = linked(d, rec);
-    if (g0) {
-      join(g0, d, rec);
+  // 2. Por seed, plataforma y nombre, si ningún dispositivo los tiene por separado. El orden es
+  //    el mismo en todos los dispositivos. Un mundo ya borrado no se une con otro por el nombre.
+  const byAge = (a, b) => worldOrder(oldest(a), oldest(b));
+  const labels = (g) => new Set(g.members.map(({ rec }) => `${rec.platform}|${normalizeWorldName(rec.name)}`));
+  const linkable = [];
+  for (const g of [...groups].sort(byAge)) {
+    if (isBeaten(g) && !revivesWorld(g)) continue;
+    const mine = { g, docs: new Set(g.members.map((m) => m.d)), labels: labels(g) };
+    const twin = linkable.find((x) => x.g.seed === g.seed && overlaps(x.labels, mine.labels) && !overlaps(x.docs, mine.docs));
+    if (!twin) {
+      linkable.push(mine);
       continue;
     }
-    if (g0 === null) {
-      conflict(d, rec);
-      continue;
-    }
-    const ownTomb = latest([rec.id, ...(rec.aliases ?? [])].map((id) => worldTomb.get(id)));
-    const ownDead = ownTomb != null && isAfter(ownTomb, latest([rec.updatedAt, contentAt[d].get(rec.id)]));
-    const name = normalizeWorldName(rec.name);
-    const target = ownDead ? null : groups.find((g) => canJoin(g, d, rec) && g.names.has(name) && !isDead(g));
-    join(target ?? newGroup(rec), d, rec);
+    absorb(twin.g, g);
+    for (const d of mine.docs) twin.docs.add(d);
+    for (const label of mine.labels) twin.labels.add(label);
   }
+  const worlds = [...groups].sort(byAge);
+
+  // ---------------------------------------------------------------- mundos
 
   const putWorldTomb = (id, at) => {
     if (!localWorldTomb.has(id) || isAfter(at, localWorldTomb.get(id))) plan.deleted.worlds.put.push({ id, deletedAt: at });
   };
 
-  for (const g of groups) {
-    const tomb = tombOf(g);
-    let dead = tomb != null && isAfter(tomb, activityOf(g));
-    let revived = false;
-    if (dead && revivesWorld(g)) {
-      dead = false;
-      revived = true;
-    }
-    g.dead = dead;
-    if (dead) {
-      if (g.local) plan.worlds.remove.push({ id: g.local.id, name: g.local.name, deletedAt: tomb });
+  let base = local; // lo de aquí, ya con los mundos que se juntan en uno
+  for (const g of worlds) {
+    const here = g.members.filter((m) => m.d === 0).map((m) => m.rec).sort(worldOrder);
+    const beaten = isBeaten(g);
+    const revived = beaten && revivesWorld(g);
+    g.dead = beaten && !revived;
+    if (g.dead) {
+      const tomb = tombOf(g);
+      for (const w of here) plan.worlds.remove.push({ id: w.id, name: w.name, deletedAt: tomb });
       for (const id of [...g.ids].sort(cmpText)) putWorldTomb(id, tomb);
       continue;
     }
 
+    const tomb = allTombs(g);
     const winner = pickWinner(g.members, worldContent, (m) => m.rec).rec;
+    const { platform, platformAt } = pickPlatform(g.members.map((m) => m.rec));
+    let updatedAt = winner.updatedAt;
+    if (revived) updatedAt = laterThan(now, latest([tomb, updatedAt]));
+    else if (tomb != null) updatedAt = laterThan(updatedAt, tomb);
     const meta = {
       name: winner.name,
+      platform,
+      platformAt,
       gameVersion: winner.gameVersion ?? null,
       genVersion: winner.genVersion,
       isCustomMap: !!winner.isCustomMap,
-      updatedAt: revived ? laterThan(now, latest([tomb, winner.updatedAt])) : winner.updatedAt,
+      updatedAt,
     };
-    if (g.local) {
-      g.localId = g.local.id;
-      if (revived || worldContent(g.local) !== worldContent(meta)) {
-        plan.worlds.update.push({ id: g.local.id, ...meta });
-        if (meta.genVersion !== g.local.genVersion) {
-          plan.genChanges.push({ worldId: g.local.id, name: meta.name, from: g.local.genVersion, to: meta.genVersion });
+    const [own, ...extra] = here;
+    if (own) {
+      g.local = own;
+      g.localId = own.id;
+      for (const w of extra) {
+        const joined = joinWorld(base, { from: w.id, into: own.id });
+        base = joined.state;
+        plan.worlds.join.push({ from: w.id, into: own.id, name: w.name, intoName: meta.name, dropMarks: joined.dropMarks });
+      }
+      const samePlatform = own.platform === platform && (own.platformAt ?? null) === platformAt;
+      if (worldContent(own) !== worldContent(meta) || !samePlatform) {
+        plan.worlds.update.push({ id: own.id, ...meta });
+        if (meta.genVersion !== own.genVersion) {
+          plan.genChanges.push({ worldId: own.id, name: meta.name, from: own.genVersion, to: meta.genVersion });
         }
       }
-      const known = new Set(g.local.aliases ?? []);
+      const known = new Set(own.aliases ?? []);
       for (const id of [...g.ids].sort(cmpText)) {
-        if (id !== g.local.id && !known.has(id)) plan.worlds.aliases.push({ alias: id, worldId: g.local.id });
+        if (id !== own.id && !known.has(id)) plan.worlds.aliases.push({ alias: id, worldId: own.id });
       }
     } else {
-      const first = g.members[0].rec;
+      const first = oldest(g);
       g.localId = first.id;
       plan.worlds.insert.push({
         id: first.id,
         aliases: [...g.ids].filter((id) => id !== first.id).sort(cmpText),
         seed: first.seed,
-        platform: first.platform,
         createdAt: first.createdAt,
         ...meta,
       });
@@ -298,68 +440,94 @@ export function planSync({ local, remotes = [], now, revive = null }) {
   // Lápidas de mundos que nadie tiene: se guardan igual, para pasarlas a los demás.
   for (const [id, at] of [...worldTomb].sort((a, b) => cmpText(a[0], b[0]))) if (!groupOfId.has(id)) putWorldTomb(id, at);
 
+  const alive = worlds.filter((g) => !g.dead);
+  const states = [base, ...docs.slice(1)];
+  /** El mundo de aquí de una marca, un marcador o una lápida del archivo `d` (undefined si no se conoce). */
+  const groupIn = (d, worldId) => groupOfRecord[d].get(worldId) ?? groupOfId.get(worldId);
+
   // ---------------------------------------------------------------- marcadores
 
-  const markerTomb = maxBy(docs.flatMap((doc) => doc.deleted.markers), (t) => t.id);
-  const localMarkerTomb = new Map(local.deleted.markers.map((t) => [t.id, t.deletedAt]));
-  const putMarkerTomb = (id, at) => {
-    if (!localMarkerTomb.has(id) || isAfter(at, localMarkerTomb.get(id))) plan.deleted.markers.put.push({ id, deletedAt: at });
-  };
-  const markerEntries = new Map();
-  docs.forEach((doc, d) => {
+  states.forEach((doc, d) => {
     for (const m of doc.markers) {
-      const g = docWorldGroup[d].get(m.worldId);
-      if (g) push(markerEntries, m.id, { d, rec: m, g });
+      const g = groupOfRecord[d].get(m.worldId);
+      if (g && !g.dead) push(g.markers, m.id, { d, rec: m });
     }
   });
 
-  for (const id of [...new Set([...markerEntries.keys(), ...markerTomb.keys()])].sort(cmpText)) {
-    const entries = markerEntries.get(id) ?? [];
-    const tomb = markerTomb.get(id) ?? null;
-    const own = entries.find((e) => e.d === 0) ?? null;
-    // El mundo del marcador: el local si ya está aquí; si no, el de la versión más nueva.
-    let home = own?.g ?? null;
-    if (!home) {
-      const alive = entries.filter((e) => !e.g.dead);
-      if (alive.length) home = pickWinner(alive, markerContent, (e) => e.rec).g;
+  // Cada lápida borra solo en su mundo. Las que no se sabe de qué mundo son (de una versión
+  // vieja) borran donde esté ese id, y las de mundos que no están aquí solo se pasan a los demás.
+  const localMarkerTomb = new Map(base.deleted.markers.map((t) => [t.id, t.deletedAt]));
+  const looseTombs = new Map();
+  const addMarkerTomb = (g, d, t) => {
+    if (!g.markerTombs.has(t.id) || isAfter(t.deletedAt, g.markerTombs.get(t.id))) g.markerTombs.set(t.id, t.deletedAt);
+    if (d === 0) g.localTombIds.add(t.id);
+  };
+  states.forEach((doc, d) => {
+    for (const t of doc.deleted.markers) {
+      const g = t.worldId == null ? null : groupIn(d, t.worldId);
+      const holders = t.worldId == null ? alive.filter((x) => x.markers.has(t.id)) : g && !g.dead ? [g] : [];
+      for (const x of holders) addMarkerTomb(x, d, t);
+      if (!holders.length && (!looseTombs.has(t.id) || isAfter(t.deletedAt, looseTombs.get(t.id).deletedAt))) {
+        looseTombs.set(t.id, { id: t.id, worldId: t.worldId ?? null, deletedAt: t.deletedAt });
+      }
     }
-    if (!home) {
-      if (tomb) putMarkerTomb(id, tomb);
-      continue;
-    }
-    if (home.dead) continue; // se va con su mundo
-    // Un mismo id en otro mundo no se toca (solo pasa con copias hechas a mano).
-    const winner = pickWinner(entries.filter((e) => e.g === home), markerContent, (e) => e.rec).rec;
-    if (tomb && isAfter(tomb, winner.updatedAt)) {
-      if (own && knownAtRestore(revive?.markers, id, tomb)) {
-        plan.markers.update.push({ ...markerFields(winner), id, worldId: home.localId, createdAt: own.rec.createdAt, updatedAt: laterThan(now, tomb) });
-        plan.revived++;
-        if (localMarkerTomb.has(id)) plan.deleted.markers.remove.push(id);
+  });
+  nameMarkers(alive);
+
+  const wantedTombs = new Map();
+  const uselessTombs = new Set();
+  const liveMarkers = new Set();
+  for (const g of alive) {
+    const byId = new Map();
+    for (const id of [...new Set([...g.markers.keys(), ...g.markerTombs.keys()])].sort(cmpText)) push(byId, g.finalId.get(id) ?? id, id);
+    for (const [id, names] of [...byId].sort((a, b) => cmpText(a[0], b[0]))) {
+      const entries = names.flatMap((n) => g.markers.get(n) ?? []);
+      const tomb = latest(names.map((n) => g.markerTombs.get(n)));
+      const own = entries.filter((e) => e.d === 0).map((e) => e.rec);
+      const row = own.find((m) => m.id === id) ?? own[0] ?? null;
+      for (const n of names) if (g.localTombIds.has(n)) uselessTombs.add(n); // salvo que se vuelva a pedir abajo
+      if (!entries.length) {
+        wantedTombs.set(id, { id, worldId: g.localId, deletedAt: tomb });
         continue;
       }
-      if (own) plan.markers.remove.push({ id, name: own.rec.name });
-      putMarkerTomb(id, tomb);
-      continue;
-    }
-    if (own) {
-      if (markerContent(own.rec) !== markerContent(winner)) {
-        plan.markers.update.push({ ...markerFields(winner), id, worldId: home.localId, createdAt: own.rec.createdAt });
+      const winner = pickWinner(entries, markerContent, (e) => e.rec).rec;
+      const beaten = tomb != null && isAfter(tomb, winner.updatedAt);
+      const revived = beaten && row != null && names.some((n) => knownAtRestore(revive?.markers, n, tomb));
+      for (const m of own) if (m !== row) plan.markers.drop.push(m.id);
+      if (beaten && !revived) {
+        if (row) plan.markers.remove.push({ id: row.id, name: row.name });
+        wantedTombs.set(id, { id, worldId: g.localId, deletedAt: tomb });
+        continue;
       }
-    } else {
-      plan.markers.insert.push({ ...markerFields(winner), id, worldId: home.localId, createdAt: winner.createdAt });
+      liveMarkers.add(id);
+      const next = { ...markerFields(winner), id, worldId: g.localId };
+      if (!row) {
+        plan.markers.insert.push({ ...next, createdAt: winner.createdAt });
+        continue;
+      }
+      if (row.id !== id) plan.markers.rename.push({ from: row.id, to: id });
+      if (revived) {
+        next.updatedAt = laterThan(now, tomb);
+        plan.revived++;
+      }
+      if (revived || markerContent(row) !== markerContent(winner)) plan.markers.update.push({ ...next, createdAt: row.createdAt });
     }
-    if (localMarkerTomb.has(id)) plan.deleted.markers.remove.push(id);
   }
+  for (const [id, t] of looseTombs) if (!wantedTombs.has(id) && !liveMarkers.has(id)) wantedTombs.set(id, t);
+  for (const t of [...wantedTombs.values()].sort((a, b) => cmpText(a.id, b.id))) {
+    if (!localMarkerTomb.has(t.id) || isAfter(t.deletedAt, localMarkerTomb.get(t.id))) plan.deleted.markers.put.push(t);
+  }
+  for (const id of [...uselessTombs].sort(cmpText)) if (!wantedTombs.has(id)) plan.deleted.markers.remove.push(id);
 
   // ---------------------------------------------------------------- marcas de estructuras
 
-  const groupIndex = new Map(groups.map((g, i) => [g, i]));
+  const groupIndex = new Map(worlds.map((g, i) => [g, i]));
   const keyIn = (g, m) => `${groupIndex.get(g)}|${markKeyText(m)}`;
   const markGroup = new Map();
   const markEntries = new Map();
-  docs.forEach((doc, d) => {
+  states.forEach((doc, d) => {
     for (const m of doc.marks) {
-      const g = docWorldGroup[d].get(m.worldId);
+      const g = groupOfRecord[d].get(m.worldId);
       if (!g || g.dead) continue;
       const key = keyIn(g, m);
       markGroup.set(key, { g, key: m });
@@ -368,9 +536,9 @@ export function planSync({ local, remotes = [], now, revive = null }) {
   });
   const markTomb = new Map();
   const localMarkTombs = new Map();
-  docs.forEach((doc, d) => {
+  states.forEach((doc, d) => {
     for (const t of doc.deleted.marks) {
-      const g = docWorldGroup[d].get(t.worldId) ?? groupOfId.get(t.worldId);
+      const g = groupIn(d, t.worldId);
       if (!g || g.dead) continue; // de un mundo que no está aquí, o que se va: no sirve
       const key = keyIn(g, t);
       if (!markGroup.has(key)) markGroup.set(key, { g, key: t });
@@ -399,7 +567,7 @@ export function planSync({ local, remotes = [], now, revive = null }) {
     }
     const winner = pickWinner(entries, markContent, (e) => e.rec).rec;
     if (tomb && isAfter(tomb, winner.updatedAt)) {
-      if (own && knownAtRestore(revive?.marks, `${g.localId}|${markKeyText(k)}`, tomb)) {
+      if (own && [...g.ids].some((id) => knownAtRestore(revive?.marks, `${id}|${markKeyText(k)}`, tomb))) {
         plan.marks.update.push({ ...markFields(winner), worldId: g.localId, ...ref, updatedAt: laterThan(now, tomb) });
         plan.revived++;
         dropLocalTombs();
@@ -420,12 +588,13 @@ export function planSync({ local, remotes = [], now, revive = null }) {
   // ---------------------------------------------------------------- resumen
 
   plan.summary = {
-    worlds: plan.worlds.insert.length + plan.worlds.update.length,
+    worlds: plan.worlds.insert.length + plan.worlds.update.length + plan.worlds.join.length,
     marks: plan.marks.insert.length + plan.marks.update.length,
     markers: plan.markers.insert.length + plan.markers.update.length,
     removed: plan.worlds.remove.length + plan.marks.remove.length + plan.markers.remove.length,
   };
-  plan.changed = Object.values(plan.summary).some((n) => n > 0);
+  // Un cambio de id no se cuenta, pero la interfaz tiene que volver a leer los marcadores.
+  plan.changed = Object.values(plan.summary).some((n) => n > 0) || plan.markers.rename.length > 0 || plan.markers.drop.length > 0;
   plan.hasWork =
     plan.changed ||
     plan.worlds.aliases.length > 0 ||
@@ -468,7 +637,7 @@ function markFields(m) {
 
 /**
  * Lo que hay que recordar al restaurar un respaldo: las lápidas de la base que se va a
- * reemplazar (y las de una restauración anterior que todavía no se sincronizó).
+ * reemplazar y las de las restauraciones anteriores.
  * @param {import('./format.mjs').SyncState['deleted']} deleted
  * @param {ReviveRecord|null} [previous]
  * @returns {ReviveRecord}
@@ -508,6 +677,10 @@ export function parseReviveRecord(text) {
  */
 export function applySyncPlan(state, plan) {
   if (!plan.hasWork) return state;
+  const joinedInto = new Map(plan.worlds.join.map((j) => [j.from, j.into]));
+  for (const j of plan.worlds.join) state = /** @type {any} */ (joinWorld(state, j).state);
+  /** Lo que es solo de este dispositivo también pasa al mundo que queda. */
+  const inherited = (w, field) => w[field] ?? state.worlds.find((x) => joinedInto.get(x.id) === w.id && x[field] != null)?.[field] ?? null;
   const markId = (m) => `${m.worldId}|${markKeyText(m)}`;
   const removedWorlds = new Set(plan.worlds.remove.map((w) => w.id));
   const worldUpdates = new Map(plan.worlds.update.map((w) => [w.id, w]));
@@ -515,24 +688,27 @@ export function applySyncPlan(state, plan) {
   for (const a of plan.worlds.aliases) push(newAliases, a.worldId, a.alias);
 
   const worlds = state.worlds
-    .filter((w) => !removedWorlds.has(w.id))
+    .filter((w) => !removedWorlds.has(w.id) && !joinedInto.has(w.id))
     .map((w) => {
       const u = worldUpdates.get(w.id);
       const more = newAliases.get(w.id);
       if (!u && !more) return w;
       const next = { ...w, aliases: [...new Set([...(w.aliases ?? []), ...(more ?? [])])] };
-      if (u) Object.assign(next, { name: u.name, gameVersion: u.gameVersion, genVersion: u.genVersion, isCustomMap: u.isCustomMap, updatedAt: u.updatedAt });
+      if ('sourceFolder' in w) next.sourceFolder = inherited(w, 'sourceFolder');
+      if (u) Object.assign(next, { name: u.name, platform: u.platform, platformAt: u.platformAt, gameVersion: u.gameVersion, genVersion: u.genVersion, isCustomMap: u.isCustomMap, updatedAt: u.updatedAt });
       return next;
     });
   for (const w of plan.worlds.insert) worlds.push({ sourceFolder: null, lastOpenedAt: null, ...w, aliases: [...w.aliases] });
 
-  const removedMarkers = new Set(plan.markers.remove.map((m) => m.id));
+  const removedMarkers = new Set([...plan.markers.remove.map((m) => m.id), ...plan.markers.drop]);
+  const markerRenames = new Map(plan.markers.rename.map((m) => [m.from, m.to]));
   const markerUpdates = new Map(plan.markers.update.map((m) => [m.id, m]));
   const markers = state.markers
     .filter((m) => !removedWorlds.has(m.worldId) && !removedMarkers.has(m.id))
     .map((m) => {
-      const u = markerUpdates.get(m.id);
-      return u ? { ...m, ...markerFields(u) } : m;
+      const id = markerRenames.get(m.id) ?? m.id;
+      const u = markerUpdates.get(id);
+      return u || id !== m.id ? { ...m, ...(u ? markerFields(u) : {}), id } : m;
     });
   for (const m of plan.markers.insert) markers.push({ ...m });
 
@@ -562,5 +738,6 @@ export function applySyncPlan(state, plan) {
     markers: putAll(state.deleted.markers.filter((t) => !removedMarkerTombs.has(t.id)), plan.deleted.markers.put, (t) => t.id),
     marks: putAll(state.deleted.marks.filter((t) => !removedMarkTombs.has(markId(t))), plan.deleted.marks.put, markId),
   };
-  return { ...state, worlds, marks, markers, deleted };
+  const snapshots = /** @type {any} */ (state).snapshots?.map((x) => (joinedInto.has(x.worldId) ? { ...x, worldId: joinedInto.get(x.worldId) } : x));
+  return { ...state, worlds, marks, markers, deleted, ...(snapshots ? { snapshots } : {}) };
 }

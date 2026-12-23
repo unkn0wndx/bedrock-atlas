@@ -183,15 +183,15 @@ export const SYNC_FILE_FORMAT = 2;
  * @typedef {object} SyncDevice          Otro dispositivo que escribe en la carpeta de sincronización.
  * @property {string} deviceId
  * @property {string|null} name           Null si su archivo todavía no se pudo leer.
- * @property {string|null} updatedAt      Cuándo escribió su archivo por última vez.
- * @property {string|null} problem        Por qué no se pudo usar su archivo esta vez (en español), o null.
+ * @property {string|null} updatedAt      Cuándo escribió su archivo por última vez (solo lo escribe si algo cambió).
+ * @property {string|null} problem        Por qué no se pudo usar su archivo esta vez, o qué no se pudo unir (en español), o null.
  *
  * @typedef {object} SyncStatus
  * @property {'off'|'idle'|'syncing'|'error'} state   off: sin carpeta; error: el último intento falló.
  * @property {string|null} folder
  * @property {string|null} [folderLabel]   Cómo mostrar la carpeta, si la plataforma lo sabe mejor que la ruta
  *   (en el teléfono: "Teléfono › Documents › Bedrock Atlas › Sincronización" o "OneDrive › Sincronización").
- * @property {string|null} suggestedFolder  Carpeta que se sugiere (la de OneDrive), o null si no hay OneDrive.
+ * @property {string|null} suggestedFolder  Carpeta que se sugiere (la de OneDrive), o null si no se encontró ninguna.
  * @property {string} deviceId
  * @property {string} deviceName
  * @property {string|null} lastSyncAt     Última vez que se sincronizó sin errores.
@@ -201,6 +201,8 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {{ worlds: number, marks: number, markers: number, removed: number }|null} lastChanges
  *   Qué trajo la última sincronización que cambió algo.
  * @property {SyncDevice[]} devices       Los otros dispositivos de la carpeta.
+ * @property {Array<{ name: string, into: string }>} joined   Mundos de aquí que se juntaron en otro desde que se abrió
+ *   la app, porque en los otros dispositivos eran el mismo (ADR 0014). Antes se hace un respaldo.
  *
  * @typedef {object} UpdateStatus
  * @property {'unsupported'|'disabled'|'idle'|'checking'|'none'|'available'|'downloading'|'ready'|'error'} state

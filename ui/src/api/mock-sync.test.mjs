@@ -117,3 +117,77 @@ test('un archivo dañado de otro dispositivo se salta con un mensaje claro', asy
   assert.equal(status.devices[0].problem, null);
   assert.equal((await phone.worlds.list()).length, 1);
 });
+
+test('la plataforma viaja y no se ve la fecha que usa la sincronización', async () => {
+  const { pc, phone } = await pair();
+  const world = await pc.worlds.add({ name: 'Isla', seed: '4242', platform: 'xbox', genVersion: '26.60' });
+  await pc.sync.now();
+  await phone.sync.now();
+  const edited = await phone.worlds.update(world.id, { platform: 'playstation' });
+  assert.equal('platformAt' in edited, false);
+  await phone.sync.now();
+  await pc.sync.now();
+  assert.deepEqual((await pc.worlds.list()).map((w) => [w.id, w.platform]), [[world.id, 'playstation']]);
+});
+
+test('un cambio sobre datos de un reloj adelantado gana, y lo restaurado no se vuelve a borrar', async () => {
+  const { files, pc } = await pair();
+  const genVersions = async () => ['1.21.60', '26.60'];
+  const late = createMockAtlas({ empty: true, files, genVersions, deviceId: '33333333-3333-4333-8333-333333333333', now: clock('2026-12-22T10:00:00.000Z') });
+  await late.settings.set({ syncFolder: FOLDER });
+  const world = await pc.worlds.add({ name: 'Isla', seed: '4242', platform: 'xbox', genVersion: '26.60' });
+  const casa = await pc.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 1, z: 2 });
+  const pozo = await pc.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Pozo', x: 5, z: 6 });
+  await pc.marks.set(world.id, { dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'found' });
+  await pc.sync.now();
+  await late.sync.now();
+  const backup = await late.backups.create();
+  await late.markers.update(casa.id, { name: 'Casa nueva' });
+  await late.markers.remove(pozo.id);
+  await late.marks.clear(world.id, { dim: 'overworld', type: 'village', predX: 96, predZ: -208 });
+  await late.sync.now();
+  await pc.sync.now();
+  assert.deepEqual((await pc.markers.list(world.id)).map((m) => m.name), ['Casa nueva']);
+  assert.deepEqual(await pc.marks.list(world.id, 'overworld'), []);
+
+  // La PC está apagada cuando se restaura: su archivo, con las lápidas, llega después.
+  const pcPath = `${FOLDER}\\${syncFileName(PC)}`;
+  const saved = files.get(pcPath);
+  files.delete(pcPath);
+  await late.backups.restore(backup.id);
+  await late.sync.now();
+  files.set(pcPath, saved);
+  await late.sync.now();
+  assert.deepEqual((await late.markers.list(world.id)).map((m) => m.name).sort(), ['Casa nueva', 'Pozo']);
+});
+
+test('importar un archivo recupera lo borrado aunque el otro dispositivo tenga la lápida', async () => {
+  const { pc, phone } = await pair();
+  const world = await pc.worlds.add({ name: 'Isla', seed: '4242', platform: 'xbox', genVersion: '26.60' });
+  const casa = await pc.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 1, z: 2 });
+  const { file } = await pc.worlds.export(world.id, 'D:\\isla.atlas.json');
+  await pc.markers.remove(casa.id);
+  await pc.sync.now();
+  await phone.sync.now();
+  await pc.worlds.import(file, { mode: 'merge', targetWorldId: world.id });
+  for (const atlas of [pc, phone, pc]) await atlas.sync.now();
+  for (const atlas of [pc, phone]) assert.deepEqual((await atlas.markers.list(world.id)).map((m) => m.name), ['Casa']);
+});
+
+test('el archivo propio vaciado se vuelve a escribir, y de las copias "(1)" se usa la más nueva', async () => {
+  const { files, pc, phone } = await pair();
+  const world = await pc.worlds.add({ name: 'Isla', seed: '4242', platform: 'xbox', genVersion: '26.60' });
+  await pc.sync.now();
+  const path = `${FOLDER}\\${syncFileName(PC)}`;
+  const old = files.get(path);
+  files.set(path, '');
+  await pc.sync.now();
+  assert.equal(JSON.parse(files.get(path)).worlds.length, 1);
+
+  await pc.worlds.update(world.id, { name: 'Isla nueva' });
+  await pc.sync.now();
+  files.set(path.replace('.json', ' (1).json'), files.get(path));
+  files.set(path, old);
+  assert.equal((await phone.sync.now()).devices.length, 1);
+  assert.equal((await phone.worlds.get(world.id)).name, 'Isla nueva');
+});
