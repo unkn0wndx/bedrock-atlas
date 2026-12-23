@@ -664,7 +664,7 @@ export function iconLayers(type) {
 }
 
 /**
- * Lo mismo para un dibujo cualquiera (por ejemplo, de LAYER_PIXEL_ICONS).
+ * Lo mismo para un dibujo cualquiera (por ejemplo, de LAYER_PIXEL_ICONS o de marker-icons.mjs).
  * @param {string[]} rows
  */
 export function rowLayers(rows) {

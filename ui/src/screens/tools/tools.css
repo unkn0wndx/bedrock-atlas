@@ -184,3 +184,7 @@
   cursor: pointer;
 }
 .tools-button:hover { filter: brightness(1.08); }
+
+/* Lugar elegido: la ficha del marcador (color e ícono) junto a la lista. */
+.tools-place { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tools-place .tools-select { flex: 1; min-width: 0; }

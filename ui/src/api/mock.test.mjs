@@ -185,6 +185,12 @@ test('marcadores: crear, listar por dimensión, editar y borrar', async () => {
   assert.equal(edited.dim, 'nether');
   assert.equal(edited.id, m.id);
 
+  const styled = await atlas.markers.update(m.id, { color: 'purple', icon: 'gem' });
+  assert.deepEqual([styled.color, styled.icon, styled.name], ['purple', 'gem', 'Portal norte']);
+  const kept = await atlas.markers.update(m.id, { note: 'Junto a la fortaleza' });
+  assert.deepEqual([kept.color, kept.icon], ['purple', 'gem'], 'cambiar otra cosa no toca el color ni el ícono');
+  assert.deepEqual([(await atlas.markers.update(m.id, { color: null })).color], [null]);
+
   await assert.rejects(atlas.markers.create(w.id, { dim: 'overworld', category: 'castillo', name: 'X', x: 0, z: 0 }), /Categoría/);
   await assert.rejects(atlas.markers.create(w.id, { dim: 'overworld', category: 'base', name: '', x: 0, z: 0 }), /nombre/);
   await assert.rejects(atlas.markers.create(w.id, { dim: 'overworld', category: 'base', name: 'X', x: 'a', z: 0 }), /coordenada X/);
@@ -199,6 +205,7 @@ test('la búsqueda ignora mayúsculas y acentos e incluye las notas de estructur
   const byContents = await atlas.search.query('world-principal', 'REDSTONE');
   assert.deepEqual(byContents.map((r) => [r.kind, r.title]), [['marker', 'Almacén']]);
   assert.equal(byContents[0].markerId, 'marker-almacen');
+  assert.deepEqual([byContents[0].category, byContents[0].color], ['storage', 'blue'], 'para mostrar su ícono y color');
 
   const byName = await atlas.search.query('world-principal', 'almacen');
   assert.equal(byName[0].title, 'Almacén');

@@ -580,7 +580,7 @@ export function createMockAtlas(options = {}) {
           if (m.worldId !== worldId) continue;
           const field = [m.name, m.note, m.contents].find((f) => f && fold(f).includes(q));
           if (field !== undefined) {
-            results.push({ kind: 'marker', dim: m.dim, x: m.x, z: m.z, title: m.name, snippet: field === m.name ? m.note ?? m.contents ?? null : field, markerId: m.id });
+            results.push({ kind: 'marker', dim: m.dim, x: m.x, z: m.z, title: m.name, snippet: field === m.name ? m.note ?? m.contents ?? null : field, markerId: m.id, category: m.category, color: m.color, icon: m.icon });
           }
         }
         for (const m of state.marks) {
@@ -962,9 +962,9 @@ function sampleState(base) {
   });
   const markers = [
     marker('marker-base', P, 'overworld', 'base', 'Base principal', 120, 64, -120, { note: 'Casa grande junto al río.', contents: 'Camas, mesa de encantamientos y yunque' }),
-    marker('marker-almacen', P, 'overworld', 'storage', 'Almacén', 140, 63, -96, { contents: 'Hierro, redstone, comida y madera' }),
-    marker('marker-portal', P, 'overworld', 'portal', 'Portal al Nether', 96, 65, -150),
-    marker('marker-granja', P, 'overworld', 'farm', 'Granja de hierro', -240, 72, 410, { note: 'Funciona con tres aldeanos.' }),
+    marker('marker-almacen', P, 'overworld', 'storage', 'Almacén', 140, 63, -96, { contents: 'Hierro, redstone, comida y madera', color: 'blue' }),
+    marker('marker-portal', P, 'overworld', 'portal', 'Portal al Nether', 96, 65, -150, { color: 'purple' }),
+    marker('marker-granja', P, 'overworld', 'farm', 'Granja de hierro', -240, 72, 410, { note: 'Funciona con tres aldeanos.', color: 'green', icon: 'pickaxe' }),
   ];
   const islaMarkers = [
     ['base', 'Casa en la playa', 12, 63, 40, { contents: 'Cofres de bloques y herramientas' }],

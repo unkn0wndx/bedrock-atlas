@@ -38,7 +38,7 @@ export function createSearchRepository(q) {
       if (!match) return [];
 
       const markers = q(
-        `SELECT m.id, m.dim, m.x, m.z, m.name, m.note, m.contents,
+        `SELECT m.id, m.dim, m.x, m.z, m.name, m.note, m.contents, m.category, m.color, m.icon,
                 snippet(marker_fts, -1, '', '', '…', 12) AS snip,
                 bm25(marker_fts, 10.0, 2.0, 4.0) AS rank
          FROM marker_fts JOIN marker m ON m.seq = marker_fts.rowid
@@ -57,6 +57,9 @@ export function createSearchRepository(q) {
             // Si solo coincidió el nombre, se muestra lo que guarda o su nota.
             snippet: r.snip && r.snip !== r.name ? r.snip : shorten(r.contents ?? r.note),
             markerId: r.id,
+            category: r.category,
+            color: r.color,
+            icon: r.icon,
           },
         }));
 

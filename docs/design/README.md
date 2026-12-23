@@ -7,7 +7,7 @@ El prototipo vive en un lienzo de diseño (privado del dueño del repo). Aquí e
 
 | Pantalla | Archivo | Qué muestra |
 |---|---|---|
-| Mapa | `Main.dc.html` | Mapa de biomas, estructuras con su estado, mis marcadores, capas, panel de detalle con estado, coordenadas reales si está movida y notas. Los filtros por tipo y la cuadrícula se agregaron después (ver abajo) |
+| Mapa | `Main.dc.html` | Mapa de biomas, estructuras con su estado, mis marcadores, capas, panel de detalle con estado, coordenadas reales si está movida y notas. Los filtros por tipo, la cuadrícula, el color e ícono de los marcadores, el menú del punto y "Medir" se agregaron después (ver abajo) |
 | Mis mundos | `Mundos.dc.html` | Tarjetas de mundos con versión fijada y progreso, aviso de generación nueva, mundos encontrados en la PC |
 | Herramientas | `Herramientas.dc.html` | Atajo por el Nether (dónde poner cada portal) y chunks de slimes |
 | Respaldos | `Respaldos.dc.html` | Estado, carpeta, qué se guarda y qué no, historial, fotos del mapa |
@@ -41,7 +41,7 @@ El color nunca es la única pista: cada estado cambia también el aro (sólido o
 - Cada tipo tiene un ícono en pixel art de 16×16 dibujado aquí ([`ui/src/map/pixel-icons.mjs`](../../ui/src/map/pixel-icons.mjs)). No son texturas ni sprites del juego ni de otros mapas: solo toman lo que hace reconocible a cada estructura (su silueta y su material: arenisca, prismarina, purpur, piedra negra con oro, obsidiana llorona…).
 - Cada fila es un texto de 16 letras; cada letra es un color de la paleta común (`PALETTE`) y el punto es transparente. Contorno con `k` y luz desde arriba a la izquierda.
 - Tamaños: nítidos en múltiplos de 16 px. En el pin del mapa van a 20 px dentro de la cara de 28 px; 32 px en el panel de detalle, en los filtros y en los tipos de "En esta zona"; 16 px en la lista de la zona.
-- Las capas que no son estructuras usan el pin ámbar (mis marcadores), trazos (spawn, cuadrícula) y un slime en pixel art (`LAYER_PIXEL_ICONS` en el mismo archivo).
+- Las capas que no son estructuras usan el pin ámbar (mis marcadores), trazos (spawn, cuadrícula) y un slime en pixel art (`LAYER_PIXEL_ICONS` en el mismo archivo). Los íconos de los marcadores están aparte (ver "Mis marcadores").
 - Como el ícono trae sus colores, el estado va en el pin: aro de color (sólido o punteado), fondo oscuro teñido de ese color e insignia en la esquina. Un halo oscuro alrededor del aro lo separa de los biomas claros (nieve, desierto).
 - Son decorativos (`aria-hidden`): el nombre lo dice el texto de al lado o el `aria-label` del pin.
 - Para un tipo nuevo: agrega sus 16 filas en `PIXEL_ICONS` con el nombre del motor como llave. `pixel-icons.test.mjs` revisa que todos los tipos tengan ícono, el tamaño y las letras. Mientras no tenga dibujo, sale con el genérico (bloque de piedra con "?").
@@ -58,7 +58,7 @@ El color nunca es la única pista: cada estado cambia también el aro (sólido o
 ## En esta zona
 
 - El panel de detalle dice cuántas estructuras y marcadores hay en lo que se ve, y abajo un botón por tipo con su ícono, su nombre y cuántas hay. Tocarlo lo oculta del mapa (el mismo filtro del panel): se queda en su lugar como "Oculto en el mapa" para poder prenderlo otra vez.
-- Los marcadores van en pastillas ámbar por categoría (Base 1, Granja 2). Los tipos que están muy lejos salen en "Acércate para ver" y los demás tipos ocultos en "Ocultos en el mapa", como botones chicos de 44 px que los vuelven a mostrar.
+- Los marcadores van en pastillas ámbar por categoría, con el ícono de la categoría (Base 1, Granja 2). Los tipos que están muy lejos salen en "Acércate para ver" y los demás tipos ocultos en "Ocultos en el mapa", como botones chicos de 44 px que los vuelven a mostrar.
 - La lista de una por una sigue en "Ver la lista". El filtro por estado de la leyenda también cuenta aquí ("con filtro").
 
 ## Cuadrícula
@@ -66,6 +66,27 @@ El color nunca es la única pista: cada estado cambia también el aro (sólido o
 - **Cuadrícula** (en Filtros) dibuja líneas con coordenadas: cada 16 · 2ⁿ bloques (16, 32, 64, …, siempre bordes de chunk), con el espacio que deje entre 60 y 120 px entre líneas. Arriba va la X de cada línea y a la izquierda la Z, en pastillas que cambian con el tema. Los ejes X = 0 y Z = 0 van más marcados. Sale también en la foto del mapa. Con la cuadrícula prendida, el botón Filtros se corre para no tapar las etiquetas.
 - **Cuadrícula de chunks** (en Ajustes) es otra cosa: líneas finas cada 16 bloques que solo se ven muy de cerca. Pueden ir juntas; entonces las de chunks quedan como líneas menores.
 - El cálculo está en `ui/src/map/grid-lines.mjs` (con pruebas) y los colores en las variables `--grid-*` de `ui/src/screens/map/map-filters.css`.
+
+## Mis marcadores: color e ícono
+
+- Cada marcador puede tener un **color** (12 de una paleta: ámbar, naranja, rojo, rosa, morado, índigo, azul, turquesa, verde, lima, café y blanco) y un **ícono** (20 en pixel art de 16×16: casa, cofre, cama, puerta, portal, trigo, árbol, pico, espada, escudo, corazón, estrella, bandera, peligro, montaña, barco, vista, llave, gema y antorcha). Los íconos se dibujaron aquí, con la paleta de los de estructuras; no son texturas del juego.
+- **Automático** (lo de siempre) usa lo de la categoría: todas en ámbar, con casa (Base), cofre (Almacén), portal (Portal), trigo (Granja) y bandera (Otro).
+- Se eligen en el diálogo del marcador (al crear y al editar), con una vista previa del pin arriba. El color también se cambia desde el panel del marcador.
+- Pin del mapa: gota del color elegido con contorno oscuro y una cara oscura teñida de ese color con el ícono adentro. Así se lee igual con cualquier color y sobre cualquier bioma. La etiqueta del pin elegido lleva una raya del mismo color.
+- Donde no cabe un pin (panel, búsqueda, listas de la zona, Herramientas) va una ficha redonda: aro del color y el ícono en el centro.
+- Se guardan llaves estables (`"blue"`, `"chest"`), nunca colores ni dibujos. Una llave que esta versión no conoce (de una versión más nueva, por la sincronización) se ve como Automático, pero no se borra: el diálogo solo manda lo que cambiaste. El código está en `ui/src/map/marker-style.mjs`, `marker-icons.mjs` y `MarkerBadge.jsx`. Llaves nuevas, siempre al final; las que existen no se renombran.
+
+## Menú del punto
+
+- **Clic derecho** en el mapa (en el teléfono, **mantener el dedo quieto** medio segundo) abre un menú chico en ese punto, con una mira mientras está abierto: **Agregar marcador aquí** (el diálogo ya trae X y Z; la Y queda vacía), **Medir desde aquí** y **Copiar coordenadas**. Sobre un pin, el punto es el de la estructura o el marcador.
+- Un clic normal sigue igual: elige estructuras y marcadores, y en un lugar vacío quita la selección. El botón **Agregar marcador** de arriba sigue usando el centro de la vista.
+- Se cierra con Esc, con Atrás en el teléfono, tocando afuera, moviendo el mapa o con la rueda. El primer clic afuera solo lo cierra. Flechas, Inicio y Fin se mueven entre las opciones.
+
+## Medir
+
+- El botón de la regla (con los del acercamiento) prende **Medir**: cada clic o toque agrega un punto y se unen con una línea punteada, con los bloques de cada tramo encima. Tocar un pin pone el punto justo en esa estructura o marcador. Arrastrar el mapa lo sigue moviendo; arrastrar un punto lo mueve.
+- El panel (abajo en el teléfono) dice el total, el equivalente **por el Nether** (total ÷ 8) o **en la superficie** si mides en el Nether (total × 8), y cada punto con su tramo. Tiene **Quitar el último punto**, **Borrar todo** y **Terminar** (también Esc o el botón de la regla).
+- La distancia es en línea recta entre los puntos, sin la altura, en bloques enteros; el total es la suma de los tramos que se ven. La ruta sale en la foto del mapa. El cálculo está en `ui/src/map/measure.mjs` (con pruebas).
 
 ## Textos
 

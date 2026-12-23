@@ -2,6 +2,8 @@
 // marcadores, arrastre, rueda, teclado, coordenadas bajo el cursor y barra de escala.
 // Con el dedo (teléfono): un dedo mueve, dos dedos acercan, doble toque acerca y un toque
 // elige; las coordenadas son las del centro (la mira).
+// Clic derecho (o mantener el dedo quieto) abre el menú de ese punto (onPointMenu). Con
+// "Medir" prendido (measure), cada clic o toque agrega un punto en lugar de elegir.
 //
 // La vista (centro y acercamiento) vive aquí para que mover el mapa no vuelva a
 // dibujar toda la pantalla. Afuera se avisa con onViewChange, como mucho cada 200 ms.
@@ -9,7 +11,13 @@
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isDoubleTap, movedBeyond, pinchFrame, pinchStep } from './gestures.mjs';
 import { drawGrid, gridColorsFrom } from './grid-lines.mjs';
-import { Glyph, Icon, MarkerShape, StructureIcon } from './icons.jsx';
+import { Glyph, Icon, StructureIcon } from './icons.jsx';
+import { MarkerPinShape } from './MarkerBadge.jsx';
+import { markerStyle } from './marker-style.mjs';
+import MeasureLayer, { MEASURE_GLYPH } from './MeasureLayer.jsx';
+import { LONG_PRESS_MS, pinPointOf } from './point-menu.mjs';
+import { drawMarkerPin, drawMeasureRoute } from './snapshot-draw.mjs';
+import { measureRoute } from './measure.mjs';
 import { ICON_GRID, PALETTE, iconRuns, pixelIconFor } from './pixel-icons.mjs';
 import { STATUS_INFO, statusLabel, typeInfo } from './structure-types.mjs';
 import { LruCache } from './tile-cache.mjs';
@@ -172,6 +180,8 @@ const StructurePin = memo(function StructurePin({ item, left, top, selected, onP
       aria-label={label}
       aria-pressed={selected}
       data-orphan={item.orphan ? 'true' : undefined}
+      data-x={item.x}
+      data-z={item.z}
       onClick={() => onPick(item)}
     >
       <span className="map-pin-face" data-status={item.status}>
@@ -186,12 +196,14 @@ const MarkerPin = memo(function MarkerPin({ marker, left, top, selected, onPick 
     <button
       type="button"
       className="map-marker"
-      style={{ left, top }}
+      style={{ left, top, '--marker-color': markerStyle(marker).color }}
       aria-label={`Mi marcador: ${marker.name}`}
       aria-pressed={selected}
+      data-x={marker.x}
+      data-z={marker.z}
       onClick={() => onPick(marker)}
     >
-      <MarkerShape />
+      <MarkerPinShape marker={marker} />
       <span className="map-marker-label" aria-hidden="true">
         {marker.name}
       </span>
@@ -210,6 +222,11 @@ const MarkerPin = memo(function MarkerPin({ marker, left, top, selected, onPick 
  * @param {import('../../../core/api/contract.mjs').Marker[]} props.markers
  * @param {{x: number, z: number, label: string}|null} props.spawn
  * @param {{kind: 'structure', key: string}|{kind: 'marker', id: string}|null} props.selection
+ * @param {{ points: {x: number, z: number}[], onAdd: Function, onMove: Function, onEnd: Function }|null} [props.measure]
+ *   "Medir" prendido: los clics agregan puntos (ver MeasureLayer.jsx).
+ * @param {(p: {x: number, z: number, sx: number, sy: number}|null) => void} [props.onPointMenu]
+ *   abre (o cierra, con null) el menú de un punto: bloque y pixel dentro del mapa.
+ * @param {{x: number, z: number}|null} [props.menuPoint]  dónde se dibuja la mira mientras el menú está abierto
  */
 export default function MapView({
   ref,
@@ -231,6 +248,10 @@ export default function MapView({
   onCenterSpawn,
   onGoTo,
   onSnapshot,
+  measure = null,
+  onToggleMeasure,
+  onPointMenu,
+  menuPoint = null,
   label = 'Mapa de la seed',
   children,
 }) {
@@ -249,7 +270,7 @@ export default function MapView({
   const viewRef = useRef(fullView);
   const sizeRef = useRef(size);
   const propsRef = useRef(null);
-  propsRef.current = { client, world, dim, tileStore, showChunkGrid, showGridLines, showSlimeChunks, items, markers };
+  propsRef.current = { client, world, dim, tileStore, showChunkGrid, showGridLines, showSlimeChunks, items, markers, measure, onPointMenu, menuPoint };
   const onViewChangeRef = useRef(onViewChange);
   onViewChangeRef.current = onViewChange;
   const disposedRef = useRef(false);
@@ -566,6 +587,7 @@ export default function MapView({
     function onWheel(e) {
       if (e.target.closest?.('[data-map-overlay]')) return;
       e.preventDefault();
+      closeMenu();
       const r = el.getBoundingClientRect();
       const unit = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? r.height : 1;
       const factor = Math.pow(2, (-e.deltaY * unit) / 300);
@@ -580,6 +602,44 @@ export default function MapView({
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   }
 
+  /** Bloque bajo un punto de la pantalla (clientX, clientY). */
+  const blockAtClient = useCallback((clientX, clientY) => {
+    const r = sectionRef.current.getBoundingClientRect();
+    return blockAt(viewRef.current, clientX - r.left, clientY - r.top);
+  }, []);
+
+  // Cerrar el menú del punto: al empezar a mover el mapa o con la rueda.
+  function closeMenu() {
+    const p = propsRef.current;
+    if (p.menuPoint) p.onPointMenu?.(null);
+  }
+
+  function openMenuAt(clientX, clientY, target) {
+    const { onPointMenu: open } = propsRef.current;
+    if (!open) return;
+    const r = sectionRef.current.getBoundingClientRect();
+    const sx = clientX - r.left;
+    const sy = clientY - r.top;
+    // Sobre un pin, el punto es el de la estructura o el marcador.
+    const b = pinPointOf(target) ?? blockAt(viewRef.current, sx, sy);
+    open({ x: b.x, z: b.z, sx, sy });
+  }
+
+  /** Clic o toque sin arrastrar sobre el mapa vacío: agrega un punto al medir, o quita la selección. */
+  function tapEmpty(clientX, clientY) {
+    const m = propsRef.current.measure;
+    if (m) m.onAdd(blockAtClient(clientX, clientY));
+    else onSelect?.(null);
+  }
+
+  function onContextMenu(e) {
+    if (e.target.closest('[data-map-overlay]')) return;
+    e.preventDefault();
+    // Con el dedo, el menú lo abre el temporizador de onTouchDown (mantener presionado).
+    if (pointerTypeRef.current === 'touch') return;
+    openMenuAt(e.clientX, e.clientY, e.target);
+  }
+
   function onPointerDown(e) {
     pointerTypeRef.current = e.pointerType;
     if (e.pointerType === 'touch') {
@@ -587,13 +647,17 @@ export default function MapView({
       return;
     }
     suppressClickRef.current = false;
-    if (e.button !== 0 || e.target.closest('button, a, input, textarea, select, [data-map-overlay]')) return;
+    if (e.button !== 0 || e.target.closest('a, input, textarea, select, [data-map-overlay]')) return;
+    // Con el menú abierto, el primer clic solo lo cierra.
+    const dismiss = Boolean(propsRef.current.menuPoint);
+    closeMenu();
+    if (e.target.closest('button')) return;
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
       // Sin captura el arrastre sigue funcionando mientras el puntero esté sobre el mapa.
     }
-    dragRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
+    dragRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, dismiss };
     canvasRef.current?.focus({ preventScroll: true });
   }
 
@@ -629,8 +693,7 @@ export default function MapView({
     const d = dragRef.current;
     if (!d || d.id !== e.pointerId) return;
     dragRef.current = null;
-    // Un clic sin arrastrar sobre el mapa vacío quita la selección.
-    if (!d.moved) onSelect?.(null);
+    if (!d.moved && !d.dismiss && e.type !== 'pointercancel') tapEmpty(e.clientX, e.clientY);
   }
 
   function onPointerLeave() {
@@ -648,12 +711,25 @@ export default function MapView({
     const touches = touchesRef.current;
     if (touches.size === 0) {
       // Empezar sobre un pin también mueve el mapa; si el dedo no se movió, el pin recibe su clic.
-      touchRef.current = { start: { x: e.clientX, y: e.clientY }, moved: false, multi: false, onPin: Boolean(e.target.closest('button')) };
+      const dismiss = Boolean(propsRef.current.menuPoint);
+      closeMenu();
+      const t = { start: { x: e.clientX, y: e.clientY }, at: e.timeStamp, moved: false, multi: false, onPin: Boolean(e.target.closest('button')), dismiss, longPress: false, timer: 0 };
+      // Mantener el dedo quieto abre el menú de ese punto.
+      const target = e.target;
+      t.timer = window.setTimeout(() => {
+        if (touchRef.current !== t || t.moved || t.multi) return;
+        t.longPress = true;
+        openMenuAt(t.start.x, t.start.y, target);
+      }, LONG_PRESS_MS);
+      touchRef.current = t;
       suppressClickRef.current = false;
     }
     if (!touchRef.current) return;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (touches.size > 1) touchRef.current.multi = true;
+    if (touches.size > 1) {
+      touchRef.current.multi = true;
+      clearTimeout(touchRef.current.timer);
+    }
   }
 
   function onTouchMove(e) {
@@ -661,6 +737,7 @@ export default function MapView({
     const p = touches.get(e.pointerId);
     const t = touchRef.current;
     if (!p || !t) return;
+    if (t.longPress) return; // el menú ya se abrió: el dedo no mueve el mapa
     if (touches.size >= 2) {
       const [a, b] = touches.values();
       const prev = pinchFrame(a, b);
@@ -676,7 +753,10 @@ export default function MapView({
     const dy = e.clientY - p.y;
     p.x = e.clientX;
     p.y = e.clientY;
-    if (!t.moved && movedBeyond(t.start, p)) t.moved = true;
+    if (!t.moved && movedBeyond(t.start, p)) {
+      t.moved = true;
+      clearTimeout(t.timer);
+    }
     if (dx || dy) queuePan(dx, dy);
   }
 
@@ -686,7 +766,19 @@ export default function MapView({
     const t = touchRef.current;
     if (touches.size > 0 || !t) return; // el dedo que queda sigue moviendo el mapa
     touchRef.current = null;
+    clearTimeout(t.timer);
     if (e.type === 'pointercancel') return;
+    if (t.longPress && e.timeStamp - t.at < LONG_PRESS_MS) {
+      // Fue un toque corto que llegó tarde (la página estaba ocupada): no era para el menú.
+      t.longPress = false;
+      propsRef.current.onPointMenu?.(null);
+    }
+    if (t.longPress) {
+      // Abrió el menú: soltar no elige el pin ni cuenta como toque.
+      suppressClickRef.current = t.onPin;
+      lastTapRef.current = null;
+      return;
+    }
     if (t.moved || t.multi) {
       // Si el gesto empezó sobre un pin, ese pin no se elige al soltar.
       suppressClickRef.current = t.onPin;
@@ -702,7 +794,7 @@ export default function MapView({
       return;
     }
     lastTapRef.current = tap;
-    onSelect?.(null); // tocar el mapa vacío quita la selección
+    if (!t.dismiss) tapEmpty(e.clientX, e.clientY);
   }
 
   function onClickCapture(e) {
@@ -745,7 +837,14 @@ export default function MapView({
         onCenterSpawn?.();
         break;
       case 'Escape':
-        onSelect?.(null);
+        if (propsRef.current.menuPoint) closeMenu();
+        else if (measure) measure.onEnd();
+        else onSelect?.(null);
+        break;
+      case 'Enter':
+        // Al medir, Enter agrega el centro de la vista.
+        if (!measure) return;
+        measure.onAdd({ x: Math.floor(viewRef.current.cx), z: Math.floor(viewRef.current.cz) });
         break;
       default:
         return;
@@ -765,8 +864,17 @@ export default function MapView({
   const pz = (z) => (z + 0.5 - anchor.z) / fullView.bpp;
   const pinRect = fullView.width ? visibleRect(fullView, 40) : null;
 
-  const pickStructure = useCallback((item) => onSelect?.({ kind: 'structure', key: item.key, item }), [onSelect]);
-  const pickMarker = useCallback((m) => onSelect?.({ kind: 'marker', id: m.id }), [onSelect]);
+  // Al medir, tocar un pin agrega un punto en su lugar en vez de elegirlo.
+  const pickStructure = useCallback((item) => {
+    const m = propsRef.current.measure;
+    if (m) m.onAdd({ x: item.x, z: item.z });
+    else onSelect?.({ kind: 'structure', key: item.key, item });
+  }, [onSelect]);
+  const pickMarker = useCallback((marker) => {
+    const m = propsRef.current.measure;
+    if (m) m.onAdd({ x: marker.x, z: marker.z });
+    else onSelect?.({ kind: 'marker', id: marker.id });
+  }, [onSelect]);
 
   const visibleItems = pinRect ? items.filter((it) => inRect(pinRect, it.x, it.z) || (it.moved && inRect(pinRect, it.predX, it.predZ))) : [];
   const visibleMarkers = pinRect ? markers.filter((m) => inRect(pinRect, m.x, m.z)) : [];
@@ -788,16 +896,18 @@ export default function MapView({
     ctx.drawImage(src, 0, 0, out.width, out.height);
     const rect = visibleRect(v);
     const colors = readStatusColors(sectionRef.current);
+    const route = propsRef.current.measure?.points ?? [];
+    if (route.length) {
+      const pts = route.map((q) => {
+        const p = worldToScreen(v, q.x + 0.5, q.z + 0.5);
+        return { x: p.sx, y: p.sy };
+      });
+      drawMeasureRoute(ctx, pts, measureRoute(route).segments.map((seg) => seg.blocks));
+    }
     for (const m of propsRef.current.markers) {
       if (!inRect(rect, m.x, m.z)) continue;
       const p = worldToScreen(v, m.x + 0.5, m.z + 0.5);
-      ctx.beginPath();
-      ctx.arc(p.sx, p.sy, 6, 0, Math.PI * 2);
-      ctx.fillStyle = '#F4B740';
-      ctx.fill();
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#3A2C10';
-      ctx.stroke();
+      drawMarkerPin(ctx, p.sx, p.sy, m);
     }
     const shown = propsRef.current.items.filter((it) => inRect(rect, it.x, it.z));
     const points = shown.map((it) => { const p = worldToScreen(v, it.x + 0.5, it.z + 0.5); return { x: p.sx, y: p.sy }; });
@@ -832,13 +942,15 @@ export default function MapView({
       onPointerLeave={onPointerLeave}
       onDoubleClick={onDoubleClick}
       onClickCapture={onClickCapture}
+      onContextMenu={onContextMenu}
+      data-measuring={measure ? 'true' : undefined}
     >
       <canvas
         ref={canvasRef}
         className="map-canvas"
         tabIndex={0}
         role="img"
-        aria-label="Mapa de biomas. Arrastra para moverte y usa la rueda para acercar. Con el teclado: flechas para moverte, más y menos para acercar o alejar, Inicio para volver al spawn. Las estructuras de esta zona están en el panel."
+        aria-label="Mapa de biomas. Arrastra para moverte y usa la rueda para acercar. Con el teclado: flechas para moverte, más y menos para acercar o alejar, Inicio para volver al spawn. Clic derecho en un punto para agregar un marcador o medir desde ahí. Las estructuras de esta zona están en el panel."
         onKeyDown={onKeyDown}
       />
 
@@ -883,6 +995,8 @@ export default function MapView({
             {typeInfo(selectedItem.type).label} · {selectedItem.orphan ? 'Huérfana' : statusLabel(selectedItem.status)}
           </span>
         )}
+        {measure && <MeasureLayer points={measure.points} px={px} pz={pz} toBlock={blockAtClient} onMove={measure.onMove} />}
+        {menuPoint && <span className="map-point-mark" style={{ left: px(menuPoint.x), top: pz(menuPoint.z) }} aria-hidden="true" />}
       </div>
 
       {/* Mira del centro: en el teléfono las coordenadas de abajo son las de este punto. */}
@@ -950,6 +1064,11 @@ export default function MapView({
         <button type="button" aria-label="Ir a coordenadas" title="Ir a coordenadas" onClick={onGoTo}>
           <Icon name="goto" size={18} />
         </button>
+        {onToggleMeasure && (
+          <button type="button" className="map-measure-toggle" aria-label="Medir distancia" title={measure ? 'Terminar de medir' : 'Medir distancia'} aria-pressed={Boolean(measure)} onClick={onToggleMeasure}>
+            <Glyph d={MEASURE_GLYPH} size={18} />
+          </button>
+        )}
         {onSnapshot && (
           <button type="button" aria-label="Guardar foto del mapa" title="Guardar foto del mapa" onClick={onSnapshot}>
             <Icon name="camera" size={18} />
