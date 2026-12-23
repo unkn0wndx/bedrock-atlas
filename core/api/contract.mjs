@@ -77,8 +77,10 @@ export const SYNC_FILE_FORMAT = 1;
  * @property {number} x
  * @property {number|null} y
  * @property {number} z
- * @property {string|null} color
- * @property {string|null} icon
+ * @property {string|null} color        Llave de un color ("blue") o "#RRGGBB"; null = el de la categoría.
+ * @property {string|null} icon         Llave de un ícono ("chest"); null = el de la categoría.
+ *   Una llave que la interfaz no conoce se dibuja como null, pero se guarda, exporta y
+ *   sincroniza tal cual (ui/src/map/marker-style.mjs).
  * @property {string|null} note
  * @property {string|null} contents     "Qué guardo aquí". Entra en la búsqueda.
  * @property {string} createdAt
@@ -92,6 +94,9 @@ export const SYNC_FILE_FORMAT = 1;
  * @property {string} title
  * @property {string|null} snippet
  * @property {string} [markerId]
+ * @property {string} [category]         Solo en marcadores, con color e icon: para dibujarlo igual que en el mapa.
+ * @property {string|null} [color]
+ * @property {string|null} [icon]
  * @property {string} [type]
  * @property {number} [predX]            Solo en estructuras: la llave para seleccionarla (x, z es donde está).
  * @property {number} [predZ]

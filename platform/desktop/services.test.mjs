@@ -1,7 +1,7 @@
 // Pruebas de punta a punta de los servicios: base real de SQLite en una carpeta temporal.
 
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -11,6 +11,9 @@ import { LATEST_SCHEMA_VERSION, MIGRATIONS, getSchemaVersion } from '../../core/
 import { TAG } from '../../core/worlds/leveldat.mjs';
 import { loadEngine } from '../../engine/index.mjs';
 import { createServices } from './services.mjs';
+
+// La versión sale de package.json: así la prueba no se rompe al subir de versión.
+const APP_VERSION = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
 const HOUR = 3600 * 1000;
 const PNG = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82, 7, 7, 7);
@@ -55,7 +58,7 @@ test('una base nueva queda migrada, sin respaldos, y app.info dice las versiones
   const { services, dataDir, backupDir } = await setup();
   const engine = await loadEngine();
   assert.deepEqual(await services.app.info(), {
-    version: '0.1.0',
+    version: APP_VERSION,
     newestGenVersion: engine.versions[engine.versions.length - 1].name,
     dataDir,
   });

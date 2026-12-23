@@ -69,11 +69,14 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
     if (focusButton) buttonRef.current?.focus();
   }, []);
 
-  // Tocar fuera del panel lo cierra (el mapa recibe ese toque como siempre).
+  // Tocar fuera del panel lo cierra. Si ese toque cae en el mapa, solo cierra el panel:
+  // no quita la selección ni elige un pin (ver dismissPress).
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (e) => {
-      if (!rootRef.current?.contains(e.target)) setOpen(false);
+      if (rootRef.current?.contains(e.target)) return;
+      setOpen(false);
+      if (pressIsOnMap(e.target)) dismissPress(e);
     };
     document.addEventListener('pointerdown', onDown, true);
     return () => document.removeEventListener('pointerdown', onDown, true);
@@ -175,4 +178,32 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
       )}
     </div>
   );
+}
+
+/** Un toque sobre el mapa mismo (pines incluidos), no sobre sus botones flotantes. */
+function pressIsOnMap(target) {
+  if (!(target instanceof Element)) return false;
+  return Boolean(target.closest('.map-section')) && !target.closest('[data-map-overlay]');
+}
+
+/**
+ * El toque que cierra el panel no llega al mapa: así no quita la selección (eso pasa al soltar
+ * sobre el mapa vacío) ni abre el pin que esté debajo (su clic se descarta).
+ * Corre en la fase de captura del documento, antes de que React lo reparta.
+ */
+function dismissPress(e) {
+  e.stopPropagation();
+  const swallowClick = (ev) => {
+    ev.stopPropagation();
+    ev.preventDefault();
+  };
+  const stop = () => {
+    // El clic llega justo después de soltar; se deja de descartar en la siguiente vuelta.
+    setTimeout(() => document.removeEventListener('click', swallowClick, true), 0);
+    document.removeEventListener('pointerup', stop, true);
+    document.removeEventListener('pointercancel', stop, true);
+  };
+  document.addEventListener('click', swallowClick, true);
+  document.addEventListener('pointerup', stop, true);
+  document.addEventListener('pointercancel', stop, true);
 }

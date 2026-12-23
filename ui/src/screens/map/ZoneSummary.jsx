@@ -7,7 +7,9 @@
 // La lista de una por una (children) queda en "Ver la lista".
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { MarkerShape, StructureIcon } from '../../map/icons.jsx';
+import { StructureIcon } from '../../map/icons.jsx';
+import { MarkerIconArt } from '../../map/MarkerBadge.jsx';
+import { markerIconId } from '../../map/marker-style.mjs';
 import { isUnreliable, countByCategory, countByType } from '../../map/type-filter.mjs';
 import { typeInfo } from '../../map/structure-types.mjs';
 import { ToggleTile } from './StructureFilter.jsx';
@@ -134,7 +136,7 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
         <ul className="map-zone-cats" aria-label="Mis marcadores por categoría">
           {categories.map((c) => (
             <li key={c.category} className="map-zone-cat">
-              <MarkerShape width={14} height={17} />
+              <MarkerIconArt icon={markerIconId(null, c.category)} size={16} />
               <span>{c.label}</span>
               <strong>{c.count}</strong>
             </li>

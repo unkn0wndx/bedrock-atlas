@@ -55,12 +55,14 @@ export function safetyCopiesToRemove(names, kind, keep) {
 }
 
 /**
- * Lo que espera un parámetro de node:sqlite: número, texto, null, BigInt o bytes.
- * `undefined` y los booleanos también los rechaza node:sqlite; aquí igual, para que
- * un error se vea en las pruebas de las dos plataformas.
+ * Lo que acepta un parámetro de node:sqlite: número, texto, null, BigInt, bytes y booleanos
+ * (las versiones nuevas de Node 24 los guardan como 1 y 0; las viejas los rechazan, así que
+ * aquí se acepta lo más amplio). `undefined` lo rechazan todas; aquí igual, para que un error
+ * se vea en las pruebas de las dos plataformas.
  */
 function checkParam(value, index) {
   if (value === null || typeof value === 'number' || typeof value === 'string' || typeof value === 'bigint') return value;
+  if (typeof value === 'boolean') return value ? 1 : 0;
   if (value instanceof Uint8Array) return value;
   throw new TypeError(`No se puede guardar el valor ${index + 1} de la consulta (${value === undefined ? 'undefined' : typeof value})`);
 }

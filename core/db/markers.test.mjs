@@ -38,6 +38,36 @@ test('crea, lista, cambia y borra marcadores', () => {
   assert.equal(repos.markers.list(world.id).length, 1);
 });
 
+test('guarda el color y el ícono tal cual, también los que esta versión no conoce', () => {
+  const { repos, world } = setup();
+  const m = repos.markers.create(world.id, { ...chest, color: 'blue', icon: 'chest' });
+  assert.deepEqual([m.color, m.icon], ['blue', 'chest']);
+  assert.deepEqual([repos.markers.get(m.id).color, repos.markers.get(m.id).icon], ['blue', 'chest']);
+
+  // Cambiar otra cosa no toca el color ni el ícono.
+  const renamed = repos.markers.update(m.id, { name: 'Bodega nueva' });
+  assert.deepEqual([renamed.color, renamed.icon], ['blue', 'chest']);
+
+  // Una llave de una versión más nueva de la app se guarda igual (la interfaz la muestra como automática).
+  const newer = repos.markers.update(m.id, { color: 'aurora', icon: 'dragon' });
+  assert.deepEqual([newer.color, newer.icon], ['aurora', 'dragon']);
+
+  // Volver a "Automático" es guardar null.
+  const auto = repos.markers.update(m.id, { color: null });
+  assert.deepEqual([auto.color, auto.icon], [null, 'dragon']);
+
+  const plain = repos.markers.create(world.id, { ...chest, name: 'Sin estilo' });
+  assert.deepEqual([plain.color, plain.icon], [null, null]);
+  assert.throws(() => repos.markers.update(m.id, { icon: 'x'.repeat(33) }), /32/);
+});
+
+test('la búsqueda trae la categoría, el color y el ícono de cada marcador', () => {
+  const { repos, world } = setup();
+  repos.markers.create(world.id, { ...chest, name: 'Granja de hierro', category: 'farm', color: 'green', icon: 'pickaxe' });
+  const [r] = repos.search.query(world.id, 'granja');
+  assert.deepEqual([r.kind, r.category, r.color, r.icon], ['marker', 'farm', 'green', 'pickaxe']);
+});
+
 test('valida los marcadores', () => {
   const { repos, world } = setup();
   assert.throws(() => repos.markers.create(world.id, { ...chest, category: 'cofre' }), /Categoría: "cofre" no es una opción válida/);
@@ -64,7 +94,10 @@ test('busca en nombre, nota y contenido de marcadores, sin importar acentos', ()
   assert.equal(diam.length, 1);
   assert.deepEqual(
     { ...diam[0], markerId: undefined },
-    { kind: 'marker', dim: 'overworld', x: 10, z: -20, title: 'Bodega principal', snippet: 'Diamantes, hierro y redstone', markerId: undefined },
+    {
+      kind: 'marker', dim: 'overworld', x: 10, z: -20, title: 'Bodega principal', snippet: 'Diamantes, hierro y redstone', markerId: undefined,
+      category: 'storage', color: null, icon: null,
+    },
   );
   assert.equal(repos.search.query(world.id, 'hierro').length, 2);
   // El nombre pesa más que el contenido.

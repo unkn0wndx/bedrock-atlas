@@ -5,8 +5,11 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { MARKER_CATEGORIES } from '../../../../core/api/contract.mjs';
 import { useBackHandler } from '../../components/back-button.js';
 import { Icon } from '../../map/icons.jsx';
+import { MarkerPinShape } from '../../map/MarkerBadge.jsx';
+import { initialChoice, stylePatch } from '../../map/marker-style.mjs';
 import { parseCoord } from '../../map/marks.mjs';
 import { MARKER_CATEGORY_LABELS } from '../../map/structure-types.mjs';
+import { ColorPicker, IconPicker } from './MarkerStylePicker.jsx';
 
 function useModal(onClose) {
   const ref = useRef(null);
@@ -40,9 +43,10 @@ function Field({ label, children, hint, error }) {
 }
 
 /**
- * Agregar o editar un marcador: nombre, categoría, coordenadas, nota y contenido.
- * Si `initial` trae `id`, se edita ese marcador.
- * @param {{ initial: {id?: string, x: number, y: number|null, z: number, name?: string, category?: string, note?: string|null, contents?: string|null}, dimLabel: string,
+ * Agregar o editar un marcador: nombre, categoría, coordenadas, color, ícono, nota y contenido.
+ * Si `initial` trae `id`, se edita ese marcador. Al editar, color e ícono solo se mandan si
+ * cambiaron (uno de una versión más nueva no se pierde: ver marker-style.mjs).
+ * @param {{ initial: {id?: string, x: number, y: number|null, z: number, name?: string, category?: string, color?: string|null, icon?: string|null, note?: string|null, contents?: string|null}, dimLabel: string,
  *   onSubmit: (data: object) => Promise<void>, onClose: () => void }} props
  */
 export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
@@ -55,6 +59,7 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
   const [z, setZ] = useState(String(initial.z));
   const [note, setNote] = useState(initial.note ?? '');
   const [contents, setContents] = useState(initial.contents ?? '');
+  const [style, setStyle] = useState(() => initialChoice(initial));
   const editing = Boolean(initial.id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -83,6 +88,7 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
         z: pz,
         note: note.trim() || null,
         contents: contents.trim() || null,
+        ...stylePatch(initial, style, !editing),
       });
     } catch (err) {
       setError(String(err?.message ?? err));
@@ -94,6 +100,9 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
     <dialog ref={ref} className="map-dialog" aria-labelledby={titleId}>
       <form onSubmit={submit} noValidate>
         <div className="map-dialog-head">
+          <span className="marker-dialog-preview" aria-hidden="true">
+            <MarkerPinShape marker={{ category, color: style.color, icon: style.icon }} />
+          </span>
           <h2 id={titleId}>{editing ? 'Editar marcador' : 'Agregar marcador'}</h2>
           <button type="button" className="map-icon-btn" aria-label="Cerrar" onClick={onClose}>
             <Icon name="close" size={18} />
@@ -123,6 +132,8 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
             <input type="text" inputMode="numeric" value={z} aria-invalid={(tried && badZ) || undefined} onChange={(e) => setZ(e.target.value)} />
           </Field>
         </div>
+        <ColorPicker value={style.color} category={category} onChange={(color) => setStyle((s) => ({ ...s, color }))} />
+        <IconPicker value={style.icon} category={category} onChange={(icon) => setStyle((s) => ({ ...s, icon }))} />
         <Field label="Nota">
           <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Cómo llegar, qué falta…" />
         </Field>

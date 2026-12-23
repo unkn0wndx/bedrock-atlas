@@ -4,11 +4,14 @@
 // una (alternativa en texto al mapa) y las marcas huérfanas.
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Icon, MarkerShape, StructureIcon } from '../../map/icons.jsx';
+import { Icon, StructureIcon } from '../../map/icons.jsx';
+import { MarkerChip } from '../../map/MarkerBadge.jsx';
+import { initialChoice } from '../../map/marker-style.mjs';
 import { coordsText, parseCoord } from '../../map/marks.mjs';
 import { MARKER_CATEGORY_LABELS, STATUS_INFO, statusLabel, typeInfo } from '../../map/structure-types.mjs';
 import { distance } from '../../map/view.mjs';
 import ZoneSummary from './ZoneSummary.jsx';
+import { ColorPicker } from './MarkerStylePicker.jsx';
 
 const nf = new Intl.NumberFormat('es-MX');
 const ZONE_LIST_LIMIT = 80;
@@ -204,15 +207,13 @@ function StructureDetail({ item, genVersion, spawn, onSave, onClearMark, onCopy,
   );
 }
 
-function MarkerDetail({ marker, spawn, onCopy, onEdit, onRemove, onClose }) {
+function MarkerDetail({ marker, spawn, onCopy, onEdit, onRemove, onRestyle, onClose }) {
   const dist = spawn ? distance(marker.x, marker.z, spawn.x, spawn.z) : null;
   const [confirmRemove, setConfirmRemove] = useState(false);
   return (
     <>
       <div className="map-detail-head">
-        <span className="map-detail-icon map-detail-icon-marker">
-          <MarkerShape width={22} height={26} />
-        </span>
+        <MarkerChip marker={marker} size={44} />
         <div className="map-detail-title">
           <h2>{marker.name}</h2>
           <p>
@@ -236,6 +237,9 @@ function MarkerDetail({ marker, spawn, onCopy, onEdit, onRemove, onClose }) {
           <span className="map-label">Qué guardas aquí</span>
           <p className="map-text-block">{marker.contents}</p>
         </div>
+      )}
+      {onRestyle && (
+        <ColorPicker legend="Color del marcador" value={initialChoice(marker).color} category={marker.category} onChange={(color) => onRestyle(marker, { color })} />
       )}
       <div className="map-btn-row">
         <button type="button" className="map-btn-secondary" onClick={() => onCopy(marker.x, marker.y, marker.z)}>
@@ -308,6 +312,7 @@ export default function DetailPanel({
   onMarkerHere,
   onEditMarker,
   onRemoveMarker,
+  onRestyleMarker,
   onSelect,
   onFocusItem,
 }) {
@@ -332,7 +337,7 @@ export default function DetailPanel({
           onClose={close}
         />
       ) : marker ? (
-        <MarkerDetail key={marker.id} marker={marker} spawn={spawn} onCopy={onCopy} onEdit={onEditMarker} onRemove={onRemoveMarker} onClose={close} />
+        <MarkerDetail key={marker.id} marker={marker} spawn={spawn} onCopy={onCopy} onEdit={onEditMarker} onRemove={onRemoveMarker} onRestyle={onRestyleMarker} onClose={close} />
       ) : (
         <div className="map-empty-detail">
           <h2>Elige una estructura</h2>
@@ -372,7 +377,7 @@ export default function DetailPanel({
                   onClick={() => onSelect({ kind: 'marker', id: m.id })}
                 >
                   <span className="map-zone-marker" aria-hidden="true">
-                    <MarkerShape width={16} height={19} />
+                    <MarkerChip marker={m} />
                   </span>
                   <span className="map-zone-text">
                     <span className="map-zone-name">{m.name}</span>

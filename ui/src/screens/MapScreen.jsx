@@ -13,6 +13,10 @@
 //   Ajustes (onSettingsChanged).
 // - En el teléfono el mapa ocupa toda la pantalla y el detalle es un panel que sube
 //   desde abajo (MapSheet); "atrás" quita la selección o baja el panel.
+// - Clic derecho (o mantener el dedo) en el mapa abre el menú de ese punto
+//   (MapContextMenu): agregar un marcador ahí, medir desde ahí o copiar las coordenadas.
+// - "Medir" (botón del mapa) une puntos en una ruta; mientras se mide, el panel muestra
+//   la ruta (MeasurePanel) en lugar del detalle.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useCapabilities } from '../api/capabilities.js';
@@ -40,14 +44,18 @@ import { DIM_LABELS, statusLabel, typeInfo } from '../map/structure-types.mjs';
 import { activeTypesFor, filterSections } from '../map/type-filter.mjs';
 import { useEngineValue, useStructurePredictions } from '../map/use-structures.mjs';
 import { inRect } from '../map/view.mjs';
+import { addPoint, measureSummary, movePoint, removeLastPoint } from '../map/measure.mjs';
 import DetailPanel from './map/DetailPanel.jsx';
 import { GoToDialog, MarkerDialog } from './map/Dialogs.jsx';
+import MapContextMenu from './map/MapContextMenu.jsx';
 import MapHeader from './map/MapHeader.jsx';
 import MapSheet, { SHEET_HALF_SHOWN } from './map/MapSheet.jsx';
+import MeasurePanel from './map/MeasurePanel.jsx';
 import StructureFilter from './map/StructureFilter.jsx';
 import { useMapLayers, useSettingSwitch, useTypeChoices } from './map/use-map-filters.js';
 import './map/map.css';
 import './map/map-filters.css';
+import './map/map-tools.css';
 
 const DEFAULT_BPP = 2;
 const FOCUS_BPP = 1;
@@ -184,6 +192,11 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   const phone = usePhoneLayout();
   const [sheet, setSheet] = useState('peek');
   const bodyRef = useRef(null);
+  /** Menú del punto abierto: { x, z, sx, sy } o null. */
+  const [pointMenu, setPointMenu] = useState(null);
+  /** Puntos de "Medir"; null si no se está midiendo. */
+  const [measurePoints, setMeasurePoints] = useState(null);
+  const measuring = measurePoints !== null;
 
   const onSlimeError = useCallback((err) => setNotice(`No se pudo cambiar el ajuste: ${err?.message ?? err}`), []);
   const [slimes, toggleSlimes] = useSettingSwitch(settings, 'showSlimeChunks', onSettingsChanged, onSlimeError);
@@ -349,7 +362,42 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     else setSheet('peek');
   });
 
-  const sheetSummary = selectedItem
+  // --- Medir ----------------------------------------------------------------------------
+
+  const startMeasure = useCallback((first) => {
+    setPointMenu(null);
+    setSelection(null);
+    setSheet('peek');
+    setMeasurePoints(first ? addPoint([], first) : []);
+  }, []);
+  const endMeasure = useCallback(() => setMeasurePoints(null), []);
+  const measure = useMemo(
+    () =>
+      measuring
+        ? {
+            points: measurePoints,
+            onAdd: (p) => setMeasurePoints((pts) => (pts ? addPoint(pts, p) : pts)),
+            onMove: (i, p) => setMeasurePoints((pts) => (pts ? movePoint(pts, i, p) : pts)),
+            onEnd: endMeasure,
+          }
+        : null,
+    [measuring, measurePoints, endMeasure],
+  );
+  useBackHandler(phone && measuring, endMeasure);
+  // Esc termina de medir (si el foco está en el mapa, MapView ya lo atendió).
+  useEffect(() => {
+    if (!measuring) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || e.target.closest?.('dialog, input, textarea, select')) return;
+      endMeasure();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [measuring, endMeasure]);
+
+  const sheetSummary = measuring
+    ? measureSummary(measurePoints, dim)
+    : selectedItem
     ? `${typeInfo(selectedItem.type).label} · ${selectedItem.orphan ? 'Huérfana' : statusLabel(selectedItem.status)}`
     : selectedMarker
       ? `Mi marcador · ${selectedMarker.name}`
@@ -448,6 +496,8 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
       if (v) mapRef.current?.setView(v);
       if (next !== dim) {
         setSelection(null);
+        setPointMenu(null);
+        setMeasurePoints(null);
         setDim(next);
       }
     },
@@ -525,6 +575,19 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     [atlas, world.id, dim],
   );
 
+  // Cambio rápido desde el panel del marcador (por ahora, el color).
+  const restyleMarker = useCallback(
+    async (marker, patch) => {
+      try {
+        const m = await atlas.markers.update(marker.id, patch);
+        setMarkers((list) => list.map((x) => (x.id === m.id ? m : x)));
+      } catch (err) {
+        setNotice(`No se pudo cambiar el marcador: ${err?.message ?? err}`);
+      }
+    },
+    [atlas],
+  );
+
   const removeMarker = useCallback(
     async (marker) => {
       try {
@@ -551,6 +614,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
 
   const closeMarkerDialog = useCallback(() => setMarkerDialog(null), []);
   const closeGoTo = useCallback(() => setGoTo(null), []);
+  const closePointMenu = useCallback(() => setPointMenu(null), []);
 
   const center = viewInfo ? { x: Math.floor(viewInfo.cx), z: Math.floor(viewInfo.cz) } : null;
 
@@ -615,6 +679,10 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
             onCenterSpawn={centerSpawn}
             onGoTo={() => setGoTo(centerOfView())}
             onSnapshot={atlas.snapshots?.save ? saveSnapshot : undefined}
+            measure={measure}
+            onToggleMeasure={() => (measuring ? endMeasure() : startMeasure(null))}
+            onPointMenu={setPointMenu}
+            menuPoint={pointMenu}
             label={`Mapa de la seed · ${DIM_LABELS[dim]}`}
           >
             <StructureFilter
@@ -640,9 +708,38 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
             <div className="map-toast" role="status" aria-live="polite" data-map-overlay data-empty={notice ? undefined : 'true'}>
               {notice}
             </div>
+            {pointMenu && (
+              <MapContextMenu
+                point={pointMenu}
+                measuring={measuring}
+                onAddMarker={(p) => {
+                  setPointMenu(null);
+                  setMarkerDialog({ x: p.x, y: null, z: p.z });
+                }}
+                onMeasure={(p) => {
+                  if (!measuring) return startMeasure(p);
+                  setPointMenu(null);
+                  measure.onAdd(p);
+                }}
+                onCopy={(p) => {
+                  setPointMenu(null);
+                  copyCoords(p.x, null, p.z);
+                }}
+                onClose={closePointMenu}
+              />
+            )}
           </MapView>
         )}
         <MapSheet state={sheet} onChange={setSheet} summary={sheetSummary}>
+          {measuring ? (
+            <MeasurePanel
+              points={measurePoints}
+              dim={dim}
+              onRemoveLast={() => setMeasurePoints((pts) => (pts ? removeLastPoint(pts) : pts))}
+              onClear={() => setMeasurePoints((pts) => (pts ? [] : pts))}
+              onEnd={endMeasure}
+            />
+          ) : (
           <DetailPanel
             item={selectedItem}
             marker={selectedMarker}
@@ -663,9 +760,11 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
             onMarkerHere={(p) => setMarkerDialog(p)}
             onEditMarker={(m) => setMarkerDialog({ ...m })}
             onRemoveMarker={removeMarker}
+            onRestyleMarker={restyleMarker}
             onSelect={select}
             onFocusItem={focusItem}
           />
+          )}
         </MapSheet>
       </div>
       {markerDialog && (
