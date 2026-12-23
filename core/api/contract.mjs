@@ -136,6 +136,7 @@ export const SYNC_FILE_FORMAT = 1;
  * @property {boolean} showSlimeChunks
  * @property {boolean} checkUpdates
  * @property {string|null} syncFolder    Carpeta compartida para sincronizar (null = apagada). Es de este dispositivo: no viaja en los respaldos.
+ *   En el teléfono es el permiso (content://…/tree/…) que dio el selector de carpetas de Android.
  * @property {string} deviceName          Cómo ven a este dispositivo los demás. Por defecto, el nombre de la PC.
  *
  * @typedef {object} WorldExport          Resultado de exportar un mundo.
@@ -166,6 +167,8 @@ export const SYNC_FILE_FORMAT = 1;
  * @typedef {object} SyncStatus
  * @property {'off'|'idle'|'syncing'|'error'} state   off: sin carpeta; error: el último intento falló.
  * @property {string|null} folder
+ * @property {string|null} [folderLabel]   Cómo mostrar la carpeta, si la plataforma lo sabe mejor que la ruta
+ *   (en el teléfono: "Teléfono › Documents › Bedrock Atlas › Sincronización" o "OneDrive › Sincronización").
  * @property {string|null} suggestedFolder  Carpeta que se sugiere (la de OneDrive), o null si no hay OneDrive.
  * @property {string} deviceId
  * @property {string} deviceName
@@ -237,7 +240,7 @@ export const API = {
   'settings.get': '() => Settings',
   'settings.set': '(patch) => Settings',
 
-  'dialog.pickFolder': '() => string|null  // solo escritorio',
+  'dialog.pickFolder': '() => string|null  // en el teléfono abre el selector de carpetas de Android y devuelve el permiso (content://…); solo sirve para la sincronización',
   'dialog.saveFile': '({ title?, defaultName?, filters? }) => string|null  // solo escritorio',
   'dialog.openFile': '({ title?, filters? }) => string|null  // solo escritorio',
 };

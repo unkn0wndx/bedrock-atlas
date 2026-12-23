@@ -1,6 +1,6 @@
 # 0010. App de Android con Capacitor y SQLite en WebAssembly
 
-Fecha: 2026-12-22. Estado: aceptada.
+Fecha: 2026-12-22. Estado: aceptada. La sincronización y las copias internas con fecha llegaron después: [ADR 0011](0011-sincronizacion-en-el-telefono.md).
 
 ## Contexto
 

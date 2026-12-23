@@ -18,3 +18,4 @@ export {
   syncFileName,
 } from './format.mjs';
 export { applySyncPlan, normalizeWorldName, parseReviveRecord, planSync, reviveRecord } from './merge.mjs';
+export { blockedMessage, collectRemotes, safetyKindFor } from './round.mjs';

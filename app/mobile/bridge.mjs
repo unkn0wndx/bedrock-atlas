@@ -1,9 +1,14 @@
 // window.atlas del teléfono: cada método viaja por postMessage al Worker de los datos
 // (platform/mobile/db-worker.mjs). Es lo mismo que hace el preload de Electron con el IPC:
-// la lista de métodos sale del contrato (MOBILE_METHODS, sin los grupos que el teléfono
-// todavía no tiene) y los errores llegan como texto.
+// la lista de métodos sale del contrato (MOBILE_METHODS) y los errores llegan como texto.
+//
+// Además, la ventana hace lo que el Worker no puede: llamar al plugin nativo de la carpeta de
+// sincronización (FolderAccess). El Worker le pide cada operación y la ventana responde
+// (platform/mobile/host.mjs). `dialog.pickFolder` lo atiende la ventana directamente: abre el
+// selector de carpetas de Android.
 
-import { MOBILE_METHODS } from '../../platform/mobile/methods.mjs';
+import { serveHostRequest } from '../../platform/mobile/host.mjs';
+import { MOBILE_METHODS, WINDOW_METHODS } from '../../platform/mobile/methods.mjs';
 
 const WORKER_FAILED = 'No se pudo iniciar la parte de la app que guarda tus datos.';
 
@@ -11,8 +16,10 @@ const WORKER_FAILED = 'No se pudo iniciar la parte de la app que guarda tus dato
  * Arma un objeto con la forma de window.atlas que habla con `port` (un Worker o algo con
  * `postMessage` y `onmessage`/`onerror`). Sin DOM: se prueba con Node.
  * @param {{ postMessage: (msg: any) => void, onmessage: any, onerror?: any }} port
+ * @param {{ host?: Record<string, (...args: any[]) => Promise<any>>|null }} [options]
+ *   host: las operaciones del plugin de la carpeta (app/mobile/folder-access.mjs), o null si no hay.
  */
-export function createWorkerAtlas(port) {
+export function createWorkerAtlas(port, { host = null } = {}) {
   let nextId = 1;
   /** @type {Map<number, { resolve: (v: any) => void, reject: (e: Error) => void }>} */
   const pending = new Map();
@@ -21,6 +28,17 @@ export function createWorkerAtlas(port) {
 
   port.onmessage = (event) => {
     const msg = event?.data;
+    if (msg?.kind === 'host') {
+      // Un pedido del Worker para el plugin de la carpeta.
+      serveHostRequest(host, msg).then((reply) => {
+        try {
+          port.postMessage(reply);
+        } catch {
+          // el Worker ya no está
+        }
+      });
+      return;
+    }
     const call = msg && pending.get(msg.id);
     if (!call) return;
     pending.delete(msg.id);
@@ -34,10 +52,26 @@ export function createWorkerAtlas(port) {
     pending.clear();
   };
 
+  /** Métodos que atiende la ventana (con el plugin), si lo hay. */
+  const local = {
+    'dialog.pickFolder': host?.pickFolder ? () => host.pickFolder() : null,
+  };
+
   const api = {};
   for (const name of MOBILE_METHODS) {
     const [ns, fn] = name.split('.');
     api[ns] ??= {};
+    const own = WINDOW_METHODS.includes(name) ? local[name] : null;
+    if (own) {
+      api[ns][fn] = async (...args) => {
+        try {
+          return await own(...args);
+        } catch (error) {
+          throw new Error(error?.message || 'Algo falló en el teléfono.');
+        }
+      };
+      continue;
+    }
     api[ns][fn] = (...args) =>
       new Promise((resolve, reject) => {
         if (failure) {
@@ -58,11 +92,24 @@ export function createWorkerAtlas(port) {
   return api;
 }
 
-/** Crea el Worker de los datos y deja window.atlas listo antes de cargar la interfaz. */
-export function installMobileAtlas() {
+/** Le avisa al Worker que la app volvió al frente ('foreground') o se fue al fondo ('background'). */
+export function notifyWorker(port, name) {
+  try {
+    port.postMessage({ kind: 'event', name });
+  } catch {
+    // el Worker ya no está
+  }
+}
+
+/**
+ * Crea el Worker de los datos y deja window.atlas listo antes de cargar la interfaz.
+ * @param {{ host?: Record<string, (...args: any[]) => Promise<any>>|null }} [options]
+ * @returns {{ atlas: any, worker: Worker }}
+ */
+export function installMobileAtlas({ host = null } = {}) {
   const worker = new Worker(new URL('../../platform/mobile/db-worker.mjs', import.meta.url), { type: 'module', name: 'atlas-datos' });
-  window.atlas = createWorkerAtlas(worker);
+  window.atlas = createWorkerAtlas(worker, { host });
   // Pide que el sistema no borre los datos de la app si falta espacio (si lo permite).
   navigator.storage?.persist?.().catch(() => {});
-  return window.atlas;
+  return { atlas: window.atlas, worker };
 }

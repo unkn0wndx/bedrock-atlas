@@ -26,12 +26,14 @@ import { MIGRATIONS, createRepositories, getSchemaVersion, migrate } from '../..
 import { SYNC_REVIVE_KEY } from '../../core/db/sync.mjs';
 import { gameVersionText } from '../../core/db/validate.mjs';
 import {
+  blockedMessage,
   buildSyncFile,
   cleanDeviceName,
-  genVersionsIn,
+  collectRemotes,
   parseReviveRecord,
   planSync,
   reviveRecord,
+  safetyKindFor,
   serializeSyncFile,
   syncFileDataKey,
   syncFileName,
@@ -386,39 +388,19 @@ export async function createServices({
       }
       const entries = readOtherDevices(folder, deviceId);
       const engine = await getEngine();
-      const known = new Set(engine.versions.map((v) => v.name));
-      const remotes = [];
-      const devices = [];
-      const before = new Map(sync.devices.map((d) => [d.deviceId, d]));
-      for (const entry of entries) {
-        let problem = entry.problem;
-        if (entry.file) {
-          const unknown = genVersionsIn(entry.file.state).find((v) => !known.has(v));
-          if (unknown) {
-            problem = `Usa la generación ${unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas en este dispositivo.`;
-          } else {
-            remotes.push({ deviceId: entry.deviceId, state: entry.file.state });
-          }
-        }
-        // Si esta vez no se pudo leer, se muestra lo que se sabía de la vez anterior.
-        devices.push({
-          deviceId: entry.deviceId,
-          name: entry.file?.device.name ?? before.get(entry.deviceId)?.name ?? null,
-          updatedAt: entry.file?.writtenAt ?? before.get(entry.deviceId)?.updatedAt ?? null,
-          problem,
-        });
-      }
+      const knownGenVersions = new Set(engine.versions.map((v) => v.name));
+      const { remotes, devices } = collectRemotes(entries, { knownGenVersions, previous: sync.devices });
 
       const revive = parseReviveRecord(rep.meta.get(SYNC_REVIVE_KEY));
       const plan = planSync({ local: rep.sync.exportState(), remotes, now: now().toISOString(), revive });
       let blocked = null;
       if (plan.hasWork) {
         // Antes de borrar un mundo o cambiarle la generación, un respaldo (no rota).
-        const kind = plan.worlds.remove.length ? 'pre-sync' : plan.genChanges.length ? 'pre-gen-change' : null;
+        const kind = safetyKindFor(plan);
         try {
           if (kind) await makeBackup(kind);
         } catch (error) {
-          blocked = `No se sincronizó para no arriesgar tus datos: ${lowerFirst(error.message)}`;
+          blocked = blockedMessage(error);
         }
         if (!blocked) rep.sync.applyPlan(plan);
       }

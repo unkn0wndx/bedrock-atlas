@@ -6,20 +6,27 @@
 // .atlas.json, diálogos, actualizaciones) igual existe, pero falla con un mensaje en
 // español; `app.info().capabilities` le dice a la interfaz qué esconder.
 //
+// La sincronización por carpeta (ADR 0009) está en sync.mjs: la carpeta se lee y se escribe
+// con el plugin FolderAccess desde la ventana (`folder`, ver host.mjs). La sincronización en
+// segundo plano solo corre si se llama a `startBackgroundSync()`; `lifecycle` dice cuándo la
+// app se va al fondo o vuelve. Ninguno de los dos es parte de window.atlas.
+//
 // Sin Node ni DOM: corre en el Worker del teléfono y en las pruebas con Node.
 
 import { MOBILE_CAPABILITIES } from '../../core/api/capabilities.mjs';
 import { MIGRATIONS, createRepositories, getSchemaVersion, migrate } from '../../core/db/index.mjs';
 import { gameVersionText } from '../../core/db/validate.mjs';
+import { cleanDeviceName, isDeviceId } from '../../core/sync/index.mjs';
 import { loadEngine, toSeed } from '../../engine/index.mjs';
 import { MOBILE_METHODS } from './methods.mjs';
+import { createMobileSync } from './sync.mjs';
 
 /** Mensajes de lo que no está en el teléfono. Los ve el usuario. */
 export const UNAVAILABLE = Object.freeze({
   localWorlds: 'En el teléfono no se buscan mundos de la PC. Agrega el mundo escribiendo su seed.',
   worldFiles: 'Exportar e importar archivos .atlas.json todavía no está en el teléfono. Hazlo desde la app de la PC.',
   backups: 'Los respaldos en una carpeta solo están en la app de la PC. En el teléfono tus datos se guardan dentro de la app.',
-  dialogs: 'En el teléfono todavía no se pueden elegir carpetas ni archivos.',
+  dialogs: 'En el teléfono solo se elige la carpeta de sincronización (Ajustes → Sincronización).',
   showInFolder: 'En el teléfono no hay explorador de archivos.',
   updates: 'La app del teléfono se actualiza instalando la versión nueva.',
 });
@@ -38,13 +45,21 @@ const unavailable = (message) => async () => {
  *   platform?: 'android',
  *   dataDir?: string,
  *   getEngine?: () => Promise<any>,
- *   safetyCopy?: ((kind: 'pre-migration'|'pre-gen-change') => Promise<void>)|null,
+ *   safetyCopy?: ((kind: 'pre-migration'|'pre-gen-change'|'pre-sync') => Promise<void>)|null,
  *   migrations?: readonly import('../../core/db/migrations.mjs').Migration[],
+ *   folder?: import('./sync-folder.mjs').FolderPort|null,
+ *   device?: { id?: string, name?: string }|null,
+ *   syncTiming?: Partial<typeof import('./sync.mjs').MOBILE_SYNC_TIMING>,
  * }} options
  *   - db: conexión abierta con la forma de DatabaseSync (platform/mobile/sqlite.mjs). Los servicios la migran.
  *   - dataDir: dónde viven los datos, solo para mostrarlo.
  *   - getEngine: carga el motor (para elegir y validar generaciones); por defecto `loadEngine()`.
- *   - safetyCopy: copia interna de la base antes de migrar o cambiar la generación de un mundo.
+ *   - safetyCopy: copia interna de la base antes de migrar, de cambiar la generación de un mundo
+ *     o de aplicar el borrado de un mundo que llegó de otro dispositivo.
+ *   - folder: el plugin de la carpeta de sincronización (null: sin sincronización, como en el navegador).
+ *   - device: id de este dispositivo (guardado fuera de la base) y su nombre, del plugin. Sin un
+ *     id válido no se sincroniza.
+ *   - syncTiming: tiempos de la sincronización en segundo plano (para pruebas).
  */
 export async function createMobileServices({
   db,
@@ -55,9 +70,15 @@ export async function createMobileServices({
   getEngine: loadEngineFn = loadEngine,
   safetyCopy = null,
   migrations = MIGRATIONS,
+  folder = null,
+  device = null,
+  syncTiming = {},
 } = /** @type {any} */ ({})) {
   if (!db) throw new Error('Falta la base de datos');
   const latestSchema = migrations[migrations.length - 1].version;
+  // Sin un id guardado fuera de la base no se sincroniza: dos dispositivos con el mismo id se pisarían.
+  const deviceId = isDeviceId(device?.id) ? device.id : null;
+  const settingsDefaults = { backupFolder: '', deviceName: cleanDeviceName(device?.name, 'Teléfono') };
 
   let enginePromise = null;
   const getEngine = () => {
@@ -91,11 +112,31 @@ export async function createMobileServices({
   migrate(db, migrations);
 
   /** @type {import('../../core/db/repositories.mjs').Repositories|null} */
-  let repos = createRepositories(db, { now, settingsDefaults: { backupFolder: '' } });
+  let repos = createRepositories(db, { now, settingsDefaults });
   const r = () => {
     if (!repos) throw new Error('La base de datos está cerrada');
     return repos;
   };
+
+  const sync = createMobileSync({
+    folder: deviceId ? folder : null,
+    deviceId: deviceId ?? globalThis.crypto.randomUUID(),
+    appVersion,
+    now,
+    exclusive,
+    repos: r,
+    getEngine,
+    safetyCopy,
+    timing: syncTiming,
+  });
+  sync.init(repos.settings.get());
+
+  /** Después de un cambio del usuario: el archivo de sincronización se escribe dentro de un rato. */
+  const afterChange = (promise) =>
+    promise.then((value) => {
+      sync.afterChange();
+      return value;
+    });
 
   async function assertGenVersion(name) {
     if (typeof name !== 'string' || !name) throw new Error('Falta la versión de generación');
@@ -144,7 +185,7 @@ export async function createMobileServices({
       detectLocal: unavailable(UNAVAILABLE.localWorlds),
 
       add: (input) =>
-        exclusive(async () => {
+        afterChange(exclusive(async () => {
           if (!isObject(input)) throw new Error('Mundo: faltan los datos');
           if (input.seed == null || String(input.seed).trim() === '') throw new Error('Falta la seed');
           const engine = await getEngine();
@@ -157,10 +198,10 @@ export async function createMobileServices({
             await assertGenVersion(genVersion);
           }
           return r().worlds.add({ ...input, seed, genVersion });
-        }),
+        })),
 
       update: (id, patch) =>
-        exclusive(async () => {
+        afterChange(exclusive(async () => {
           const rep = r();
           const world = rep.worlds.get(id);
           if (!world) throw new Error('No existe ese mundo');
@@ -169,12 +210,12 @@ export async function createMobileServices({
             if (safetyCopy) await safetyCopy('pre-gen-change');
           }
           return r().worlds.update(id, patch);
-        }),
+        })),
 
       remove: (id) =>
-        exclusive(async () => {
+        afterChange(exclusive(async () => {
           r().worlds.remove(id);
-        }),
+        })),
 
       export: unavailable(UNAVAILABLE.worldFiles),
       previewImport: unavailable(UNAVAILABLE.worldFiles),
@@ -184,24 +225,24 @@ export async function createMobileServices({
     marks: {
       list: (worldId, dim) => exclusive(async () => r().marks.list(worldId, dim)),
       set: (worldId, input) =>
-        exclusive(async () => {
+        afterChange(exclusive(async () => {
           if (isObject(input) && typeof input.genVersion === 'string') await assertGenVersion(input.genVersion);
           return r().marks.set(worldId, input);
-        }),
+        })),
       clear: (worldId, key) =>
-        exclusive(async () => {
+        afterChange(exclusive(async () => {
           r().marks.clear(worldId, key);
-        }),
+        })),
     },
 
     markers: {
       list: (worldId, dim) => exclusive(async () => r().markers.list(worldId, dim)),
-      create: (worldId, input) => exclusive(async () => r().markers.create(worldId, input)),
-      update: (id, patch) => exclusive(async () => r().markers.update(id, patch)),
+      create: (worldId, input) => afterChange(exclusive(async () => r().markers.create(worldId, input))),
+      update: (id, patch) => afterChange(exclusive(async () => r().markers.update(id, patch))),
       remove: (id) =>
-        exclusive(async () => {
+        afterChange(exclusive(async () => {
           r().markers.remove(id);
-        }),
+        })),
     },
 
     search: {
@@ -225,13 +266,23 @@ export async function createMobileServices({
       restore: unavailable(UNAVAILABLE.backups),
     },
 
+    sync: {
+      status: async () => sync.status(),
+      now: () => sync.now(),
+    },
+
     settings: {
       get: () => exclusive(async () => r().settings.get()),
-      set: (patch) =>
-        exclusive(async () => {
-          if (isObject(patch) && patch.backupFolder !== undefined) throw new Error(UNAVAILABLE.backups);
-          return r().settings.set(patch);
-        }),
+      set: async (patch) => {
+        if (isObject(patch) && patch.backupFolder !== undefined) throw new Error(UNAVAILABLE.backups);
+        // La carpeta de sincronización es el permiso que dio el selector de Android (content://…).
+        if (isObject(patch) && typeof patch.syncFolder === 'string') await sync.checkFolder(patch.syncFolder.trim());
+        return exclusive(async () => {
+          const settings = r().settings.set(patch);
+          sync.settingsChanged(settings);
+          return settings;
+        });
+      },
     },
 
     dialog: {
@@ -240,12 +291,27 @@ export async function createMobileServices({
       openFile: unavailable(UNAVAILABLE.dialogs),
     },
 
-    /** Cierra la base. Después de esto cualquier llamada falla. */
-    close: () =>
-      exclusive(async () => {
+    /**
+     * Empieza la sincronización en segundo plano (solo la app de verdad; las pruebas usan
+     * `sync.now()`). `close()` la detiene.
+     */
+    startBackgroundSync: () => sync.start(),
+
+    /** La app volvió al frente o se fue al fondo (eventos de la ventana, ver host.mjs). */
+    lifecycle: {
+      foreground: () => sync.foreground(),
+      background: () => sync.background(),
+    },
+
+    /** Detiene la sincronización y cierra la base. Después de esto cualquier llamada falla. */
+    close: async () => {
+      sync.stop();
+      await sync.idle();
+      return exclusive(async () => {
         repos = null;
         db.close();
-      }),
+      });
+    },
   };
 }
 

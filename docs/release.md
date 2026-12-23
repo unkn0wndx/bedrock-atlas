@@ -1,6 +1,6 @@
-# Instalador y actualizaciones
+# Instalador, APK y actualizaciones
 
-Cómo se arma el instalador de Windows, cómo se publica una versión y cómo le llega a quien ya tiene la app. La decisión y el porqué están en [ADR 0007](decisions/0007-instalador-y-actualizaciones.md).
+Cómo se arman el instalador de Windows y el APK de Android, cómo se publica una versión y cómo le llega a quien ya tiene la app. La decisión del instalador y el porqué están en [ADR 0007](decisions/0007-instalador-y-actualizaciones.md); la app de Android, en [`android.md`](android.md).
 
 ## Lo que hay
 
@@ -11,7 +11,9 @@ Cómo se arma el instalador de Windows, cómo se publica una versión y cómo le
 | `build/make-icon.mjs` | Dibuja el ícono (`npm run icon`). Cambia el ícono aquí, no a mano |
 | `build/installer.nsh` | Ajuste del instalador: siempre solo para el usuario actual, sin administrador |
 | `app/electron/updater.mjs` | Busca, descarga e instala versiones nuevas (electron-updater) |
-| `.github/workflows/release.yml` | Al subir un tag `v*`, arma el instalador y lo sube a GitHub Releases |
+| `.github/workflows/release.yml` | Al subir un tag `v*`, arma el instalador y el APK y los sube a GitHub Releases |
+| `app/android/app/build.gradle` | Firma del APK con la llave que llega por variables de entorno (`signingConfigs.release`) |
+| `scripts/android-signing-setup.ps1` | Crea la llave del APK y sube sus secretos a GitHub. Se corre una sola vez |
 
 ## Armar el instalador en tu PC
 
@@ -60,9 +62,16 @@ Solo lo que la app usa al correr (lista `files` de `electron-builder.yml`): `app
 
    El tag tiene que ser `v` + la versión de `package.json`; si no coinciden, el workflow se detiene.
 
-2. El workflow **Publicar versión** (`release.yml`) corre en Windows: `npm ci`, `npm test`, compila la interfaz, arma la app, le pasa la prueba de humo, crea un **borrador** en GitHub Releases y sube ahí el instalador, `latest.yml` y el `.blockmap`. El borrador se crea antes de subir porque electron-builder sube los tres archivos a la vez y, si no existe, cada subida crea uno propio (pasó en v0.1.0).
+2. El workflow **Publicar versión** (`release.yml`) tiene tres trabajos:
+   - **draft** (Linux, unos segundos): revisa que el tag coincida con `package.json` y crea el **borrador** en GitHub Releases. Va primero porque electron-builder sube sus tres archivos a la vez y, si el borrador no existe, cada subida crea uno propio (pasó en v0.1.0).
+   - **windows**: `npm ci`, `npm test`, compila la interfaz, arma la app, le pasa la prueba de humo y sube al borrador el instalador, `latest.yml` y el `.blockmap`.
+   - **android** (Linux, al mismo tiempo que el de Windows): `npm ci`, `npm test`, compila la UI del teléfono, arma el APK firmado (`assembleRelease`, con R8), revisa la firma con `apksigner` y lo sube al borrador como `Bedrock-Atlas-<versión>.apk` (`gh release upload --clobber`, así volver a correrlo lo reemplaza). También agrega a las notas una línea para Android.
 
-3. En GitHub, abre el borrador, escribe qué cambió y dale **Publicar**. Hasta ese momento nadie lo ve: la app instalada solo toma versiones publicadas (no borradores ni pre-release).
+   Los dos últimos no dependen uno del otro: si el APK falla, el instalador sale igual. **Si faltan los secretos de la firma**, el trabajo de Android no arma nada, termina en verde con el aviso "Sin APK de Android" y la versión sale solo con el instalador. Después de crear los secretos se puede volver a correr solo ese trabajo (en la página del workflow, «Re-run jobs» → android).
+
+   Si el trabajo de Windows falla, el borrador queda creado y sin instalador: corrige y vuelve a correr el workflow (reusa el mismo borrador), o bórralo en GitHub.
+
+3. En GitHub, abre el borrador, revisa que estén el instalador y el APK, escribe qué cambió y dale **Publicar**. Hasta ese momento nadie lo ve: la app instalada solo toma versiones publicadas (no borradores ni pre-release).
 
 Para que el workflow publique directo sin borrador, cambia `releaseType: draft` por `release` en `electron-builder.yml`.
 
@@ -74,6 +83,62 @@ Para que el workflow publique directo sin borrador, cambia `releaseType: draft` 
 - Si algo falla (sin internet, sin versiones publicadas), Ajustes lo dice en una línea y la app sigue igual. El detalle queda en la consola con el prefijo `[atlas] Actualizaciones:`.
 - Actualizar la app no cambia los datos ni la versión de generación de ningún mundo (regla 4 de `AGENTS.md`).
 - En desarrollo (`npm start`, `npm run dev`), en el navegador y en la prueba de humo no se busca nada: Ajustes dice "Las actualizaciones funcionan en la app instalada".
+
+## El APK de Android
+
+Un solo archivo, `Bedrock-Atlas-<versión>.apk`, junto al instalador en cada versión. La versión y el `versionCode` salen de `package.json` (`0.2.0` → 200), así que cada versión nueva se puede instalar encima de la anterior.
+
+### La llave de firma
+
+Android solo instala una versión nueva encima de la que ya está si las dos están firmadas con **la misma llave**. La llave se crea una vez, la guarda el dueño del repositorio y GitHub Actions la usa desde cuatro secretos del repositorio:
+
+| Secreto | Qué es |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | El archivo de la llave (`.jks`) en base64 |
+| `ANDROID_KEYSTORE_PASSWORD` | La contraseña del archivo |
+| `ANDROID_KEY_ALIAS` | El nombre de la llave dentro del archivo (`bedrock-atlas`) |
+| `ANDROID_KEY_PASSWORD` | La contraseña de la llave (la misma que la del archivo: el formato PKCS12 no admite dos) |
+
+**Si se pierde la llave**, las versiones nuevas ya no se pueden instalar encima: quien tenga la app tendría que desinstalarla, y al desinstalar se borran sus datos del teléfono (lo que ya se sincronizó con la PC se recupera). Por eso el script deja la llave fuera del repositorio, con su archivo de claves al lado, y pide hacer un respaldo. `.gitignore` deja fuera `*.jks`, `*.keystore` y `keystore.properties`.
+
+### Crear la llave (una vez)
+
+En la PC del dueño, desde la carpeta del repositorio:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\android-signing-setup.ps1
+```
+
+(`-ExecutionPolicy Bypass` solo vale para esa ventana: Windows no deja correr scripts sueltos si no.) El script:
+
+1. Busca el `keytool` de Android Studio (`jbr\bin`) o el de `JAVA_HOME`.
+2. Pregunta dónde guardar la llave; sugiere `OneDrive\Bedrock Atlas\Firma de Android` (o Documentos si no hay OneDrive) y no acepta una carpeta dentro del repositorio.
+3. Crea `bedrock-atlas-release.jks` (RSA de 4096 bits, unos 27 años de validez) con una contraseña de 32 letras y números al azar, y al lado `bedrock-atlas-release-claves.txt` con el alias, la contraseña y la huella SHA-256. **Nunca muestra la contraseña.**
+4. Sube los cuatro secretos:
+   - **Con la herramienta `gh` instalada y con sesión**, solo (`gh secret set`).
+   - **Sin `gh`** (o sin sesión): explica cómo instalarla (`winget install GitHub.cli`, abrir otra ventana de PowerShell y `gh auth login`) y, mientras tanto, guía para pegarlos a mano en GitHub (el repositorio → **Settings → Secrets and variables → Actions → New repository secret**): abre esa página si quieres y copia cada valor al portapapeles, uno por uno, cuando presionas Enter. Al final limpia el portapapeles.
+
+Si ya hay una llave en la carpeta elegida, la usa y no crea otra: volver a correrlo sirve para subir los secretos otra vez (por ejemplo, después de instalar `gh`).
+
+### Armar el APK firmado en tu PC
+
+```powershell
+npm run android:sync
+$env:ANDROID_KEYSTORE_PATH = "$env:OneDrive\Bedrock Atlas\Firma de Android\bedrock-atlas-release.jks"
+$env:ANDROID_KEY_ALIAS = 'bedrock-atlas'
+$env:ANDROID_KEYSTORE_PASSWORD = '<del archivo de claves>'; $env:ANDROID_KEY_PASSWORD = $env:ANDROID_KEYSTORE_PASSWORD
+cd app\android; .\gradlew.bat assembleRelease
+```
+
+Queda en `app/android/app/build/outputs/apk/release/app-release.apk`. Sin esas variables sale `app-release-unsigned.apk`, que Android no instala; con algunas y no todas, Gradle se detiene y dice cuáles faltan. La versión de depuración (`npm run android:build`) no las necesita.
+
+### Instalarlo en el teléfono
+
+1. En el teléfono, abre la [última versión](https://github.com/unkn0wndx/bedrock-atlas/releases/latest) y descarga `Bedrock-Atlas-<versión>.apk`.
+2. Ábrelo desde la notificación de la descarga o desde la app Archivos. La primera vez, Android pide permiso para instalar apps desde ese navegador o esa app: **Configuración** → activa **Permitir de esta fuente** y vuelve.
+3. **Instalar**. Como no viene de la Play Store, Play Protect puede preguntar: elige instalar de todos modos.
+
+**Actualizar:** la app del teléfono no se actualiza sola. Descarga el APK de la versión nueva y ábrelo igual: se instala encima y tus datos se quedan. Si Android dice que la app no se instaló porque entra en conflicto con la que ya tienes, es que la instalada está firmada con otra llave (por ejemplo, una versión de depuración); solo en ese caso hay que desinstalar primero, y eso borra lo que no esté sincronizado.
 
 ## Dónde se publican las versiones
 

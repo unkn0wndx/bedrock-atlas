@@ -1,0 +1,123 @@
+// Lo que el Worker de los datos le pide a la ventana. Los plugins nativos de Capacitor solo
+// se pueden llamar desde la ventana; la base vive en el Worker. Para sincronizar, el Worker
+// decide todo (qué leer, cómo unir, qué escribir) y la ventana solo hace las operaciones del
+// plugin FolderAccess (app/mobile/folder-access.mjs) y le devuelve el resultado.
+//
+// Mensajes, además de las llamadas de window.atlas (app/mobile/bridge.mjs):
+//   Worker → ventana: { kind: 'host', id, op, args }
+//   ventana → Worker: { kind: 'host-reply', id, ok: true, value } | { kind: 'host-reply', id, ok: false, error: { message, code } }
+//   ventana → Worker: { kind: 'event', name: 'foreground' | 'background' }
+//
+// Sin DOM: se prueba con Node.
+
+/**
+ * Operaciones que la ventana sabe hacer. Cada una devuelve una promesa.
+ * - device()                      → { id, name }: id de este dispositivo (fuera de la base) y su nombre.
+ * - access(uri)                   → boolean: ¿sigue el permiso para la carpeta?
+ * - describe(uri)                 → { name, documentId, authority, provider }: para mostrar la carpeta.
+ * - list(uri)                     → [{ name, size, lastModified }]: los archivos de la carpeta.
+ * - read(uri, name)               → texto UTF-8 del archivo.
+ * - write(uri, name, text)        → { size, mode }: escribe (o reemplaza) el archivo.
+ * - forget(uri)                   → suelta el permiso de una carpeta que ya no se usa.
+ */
+export const HOST_OPS = Object.freeze(['device', 'access', 'describe', 'list', 'read', 'write', 'forget']);
+
+/** Eventos de la ventana: la app volvió al frente o se fue al fondo. */
+export const HOST_EVENTS = Object.freeze(['foreground', 'background']);
+
+/** Cuánto se espera una respuesta de la ventana (el proveedor de OneDrive puede tardar en bajar un archivo). */
+export const HOST_TIMEOUT_MS = 90_000;
+
+/**
+ * Del lado del Worker: `call(op, ...args)` manda el pedido y espera la respuesta;
+ * `receive(msg)` entrega las respuestas (devuelve true si el mensaje era una).
+ * @param {(msg: any) => void} post   self.postMessage
+ */
+export function createHostClient(post, { timeoutMs = HOST_TIMEOUT_MS, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
+  let nextId = 1;
+  /** @type {Map<number, { resolve: (v: any) => void, reject: (e: Error) => void, timer: any }>} */
+  const pending = new Map();
+
+  function call(op, ...args) {
+    if (!HOST_OPS.includes(op)) return Promise.reject(new Error(`Operación desconocida: ${op}`));
+    return new Promise((resolve, reject) => {
+      const id = nextId++;
+      const timer = setTimer(() => {
+        pending.delete(id);
+        reject(hostError({ message: 'El teléfono tardó demasiado en responder. Se vuelve a intentar solo.', code: 'TIMEOUT' }));
+      }, timeoutMs);
+      pending.set(id, { resolve, reject, timer });
+      try {
+        post({ kind: 'host', id, op, args });
+      } catch (error) {
+        clearTimer(timer);
+        pending.delete(id);
+        reject(new Error(`No se pudo enviar el pedido (${op}): ${error?.message ?? error}`));
+      }
+    });
+  }
+
+  function receive(msg) {
+    if (msg?.kind !== 'host-reply') return false;
+    const call = pending.get(msg.id);
+    if (!call) return true;
+    pending.delete(msg.id);
+    clearTimer(call.timer);
+    if (msg.ok) call.resolve(msg.value);
+    else call.reject(hostError(msg.error));
+    return true;
+  }
+
+  return { call, receive };
+}
+
+/**
+ * La carpeta de sincronización (FolderPort de sync-folder.mjs) sobre `call` de createHostClient.
+ * @param {(op: string, ...args: any[]) => Promise<any>} call
+ * @returns {import('./sync-folder.mjs').FolderPort}
+ */
+export function createFolderPort(call) {
+  return {
+    access: async (uri) => (await call('access', uri)) === true,
+    describe: (uri) => call('describe', uri),
+    list: async (uri) => {
+      const files = await call('list', uri);
+      return Array.isArray(files) ? files : [];
+    },
+    read: async (uri, name) => String(await call('read', uri, name)),
+    write: (uri, name, text) => call('write', uri, name, text),
+    forget: async (uri) => {
+      await call('forget', uri);
+    },
+  };
+}
+
+/**
+ * Del lado de la ventana: atiende un pedido del Worker con `host` (un objeto con las
+ * operaciones de HOST_OPS) y devuelve la respuesta a mandar. Nunca lanza.
+ * @param {Record<string, (...args: any[]) => Promise<any>>|null} host
+ * @param {{ id: number, op: string, args?: any[] }} msg
+ */
+export async function serveHostRequest(host, msg) {
+  const { id, op, args } = msg;
+  if (!HOST_OPS.includes(op) || typeof host?.[op] !== 'function') {
+    return { kind: 'host-reply', id, ok: false, error: { message: 'La carpeta de sincronización solo se puede usar en la app del teléfono.', code: 'UNAVAILABLE' } };
+  }
+  try {
+    const value = await host[op](...(Array.isArray(args) ? args : []));
+    return { kind: 'host-reply', id, ok: true, value: value ?? null };
+  } catch (error) {
+    return {
+      kind: 'host-reply',
+      id,
+      ok: false,
+      error: { message: String(error?.message || error || 'Algo falló en el teléfono.'), code: typeof error?.code === 'string' ? error.code : null },
+    };
+  }
+}
+
+function hostError(error) {
+  const out = new Error(error?.message || 'Algo falló en el teléfono.');
+  if (error?.code) /** @type {any} */ (out).code = error.code;
+  return out;
+}

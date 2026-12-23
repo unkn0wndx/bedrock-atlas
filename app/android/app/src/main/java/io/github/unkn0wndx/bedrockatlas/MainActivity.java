@@ -8,6 +8,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Plugins propios de la app (los de npm se registran solos). Tiene que ir antes de super.onCreate.
+        registerPlugin(FolderAccessPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

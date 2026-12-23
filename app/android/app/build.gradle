@@ -13,6 +13,25 @@ def appPackage = new groovy.json.JsonSlurper().parse(file('../../../package.json
 def appVersionParts = (appPackage.version =~ /^(\d+)\.(\d+)\.(\d+)/)[0]
 def appVersionCode = appVersionParts[1].toInteger() * 10000 + appVersionParts[2].toInteger() * 100 + appVersionParts[3].toInteger()
 
+// Firma de la versión que se publica (docs/release.md). La llave nunca está en el repositorio:
+// llega por variables de entorno (en GitHub Actions, de los secretos; el workflow escribe la llave
+// en una carpeta temporal y pasa su ruta):
+//   ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+// Sin ninguna, assembleRelease arma app-release-unsigned.apk (Android no lo instala) y la versión
+// de depuración sigue firmada con la llave de depuración. Con algunas y no todas, la versión de
+// producción no se arma: mejor un error claro que un APK sin firmar por accidente.
+def signingVars = ['ANDROID_KEYSTORE_PATH', 'ANDROID_KEYSTORE_PASSWORD', 'ANDROID_KEY_ALIAS', 'ANDROID_KEY_PASSWORD']
+def signingEnv = signingVars.collectEntries { [(it): System.getenv(it) ?: ''] }
+def releaseSigned = signingEnv.values().every { it }
+def signingMissing = signingEnv.values().any { it } && !releaseSigned ? signingEnv.findAll { !it.value }.keySet() : []
+def releaseKeystore = releaseSigned ? file(signingEnv.ANDROID_KEYSTORE_PATH) : null
+gradle.taskGraph.whenReady { graph ->
+    if (!graph.allTasks.any { it.project == project && it.name.toLowerCase().contains('release') }) return
+    if (signingMissing) throw new GradleException("Para firmar la versión faltan estas variables: ${signingMissing.join(', ')}.")
+    if (releaseKeystore != null && !releaseKeystore.isFile()) throw new GradleException("No encontré la llave de firma en ANDROID_KEYSTORE_PATH (${releaseKeystore}).")
+    if (!releaseSigned) logger.warn('Aviso: sin las variables ANDROID_KEYSTORE_*, la versión de producción sale sin firmar (docs/release.md).')
+}
+
 android {
     namespace = "io.github.unkn0wndx.bedrockatlas"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -28,8 +47,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (releaseSigned) {
+            release {
+                storeFile releaseKeystore
+                storePassword signingEnv.ANDROID_KEYSTORE_PASSWORD
+                keyAlias signingEnv.ANDROID_KEY_ALIAS
+                keyPassword signingEnv.ANDROID_KEY_PASSWORD
+            }
+        }
+    }
     buildTypes {
         release {
+            if (releaseSigned) signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

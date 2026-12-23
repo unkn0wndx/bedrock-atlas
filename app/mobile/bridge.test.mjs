@@ -8,7 +8,8 @@ import { MOBILE_METHODS } from '../../platform/mobile/methods.mjs';
 import { loadEngine } from '../../engine/index.mjs';
 import { openMemoryDatabase } from '../../platform/mobile/sqlite.mjs';
 import { createMobileServices, dispatch } from '../../platform/mobile/services.mjs';
-import { createWorkerAtlas } from './bridge.mjs';
+import { UNAVAILABLE } from '../../platform/mobile/services.mjs';
+import { createWorkerAtlas, notifyWorker } from './bridge.mjs';
 
 let sqlite3;
 let engine;
@@ -42,7 +43,43 @@ test('window.atlas tiene cada método del teléfono y nada más', async () => {
   }
   const exposed = Object.entries(atlas).flatMap(([ns, fns]) => Object.keys(fns).map((fn) => `${ns}.${fn}`));
   assert.deepEqual(exposed.sort(), [...MOBILE_METHODS].sort());
-  assert.equal(atlas.sync, undefined, 'sin atlas.sync, la sección de sincronizar no aparece');
+  assert.equal(typeof atlas.sync.now, 'function', 'con atlas.sync aparece la sección de sincronizar');
+  assert.equal((await atlas.sync.status()).state, 'off');
+});
+
+test('dialog.pickFolder abre el selector del plugin en la ventana; sin plugin, va al Worker y falla en español', async () => {
+  const picked = [];
+  const host = { pickFolder: async () => (picked.push(1), 'content://com.android.externalstorage.documents/tree/primary%3ADocuments') };
+  const atlas = createWorkerAtlas(await fakeWorker(), { host });
+  assert.equal(await atlas.dialog.pickFolder(), 'content://com.android.externalstorage.documents/tree/primary%3ADocuments');
+  assert.equal(picked.length, 1);
+  await assert.rejects(atlas.dialog.saveFile({}), { message: UNAVAILABLE.dialogs }, 'los demás diálogos siguen sin estar');
+
+  const without = createWorkerAtlas(await fakeWorker());
+  await assert.rejects(without.dialog.pickFolder(), { message: UNAVAILABLE.dialogs });
+});
+
+test('la ventana atiende los pedidos del Worker con el plugin y le avisa cuando la app se va al fondo', async () => {
+  const sent = [];
+  const port = { onmessage: null, onerror: null, postMessage: (msg) => sent.push(structuredClone(msg)) };
+  const host = {
+    list: async (uri) => [{ name: 'atlas-sync-x.json', size: 2, lastModified: 1, uri }],
+    read: async () => {
+      throw Object.assign(new Error('No está el archivo.'), { code: 'NOT_FOUND' });
+    },
+  };
+  createWorkerAtlas(port, { host });
+  port.onmessage({ data: { kind: 'host', id: 1, op: 'list', args: ['content://a/tree/b'] } });
+  port.onmessage({ data: { kind: 'host', id: 2, op: 'read', args: ['content://a/tree/b', 'n'] } });
+  port.onmessage({ data: { kind: 'host', id: 3, op: 'write', args: [] } });
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const byId = Object.fromEntries(sent.map((m) => [m.id, m]));
+  assert.deepEqual(byId[1], { kind: 'host-reply', id: 1, ok: true, value: [{ name: 'atlas-sync-x.json', size: 2, lastModified: 1, uri: 'content://a/tree/b' }] });
+  assert.deepEqual(byId[2].error, { message: 'No está el archivo.', code: 'NOT_FOUND' });
+  assert.equal(byId[3].error.code, 'UNAVAILABLE', 'una operación que el plugin no tiene');
+
+  notifyWorker(port, 'background');
+  assert.deepEqual(sent.at(-1), { kind: 'event', name: 'background' });
 });
 
 test('las llamadas van y vuelven, con errores en español', async () => {

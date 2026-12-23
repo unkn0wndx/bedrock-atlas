@@ -2,13 +2,15 @@
 
 Mapa de la seed y bitácora para tus mundos de **Minecraft Bedrock**, de PC o de Xbox. Ves dónde caen las aldeas, templos, fortalezas y demás estructuras; anotas cuáles ya encontraste o completaste, pones marcadores en tu base, tus cofres y tus portales, y todo se respalda solo en OneDrive.
 
-**[⬇ Descargar para Windows](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · [Todas las versiones](https://github.com/unkn0wndx/bedrock-atlas/releases)
+**[⬇ Descargar para Windows](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · **[⬇ Descargar para Android](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · [Todas las versiones](https://github.com/unkn0wndx/bedrock-atlas/releases)
 
 ![Mapa de un mundo con sus estructuras](docs/screenshots/mapa.png)
 
-Todo pasa en tu PC: no hay cuentas, servidores ni anuncios, y la app nunca modifica los archivos del juego.
+Todo pasa en tu PC y en tu teléfono: no hay cuentas, servidores ni anuncios, y la app nunca modifica los archivos del juego.
 
 ## Instalar
+
+### En Windows
 
 1. Entra a la [última versión](https://github.com/unkn0wndx/bedrock-atlas/releases/latest) y descarga `Bedrock-Atlas-Setup-<versión>.exe`.
 2. Ábrelo. Como el instalador no está firmado, Windows puede mostrar "Windows protegió su PC": da clic en **Más información** → **Ejecutar de todas formas**.
@@ -17,6 +19,16 @@ Todo pasa en tu PC: no hay cuentas, servidores ni anuncios, y la app nunca modif
 Después la app se **actualiza sola**: al abrir busca si hay una versión nueva, la descarga en segundo plano y la instala cuando la cierras (o desde Ajustes → Actualizaciones). Si la desinstalas, tus datos se quedan.
 
 Requisitos: Windows 10 u 11 de 64 bits.
+
+### En Android
+
+1. En el teléfono, entra a la [última versión](https://github.com/unkn0wndx/bedrock-atlas/releases/latest) y descarga `Bedrock-Atlas-<versión>.apk`.
+2. Ábrelo desde la descarga o desde la app Archivos. La primera vez, Android te pide permiso para instalar apps desde ahí: **Configuración** → activa **Permitir de esta fuente** y vuelve.
+3. Toca **Instalar**. Como no viene de la Play Store, Play Protect puede preguntar: elige instalar de todos modos.
+
+Para actualizar, descarga el APK de la versión nueva e instálalo encima: tus datos se quedan. La app del teléfono no se actualiza sola.
+
+Requisitos: Android 8 o más nuevo, con Chrome (o Android System WebView) al día.
 
 ## Qué puedes hacer
 
@@ -46,6 +58,10 @@ Tu base, cofres, portales y granjas, con notas y lo que guardas en cada lugar. S
 ![Pantalla de respaldos](docs/screenshots/respaldos.png)
 
 Un respaldo diario y al cerrar, a la carpeta que elijas (por defecto OneDrive), con las últimas 30 copias. Si cambias de PC, instalas la app, eliges la misma carpeta y restauras. También puedes **exportar un mundo** a un archivo `.atlas.json` y unirlo en otra PC sin borrar nada.
+
+### En el teléfono, con lo mismo que en la PC
+
+La app de Android tiene el mismo mapa, los estados de las estructuras, los marcadores y las herramientas. Para tener lo mismo en los dos, elige en Ajustes → Sincronización la carpeta **Bedrock Atlas › Sincronización** de OneDrive (la misma que usa la PC): se pasan los mundos, los marcadores y las estructuras revisadas, también lo que borras.
 
 ### Mundos de PC y de Xbox
 
@@ -91,7 +107,8 @@ npm run probe -- --seed=-899768065723880815 --game=1.21.132 --radius=1500
 ```
 
 - Recompilar el motor (necesita Emscripten): [`docs/engine-update.md`](docs/engine-update.md).
-- Publicar una versión (tag `v*` → GitHub Actions arma el instalador): [`docs/release.md`](docs/release.md).
+- Publicar una versión (tag `v*` → GitHub Actions arma el instalador y el APK): [`docs/release.md`](docs/release.md).
+- App de Android (compilar, probar en el emulador, sincronización): [`docs/android.md`](docs/android.md).
 - [`AGENTS.md`](AGENTS.md): guía para quien retome el trabajo.
 - [`docs/architecture.md`](docs/architecture.md): capas, modelo de datos, respaldos y sincronización.
 - [`docs/decisions/`](docs/decisions/): decisiones importantes y por qué se tomaron.

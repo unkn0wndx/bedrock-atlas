@@ -10,14 +10,49 @@
 export const DB_FILE = '/atlas.db';
 /** Carpeta de OPFS donde el VFS guarda sus archivos. Cambiarla deja huérfanos los datos. */
 export const POOL_DIRECTORY = '.bedrock-atlas';
-/** atlas.db, su diario, dos copias de seguridad y archivos temporales. */
-const POOL_CAPACITY = 10;
+/** atlas.db, su diario, las copias de seguridad (hasta 7, más la que se está haciendo) y archivos temporales. */
+const POOL_CAPACITY = 16;
 
-/** Copias internas de seguridad: una por tipo, la nueva reemplaza a la anterior. */
-export const SAFETY_KINDS = /** @type {const} */ (['pre-migration', 'pre-gen-change']);
+/**
+ * Copias internas de seguridad y cuántas se guardan de cada tipo (las más viejas se borran):
+ * - pre-migration: antes de actualizar el esquema de la base.
+ * - pre-gen-change: antes de cambiar la generación de un mundo (a mano o porque llegó de otro dispositivo).
+ * - pre-sync: antes de aplicar el borrado de un mundo que llegó de otro dispositivo (ADR 0009).
+ */
+export const SAFETY_KEEP = Object.freeze({ 'pre-migration': 1, 'pre-gen-change': 3, 'pre-sync': 3 });
+export const SAFETY_KINDS = /** @type {Array<keyof typeof SAFETY_KEEP>} */ (Object.keys(SAFETY_KEEP));
 
-/** @param {string} kind */
-export const safetyFileName = (kind) => `/atlas-${kind}.db`;
+/**
+ * Nombre de una copia dentro del almacenamiento: `/atlas-pre-sync-20261222T210500123Z.db`.
+ * Sin fecha es el nombre de antes (una sola copia por tipo), que cuenta como la más vieja.
+ * @param {string} kind
+ * @param {string|null} [stamp]
+ */
+export const safetyFileName = (kind, stamp = null) => (stamp ? `/atlas-${kind}-${stamp}.db` : `/atlas-${kind}.db`);
+
+/** Fecha para el nombre de una copia: 2026-12-22T21:05:00.123Z → 20261222T210500123Z (se ordena como texto). */
+export const safetyStamp = (date) => date.toISOString().replace(/[-:.]/g, '');
+
+const SAFETY_RE = /^\/atlas-(pre-[a-z-]+?)(?:-(\d{8}T\d{9}Z))?\.db$/;
+
+/** Tipo y fecha de una copia a partir de su nombre, o null si no es una copia. */
+export function parseSafetyFileName(name) {
+  const m = typeof name === 'string' ? SAFETY_RE.exec(name) : null;
+  if (!m || !SAFETY_KINDS.includes(/** @type {any} */ (m[1]))) return null;
+  return { kind: m[1], stamp: m[2] ?? null };
+}
+
+/**
+ * Copias de un tipo que sobran (las más viejas), para quedarse con `keep`.
+ * @param {string[]} names nombres de los archivos del almacenamiento
+ */
+export function safetyCopiesToRemove(names, kind, keep) {
+  const copies = names
+    .map((name) => ({ name, info: parseSafetyFileName(name) }))
+    .filter((c) => c.info?.kind === kind)
+    .sort((a, b) => (a.info.stamp ?? '').localeCompare(b.info.stamp ?? ''));
+  return copies.slice(0, Math.max(0, copies.length - keep)).map((c) => c.name);
+}
 
 /**
  * Lo que acepta un parámetro de node:sqlite: número, texto, null, BigInt, bytes y booleanos
@@ -132,9 +167,9 @@ export function openMemoryDatabase(sqlite3) {
 /**
  * Abre (o crea) atlas.db en OPFS con el VFS "opfs-sahpool". Tiene que correr en un Worker.
  * @param {any} sqlite3  módulo ya iniciado (`await sqlite3InitModule()`)
- * @returns {Promise<{ conn: ReturnType<typeof wrapDatabase>, safetyCopy: (kind: string) => Promise<void>, location: string }>}
+ * @returns {Promise<{ conn: ReturnType<typeof wrapDatabase>, safetyCopy: (kind: string) => Promise<void>, listSafetyCopies: () => Array<{ name: string, kind: string, stamp: string|null }>, pool: any, location: string }>}
  */
-export async function openPersistentDatabase(sqlite3, { fileName = DB_FILE, directory = POOL_DIRECTORY } = {}) {
+export async function openPersistentDatabase(sqlite3, { fileName = DB_FILE, directory = POOL_DIRECTORY, now = () => new Date() } = {}) {
   if (typeof sqlite3.installOpfsSAHPoolVfs !== 'function') {
     throw new Error('Este teléfono no permite guardar la base de datos (falta OPFS en el WebView). Actualiza "Android System WebView" desde la Play Store.');
   }
@@ -153,12 +188,39 @@ export async function openPersistentDatabase(sqlite3, { fileName = DB_FILE, dire
     throw error;
   }
 
-  /** Copia la base tal como está a `atlas-<tipo>.db` dentro del mismo almacenamiento. */
+  /**
+   * Copia la base tal como está a `atlas-<tipo>-<fecha>.db` dentro del mismo almacenamiento y
+   * borra las más viejas de ese tipo (SAFETY_KEEP). Si falla, lanza: quien la pidió no sigue.
+   */
   async function safetyCopy(kind) {
     if (!SAFETY_KINDS.includes(/** @type {any} */ (kind))) throw new Error(`Copia de seguridad desconocida: "${kind}"`);
-    const bytes = sqlite3.capi.sqlite3_js_db_export(conn.raw.pointer);
-    await pool.importDb(safetyFileName(kind), bytes);
+    let bytes;
+    try {
+      bytes = sqlite3.capi.sqlite3_js_db_export(conn.raw.pointer);
+      const names = new Set(pool.getFileNames());
+      let at = now().getTime();
+      while (names.has(safetyFileName(kind, safetyStamp(new Date(at))))) at++;
+      await pool.importDb(safetyFileName(kind, safetyStamp(new Date(at))), bytes);
+    } catch (error) {
+      throw new Error(`No se pudo hacer la copia de seguridad interna: ${error?.message ?? error}`);
+    }
+    for (const name of safetyCopiesToRemove(pool.getFileNames(), kind, SAFETY_KEEP[kind])) {
+      try {
+        pool.unlink(name);
+      } catch {
+        // se vuelve a intentar con la próxima copia
+      }
+    }
   }
 
-  return { conn, safetyCopy, location: `OPFS/${directory}${fileName}` };
+  /** Las copias que hay, de la más nueva a la más vieja (para recuperarlas, ver docs/android.md). */
+  function listSafetyCopies() {
+    return pool
+      .getFileNames()
+      .map((name) => ({ name, ...parseSafetyFileName(name) }))
+      .filter((c) => c.kind)
+      .sort((a, b) => (b.stamp ?? '').localeCompare(a.stamp ?? ''));
+  }
+
+  return { conn, safetyCopy, listSafetyCopies, pool, location: `OPFS/${directory}${fileName}` };
 }
