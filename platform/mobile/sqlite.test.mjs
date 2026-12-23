@@ -71,12 +71,22 @@ test('una consulta preparada se puede usar muchas veces con otros parámetros', 
   }
 });
 
-test('rechaza los mismos valores que node:sqlite (undefined y booleanos)', () => {
+test('acepta lo mismo que node:sqlite: undefined no, booleanos como 1 y 0', () => {
   const { node, wasm, close } = both();
   try {
-    for (const bad of [undefined, true]) {
-      assert.throws(() => node.prepare('SELECT ? AS v').get(bad));
-      assert.throws(() => wasm.prepare('SELECT ? AS v').get(bad), /No se puede guardar el valor 1/);
+    assert.throws(() => node.prepare('SELECT ? AS v').get(undefined));
+    assert.throws(() => wasm.prepare('SELECT ? AS v').get(undefined), /No se puede guardar el valor 1/);
+    // Los booleanos: las versiones nuevas de Node 24 los guardan como 1 y 0 y las viejas los
+    // rechazan. El teléfono los acepta siempre, con el mismo resultado que las nuevas.
+    for (const [value, stored] of [[true, 1], [false, 0]]) {
+      assert.equal(wasm.prepare('SELECT ? AS v').get(value).v, stored);
+      let fromNode;
+      try {
+        fromNode = node.prepare('SELECT ? AS v').get(value).v;
+      } catch {
+        continue; // este Node todavía no acepta booleanos
+      }
+      assert.equal(fromNode, stored);
     }
     assert.throws(() => wasm.prepare('SELEC nada'), /syntax error/);
   } finally {
