@@ -1,0 +1,270 @@
+/* La guía de aldeanos. Lo común está en ../kit/guides.css. */
+
+.villagers-tabs {
+  flex-wrap: wrap;
+  scroll-margin-top: 16px;
+}
+
+.villagers-tabs button {
+  flex: 1 1 140px;
+}
+
+/* Elegir a la izquierda y el resultado a la derecha; en una columna, el selector se recoge. */
+.villagers-split {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.villagers-result,
+.villagers-picker-body,
+.villagers-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.villagers-result h2 {
+  scroll-margin-top: 16px;
+}
+
+.villagers-result > .btn,
+.villagers-start {
+  align-self: flex-start;
+}
+
+.villagers-chosen {
+  display: none;
+  align-items: center;
+  gap: 12px;
+}
+
+.villagers-chosen-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+/* Lleva al resultado, que en una columna queda abajo. */
+.villagers-narrow {
+  display: none;
+}
+
+@media (max-width: 991px) {
+  .villagers-narrow {
+    display: inline-flex;
+  }
+
+  .villagers-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .villagers-picker[data-open='false'] .villagers-picker-body {
+    display: none;
+  }
+
+  .villagers-picker[data-open='false'] .villagers-chosen {
+    display: flex;
+  }
+}
+
+.villagers-seller,
+.villagers-list-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.villagers-seller > div {
+  min-width: 0;
+}
+
+.villagers-list-head {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.villagers-list-head h2 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.villagers-list-head .btn[aria-pressed='true'] {
+  border-color: var(--text);
+  font-weight: 700;
+}
+
+.villagers-job-select {
+  flex: 0 1 220px;
+}
+
+.villagers-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.villagers-actions:empty {
+  display: none;
+}
+
+.villagers-small-title {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.villagers-note {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.villagers-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* ---------- un intercambio ---------- */
+
+.villagers-trades {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.villagers-trade,
+.villagers-block {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.villagers-trade {
+  padding: 10px 0;
+}
+
+.villagers-trade + .villagers-trade,
+.villagers-level + .villagers-level {
+  border-top: 1px solid var(--line);
+}
+
+.villagers-level + .villagers-level {
+  padding-top: 12px;
+}
+
+.villagers-art {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.villagers-part {
+  position: relative;
+}
+
+/* La cantidad, en la esquina como en el inventario. */
+.villagers-count {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.villagers-trade-text {
+  flex: 1 1 170px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.villagers-trade-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-weight: 600;
+}
+
+.villagers-tag {
+  padding: 1px 8px;
+  border: 1px solid var(--ok-line);
+  border-radius: 6px;
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  font-size: 12px;
+}
+
+.villagers-step {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* ---------- el experimento ---------- */
+
+.villagers-experiment {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.villagers-experiment summary {
+  min-height: var(--control-h);
+  padding: 11px 16px;
+  border-radius: var(--radius-lg);
+  color: var(--link);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.villagers-experiment-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 16px 16px;
+}
+
+.villagers-books {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.villagers-books > div {
+  display: flex;
+  gap: 8px;
+}
+
+.villagers-books dt {
+  flex: 0 0 84px;
+  color: var(--muted);
+}
+
+.villagers-books dt::first-letter {
+  text-transform: uppercase;
+}
+
+.villagers-books dd {
+  margin: 0;
+  min-width: 0;
+}

@@ -1,0 +1,73 @@
+// "¿Qué te sobra?": eliges lo que tienes y sale a quién vendérselo.
+
+import { useRef, useState } from 'react';
+import { ITEMS } from '../../../../../core/guides/villagers/items.mjs';
+import { toggled } from '../../../../../core/guides/villagers/memory.mjs';
+import { COMMON_SPARES, findBuyers, searchSpares } from '../../../../../core/guides/villagers/search.mjs';
+import Slot from '../kit/Slot.jsx';
+import SellerCard from './SellerCard.jsx';
+import { SearchField, itemRows } from './parts.jsx';
+
+export default function HaveView({ state, change, goTo, version }) {
+  const [query, setQuery] = useState('');
+  const [all, setAll] = useState(false);
+  const result = useRef(null);
+  const { have } = state;
+  const found = searchSpares(query, version);
+  const short = !all && !query.trim();
+  const shown = short ? found.filter((id) => COMMON_SPARES.includes(id) || have.includes(id)) : found;
+  const { sellers, cheapest } = findBuyers(have, version);
+
+  function showResult() {
+    result.current?.focus({ preventScroll: true });
+    result.current?.scrollIntoView({ block: 'start' });
+  }
+
+  const toggle = (id) => change((s) => ({ have: toggled(s.have, id) }));
+
+  return (
+    <div className="villagers-split">
+      <section className="guide-card">
+        <h2>¿Qué te sobra?</h2>
+        <SearchField label="Escribe o elige todo lo que tengas" value={query} onChange={setQuery} onEnter={() => found[0] && toggle(found[0])} />
+        {shown.length > 0 ? (
+          <div className="slot-grid">
+            {shown.map((id) => (
+              <Slot key={id} rows={itemRows(id)} label={ITEMS[id].name} selected={have.includes(id)} onClick={() => toggle(id)} />
+            ))}
+          </div>
+        ) : (
+          <p className="muted">Ningún aldeano compra eso.</p>
+        )}
+        <div className="villagers-actions">
+          {sellers.length > 0 && (
+            <button type="button" className="btn btn-sm btn-primary villagers-narrow" onClick={showResult}>
+              Ver a quién vendérselo
+            </button>
+          )}
+          {!query.trim() && found.length > COMMON_SPARES.length && (
+            <button type="button" className="btn btn-sm" aria-expanded={all} onClick={() => setAll(!all)}>
+              {all ? 'Ver solo lo más común' : `Ver las ${found.length} cosas que compran`}
+            </button>
+          )}
+          {have.length > 0 && (
+            <button type="button" className="btn btn-sm btn-outline" onClick={() => change({ have: [] })}>
+              Quitar todo
+            </button>
+          )}
+        </div>
+      </section>
+
+      <div className="villagers-result">
+        <h2 className="guide-subtitle" ref={result} tabIndex={-1} aria-live="polite">
+          {sellers.length ? `A quién vendérselo: ${sellers.length === 1 ? '1 opción' : `${sellers.length} opciones`}` : 'A quién vendérselo'}
+        </h2>
+        {have.length === 0 && <p className="muted">Elige lo que tengas de sobra. Primero sale quien te compra más cosas.</p>}
+        {have.length > 0 && sellers.length === 0 && <p className="muted">En la {version} nadie compra eso.</p>}
+        {sellers.map((s) => (
+          <SellerCard key={s.job} seller={s} tagOf={(t) => (cheapest.has(t) ? 'Pide menos' : null)} goTo={goTo} />
+        ))}
+      </div>
+    </div>
+  );
+}
