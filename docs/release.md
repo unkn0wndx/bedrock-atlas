@@ -86,7 +86,8 @@ Para que el workflow publique directo sin borrador, cambia `releaseType: draft` 
 - Cuando termina de descargar aparece "Actualización lista" en la barra lateral y en Ajustes. "Reiniciar e instalar" cierra la app como siempre (con su respaldo al cerrar), instala sin ventanas y la vuelve a abrir. Si no se instala en ese momento, se instala sola al cerrar la app.
 - Si algo falla (sin internet, sin versiones publicadas), Ajustes lo dice en una línea y la app sigue igual. El detalle queda en la consola con el prefijo `[atlas] Actualizaciones:`.
 - La app sabe dónde buscar por `resources/app-update.yml`, que electron-builder escribe al armar el instalador (no con `--dir`). Las versiones 0.2.0 y 0.3.0 de GitHub salieron sin ese archivo y no pueden actualizarse solas: quien las tenga instala a mano una vez la versión siguiente. Desde entonces el workflow revisa que el archivo esté antes de publicar.
-- Actualizar la app no cambia los datos ni la versión de generación de ningún mundo (regla 4 de `AGENTS.md`).
+- Actualizar la app no cambia los datos ni la versión de generación de ningún mundo (regla 4 de `AGENTS.md`). Si cambia el esquema de la base, antes hace un respaldo `pre-migration`.
+- Regresar a una versión anterior: si el esquema cambió, la vieja no abre la base ("es de una versión más nueva") y no la toca. Para volver a la 0.5.0 desde una más nueva hay que poner en lugar de `atlas.db` el respaldo `pre-migration`. La 0.5.0 no lo muestra en su lista porque no conoce los nombres con el dispositivo; si se quiere restaurar desde ahí, se renombra sin esa parte: `atlas-…-pre-migration_PC_1a2b3c4d.db` → `atlas-…-pre-migration.db`.
 - En desarrollo (`npm start`, `npm run dev`), en el navegador y en la prueba de humo no se busca nada: Ajustes dice "Las actualizaciones funcionan en la app instalada".
 
 ## El APK de Android

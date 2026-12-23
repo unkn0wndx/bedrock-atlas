@@ -101,6 +101,13 @@ export function replaceDatabase(path, source) {
   }
 }
 
+/** Copia una base cerrada tal cual, con los cambios que hayan quedado en su -wal. Sirve aunque esté dañada. */
+export function copyDatabase(from, to) {
+  for (const suffix of ['-wal', '-journal', '']) {
+    if (existsSync(`${from}${suffix}`)) copyFileSync(`${from}${suffix}`, `${to}${suffix}`);
+  }
+}
+
 /** Mueve una base cerrada con todos sus archivos. Si uno no se puede mover, los devuelve todos. */
 export function moveDatabase(from, to) {
   const moved = [];

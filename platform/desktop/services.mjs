@@ -57,16 +57,18 @@ import { backupFilePath, defaultBackupFolder, listBackupFiles, removeStaleTemps,
 import {
   DamagedDatabaseError,
   assertDatabaseHeader,
+  copyDatabase,
   inspectDatabaseFile,
   isDamagedError,
   isFileBusy,
   isIntact,
   openDatabase,
+  removeSidecarFiles,
   replaceDatabase,
 } from './database.mjs';
 import { assertOutsideGameFolder, isInside } from './folders.mjs';
 import { detectLocalWorlds } from './local-worlds.mjs';
-import { DB_FILE, DEVICE_SETTINGS, LAST_SEQ_KEY, STATUS_KEYS, localBackupFolder, saveDeviceSettings } from './recovery.mjs';
+import { DB_FILE, DEVICE_SETTINGS, LAST_SEQ_KEY, STATUS_KEYS, damagedFolder, localBackupFolder, saveDeviceSettings } from './recovery.mjs';
 import {
   WRITE_RETRIES,
   loadDeviceId,
@@ -409,25 +411,75 @@ export async function createServices({
     rep.meta.set(DAMAGED_KEY, null);
   }
 
+  /** Base con datos y esquema viejo: respaldo antes de migrar. */
+  async function backupBeforeMigrating(conn) {
+    const rep = repositoriesFor(conn);
+    try {
+      await makeBackup('pre-migration', { conn, rep });
+    } catch (error) {
+      if (isDamagedError(error)) throw error;
+      // Si la carpeta elegida no está (p. ej. un disco desconectado), se guarda junto a la base.
+      await makeBackup('pre-migration', { conn, rep, folder: localBackupFolder(dir) });
+    }
+  }
+
+  const trialPath = `${dbPath}.trial`;
+  function discardTrial() {
+    rmSync(trialPath, { force: true });
+    removeSidecarFiles(trialPath);
+  }
+
+  /** ¿Una base dañada en parte se puede actualizar y abrir sin perder mundos? Se prueba en una copia. */
+  function opensAfterMigrating() {
+    /** @type {import('node:sqlite').DatabaseSync|null} */
+    let conn = null;
+    try {
+      copyDatabase(dbPath, trialPath);
+      conn = openDatabase(trialPath);
+      const worlds = () => JSON.stringify(conn.prepare('SELECT id, name, seed FROM world NOT INDEXED ORDER BY id').all());
+      const before = worlds();
+      migrate(conn, migrations);
+      const rep = repositoriesFor(conn);
+      rep.settings.get();
+      rep.worlds.list();
+      return worlds() === before;
+    } catch {
+      return false;
+    } finally {
+      conn?.close();
+      discardTrial();
+    }
+  }
+
   async function open() {
     rmSync(`${dbPath}.restore`, { force: true }); // de una restauración que se cortó a la mitad
+    discardTrial();
     assertDatabaseHeader(dbPath);
     /** @type {import('node:sqlite').DatabaseSync|null} */
     let conn = null;
     try {
       conn = openDatabase(dbPath);
       const version = getSchemaVersion(conn);
+      let damaged = false;
       if (version > 0 && version < latestSchema) {
-        // Base con datos y esquema viejo: respaldo antes de migrar.
-        const rep = repositoriesFor(conn);
         try {
-          await makeBackup('pre-migration', { conn, rep });
-        } catch {
-          // Si la carpeta elegida no está (p. ej. un disco desconectado), se guarda junto a la base.
-          await makeBackup('pre-migration', { conn, rep, folder: localBackupFolder(dir) });
+          await backupBeforeMigrating(conn);
+        } catch (error) {
+          if (!isDamagedError(error)) throw error;
+          // Una base dañada no se puede respaldar. Si el usuario quiere abrirla así, antes de
+          // migrar se guarda una copia tal cual.
+          conn.close();
+          conn = null;
+          if (!ignoreDamage) throw new DamagedDatabaseError(undefined, { cause: error, openable: opensAfterMigrating() });
+          const aside = damagedFolder(dir, now());
+          mkdirSync(aside, { recursive: true });
+          copyDatabase(dbPath, join(aside, DB_FILE));
+          conn = openDatabase(dbPath);
+          damaged = true;
         }
       }
       migrate(conn, migrations);
+      if (damaged) noteDamage(repositoriesFor(conn));
       assertReadable(conn);
     } catch (error) {
       conn?.close();
@@ -435,7 +487,13 @@ export async function createServices({
       throw isDamagedError(error) ? new DamagedDatabaseError(undefined, { cause: error }) : readableDbError(error);
     }
     attach(conn);
-    saveDeviceSettings(dir, r().settings);
+    try {
+      saveDeviceSettings(dir, r().settings);
+    } catch (error) {
+      // Esa copia es solo por si la base se daña del todo: no impide abrir la app.
+      if (!isDamagedError(error)) throw error;
+      noteDamage();
+    }
   }
 
   await open();

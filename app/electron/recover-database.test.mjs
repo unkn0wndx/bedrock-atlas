@@ -2,11 +2,12 @@
 // respuestas del usuario en lugar del diálogo.
 
 import assert from 'node:assert/strict';
-import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
+import { LATEST_SCHEMA_VERSION, MIGRATIONS, getSchemaVersion } from '../../core/db/index.mjs';
 import { createRecovery } from '../../platform/desktop/recovery.mjs';
 import { createServices } from '../../platform/desktop/services.mjs';
 import { openWithRecovery } from './recover-database.mjs';
@@ -25,8 +26,10 @@ async function setup({ folder, name = 'PC', root = mkdtempSync(join(tmpdir(), 'a
   const dataDir = join(root, name);
   const dbPath = join(dataDir, 'atlas.db');
   const env = { OneDrive: join(root, 'OneDrive') };
+  /** Opciones de la app instalada: con otras `migrations` es una versión más nueva. */
+  const app = {};
   const create = async (options = {}) => {
-    const services = await createServices({ dataDir, env, now, hostName: name, ...options });
+    const services = await createServices({ dataDir, env, now, hostName: name, ...app, ...options });
     opened.push(services);
     return services;
   };
@@ -50,7 +53,7 @@ async function setup({ folder, name = 'PC', root = mkdtempSync(join(tmpdir(), 'a
     readdirSync(dataDir)
       .filter((f) => f.startsWith('Datos dañados'))
       .flatMap((f) => readdirSync(join(dataDir, f)).map((x) => `${f}/${x}`));
-  return { root, dataDir, dbPath, env, services, create, reopen, asked, asideFiles, advance: (ms) => (t += ms) };
+  return { root, dataDir, dbPath, env, app, services, create, reopen, asked, asideFiles, advance: (ms) => (t += ms) };
 }
 
 const world = (name) => ({ name, seed: '4242', platform: 'xbox', gameVersion: '1.21.132' });
@@ -62,10 +65,10 @@ function damage(path, offset = 0, length = 200) {
   closeSync(fd);
 }
 
-/** Daña solo la página de una tabla: el archivo abre y lo demás se puede leer. */
+/** Daña solo la página de una tabla o un índice: el archivo abre y lo demás se puede leer. */
 function damageTable(path, table) {
   const db = new DatabaseSync(path, { readOnly: true });
-  const { rootpage } = db.prepare("SELECT rootpage FROM sqlite_master WHERE type = 'table' AND name = ?").get(table);
+  const { rootpage } = db.prepare("SELECT rootpage FROM sqlite_master WHERE name = ?").get(table);
   const { page_size: size } = db.prepare('PRAGMA page_size').get();
   db.close();
   damage(path, (rootpage - 1) * size, size);
@@ -198,6 +201,18 @@ test('si solo una parte está dañada, el respaldo al cerrar lo descubre y al ab
   assert.equal((await services.backups.create()).kind, 'manual');
 });
 
+test('un daño en el índice de los ajustes no impide abrir: la próxima vez pregunta', async () => {
+  const s = await setup();
+  await s.services.worlds.add(world('Isla del norte'));
+  await s.services.close();
+  damageTable(s.dbPath, 'sqlite_autoindex_setting_1');
+  const services = await s.reopen('no debería preguntar todavía');
+  assert.equal((await services.worlds.list()).length, 1);
+  await services.close();
+  await s.reopen('Cerrar');
+  assert.match(s.asked[0].message, /Una parte/);
+});
+
 test('también lo descubre una llamada que topa con la parte dañada', async () => {
   const s = await partlyDamaged();
   await assert.rejects(s.services.markers.list(s.w.id), /Una parte de tus datos está dañada/);
@@ -205,6 +220,66 @@ test('también lo descubre una llamada que topa con la parte dañada', async () 
   await s.reopen('Cerrar');
   assert.match(s.asked[0].message, /Una parte/);
   assert.ok(s.asked[0].buttons.includes('Abrir así por ahora'));
+});
+
+/** Las migraciones de una versión más nueva de la app. */
+const nextVersion = (up) => [...MIGRATIONS, { version: LATEST_SCHEMA_VERSION + 1, name: 'siguiente', up }];
+
+const schemaOf = (path) => {
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    return getSchemaVersion(db);
+  } finally {
+    db.close();
+  }
+};
+
+test('al actualizar la app con una parte dañada se puede abrir así, y antes se guarda una copia tal cual', async () => {
+  const s = await partlyDamaged();
+  await s.services.close();
+  s.app.migrations = nextVersion((db) => db.exec('ALTER TABLE world ADD COLUMN extra TEXT'));
+  const services = await s.reopen('Abrir así');
+  assert.match(s.asked[0].message, /Una parte/);
+  assert.deepEqual((await services.worlds.list()).map((w) => w.name), ['Isla del norte']);
+  assert.equal(schemaOf(s.dbPath), LATEST_SCHEMA_VERSION + 1);
+  const copy = s.asideFiles().find((f) => f.endsWith('/atlas.db'));
+  assert.equal(schemaOf(join(s.dataDir, copy)), LATEST_SCHEMA_VERSION, 'la copia es de antes de actualizar');
+  assert.deepEqual(readdirSync(s.dataDir).filter((f) => f.includes('.trial')), []);
+  await services.close();
+
+  // Sigue dañada: la próxima vez vuelve a preguntar.
+  const restored = await s.reopen('Restaurar');
+  assert.equal(s.asked.length, 2);
+  assert.deepEqual(await restored.markers.list(s.w.id), []);
+});
+
+test('si con lo dañado no se puede actualizar, no ofrece abrir así y todo queda como estaba', async () => {
+  const s = await partlyDamaged();
+  await s.services.close();
+  s.app.migrations = nextVersion((db) => db.exec('CREATE TABLE copia AS SELECT * FROM marker'));
+  assert.equal(await s.reopen('Cerrar'), null);
+  assert.equal(s.asked[0].buttons.some((b) => b.startsWith('Abrir así')), false);
+  assert.equal(schemaOf(s.dbPath), LATEST_SCHEMA_VERSION);
+  assert.deepEqual(s.asideFiles(), []);
+  assert.deepEqual(readdirSync(s.dataDir).filter((f) => f.includes('.trial')), []);
+});
+
+test('avisa si al restaurar hay que volver a elegir la carpeta de sincronización', async () => {
+  const s = await setup({ folder: 'Mis copias' });
+  await s.services.worlds.add(world('Isla del norte'));
+  const { id } = await s.services.backups.create();
+  await s.services.close();
+  damage(s.dbPath);
+  await s.reopen('Cerrar');
+  assert.doesNotMatch(s.asked[0].detail, /vuelve a elegir la carpeta/);
+
+  // Recién actualizada desde una versión que no anotaba de quién es el respaldo ni los ajustes de la PC.
+  const old = join(s.env.OneDrive, 'Bedrock Atlas', 'Respaldos');
+  rmSync(join(s.dataDir, 'device-settings.json'));
+  mkdirSync(old, { recursive: true });
+  renameSync(join(s.root, 'Mis copias', id), join(old, id.replace(/_.*\.db$/, '.db')));
+  await s.reopen('Cerrar');
+  assert.match(s.asked[1].detail, /Si sincronizas con otros dispositivos, vuelve a elegir la carpeta en Ajustes/);
 });
 
 test('si no se puede apartar lo dañado, no se cambia nada', async () => {

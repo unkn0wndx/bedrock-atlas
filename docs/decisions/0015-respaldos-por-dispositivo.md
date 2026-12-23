@@ -34,6 +34,7 @@ Una revisión encontró casos en los que el usuario podía quedarse sin respaldo
 - Al elegir, los archivos dañados (`atlas.db`, `-wal`, `-shm`) pasan a `<datos de la app>\Datos dañados <fecha>\`.
 - La carpeta de respaldos es un ajuste que vive dentro de la base, y con la base dañada no se puede leer. Por eso los ajustes de esta PC (`backupFolder`, `syncFolder`, `deviceName`) se copian en `device-settings.json`, junto a ella.
 - El daño puede estar en una parte y la app abrir igual. Si un respaldo o una llamada topa con él, queda anotado en `meta` (`db.damaged`) y al abrir se corre `PRAGMA quick_check`. En ese caso el diálogo también deja abrir así. No se corre siempre porque en una base grande haría más lento cada arranque.
+- Al actualizar la app, una base dañada en parte no se puede respaldar antes de migrar. La versión anterior la abría, así que la nueva no debe dejar fuera a la persona: prueba en una copia si migra sin perder mundos y, si se puede, ofrece "Abrir así por ahora". Antes de migrar copia los archivos tal cual a `Datos dañados <fecha>`.
 
 ### Borrar un mundo hace antes un respaldo
 

@@ -19,9 +19,9 @@ function describeBackup(backup) {
 
 /**
  * Qué se le pregunta al usuario. `actions` va en el mismo orden que los botones.
- * @param {{ dbPath: string, folders: string[], backup: any, aside: string, openable: boolean }} info
+ * @param {{ dbPath: string, folders: string[], backup: any, aside: string, openable: boolean, forgetsSync?: boolean }} info
  */
-export function recoveryDialog({ dbPath, folders, backup, aside, openable }) {
+export function recoveryDialog({ dbPath, folders, backup, aside, openable, forgetsSync = false }) {
   const choices = [
     ...(backup ? [['restore', 'Restaurar ese respaldo']] : []),
     ...(openable ? [['open', 'Abrir así por ahora']] : []),
@@ -36,7 +36,7 @@ export function recoveryDialog({ dbPath, folders, backup, aside, openable }) {
     `${what}\nPuede pasar si la PC se apagó de golpe o si falla el disco. No hemos cambiado ni borrado nada.`,
     backup ? describeBackup(backup) : `No encontramos ningún respaldo que se pueda abrir. Buscamos en:\n${folders.join('\n')}`,
     backup
-      ? 'Si lo restauras, tus datos vuelven a como estaban ese día.'
+      ? `Si lo restauras, tus datos vuelven a como estaban ese día.${forgetsSync ? ' Si sincronizas con otros dispositivos, vuelve a elegir la carpeta en Ajustes.' : ''}`
       : 'Si tienes respaldos en otra carpeta, elige «Empezar sin datos», pon esa carpeta en Ajustes y restaura uno desde Respaldos.',
     `Si restauras o empiezas sin datos, el archivo dañado no se borra: se guarda aparte en\n${aside}`,
   ].join('\n\n');
@@ -74,7 +74,14 @@ export async function openWithRecovery({ create, createRecovery, ask, log = cons
     const recovery = createRecovery();
     const backup = recovery.findHealthyBackup();
     const aside = recovery.asideFolder();
-    const { actions, options } = recoveryDialog({ dbPath: recovery.dbPath, folders: recovery.folders, backup, aside, openable: !!error.openable });
+    const { actions, options } = recoveryDialog({
+      dbPath: recovery.dbPath,
+      folders: recovery.folders,
+      backup,
+      aside,
+      openable: !!error.openable,
+      forgetsSync: !!backup && recovery.forgetsSync(backup),
+    });
     const { response } = await ask(options);
     const action = actions[response] ?? 'close';
     if (action === 'close') return null;

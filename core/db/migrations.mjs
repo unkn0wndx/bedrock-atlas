@@ -231,13 +231,16 @@ export function migrate(db, migrations = MIGRATIONS) {
   const applied = [];
   for (const migration of migrations) {
     if (migration.version <= from) continue;
-    transaction(db, () => {
+    const done = transaction(db, () => {
+      // Otro proceso pudo aplicarla mientras tanto: repetirla dejaría la base sin poder abrirse.
+      if (getSchemaVersion(db) >= migration.version) return false;
       migration.up(db);
       db.prepare(
         "INSERT INTO meta (key, value) VALUES ('schema_version', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
       ).run(String(migration.version));
+      return true;
     });
-    applied.push(migration.version);
+    if (done) applied.push(migration.version);
   }
   return { from, to: Math.max(from, latest), applied };
 }

@@ -60,6 +60,18 @@ export function saveDeviceSettings(dataDir, settings) {
  *   summary: import('../../core/api/contract.mjs').Backup['summary'] }} HealthyBackup
  */
 
+/** Carpeta (que todavía no existe) donde se guardan los archivos dañados. */
+export function damagedFolder(dir, at) {
+  const pad = (n) => String(n).padStart(2, '0');
+  const base = join(
+    dir,
+    `Datos dañados ${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}-${pad(at.getMinutes())}-${pad(at.getSeconds())}`,
+  );
+  let folder = base;
+  for (let n = 2; existsSync(folder); n++) folder = `${base} (${n})`;
+  return folder;
+}
+
 /**
  * @param {{ dataDir: string, env?: Record<string, string|undefined>, now?: () => Date }} options
  */
@@ -93,18 +105,7 @@ export function createRecovery({ dataDir, env = process.env, now = () => new Dat
     return null;
   }
 
-  /** Carpeta (que todavía no existe) donde quedarían los archivos dañados. */
-  function asideFolder() {
-    const at = now();
-    const pad = (n) => String(n).padStart(2, '0');
-    const base = join(
-      dir,
-      `Datos dañados ${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}-${pad(at.getMinutes())}-${pad(at.getSeconds())}`,
-    );
-    let folder = base;
-    for (let n = 2; existsSync(folder); n++) folder = `${base} (${n})`;
-    return folder;
-  }
+  const asideFolder = () => damagedFolder(dir, now());
 
   /** Los ajustes de esta PC que debe tener la base nueva, o null para dejar los que trae. */
   function deviceSettingsFor(backup) {
@@ -169,5 +170,8 @@ export function createRecovery({ dataDir, env = process.env, now = () => new Dat
     }
   }
 
-  return { dbPath, folders, findHealthyBackup, asideFolder, recover };
+  /** ¿Al restaurar `backup` se pierde qué carpeta de sincronización usaba esta PC? */
+  const forgetsSync = (backup) => !known && !backup.own;
+
+  return { dbPath, folders, findHealthyBackup, forgetsSync, asideFolder, recover };
 }

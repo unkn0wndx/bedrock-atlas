@@ -43,6 +43,31 @@ test('una migración que falla no deja cambios a medias', () => {
   assert.ok(!tables(db).includes('extra'));
 });
 
+test('no repite una migración que otro proceso aplicó mientras tanto', () => {
+  const db = new DatabaseSync(':memory:');
+  migrate(db);
+  const v = LATEST_SCHEMA_VERSION;
+  const next = [
+    ...MIGRATIONS,
+    { version: v + 1, name: 'una', up: (d) => d.exec('ALTER TABLE world ADD COLUMN extra TEXT') },
+    { version: v + 2, name: 'otra', up: (d) => d.exec('ALTER TABLE marker ADD COLUMN extra TEXT') },
+  ];
+  let raced = false;
+  const late = {
+    prepare: (sql) => db.prepare(sql),
+    exec(sql) {
+      if (!raced) {
+        raced = true;
+        migrate(db, next); // el otro proceso termina justo antes de la primera transacción
+      }
+      return db.exec(sql);
+    },
+  };
+  assert.deepEqual(migrate(late, next).applied, []);
+  assert.equal(getSchemaVersion(db), v + 2);
+  assert.deepEqual(migrate(db, next).applied, [], 'la base sigue abriendo');
+});
+
 test('no abre una base de una versión más nueva de la app', () => {
   const db = new DatabaseSync(':memory:');
   migrate(db);
