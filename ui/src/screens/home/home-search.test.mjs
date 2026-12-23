@@ -8,7 +8,7 @@ const world = { id: 'w', genVersion: '1.21.60' };
 const search = (text, w = world) => searchHome(text, { world: w, caps: DESKTOP_CAPABILITIES });
 
 test('unas coordenadas llevan al mapa y no buscan nada más', () => {
-  assert.deepEqual(search('184, 70, -96'), { coords: { x: 184, y: 70, z: -96 }, features: [], nearest: [], nearestFirst: false });
+  assert.deepEqual(search('184, 70, -96'), { coords: { x: 184, y: 70, z: -96 }, features: [], topics: [], nearest: [], nearestFirst: false });
   assert.equal(search('184 -96', null).coords, null);
 });
 
@@ -21,6 +21,18 @@ test('una situación da su función, y una estructura también se busca en el ma
   assert.deepEqual(search('aldea', null).nearest, []);
   assert.equal(search('aldea').nearestFirst, true, 'quien escribe "aldea" busca una aldea');
   assert.equal(search('me morí').nearestFirst, false);
+});
+
+test('las guías del juego: el tema exacto, o la guía completa si se escribe su nombre', () => {
+  const iron = search('necesito hierro');
+  assert.deepEqual(iron.topics[0].params, { ore: 'iron' });
+  assert.ok(!iron.features.some((f) => f.id === 'mining'), 'la guía sobra si ya está su tema');
+  for (const [text, id] of [['pociones', 'potions'], ['encantar', 'enchanting'], ['aldeanos', 'villagers'], ['minar', 'mining']]) {
+    const { features, topics } = search(text);
+    assert.equal(features[0].id, id, text);
+    assert.ok(!topics.some((t) => t.guide === id), text);
+  }
+  assert.deepEqual(search('me morí').topics, []);
 });
 
 test('cada tipo que se ofrece tiene su dimensión', () => {

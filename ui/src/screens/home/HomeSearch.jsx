@@ -1,4 +1,4 @@
-// El buscador de Inicio: funciones, guías y situaciones ("me morí"), tus marcadores y notas,
+// El buscador de Inicio: funciones, situaciones ("me morí"), temas de las guías, tus marcadores y notas,
 // estructuras y biomas cercanos, y coordenadas. Mientras hay algo escrito, los resultados toman el
 // lugar del resto de la pantalla. Qué entiende está en home-search.mjs.
 
@@ -88,8 +88,8 @@ export default function HomeSearch({ world, phone, text, onText, onNavigate }) {
   const boxRef = useRef(null);
   const query = text.trim();
   const { list: saved, error } = useSaved(world, query);
-  const { coords, features, nearest, nearestFirst } = searchHome(query, { world, caps });
-  const total = (coords ? 1 : 0) + features.length + nearest.length + (saved?.length ?? 0);
+  const { coords, features, topics, nearest, nearestFirst } = searchHome(query, { world, caps });
+  const total = (coords ? 1 : 0) + features.length + topics.length + nearest.length + (saved?.length ?? 0);
 
   const toMap = (intent) => onNavigate('map', { intent });
   const readMore = (f) => onNavigate('guide', { page: f.id, returnTo: HERE });
@@ -160,6 +160,19 @@ export default function HomeSearch({ world, phone, text, onText, onNavigate }) {
           {coords && (
             <Group title="Coordenadas">
               <Row icon={<FeatureIcon icon="pin" />} title={`Ir a X ${coords.x}, Z ${coords.z}`} meta={`En el mapa de ${world.name}`} onPick={() => toMap({ type: 'pick', pick: { kind: 'coords', ...coords } })} />
+            </Group>
+          )}
+          {topics.length > 0 && (
+            <Group title="En las guías del juego">
+              {topics.map((t) => (
+                <Row
+                  key={`${t.guide}-${JSON.stringify(t.params)}`}
+                  icon={<FeatureIcon icon={`guide:${t.guide}`} />}
+                  title={t.title}
+                  meta={t.meta}
+                  onPick={() => onNavigate('guide', { page: t.guide, params: { ...t.params }, returnTo: HERE })}
+                />
+              ))}
             </Group>
           )}
           {features.length > 0 && (

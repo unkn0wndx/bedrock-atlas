@@ -7,10 +7,12 @@ import { BIOMES, biomeLabel, biomesFor } from '../../map/biomes.mjs';
 import { foldText, matchName, matchTypes, parseCoords } from '../../map/map-search.mjs';
 import { STRUCTURE_TYPES, isListedType, typeInfo } from '../../map/structure-types.mjs';
 import { searchFeatures, searchTerms } from '../guide/feature-search.mjs';
+import { searchTopics } from '../guides/topics.mjs';
 
 const MAX_FEATURES = 5;
 const FEW_FEATURES = 3;
 const MAX_NEAREST = 3;
+const MAX_TOPICS = 4;
 /** Con menos letras, cualquier estructura o bioma coincide. */
 const MIN_PLACE_LETTERS = 3;
 
@@ -43,17 +45,32 @@ export function nearestTargets(text, genVersion) {
 }
 
 /**
+ * Las funciones y, de las guías del juego, el tema exacto. Quien escribe "hierro" quiere su
+ * altura, no la guía; quien escribe "pociones" quiere la guía, no una poción cualquiera.
+ */
+function featuresAndTopics(text, caps) {
+  const words = searchTerms(text).join(' ');
+  const found = searchFeatures(text, FEATURES, caps);
+  const isGuide = (f) => f.category === 'guides' && matchName(words, `${f.title} ${f.short}`) === 2;
+  const whole = new Set(found.filter(isGuide).map((f) => f.open.page));
+  const topics = searchTopics(words, MAX_TOPICS, (t) => !whole.has(t.guide));
+  const inside = new Set(topics.map((t) => t.guide));
+  return { topics, features: found.filter((f) => f.category !== 'guides' || isGuide(f) || !inside.has(f.open.page)) };
+}
+
+/**
  * Lo que se encuentra sin ir a la base de datos.
  * @param {string} text
  * @param {{ world: import('../../../../core/api/contract.mjs').World|null, caps: import('../../../../core/api/capabilities.mjs').Capabilities }} ctx
  */
 export function searchHome(text, { world, caps }) {
   const coords = parseCoords(text);
-  if (coords) return { coords: world ? coords : null, features: [], nearest: [], nearestFirst: false };
+  if (coords) return { coords: world ? coords : null, features: [], topics: [], nearest: [], nearestFirst: false };
   const nearest = world ? nearestTargets(text, world.genVersion) : [];
   // Quien escribe "aldea" busca una aldea, no lo que la app hace con ellas.
   const nearestFirst = nearest.length > 0 && foldText(nearest[0].label).startsWith(searchTerms(text).join(' '));
-  return { coords: null, features: searchFeatures(text, FEATURES, caps).slice(0, nearestFirst ? FEW_FEATURES : MAX_FEATURES), nearest, nearestFirst };
+  const { features, topics } = featuresAndTopics(text, caps);
+  return { coords: null, topics, features: features.slice(0, nearestFirst ? FEW_FEATURES : MAX_FEATURES), nearest, nearestFirst };
 }
 
 /** Lo que se le pide a la base: sin las palabras que sobran ("dónde guardé mi hierro" → "hierro"). */
