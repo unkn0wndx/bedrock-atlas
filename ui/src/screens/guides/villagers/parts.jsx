@@ -193,7 +193,7 @@ export function ExperimentNote({ job, version, world, onFind }) {
                 </div>
               ))}
             </dl>
-            <p>En pantanos y selvas no hay aldeas: cría o cura a un aldeano ahí.</p>
+            <p>En pantanos y selvas no hay aldeas: lleva dos aldeanos y que críen ahí, o cura a un aldeano zombi que haya aparecido ahí. Uno de otro lugar sigue siendo de donde era.</p>
             {world && (
               <div className="villagers-actions">
                 {EXPERIMENT_BIOMES.map((p) => (
@@ -203,7 +203,7 @@ export function ExperimentNote({ job, version, world, onFind }) {
             )}
           </>
         )}
-        <p className="muted">Se prende al crear o editar el mundo. Hasta la 26.70 no es parte del juego normal.</p>
+        <p className="muted">Se prende al crear o editar el mundo, y después ya no se puede quitar. Hasta la 26.70 no es parte del juego normal.</p>
       </div>
     </details>
   );

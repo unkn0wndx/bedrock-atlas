@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { NEWEST_GUIDE_VERSION, guideVersion, inVersion } from '../version.mjs';
 import { compareVersions } from '../../worlds/game-version.mjs';
+import { ENCHANTMENTS } from '../enchanting/data.mjs';
 import { CHEAPER, CURE_NEEDS, EXPERIMENT_BOOKS, cureSteps, experimentNote, jobNeeds, jobSteps, traderFacts } from './how-to.mjs';
 import { ITEMS } from './items.mjs';
-import { JOBS, LEVELS, VILLAGER_TYPES, WANDERING_TRADER, jobInfo, sellerName } from './jobs.mjs';
+import { BOOKS_NEVER_SOLD, JOBS, LEVELS, VILLAGER_TYPES, WANDERING_TRADER, jobInfo, sellerName } from './jobs.mjs';
 import { VIEWS, cleanVillagers, needId, openWith } from './memory.mjs';
 import { COMMON_SPARES, GOALS, MILESTONES, findBuyers, findSellers, isSpare, isWant, jobLevels, searchSpares, searchWants, spareItems, tradesFit, tradesIn, wantInfo } from './search.mjs';
 import { amount, levelsText, mergeLevels, partText, priceText, recipeText, tradeNotes, tradeText } from './text.mjs';
@@ -216,4 +217,16 @@ test('se abre con lo que pide otra guía, y lo que no conoce se ignora', () => {
   for (const { id } of JOBS) assert.deepEqual(openWith(start, { job: id }), { ...start, view: 'jobs', job: id });
   for (const params of [{}, null, { want: 'toString' }, { job: 'nitwit' }]) assert.equal(openWith(start, params), start);
   assert.equal(jobInfo('nitwit'), null);
+});
+
+test('los libros que nadie vende son los que solo salen en cofres', () => {
+  const chestOnly = Object.values(ENCHANTMENTS).filter((e) => ['nether', 'ancient', 'ominous'].includes(e.source));
+  assert.equal(chestOnly.length, 3);
+  for (const e of chestOnly) assert.ok(BOOKS_NEVER_SOLD.includes(e.name), e.name);
+});
+
+test('desde la 1.21.70 el marco del cartógrafo no es seguro', () => {
+  const frame = (version) => tradesIn(version).filter((t) => t.get.item === 'item_frame');
+  assert.deepEqual(frame('1.21.60').map((t) => t.note), [undefined]);
+  assert.deepEqual(frame('1.21.70').map((t) => t.note), ['No les toca a todos.']);
 });

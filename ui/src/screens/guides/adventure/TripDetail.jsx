@@ -23,9 +23,10 @@ const PARTIES = [
  *   onParty: (party: 'solo'|'team') => void, onToggle: (row: string) => void, onEmpty: () => void,
  *   onStage: (stage: string) => void, onOpenTrip: (id: string|null) => void,
  *   onOpenGuide: import('../registry.js').GuideProps['onOpenGuide'], onFind: import('../registry.js').GuideProps['onFind'],
+ *   others: string|null,  el botón a la lista de destinos; null si el de arriba ya lleva ahí
  * }} props
  */
-export default function TripDetail({ headRef, id, version, world, notes, onParty, onToggle, onEmpty, onStage, onOpenTrip, onOpenGuide, onFind }) {
+export default function TripDetail({ headRef, id, version, world, notes, onParty, onToggle, onEmpty, onStage, onOpenTrip, onOpenGuide, onFind, others }) {
   const uid = useId();
   const stageRef = useRef(null);
   const plan = tripPlan(id, version, notes.party);
@@ -46,10 +47,12 @@ export default function TripDetail({ headRef, id, version, world, notes, onParty
 
   return (
     <>
-      <button type="button" className="btn btn-sm adventure-others" onClick={() => onOpenTrip(null)}>
-        <Icon name="back" size={16} />
-        Otras aventuras
-      </button>
+      {others && (
+        <button type="button" className="btn btn-sm adventure-others" onClick={() => onOpenTrip(null)}>
+          <Icon name="back" size={16} />
+          {others}
+        </button>
+      )}
 
       {gone && (
         <p className="notice notice-warn">

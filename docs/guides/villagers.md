@@ -28,7 +28,7 @@ Lo que no conoce no lo toma en cuenta.
 
 ## De dónde sale cada dato
 
-**Intercambios (confirmado).** Los archivos que publica Mojang en [bedrock-samples, `economy_trades`](https://github.com/Mojang/bedrock-samples/tree/main/behavior_pack/trading/economy_trades), uno por oficio. Se comparó toda la tabla con los de la 26.70 y con los de otras nueve versiones desde la 1.19.30 (nivel, cantidades, precio, opciones que se sortean y tipo de aldeano): sin diferencias. Hay dos excepciones: del comerciante errante solo está lo que aporta, no todo lo que ofrece, y del cartógrafo desde la 1.21.70 no se dice a cuántos les toca cada mapa, porque depende de dónde es. La [wiki, Trading](https://minecraft.wiki/w/Trading) sirvió para entenderlos; si no coinciden, manda el archivo.
+**Intercambios (confirmado).** Los archivos que publica Mojang en [bedrock-samples, `economy_trades`](https://github.com/Mojang/bedrock-samples/tree/main/behavior_pack/trading/economy_trades), uno por oficio. Se comparó toda la tabla con los de 32 versiones, de la 1.19.30 a la 26.70 (nivel, cantidades, precio, opciones que se sortean y tipo de aldeano): sin diferencias. Hay dos excepciones: del comerciante errante solo está lo que aporta, no todo lo que ofrece, y del cartógrafo desde la 1.21.70 no se dice a cuántos les toca cada mapa ni el marco, porque depende de dónde es: la pantalla dice "Puede venderlo" y "No les toca a todos". La [wiki, Trading](https://minecraft.wiki/w/Trading) sirvió para entenderlos; si no coinciden, manda el archivo.
 
 - Los precios son los de base. Suben con la demanda y bajan con los descuentos.
 - Lo que ya viene encantado cuesta el precio de base más 5 a 19 esmeraldas, así que va como rango.
@@ -46,9 +46,9 @@ Lo que no conoce no lo toma en cuenta.
 
 **Bloques de trabajo.** Las recetas, de [bedrock-samples, `recipes`](https://github.com/Mojang/bedrock-samples/tree/main/behavior_pack/recipes).
 
-**Nombres.** Los del juego, de [`es_MX.lang`](https://github.com/Mojang/bedrock-samples/blob/main/resource_pack/texts/es_MX.lang). La poción se dice "arrojadiza", como en la guía de pociones; el juego también le dice "de salpicadura". La ropa está descrita con palabras propias.
+**Nombres.** Los del juego, de [`es_MX.lang`](https://github.com/Mojang/bedrock-samples/blob/main/resource_pack/texts/es_MX.lang). La poción se dice "arrojadiza", como en la guía de pociones; el juego a esa le dice "de salpicadura", y la guía lo aclara. La ropa está descrita con palabras propias.
 
-**Cómo tener al aldeano.** [Villager](https://minecraft.wiki/w/Villager), [Village mechanics](https://minecraft.wiki/w/Village/Mechanics) y los datos de [`villager_v2.json`](https://github.com/Mojang/bedrock-samples/blob/main/behavior_pack/entities/villager_v2.json): el bloque a 16 bloques o menos, una cama para tomar oficio y reponer, hasta 2 reposiciones al día, y la experiencia de cada nivel (10, 70, 150 y 250).
+**Cómo tener al aldeano.** [Villager](https://minecraft.wiki/w/Villager), [Village mechanics](https://minecraft.wiki/w/Village/Mechanics) y los datos de [`villager_v2.json`](https://github.com/Mojang/bedrock-samples/blob/main/behavior_pack/entities/villager_v2.json): el bloque a 16 bloques o menos y casi a su altura (4 arriba o abajo), una cama para tomar oficio y reponer, hasta 2 reposiciones al día, y la experiencia de cada nivel (10, 70, 150 y 250).
 
 **Curar a un aldeano zombi.** [Zombie Villager](https://minecraft.wiki/w/Zombie_Villager) y [`zombie_villager_v2.json`](https://github.com/Mojang/bedrock-samples/blob/main/behavior_pack/entities/zombie_villager_v2.json). Desde la 1.20.40 tarda de 3 a 5 minutos; antes, 100 segundos. Desde la 1.20.30 solo cuenta la primera cura. Lo del sótano del iglú, de [Igloo](https://minecraft.wiki/w/Igloo).
 

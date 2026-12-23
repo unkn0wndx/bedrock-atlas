@@ -48,7 +48,11 @@ export default function AddWorldDialog({ open, from = null, onClose, onAdded, on
   );
 }
 
-function AddWorldForm({ from, onClose, onAdded, onShowLocal, genVersions, newestGenVersion, busy, setBusy }) {
+/**
+ * El formulario, sin el diálogo: también va en la primera pantalla de Inicio, sin «Cancelar» y con
+ * otro texto en el botón.
+ */
+export function AddWorldForm({ from = null, onClose, onAdded, onShowLocal, genVersions, newestGenVersion, busy, setBusy, submitLabel = 'Agregar mundo' }) {
   const caps = useCapabilities();
   const options = versionOptions(genVersions, newestGenVersion);
   const [platform, setPlatform] = useState(() => from?.platform ?? readLastPlatform());
@@ -161,11 +165,13 @@ function AddWorldForm({ from, onClose, onAdded, onShowLocal, genVersions, newest
       )}
 
       <div className="modal-actions">
-        <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>
-          Cancelar
-        </button>
+        {onClose && (
+          <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>
+            Cancelar
+          </button>
+        )}
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? 'Agregando…' : 'Agregar mundo'}
+          {busy ? 'Agregando…' : submitLabel}
         </button>
       </div>
     </form>

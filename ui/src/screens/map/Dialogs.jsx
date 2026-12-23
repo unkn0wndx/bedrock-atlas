@@ -9,7 +9,7 @@ import { Icon } from '../../map/icons.jsx';
 import { MarkerPinShape } from '../../map/MarkerBadge.jsx';
 import { initialChoice, stylePatch } from '../../map/marker-style.mjs';
 import { parseCoord } from '../../map/marks.mjs';
-import { MARKER_CATEGORY_LABELS } from '../../map/structure-types.mjs';
+import { DIM_LABELS, MARKER_CATEGORY_LABELS } from '../../map/structure-types.mjs';
 import { NAME_MAX, NOTE_MAX, limitHint } from '../../map/text-limits.mjs';
 import { ColorPicker, IconPicker } from './MarkerStylePicker.jsx';
 import { rescueFocus } from './rescue-focus.js';
@@ -75,7 +75,9 @@ function CoordInput({ value, invalid, onChange, ...rest }) {
  * Agregar o editar un marcador: nombre, categoría, coordenadas, color, ícono, nota y contenido.
  * Si `initial` trae `id`, se edita ese marcador. Al editar, color e ícono solo se mandan si
  * cambiaron (uno de una versión más nueva no se pierde: ver marker-style.mjs).
- * @param {{ initial: {id?: string, x: number, y: number|null, z: number, name?: string, category?: string, color?: string|null, icon?: string|null, note?: string|null, contents?: string|null}, dimLabel: string,
+ * Con `death` es el de "Morí aquí" (deathDraft): pide en qué dimensión, empieza en X y onSubmit
+ * recibe también `dim`.
+ * @param {{ initial: {id?: string, x: number|null, y: number|null, z: number|null, death?: boolean, dim?: string, hint?: string, name?: string, category?: string, color?: string|null, icon?: string|null, note?: string|null, contents?: string|null}, dimLabel: string,
  *   onSubmit: (data: object) => Promise<void>, onClose: () => void }} props
  */
 export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
@@ -83,13 +85,15 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
   const titleId = useId();
   const [name, setName] = useState(initial.name ?? '');
   const [category, setCategory] = useState(initial.category ?? 'other');
-  const [x, setX] = useState(String(initial.x));
+  const [dim, setDim] = useState(initial.dim);
+  const [x, setX] = useState(String(initial.x ?? ''));
   const [y, setY] = useState(initial.y == null ? '' : String(initial.y));
-  const [z, setZ] = useState(String(initial.z));
+  const [z, setZ] = useState(String(initial.z ?? ''));
   const [note, setNote] = useState(initial.note ?? '');
   const [contents, setContents] = useState(initial.contents ?? '');
   const [style, setStyle] = useState(() => initialChoice(initial));
   const editing = Boolean(initial.id);
+  const death = Boolean(initial.death);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [tried, setTried] = useState(false);
@@ -117,6 +121,7 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
         z: pz,
         note: note.trim() || null,
         contents: contents.trim() || null,
+        ...(death ? { dim } : {}),
         ...stylePatch(initial, style, !editing),
       });
     } catch (err) {
@@ -125,6 +130,33 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
     }
   }
 
+  const place = (
+    <>
+      {death && (
+        <Field label="Dimensión">
+          <select value={dim} onChange={(e) => setDim(e.target.value)}>
+            {Object.entries(DIM_LABELS).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <div className="map-dialog-row">
+        <Field label="X" error={tried && badX ? 'Número entero' : null}>
+          <CoordInput value={x} invalid={tried && badX} onChange={setX} data-autofocus={death ? '' : undefined} />
+        </Field>
+        <Field label="Y (opcional)" error={tried && badY ? 'Número entero' : null}>
+          <CoordInput value={y} invalid={tried && badY} onChange={setY} />
+        </Field>
+        <Field label="Z" error={tried && badZ ? 'Número entero' : null}>
+          <CoordInput value={z} invalid={tried && badZ} onChange={setZ} />
+        </Field>
+      </div>
+    </>
+  );
+
   return (
     <dialog ref={ref} className="map-dialog" aria-labelledby={titleId}>
       <form onSubmit={submit} noValidate>
@@ -132,14 +164,18 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
           <span className="marker-dialog-preview" aria-hidden="true">
             <MarkerPinShape marker={{ category, color: style.color, icon: style.icon }} />
           </span>
-          <h2 id={titleId}>{editing ? 'Editar marcador' : 'Agregar marcador'}</h2>
+          <h2 id={titleId}>{death ? 'Morí aquí' : editing ? 'Editar marcador' : 'Agregar marcador'}</h2>
           <button type="button" className="map-icon-btn" aria-label="Cerrar" onClick={onClose}>
             <Icon name="close" size={18} />
           </button>
         </div>
-        <p className="map-dialog-sub">En {dimLabel}. Solo se guarda en esta app, no en tu mundo.</p>
+        <p className="map-dialog-sub">
+          {death ? 'Escribe dónde fue. Al guardarlo queda como destino, para volver por tus cosas.' : `En ${dimLabel}. Solo se guarda en esta app, no en tu mundo.`}
+        </p>
+        {death && place}
+        {death && initial.hint && <p className="map-dialog-sub">{initial.hint}</p>}
         <Field label="Nombre" error={tried && badName ? 'Ponle un nombre.' : null}>
-          <input type="text" value={name} maxLength={NAME_MAX} data-autofocus aria-invalid={(tried && badName) || undefined} onChange={(e) => setName(e.target.value)} placeholder="Base principal" />
+          <input type="text" value={name} maxLength={NAME_MAX} data-autofocus={death ? undefined : ''} aria-invalid={(tried && badName) || undefined} onChange={(e) => setName(e.target.value)} placeholder="Base principal" />
         </Field>
         <Field label="Categoría">
           <select value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -150,17 +186,7 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
             ))}
           </select>
         </Field>
-        <div className="map-dialog-row">
-          <Field label="X" error={tried && badX ? 'Número entero' : null}>
-            <CoordInput value={x} invalid={tried && badX} onChange={setX} />
-          </Field>
-          <Field label="Y (opcional)" error={tried && badY ? 'Número entero' : null}>
-            <CoordInput value={y} invalid={tried && badY} onChange={setY} />
-          </Field>
-          <Field label="Z" error={tried && badZ ? 'Número entero' : null}>
-            <CoordInput value={z} invalid={tried && badZ} onChange={setZ} />
-          </Field>
-        </div>
+        {!death && place}
         <ColorPicker value={style.color} category={category} onChange={(color) => setStyle((s) => ({ ...s, color }))} />
         <IconPicker value={style.icon} category={category} onChange={(icon) => setStyle((s) => ({ ...s, icon }))} />
         <Field label="Nota" hint={limitHint(note.length)}>

@@ -31,6 +31,9 @@ export const VILLAGER_TYPES = Object.freeze({
  * @property {string} [tip]
  */
 
+/** Los encantamientos que solo salen en cofres: nadie los vende (villagers.test.mjs los compara con la guía de encantamientos). */
+export const BOOKS_NEVER_SOLD = 'Ninguno vende Velocidad de alma, Sigilo rápido ni Ráfaga de viento.';
+
 /** @type {readonly Job[]} */
 export const JOBS = Object.freeze([
   {
@@ -38,7 +41,7 @@ export const JOBS = Object.freeze([
     name: 'Bibliotecario',
     block: { id: 'lectern', name: 'Atril', article: 'un', recipe: [{ item: 'wooden_slab', n: 4 }, { item: 'bookshelf', n: 1 }], note: 'La estantería: 6 tablones y 3 libros.' },
     outfit: 'Libro rojo en la cabeza y lentes.',
-    tip: 'El mejor para encantar: cada libro es de un encantamiento al azar, y se lo puedes cambiar hasta que salga el que quieres.',
+    tip: `El mejor para encantar: cada libro es de un encantamiento al azar, y se lo puedes cambiar hasta que salga el que quieres. ${BOOKS_NEVER_SOLD}`,
   },
   {
     id: 'farmer',
@@ -117,7 +120,7 @@ export const JOBS = Object.freeze([
     id: 'leatherworker',
     name: 'Curtidor',
     block: { id: 'cauldron', name: 'Caldero', article: 'un', recipe: [{ item: 'iron_ingot', n: 7 }] },
-    outfit: 'Delantal y guantes de cuero café, sin sombrero.',
+    outfit: 'Delantal y guantes de cuero café.',
   },
 ]);
 

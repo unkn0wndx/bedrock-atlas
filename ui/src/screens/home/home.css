@@ -1,0 +1,631 @@
+/* Inicio (home-). Los espacios (.slot) son los de guides/kit/guides.css. */
+
+.home {
+  max-width: 1160px;
+  gap: 16px;
+}
+
+.home-top,
+.home-column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.home-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.home ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* El mundo abierto, en el teléfono: en una columna no se estira. */
+.home-top .world-switch {
+  flex: none;
+}
+
+/* ---------- buscador ---------- */
+
+.home-search {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.home-search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.home-search-field svg {
+  position: absolute;
+  left: 16px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.home-search-field .input {
+  width: 100%;
+  min-height: 52px;
+  padding-left: 48px;
+  font-size: 16px;
+}
+
+.home-results {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.home-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.home-group-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.home-group > ul {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.home-result {
+  display: flex;
+  align-items: center;
+}
+
+.home-result + .home-result {
+  border-top: 1px solid var(--line);
+}
+
+.home-result .home-row {
+  border-radius: 0;
+  padding: 10px 16px;
+}
+
+.home-result .home-row:focus-visible,
+.home-how:focus-visible {
+  outline-offset: -3px;
+}
+
+.btn-link.home-how {
+  flex: none;
+  align-self: center;
+  padding: 0 16px 0 8px;
+}
+
+.home-empty {
+  color: var(--text-2);
+}
+
+/* ---------- renglones ---------- */
+
+.home-row {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+button.home-row:hover {
+  background: var(--hover);
+}
+
+.home-row > svg {
+  flex: none;
+}
+
+.home-row-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+}
+
+.home-row-text {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.home-row-title {
+  font-weight: 500;
+}
+
+.home-row-meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.home-row-text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- barra rápida ---------- */
+
+.home-quick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.home-bar {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  border: 3px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+.home-bar > li {
+  display: flex;
+  min-width: 0;
+}
+
+.home-bar > li + li {
+  border-left: 2px solid var(--line-strong);
+}
+
+.home-slot {
+  position: relative;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 96px;
+  padding: 18px 4px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: center;
+}
+
+.home-slot:hover {
+  background: var(--raised);
+}
+
+/* El elegido, como en la barra del juego: un marco claro por encima de los bordes. */
+.home-slot:hover,
+.home-slot:focus-visible {
+  z-index: 1;
+  outline: 3px solid var(--text);
+  outline-offset: 0;
+}
+
+.home-slot:focus-visible {
+  outline-color: var(--info);
+}
+
+.home-slot-key {
+  position: absolute;
+  top: 5px;
+  left: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.home-slot-label {
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+
+.home-hint {
+  color: var(--text-2);
+}
+
+.home-hint kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  min-height: 22px;
+  margin-right: 6px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--raised);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---------- seguir donde te quedaste ---------- */
+
+.home-continue {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.home-map {
+  position: relative;
+  height: 250px;
+  background: var(--map-bg);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.home-map-art {
+  position: absolute;
+  inset: 0;
+}
+
+.home-map img {
+  position: absolute;
+  max-width: none;
+  image-rendering: pixelated;
+  animation: home-map-in 0.25s ease-out;
+}
+
+@keyframes home-map-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.home-pin,
+.home-chip {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px var(--st-border, solid) var(--st-ring, var(--line-strong));
+  border-radius: 7px;
+  background: #151b18;
+}
+
+.home-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+.home-marker {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  line-height: 0;
+}
+
+.home-map-title {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  padding: 7px 14px;
+  border-radius: var(--radius);
+  background: var(--panel);
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.home-continue-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 14px;
+}
+
+.home-continue-text {
+  flex: 1 1 160px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- tarjetas ---------- */
+
+.home-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.home-card h2 {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.home-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+
+.home-card-note {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Los renglones llegan a la orilla de la tarjeta: su texto queda en línea con el título. */
+.home-rows {
+  margin: 0 -8px !important;
+}
+
+.home-more {
+  align-self: flex-start;
+  min-height: var(--control-h);
+}
+
+.home-card-head .home-more {
+  margin: -10px 0;
+}
+
+.home-day {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-day-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.home-guides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(62px, 1fr));
+  gap: 8px 4px;
+}
+
+.home-guides .slot-item {
+  width: 100%;
+}
+
+/* ---------- la primera vez ---------- */
+
+.home-first {
+  padding: 20px;
+}
+
+/* Un mapa en blanco: marco de cuadros claros y oscuros, y una cuadrícula tenue. */
+.home-sheet {
+  --home-edge: var(--muted) 0 28px, var(--line-strong) 28px 56px;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 40px;
+  min-height: 100%;
+  padding: 38px;
+  background:
+    repeating-linear-gradient(90deg, var(--home-edge)) 0 0 / 100% 6px no-repeat,
+    repeating-linear-gradient(90deg, var(--home-edge)) 0 100% / 100% 6px no-repeat,
+    repeating-linear-gradient(0deg, var(--home-edge)) 0 0 / 6px 100% no-repeat,
+    repeating-linear-gradient(0deg, var(--home-edge)) 100% 0 / 6px 100% no-repeat,
+    linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 56px,
+    linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 56px 100%,
+    var(--bg);
+}
+
+.home-sheet-main,
+.home-sheet-side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.home-sheet-side {
+  align-self: stretch;
+}
+
+.home-sheet-main .page-title {
+  font-size: 32px;
+}
+
+.home-sheet-main form {
+  margin-top: 8px;
+  padding: 20px;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.home-sheet-main .modal-actions .btn {
+  flex: 1 1 auto;
+}
+
+.home-found {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home-found ul {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-found-world {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.home-found-thumb {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.home-first-link {
+  flex: none;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.home-rose {
+  align-self: flex-end;
+  width: 180px;
+  margin-top: auto;
+}
+
+/* ---------- ventanas angostas y teléfono ---------- */
+
+@media (max-width: 900px) {
+  .home-sheet {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding: 28px;
+  }
+
+  .home-rose {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .home-slot {
+    padding-inline: 2px;
+  }
+
+  .home-slot-label {
+    font-size: 12px;
+  }
+
+  .home-map {
+    height: 200px;
+  }
+}
+
+@media (max-width: 599px), (pointer: coarse) and (max-height: 499px) {
+  .home-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-map {
+    height: 170px;
+  }
+
+  .home-continue-foot .btn {
+    flex: 1 1 180px;
+  }
+
+  .home-bar {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    background: var(--line-strong);
+  }
+
+  .home-bar > li + li {
+    border-left: 0;
+  }
+
+  .home-slot {
+    min-height: 88px;
+    padding: 12px 4px 8px;
+    background: var(--bg);
+  }
+
+  .home-result {
+    flex-wrap: wrap;
+  }
+
+  .btn-link.home-how {
+    margin: -12px 0 0 60px;
+    padding: 0;
+  }
+
+  .home-first {
+    padding: 8px;
+  }
+
+  .home-sheet {
+    padding: 20px 16px;
+  }
+
+  .home-sheet-main .page-title {
+    font-size: 26px;
+  }
+
+  .home-sheet-main form {
+    padding: 14px 12px;
+  }
+}
+
+/* Teléfono acostado: Seguir y la barra, lado a lado y sin tener que bajar. */
+@media (pointer: coarse) and (max-height: 499px) and (min-width: 600px) {
+  .home-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .home-top .world-switch {
+    grid-column: 1 / -1;
+  }
+
+  .home-map {
+    height: 96px;
+  }
+
+  .home-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-map img {
+    animation: none;
+  }
+}

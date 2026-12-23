@@ -20,10 +20,11 @@ const GAP = 4;
  *   icon: string,
  *   className?: string,
  *   disabled?: boolean,
+ *   spot?: string,          para señalarlo desde la Guía (spotlight.js)
  *   items: { id: string, label: string, icon?: import('react').ReactNode, danger?: boolean, onSelect: () => void }[],
  * }} props
  */
-export default function MenuButton({ label, text, icon, className = '', disabled = false, items }) {
+export default function MenuButton({ label, text, icon, className = '', disabled = false, spot, items }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
   const buttonRef = useRef(null);
@@ -86,6 +87,7 @@ export default function MenuButton({ label, text, icon, className = '', disabled
       <button
         ref={buttonRef}
         type="button"
+        data-spot={spot}
         className={`btn ${className}`}
         aria-label={label}
         aria-haspopup="menu"

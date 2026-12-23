@@ -1,8 +1,9 @@
-// Lo que otra pantalla (Inicio, la guía) le pide al mapa al abrirlo: una herramienta, un lugar o
-// el diálogo de un marcador. MapScreen lo hace una sola vez, cuando ya cargó. Funciones puras
-// (map-intent.test.mjs).
+// Lo que otra pantalla (Inicio, la guía) le pide al mapa al abrirlo: una herramienta, un lugar,
+// un diálogo, los filtros, una capa… MapScreen lo hace una sola vez, cuando ya cargó. Funciones
+// puras (map-intent.test.mjs).
 
 import { biomesFor } from './biomes.mjs';
+import { deathName, DEATH_STYLE } from './here-tool.mjs';
 import { setNearest, toolAvailable, toolDef } from './map-tools.mjs';
 import { targetLabel } from './nearest-tool.mjs';
 
@@ -13,8 +14,50 @@ import { targetLabel } from './nearest-tool.mjs';
  * @typedef {{ type: 'pick', pick: object, dim?: Dim }} PickIntent
  *   pick: un resultado como los de la búsqueda del mapa (map-search.mjs, `kind`)
  * @typedef {{ type: 'marker', initial?: object, dim?: Dim }} MarkerIntent
- * @typedef {ToolIntent|PickIntent|MarkerIntent} MapIntent
+ * @typedef {{ type: 'layer', layer: keyof typeof INTENT_LAYERS, dim?: Dim }} LayerIntent
+ * @typedef {{ type: 'death'|'goto'|'filters'|'unchecked'|'zone'|'point-menu', dim?: Dim }} PlainIntent
+ *   death: el marcador de "Morí aquí", con el camino de regreso al guardarlo; goto: "Ir a
+ *   coordenadas"; zone: el panel "En esta zona"; point-menu: el menú del centro del mapa
+ * @typedef {{ type: 'search', text?: string, dim?: Dim }} SearchIntent
+ * @typedef {ToolIntent|PickIntent|MarkerIntent|LayerIntent|PlainIntent|SearchIntent} MapIntent
  */
+
+/** Todo lo que se le puede pedir al mapa. */
+export const INTENT_TYPES = Object.freeze(['tool', 'pick', 'marker', 'death', 'goto', 'search', 'filters', 'layer', 'unchecked', 'zone', 'point-menu']);
+
+/** Las capas que se prenden desde otra pantalla: en qué dimensión y qué se avisa. */
+export const INTENT_LAYERS = Object.freeze({
+  grid: { dim: null, notice: 'La cuadrícula ya se ve. Se quita en Filtros.' },
+  slimes: { dim: 'overworld', notice: 'Los chunks de slimes ya se ven. Se quitan en Filtros.' },
+});
+
+/** Lo que se avisa al abrir, si no salta a la vista qué cambió o qué sigue. */
+export function intentNotice(intent) {
+  if (intent.type === 'layer') return INTENT_LAYERS[intent.layer]?.notice ?? null;
+  if (intent.type === 'unchecked') return 'Solo se ve lo que falta revisar. Para ver lo demás, toca «Mostrar todas» abajo del mapa.';
+  if (intent.type === 'zone') return 'Toca una estructura del mapa o de la lista.';
+  return null;
+}
+
+/**
+ * Con qué abre el diálogo de "Morí aquí". X y Z son tu última posición de "Estoy aquí", si hay
+ * una: puede ser vieja, así que `hint` pide revisarla.
+ * @param {import('./map-tools.mjs').Place|null} me
+ * @param {Dim} dim  la que se ve
+ * @param {Date} now
+ */
+export function deathDraft(me, dim, now) {
+  return {
+    ...DEATH_STYLE,
+    death: true,
+    dim: me?.dim ?? dim,
+    name: deathName(now),
+    x: me?.x ?? null,
+    y: null,
+    z: me?.z ?? null,
+    hint: me ? 'X y Z son tu última posición en «Estoy aquí»: cámbialas si moriste en otro lado.' : 'Si no recuerdas el punto exacto, pon uno cercano.',
+  };
+}
 
 /** "Buscar en mi mapa": lo más cercano de una estructura o un bioma. */
 export function findIntent({ kind, id, dim }) {
@@ -30,6 +73,7 @@ export function findIntent({ kind, id, dim }) {
  */
 export function intentDim(intent, dim) {
   if (intent.dim) return intent.dim;
+  if (intent.type === 'layer') return INTENT_LAYERS[intent.layer]?.dim ?? dim;
   if (intent.type === 'tool' && !toolAvailable(intent.tool, dim)) return toolDef(intent.tool)?.dims[0] ?? dim;
   return dim;
 }

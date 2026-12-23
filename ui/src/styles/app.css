@@ -1192,6 +1192,59 @@ a:hover {
   flex-direction: column;
 }
 
+/* ---------- lo que abre la Guía ---------- */
+
+/* «Volver a …» arriba de una pantalla que se abrió desde otra (App.jsx). */
+.app-main[data-return] {
+  display: flex;
+  flex-direction: column;
+}
+
+.app-main[data-return] > .screen {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+}
+
+.app-return {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-h);
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--link);
+  font-weight: 500;
+  text-align: left;
+}
+
+.app-return:hover {
+  background: var(--hover);
+}
+
+/* El lugar que señala «Probar» (spotlight.js): un marco que se va solo. */
+[data-spotlight] {
+  outline: 3px solid var(--warn);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+  animation: spotlight 0.65s ease-in-out 4 alternate;
+}
+
+@keyframes spotlight {
+  to {
+    outline-offset: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-spotlight] {
+    animation: none;
+  }
+}
+
 /* ---------- pantallas angostas: la barra lateral se apila arriba ---------- */
 
 @media (max-width: 760px) {
@@ -1466,8 +1519,12 @@ a:hover {
   }
 
   .nav-link {
-    gap: 8px;
     padding: 0 10px;
+  }
+
+  /* Sin sus íconos, las seis pantallas caben en el mismo renglón que el mundo. */
+  .nav-link > svg {
+    display: none;
   }
 }
 

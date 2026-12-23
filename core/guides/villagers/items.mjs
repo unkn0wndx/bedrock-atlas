@@ -90,7 +90,7 @@ export const ITEMS = {
   map_jungle_temple: { name: 'Mapa de la pirámide de la jungla', icon: 'map', other: 'templo selva' },
   map_swamp_hut: { name: 'Mapa de la cabaña del pantano', icon: 'map', other: 'bruja' },
   map_monument: { name: 'Mapa del Monumento oceánico', icon: 'map', other: 'guardianes' },
-  map_trial_chambers: { name: 'Mapa de las cámaras de la prueba', icon: 'map', other: 'desafio trial' },
+  map_trial_chambers: { name: 'Mapa de las cámaras de la prueba enterradas', icon: 'map', other: 'desafio trial' },
   map_mansion: { name: 'Mapa de la Mansión del bosque', icon: 'map', other: 'totem' },
   globe_banner_pattern: { name: 'Patrón de estandarte de globo terráqueo', icon: 'paper' },
   name_tag: { name: 'Etiqueta de nombre', icon: 'name_tag', other: 'nombrar mascota' },

@@ -75,7 +75,8 @@ export default function SyncSection({ settings, save, onError }) {
       <h2 id="s-sincronizacion" className="eyebrow settings-title">
         Sincronización
       </h2>
-      <div className="setting-row">
+      {/* Sin carpeta no hay «Sincronizar ahora»: lo que se señala es dónde elegirla. */}
+      <div className="setting-row" data-spot={folder ? 'syncFolder' : 'syncFolder sync-now'}>
         <div className="setting-label">
           <span className="strong" id={ids.folder}>
             Carpeta compartida
@@ -101,7 +102,7 @@ export default function SyncSection({ settings, save, onError }) {
           )}
         </div>
       </div>
-      <div className="setting-row">
+      <div className="setting-row" data-spot="deviceName">
         <div className="setting-label">
           <label htmlFor={ids.name} className="strong">
             Nombre de este dispositivo
@@ -126,7 +127,7 @@ export default function SyncSection({ settings, save, onError }) {
         />
       </div>
       {folder && (
-        <div className="setting-row">
+        <div className="setting-row" data-spot="sync-now">
           <div className="setting-label">
             <span className="strong" id={ids.state}>
               Estado

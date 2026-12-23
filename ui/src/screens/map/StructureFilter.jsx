@@ -54,11 +54,13 @@ export function ToggleTile({ icon, label, on, hint, count, title, warn, onClick,
  *   extras: { key: string, label: string, on: boolean, icon: import('react').ReactNode, hint?: string|null, onToggle: () => void }[],
  *   gridOn?: boolean,
  *   emptyHint?: string|null,
+ *   openKey?: number,
  * }} props
+ * openKey: al subir, abre el panel (lo pide otra pantalla: map-intent.mjs).
  * emptyHint: qué hacer si no hay ninguna estructura a la vista (se dice junto al botón).
  * Con la cuadrícula prendida (gridOn) el botón se corre para no tapar sus etiquetas.
  */
-export default function StructureFilter({ sections, enabled, farTypes, onToggleType, onShowAll, onHideAll, extras, gridOn = false, emptyHint = null }) {
+export default function StructureFilter({ sections, enabled, farTypes, onToggleType, onShowAll, onHideAll, extras, gridOn = false, emptyHint = null, openKey = 0 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const buttonRef = useRef(null);
@@ -71,6 +73,12 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
     setOpen(false);
     if (focusButton) buttonRef.current?.focus();
   }, []);
+
+  useEffect(() => {
+    if (!openKey) return;
+    setOpen(true);
+    buttonRef.current?.focus();
+  }, [openKey]);
 
   // Tocar fuera del panel lo cierra. Si ese toque cae en el mapa, solo cierra el panel:
   // no quita la selección ni elige un pin (ver dismissPress).

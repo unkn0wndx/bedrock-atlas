@@ -8,9 +8,9 @@ Props que recibe cada pantalla:
 |---|---|---|
 | Inicio | `HomeScreen.jsx` | `{ world, worlds, settings, backupStatus, dataVersion, onNavigate, onOpenWorld, onWorldsChanged }` |
 | Mapa | `MapScreen.jsx` | `{ world, settings, onNavigate, onSettingsChanged, dataVersion, intent, onIntentDone, returnTo }` |
-| Mis mundos | `WorldsScreen.jsx` | `{ worlds, currentWorldId, onOpenWorld, onNavigate, onWorldsChanged }` |
+| Mis mundos | `WorldsScreen.jsx` | `{ worlds, currentWorldId, params, onOpenWorld, onNavigate, onWorldsChanged }` |
 | Respaldos | `BackupsScreen.jsx` | `{ world, settings, onNavigate, onBackupsChanged, onDataRestored, dataVersion }` |
-| Guía | `GuideScreen.jsx` | `{ world, page, params, onNavigate, dataVersion }` |
+| Guía | `GuideScreen.jsx` | `{ world, page, params, returnTo, onNavigate, dataVersion }` |
 | Ajustes | `SettingsScreen.jsx` | `{ settings, onSettingsChanged, onNavigate }` |
 
 - `world` es un `World` de `core/api/contract.mjs` (o `null` si todavía no hay mundos).
@@ -19,12 +19,36 @@ Props que recibe cada pantalla:
 - Los diálogos de Mis mundos están en `dialogs/`: agregar y editar comparten los campos (`WorldFields.jsx`) y la revisión (`world-form.js`, sin DOM). Un botón que abre un menú corto se hace con `MenuButton` (`ui/src/components/MenuButton.jsx`): `{ label, text, icon, items: [{ id, label, icon, danger?, onSelect }] }`.
 - En los textos se dice "semilla", como en el juego.
 - `onNavigate(screen, to?)` cambia de pantalla: `'home' | 'map' | 'worlds' | 'backups' | 'guide' | 'settings'`. `to` es opcional:
-  - `page` y `params`: qué se abre dentro de la Guía (`{ page: 'potions', params: { effect: 'fire_resistance' } }`).
-  - `intent`: qué hace el mapa al abrir (`ui/src/map/map-intent.mjs`): una herramienta, un lugar o el diálogo de un marcador. Se hace una sola vez.
-  - `returnTo` (`{ screen, page?, params?, label }`): a dónde regresa el botón "Volver a …" del mapa y el botón Atrás del teléfono.
+  - `page` y `params`: qué se abre dentro de la Guía (`{ page: 'potions', params: { effect: 'fire_resistance' } }`). En Mis mundos, `params: { open: 'add' }` abre "Agregar mundo".
+  - `intent`: qué hace el mapa al abrir (`INTENT_TYPES` de `ui/src/map/map-intent.mjs`): una herramienta, un lugar, un diálogo, los filtros, una capa… Se hace una sola vez, en `runIntent` de `MapScreen.jsx`.
+  - `spot`: qué parte de la pantalla señalar. Busca un `data-spot` con ese nombre, baja hasta él, le da el foco y lo marca un momento (`ui/src/components/spotlight.js`). Los ajustes usan su llave (`data-spot="theme"`).
+  - `returnTo` (`{ screen, page?, params?, label }`): a dónde regresa el botón "Volver a …" y el botón Atrás del teléfono. El mapa y la Guía dibujan el suyo; en las demás pantallas lo pone `App.jsx`. El regreso de donde estabas queda debajo (`components/route.mjs`): el camino se deshace paso a paso. Sin `returnTo` se empieza de cero.
 - Los datos se piden con `atlas` de `ui/src/api/atlas.js`, que es `window.atlas` o, en un navegador sin Electron (`npm run dev:ui`), la API en memoria. No uses `window.atlas` directo: ahí no existe. El motor y `core/tools` se importan directo.
 - Lo que puede hacer la plataforma se lee con `useCapabilities()` (`ui/src/api/capabilities.js`): en el teléfono no hay respaldos, mundos de la PC, archivos ni actualizaciones, y la pantalla de Respaldos no se abre. Una pantalla que use algo de eso lo esconde si la capacidad es `false`.
 - En el teléfono (`usePhoneLayout()`, `ui/src/components/phone.js`) la navegación va abajo. Dónde va el detalle del mapa depende del tamaño de la ventana (`useMapLayout()`, abajo). Un diálogo o panel abierto se cierra con el botón Atrás de Android usando `useBackHandler(abierto, cerrar)` (`ui/src/components/back-button.js`). `Modal` y los diálogos del mapa ya lo hacen.
+
+## Inicio
+
+`HomeScreen.jsx` acomoda las partes de `home/`; en el teléfono, primero "Seguir" y la barra. Sin mundos muestra `FirstWorld.jsx`, con el mismo formulario de "Agregar mundo" (`AddWorldForm`).
+
+- `home-data.mjs`: "Lo último que hiciste" y "Te falta completar", solo con las fechas de marcas y marcadores. No hay un historial aparte.
+- `home-search.mjs`: qué encuentra el buscador (coordenadas, funciones y situaciones, estructuras y biomas); los marcadores y notas salen de `atlas.search.query`. Lo dibuja `HomeSearch.jsx`.
+- `QuickBar.jsx`: `QUICK_IDS`, los nueve espacios de la barra (ids de fichas) y las teclas 1 a 9, que no hacen nada mientras se escribe o hay un diálogo o un menú abierto.
+- `ContinueCard.jsx`: el pedazo de mapa donde te quedaste (`mapPreview` de `ui/src/components/map-image.js`), con `useLastPlace` y `useWorldNotes` de `use-world-notes.js`.
+
+## La Guía
+
+La lista (`guide/GuideList.jsx`), la página de una función (`guide/FeaturePage.jsx`) y la hoja de teclas y gestos (`guide/KeyboardPage.jsx`) se dibujan con `core/guide/`. Los textos no van en la pantalla.
+
+**Agregar o cambiar una función de la app:** su ficha en `core/guide/features.mjs`, en el mismo cambio.
+
+1. Escribe los pasos con los nombres exactos de los botones, entre «»: una prueba revisa que existan.
+2. En `covers` va lo que explica: `tool:` (`MAP_TOOLS`), `screen:` (`NAV_ITEMS`), `menu:` (`pointMenuItems`), `setting:`, `cap:` (`CAPABILITY_KEYS`) o `guide:` (`GAME_GUIDES`).
+3. En `open`, a dónde lleva "Probar": pantalla y, si hace falta, `intent`, `params` o `spot` (con su `data-spot` en la pantalla). `guide/open-feature.js` lo abre, también desde Inicio.
+4. Si necesita un ícono nuevo, 16×16 en `guide/icons.mjs`. También sirven los del mapa: `structure:village`, `marker:chest`.
+5. `node --test "core/guide/*.test.mjs" "ui/src/screens/guide/*.test.mjs"` dice qué falta y dónde.
+
+Una función que el teléfono no tiene lleva `requires`: ahí la ficha lo dice y no ofrece "Probar".
 
 ## Guías del juego
 
@@ -35,7 +59,7 @@ Lo común está en `guides/kit/` y `core/guides/`:
 - `GuideFrame`: el marco (volver, ícono, título) y `useGuideVersion(world, milestones)`, la versión del juego con la que se calcula: la del mundo, u otra que se elija.
 - `version.mjs`: `availability(dato, version)` da `'yes'`, `'experiment'` o `'no'` según `since`, `until` y `experiment`.
 - `Slot`, `CheckList`, `FindOnMap` y las clases de `guides.css` (`guide-card`, `guide-columns`, `slot-grid`, `step-list`).
-- `useGuideMemory(worldId, guideId, clean)`: lo que llevas anotado, por mundo y en este equipo.
+- `useGuideMemory(worldId, guideId, clean, params, openWith)`: lo que llevas anotado, por mundo y en este equipo. `openWith` aplica los `params` con los que se abrió, una sola vez: al volver manda lo que quedó elegido (`opened-with.mjs`).
 
 Los nombres de estructuras y biomas son los del motor (`"fortress"`, `"cherry_grove"`), con su dimensión, para que "Buscar en mi mapa" abra "Lo más cercano" con eso ya elegido.
 
@@ -83,6 +107,7 @@ Las partes con props que conviene conocer:
 - Para preguntar antes de borrar: `useConfirm()` (`map/use-confirm.js`) lleva el foco a Cancelar y lo devuelve. Si el botón que se tocó desaparece, `rescueFocus()` (`map/rescue-focus.js`) lo pasa al título del panel. `focusToType(buscar)`, del mismo archivo, deja listo para escribir un campo del panel que se acaba de abrir (con el dedo no hace nada).
 - `DetailPanel`: `before` (opcional) va arriba de todo; el mapa pone ahí "Volver a …" cuando eliges un pin con una herramienta abierta.
 - Para cerrar algo de encima del mapa tocando afuera sin que el toque llegue al mapa: `pressIsOnMap` y `dismissPress` de `map/outside-press.js` (los usan los filtros y el menú "Herramientas").
-- `MarkerDialog` (`map/Dialogs.jsx`): `initial` puede traer `color` e `icon`. Al crear manda los dos (`null` = Automático); al editar, solo los que cambiaron.
+- `StructureFilter` abre sus filtros cuando cambia `openKey`, y `MapSearch` escribe y enfoca con `ask` (`{ text, key }`): así los abre la Guía.
+- `MarkerDialog` (`map/Dialogs.jsx`): con `initial.death` es el de "Morí aquí": pide la dimensión, empieza en X y `onSubmit` recibe también `dim`. `initial` puede traer `color` e `icon`. Al crear manda los dos (`null` = Automático); al editar, solo los que cambiaron.
 - `DetailPanel` (`map/DetailPanel.jsx`): `onRestyleMarker(marker, { color })` es opcional; sin él no sale el selector de color en el panel del marcador.
 - Para dibujar un marcador: `MarkerPinShape` (pin) y `MarkerChip` (ficha redonda) de `ui/src/map/MarkerBadge.jsx`. Reciben el marcador tal cual y caen en lo de la categoría si el color o el ícono no se conocen.
