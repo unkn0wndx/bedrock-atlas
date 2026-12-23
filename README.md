@@ -52,6 +52,9 @@ Tu base, cofres, portales y granjas, con notas y lo que guardas en cada lugar. S
 
 En el mapa, con el botón de la llave o con clic derecho en un punto. Los puntos se eligen en el mapa, de tus marcadores o escribiendo X y Z.
 
+- **Lo más cercano:** la aldea, el bioma de cerezos o lo que busques, desde donde quieras, con la distancia y hacia dónde caminar.
+- **Estoy aquí:** escribe tu X y tu Z, elige a dónde vas y te dice cuánto falta y hacia dónde. "Morí aquí" guarda el lugar para volver por tus cosas.
+- **Revisar mis portales:** con cuál conecta cada uno de ida y de vuelta, cuáles están cruzados y dónde poner el que falta.
 - **Atajo por el Nether:** de un punto a otro, te dice dónde poner cada portal, dónde sales y cuántos bloques te ahorras. Puedes guardar los portales como marcadores.
 - **Chunks de slimes:** el más cercano a un punto, y todos los de la zona en los filtros del mapa.
 - **Medir distancia** entre varios puntos.

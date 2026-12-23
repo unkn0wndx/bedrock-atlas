@@ -32,7 +32,8 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] Herramientas: atajo por el Nether (dónde poner cada portal y dónde sales) y chunks de slimes, también como capa del mapa. (`core/tools/`, `docs/tools.md`)
 - [x] Herramientas en el mapa: botón "Herramientas" junto a "Medir", atajo por el Nether desde y hasta un punto (con la ruta dibujada en la superficie y en el Nether, y guardar los portales como marcadores), chunk de slimes más cercano. (ADR 0012, `ui/src/map/map-tools.mjs`)
 - [x] X y Z escritas en las herramientas del mapa, que reemplazan a la pantalla Herramientas. (ADR 0013)
-- [ ] Probar en el juego el atajo por el Nether y un par de chunks de slimes.
+- [x] Lo más cercano (estructura o bioma), Estoy aquí (con "Morí aquí") y Revisar mis portales, en el botón "Herramientas". (ADR 0018, `docs/tools.md`)
+- [ ] Probar en el juego el atajo por el Nether, la revisión de portales y un par de chunks de slimes.
 
 **Terminado cuando:** una marca o marcador sobrevive reinicios y se encuentra con la búsqueda.
 

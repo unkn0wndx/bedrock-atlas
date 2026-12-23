@@ -1,5 +1,5 @@
-/* Partes de los paneles de herramientas del mapa (map/NetherToolPanel.jsx y
-   map/SlimeToolPanel.jsx). Solo usa variables de ui/src/styles/tokens.css. */
+/* Partes de los paneles de herramientas del mapa (los ToolPanel.jsx de map/).
+   Solo usa variables de ui/src/styles/tokens.css. */
 .tools-point {
   margin: 0;
   min-width: 0;

@@ -1,12 +1,12 @@
 # Herramientas
 
-Cálculos rápidos que no dependen del motor: coordenadas, atajo por el Nether y chunks de slimes.
+Las cuentas detrás de las herramientas del mapa: coordenadas, viajes, atajo por el Nether, conexiones de portales, chunks de slimes y la búsqueda de lo más cercano. No dependen del motor; la búsqueda le pregunta desde `ui/src/map/`.
 
 - Código: [`core/tools/`](../core/tools/) (funciones puras, sin DOM ni Node; se importan desde `core/tools/index.mjs`).
 - Pruebas: `core/tools/*.test.mjs` (corren con `npm test`).
-- Se usan desde el mapa (ver [En el mapa](#en-el-mapa) y los ADR [0012](decisions/0012-herramientas-en-el-mapa.md) y [0013](decisions/0013-sin-pantalla-herramientas.md)). Sus paneles están en `ui/src/screens/map/`, con partes en `ui/src/screens/tools/`.
+- Se usan desde el mapa (ver [En el mapa](#en-el-mapa) y los ADR [0012](decisions/0012-herramientas-en-el-mapa.md), [0013](decisions/0013-sin-pantalla-herramientas.md) y [0018](decisions/0018-lo-mas-cercano-estoy-aqui-y-portales.md)). Sus paneles están en `ui/src/screens/map/`, con partes en `ui/src/screens/tools/`.
 
-Revisado el 2026-12-22. Cada dato del juego dice de dónde sale y si está confirmado.
+Revisado el 2026-12-23. Cada dato del juego dice de dónde sale y si está confirmado.
 
 ## Coordenadas (`coords.mjs`)
 
@@ -24,6 +24,17 @@ Ejes del juego: **−Z es el norte**, +Z el sur, +X el este y −X el oeste.
 Todas devuelven `0` en lugar de `−0`.
 
 **Conversión superficie ↔ Nether (confirmado).** La [wiki, Nether portal](https://minecraft.wiki/w/Nether_portal) da la proporción 1:8 en X y Z (Y no cambia), con la superficie → Nether como `piso(X ÷ 8)`. Redondea hacia −∞: −29.9 queda en −30. No marca ninguna diferencia para Bedrock.
+
+## Viajes (`travel.mjs`)
+
+| Función | Qué hace |
+|---|---|
+| `planTravel(from, to)` | De un punto a otro de la misma dimensión: `distance` (redondeada), `direction`, `dx` y `dz` (lo que tienen que cambiar X y Z) y los segundos caminando y corriendo. En línea recta y sin contar la altura. |
+| `pointInDim(p, fromDim, toDim)` | El mismo lugar visto desde otra dimensión. Del Nether a la superficie da el centro de los 8 × 8 bloques que le tocan. `null` con el End, que no tiene equivalente. |
+
+**Velocidad al correr.** 5.612 bloques por segundo según la [wiki, Sprinting](https://minecraft.wiki/w/Sprinting) (`SPRINT_SPEED`). Igual que al caminar, no está confirmado para Bedrock: es para dar una idea.
+
+**Lo que sueltas al morir** ([wiki, Item (entity)](https://minecraft.wiki/w/Item_(entity))): desaparece después de 6000 ticks (5 minutos) con la zona cargada. Si la zona se descarga, la cuenta se detiene. Por eso "Morí aquí" lo explica y no pone un reloj.
 
 ## Atajo por el Nether (`nether.mjs`)
 
@@ -69,6 +80,41 @@ Por eso el resultado usa frases prudentes: "saldrás cerca de", "el juego puede 
 
 **Consecuencia práctica en Bedrock.** Como el Nether también busca 128 bloques, y 128 bloques del Nether son unos 1 024 de la superficie, dos portales de la superficie a menos de unos 1 000 bloques pueden terminar en el mismo portal del Nether. Para que no se mezclen, cada portal de la superficie necesita su propio portal en el Nether, más cerca de su punto ÷ 8 que cualquier otro. Esto sale de los datos de arriba; no lo probamos en el juego.
 
+## Revisar portales (`portal-links.mjs`)
+
+Usa las mismas reglas del juego que la tabla de arriba.
+
+| Función | Qué hace |
+|---|---|
+| `portalExit(portal, portals)` | Por dónde sales al cruzarlo: el portal más cercano al punto que le toca, de los que están a 128 bloques o menos en X y en Z. `null` si no hay (el juego haría uno nuevo). |
+| `auditPortals(portals)` | Revisa todos, de ida y de vuelta. Primero los que tienen un problema. |
+
+Cada portal queda en uno de estos estados:
+
+| `status` | Qué pasa |
+|---|---|
+| `paired` | Vas y vuelves por los mismos dos. |
+| `crossed` | Sales en uno, pero al volver apareces en otro portal tuyo. |
+| `no-return` | Sales en uno, pero al volver no hay ninguno cerca. |
+| `alone` | No hay ninguno cerca al ir. |
+
+- **`sure: false`** es "probable": hay varios candidatos y falta alguna Y, o dos quedan a la misma distancia. Con un solo candidato la altura no cambia nada.
+- **`sharedWith`** son los otros portales que salen por el mismo.
+- **`fix`** es el portal que falta: `place` es justo donde el juego empieza a buscar, con la misma Y del portal. `works` dice si con él se arregla (se vuelve a revisar todo con ese portal puesto) y `breaks`, a qué pares que hoy sirven les quitaría la conexión.
+- **Si esa Y no cabe** en la otra dimensión, `place.y` es la más cercana que sí y `moved` es `true`: de −58 a 316 en la superficie y de 6 a 119 en el Nether. Son las alturas del mundo menos lo que ocupan el portal y la piedra base; no lo probamos en el juego.
+
+## Lo más cercano (`nearest.mjs`)
+
+| Función | Qué hace |
+|---|---|
+| `squareRing(centro, inner, outer)` | El anillo cuadrado entre dos radios, en rectángulos que no se enciman. Al terminarlo ya se vio todo lo que está a `outer` bloques o menos. |
+| `nearestPatches(celdas, { reach, taken, gap })` | Junta en manchas las celdas donde hay un bioma y da la más cercana de cada mancha nueva. Una mancha más lejos que `reach` espera al siguiente anillo. |
+| `compareNear(a, b)` | Por distancia; si empatan, la de más al norte y después la de más al oeste. |
+
+Quién llena los anillos con el motor es [`ui/src/map/nearest-search.mjs`](../ui/src/map/nearest-search.mjs): hasta 20,000 bloques para estructuras y 10,000 para biomas (`SEARCH_LIMIT`). Los biomas se leen por celdas de 64 bloques, con 16 puntos cada una hasta 2,048 bloques y con uno más lejos, y después se afina el punto a cuadros de 4 bloques.
+
+La altura a la que se lee cada bioma está en [`ui/src/map/biomes.mjs`](../ui/src/map/biomes.mjs): Y 256 los de la superficie, Y 0 los de cueva y Y −51 la Oscuridad profunda. El porqué y las mediciones, en el [ADR 0018](decisions/0018-lo-mas-cercano-estoy-aqui-y-portales.md).
+
 ## Chunks de slimes (`slime.mjs`)
 
 | Función | Qué hace |
@@ -102,15 +148,19 @@ chunk de slimes  ⇔  MT19937(semilla).primera_salida % 10 == 0
 
 ## En el mapa
 
-Las dos herramientas están en el mapa (botón de la llave o clic derecho en un punto). Cómo se ven y se usan: [`design/README.md`](design/README.md#herramientas-en-el-mapa).
+Las herramientas están en el mapa: todas en el botón de la llave y algunas también con clic derecho en un punto. Cómo se ven y se usan: [`design/README.md`](design/README.md#herramientas-en-el-mapa).
 
 | Archivo | Qué tiene |
 |---|---|
-| [`ui/src/map/map-tools.mjs`](../ui/src/map/map-tools.mjs) | Las herramientas del mapa (`MAP_TOOLS`: "Medir", atajo por el Nether, chunk de slimes): en qué dimensión sirven, los puntos que piden, lo que agregan al menú del punto y cómo cambia la herramienta abierta con cada clic. |
+| [`ui/src/map/map-tools.mjs`](../ui/src/map/map-tools.mjs) | Las seis herramientas del mapa (`MAP_TOOLS`): en qué dimensión sirven, los puntos que piden, lo que agregan al menú del punto y cómo cambia la herramienta abierta con cada clic. |
 | [`ui/src/map/nether-tool.mjs`](../ui/src/map/nether-tool.mjs) | `planShortcut` (el mismo portal, arriba), los portales para guardar, el texto para copiar y lo que se dibuja en la superficie y en el Nether. |
 | [`ui/src/map/tool-views.mjs`](../ui/src/map/tool-views.mjs) | Lo que cada herramienta calcula, dibuja, resume y muestra en el mapa, con la misma forma para todas (`TOOL_VIEWS`). |
 | [`ui/src/map/slime-tool.mjs`](../ui/src/map/slime-tool.mjs) | `slimeResult(origen)`: el chunk de `nearestSlimeChunk`, sus bloques (de `x0` a `x1`, bordes incluidos), el bloque más cercano, la distancia redondeada y el rumbo hasta él. |
-| [`ui/src/screens/map/ToolPointFields.jsx`](../ui/src/screens/map/ToolPointFields.jsx) | Los campos X y Z de cada punto. Lo escrito se lee con `parseCoordinate`, en bloques de la superficie. |
+| [`ui/src/map/nearest-tool.mjs`](../ui/src/map/nearest-tool.mjs) | "Lo más cercano": qué se puede buscar, qué cuenta según tus marcas ("no existe" nunca, "movida" en su lugar real, las huérfanas que sí revisaste), lo que se dibuja y los textos. |
+| [`ui/src/map/nearest-search.mjs`](../ui/src/map/nearest-search.mjs) y [`biome-scan.mjs`](../ui/src/map/biome-scan.mjs) | La búsqueda por anillos y lo que el worker lee de los biomas. |
+| [`ui/src/map/here-tool.mjs`](../ui/src/map/here-tool.mjs) y [`here-memory.mjs`](../ui/src/map/here-memory.mjs) | "Estoy aquí": el camino al destino, el marcador de "Morí aquí" y lo que se recuerda de cada mundo en este equipo. |
+| [`ui/src/map/portals-tool.mjs`](../ui/src/map/portals-tool.mjs) | "Revisar mis portales": los renglones del panel, las líneas del mapa y el marcador del portal que falta. |
+| [`ui/src/screens/map/ToolPointFields.jsx`](../ui/src/screens/map/ToolPointFields.jsx) | Los campos X y Z de cada punto. Lo escrito se lee con `parseCoordinate`: en bloques de la superficie en el atajo y los slimes, y de la dimensión que se ve en "Lo más cercano". |
 
 **Puntos del Nether.** El atajo guarda sus dos puntos en bloques de la superficie. Si eliges un punto en la vista del Nether, el bloque del Nether `(x, z)` se toma como `(x × 8 + 4, z × 8 + 4)` de la superficie, el centro de los 8 × 8 bloques que le tocan: así `toNether` devuelve el mismo bloque del Nether, y el resultado y el dibujo no se corren. Elegir un marcador del Nether hace lo mismo.
 

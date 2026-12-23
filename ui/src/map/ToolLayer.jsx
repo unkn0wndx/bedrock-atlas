@@ -1,8 +1,11 @@
 // Lo que dibuja una herramienta del mapa (map-tools.mjs) encima de los biomas: líneas,
 // puntos y áreas, en bloques de la dimensión que se ve. Las figuras las calculan funciones
-// puras (nether-tool.mjs, slime-tool.mjs):
-//   { kind: 'line', id, from, to, variant: 'surface'|'nether'|'guide', label? }
-//   { kind: 'point', id, x, z, variant: 'portal'|'nether-portal'|'target'|'origin', label? }
+// puras (los *-tool.mjs):
+//   { kind: 'line', id, from, to, label?,
+//     variant: 'surface'|'nether'|'guide'|'link-ok'|'link-maybe'|'link-bad' }
+//   { kind: 'point', id, x, z, label?,
+//     variant: 'portal'|'nether-portal'|'far-portal'|'target'|'origin'|'hit'|'me' }
+//     con onTap, un toque ahí lo llama si no hay un pin (lo revisa MapView)
 //   { kind: 'area', id, x0, z0, x1, z1, variant: 'slime', label? }   bloques con los bordes
 // Va dentro de .map-pins (se mueve con el mapa): px y pz dan el centro de un bloque en
 // pixeles de ese contenedor y bpp los bloques por pixel. Es decorativo (los datos están en

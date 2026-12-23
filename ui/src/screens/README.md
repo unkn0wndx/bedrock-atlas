@@ -29,13 +29,15 @@ Props que recibe cada pantalla:
 |---|---|
 | `use-world-data.js` | Marcas, marcadores y huérfanas del mundo. Un cambio que no se guarda vuelve a lo último guardado y queda en `failures` para reintentarlo (`mark-saver.mjs`). |
 | `use-map-tool.js` | La herramienta abierta: cómo cambia con cada clic, lo que calcula y lo que mueve el mapa. |
+| `use-tool-search.js` | La búsqueda por partes de una herramienta: pide un anillo a la vez al worker y se para al cancelar, al cambiar lo que se busca o al cerrar. |
+| `use-here.js` | "Tú" y a dónde vas, por mundo y en este equipo (`localStorage`, `atlas.map.here`; `here-memory.mjs`). |
 | `use-view-memory.js` | Dónde estabas en cada mundo: dimensión, centro y acercamiento (`localStorage`, `atlas.map.views`; `view-memory.mjs`) y, mientras la app está abierta, lo elegido. |
 | `use-map-camera.js` | `centerOn`, `fit` y `reveal`, contando lo que tapa el panel. |
 | `use-map-filters.js` | Tipos, estados y capas que se ven. |
 | `use-notices.js` | Avisos cortos y los de algo que falló, que se quedan hasta cerrarlos o reintentar (`MapAlerts.jsx`). |
 | `layout.js` | Dónde va el detalle: `wide` (al lado), `sheet` (sube desde abajo: teléfono parado o ventana angosta y alta) o `drawer` (se abre al lado con una barra abajo: ventana chica y teléfono acostado). Las condiciones están también en `map.css`. |
 
-**Agregar una herramienta al mapa:** su definición y cómo cambia con cada clic en `ui/src/map/map-tools.mjs` (`MAP_TOOLS`, `startTool`, `pickPoint`, `toolAfterMenu`); lo que calcula, dibuja y resume en `ui/src/map/tool-views.mjs` (`TOOL_VIEWS`); su panel en `PANELS` de `map/ToolPanel.jsx`. `MapScreen` y `MapView` no cambian.
+**Agregar una herramienta al mapa:** su definición y cómo cambia con cada clic en `ui/src/map/map-tools.mjs` (`MAP_TOOLS`, `startTool`, `pickPoint`, `toolAfterMenu`); lo que calcula, dibuja y resume en `ui/src/map/tool-views.mjs` (`TOOL_VIEWS`); su panel en `PANELS` de `map/ToolPanel.jsx`, con `ToolPanelHead` de encabezado. Si le pregunta al motor por partes, agrega `search` en `TOOL_VIEWS` y su panel recibe `finder`. `MapView` no cambia; `MapScreen`, solo si el panel necesita algo del mundo que no esté en `data`.
 
 **Agregar algo a la búsqueda:** `typeSections` de `ui/src/map/map-search.mjs` arma la sección de cada tipo (`results` y un botón `action`); `map/MapSearch.jsx` la dibuja y `onPick` recibe el resultado según su `kind`.
 
@@ -44,7 +46,7 @@ Las partes con props que conviene conocer:
 - `MapView` (`ui/src/map/MapView.jsx`): además de lo de siempre:
   - `pick` (`{ onPick(punto, { markerId? }) }` o `null`): una herramienta espera un punto. Un clic o toque en el mapa (o en un pin, con su lugar exacto) lo da en vez de elegir; Enter da el centro de la vista. La sección lleva `data-picking` (cursor de mira).
   - `onCancelTool`: Esc sobre el mapa la cierra (si no hay, Esc quita la selección).
-  - `overlay`: las figuras que dibuja la herramienta abierta (ver `ui/src/map/ToolLayer.jsx`).
+  - `overlay`: las figuras que dibuja la herramienta abierta, y "Tú" (ver `ui/src/map/ToolLayer.jsx`). Un punto con `onTap` responde a un clic o toque si ahí no hay un pin.
   - `measure` (`{ points, onMove }` o `null`): la ruta de "Medir", con sus puntos que se arrastran.
   - `onToggleMeasure` (botón de la regla), `onOpenTools(anchor)` y `toolsOpen` (botón "Herramientas"; `anchor` es el botón en pixeles del mapa).
   - `onPointMenu(punto | null)` (clic derecho o mantener presionado: `{ x, z, sx, sy, markerId? }`, bloque y pixel dentro del mapa; `markerId` si fue sobre un marcador) y `menuPoint` (dónde dibujar la mira mientras el menú está abierto).
@@ -54,10 +56,13 @@ Las partes con props que conviene conocer:
 - `MeasurePanel` (`map/MeasurePanel.jsx`): `{ points, dim, onRemoveLast, onClear, onEnd }`. Va en lugar del panel de detalle mientras se mide.
 - `NetherToolPanel` (`map/NetherToolPanel.jsx`): `{ tool, result, places, markerOf, fromName, toName, toSave, saving, onSetPoint(key, marker), onTypePoint(key, punto | null), onWait(key), onSavePortals, onCopy, onClose }`. `fromName` y `toName` son el marcador o la estructura de cada punto. `result` es `netherToolPlan(...)` y `toSave` `portalMarkersToSave(...)` (`ui/src/map/nether-tool.mjs`). El resultado lo dibujan `ShortcutStats` (bloques y tiempo) y `ShortcutSteps` (pasos y avisos), de `tools/ShortcutResult.jsx`.
 - `SlimeToolPanel` (`map/SlimeToolPanel.jsx`): `{ tool, result, onTypePoint(punto | null), onWait, onFocus, onCopy, onClose }`. `result` es `slimeResult(origen)` (`ui/src/map/slime-tool.mjs`).
-- `ToolPointFields` (`map/ToolPointFields.jsx`): `{ point, onType(punto | null), describedBy }`. Los campos X y Z de un punto, en bloques de la superficie; avisa al dejar de escribir, con Enter o al salir del campo.
+- `NearestToolPanel` (`map/NearestToolPanel.jsx`): `{ tool, result, finder, options, colors, dim, places, onTarget, onOnlyUnchecked, onStep(±1), onPlace(id), onTypePoint, onWait, onFocus, onDetail, onSaveMarker, onCopy, onClose }`. `result` es `nearestResult(...)` y `options` `nearestOptions(...)` (`ui/src/map/nearest-tool.mjs`); `finder` es `{ running, stopped, error, stop, resume }`. Lo que se busca se elige en `TargetPicker` (`map/TargetPicker.jsx`): `{ options, colors, dim, onPick, onCancel }`.
+- `HereToolPanel` (`map/HereToolPanel.jsx`): `{ tool, result, dim, markers, saving, onHere(punto, dim), onClear, onDest(marker | null), onWait, onFocus, onSaveMarker, onDied, onClose }`. `result` es `hereResult(...)` (`ui/src/map/here-tool.mjs`). Los campos son de la dimensión que se ve y se aplican con Enter o "Actualizar", no al dejar de escribir.
+- `PortalsToolPanel` (`map/PortalsToolPanel.jsx`): `{ result, savingId, onShow(renglón), onSaveFix(renglón), onAddPortal, onClose }`. `result` es `portalsResult(...)` (`ui/src/map/portals-tool.mjs`), o `null` si no hay portales marcados.
+- `ToolPointFields` (`map/ToolPointFields.jsx`): `{ point, onType(punto | null), describedBy }`. Los campos X y Z de un punto, en bloques de la superficie (en "Lo más cercano", de la dimensión que se ve); avisa al dejar de escribir, con Enter o al salir del campo.
 - `MapSheet` (`map/MapSheet.jsx`): `{ layout, … }`. El envoltorio del panel en `sheet` y `drawer`. En el teléfono, al enfocar un campo de texto sube completo.
 - `ZoneSummary` (`map/ZoneSummary.jsx`): "En esta zona". Cada tipo se despliega con sus estructuras (de la más cercana al centro a la más lejana) y tiene aparte un ojo que lo oculta o lo muestra.
-- Para preguntar antes de borrar: `useConfirm()` (`map/use-confirm.js`) lleva el foco a Cancelar y lo devuelve. Si el botón que se tocó desaparece, `rescueFocus()` (`map/rescue-focus.js`) lo pasa al título del panel.
+- Para preguntar antes de borrar: `useConfirm()` (`map/use-confirm.js`) lleva el foco a Cancelar y lo devuelve. Si el botón que se tocó desaparece, `rescueFocus()` (`map/rescue-focus.js`) lo pasa al título del panel. `focusToType(buscar)`, del mismo archivo, deja listo para escribir un campo del panel que se acaba de abrir (con el dedo no hace nada).
 - `DetailPanel`: `before` (opcional) va arriba de todo; el mapa pone ahí "Volver a …" cuando eliges un pin con una herramienta abierta.
 - Para cerrar algo de encima del mapa tocando afuera sin que el toque llegue al mapa: `pressIsOnMap` y `dismissPress` de `map/outside-press.js` (los usan los filtros y el menú "Herramientas").
 - `MarkerDialog` (`map/Dialogs.jsx`): `initial` puede traer `color` e `icon`. Al crear manda los dos (`null` = Automático); al editar, solo los que cambiaron.
