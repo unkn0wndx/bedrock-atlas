@@ -20,7 +20,8 @@ core/                   Dominio sin dependencias de plataforma (corre igual en e
   api/contract.mjs      Contrato entre la UI (window.atlas) y los servicios. Cámbialo aquí primero
   db/                   Esquema, migraciones y repositorios de SQLite (reciben la conexión ya abierta)
   backup/               Nombres, rotación y horario de los respaldos (lógica pura)
-  sync/                 Sincronización por carpeta: formato del archivo de cada dispositivo y cómo se une (ADR 0009 y 0014)
+  sync/                 Sincronización: formato del archivo de cada dispositivo y cómo se une (ADR 0009 y 0014), y Google Drive (ADR 0019)
+    port-sync.mjs       Cuándo y cómo se sincroniza con la carpeta del teléfono y, en los dos lados, con Google Drive
   tools/                Coordenadas, viajes, atajo por el Nether, revisión de portales, slimes y lo más cercano (ver docs/tools.md)
   guide/                Lo que explica la Guía: una ficha por función (features.mjs) y las teclas y gestos (controls.mjs) (ADR 0020)
   guides/               Las guías del juego: lista (registry.mjs), datos y cuentas de cada una en su carpeta
@@ -46,15 +47,16 @@ platform/
     folders.mjs         Dónde no se puede escribir: la carpeta del juego
     recovery.mjs        Busca el último respaldo sano y aparta la base dañada sin borrarla
     sync-folder.mjs     Id del dispositivo y archivos de la carpeta de sincronización
+    google-auth.mjs     El permiso de Google en el navegador y dónde se guarda, cifrado
   mobile/               Adaptadores del teléfono (ADR 0010)
     services.mjs        Implementa el contrato sobre core/db; lo que no hay falla con un mensaje en español
     sqlite.mjs          sqlite-wasm en OPFS con la forma de node:sqlite
     db-worker.mjs       Worker que abre la base y responde cada método
-    sync.mjs            Sincronización del teléfono (corre en el Worker; ADR 0011)
-    host.mjs            El Worker le pide a la ventana leer y escribir en la carpeta (plugin de Android)
+    host.mjs            El Worker le pide a la ventana leer y escribir en la carpeta y el acceso a Google (plugins de Android)
 README.md               Presentación en inglés; README.es.md, README.pt-BR.md y README.fr.md son sus traducciones (regla 8)
 site/                   Página pública en inglés y español, con la política de privacidad. La publica .github/workflows/pages.yml
 scripts/
+  google-client.mjs     Pone las credenciales de Google al armar el instalador en GitHub Actions (docs/release.md)
   android-signing-setup.ps1  Crea la llave de firma del APK y sube los secretos (se corre una vez; docs/release.md)
 docs/
   architecture.md       Capas, modelo de datos, respaldos, sincronización

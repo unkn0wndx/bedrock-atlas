@@ -79,6 +79,20 @@ Solo lo que la app usa al correr (lista `files` de `electron-builder.yml`): `app
 
 Para que el workflow publique directo sin borrador, cambia `releaseType: draft` por `release` en `electron-builder.yml`.
 
+### Las credenciales de Google
+
+«Conectar con Google» en la PC necesita las credenciales del cliente "Desktop app" del proyecto de Google (ADR 0019). No están en el repositorio: el trabajo `windows` las saca del secreto `GOOGLE_DESKTOP_CLIENT` y las deja en `platform/desktop/google-client.json` antes de armar el instalador. Sin el secreto la versión sale igual, sin ese botón y con un aviso en Actions.
+
+Para ponerlo, una vez: en GitHub, **Settings › Secrets and variables › Actions › New repository secret**, con el nombre `GOOGLE_DESKTOP_CLIENT` y el contenido del .json que dio Google como valor. Lo hace el dueño del proyecto.
+
+Para probar el botón en desarrollo, sin copiar el .json al proyecto:
+
+```powershell
+$env:ATLAS_GOOGLE_CLIENT = "C:\ruta\cliente.json"; npm start
+```
+
+El APK no lleva credenciales: Google reconoce la app de Android por su id y su firma.
+
 ## Cómo le llega a quien ya la tiene
 
 - Al abrir la app, si "Buscar al abrir" está prendido (Ajustes → Actualizaciones), unos segundos después de que se ve la ventana revisa una vez si hay versión nueva y la descarga en segundo plano.

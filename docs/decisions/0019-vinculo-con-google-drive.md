@@ -1,6 +1,6 @@
 # 0019. Vincular Google Drive con un botón
 
-Fecha: 2026-12-23. Estado: **propuesta**. La prueba entre dos clientes de escritorio salió bien; falta repetirla con el de Android. Todavía no hay nada en la app.
+Fecha: 2026-12-23. Estado: **en prueba**. El botón está hecho en la PC y en Android; falta probarlo en un teléfono con el cliente de Android antes de publicarlo.
 
 ## Contexto
 
@@ -16,7 +16,7 @@ Lo más fácil es un botón **"Conectar con Google"** en cada dispositivo: se in
 - **Mismo formato y misma unión.** Cambia el lugar donde se leen y escriben los `atlas-sync-<id>.json`, no lo que dicen. En cada dispositivo se usa la carpeta o Google, no las dos.
 - **En la PC**, el permiso se da en el navegador del sistema y vuelve por `127.0.0.1` con PKCE. **En Android**, con la autorización de Google del teléfono (necesita los servicios de Google).
 - **El acceso se guarda cifrado por el sistema**, fuera de la base: ni los respaldos ni la sincronización lo llevan.
-- **"Desconectar" solo olvida el acceso en ese dispositivo.** No borra lo que hay en Drive ni desconecta a los demás.
+- **"Desconectar" solo olvida el acceso en ese dispositivo.** No borra lo que hay en Drive ni desconecta a los demás. Nunca se le pide a Google quitar el permiso: eso lo quita en todos los clientes del proyecto, o sea en todos los dispositivos de esa persona.
 - **Las credenciales de la app no van en el repo**, que es público: entran al compilar, desde los secretos de GitHub Actions.
 
 ## La prueba
@@ -38,7 +38,18 @@ Qué se hace con cada resultado (se decidió antes de probar):
 | Solo ve el archivo normal | Se usa `drive.file`, con una carpeta "Bedrock Atlas" a la vista en Mi unidad. |
 | No ve ninguno | El botón no sirve así entre PC y teléfono. Se queda la carpeta compartida y se busca otra forma. |
 
-**Falta repetirla con un cliente de Android en un teléfono**, antes de hacer el resto del botón. Si ahí no se ve la carpeta oculta, se vuelve a esta tabla. El programa de prueba se queda hasta entonces.
+**Falta repetirla con un cliente de Android en un teléfono**, ya con el botón de la app. Si ahí no se ve la carpeta oculta, se vuelve a esta tabla. El programa de prueba se queda hasta entonces.
+
+## Cómo quedó hecho
+
+- **Elegir Google es un valor más de `syncFolder`** (`GOOGLE_PLACE`, `google-drive:appDataFolder`). No hizo falta otro ajuste ni migrar la base, y no se puede tener la carpeta y Google a la vez.
+- **Drive se usa como una carpeta.** `core/sync/google-drive.mjs` tiene las mismas operaciones que la carpeta del teléfono (`FolderPort`, `core/sync/folder-port.mjs`): listar, leer y escribir. Solo recibe `fetch` y de dónde sale el acceso, así que es igual en la PC y en Android.
+- **Un solo control para lo que va por internet.** Lo que ya hacía el teléfono (leer y escribir fuera de la cola de la base, unir dentro) pasó a `core/sync/port-sync.mjs`. La PC lo usa con Google; sus carpetas siguen con el disco directo en `services.mjs`.
+- **PC** (`platform/desktop/google-auth.mjs`): el permiso queda en `google.json`, en los datos de la app, cifrado con `safeStorage` de Electron (la cuenta de Windows). El acceso, que dura cerca de una hora, solo vive en memoria. Si el sistema no puede cifrar, no se guarda y se dice. Al cerrar se espera a Google 4 segundos como mucho, para que quede tiempo para el respaldo.
+- **Android** (`GoogleAccessPlugin.kt`): el permiso lo guarda el teléfono, no la app. Google reconoce la app por su id y su firma: no lleva credenciales adentro. La ventana solo pide el acceso; lee y escribe el Worker.
+- **Las credenciales de la PC** entran al compilar (`scripts/google-client.mjs`, con el secreto `GOOGLE_DESKTOP_CLIENT`; ver `docs/release.md`). Google no trata como secreto el de una app instalada, porque cualquiera lo puede sacar del instalador: lo que protege es PKCE y que la respuesta vuelva a la misma PC. Igual no va en el repo.
+- **Donde no se puede, no se ofrece.** La capacidad `googleDrive` es falsa en un teléfono sin los servicios de Google y en una copia de la app compilada sin credenciales. Ahí queda la carpeta compartida.
+- **La versión de depuración de Android es otra app** (`….prueba`, "Atlas prueba"), con sus propios datos y su propio cliente de Google. Se instala junto a la publicada sin tocarla.
 
 ## Cómo hacer la prueba
 
@@ -66,15 +77,15 @@ Al final dice qué ve el segundo cliente. Los archivos de prueba se borran solos
 - **Los dos permisos son "no sensibles"**: así los clasifica la consola en Data Access. Por eso no piden la revisión larga de Google, ni muestran el aviso de app no verificada una vez publicada, ni tienen el límite de 100 personas.
 - **Hace falta una página pública y una política de privacidad.** Sin las dos direcciones en Branding, el botón "Publish app" sale apagado. La página se tiene que ver sin iniciar sesión, decir qué hace la app y para qué pide los datos, y enlazar la política. La política va en el mismo dominio y dice qué datos de Google se usan, dónde se guardan y con quién se comparten.
 - **El nombre y el logo son aparte.** Sin verificar la marca, quien se conecta ve el dominio en vez del nombre de la app, y todo lo demás funciona. La verificación es gratis; suele tardar minutos, o de 2 a 3 días hábiles si la revisa una persona. Pide demostrar en Search Console que el dominio es propio.
-- **El dominio gratis de GitHub Pages:** la consola aceptó `unkn0wndx.github.io` como dominio autorizado (2026-12-23), así que no hay que comprar uno para seguir. Todavía no es seguro que alcance hasta el final: a otra persona, en octubre de 2026, le respondió "Domain not found" con una página igual, y nadie le contestó. Se sabrá al publicar la página y poner las dos direcciones.
+- **El dominio gratis de GitHub Pages alcanza.** La consola aceptó `unkn0wndx.github.io` como dominio autorizado y, con la página publicada y las dos direcciones en Branding, **"Publish app" quedó encendido** (2026-12-23). No hay que comprar uno.
 
 Lo que queda, en orden:
 
-1. Publicar la página y la política (`site/`) y poner sus direcciones en Branding.
-2. Ver si "Publish app" se enciende. No tocarlo hasta que el botón esté listo en la app.
-3. Quitar `drive.file` de Data Access si el botón solo usa `drive.appdata`.
-4. Crear los clientes definitivos, uno de escritorio y uno de Android, y borrar los de prueba.
-5. Decir en la página para qué se conecta con Google y publicar la app en la consola.
+1. Probar el botón entre la PC y un teléfono, con un cliente de Android para la versión de depuración (id `io.github.unkn0wndx.bedrockatlas.prueba` y el SHA-1 de la llave de depuración).
+2. Quitar `drive.file` de Data Access: el botón solo usa `drive.appdata`.
+3. Crear los clientes definitivos, uno de escritorio y uno de Android (id `io.github.unkn0wndx.bedrockatlas` y el SHA-1 de la llave de la app), poner el secreto `GOOGLE_DESKTOP_CLIENT` en GitHub y borrar los de prueba.
+4. Sacar la versión con el botón, junto con la página y la política ya corregidas.
+5. Tocar "Publish app" en la consola. Antes de eso solo entran las cuentas de prueba.
 6. Si se quiere que salga el nombre, verificar la marca.
 
 ## Fuentes

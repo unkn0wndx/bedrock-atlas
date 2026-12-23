@@ -58,8 +58,11 @@ Los dos dedos se probaron con eventos táctiles de Chrome DevTools: el emulador 
 | `platform/mobile/db-worker.mjs` | El Worker: abre la base, arranca la sincronización y responde cada método. |
 | `platform/mobile/services.mjs` | El contrato sobre `core/db` y el motor, con los mensajes de lo que no está. |
 | `platform/mobile/methods.mjs` | Qué métodos tiene `window.atlas` en el teléfono (todos los del contrato; `dialog.pickFolder` lo atiende la ventana). |
-| `platform/mobile/sync.mjs` | Cuándo y cómo sincroniza el teléfono, sobre `core/sync` y `core/db/sync.mjs`. |
-| `platform/mobile/sync-folder.mjs` | Leer los archivos de los demás y escribir el propio, con los mensajes de error. |
+| `core/sync/port-sync.mjs` | Cuándo y cómo se sincroniza, sobre `core/sync` y `core/db/sync.mjs`. Lo usa también la PC con Google Drive. |
+| `core/sync/folder-port.mjs` | Leer los archivos de los demás y escribir el propio, con los mensajes de error. |
+| `platform/mobile/sync-folder.mjs` | Lo propio de la carpeta del teléfono: reconocer el permiso del selector y cómo se muestra. |
+| `app/android/.../GoogleAccessPlugin.kt` | El plugin nativo que pide el permiso de Google Drive (ver [Conectar con Google](#conectar-con-google)). |
+| `app/mobile/google-access.mjs` | Ese plugin visto desde la ventana, con sus mensajes. |
 | `platform/mobile/host.mjs` | Los pedidos del Worker a la ventana (`device`, `access`, `list`, `read`, `write`...). |
 | `platform/mobile/sqlite.mjs` | sqlite-wasm con la forma de `node:sqlite`, en OPFS, y las copias internas de la base. |
 | `ui/src/components/phone.js` | `PHONE_QUERY` y `usePhoneLayout()`. |
@@ -90,11 +93,22 @@ Ajustes → Sincronización → «Elegir carpeta…» abre el selector de carpet
 
 Los dos textos están en Ajustes, en "¿Cómo la encuentro?" (`ui/src/screens/settings/SyncSection.jsx`). La interfaz sabe que está en el teléfono por la capacidad `folderPaths` (en el escritorio las carpetas son rutas; en el teléfono, permisos `content://`).
 
+### Conectar con Google
+
+Lo más fácil si hay una cuenta de Google: Ajustes → Sincronización → «Conectar con Google», elegir la cuenta y aceptar, en cada dispositivo. No hay que instalar nada ni elegir carpetas. Los archivos quedan en una carpeta oculta de su Drive que solo ve Bedrock Atlas ([ADR 0019](decisions/0019-vinculo-con-google-drive.md)).
+
+- **El permiso** lo da `AuthorizationClient` de los servicios de Google y lo guarda el teléfono. La ventana abre la pantalla de Google (`sync.connectGoogle`); después el Worker pide el acceso sin mostrar nada (`googleToken` en `platform/mobile/host.mjs`) y habla con Drive directamente (`core/sync/google-drive.mjs`).
+- **Google reconoce la app por su id y su firma.** Cada combinación necesita su cliente de tipo Android en la consola: uno para la app publicada y otro para la de depuración. Sin el cliente, Google rechaza la conexión y la app lo dice.
+- **La versión de depuración** (`npm run android:run`) tiene otro id, `io.github.unkn0wndx.bedrockatlas.prueba`, y se llama "Atlas prueba": se instala junto a la publicada y no comparte sus datos. El SHA-1 de su llave se ve con `keytool -list -v -keystore ~/.android/debug.keystore -storepass android`.
+- **Sin los servicios de Google** el botón no sale y queda la carpeta compartida.
+
+En el emulador (2026-12-23, Android 17, sin ninguna cuenta) se revisó que el botón abre la ventana de Google, que volver atrás no deja nada a medias ni muestra un error, y que el Worker llega a la API de Drive. Falta conectarlo con una cuenta.
+
 ### Cómo está armado
 
 - **El plugin `FolderAccess`** (`FolderAccessPlugin.kt`, registrado en `MainActivity`) usa el Storage Access Framework, así que sirve con cualquier proveedor del selector: `pickFolder()` abre `ACTION_OPEN_DOCUMENT_TREE` y guarda el permiso (`takePersistableUriPermission`, lectura y escritura); `hasAccess`, `releaseAccess`, `describe`, `listFiles`, `readFile` (UTF-8 estricto, hasta 64 MiB) y `writeFile`. Todo corre en un hilo aparte, una operación a la vez. Los errores traen `code`: `NO_ACCESS`, `NOT_FOUND`, `LOADING`, `PROVIDER`, `TOO_LARGE`, `NOT_TEXT` o `IO`; `platform/mobile/sync-folder.mjs` los pasa a palabras simples.
 - **Escribir:** primero `<nombre>.tmp`, después se borran el archivo viejo y sus repetidos, y se renombra el `.tmp` (`mode: "rename"`), como en la PC. Si el proveedor no deja renombrar o borrar (pasa con algunos de la nube), se reescribe el archivo encima con `"wt"` (`mode: "truncate"`). En ese caso otro dispositivo puede leerlo a medias: le sale inválido, lo salta y lo vuelve a leer en la próxima vuelta. Un archivo que falta por un momento no borra nada (los borrados solo viajan como lápidas).
-- **Quién hace qué:** la sincronización corre en el Worker de la base (`platform/mobile/sync.mjs`), junto a los datos. El plugin solo existe en la ventana, así que el Worker le pide cada operación por `postMessage` (`platform/mobile/host.mjs`: `{ kind: 'host', id, op, args }` y la respuesta `{ kind: 'host-reply', … }`, con 90 s de espera). Leer y escribir la carpeta pasa fuera de la cola de la base; planear, hacer la copia interna y aplicar, dentro, así la interfaz nunca ve la base a medias. El selector (`dialog.pickFolder`) lo abre la ventana directamente.
+- **Quién hace qué:** la sincronización corre en el Worker de la base (`core/sync/port-sync.mjs`), junto a los datos. El plugin solo existe en la ventana, así que el Worker le pide cada operación por `postMessage` (`platform/mobile/host.mjs`: `{ kind: 'host', id, op, args }` y la respuesta `{ kind: 'host-reply', … }`, con 90 s de espera). Leer y escribir la carpeta pasa fuera de la cola de la base; planear, hacer la copia interna y aplicar, dentro, así la interfaz nunca ve la base a medias. El selector (`dialog.pickFolder`) lo abre la ventana directamente.
 - **Lista a medias:** un proveedor de la nube puede entregar la lista mientras todavía carga (`EXTRA_LOADING`). El plugin espera a que termine, hasta 20 s; si no termina falla con `LOADING`, y si el proveedor da un error (`EXTRA_ERROR`), con `PROVIDER`. Esa vuelta no escribe nada, el estado lo dice y se repite a los 30 s. Sin esto parecería que el archivo propio no existe y se crearía otro con el mismo nombre.
 - **Repetidos:** la nube acepta dos archivos con el mismo nombre, así que `listFiles` devuelve el id de cada uno y `readFile` lee por id. De cada dispositivo se usa el más nuevo. Al escribir, el plugin borra todos los repetidos propios, también los que terminan en ` (N).json`.
 - **El id del dispositivo** lo da el plugin (`device()`): un UUID en `no_backup/atlas-device.json`, y como nombre el del teléfono en los ajustes de Android. Sin plugin (la UI del teléfono abierta en un navegador) no hay sincronización y Ajustes lo dice.

@@ -219,7 +219,9 @@ Se revisa todo antes de tocar la base, con errores en español: que sea JSON de 
 
 ## Sincronización por una carpeta compartida
 
-Sin cuentas ni servidores: los dispositivos se encuentran en una carpeta que todos ven: de Google Drive, OneDrive u otra nube (en la PC se sugiere `OneDrive\Bedrock Atlas\Sincronización` si hay OneDrive). Decisión, alternativas y riesgos: [ADR 0009](decisions/0009-sincronizacion-por-carpeta.md) y [ADR 0014](decisions/0014-sincronizacion-que-no-pierde-datos.md). Formato, unión y lo común de cada vuelta en `core/sync/` (sin Node ni DOM); la base en `core/db/sync.mjs` y `core/db/tombstones.mjs`; disco y temporizadores en `platform/desktop/sync-folder.mjs` y `services.mjs`, y en el teléfono en `platform/mobile/sync.mjs` con el plugin `FolderAccess` ([ADR 0011](decisions/0011-sincronizacion-en-el-telefono.md)).
+Sin servidores propios: los dispositivos se encuentran en una carpeta que todos ven: de Google Drive, OneDrive u otra nube (en la PC se sugiere `OneDrive\Bedrock Atlas\Sincronización` si hay OneDrive). O en la carpeta oculta de la app en el Google Drive del usuario, con «Conectar con Google» ([ADR 0019](decisions/0019-vinculo-con-google-drive.md)). Decisión, alternativas y riesgos: [ADR 0009](decisions/0009-sincronizacion-por-carpeta.md) y [ADR 0014](decisions/0014-sincronizacion-que-no-pierde-datos.md). Formato, unión y lo común de cada vuelta en `core/sync/` (sin Node ni DOM); la base en `core/db/sync.mjs` y `core/db/tombstones.mjs`; disco y temporizadores en `platform/desktop/sync-folder.mjs` y `services.mjs`, y en el teléfono en `core/sync/port-sync.mjs` con el plugin `FolderAccess` ([ADR 0011](decisions/0011-sincronizacion-en-el-telefono.md)).
+
+Con Google Drive, la PC y el teléfono usan lo mismo: `core/sync/port-sync.mjs` (cuándo y cómo) sobre `core/sync/google-drive.mjs` (listar, leer y escribir). El formato, la unión y los respaldos de antes no cambian. Solo cambia de dónde sale el permiso: `platform/desktop/google-auth.mjs` en la PC y `GoogleAccessPlugin.kt` en Android.
 
 Se sincronizan los mundos (nombre, seed, plataforma, versión del juego, generación fijada, "mapa descargado"), las marcas de estructuras y los marcadores, con sus borrados. No se sincronizan las fotos del mapa, los ajustes, los respaldos, la carpeta del juego de cada mundo ni la última vez que se abrió.
 
@@ -281,7 +283,7 @@ Al leer, todo se valida como en `.atlas.json`. Lo que no se conoce se ignora (as
 
 ### Cuándo
 
-Al abrir la app, cada 3 minutos, cuando cambia el archivo de otro dispositivo (`fs.watch`, con la revisión periódica por si no avisa), unos segundos después de un cambio local (solo escribe el archivo propio), con "Sincronizar ahora" en Ajustes y al cerrar (`onQuit` escribe el archivo antes del respaldo). Si una vuelta falla, se repite a los 30 segundos. Sin conexión todo sigue local y se pone al día cuando vuelve la carpeta. La interfaz pregunta `sync.status()` cada 15 s; si `revision` subió, vuelve a pedir los mundos, el mapa, las herramientas y los respaldos.
+Al abrir la app, cada 3 minutos, cuando cambia el archivo de otro dispositivo (`fs.watch`, con la revisión periódica por si no avisa), unos segundos después de un cambio local (solo escribe el archivo propio), con "Sincronizar ahora" en Ajustes y al cerrar (`onQuit` escribe el archivo antes del respaldo). Con Google no hay `fs.watch`: lo de los otros llega en la revisión de cada 3 minutos o con "Sincronizar ahora". Si una vuelta falla, se repite a los 30 segundos. Sin conexión todo sigue local y se pone al día cuando vuelve la carpeta. La interfaz pregunta `sync.status()` cada 15 s; si `revision` subió, vuelve a pedir los mundos, el mapa, las herramientas y los respaldos.
 
 En el teléfono: al abrir, al volver a la app, cada 3 minutos en pantalla, unos segundos después de un cambio local y al salir de la pantalla (escribe el archivo propio enseguida). En segundo plano no, porque Android puede detener la app.
 
