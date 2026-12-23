@@ -1,0 +1,25 @@
+// La pantalla de cada guía del juego (sus datos están en core/guides/registry.mjs).
+
+import AdventureGuide from './adventure/AdventureGuide.jsx';
+import EnchantingGuide from './enchanting/EnchantingGuide.jsx';
+import MiningGuide from './mining/MiningGuide.jsx';
+import PotionsGuide from './potions/PotionsGuide.jsx';
+import VillagersGuide from './villagers/VillagersGuide.jsx';
+
+/**
+ * @typedef {object} GuideProps
+ * @property {import('../../../../core/api/contract.mjs').World|null} world
+ * @property {object} params  con lo que se abre; cada guía dice qué entiende
+ * @property {() => void} onBack  a la lista de la Guía
+ * @property {(place: import('./kit/FindOnMap.jsx').MapPlace) => void} onFind  "Buscar en mi mapa"
+ * @property {(id: import('../../../../core/guides/registry.mjs').GuideId, params?: object) => void} onOpenGuide
+ */
+
+/** @type {Record<import('../../../../core/guides/registry.mjs').GuideId, import('react').ComponentType<GuideProps>>} */
+export const GUIDE_SCREENS = {
+  potions: PotionsGuide,
+  adventure: AdventureGuide,
+  enchanting: EnchantingGuide,
+  mining: MiningGuide,
+  villagers: VillagersGuide,
+};

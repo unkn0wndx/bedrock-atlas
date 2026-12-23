@@ -3,21 +3,12 @@
 //
 // Seeds: siempre BigInt o string (son de 64 bits; un Number pierde precisión).
 
-import { normalizeGameVersion } from '../core/worlds/game-version.mjs';
+import { compareVersions, normalizeGameVersion } from '../core/worlds/game-version.mjs';
 import createEngineModule from './dist/cubiomes.mjs';
 
-export const DIM = Object.freeze({ overworld: 0, nether: -1, end: 1 });
+export { compareVersions };
 
-/** Compara versiones "1.21.132" y "26.20" como listas de números. */
-export function compareVersions(a, b) {
-  const pa = String(a).split('.').map(Number);
-  const pb = String(b).split('.').map(Number);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
-    if (d) return d;
-  }
-  return 0;
-}
+export const DIM = Object.freeze({ overworld: 0, nether: -1, end: 1 });
 
 /**
  * De una lista de versiones del motor (de la más vieja a la más nueva), la que le toca a una

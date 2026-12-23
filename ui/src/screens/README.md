@@ -6,9 +6,11 @@ Props que recibe cada pantalla:
 
 | Pantalla | Archivo | Props |
 |---|---|---|
-| Mapa | `MapScreen.jsx` | `{ world, settings, onNavigate, onSettingsChanged, dataVersion }` |
+| Inicio | `HomeScreen.jsx` | `{ world, worlds, settings, backupStatus, dataVersion, onNavigate, onOpenWorld, onWorldsChanged }` |
+| Mapa | `MapScreen.jsx` | `{ world, settings, onNavigate, onSettingsChanged, dataVersion, intent, onIntentDone, returnTo }` |
 | Mis mundos | `WorldsScreen.jsx` | `{ worlds, currentWorldId, onOpenWorld, onNavigate, onWorldsChanged }` |
 | Respaldos | `BackupsScreen.jsx` | `{ world, settings, onNavigate, onBackupsChanged, onDataRestored, dataVersion }` |
+| Guía | `GuideScreen.jsx` | `{ world, page, params, onNavigate, dataVersion }` |
 | Ajustes | `SettingsScreen.jsx` | `{ settings, onSettingsChanged, onNavigate }` |
 
 - `world` es un `World` de `core/api/contract.mjs` (o `null` si todavía no hay mundos).
@@ -16,10 +18,26 @@ Props que recibe cada pantalla:
 - `onSettingsChanged(settings)` (Mapa y Ajustes): avisa al armazón que un ajuste cambió. El mapa lo usa para "Chunks de slimes", que se puede prender desde sus filtros. Es opcional.
 - Los diálogos de Mis mundos están en `dialogs/`: agregar y editar comparten los campos (`WorldFields.jsx`) y la revisión (`world-form.js`, sin DOM). Un botón que abre un menú corto se hace con `MenuButton` (`ui/src/components/MenuButton.jsx`): `{ label, text, icon, items: [{ id, label, icon, danger?, onSelect }] }`.
 - En los textos se dice "semilla", como en el juego.
-- `onNavigate(screen)` cambia de pantalla: `'map' | 'worlds' | 'backups' | 'settings'`.
+- `onNavigate(screen, to?)` cambia de pantalla: `'home' | 'map' | 'worlds' | 'backups' | 'guide' | 'settings'`. `to` es opcional:
+  - `page` y `params`: qué se abre dentro de la Guía (`{ page: 'potions', params: { effect: 'fire_resistance' } }`).
+  - `intent`: qué hace el mapa al abrir (`ui/src/map/map-intent.mjs`): una herramienta, un lugar o el diálogo de un marcador. Se hace una sola vez.
+  - `returnTo` (`{ screen, page?, params?, label }`): a dónde regresa el botón "Volver a …" del mapa y el botón Atrás del teléfono.
 - Los datos se piden con `atlas` de `ui/src/api/atlas.js`, que es `window.atlas` o, en un navegador sin Electron (`npm run dev:ui`), la API en memoria. No uses `window.atlas` directo: ahí no existe. El motor y `core/tools` se importan directo.
 - Lo que puede hacer la plataforma se lee con `useCapabilities()` (`ui/src/api/capabilities.js`): en el teléfono no hay respaldos, mundos de la PC, archivos ni actualizaciones, y la pantalla de Respaldos no se abre. Una pantalla que use algo de eso lo esconde si la capacidad es `false`.
 - En el teléfono (`usePhoneLayout()`, `ui/src/components/phone.js`) la navegación va abajo. Dónde va el detalle del mapa depende del tamaño de la ventana (`useMapLayout()`, abajo). Un diálogo o panel abierto se cierra con el botón Atrás de Android usando `useBackHandler(abierto, cerrar)` (`ui/src/components/back-button.js`). `Modal` y los diálogos del mapa ya lo hacen.
+
+## Guías del juego
+
+Pociones, aventuras, encantamientos, minar y aldeanos. Cada una tiene sus datos y sus cuentas en `core/guides/<id>/` (puro, con pruebas) y su pantalla en `ui/src/screens/guides/<id>/`. La lista está en `core/guides/registry.mjs` y la pantalla de cada una se conecta en `guides/registry.js`, donde también están sus props (`GuideProps`).
+
+Lo común está en `guides/kit/` y `core/guides/`:
+
+- `GuideFrame`: el marco (volver, ícono, título) y `useGuideVersion(world, milestones)`, la versión del juego con la que se calcula: la del mundo, u otra que se elija.
+- `version.mjs`: `availability(dato, version)` da `'yes'`, `'experiment'` o `'no'` según `since`, `until` y `experiment`.
+- `Slot`, `CheckList`, `FindOnMap` y las clases de `guides.css` (`guide-card`, `guide-columns`, `slot-grid`, `step-list`).
+- `useGuideMemory(worldId, guideId, clean)`: lo que llevas anotado, por mundo y en este equipo.
+
+Los nombres de estructuras y biomas son los del motor (`"fortress"`, `"cherry_grove"`), con su dimensión, para que "Buscar en mi mapa" abra "Lo más cercano" con eso ya elegido.
 
 ## Partes del mapa
 

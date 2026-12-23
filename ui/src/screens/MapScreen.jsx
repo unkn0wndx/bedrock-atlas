@@ -24,6 +24,7 @@ import { atlas } from '../api/atlas.js';
 import { screenAvailable, useCapabilities } from '../api/capabilities.js';
 import { useBackHandler } from '../components/back-button.js';
 import { Icon, MarkerShape, PixelIcon } from '../map/icons.jsx';
+import { intentDim, intentStart, targetProblem } from '../map/map-intent.mjs';
 import { pointMenuItems, toolDef } from '../map/map-tools.mjs';
 import MapView, { SLIME_MAX_BPP } from '../map/MapView.jsx';
 import { buildItems, coordsText, filterByStatus, markKey, progressOf, toItem } from '../map/marks.mjs';
@@ -112,7 +113,7 @@ function EmptyState({ onNavigate }) {
 
 const worldKeyOf = (world) => `${world.id}|${world.genVersion}|${world.seed}`;
 
-export default function MapScreen({ world, settings, onNavigate, onSettingsChanged, dataVersion = 0 }) {
+export default function MapScreen({ world, settings, onNavigate, onSettingsChanged, dataVersion = 0, intent = null, onIntentDone, returnTo = null }) {
   const engine = useEngineClient(Boolean(world));
   if (!world) return <EmptyState onNavigate={onNavigate} />;
   return (
@@ -125,11 +126,14 @@ export default function MapScreen({ world, settings, onNavigate, onSettingsChang
       tileStore={engine.tileStore}
       engineError={engine.error}
       dataVersion={dataVersion}
+      intent={intent}
+      onIntentDone={onIntentDone}
+      returnTo={returnTo}
     />
   );
 }
 
-function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engineError, dataVersion }) {
+function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engineError, dataVersion, intent, onIntentDone, returnTo }) {
   const caps = useCapabilities();
   const mapRef = useRef(null);
   const bodyRef = useRef(null);
@@ -168,10 +172,11 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   const spawn = useMemo(() => spawnForDim(spawnOverworld, dim), [spawnOverworld, dim]);
 
   const typesState = useEngineValue(
-    () => client?.call('typesHere', { world: worldArg, dim }, { priority: -150 }) ?? null,
+    // Con su dimensión: al cambiar de vista, por un momento siguen aquí los de la anterior.
+    () => client?.call('typesHere', { world: worldArg, dim }, { priority: -150 }).then((types) => ({ dim, types })) ?? null,
     [client, worldArg, dim],
   );
-  const typesHere = useMemo(() => (typesState.value ?? []).filter(isListedType), [typesState.value]);
+  const typesHere = useMemo(() => (typesState.value?.types ?? []).filter(isListedType), [typesState.value]);
   const sections = useMemo(() => filterSections(typesHere), [typesHere]);
   const enabled = useMemo(() => new Set(typesHere.filter((t) => typeChoices.isOn(t))), [typesHere, typeChoices]);
 
@@ -528,6 +533,33 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     setPendingPick({ ...r, dim: r.dim ?? dim });
   };
 
+  // Lo que pidió otra pantalla al abrir el mapa (map-intent.mjs). Se hace una vez, cuando ya se
+  // sabe dónde está la vista y, para buscar una estructura, cuáles calcula el motor aquí.
+  const placed = Boolean(viewInfo) && Boolean(memory.view || spawnOverworld || spawnState.error);
+  const typesReady = typesState.value?.dim === dim;
+  useEffect(() => {
+    if (!intent || !placed || !data.ready) return;
+    const next = intentDim(intent, dim);
+    if (next !== dim) {
+      switchDim(next);
+      return;
+    }
+    if (intent.type === 'tool' && intent.target) {
+      if (!typesReady) return;
+      const problem = targetProblem(intent.target, { dim, genVersion: world.genVersion, types: typesHere });
+      if (problem) {
+        onIntentDone?.();
+        setNotice(problem);
+        return;
+      }
+    }
+    onIntentDone?.();
+    if (intent.type === 'tool') beginTool(intent.tool, intentStart(intent, dim, here.me));
+    else if (intent.type === 'pick') onSearchPick(intent.pick);
+    else if (intent.type === 'marker') setMarkerDialog({ ...centerOfView(), y: null, ...intent.initial });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intent, placed, data.ready, dim, typesReady]);
+
   /** Centra otra dimensión en un punto (o esta, si ya es la que se ve). */
   const viewAt = (p) => ({ cx: p.x + 0.5, cz: p.z + 0.5, bpp: Math.min(bpp, PLACE_BPP) });
 
@@ -613,6 +645,12 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
         </p>
       )}
       <MapAlerts alerts={[...(markAlert ? [markAlert] : []), ...alerts.map((a) => ({ ...a, onClose: () => closeAlert(a.id) }))]} />
+      {returnTo && (
+        <button type="button" className="map-return" onClick={returnTo.onReturn}>
+          <Icon name="back" size={18} />
+          Volver a «{returnTo.label}»
+        </button>
+      )}
       <div className="map-body" data-sheet={sheet} ref={bodyRef}>
         {tileStore && (
           <MapView

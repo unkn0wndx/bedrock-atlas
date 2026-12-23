@@ -9,6 +9,8 @@ import ScreenErrorBoundary from './components/ScreenErrorBoundary.jsx';
 import Sidebar, { NAV_ITEMS } from './components/Sidebar.jsx';
 import { useSyncStatus } from './components/sync-status.js';
 import BackupsScreen from './screens/BackupsScreen.jsx';
+import GuideScreen from './screens/GuideScreen.jsx';
+import HomeScreen from './screens/HomeScreen.jsx';
 import MapScreen from './screens/MapScreen.jsx';
 import SettingsScreen from './screens/SettingsScreen.jsx';
 import WorldsScreen from './screens/WorldsScreen.jsx';
@@ -17,6 +19,14 @@ import './styles/app.css';
 const TITLES = Object.fromEntries(NAV_ITEMS.map((item) => [item.id, item.label]));
 const STORAGE_WORLD = 'atlas.currentWorldId';
 const STORAGE_THEME = 'atlas.theme';
+
+/**
+ * A dónde se fue dentro de una pantalla (navigate en screens/README.md).
+ * @typedef {{ page: string|null, params: object|null, intent: import('./map/map-intent.mjs').MapIntent|null, returnTo: { screen: string, page?: string|null, params?: object|null, label: string }|null }} Route
+ */
+
+/** @type {Route} */
+const NO_ROUTE = Object.freeze({ page: null, params: null, intent: null, returnTo: null });
 
 function readStorage(key) {
   try {
@@ -48,6 +58,7 @@ applyTheme(readStorage(STORAGE_THEME) ?? 'dark');
 
 export default function App() {
   const [screen, setScreen] = useState(null);
+  const [route, setRoute] = useState(NO_ROUTE);
   const [worlds, setWorlds] = useState([]);
   const [currentWorldId, setCurrentWorldId] = useState(() => readStorage(STORAGE_WORLD));
   const [settings, setSettings] = useState(null);
@@ -89,7 +100,7 @@ export default function App() {
         setCaps(capabilitiesOf(info));
         setSettings(s);
         setWorlds(list);
-        setScreen((prev) => prev ?? (list.length ? 'map' : 'worlds'));
+        setScreen((prev) => prev ?? (list.length ? 'map' : 'home'));
       })
       .catch((err) => alive && setLoadError(err.message));
     return () => {
@@ -147,14 +158,21 @@ export default function App() {
       .catch(() => {});
   }, [screen, currentId, loadWorlds]);
 
-  const navigate = useCallback((next) => {
+  const navigate = useCallback((next, to = {}) => {
     if (!TITLES[next] || !screenAvailable(next, caps)) return;
+    setRoute({ ...NO_ROUTE, ...to });
     setScreen(next);
   }, [caps]);
+  const onIntentDone = useCallback(() => setRoute((r) => (r.intent ? { ...r, intent: null } : r)), []);
+  const { returnTo } = route;
+  const goBack = useCallback(() => {
+    if (returnTo) navigate(returnTo.screen, { page: returnTo.page ?? null, params: returnTo.params ?? null });
+  }, [navigate, returnTo]);
 
   const openWorld = useCallback((id) => {
     setCurrentWorldId(id);
     openedThisSession.current.delete(id); // vuelve a anotar la fecha de apertura
+    setRoute(NO_ROUTE);
     setScreen('map');
   }, []);
 
@@ -175,8 +193,13 @@ export default function App() {
     await Promise.allSettled([loadWorlds(), refreshBackupStatus()]);
   }, [loadWorlds, refreshBackupStatus]);
 
-  // En el teléfono, "atrás" desde otra pantalla vuelve al mapa.
-  useBackHandler(Boolean(screen) && screen !== 'map', () => navigate('map'));
+  // En el teléfono, "atrás" vuelve a donde estabas: del mapa a la guía que lo abrió, de una
+  // página de la guía a la lista, y de otra pantalla al mapa.
+  useBackHandler(Boolean(screen) && (screen !== 'map' || Boolean(returnTo)), () => {
+    if (returnTo) goBack();
+    else if (screen === 'guide' && route.page) navigate('guide');
+    else navigate('map');
+  });
 
   // Una sincronización que trajo cambios (de otro dispositivo) se ve sin reabrir nada.
   const syncRevision = syncStatus?.revision;
@@ -195,7 +218,7 @@ export default function App() {
     document.title = `${TITLES[screen]} · Bedrock Atlas`;
     const active = document.activeElement;
     if (mainRef.current && !active?.closest?.('nav')) mainRef.current.focus({ preventScroll: true });
-  }, [screen]);
+  }, [screen, route.page]);
 
   if (loadError) {
     return (
@@ -219,8 +242,34 @@ export default function App() {
 
   function renderScreen() {
     switch (screen) {
+      case 'home':
+        return (
+          <HomeScreen
+            world={currentWorld}
+            worlds={worlds}
+            settings={settings}
+            backupStatus={backupStatus}
+            dataVersion={dataVersion}
+            onNavigate={navigate}
+            onOpenWorld={openWorld}
+            onWorldsChanged={onWorldsChanged}
+          />
+        );
+      case 'guide':
+        return <GuideScreen world={currentWorld} page={route.page} params={route.params} onNavigate={navigate} dataVersion={dataVersion} />;
       case 'map':
-        return <MapScreen world={currentWorld} settings={settings} onNavigate={navigate} onSettingsChanged={onSettingsChanged} dataVersion={dataVersion} />;
+        return (
+          <MapScreen
+            world={currentWorld}
+            settings={settings}
+            onNavigate={navigate}
+            onSettingsChanged={onSettingsChanged}
+            dataVersion={dataVersion}
+            intent={route.intent}
+            onIntentDone={onIntentDone}
+            returnTo={returnTo ? { label: returnTo.label, onReturn: goBack } : null}
+          />
+        );
       case 'worlds':
         return <WorldsScreen worlds={worlds} currentWorldId={currentId} onOpenWorld={openWorld} onNavigate={navigate} onWorldsChanged={onWorldsChanged} />;
       case 'backups':

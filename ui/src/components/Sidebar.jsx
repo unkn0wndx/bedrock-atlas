@@ -4,14 +4,18 @@
 import { useCapabilities } from '../api/capabilities.js';
 import Icon from './Icon.jsx';
 import WorldThumbnail from './WorldThumbnail.jsx';
+import { usePhoneLayout } from './phone.js';
 import { PLATFORM_LABELS, capitalize, folderPlace, formatTimeAgo, keepText } from './format.js';
 import { showSyncSection, syncFailure, useSyncStatus } from './sync-status.js';
 import { useUpdateStatus } from './update-status.js';
 
 export const NAV_ITEMS = [
+  { id: 'home', label: 'Inicio', icon: 'home' },
   { id: 'map', label: 'Mapa', icon: 'map' },
   { id: 'worlds', label: 'Mis mundos', icon: 'worlds' },
   { id: 'backups', label: 'Respaldos', icon: 'backups' },
+  // En el teléfono la barra de abajo no tiene lugar para la guía: se abre desde Inicio.
+  { id: 'guide', label: 'Guía', icon: 'guide', phone: false },
   { id: 'settings', label: 'Ajustes', icon: 'settings' },
 ];
 
@@ -27,7 +31,8 @@ export const NAV_ITEMS = [
 export default function Sidebar({ screen, world, backupStatus, settings, onNavigate }) {
   const caps = useCapabilities();
   const syncError = syncFailure(useSyncStatus().status);
-  const items = NAV_ITEMS.filter((item) => item.id !== 'backups' || caps.backups);
+  const phone = usePhoneLayout();
+  const items = NAV_ITEMS.filter((item) => (item.id !== 'backups' || caps.backups) && (item.phone !== false || !phone));
   return (
     <nav aria-label="Principal" className="sidebar">
       <div className="brand">

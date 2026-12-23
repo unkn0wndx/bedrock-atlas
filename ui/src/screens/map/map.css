@@ -712,6 +712,25 @@
 
 /* --- Panel de detalle ------------------------------------------------------------ */
 
+/* Volver a la pantalla que abrió el mapa (una guía). Arriba del mapa: se ve en todos los tamaños. */
+.map-return {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--link);
+  font-weight: 500;
+  text-align: left;
+}
+.map-return:hover {
+  background: var(--hover);
+}
+
 .map-panel {
   flex: 1 1 320px;
   min-width: 300px;

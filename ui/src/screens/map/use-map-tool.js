@@ -43,10 +43,12 @@ export function useMapTool({ dim, client, world, saved, camera, viewRect, covere
 
   const savedRef = useRef(saved);
   savedRef.current = saved;
+  /** Abre una herramienta. `change` la ajusta al abrir (map-intent.mjs). */
   const begin = useCallback(
-    (id) => {
+    (id, change) => {
       onBegin();
-      setTool(startTool(id, savedRef.current()[id]));
+      const open = startTool(id, savedRef.current()[id]);
+      setTool(open && change ? change(open) : open);
     },
     [onBegin],
   );

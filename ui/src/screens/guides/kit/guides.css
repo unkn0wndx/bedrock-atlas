@@ -1,0 +1,237 @@
+/* Piezas comunes de las guías del juego (y de Inicio): espacios de inventario, listas para
+   palomear y pasos. Lo propio de cada guía va en su carpeta. */
+
+.guide-page {
+  max-width: 1080px;
+  gap: 20px;
+}
+
+.guide-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-h);
+  margin: -12px 0 -12px -8px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--link);
+  font-weight: 500;
+}
+
+.guide-back:hover {
+  background: var(--hover);
+}
+
+.guide-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.guide-head-text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.guide-version {
+  flex: 0 1 240px;
+}
+
+/* Un panel dentro de una guía. */
+.guide-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.guide-card > h2,
+.guide-subtitle {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+/* Dos columnas en una ventana ancha; una en el teléfono. */
+.guide-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+/* ---------- espacios ---------- */
+
+.slot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 3px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--bg);
+}
+
+.slot-sm {
+  width: 44px;
+  height: 44px;
+  border-width: 2px;
+}
+
+.slot-lg {
+  width: 72px;
+  height: 72px;
+}
+
+.slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 12px 8px;
+}
+
+.slot-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  text-align: center;
+}
+
+button.slot-item:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+button.slot-item:disabled {
+  opacity: 0.5;
+}
+
+/* Elegido: borde claro y nombre en negritas, para no depender solo del color. */
+.slot-item[aria-pressed='true'] .slot {
+  border-color: var(--text);
+  background: var(--raised);
+}
+
+.slot-item[aria-pressed='true'] .slot-label {
+  font-weight: 700;
+}
+
+.slot-label {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.slot-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---------- lista para palomear ---------- */
+
+.check-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.check-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 8px 0;
+}
+
+.check-row + .check-row {
+  border-top: 1px solid var(--line);
+}
+
+.check-main {
+  flex: 1 1 240px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: var(--control-h);
+  cursor: pointer;
+}
+
+.check-main input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+.check-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.check-label {
+  font-weight: 500;
+}
+
+.check-amount {
+  color: var(--muted);
+}
+
+.check-note {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.check-row[data-done] .check-label {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* ---------- pasos ---------- */
+
+.step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: paso;
+}
+
+.step-list > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  counter-increment: paso;
+}
+
+.step-list > li::before {
+  content: counter(paso);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  background: var(--raised);
+  font-weight: 600;
+}

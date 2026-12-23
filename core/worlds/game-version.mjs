@@ -30,3 +30,14 @@ export function gameVersionFromParts(parts) {
   // Con la numeración nueva el tercer número sobra si es 0: el juego dice "26.60", no "26.60.0".
   return parts[0] >= FIRST_NEW_MAJOR ? version.replace(/^(\d+\.\d+)\.0$/, '$1') : version;
 }
+
+/** Compara versiones "1.21.132" y "26.20" como listas de números. */
+export function compareVersions(a, b) {
+  const pa = String(a).split('.').map(Number);
+  const pb = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (d) return d;
+  }
+  return 0;
+}
