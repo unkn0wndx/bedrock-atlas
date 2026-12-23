@@ -2,7 +2,6 @@
 // juego (core/guides/registry.mjs), la ficha de una función (core/guide/features.mjs), 'keyboard'
 // o, sin nada, la lista. Las partes están en screens/guide/.
 
-import { useState } from 'react';
 import { featureOf } from '../../../core/guide/features.mjs';
 import { gameGuide } from '../../../core/guides/registry.mjs';
 import { findIntent } from '../map/map-intent.mjs';
@@ -23,12 +22,6 @@ import './guide/guide.css';
  * }} props
  */
 export default function GuideScreen({ world, page, params, returnTo, onNavigate }) {
-  // Lo buscado y la categoría se quedan mientras la Guía está abierta: al volver de una ficha,
-  // la lista está como la dejaste.
-  const [text, setText] = useState('');
-  const [category, setCategory] = useState('all');
-  const [lastOpened, setLastOpened] = useState(null);
-
   const back = returnTo ?? { label: 'Guía', onReturn: () => onNavigate('guide') };
   const guide = gameGuide(page);
   if (guide) {
@@ -54,16 +47,10 @@ export default function GuideScreen({ world, page, params, returnTo, onNavigate 
 
   return (
     <GuideList
-      text={text}
-      category={category}
-      onText={setText}
-      onCategory={setCategory}
-      lastOpened={lastOpened}
+      start={params}
       returnTo={returnTo}
-      onOpen={(id) => {
-        setLastOpened(id);
-        onNavigate('guide', { page: id, returnTo: { screen: 'guide', label: 'Guía' } });
-      }}
+      // Con el regreso va cómo estaba la lista: al volver, aunque sea pasando por el mapa, sigue igual.
+      onOpen={(id, state) => onNavigate('guide', { page: id, returnTo: { screen: 'guide', label: 'Guía', params: { ...state, lastOpened: id } } })}
     />
   );
 }

@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { featuresByCategory, featureOf } from '../../../../core/guide/features.mjs';
 import Icon from '../../components/Icon.jsx';
+import { keepFocus } from '../../components/keep-focus.js';
 import { StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { findIntent } from '../../map/map-intent.mjs';
@@ -81,7 +82,14 @@ export function PendingCard({ marks, place, onShow }) {
         </ul>
       )}
       {rest > 0 && (
-        <button type="button" className="btn-link home-more" onClick={() => setAll(true)}>
+        <button
+          type="button"
+          className="btn-link home-more"
+          onClick={(e) => {
+            keepFocus(e);
+            setAll(true);
+          }}
+        >
           Ver {rest} más
         </button>
       )}

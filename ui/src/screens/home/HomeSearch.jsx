@@ -18,30 +18,32 @@ import { savedQuery, searchHome } from './home-search.mjs';
 
 const SEARCH_DELAY_MS = 200;
 const MAX_SAVED = 6;
-const HERE = { screen: 'home', label: 'Inicio' };
 
-/** Marcadores y notas del mundo que coinciden (null: todavía no se sabe). */
+const WAITING = { list: null, error: null };
+
+/** Marcadores y notas del mundo que coinciden con lo que está escrito ahora (null: todavía no se sabe). */
 function useSaved(world, text) {
-  const [saved, setSaved] = useState({ list: null, error: null });
+  const [saved, setSaved] = useState(WAITING);
   const query = savedQuery(text);
   useEffect(() => {
     if (!world || query.length < 2) {
-      setSaved({ list: [], error: null });
+      setSaved({ query, list: [], error: null });
       return undefined;
     }
     let alive = true;
     const timer = setTimeout(() => {
       atlas.search
         .query(world.id, query)
-        .then((list) => alive && setSaved({ list: (list ?? []).slice(0, MAX_SAVED), error: null }))
-        .catch((err) => alive && setSaved({ list: [], error: String(err?.message ?? err) }));
+        .then((list) => alive && setSaved({ query, list: (list ?? []).slice(0, MAX_SAVED), error: null }))
+        .catch((err) => alive && setSaved({ query, list: [], error: String(err?.message ?? err) }));
     }, SEARCH_DELAY_MS);
     return () => {
       alive = false;
       clearTimeout(timer);
     };
   }, [world?.id, query]);
-  return saved;
+  // Los de lo que se escribió antes no cuentan: Enter abriría uno de esos.
+  return saved.query === query ? saved : WAITING;
 }
 
 function Row({ icon, title, meta, onPick, more }) {
@@ -79,10 +81,11 @@ function Group({ title, children }) {
  *   world: import('../../../../core/api/contract.mjs').World,
  *   phone: boolean,
  *   text: string, onText: (text: string) => void,
+ *   dim: 'overworld'|'nether'|'end',  la que se ve al abrir el mapa
  *   onNavigate: (screen: string, to?: object) => void,
  * }} props
  */
-export default function HomeSearch({ world, phone, text, onText, onNavigate }) {
+export default function HomeSearch({ world, phone, text, dim, onText, onNavigate }) {
   const caps = useCapabilities();
   const inputRef = useRef(null);
   const boxRef = useRef(null);
@@ -92,7 +95,9 @@ export default function HomeSearch({ world, phone, text, onText, onNavigate }) {
   const total = (coords ? 1 : 0) + features.length + topics.length + nearest.length + (saved?.length ?? 0);
 
   const toMap = (intent) => onNavigate('map', { intent });
-  const readMore = (f) => onNavigate('guide', { page: f.id, returnTo: HERE });
+  // Al regresar, lo escrito sigue ahí.
+  const here = { screen: 'home', label: 'Inicio', params: { text } };
+  const readMore = (f) => onNavigate('guide', { page: f.id, returnTo: here });
   const pickFeature = (f) => {
     // Una guía del juego, la hoja de teclas y lo que aquí no existe se leen; lo demás, se hace.
     if (f.category === 'guides' || f.open.page || !featureAvailable(f, caps)) readMore(f);
@@ -159,7 +164,7 @@ export default function HomeSearch({ world, phone, text, onText, onNavigate }) {
           {nearestFirst && nearestGroup}
           {coords && (
             <Group title="Coordenadas">
-              <Row icon={<FeatureIcon icon="pin" />} title={`Ir a X ${coords.x}, Z ${coords.z}`} meta={`En el mapa de ${world.name}`} onPick={() => toMap({ type: 'pick', pick: { kind: 'coords', ...coords } })} />
+              <Row icon={<FeatureIcon icon="pin" />} title={`Ir a X ${coords.x}, Z ${coords.z}`} meta={`En el mapa de ${world.name}, ${DIM_LABELS[dim]}`} onPick={() => toMap({ type: 'pick', pick: { kind: 'coords', ...coords } })} />
             </Group>
           )}
           {topics.length > 0 && (
@@ -170,7 +175,7 @@ export default function HomeSearch({ world, phone, text, onText, onNavigate }) {
                   icon={<FeatureIcon icon={`guide:${t.guide}`} />}
                   title={t.title}
                   meta={t.meta}
-                  onPick={() => onNavigate('guide', { page: t.guide, params: { ...t.params }, returnTo: HERE })}
+                  onPick={() => onNavigate('guide', { page: t.guide, params: { ...t.params }, returnTo: here })}
                 />
               ))}
             </Group>

@@ -52,7 +52,7 @@ export function useTypeChoices(settings) {
   );
 }
 
-/** @returns {{ hidden: Set<string>, onToggle: (status: string) => void, onOnlyUnchecked: () => void, onShowAll: () => void }} */
+/** @returns {{ hidden: Set<string>, onToggle: (status: string) => void, onOnlyUnchecked: () => void, onShow: (status: string) => void, onShowAll: () => void }} */
 export function useStatusFilter() {
   const [hidden, setHidden] = useState(() => parseHiddenStatuses(readStorage(HIDDEN_STATUSES_KEY)));
   useEffect(() => writeStorage(HIDDEN_STATUSES_KEY, JSON.stringify([...hidden])), [hidden]);
@@ -61,6 +61,7 @@ export function useStatusFilter() {
       hidden,
       onToggle: (status) => setHidden((h) => toggleStatus(h, status)),
       onOnlyUnchecked: () => setHidden(onlyUnchecked()),
+      onShow: (status) => setHidden((h) => (h.has(status) ? toggleStatus(h, status) : h)),
       onShowAll: () => setHidden(new Set()),
     }),
     [hidden],

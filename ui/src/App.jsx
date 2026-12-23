@@ -195,11 +195,12 @@ export default function App() {
   }, [loadWorlds, refreshBackupStatus]);
 
   // En el teléfono, "atrás" vuelve a donde estabas: del mapa a la guía que lo abrió, de una
-  // página de la guía a la lista, y de otra pantalla al mapa.
-  useBackHandler(Boolean(screen) && (screen !== 'map' || Boolean(returnTo)), () => {
+  // página de la guía a la lista, y de otra pantalla al mapa (sin mundos, a Inicio).
+  const root = worlds.length ? 'map' : 'home';
+  useBackHandler(Boolean(screen) && (screen !== root || Boolean(returnTo)), () => {
     if (returnTo) goBack();
     else if (screen === 'guide' && route.page) navigate('guide');
-    else navigate('map');
+    else navigate(root);
   });
 
   // Una sincronización que trajo cambios (de otro dispositivo) se ve sin reabrir nada.
@@ -255,6 +256,7 @@ export default function App() {
         return (
           <HomeScreen
             world={currentWorld}
+            params={route.params}
             worlds={worlds}
             settings={settings}
             backupStatus={backupStatus}

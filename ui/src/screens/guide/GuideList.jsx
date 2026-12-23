@@ -1,6 +1,6 @@
 // La lista de la Guía: buscador, categorías y un espacio por cada cosa, como un inventario.
 
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { FEATURES, featureAvailable, featuresByCategory } from '../../../../core/guide/features.mjs';
 import { useCapabilities } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
@@ -28,15 +28,18 @@ function Slots({ features, caps, onOpen }) {
 
 /**
  * @param {{
- *   text: string, category: string,
- *   onText: (text: string) => void, onCategory: (id: string) => void,
- *   lastOpened: string|null,
+ *   start: { text?: string, category?: string, lastOpened?: string }|null,
  *   returnTo: { label: string, onReturn: () => void }|null,
- *   onOpen: (id: string) => void,
+ *   onOpen: (id: string, state: { text: string, category: string }) => void,
  * }} props
- *   category: 'all' o una de CATEGORIES. lastOpened: la ficha de la que se vuelve; queda a la vista.
+ *   start: cómo estaba al salir de ella. category: 'all' o una de CATEGORIES. lastOpened: la
+ *   ficha de la que se vuelve; queda a la vista.
  */
-export default function GuideList({ text, category, onText, onCategory, lastOpened, returnTo, onOpen }) {
+export default function GuideList({ start, returnTo, onOpen }) {
+  const [text, setText] = useState(start?.text ?? '');
+  const [category, setCategory] = useState(start?.category ?? 'all');
+  const lastOpened = start?.lastOpened ?? null;
+  const open = (id) => onOpen(id, { text, category });
   const caps = useCapabilities();
   const rootRef = useRef(null);
   const searching = text.trim().length > 1;
@@ -66,7 +69,7 @@ export default function GuideList({ text, category, onText, onCategory, lastOpen
             <h1 className="page-title">Guía</h1>
             <p className="page-lead">{APP_COUNT} cosas que hace la app, paso por paso, y guías para jugar.</p>
           </div>
-          <button type="button" className="btn fguide-keys" data-feature="keyboard" onClick={() => onOpen('keyboard')}>
+          <button type="button" className="btn fguide-keys" data-feature="keyboard" onClick={() => open('keyboard')}>
             <FeatureSlot icon="keycap" size={16} className="fguide-bare" />
             Teclado y gestos
           </button>
@@ -80,10 +83,10 @@ export default function GuideList({ text, category, onText, onCategory, lastOpen
               placeholder="¿Qué buscas? Portal, cofre, me morí…"
               autoComplete="off"
               spellCheck={false}
-              onChange={(e) => onText(e.target.value)}
+              onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && found[0]) onOpen(found[0].id);
-                else if (e.key === 'Escape') onText('');
+                if (e.key === 'Enter' && found[0]) open(found[0].id);
+                else if (e.key === 'Escape') setText('');
               }}
             />
           </label>
@@ -99,7 +102,7 @@ export default function GuideList({ text, category, onText, onCategory, lastOpen
               {found.length ? 'Lo que encontramos' : 'Nada con esas palabras'}
             </h2>
             {found.length ? (
-              <Slots features={found} caps={caps} onOpen={onOpen} />
+              <Slots features={found} caps={caps} onOpen={open} />
             ) : (
               <p className="muted">Prueba con otra palabra, como «portal», «copia» o «semilla», o borra la búsqueda para ver todo.</p>
             )}
@@ -108,7 +111,7 @@ export default function GuideList({ text, category, onText, onCategory, lastOpen
           <>
             <div className="fguide-chips" role="group" aria-label="Categorías">
               {[{ id: 'all', label: 'Todo', features: FEATURES }, ...SECTIONS].map((c) => (
-                <button key={c.id} type="button" className="fguide-chip" aria-pressed={category === c.id} onClick={() => onCategory(c.id)}>
+                <button key={c.id} type="button" className="fguide-chip" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>
                   {c.label} <span className="fguide-chip-count">{c.features.length}</span>
                 </button>
               ))}
@@ -118,7 +121,7 @@ export default function GuideList({ text, category, onText, onCategory, lastOpen
                 <h2 id={`guia-${s.id}`} className="fguide-section-title">
                   {s.label}
                 </h2>
-                <Slots features={s.features} caps={caps} onOpen={onOpen} />
+                <Slots features={s.features} caps={caps} onOpen={open} />
               </section>
             ))}
           </>

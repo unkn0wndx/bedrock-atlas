@@ -6,7 +6,7 @@ Props que recibe cada pantalla:
 
 | Pantalla | Archivo | Props |
 |---|---|---|
-| Inicio | `HomeScreen.jsx` | `{ world, worlds, settings, backupStatus, dataVersion, onNavigate, onOpenWorld, onWorldsChanged }` |
+| Inicio | `HomeScreen.jsx` | `{ world, params, worlds, settings, backupStatus, dataVersion, onNavigate, onOpenWorld, onWorldsChanged }` |
 | Mapa | `MapScreen.jsx` | `{ world, settings, onNavigate, onSettingsChanged, dataVersion, intent, onIntentDone, returnTo }` |
 | Mis mundos | `WorldsScreen.jsx` | `{ worlds, currentWorldId, params, onOpenWorld, onNavigate, onWorldsChanged }` |
 | Respaldos | `BackupsScreen.jsx` | `{ world, settings, onNavigate, onBackupsChanged, onDataRestored, dataVersion }` |
@@ -20,19 +20,20 @@ Props que recibe cada pantalla:
 - En los textos se dice "semilla", como en el juego.
 - `onNavigate(screen, to?)` cambia de pantalla: `'home' | 'map' | 'worlds' | 'backups' | 'guide' | 'settings'`. `to` es opcional:
   - `page` y `params`: qué se abre dentro de la Guía (`{ page: 'potions', params: { effect: 'fire_resistance' } }`). En Mis mundos, `params: { open: 'add' }` abre "Agregar mundo".
-  - `intent`: qué hace el mapa al abrir (`INTENT_TYPES` de `ui/src/map/map-intent.mjs`): una herramienta, un lugar, un diálogo, los filtros, una capa… Se hace una sola vez, en `runIntent` de `MapScreen.jsx`.
+  - `intent`: qué hace el mapa al abrir (`INTENT_TYPES` de `ui/src/map/map-intent.mjs`): una herramienta, un lugar, un diálogo, los filtros, una capa… Se hace una sola vez, en `runIntent` de `MapScreen.jsx`; si el motor o la base fallan, o se cambia de dimensión antes, se suelta.
   - `spot`: qué parte de la pantalla señalar. Busca un `data-spot` con ese nombre, baja hasta él, le da el foco y lo marca un momento (`ui/src/components/spotlight.js`). Los ajustes usan su llave (`data-spot="theme"`).
-  - `returnTo` (`{ screen, page?, params?, label }`): a dónde regresa el botón "Volver a …" y el botón Atrás del teléfono. El mapa y la Guía dibujan el suyo; en las demás pantallas lo pone `App.jsx`. El regreso de donde estabas queda debajo (`components/route.mjs`): el camino se deshace paso a paso. Sin `returnTo` se empieza de cero.
+  - `returnTo` (`{ screen, page?, params?, label }`): a dónde regresa el botón "Volver a …" y el botón Atrás del teléfono. El mapa y la Guía dibujan el suyo; en las demás pantallas lo pone `App.jsx`. El regreso de donde estabas queda debajo (`components/route.mjs`): el camino se deshace paso a paso. Sin `returnTo` se empieza de cero. Lo buscado en Inicio y en la lista de la Guía va en los `params` del regreso, para que siga ahí al volver.
 - Los datos se piden con `atlas` de `ui/src/api/atlas.js`, que es `window.atlas` o, en un navegador sin Electron (`npm run dev:ui`), la API en memoria. No uses `window.atlas` directo: ahí no existe. El motor y `core/tools` se importan directo.
 - Lo que puede hacer la plataforma se lee con `useCapabilities()` (`ui/src/api/capabilities.js`): en el teléfono no hay respaldos, mundos de la PC, archivos ni actualizaciones, y la pantalla de Respaldos no se abre. Una pantalla que use algo de eso lo esconde si la capacidad es `false`.
 - En el teléfono (`usePhoneLayout()`, `ui/src/components/phone.js`) la navegación va abajo. Dónde va el detalle del mapa depende del tamaño de la ventana (`useMapLayout()`, abajo). Un diálogo o panel abierto se cierra con el botón Atrás de Android usando `useBackHandler(abierto, cerrar)` (`ui/src/components/back-button.js`). `Modal` y los diálogos del mapa ya lo hacen.
+- Un botón que desaparece al tocarlo ("Quitar todo") llama a `keepFocus(e)` (`ui/src/components/keep-focus.js`), para que quien usa teclado o lector de pantalla no pierda su lugar.
 
 ## Inicio
 
 `HomeScreen.jsx` acomoda las partes de `home/`; en el teléfono, primero "Seguir" y la barra. Sin mundos muestra `FirstWorld.jsx`, con el mismo formulario de "Agregar mundo" (`AddWorldForm`).
 
 - `home-data.mjs`: "Lo último que hiciste" y "Te falta completar", solo con las fechas de marcas y marcadores. No hay un historial aparte.
-- `home-search.mjs`: qué encuentra el buscador (coordenadas, funciones y situaciones, estructuras y biomas); los marcadores y notas salen de `atlas.search.query`. Lo dibuja `HomeSearch.jsx`.
+- `home-search.mjs`: qué encuentra el buscador (coordenadas, funciones y situaciones, temas de las guías con `guides/topics.mjs`, estructuras y biomas); los marcadores y notas salen de `atlas.search.query`. Lo dibuja `HomeSearch.jsx`.
 - `QuickBar.jsx`: `QUICK_IDS`, los nueve espacios de la barra (ids de fichas) y las teclas 1 a 9, que no hacen nada mientras se escribe o hay un diálogo o un menú abierto.
 - `ContinueCard.jsx`: el pedazo de mapa donde te quedaste (`mapPreview` de `ui/src/components/map-image.js`), con `useLastPlace` y `useWorldNotes` de `use-world-notes.js`.
 

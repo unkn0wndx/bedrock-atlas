@@ -13,34 +13,51 @@ import { markPlace, placeText } from './home-data.mjs';
 /** Más grande que la tarjeta: lo que sobra queda recortado, y no hay que calcularlo al cambiar de tamaño. */
 const SIZE = { width: 860, height: 420 };
 
+/**
+ * La última imagen: calcularla traba un momento la pantalla, y la tarjeta se quita y se pone al
+ * buscar y al ir a otra pantalla.
+ * @type {{ key: string, image: Awaited<ReturnType<typeof mapPreview>> }|null}
+ */
+let lastPreview = null;
+
 function usePreview(world, view) {
-  const [image, setImage] = useState(null);
+  const key = view && [world.seed, world.genVersion, view.dim, view.cx, view.cz, view.bpp].join('|');
+  const [made, setMade] = useState(lastPreview);
   useEffect(() => {
-    if (!view) return undefined;
+    if (!key || lastPreview?.key === key) {
+      setMade(lastPreview);
+      return undefined;
+    }
     let alive = true;
-    let url = null;
-    setImage(null);
     mapPreview(world, view, SIZE)
-      .then((made) => {
-        url = made.url;
-        if (alive) setImage(made);
-        else URL.revokeObjectURL(url);
+      .then((image) => {
+        if (!alive) {
+          URL.revokeObjectURL(image.url);
+          return;
+        }
+        if (lastPreview) URL.revokeObjectURL(lastPreview.image.url);
+        lastPreview = { key, image };
+        setMade(lastPreview);
       })
       .catch(() => {}); // sin imagen se ve el fondo; el botón sirve igual
     return () => {
       alive = false;
-      if (url) URL.revokeObjectURL(url);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [world.seed, world.genVersion, view?.dim, view?.cx, view?.cz, view?.bpp]);
-  return image;
+  }, [key]);
+  return made?.key === key ? made.image : null;
 }
 
-/** Lo que se ve encima del mapa: { key, left, top } en píxeles desde el centro. */
+/** Con miles de marcadores juntos no se distingue nada, y dibujarlos traba la pantalla. */
+const MAX_PINS = 60;
+
+/** Lo que se ve encima del mapa, lo más cercano al centro: { key, left, top } en píxeles desde ahí. */
 function pinsOf(list, view) {
   return list
     .map((p) => ({ ...p, left: (p.x + 0.5 - view.cx) / view.bpp, top: (p.z + 0.5 - view.cz) / view.bpp }))
-    .filter((p) => p.dim === view.dim && Math.abs(p.left) < SIZE.width / 2 && Math.abs(p.top) < SIZE.height / 2);
+    .filter((p) => p.dim === view.dim && Math.abs(p.left) < SIZE.width / 2 && Math.abs(p.top) < SIZE.height / 2)
+    .sort((a, b) => Math.hypot(a.left, a.top) - Math.hypot(b.left, b.top))
+    .slice(0, MAX_PINS);
 }
 
 export default function ContinueCard({ world, place, notes, onOpen }) {
@@ -71,7 +88,7 @@ export default function ContinueCard({ world, place, notes, onOpen }) {
           ))}
         </div>
         <h2 id="inicio-seguir" className="home-map-title">
-          {opened ? 'Seguir donde te quedaste' : 'Tu mapa está listo'}
+          {opened ? 'Seguir donde te quedaste' : view ? 'Tu mapa está listo' : 'Tu mapa'}
         </h2>
       </div>
       <div className="home-continue-foot">

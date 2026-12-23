@@ -19,6 +19,7 @@ import './home/home.css';
 /**
  * @param {{
  *   world: import('../../../core/api/contract.mjs').World|null,
+ *   params: { text?: string }|null,  lo que se estaba buscando, al regresar de un resultado
  *   worlds: import('../../../core/api/contract.mjs').World[],
  *   settings: import('../../../core/api/contract.mjs').Settings,
  *   backupStatus: import('../../../core/api/contract.mjs').BackupStatus|null,
@@ -28,16 +29,16 @@ import './home/home.css';
  *   onWorldsChanged: () => Promise<void>,
  * }} props
  */
-export default function HomeScreen({ world, dataVersion, onNavigate, onOpenWorld, onWorldsChanged }) {
+export default function HomeScreen({ world, params, dataVersion, onNavigate, onOpenWorld, onWorldsChanged }) {
   if (!world) return <FirstWorld onNavigate={onNavigate} onOpenWorld={onOpenWorld} onWorldsChanged={onWorldsChanged} />;
-  return <WorldHome key={world.id} world={world} dataVersion={dataVersion} onNavigate={onNavigate} />;
+  return <WorldHome key={world.id} world={world} startText={params?.text ?? ''} dataVersion={dataVersion} onNavigate={onNavigate} />;
 }
 
 const HERE = { screen: 'home', label: 'Inicio' };
 
-function WorldHome({ world, dataVersion, onNavigate }) {
+function WorldHome({ world, startText, dataVersion, onNavigate }) {
   const phone = usePhoneLayout();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(startText);
   const notes = useWorldNotes(world.id, dataVersion);
   const place = useLastPlace(world);
 
@@ -76,7 +77,7 @@ function WorldHome({ world, dataVersion, onNavigate }) {
           </div>
         )}
         {/* Con su key, el campo no pierde lo escrito ni el foco cuando cambia lo de alrededor. */}
-        <HomeSearch key="buscar" world={world} phone={phone} text={text} onText={setText} onNavigate={onNavigate} />
+        <HomeSearch key="buscar" world={world} phone={phone} text={text} dim={place.view?.dim ?? 'overworld'} onText={setText} onNavigate={onNavigate} />
         {!searching && !phone && bar}
         {!searching && notes.error && (
           <div className="notice notice-error" role="alert">

@@ -515,7 +515,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   };
 
   // Un marcador o una nota de la búsqueda puede estar en otra dimensión: se elige cuando llegan
-  // sus datos. Si su tipo estaba oculto en los filtros, se vuelve a mostrar.
+  // sus datos. Si su tipo o su estado estaba oculto en los filtros, se vuelve a mostrar.
   const [pendingPick, setPendingPick] = useState(null);
   useEffect(() => {
     if (!pendingPick || pendingPick.dim !== dim || !data.ready) return;
@@ -530,6 +530,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     if (!m) return;
     const key = markKey(m.type, m.predX, m.predZ);
     showType(m.type);
+    statusFilter.onShow(m.status);
     select({ kind: 'structure', key, item: toItem(m.type, m.predX, m.predZ, m, orphanKeys.has(key)) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingPick, dim, data.ready, marks]);
@@ -553,8 +554,18 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   // sabe dónde está la vista y, para buscar una estructura, cuáles calcula el motor aquí.
   const placed = Boolean(viewInfo) && Boolean(memory.view || spawnOverworld || spawnState.error);
   const typesReady = typesState.value?.dim === dim;
+  // Con el motor o la base caídos no se puede: se suelta. Si se quedara esperando, regresaría a
+  // su dimensión a cada rato o se haría solo mucho después.
+  const engineDown = Boolean(engineError || typesState.error);
+  const intentStuck = Boolean(intent) && ((Boolean(data.error) && !data.ready) || (engineDown && (!placed || Boolean(intent.target))));
   useEffect(() => {
-    if (!intent || !placed || !data.ready) return;
+    if (!intentStuck) return;
+    onIntentDone?.();
+    setNotice('El mapa no abrió bien y no se pudo hacer lo que pediste. Inténtalo otra vez.');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [intentStuck]);
+  useEffect(() => {
+    if (!intent || intentStuck || !placed || !data.ready) return;
     const next = intentDim(intent, dim);
     if (next !== dim) {
       switchDim(next);
@@ -574,7 +585,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     const said = intentNotice(intent);
     if (said) setNotice(said);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [intent, placed, data.ready, dim, typesReady]);
+  }, [intent, intentStuck, placed, data.ready, dim, typesReady]);
 
   function runIntent(asked) {
     switch (asked.type) {
@@ -611,6 +622,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
         statusFilter.onOnlyUnchecked();
         break;
       case 'zone':
+        select(null);
         setSheet((s) => (s === 'peek' ? 'half' : s));
         break;
       case 'point-menu': {
@@ -689,7 +701,10 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
         world={world}
         spawn={spawnOverworld}
         dim={dim}
-        onDim={(d) => switchDim(d)}
+        onDim={(d) => {
+          onIntentDone?.(); // quien cambia de dimensión a mano ya decidió a dónde va
+          switchDim(d);
+        }}
         search={
           <MapSearch
             worldId={world.id}
