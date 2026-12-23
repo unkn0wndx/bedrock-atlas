@@ -24,7 +24,7 @@ const VIEW_SCREENS = { want: WantView, have: HaveView, jobs: JobsView, how: HowV
 /** @param {import('../registry.js').GuideProps} props */
 export default function VillagersGuide({ world, params, onBack, onFind, onOpenGuide }) {
   const version = useGuideVersion(world, MILESTONES);
-  const [state, setState] = useGuideMemory(world?.id, 'villagers', (saved) => openWith(cleanVillagers(saved), params));
+  const [state, setState] = useGuideMemory(world?.id, 'villagers', cleanVillagers, params, openWith);
   const tabs = useRef(null);
 
   /** patch: lo que cambia, o una función que lo saca de lo que había (para lo que se palomea). */

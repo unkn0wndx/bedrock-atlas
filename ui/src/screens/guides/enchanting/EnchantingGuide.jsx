@@ -24,8 +24,7 @@ const { title, summary } = gameGuide('enchanting');
 /** Versiones donde aparece algo de esta guía. */
 const MILESTONES = [...new Set([...Object.values(ITEMS), ...Object.values(ENCHANTMENTS)].flatMap((x) => x.since ?? []))];
 
-// Con qué se abrió ya se aplicó: al volver del mapa no pisa el objeto que elegiste después.
-const applied = new WeakSet();
+const openWith = (choices, params) => (knownItem(params.item) ? { ...choices, item: params.item } : choices);
 
 /**
  * @param {import('../registry.js').GuideProps} props  params: { item } de ITEMS ("sword")
@@ -33,18 +32,11 @@ const applied = new WeakSet();
 export default function EnchantingGuide({ world, params, onBack, onFind, onOpenGuide }) {
   const frame = useGuideVersion(world, MILESTONES);
   const { version } = frame;
-  const [choices, change] = useGuideMemory(world?.id, 'enchanting', cleanChoices);
+  const [choices, change] = useGuideMemory(world?.id, 'enchanting', cleanChoices, params, openWith);
   const [picking, setPicking] = useState(false);
   const headRef = useRef(null);
   const pickerRef = useRef(null);
   const focusNext = useRef(null);
-
-  const wanted = knownItem(params?.item);
-  useEffect(() => {
-    if (!wanted || applied.has(params)) return;
-    applied.add(params);
-    change((c) => ({ ...c, item: wanted }));
-  }, [wanted, params, change]);
 
   const item = choices.item && inVersion(ITEMS[choices.item], version) ? choices.item : null;
   const choice = choiceFor(choices, item);

@@ -21,7 +21,7 @@ const { title, summary } = gameGuide('potions');
  */
 export default function PotionsGuide({ world, params, onBack, onFind }) {
   const version = useGuideVersion(world, POTION_MILESTONES);
-  const [memory, setMemory] = useGuideMemory(world?.id, 'potions', (saved) => openPotionsWith(cleanPotionsMemory(saved), params));
+  const [memory, setMemory] = useGuideMemory(world?.id, 'potions', cleanPotionsMemory, params, openPotionsWith);
   const change = (patch) => setMemory((prev) => ({ ...prev, ...patch }));
   const changeHave = (next) => setMemory((prev) => ({ ...prev, have: next(prev.have) }));
 

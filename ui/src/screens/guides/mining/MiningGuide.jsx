@@ -20,6 +20,7 @@ import { LEVELS, goodHereText, heightNote, missingText, oldWorldText, otherSpots
 import './mining.css';
 
 const { title, summary } = gameGuide('mining');
+const openWith = (saved, params) => (oreById(params.ore) ? { ...saved, ore: params.ore } : saved);
 
 /**
  * `params`: `{ ore }`, uno de OreId (core/guides/mining/ores.mjs).
@@ -28,8 +29,8 @@ const { title, summary } = gameGuide('mining');
 export default function MiningGuide({ world, params, onBack, onFind, onOpenGuide }) {
   const picker = useGuideVersion(world, MINING_MILESTONES);
   const { version } = picker;
-  const [saved, setSaved] = useGuideMemory(world?.id, 'mining', cleanMining);
-  const [ore, setOre] = useState(() => oreById(params.ore) ?? oreById(saved.ore));
+  const [saved, setSaved] = useGuideMemory(world?.id, 'mining', cleanMining, params, openWith);
+  const ore = oreById(saved.ore);
   const [inBiome, setInBiome] = useState(false);
   const [moved, setMoved] = useState({ key: null, y: 0 });
   const columnRef = useRef(null);
@@ -44,7 +45,6 @@ export default function MiningGuide({ world, params, onBack, onFind, onOpenGuide
   const setY = (next) => setMoved({ key, y: next });
 
   function choose(next) {
-    setOre(next);
     setInBiome(false);
     setSaved({ ore: next.id });
   }
