@@ -1,0 +1,90 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { SYNC_FILE_FORMAT } from '../api/contract.mjs';
+import {
+  buildSyncFile,
+  canonicalState,
+  cleanDeviceName,
+  deviceIdFromFileName,
+  genVersionsIn,
+  parseSyncFile,
+  serializeSyncFile,
+  syncFileDataKey,
+  syncFileName,
+} from './format.mjs';
+
+const DEVICE = '0b7f6c1e-3d2a-4c5b-9e8f-7a6b5c4d3e2f';
+const AT = '2026-12-22T21:05:00.000Z';
+
+const sampleState = () => ({
+  worlds: [{ id: 'w1', aliases: ['w9', 'w1'], name: 'Isla del norte', seed: '-1835621934', platform: 'xbox', gameVersion: '26.60', genVersion: '26.60', isCustomMap: false, createdAt: AT, updatedAt: AT }],
+  marks: [{ worldId: 'w1', dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'moved', realX: 120, realY: null, realZ: -190, note: 'Con herrería', genVersion: '26.60', updatedAt: AT }],
+  markers: [{ id: 'm1', worldId: 'w1', dim: 'nether', category: 'portal', name: 'Portal', x: 1, y: 70, z: 1, color: null, icon: null, note: null, contents: null, createdAt: AT, updatedAt: AT }],
+  deleted: {
+    worlds: [{ id: 'w0', deletedAt: AT }],
+    markers: [{ id: 'm0', deletedAt: AT }],
+    marks: [{ worldId: 'w1', dim: 'overworld', type: 'igloo', predX: 1, predZ: 2, deletedAt: AT }],
+  },
+});
+
+const build = (state = sampleState(), extra = {}) =>
+  buildSyncFile({ appVersion: '0.1.0', device: { id: DEVICE, name: 'PC de la sala' }, writtenAt: AT, state, ...extra });
+
+test('el archivo se escribe y se vuelve a leer igual', () => {
+  const file = build();
+  const text = serializeSyncFile(file);
+  const raw = JSON.parse(text);
+  assert.equal(raw.kind, 'bedrock-atlas-sync');
+  assert.equal(raw.format, SYNC_FILE_FORMAT);
+  assert.deepEqual(raw.device, { id: DEVICE, name: 'PC de la sala' });
+  assert.deepEqual(Object.keys(raw), ['kind', 'format', 'app', 'device', 'writtenAt', 'worlds', 'marks', 'markers', 'deleted']);
+  assert.deepEqual(raw.worlds[0].aliases, ['w9']); // sin repetir su propio id
+  assert.equal(raw.worlds[0].seed, '-1835621934'); // la seed va como texto (regla 2)
+
+  const back = parseSyncFile(new TextEncoder().encode(text), { expectedDeviceId: DEVICE });
+  assert.deepEqual(back.state, file.state);
+  assert.equal(syncFileDataKey(back), syncFileDataKey(file));
+  assert.deepEqual(genVersionsIn(back.state), ['26.60']);
+});
+
+test('la llave de contenido no cambia por la fecha de escritura ni por el orden', () => {
+  const a = build();
+  const shuffled = sampleState();
+  shuffled.worlds[0].aliases.reverse();
+  const b = build(shuffled, { writtenAt: '2026-12-23T00:00:00.000Z' });
+  assert.equal(syncFileDataKey(a), syncFileDataKey(b));
+  const renamed = buildSyncFile({ appVersion: '0.1.0', device: { id: DEVICE, name: 'Otra' }, writtenAt: AT, state: sampleState() });
+  assert.notEqual(syncFileDataKey(a), syncFileDataKey(renamed));
+  assert.deepEqual(canonicalState(canonicalState(sampleState())), canonicalState(sampleState()));
+});
+
+test('rechaza archivos a medias, de otra app o de una versión más nueva, con mensajes claros', () => {
+  const text = serializeSyncFile(build());
+  assert.throws(() => parseSyncFile(text.slice(0, text.length / 2)), /incompleto o dañado/);
+  assert.throws(() => parseSyncFile(Uint8Array.of(0xff, 0xfe, 0x00)), /dañado/);
+  assert.throws(() => parseSyncFile('{"format": 1, "world": {}}'), /no es de sincronización/);
+  const raw = JSON.parse(text);
+  assert.throws(() => parseSyncFile(JSON.stringify({ ...raw, format: SYNC_FILE_FORMAT + 1 })), /versión más nueva/);
+  assert.throws(() => parseSyncFile(text, { expectedDeviceId: '11111111-1111-4111-8111-111111111111' }), /otro dispositivo/);
+  assert.throws(() => parseSyncFile(JSON.stringify({ ...raw, deleted: undefined })), /falta la lista de borrados/);
+  assert.throws(() => parseSyncFile(JSON.stringify({ ...raw, markers: [{ ...raw.markers[0], category: 'castillo' }] })), /marcador 1.*categoría/);
+  assert.throws(() => parseSyncFile(JSON.stringify({ ...raw, worlds: [{ ...raw.worlds[0], seed: 12 }] })), /mundo 1.*seed/);
+  assert.throws(() => parseSyncFile(JSON.stringify({ ...raw, markers: [raw.markers[0], raw.markers[0]] })), /mismo id/);
+  // Lo que no se conoce se ignora.
+  assert.equal(parseSyncFile(JSON.stringify({ ...raw, extra: 1 })).state.worlds.length, 1);
+});
+
+test('nombres de archivo: solo los de la app; las copias de conflicto de OneDrive no cuentan', () => {
+  assert.equal(syncFileName(DEVICE), `atlas-sync-${DEVICE}.json`);
+  assert.equal(deviceIdFromFileName(`atlas-sync-${DEVICE}.json`), DEVICE);
+  assert.equal(deviceIdFromFileName(`atlas-sync-${DEVICE}.json.tmp`), null);
+  assert.equal(deviceIdFromFileName(`atlas-sync-${DEVICE}-DESKTOP-ABC.json`), null);
+  assert.equal(deviceIdFromFileName('atlas-2026-12-22T21-05-00-auto.db'), null);
+  assert.throws(() => syncFileName('no-soy-un-id'), /no válido/);
+});
+
+test('el nombre del dispositivo se limpia', () => {
+  assert.equal(cleanDeviceName('  Teléfono \n de   Ana '), 'Teléfono de Ana');
+  assert.equal(cleanDeviceName(''), 'Otro dispositivo');
+  assert.equal(cleanDeviceName('x'.repeat(80)).length, 40);
+});

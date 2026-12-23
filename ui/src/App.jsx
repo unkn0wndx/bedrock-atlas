@@ -7,6 +7,7 @@ import { CapabilitiesContext, capabilitiesOf, screenAvailable } from './api/capa
 import { useBackHandler } from './components/back-button.js';
 import ScreenErrorBoundary from './components/ScreenErrorBoundary.jsx';
 import Sidebar, { NAV_ITEMS } from './components/Sidebar.jsx';
+import { useSyncStatus } from './components/sync-status.js';
 import BackupsScreen from './screens/BackupsScreen.jsx';
 import MapScreen from './screens/MapScreen.jsx';
 import SettingsScreen from './screens/SettingsScreen.jsx';
@@ -56,8 +57,12 @@ export default function App() {
   const [caps, setCaps] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [attempt, setAttempt] = useState(0);
+  // Sube cuando una sincronización trae cambios: las pantallas abiertas vuelven a pedir sus datos.
+  const [dataVersion, setDataVersion] = useState(0);
   const mainRef = useRef(null);
   const openedThisSession = useRef(new Set());
+  const { status: syncStatus } = useSyncStatus();
+  const seenRevision = useRef(null);
 
   const loadWorlds = useCallback(async () => {
     const list = await atlas.worlds.list();
@@ -167,6 +172,17 @@ export default function App() {
   // En el teléfono, "atrás" desde otra pantalla vuelve al mapa.
   useBackHandler(Boolean(screen) && screen !== 'map', () => navigate('map'));
 
+  // Una sincronización que trajo cambios (de otro dispositivo) se ve sin reabrir nada.
+  const syncRevision = syncStatus?.revision;
+  useEffect(() => {
+    if (syncRevision == null) return;
+    const seen = seenRevision.current;
+    seenRevision.current = syncRevision;
+    if (seen === null || seen === syncRevision) return;
+    setDataVersion((n) => n + 1);
+    Promise.allSettled([loadWorlds(), refreshBackupStatus()]);
+  }, [syncRevision, loadWorlds, refreshBackupStatus]);
+
   // Al cambiar de pantalla, el foco va al contenido (salvo que se haya usado la barra lateral).
   useEffect(() => {
     if (!screen) return;
@@ -198,9 +214,9 @@ export default function App() {
   function renderScreen() {
     switch (screen) {
       case 'map':
-        return <MapScreen world={currentWorld} settings={settings} onNavigate={navigate} params={params} />;
+        return <MapScreen world={currentWorld} settings={settings} onNavigate={navigate} params={params} dataVersion={dataVersion} />;
       case 'tools':
-        return <ToolsScreen world={currentWorld} onNavigate={navigate} params={params} />;
+        return <ToolsScreen world={currentWorld} onNavigate={navigate} params={params} dataVersion={dataVersion} />;
       case 'worlds':
         return <WorldsScreen worlds={worlds} currentWorldId={currentId} onOpenWorld={openWorld} onNavigate={navigate} onWorldsChanged={onWorldsChanged} />;
       case 'backups':
@@ -211,6 +227,7 @@ export default function App() {
             settings={settings}
             onBackupsChanged={refreshBackupStatus}
             onDataRestored={onDataRestored}
+            dataVersion={dataVersion}
           />
         );
       case 'settings':

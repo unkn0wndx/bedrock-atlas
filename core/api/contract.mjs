@@ -17,11 +17,14 @@ export const STRUCTURE_STATUS = /** @type {const} */ (['unchecked', 'found', 'co
 export const DIMENSIONS = /** @type {const} */ (['overworld', 'nether', 'end']);
 export const PLATFORMS = /** @type {const} */ (['pc', 'xbox', 'otro']);
 export const MARKER_CATEGORIES = /** @type {const} */ (['base', 'storage', 'portal', 'farm', 'other']);
-export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restore', 'pre-migration', 'pre-gen-change', 'pre-import']);
+export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restore', 'pre-migration', 'pre-gen-change', 'pre-import', 'pre-sync']);
 
 /** Versión del formato de archivo `.atlas.json` (exportar e importar un mundo). */
 export const WORLD_FILE_FORMAT = 1;
 export const WORLD_FILE_EXTENSION = '.atlas.json';
+
+/** Versión del formato del archivo de cada dispositivo en la carpeta de sincronización (ADR 0009). */
+export const SYNC_FILE_FORMAT = 1;
 
 /**
  * @typedef {'unchecked'|'found'|'completed'|'missing'|'moved'} StructureStatus
@@ -107,7 +110,7 @@ export const WORLD_FILE_EXTENSION = '.atlas.json';
  *
  * @typedef {object} Backup
  * @property {string} id                 Nombre del archivo, sin carpeta.
- * @property {'auto'|'manual'|'pre-restore'|'pre-migration'|'pre-gen-change'|'pre-import'} kind
+ * @property {'auto'|'manual'|'pre-restore'|'pre-migration'|'pre-gen-change'|'pre-import'|'pre-sync'} kind
  * @property {string} createdAt
  * @property {number} sizeBytes
  * @property {{ worlds: number, markers: number, marks: number, snapshots: number }} summary
@@ -127,6 +130,8 @@ export const WORLD_FILE_EXTENSION = '.atlas.json';
  * @property {boolean} showChunkGrid
  * @property {boolean} showSlimeChunks
  * @property {boolean} checkUpdates
+ * @property {string|null} syncFolder    Carpeta compartida para sincronizar (null = apagada). Es de este dispositivo: no viaja en los respaldos.
+ * @property {string} deviceName          Cómo ven a este dispositivo los demás. Por defecto, el nombre de la PC.
  *
  * @typedef {object} WorldExport          Resultado de exportar un mundo.
  * @property {string} file                Ruta completa del `.atlas.json` escrito.
@@ -146,6 +151,26 @@ export const WORLD_FILE_EXTENSION = '.atlas.json';
  * @property {{ marks: number, markers: number, snapshots: number }} added
  * @property {{ marks: number, markers: number }} updated   Solo al unir: se queda la versión más reciente.
  * @property {string|null} safetyBackupId                    Respaldo pre-import hecho antes de tocar nada.
+ *
+ * @typedef {object} SyncDevice          Otro dispositivo que escribe en la carpeta de sincronización.
+ * @property {string} deviceId
+ * @property {string|null} name           Null si su archivo todavía no se pudo leer.
+ * @property {string|null} updatedAt      Cuándo escribió su archivo por última vez.
+ * @property {string|null} problem        Por qué no se pudo usar su archivo esta vez (en español), o null.
+ *
+ * @typedef {object} SyncStatus
+ * @property {'off'|'idle'|'syncing'|'error'} state   off: sin carpeta; error: el último intento falló.
+ * @property {string|null} folder
+ * @property {string|null} suggestedFolder  Carpeta que se sugiere (la de OneDrive), o null si no hay OneDrive.
+ * @property {string} deviceId
+ * @property {string} deviceName
+ * @property {string|null} lastSyncAt     Última vez que se sincronizó sin errores.
+ * @property {string|null} lastError      Qué falló la última vez (en español), o null.
+ * @property {number} revision            Sube cada vez que una sincronización cambia datos de este dispositivo:
+ *   la interfaz vuelve a leer lo que muestra cuando cambia.
+ * @property {{ worlds: number, marks: number, markers: number, removed: number }|null} lastChanges
+ *   Qué trajo la última sincronización que cambió algo.
+ * @property {SyncDevice[]} devices       Los otros dispositivos de la carpeta.
  *
  * @typedef {object} UpdateStatus
  * @property {'unsupported'|'disabled'|'idle'|'checking'|'none'|'available'|'downloading'|'ready'|'error'} state
@@ -200,6 +225,9 @@ export const API = {
   'backups.list': '() => Backup[]',
   'backups.create': '(kind = "manual") => Backup',
   'backups.restore': '(id) => { safetyBackupId }  // antes de restaurar respalda el estado actual (pre-restore)',
+
+  'sync.status': '() => SyncStatus',
+  'sync.now': '() => SyncStatus  // lee los archivos de los demás dispositivos, une y escribe el de este (ADR 0009)',
 
   'settings.get': '() => Settings',
   'settings.set': '(patch) => Settings',

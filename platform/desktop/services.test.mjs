@@ -14,7 +14,8 @@ import { createServices } from './services.mjs';
 
 const HOUR = 3600 * 1000;
 const PNG = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82, 7, 7, 7);
-const MIGRATIONS_V2 = [...MIGRATIONS, { version: 2, name: 'prueba', up: (db) => db.exec('CREATE TABLE extra (a TEXT)') }];
+const NEXT_SCHEMA = LATEST_SCHEMA_VERSION + 1;
+const MIGRATIONS_NEXT = [...MIGRATIONS, { version: NEXT_SCHEMA, name: 'prueba', up: (db) => db.exec('CREATE TABLE extra (a TEXT)') }];
 
 const roots = [];
 after(() => {
@@ -398,24 +399,24 @@ test('abrir una base con un esquema viejo hace antes un respaldo pre-migration',
   const w = await services.worlds.add(sampleWorld());
   await services.close();
 
-  const migrated = await open({ migrations: MIGRATIONS_V2 });
+  const migrated = await open({ migrations: MIGRATIONS_NEXT });
   try {
     const [pre] = await migrated.backups.list();
     assert.equal(pre.kind, 'pre-migration');
     assert.deepEqual(pre.summary, { worlds: 1, markers: 0, marks: 0, snapshots: 0 });
     assert.equal((await migrated.worlds.get(w.id)).name, 'Mundo de prueba');
-    // Restaurar ese respaldo (esquema 1) lo vuelve a migrar.
+    // Restaurar ese respaldo (esquema anterior) lo vuelve a migrar.
     await migrated.backups.restore(pre.id);
     assert.equal((await migrated.worlds.list()).length, 1);
   } finally {
     await migrated.close();
   }
   const db = new DatabaseSync(join(dataDir, 'atlas.db'), { readOnly: true });
-  assert.equal(getSchemaVersion(db), 2);
+  assert.equal(getSchemaVersion(db), NEXT_SCHEMA);
   db.close();
 
   // Abrir otra vez con el mismo esquema no hace más respaldos.
-  const again = await open({ migrations: MIGRATIONS_V2 });
+  const again = await open({ migrations: MIGRATIONS_NEXT });
   assert.equal(byKind(await again.backups.list(), 'pre-migration').length, 1);
   await again.close();
 });
@@ -429,7 +430,7 @@ test('si la carpeta de respaldos no está, el pre-migration queda junto a la bas
   rmSync(usb, { recursive: true, force: true });
   writeFileSync(usb, 'un archivo donde iba la carpeta');
 
-  const migrated = await open({ migrations: MIGRATIONS_V2 });
+  const migrated = await open({ migrations: MIGRATIONS_NEXT });
   await migrated.close();
   const local = readdirSync(join(dataDir, 'Respaldos'));
   assert.equal(local.length, 1);

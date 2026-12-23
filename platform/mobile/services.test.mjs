@@ -13,7 +13,9 @@ import { MOBILE_HIDDEN_GROUPS, MOBILE_METHODS } from './methods.mjs';
 import { UNAVAILABLE, createMobileServices, dispatch } from './services.mjs';
 
 const PNG = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82, 7, 7, 7);
-const MIGRATIONS_V2 = [...MIGRATIONS, { version: 2, name: 'prueba', up: (db) => db.exec('CREATE TABLE extra (a TEXT)') }];
+// Una migración más que las de la app, para simular la versión siguiente.
+const NEXT_SCHEMA = LATEST_SCHEMA_VERSION + 1;
+const MIGRATIONS_NEXT = [...MIGRATIONS, { version: NEXT_SCHEMA, name: 'prueba', up: (db) => db.exec('CREATE TABLE extra (a TEXT)') }];
 
 let sqlite3;
 let engine;
@@ -113,6 +115,16 @@ test('estados de estructuras, marcadores y búsqueda', async () => {
   assert.deepEqual(await services.marks.list(world.id), []);
 });
 
+test('borrar en el teléfono deja la lápida, lista para cuando sincronice', async () => {
+  const { db, services } = await setup();
+  const world = await services.worlds.add(xboxWorld());
+  const marker = await services.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 1, z: 2 });
+  await services.markers.remove(marker.id);
+  assert.deepEqual(db.prepare('SELECT id FROM deleted_marker').all(), [{ id: marker.id }]);
+  await services.worlds.remove(world.id);
+  assert.deepEqual(db.prepare('SELECT id FROM deleted_world').all(), [{ id: world.id }]);
+});
+
 test('fotos del mapa: el PNG vuelve igual', async () => {
   const { services } = await setup();
   const world = await services.worlds.add(xboxWorld());
@@ -180,14 +192,14 @@ test('una base con esquema viejo se copia antes de migrar', async () => {
   db.prepare(
     "INSERT INTO world (id, name, seed, platform, gen_version, created_at, updated_at) VALUES ('w', 'Viejo', '1', 'xbox', '1.21.60', 'x', 'x')",
   ).run();
-  const { copies } = await setup({ db, migrations: MIGRATIONS_V2 });
+  const { copies } = await setup({ db, migrations: MIGRATIONS_NEXT });
   assert.deepEqual(copies, ['pre-migration']);
-  assert.equal(getSchemaVersion(db), 2);
+  assert.equal(getSchemaVersion(db), NEXT_SCHEMA);
 });
 
 test('una base de una versión más nueva de la app no se abre', async () => {
   const db = openMemoryDatabase(sqlite3);
-  migrate(db, MIGRATIONS_V2);
+  migrate(db, MIGRATIONS_NEXT);
   await assert.rejects(setup({ db }), /versión más nueva de la app/);
 });
 

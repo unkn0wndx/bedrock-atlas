@@ -51,9 +51,10 @@ export function markKey(input) {
 
 /**
  * @param {(sql: string) => any} q
- * @param {{ now: () => string, worldExists: (id: string) => boolean }} ctx
+ * @param {{ now: () => string, worldExists: (id: string) => boolean,
+ *   tombstones: ReturnType<typeof import('./tombstones.mjs').createTombstones> }} ctx
  */
-export function createMarkRepository(q, { now, worldExists }) {
+export function createMarkRepository(q, { now, worldExists, tombstones }) {
   function get(worldId, key) {
     const row = q(
       `SELECT ${COLUMNS} FROM structure_mark WHERE world_id = ? AND dim = ? AND type = ? AND pred_x = ? AND pred_z = ?`,
@@ -108,12 +109,19 @@ export function createMarkRepository(q, { now, worldExists }) {
            status = excluded.status, real_x = excluded.real_x, real_y = excluded.real_y, real_z = excluded.real_z,
            note = excluded.note, gen_version = excluded.gen_version, updated_at = excluded.updated_at`,
       ).run(worldId, key.dim, key.type, key.predX, key.predZ, status, realX, realY, realZ, note, genVersion, now());
+      // Si se había borrado antes, esta marca es más nueva: la lápida ya no sirve.
+      tombstones.removeMark(worldId, key);
       return get(worldId, key);
     },
 
-    /** Quita la marca: la estructura vuelve a "sin revisar" y se pierde su nota. */
+    /**
+     * Quita la marca: la estructura vuelve a "sin revisar" y se pierde su nota.
+     * Deja una lápida para que el borrado viaje al sincronizar.
+     */
     clear(worldId, input) {
       const key = markKey(input);
+      if (!get(worldId, key)) return;
+      tombstones.putMark(worldId, key, now());
       q('DELETE FROM structure_mark WHERE world_id = ? AND dim = ? AND type = ? AND pred_x = ? AND pred_z = ?').run(
         worldId,
         key.dim,

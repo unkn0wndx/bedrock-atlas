@@ -51,9 +51,9 @@ function toWorld(row, stats = emptyStats()) {
 /**
  * @param {(sql: string) => any} q
  * @param {any} db
- * @param {{ now: () => string, newId: () => string }} ctx
+ * @param {{ now: () => string, newId: () => string, tombstones: ReturnType<typeof import('./tombstones.mjs').createTombstones> }} ctx
  */
-export function createWorldRepository(q, db, { now, newId }) {
+export function createWorldRepository(q, db, { now, newId, tombstones }) {
   /** Estadísticas de un mundo, o de todos si `worldId` es null. */
   function statsFor(worldId) {
     const where = worldId == null ? '' : 'WHERE world_id = ?';
@@ -172,9 +172,22 @@ export function createWorldRepository(q, db, { now, newId }) {
       return this.get(id);
     },
 
-    /** Borra el mundo con sus marcas, marcadores y fotos. No toca la carpeta del juego. */
+    /** Otros ids con los que otros dispositivos conocen a este mundo (sincronización). */
+    aliases(id) {
+      return q('SELECT alias FROM world_alias WHERE world_id = ? ORDER BY alias')
+        .all(id)
+        .map((r) => r.alias);
+    },
+
+    /**
+     * Borra el mundo con sus marcas, marcadores y fotos. No toca la carpeta del juego.
+     * Deja una lápida con su id y sus alias para que el borrado llegue a los otros dispositivos.
+     */
     remove(id) {
       transaction(db, () => {
+        if (!this.exists(id)) return;
+        const at = now();
+        for (const worldId of [id, ...this.aliases(id)]) tombstones.putWorld(worldId, at);
         q('DELETE FROM world WHERE id = ?').run(id);
       });
     },

@@ -1,5 +1,5 @@
-// Ajustes (docs/design/canvas/Ajustes.dc.html): tema, mapa, respaldos, generación de mapas,
-// actualizaciones y app.
+// Ajustes (docs/design/canvas/Ajustes.dc.html): tema, mapa, respaldos, sincronización,
+// generación de mapas, actualizaciones y app.
 // Cada cambio se guarda al momento con settings.set().
 
 import { useEffect, useId, useState } from 'react';
@@ -9,6 +9,7 @@ import Icon from '../components/Icon.jsx';
 import Switch from '../components/Switch.jsx';
 import { SCHEDULE_LABELS, friendlyFolder } from '../components/format.js';
 import { describeUpdate, useUpdateStatus } from '../components/update-status.js';
+import SyncSection from './settings/SyncSection.jsx';
 
 const THEMES = [
   ['dark', 'Oscuro'],
@@ -51,6 +52,7 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
       .catch(() => {});
   }, []);
 
+  /** Guarda al momento. Devuelve si se pudo. */
   async function save(patch) {
     setError(null);
     setPending({ ...current, ...patch });
@@ -58,8 +60,10 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
       const next = await atlas.settings.set(patch);
       onSettingsChanged?.(next);
       setStatus('Cambios guardados.');
+      return true;
     } catch (err) {
       setError(`No se pudo guardar el ajuste: ${err.message}`);
+      return false;
     } finally {
       setPending(null);
     }
@@ -189,6 +193,8 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
             </select>
           </div>
         </section>
+
+        <SyncSection settings={current} save={save} onError={setError} />
 
         <section aria-labelledby="s-motor" className="settings-section">
           <h2 id="s-motor" className="eyebrow settings-title">

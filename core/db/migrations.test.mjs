@@ -12,9 +12,9 @@ const tables = (db) =>
 test('una base vacía queda en la última versión del esquema', () => {
   const db = new DatabaseSync(':memory:');
   assert.equal(getSchemaVersion(db), 0);
-  assert.deepEqual(migrate(db), { from: 0, to: LATEST_SCHEMA_VERSION, applied: [1] });
+  assert.deepEqual(migrate(db), { from: 0, to: LATEST_SCHEMA_VERSION, applied: MIGRATIONS.map((m) => m.version) });
   assert.equal(getSchemaVersion(db), LATEST_SCHEMA_VERSION);
-  for (const t of ['meta', 'world', 'structure_mark', 'marker', 'snapshot', 'setting', 'marker_fts', 'mark_fts']) {
+  for (const t of ['meta', 'world', 'structure_mark', 'marker', 'snapshot', 'setting', 'marker_fts', 'mark_fts', 'world_alias', 'deleted_world', 'deleted_marker', 'deleted_mark']) {
     assert.ok(tables(db).includes(t), `falta la tabla ${t}`);
   }
   // Correr otra vez no hace nada.
@@ -24,9 +24,10 @@ test('una base vacía queda en la última versión del esquema', () => {
 test('aplica solo las migraciones pendientes', () => {
   const db = new DatabaseSync(':memory:');
   migrate(db);
-  const next = [...MIGRATIONS, { version: 2, name: 'prueba', up: (d) => d.exec('CREATE TABLE extra (a TEXT)') }];
-  assert.deepEqual(migrate(db, next), { from: 1, to: 2, applied: [2] });
-  assert.equal(getSchemaVersion(db), 2);
+  const v = LATEST_SCHEMA_VERSION + 1;
+  const next = [...MIGRATIONS, { version: v, name: 'prueba', up: (d) => d.exec('CREATE TABLE extra (a TEXT)') }];
+  assert.deepEqual(migrate(db, next), { from: LATEST_SCHEMA_VERSION, to: v, applied: [v] });
+  assert.equal(getSchemaVersion(db), v);
   assert.ok(tables(db).includes('extra'));
 });
 
@@ -35,10 +36,10 @@ test('una migración que falla no deja cambios a medias', () => {
   migrate(db);
   const broken = [
     ...MIGRATIONS,
-    { version: 2, name: 'rota', up: (d) => d.exec('CREATE TABLE extra (a TEXT); SELECT * FROM no_existe') },
+    { version: LATEST_SCHEMA_VERSION + 1, name: 'rota', up: (d) => d.exec('CREATE TABLE extra (a TEXT); SELECT * FROM no_existe') },
   ];
   assert.throws(() => migrate(db, broken), /no_existe/);
-  assert.equal(getSchemaVersion(db), 1);
+  assert.equal(getSchemaVersion(db), LATEST_SCHEMA_VERSION);
   assert.ok(!tables(db).includes('extra'));
 });
 

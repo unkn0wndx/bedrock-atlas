@@ -22,8 +22,8 @@ function NoWorld({ onNavigate }) {
   );
 }
 
-function WorldTools({ world }) {
-  const { markers, loaded } = useWorldMarkers(world.id);
+function WorldTools({ world, dataVersion }) {
+  const { markers, loaded } = useWorldMarkers(world.id, dataVersion);
   const places = markers.filter((m) => m.dim === 'overworld');
   const portals = markers
     .filter((m) => m.category === 'portal')
@@ -52,7 +52,7 @@ function WorldTools({ world }) {
  * @param {{ world: import('../../../core/api/contract.mjs').World|null,
  *           onNavigate?: (screen: string, params?: object) => void }} props
  */
-export default function ToolsScreen({ world, onNavigate }) {
+export default function ToolsScreen({ world, onNavigate, dataVersion = 0 }) {
   if (!world) return <NoWorld onNavigate={onNavigate} />;
-  return <WorldTools key={world.id} world={world} />;
+  return <WorldTools key={world.id} world={world} dataVersion={dataVersion} />;
 }

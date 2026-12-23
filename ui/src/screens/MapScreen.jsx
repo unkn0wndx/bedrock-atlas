@@ -1,6 +1,8 @@
 // Pantalla del mapa (diseño: docs/design/canvas/Main.dc.html).
 //
-// Props: { world, settings, onNavigate } (ver ui/src/screens/README.md).
+// Props: { world, settings, onNavigate, dataVersion } (ver ui/src/screens/README.md).
+// - Cuando sube dataVersion (una sincronización trajo cambios) se vuelven a leer las marcas
+//   y los marcadores sin vaciar el mapa.
 // - El mapa se calcula siempre con world.genVersion, nunca con la versión más nueva
 //   del motor (AGENTS.md, regla 4).
 // - Las marcas del usuario se leen y guardan con window.atlas.marks; las que ya no
@@ -139,7 +141,7 @@ function EmptyState({ onNavigate }) {
   );
 }
 
-export default function MapScreen({ world, settings, onNavigate }) {
+export default function MapScreen({ world, settings, onNavigate, dataVersion = 0 }) {
   const engine = useEngineClient(Boolean(world));
   if (!world) return <EmptyState onNavigate={onNavigate} />;
   return (
@@ -150,11 +152,12 @@ export default function MapScreen({ world, settings, onNavigate }) {
       client={engine.client}
       tileStore={engine.tileStore}
       engineError={engine.error}
+      dataVersion={dataVersion}
     />
   );
 }
 
-function WorldMap({ world, settings, client, tileStore, engineError }) {
+function WorldMap({ world, settings, client, tileStore, engineError, dataVersion }) {
   const atlas = window.atlas;
   const mapRef = useRef(null);
   const worldArg = useMemo(() => ({ seed: world.seed, genVersion: world.genVersion }), [world.seed, world.genVersion]);
@@ -210,19 +213,25 @@ function WorldMap({ world, settings, client, tileStore, engineError }) {
   const marksRef = useRef(marks);
   const marksDimRef = useRef(null);
   const [markers, setMarkers] = useState([]);
+  /** Mundo y dimensión ya cargados: volver a leerlos (dataVersion) no vacía el mapa mientras llegan. */
+  const loadedRef = useRef(null);
 
   useEffect(() => {
     let alive = true;
-    marksDimRef.current = null;
-    marksRef.current = new Map();
-    setMarks(marksRef.current);
-    setMarkers([]);
-    setLoadError(null);
+    const loadKey = `${world.id}|${dim}`;
+    if (loadedRef.current !== loadKey) {
+      marksDimRef.current = null;
+      marksRef.current = new Map();
+      setMarks(marksRef.current);
+      setMarkers([]);
+      setLoadError(null);
+    }
     Promise.all([atlas.marks.list(world.id, dim), atlas.markers.list(world.id, dim)]).then(
       ([markList, markerList]) => {
         if (!alive) return;
         marksRef.current = indexMarks(markList);
         marksDimRef.current = dim;
+        loadedRef.current = loadKey;
         setMarks(marksRef.current);
         setMarkers(markerList ?? []);
       },
@@ -231,7 +240,7 @@ function WorldMap({ world, settings, client, tileStore, engineError }) {
     return () => {
       alive = false;
     };
-  }, [atlas, world.id, dim]);
+  }, [atlas, world.id, dim, dataVersion]);
 
   // Marcas huérfanas: las que ya no coinciden con una predicción de world.genVersion.
   const markKeys = useMemo(() => [...marks.keys()].sort().join(';'), [marks]);

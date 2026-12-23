@@ -20,6 +20,7 @@ core/                   Dominio sin dependencias de plataforma (corre igual en e
   api/contract.mjs      Contrato entre la UI (window.atlas) y los servicios. Cámbialo aquí primero
   db/                   Esquema, migraciones y repositorios de SQLite (reciben la conexión ya abierta)
   backup/               Nombres, rotación y horario de los respaldos (lógica pura)
+  sync/                 Sincronización por carpeta: formato del archivo de cada dispositivo y cómo se une (ADR 0009)
   tools/                Coordenadas, atajo por el Nether y chunks de slimes (ver docs/tools.md)
   worlds/leveldat.mjs   Lector de level.dat (NBT little-endian) → nombre, seed, versión
 app/electron/           Proceso principal, preload (expone window.atlas) y lanzador de desarrollo
@@ -33,6 +34,7 @@ platform/
   desktop/              Adaptadores de Node/Electron
     services.mjs        Implementa el contrato: abre la base, respaldos, mundos de la PC
     bedrock-worlds.mjs  Busca los mundos de Bedrock en esta PC (solo lectura)
+    sync-folder.mjs     Id del dispositivo y archivos de la carpeta de sincronización
 docs/
   architecture.md       Capas, modelo de datos, respaldos, sincronización
   engine-update.md      Procedimiento para actualizar el motor

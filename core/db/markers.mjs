@@ -52,9 +52,10 @@ function toMarker(row) {
 
 /**
  * @param {(sql: string) => any} q
- * @param {{ now: () => string, newId: () => string, worldExists: (id: string) => boolean }} ctx
+ * @param {{ now: () => string, newId: () => string, worldExists: (id: string) => boolean,
+ *   tombstones: ReturnType<typeof import('./tombstones.mjs').createTombstones> }} ctx
  */
-export function createMarkerRepository(q, { now, newId, worldExists }) {
+export function createMarkerRepository(q, { now, newId, worldExists, tombstones }) {
   return {
     list(worldId, dim) {
       if (dim == null) {
@@ -117,7 +118,10 @@ export function createMarkerRepository(q, { now, newId, worldExists }) {
       return this.get(id);
     },
 
+    /** Borra el marcador y deja su lápida (para que el borrado viaje al sincronizar). */
     remove(id) {
+      if (!this.get(id)) return;
+      tombstones.putMarker(id, now());
       q('DELETE FROM marker WHERE id = ?').run(id);
     },
   };
