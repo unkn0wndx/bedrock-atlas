@@ -174,7 +174,7 @@ export const FEATURES = Object.freeze([
       ['Mira tu posición', 'En los ajustes de tu mundo del juego, prende «Mostrar coordenadas». Fíjate en la X y la Z.'],
       ['Escríbela', 'En el mapa, toca Herramientas y «Estoy aquí». Pon X y Z y toca «Ponerme aquí».'],
       ['Di a dónde vas', 'En «Voy a», elige un marcador o toca «Elegir en el mapa».'],
-      ['Camina', 'Ves cuántos bloques faltan y hacia dónde. Cuando te muevas, escribe tu nueva posición y toca «Actualizar».'],
+      ['Camina', 'La brújula apunta a donde vas y ves cuántos bloques faltan. Cuando te muevas, escribe tu nueva posición y toca «Actualizar».'],
     ],
     note: 'La app no lee tu partida: «Tú» se mueve cuando escribes tu posición.',
     words: 'perdido ubicacion posicion volver regresar destino rumbo brujula camino casa base',
@@ -1351,7 +1351,7 @@ export const FEATURES = Object.freeze([
     gives: { icon: 'marker:door', label: 'La herramienta que sirve' },
     when: ['No sabes cómo se llama lo que buscas.', 'Quieres seguir donde ibas.'],
     steps: [
-      ['Escribe qué te pasó', 'Con tus palabras: «me morí», «hierro» o unas coordenadas.'],
+      ['Escribe qué te pasó', 'Con tus palabras: «me morí» o unas coordenadas. Con «hierro» sale a qué altura hay, y con «curación», cómo preparar esa poción.'],
       ['Usa la barra rápida', 'Tócala, o con teclado pulsa del 1 al 9.'],
       ['Sigue donde ibas', '«Seguir en el mapa» te deja en el mismo punto.'],
       ['Mira qué falta', 'Lo encontrado sin completar, y lo último que anotaste en este mundo.'],

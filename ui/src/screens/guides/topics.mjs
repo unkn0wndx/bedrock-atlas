@@ -9,7 +9,7 @@ import { EFFECTS } from '../../../../core/guides/potions/index.mjs';
 import { gameGuide } from '../../../../core/guides/registry.mjs';
 import { JOBS, WANDERING_TRADER } from '../../../../core/guides/villagers/jobs.mjs';
 import { GOALS } from '../../../../core/guides/villagers/search.mjs';
-import { matchName } from '../../map/map-search.mjs';
+import { foldText, matchName } from '../../map/map-search.mjs';
 
 /**
  * @typedef {object} Topic
@@ -39,7 +39,7 @@ export const TOPICS = Object.freeze([
 const MIN_LETTERS = 3;
 
 /**
- * Los temas que coinciden: primero por su nombre y, de esos, los de nombre más corto.
+ * Los temas que coinciden: primero por su nombre y, de esos, los que empiezan así y los más cortos.
  * @param {string} words  lo que se busca, ya sin las palabras que sobran
  * @param {number} max
  * @param {(topic: Topic) => boolean} [wanted]
@@ -47,7 +47,9 @@ const MIN_LETTERS = 3;
  */
 export function searchTopics(words, max, wanted = () => true) {
   if (words.length < MIN_LETTERS) return [];
-  return TOPICS.map((t, i) => ({ t, i, score: matchName(words, t.name, t.words) }))
+  const start = foldText(words);
+  const scoreOf = (t) => matchName(words, t.name, t.words) * 2 + (foldText(t.name).startsWith(start) ? 1 : 0);
+  return TOPICS.map((t, i) => ({ t, i, score: scoreOf(t) }))
     .filter((x) => x.score > 0 && wanted(x.t))
     .sort((a, b) => b.score - a.score || a.t.name.length - b.t.name.length || a.i - b.i)
     .slice(0, max)
