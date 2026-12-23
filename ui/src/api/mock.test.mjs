@@ -113,6 +113,16 @@ test('los mundos detectados se marcan como agregados y no se agregan dos veces',
   );
 });
 
+test('detectar los mundos de la PC anota la versión nueva del juego sin cambiar el mapa', async () => {
+  const atlas = createMockAtlas();
+  const [found] = await atlas.worlds.detectLocal();
+  const input = { name: 'Mi nombre', seed: found.seed, platform: 'pc', gameVersion: '1.21.60', sourceFolder: found.sourceFolder };
+  const world = await atlas.worlds.add(input);
+  await atlas.worlds.detectLocal({ sizes: false });
+  const after = await atlas.worlds.get(world.id);
+  assert.deepEqual([after.name, after.gameVersion, after.genVersion], ['Mi nombre', found.gameVersion, world.genVersion]);
+});
+
 test('cambiar la generación hace antes un respaldo pre-gen-change', async () => {
   const atlas = setup();
   const before = (await atlas.backups.list()).length;

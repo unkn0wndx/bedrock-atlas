@@ -97,6 +97,17 @@ export default function App() {
     };
   }, [attempt]);
 
+  // Al abrir, sin esperar: si el juego de esta PC se actualizó, sus mundos anotan la versión
+  // nueva (el mapa no cambia; solo puede salir el aviso de que hay otra generación).
+  const hasLocalWorlds = Boolean(caps?.localWorlds);
+  useEffect(() => {
+    if (!hasLocalWorlds) return undefined;
+    const timer = setTimeout(() => {
+      atlas.worlds.detectLocal({ sizes: false }).then(loadWorlds).catch(() => {});
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [hasLocalWorlds, loadWorlds]);
+
   // Estado del respaldo: al abrir, al cambiar de pantalla y cada minuto (el "hace 2 h" se mueve).
   useEffect(() => {
     refreshBackupStatus();
