@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadEngine } from '../../../engine/index.mjs';
 import { STRUCTURE_TYPES } from './structure-types.mjs';
-import { GENERIC_PIXEL_ICON, ICON_GRID, PALETTE, PIXEL_ICONS, iconLayers, iconRuns, pixelIconFor } from './pixel-icons.mjs';
+import { GENERIC_PIXEL_ICON, ICON_GRID, LAYER_PIXEL_ICONS, PALETTE, PIXEL_ICONS, iconLayers, iconRuns, pixelIconFor, rowLayers } from './pixel-icons.mjs';
 
 const engine = await loadEngine();
-const allIcons = { ...PIXEL_ICONS, genérico: GENERIC_PIXEL_ICON };
+const allIcons = { ...PIXEL_ICONS, ...LAYER_PIXEL_ICONS, genérico: GENERIC_PIXEL_ICON };
 
 test('cada tipo de estructura tiene su propio ícono en pixel art', () => {
   for (const type of Object.keys(STRUCTURE_TYPES)) {
@@ -18,6 +18,7 @@ test('cada tipo de estructura tiene su propio ícono en pixel art', () => {
 });
 
 test('no sobran íconos de tipos que no existen', () => {
+  for (const type of Object.keys(LAYER_PIXEL_ICONS)) assert.ok(!STRUCTURE_TYPES[type], `"${type}" es una capa, no una estructura`);
   for (const type of Object.keys(PIXEL_ICONS)) {
     assert.ok(STRUCTURE_TYPES[type], `"${type}" tiene ícono pero no está en STRUCTURE_TYPES`);
   }
@@ -80,4 +81,6 @@ test('iconLayers da un trazo por color y lo guarda para la siguiente vez', () =>
     assert.match(l.d, /^(M\d+ \d+h\d+v1h-\d+z)+$/);
   }
   assert.equal(iconLayers('village'), layers);
+  assert.equal(rowLayers(PIXEL_ICONS.village), layers);
+  assert.equal(rowLayers(LAYER_PIXEL_ICONS.slime_chunks).length, new Set(LAYER_PIXEL_ICONS.slime_chunks.join('').replaceAll('.', '')).size);
 });

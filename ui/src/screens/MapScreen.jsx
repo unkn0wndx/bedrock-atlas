@@ -1,12 +1,16 @@
 // Pantalla del mapa (diseño: docs/design/canvas/Main.dc.html).
 //
-// Props: { world, settings, onNavigate, dataVersion } (ver ui/src/screens/README.md).
+// Props: { world, settings, onNavigate, onSettingsChanged, dataVersion } (ver ui/src/screens/README.md).
 // - Cuando sube dataVersion (una sincronización trajo cambios) se vuelven a leer las marcas
 //   y los marcadores sin vaciar el mapa.
 // - El mapa se calcula siempre con world.genVersion, nunca con la versión más nueva
 //   del motor (AGENTS.md, regla 4).
 // - Las marcas del usuario se leen y guardan con window.atlas.marks; las que ya no
 //   coinciden con ninguna predicción se muestran como huérfanas (regla 5).
+// - Qué se ve lo deciden los filtros (StructureFilter sobre el mapa y los tipos de "En esta
+//   zona"): cada tipo de estructura por separado, mis marcadores, spawn, chunks de slimes
+//   y cuadrícula. Los chunks de slimes son un ajuste: cambiarlos aquí también los cambia en
+//   Ajustes (onSettingsChanged).
 // - En el teléfono el mapa ocupa toda la pantalla y el detalle es un panel que sube
 //   desde abajo (MapSheet); "atrás" quita la selección o baja el panel.
 
@@ -15,8 +19,8 @@ import { useCapabilities } from '../api/capabilities.js';
 import { useBackHandler } from '../components/back-button.js';
 import { usePhoneLayout } from '../components/phone.js';
 import { createEngineClient } from '../map/engine-client.mjs';
-import { Icon } from '../map/icons.jsx';
-import MapView, { createTileStore } from '../map/MapView.jsx';
+import { Icon, MarkerShape, PixelIcon } from '../map/icons.jsx';
+import MapView, { SLIME_MAX_BPP, createTileStore } from '../map/MapView.jsx';
 import {
   buildItems,
   coordsText,
@@ -31,15 +35,19 @@ import {
   toItem,
   toggleStatus,
 } from '../map/marks.mjs';
-import { DIM_LABELS, activeTypes, defaultLayers, groupsForTypes, statusLabel, typeInfo } from '../map/structure-types.mjs';
+import { LAYER_PIXEL_ICONS } from '../map/pixel-icons.mjs';
+import { DIM_LABELS, statusLabel, typeInfo } from '../map/structure-types.mjs';
+import { activeTypesFor, filterSections } from '../map/type-filter.mjs';
 import { useEngineValue, useStructurePredictions } from '../map/use-structures.mjs';
 import { inRect } from '../map/view.mjs';
 import DetailPanel from './map/DetailPanel.jsx';
 import { GoToDialog, MarkerDialog } from './map/Dialogs.jsx';
-import LayerChips from './map/LayerChips.jsx';
 import MapHeader from './map/MapHeader.jsx';
 import MapSheet, { SHEET_HALF_SHOWN } from './map/MapSheet.jsx';
+import StructureFilter from './map/StructureFilter.jsx';
+import { useMapLayers, useSettingSwitch, useTypeChoices } from './map/use-map-filters.js';
 import './map/map.css';
+import './map/map-filters.css';
 
 const DEFAULT_BPP = 2;
 const FOCUS_BPP = 1;
@@ -141,7 +149,7 @@ function EmptyState({ onNavigate }) {
   );
 }
 
-export default function MapScreen({ world, settings, onNavigate, dataVersion = 0 }) {
+export default function MapScreen({ world, settings, onNavigate, onSettingsChanged, dataVersion = 0 }) {
   const engine = useEngineClient(Boolean(world));
   if (!world) return <EmptyState onNavigate={onNavigate} />;
   return (
@@ -149,6 +157,7 @@ export default function MapScreen({ world, settings, onNavigate, dataVersion = 0
       key={`${world.id}|${world.genVersion}|${world.seed}`}
       world={world}
       settings={settings}
+      onSettingsChanged={onSettingsChanged}
       client={engine.client}
       tileStore={engine.tileStore}
       engineError={engine.error}
@@ -157,13 +166,14 @@ export default function MapScreen({ world, settings, onNavigate, dataVersion = 0
   );
 }
 
-function WorldMap({ world, settings, client, tileStore, engineError, dataVersion }) {
+function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engineError, dataVersion }) {
   const atlas = window.atlas;
   const mapRef = useRef(null);
   const worldArg = useMemo(() => ({ seed: world.seed, genVersion: world.genVersion }), [world.seed, world.genVersion]);
 
   const [dim, setDim] = useState('overworld');
-  const [layers, setLayers] = useState(() => defaultLayers(settings));
+  const typeChoices = useTypeChoices(settings);
+  const [layers, setLayer] = useMapLayers();
   const [viewInfo, setViewInfo] = useState(null);
   const [selection, setSelection] = useState(null);
   const [markerDialog, setMarkerDialog] = useState(null);
@@ -175,11 +185,8 @@ function WorldMap({ world, settings, client, tileStore, engineError, dataVersion
   const [sheet, setSheet] = useState('peek');
   const bodyRef = useRef(null);
 
-  // El ajuste "Poco confiables" manda sobre la capa.
-  const showUnreliable = Boolean(settings?.showUnreliable);
-  useEffect(() => {
-    setLayers((l) => (l.unreliable === showUnreliable ? l : { ...l, unreliable: showUnreliable }));
-  }, [showUnreliable]);
+  const onSlimeError = useCallback((err) => setNotice(`No se pudo cambiar el ajuste: ${err?.message ?? err}`), []);
+  const [slimes, toggleSlimes] = useSettingSwitch(settings, 'showSlimeChunks', onSettingsChanged, onSlimeError);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -197,7 +204,9 @@ function WorldMap({ world, settings, client, tileStore, engineError, dataVersion
     () => client?.call('typesHere', { world: worldArg, dim }, { priority: -150 }) ?? null,
     [client, worldArg, dim],
   );
-  const groups = useMemo(() => groupsForTypes(typesState.value ?? []), [typesState.value]);
+  const typesHere = useMemo(() => typesState.value ?? [], [typesState.value]);
+  const sections = useMemo(() => filterSections(typesHere), [typesHere]);
+  const enabled = useMemo(() => new Set(typesHere.filter((t) => typeChoices.isOn(t))), [typesHere, typeChoices]);
 
   // Al abrir el mundo, el mapa se centra en el spawn en cuanto se conoce.
   const centeredRef = useRef(false);
@@ -273,7 +282,7 @@ function WorldMap({ world, settings, client, tileStore, engineError, dataVersion
   // --- Lo que se dibuja ---------------------------------------------------------------
 
   const bpp = viewInfo?.bpp ?? DEFAULT_BPP;
-  const active = useMemo(() => activeTypes(groups, layers, bpp), [groups, layers, bpp]);
+  const active = useMemo(() => activeTypesFor(typesHere, enabled, bpp), [typesHere, enabled, bpp]);
   const predictions = useStructurePredictions(client, worldArg, dim, active.predicted, viewInfo?.rect ?? null);
   const items = useMemo(
     () =>
@@ -450,13 +459,18 @@ function WorldMap({ world, settings, client, tileStore, engineError, dataVersion
   }, [spawn]);
 
   // Búsqueda: centra el mapa en el resultado (cambiando de dimensión si hace falta) y lo elige.
+  // Si su tipo estaba oculto en los filtros, se vuelve a mostrar.
   const pendingPickRef = useRef(null);
+  const showTypeRef = useRef(null);
+  showTypeRef.current = (type) => {
+    if (!typeChoices.isOn(type)) typeChoices.set(type, true);
+  };
   const resolvePick = useCallback(() => {
     const r = pendingPickRef.current;
     if (!r || r.dim !== dim || marksDimRef.current !== dim) return;
     pendingPickRef.current = null;
     if (r.kind === 'marker') {
-      setLayers((l) => (l.markers ? l : { ...l, markers: true }));
+      setLayer('markers', true);
       if (r.markerId) setSelection({ kind: 'marker', id: r.markerId });
       return;
     }
@@ -465,6 +479,7 @@ function WorldMap({ world, settings, client, tileStore, engineError, dataVersion
       const atReal = m.realX === r.x && m.realZ === r.z;
       if ((r.type == null || m.type === r.type) && (atPred || atReal)) {
         const key = markKey(m.type, m.predX, m.predZ);
+        showTypeRef.current(m.type);
         setSelection({ kind: 'structure', key, item: { ...toItem(m.type, m.predX, m.predZ, m, orphanKeysRef.current.has(key)), dim } });
         return;
       }
@@ -503,7 +518,7 @@ function WorldMap({ world, settings, client, tileStore, engineError, dataVersion
       const m = await atlas.markers.create(world.id, { dim, ...data });
       setMarkers((list) => [...list, m]);
       setMarkerDialog(null);
-      setLayers((l) => (l.markers ? l : { ...l, markers: true }));
+      setLayer('markers', true);
       setSelection({ kind: 'marker', id: m.id });
       setNotice(`Marcador “${m.name}” guardado`);
     },
@@ -539,6 +554,29 @@ function WorldMap({ world, settings, client, tileStore, engineError, dataVersion
 
   const center = viewInfo ? { x: Math.floor(viewInfo.cx), z: Math.floor(viewInfo.cz) } : null;
 
+  // Capas que no son estructuras, en el mismo panel de filtros.
+  const filterExtras = [
+    { key: 'markers', label: 'Mis marcadores', on: layers.markers, icon: <MarkerShape width={22} height={26} />, onToggle: () => setLayer('markers') },
+    { key: 'spawn', label: dim === 'end' ? 'Centro del End' : 'Spawn', on: layers.spawn, icon: <Icon name="spawn" size={24} />, onToggle: () => setLayer('spawn') },
+    ...(dim === 'overworld'
+      ? [
+          {
+            key: 'slimes',
+            label: 'Chunks de slimes',
+            on: slimes,
+            icon: <PixelIcon rows={LAYER_PIXEL_ICONS.slime_chunks} size={32} />,
+            hint: slimes && bpp > SLIME_MAX_BPP ? 'Acércate para verlos' : null,
+            onToggle: toggleSlimes,
+          },
+        ]
+      : []),
+    { key: 'grid', label: 'Cuadrícula', on: layers.grid, icon: <Icon name="grid" size={24} />, hint: 'Con coordenadas', onToggle: () => setLayer('grid') },
+  ];
+  const zoneTypeFilter = useMemo(
+    () => ({ types: typesHere, enabled, farTypes: active.farTypes, onToggle: typeChoices.toggle }),
+    [typesHere, enabled, active.farTypes, typeChoices.toggle],
+  );
+
   return (
     <div className="map-screen">
       <MapHeader
@@ -567,18 +605,28 @@ function WorldMap({ world, settings, client, tileStore, engineError, dataVersion
             items={shownItems}
             markers={shownMarkers}
             statusFilter={statusFilter}
-            spawn={spawn ? { x: spawn.x, z: spawn.z, label: spawn.aria } : null}
+            spawn={spawn && layers.spawn ? { x: spawn.x, z: spawn.z, label: spawn.aria } : null}
             selection={selection}
             onSelect={select}
             showChunkGrid={Boolean(settings?.showChunkGrid)}
-            showSlimeChunks={Boolean(settings?.showSlimeChunks) && dim === 'overworld'}
+            showGridLines={layers.grid}
+            showSlimeChunks={slimes && dim === 'overworld'}
             onViewChange={setViewInfo}
             onCenterSpawn={centerSpawn}
             onGoTo={() => setGoTo(centerOfView())}
             onSnapshot={atlas.snapshots?.save ? saveSnapshot : undefined}
             label={`Mapa de la seed · ${DIM_LABELS[dim]}`}
           >
-            <LayerChips groups={groups} layers={layers} onToggle={(id) => setLayers((l) => ({ ...l, [id]: !l[id] }))} tooFar={active.tooFar} />
+            <StructureFilter
+              sections={sections}
+              enabled={enabled}
+              farTypes={active.farTypes}
+              onToggleType={typeChoices.toggle}
+              onShowAll={typeChoices.showAll}
+              onHideAll={typeChoices.hideAll}
+              extras={filterExtras}
+              gridOn={layers.grid}
+            />
             {(engineError || loadError) && (
               <div className="map-error" role="alert" data-map-overlay>
                 <Icon name="warning" size={18} />
@@ -607,6 +655,7 @@ function WorldMap({ world, settings, client, tileStore, engineError, dataVersion
             orphans={orphans}
             hiddenByZoom={active.tooFar}
             statusFiltered={hiddenStatuses.size > 0}
+            typeFilter={zoneTypeFilter}
             selection={selection}
             onSave={saveMark}
             onClearMark={clearMark}

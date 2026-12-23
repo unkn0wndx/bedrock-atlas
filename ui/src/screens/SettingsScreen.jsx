@@ -18,8 +18,8 @@ const THEMES = [
 ];
 
 const MAP_SWITCHES = [
-  { key: 'showChunkGrid', label: 'Cuadrícula de chunks', help: 'Líneas cada 16 bloques al acercarte' },
-  { key: 'showSlimeChunks', label: 'Chunks de slimes', help: 'Resalta dónde pueden aparecer slimes' },
+  { key: 'showChunkGrid', label: 'Cuadrícula de chunks', help: 'Líneas finas cada 16 bloques cuando te acercas mucho. La cuadrícula con coordenadas se prende en Filtros, sobre el mapa.' },
+  { key: 'showSlimeChunks', label: 'Chunks de slimes', help: 'Resalta dónde pueden aparecer slimes. También se cambia en Filtros, sobre el mapa.' },
   { key: 'showUnreliable', label: 'Estructuras poco confiables', help: 'Geodas, lagos de lava y barrancos. El cálculo falla seguido, por eso van apagadas.' },
 ];
 

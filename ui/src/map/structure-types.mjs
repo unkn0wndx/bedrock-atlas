@@ -46,10 +46,12 @@ export function typeInfo(type) {
 }
 
 /**
- * Capas del mapa (los botones redondos encima del mapa).
- * - maxBpp: más alejado que esto, las predicciones de la capa no se piden
+ * Capas de tipos de estructura. En el mapa cada tipo se prende o apaga por separado
+ * (type-filter.mjs); la capa le da sus valores:
+ * - maxBpp: más alejado que esto, las predicciones del tipo no se piden
  *   (serían demasiadas para verse). Las estructuras que ya marcaste se ven igual.
- * - defaultOn: si arranca prendida. Las muy numerosas y las poco confiables, no.
+ * - defaultOn: si arranca prendido. Los muy numerosos y los poco confiables, no.
+ * - unreliable: siguen el ajuste settings.showUnreliable.
  * @type {{ id: string, label: string, types: string[], maxBpp: number, defaultOn: boolean, unreliable?: boolean }[]}
  */
 export const LAYER_GROUPS = [
@@ -68,52 +70,6 @@ export const LAYER_GROUPS = [
 /** Capa de un tipo. Un tipo que no está en ninguna capa cae en "Otras estructuras". */
 export function groupOf(type) {
   return LAYER_GROUPS.find((g) => g.types.includes(type)) ?? LAYER_GROUPS.find((g) => g.id === 'other');
-}
-
-/**
- * Capas que tienen algo en esta dimensión, con sus tipos ya filtrados.
- * @param {string[]} typesHere  lo que devuelve world.structureTypesHere()
- */
-export function groupsForTypes(typesHere) {
-  const here = new Set(typesHere);
-  const out = [];
-  for (const g of LAYER_GROUPS) {
-    const types = g.types.filter((t) => here.has(t));
-    if (g.id === 'other') {
-      // Tipos que el motor agregue más adelante y todavía no tengan capa.
-      for (const t of typesHere) if (!LAYER_GROUPS.some((x) => x.types.includes(t)) && !types.includes(t)) types.push(t);
-    }
-    if (types.length) out.push({ ...g, types });
-  }
-  return out;
-}
-
-/** Estado inicial de las capas. Las poco confiables siguen el ajuste settings.showUnreliable. */
-export function defaultLayers(settings) {
-  const on = {};
-  for (const g of LAYER_GROUPS) on[g.id] = g.unreliable ? Boolean(settings?.showUnreliable) : g.defaultOn;
-  on.markers = true;
-  return on;
-}
-
-/**
- * Tipos que hay que dibujar con las capas prendidas.
- * @returns {{ predicted: Set<string>, marked: Set<string>, tooFar: boolean }}
- *   predicted: los que se piden al motor a este acercamiento;
- *   marked: los que se dibujan si ya tienen una marca tuya (sin importar el acercamiento);
- *   tooFar: alguna capa prendida quedó oculta por estar muy lejos.
- */
-export function activeTypes(groups, layers, bpp) {
-  const predicted = new Set();
-  const marked = new Set();
-  let tooFar = false;
-  for (const g of groups) {
-    if (!layers[g.id]) continue;
-    for (const t of g.types) marked.add(t);
-    if (bpp <= g.maxBpp) for (const t of g.types) predicted.add(t);
-    else tooFar = true;
-  }
-  return { predicted, marked, tooFar };
 }
 
 /** Estados de una estructura, en el orden del diseño. */

@@ -1,12 +1,14 @@
 // Panel de detalle: la estructura (o el marcador) elegida, sus cinco estados,
-// coordenadas reales si está movida, notas, progreso de la zona, la lista de lo
-// que hay en la zona (alternativa en texto al mapa) y las marcas huérfanas.
+// coordenadas reales si está movida, notas, progreso de la zona, lo que hay en la zona
+// por tipo (con sus íconos, y cada tipo filtra el mapa: ZoneSummary), la lista de una por
+// una (alternativa en texto al mapa) y las marcas huérfanas.
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Icon, MarkerShape, StructureIcon } from '../../map/icons.jsx';
 import { coordsText, parseCoord } from '../../map/marks.mjs';
 import { MARKER_CATEGORY_LABELS, STATUS_INFO, statusLabel, typeInfo } from '../../map/structure-types.mjs';
 import { distance } from '../../map/view.mjs';
+import ZoneSummary from './ZoneSummary.jsx';
 
 const nf = new Intl.NumberFormat('es-MX');
 const ZONE_LIST_LIMIT = 80;
@@ -298,6 +300,7 @@ export default function DetailPanel({
   orphans,
   hiddenByZoom,
   statusFiltered,
+  typeFilter = null,
   selection,
   onSave,
   onClearMark,
@@ -357,14 +360,7 @@ export default function DetailPanel({
         </section>
       )}
 
-      <details className="map-zone">
-        <summary>
-          En esta zona: {zoneItems.length} {zoneItems.length === 1 ? 'estructura' : 'estructuras'}
-          {zoneMarkers.length > 0 && ` y ${zoneMarkers.length} ${zoneMarkers.length === 1 ? 'marcador' : 'marcadores'}`}
-          {statusFiltered && ' (con filtro)'}
-        </summary>
-        {statusFiltered && <p className="map-zone-hint">Algunos estados están ocultos. Cámbialo en la leyenda, abajo del mapa.</p>}
-        {hiddenByZoom && <p className="map-zone-hint">Hay capas ocultas por estar muy lejos. Acércate para verlas.</p>}
+      <ZoneSummary items={zoneItems} markers={zoneMarkers} typeFilter={typeFilter} statusFiltered={statusFiltered}>
         {zoneMarkers.length > 0 && (
           <ul className="map-zone-list">
             {zoneMarkers.map((m) => (
@@ -401,7 +397,7 @@ export default function DetailPanel({
             Se muestran las {shown.length} más cercanas al centro. Acércate para ver el resto.
           </p>
         )}
-      </details>
+      </ZoneSummary>
 
       <div className="map-progress">
         <div className="map-progress-head">
