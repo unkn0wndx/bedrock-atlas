@@ -752,3 +752,20 @@ test('un teléfono sin los servicios de Google no ofrece conectarse', async () =
   assert.equal((await tel.services.app.info()).capabilities.googleDrive, false);
   await assert.rejects(tel.services.settings.set({ syncFolder: GOOGLE_PLACE }));
 });
+
+test('un teléfono que perdió su base recupera lo que había escrito, en vez de vaciarlo', async () => {
+  const { dir } = newRoot();
+  const drive = fakeGoogleDrive();
+  const before = await phone(dir, { drive });
+  const world = await before.services.worlds.add(sampleWorld());
+  await before.services.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 10, z: -20 });
+  await connectGoogle(before);
+  await before.services.sync.now();
+  // El mismo teléfono (mismo id) con una base nueva.
+  const after = await phone(dir, { drive, clock: clockAt(START + 5 * MIN) });
+  await connectGoogle(after);
+  const status = await after.services.sync.now();
+  assert.equal(status.lastError, null);
+  assert.deepEqual((await after.services.markers.list(world.id)).map((m) => m.name), ['Casa']);
+  assert.equal(JSON.parse(drive.files[0].text ?? drive.files[0].content).markers.length, 1);
+});

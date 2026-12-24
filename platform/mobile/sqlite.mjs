@@ -168,7 +168,8 @@ export function configureConnection(conn) {
   conn.exec('PRAGMA foreign_keys = ON');
   // El VFS de OPFS no tiene memoria compartida: sin WAL. TRUNCATE evita crear y borrar el diario cada vez.
   conn.exec('PRAGMA journal_mode = TRUNCATE');
-  conn.exec('PRAGMA synchronous = NORMAL');
+  // FULL: sin WAL, con NORMAL un corte de energía en mal momento puede dañar la base, y aquí no hay respaldos.
+  conn.exec('PRAGMA synchronous = FULL');
 }
 
 /** Base en memoria con la misma forma (pruebas y respaldo si no hay OPFS). */
