@@ -37,3 +37,5 @@ Opciones para la carpeta:
 - Todavía no hay pantalla para volver a una copia interna del teléfono. Hoy se vuelve atrás restaurando en la PC su respaldo `pre-sync` (lo que vuelve se sincroniza al teléfono) o, en la versión de depuración, sacando el archivo desde `chrome://inspect`. Está en el roadmap.
 - Un proveedor que le cambie el nombre al archivo (por ejemplo, que le agregue `.json` otra vez) hace que la escritura falle con un mensaje, en vez de dejar archivos con nombres que nadie lee.
 - El plugin solo existe en la app de Android. Si la UI del teléfono se abre en un navegador, `atlas.sync` existe pero dice que la sincronización solo funciona en la app.
+
+**Nota (2026-12-24):** un teléfono con la base nueva une su propio archivo antes de escribir encima, y sin copia interna no borra mundos ni cambia su generación ([ADR 0023](0023-datos-que-no-se-pierden-en-silencio.md)).

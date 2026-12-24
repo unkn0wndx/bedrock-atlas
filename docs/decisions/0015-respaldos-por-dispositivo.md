@@ -55,3 +55,5 @@ Tipo nuevo `pre-delete`, que no rota. En el teléfono es una copia interna y se 
 - Si se pierde `device.json`, la PC estrena id y sus respaldos de antes le parecen de otra: se ven y se restauran, pero ya no rotan.
 - La app escribe una copia completa de la base en la carpeta antes de borrar un mundo. Como no rota, quien borre muchos mundos junta archivos.
 - Si se restaura un respaldo con la sincronización encendida, lo que ya llegó a otros dispositivos regresa en la siguiente vuelta (ADR 0009). El diálogo lo avisa.
+
+**Nota (2026-12-24):** los respaldos que no se pueden leer salen en la lista con su motivo, y al recuperar una base dañada se avisa si hay uno más nuevo que ahora no se puede abrir ([ADR 0023](0023-datos-que-no-se-pierden-en-silencio.md)).

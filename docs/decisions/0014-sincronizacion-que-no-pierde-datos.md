@@ -81,3 +81,5 @@ El formato sigue siendo el 1. `platformAt` y el `worldId` de los marcadores borr
 - Cuando dos mundos se juntan se queda el nombre del más nuevo, y para separarlos hay que volver al respaldo.
 - "Empezar sin datos" después de una base dañada trae de vuelta lo del archivo propio si la carpeta de sincronización sigue elegida, o cuando se vuelva a elegir.
 - `sync.revive` crece con cada respaldo restaurado. Son pocos bytes por cada cosa borrada.
+
+**Nota (2026-12-24):** de las copias de un mismo dispositivo ya no se elige la más nueva: se unen todas. Lo que tenía un mundo borrado desde otro dispositivo se guarda por si vuelve ([ADR 0023](0023-datos-que-no-se-pierden-en-silencio.md)).

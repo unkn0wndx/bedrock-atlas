@@ -30,3 +30,5 @@ La fase 1 necesita guardar mundos, marcas de estructuras, marcadores, fotos del 
 - Restaurar trae también los ajustes del respaldo (tema, opciones del mapa), menos la carpeta de respaldos.
 - Si la carpeta de respaldos no está disponible al migrar el esquema, el respaldo `pre-migration` queda en la carpeta de datos de la app y no aparece en la lista de la pantalla de respaldos.
 - Exportar un mundo (`.atlas.json`) queda pendiente para la fase 3.
+
+**Nota (2026-12-24):** la app ya no vuelve a crear la carpeta de respaldos si falta una que ya se usó; lo dice ([ADR 0023](0023-datos-que-no-se-pierden-en-silencio.md)).
