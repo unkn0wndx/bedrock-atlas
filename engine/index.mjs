@@ -39,8 +39,16 @@ export function toSeed(value) {
   throw new Error(`Seed no numérica: "${s}". Si es una seed de texto, conviértela antes con seedFromInput() (core/worlds/seed.mjs).`);
 }
 
-export async function loadEngine() {
-  const M = await createEngineModule();
+/** Compila el motor sin arrancarlo. Sirve para compilarlo una vez y repartirlo entre varios Workers. */
+export async function compileEngine() {
+  const response = await fetch(new URL('./dist/cubiomes.wasm', import.meta.url));
+  if (!response.ok) throw new Error(`cubiomes.wasm: ${response.status}`);
+  return WebAssembly.compile(await response.arrayBuffer());
+}
+
+/** @param {WebAssembly.Module} [compiled]  de compileEngine(); sin él, el motor carga su propio archivo */
+export async function loadEngine(compiled) {
+  const M = await createEngineModule(compiled && { instantiateWasm: (imports, done) => done(new WebAssembly.Instance(compiled, imports)) });
   return new BedrockEngine(M);
 }
 

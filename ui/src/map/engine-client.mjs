@@ -8,6 +8,7 @@
 // - retain() saca de la cola lo que ya no se ve. Esos pedidos se resuelven con
 //   null; los que ya se están calculando terminan y su resultado se guarda igual.
 
+import { compileEngine } from '../../../engine/index.mjs';
 import { t } from '../../../core/i18n/index.mjs';
 
 export class EngineClient {
@@ -180,21 +181,43 @@ export class EngineClient {
 }
 
 /**
- * Cuántos workers usar: uno por núcleo libre, hasta 6 en la PC y 4 en el teléfono. En la PC, 6
+ * Cuántos workers usar: uno por núcleo libre, hasta 6 en la PC y 4 en el teléfono (Android o iPhone). En la PC, 6
  * llenan el mapa visible un poco antes que 4 (ADR 0017); en el teléfono no se ha medido, y cada
  * worker carga su propio motor en memoria.
  * @param {{ hardwareConcurrency?: number, userAgent?: string }} [device]
  */
 export function defaultPoolSize(device = typeof navigator === 'undefined' ? {} : navigator) {
   const cores = device.hardwareConcurrency || 2;
-  const most = /Android/i.test(device.userAgent ?? '') ? 4 : 6;
+  const most = /Android|iPhone|iPad/i.test(device.userAgent ?? '') ? 4 : 6;
   return Math.max(1, Math.min(most, cores - 1));
 }
 
 /** Cliente con workers reales (solo en el navegador o Electron). */
 export function createEngineClient(size) {
+  const web = document.documentElement.dataset.platform === 'web';
   return new EngineClient({
-    createWorker: () => new Worker(new URL('./tile-worker.js', import.meta.url), { type: 'module' }),
+    createWorker: () => {
+      if (!web) return new Worker(new URL('./tile-worker.js', import.meta.url), { type: 'module' });
+      const worker = new Worker(new URL('./tile-worker.js', import.meta.url), { type: 'module', name: 'atlas-mapa-web' });
+      sharedEngine().then((engine) => worker.postMessage({ engine }));
+      return worker;
+    },
     size,
   });
+}
+
+/** @type {Promise<WebAssembly.Module|undefined>|null} */
+let compiled = null;
+
+/**
+ * El motor para los workers de la web. En WebKit, con varios workers del mismo archivo, el service worker solo
+ * atiende a uno: los demás salen a la red y sin internet no arrancan (ADR 0028). La ventana sí lo recibe siempre.
+ * Si no se pudo, cada worker intenta cargar el suyo.
+ */
+function sharedEngine() {
+  compiled ??= compileEngine().catch(() => {
+    compiled = null;
+    return undefined;
+  });
+  return compiled;
 }
