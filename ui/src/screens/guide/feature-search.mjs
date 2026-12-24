@@ -73,16 +73,17 @@ const BY_NAME = 3;
  * @param {string} text
  * @param {import('../../../../core/api/capabilities.mjs').Capabilities} caps
  * @param {number} maxTopics
+ * @param {string|null} [version]  la del mundo abierto
  * @returns {{ features: import('../../../../core/guide/features.mjs').Feature[], topics: import('../guides/topics.mjs').Topic[], cardsFirst: boolean }}
  *   cardsFirst: lo escrito es el nombre de una ficha ("portales"), y los temas solo lo mencionan
  */
-export function searchGuide(text, caps, maxTopics) {
+export function searchGuide(text, caps, maxTopics, version = null) {
   const words = searchTerms(text).join(' ');
   const found = searchFeatures(text, FEATURES(), caps);
   const named = (f) => matchName(words, `${f.title} ${f.short}`) === BY_NAME;
   const isGuide = (f) => f.category === 'guides' && named(f);
   const whole = new Set(found.filter(isGuide).map((f) => f.open.page));
-  const topics = searchTopics(words, maxTopics, (topic) => !whole.has(topic.guide));
+  const topics = searchTopics(words, maxTopics, (topic) => !whole.has(topic.guide), version);
   const inside = new Set(topics.map((topic) => topic.guide));
   const features = found.filter((f) => f.category !== 'guides' || isGuide(f) || !inside.has(f.open.page));
   return { topics, features, cardsFirst: features.length > 0 && named(features[0]) };

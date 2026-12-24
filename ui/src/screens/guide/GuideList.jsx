@@ -40,7 +40,7 @@ function Rows({ features, onOpen }) {
   );
 }
 
-function Topics({ topics, onOpen }) {
+function Topics({ topics, version, onOpen }) {
   return (
     <ul className="fguide-topics">
       {topics.map((topic) => (
@@ -49,7 +49,7 @@ function Topics({ topics, onOpen }) {
             <FeatureIcon icon={`guide:${topic.guide}`} />
             <span className="fguide-row-text">
               <span className="strong">{topic.title}</span>
-              <span className="small muted">{topic.meta}</span>
+              <span className="small muted">{topicMeta(topic, version)}</span>
             </span>
           </button>
         </li>
@@ -117,12 +117,13 @@ function Themes({ theme, onTheme, onOpen }) {
  *   theme: el id de THEMES que se veía. last: lo que se abrió; al volver queda a la vista
  *
  * @param {{
+ *   world: import('../../../../core/api/contract.mjs').World|null,
  *   start: ListState|null,
  *   returnTo: { label: string, onReturn: () => void }|null,
  *   onOpen: (id: string, state: ListState, params?: object) => void,
  * }} props  start: cómo estaba al salir de ella
  */
-export default function GuideList({ start, returnTo, onOpen }) {
+export default function GuideList({ world, start, returnTo, onOpen }) {
   const [text, setText] = useState(start?.text ?? '');
   const [theme, setTheme] = useState(start?.theme ?? null);
   const open = (id) => onOpen(id, { text, theme, last: featureKey(id) });
@@ -131,7 +132,7 @@ export default function GuideList({ start, returnTo, onOpen }) {
   const caps = useCapabilities();
   const rootRef = useRef(null);
   const searching = text.trim().length > 1;
-  const { features, topics, cardsFirst } = searching ? searchGuide(text, caps, MAX_TOPICS) : NOTHING;
+  const { features, topics, cardsFirst } = searching ? searchGuide(text, caps, MAX_TOPICS, world?.gameVersion) : NOTHING;
   const total = features.length + topics.length;
 
   /** Enter abre lo que sale primero. */
@@ -142,7 +143,7 @@ export default function GuideList({ start, returnTo, onOpen }) {
 
   const topicResults = topics.length > 0 && (
     <Section key="topics" title={t('En las guías del juego')}>
-      <Topics topics={topics} onOpen={openTopic} />
+      <Topics topics={topics} version={world?.gameVersion} onOpen={openTopic} />
     </Section>
   );
   const cardResults = features.length > 0 && (

@@ -15,6 +15,7 @@ import { pasteListHandler } from '../../map/paste-list.mjs';
 import { DIM_LABELS } from '../../map/structure-types.mjs';
 import FeatureIcon from '../guide/FeatureIcon.jsx';
 import { openFeature } from '../guide/open-feature.js';
+import { topicMeta } from '../guides/topics.mjs';
 import { savedQuery, searchHome, splitSaved } from './home-search.mjs';
 import { t, tn } from '../../../../core/i18n/index.mjs';
 
@@ -201,7 +202,7 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
                   key={`${entry.guide}-${JSON.stringify(entry.params)}`}
                   icon={<FeatureIcon icon={`guide:${entry.guide}`} />}
                   title={entry.title}
-                  meta={entry.meta}
+                  meta={topicMeta(entry, world?.gameVersion)}
                   onPick={() => onNavigate('guide', { page: entry.guide, params: { ...entry.params }, returnTo: here })}
                 />
               ))}

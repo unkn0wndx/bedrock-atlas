@@ -5,9 +5,9 @@ import { NEWEST_GUIDE_VERSION } from '../version.mjs';
 import { lootChance, missChance } from './chance.mjs';
 import { ITEM_GROUPS, LOOT_ITEMS, TRIM_IDS } from './items.mjs';
 import { cleanLoot, openLoot } from './memory.mjs';
-import { LOOT_VERSIONS, beforeTables, bestText, chanceText, isFound, oneInText, searchLoot, trimsAt, whereToGet } from './plan.mjs';
+import { LOOT_VERSIONS, beforeTables, bestText, chanceText, foundSince, isFound, oneInText, searchLoot, trimsAt, whereToGet } from './plan.mjs';
 import { GROUPS, KINDS, SOURCES } from './sources.mjs';
-import { LAST_VERSION, TABLES } from './tables.mjs';
+import { FIRST_VERSION, LAST_VERSION, TABLES } from './tables.mjs';
 
 const near = (actual, expected, what) => assert.ok(Math.abs(actual - expected) < 1e-4, `${what ?? ''} ${actual} ≠ ${expected}`);
 const chanceOf = (item, source, version = '26.70') => whereToGet(item, version).groups.flatMap((g) => g.rows).find((r) => r.id === source)?.chance;
@@ -132,4 +132,13 @@ test('el script lee las tablas como las escribe el juego', () => {
   assert.equal(drawsOf(table, { ids: ['saddle'] }), null);
   const odd = { pools: [{ rolls: 1, conditions: [{ condition: 'algo_nuevo' }], entries: [{ type: 'item', name: 'minecraft:elytra' }] }] };
   assert.throws(() => drawsOf(odd, { ids: ['elytra'] }), /sin revisar/);
+});
+
+test('desde qué versión sale cada objeto', () => {
+  assert.deepEqual([foundSince('elytra'), foundSince('heavy_core'), foundSince('sniffer_egg')], [undefined, '1.21', '1.20']);
+  for (const { id } of LOOT_ITEMS()) {
+    const since = foundSince(id);
+    assert.ok(isFound(id, since ?? FIRST_VERSION), id);
+    if (since) assert.ok(!isFound(id, FIRST_VERSION), id);
+  }
 });

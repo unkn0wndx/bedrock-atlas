@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DESKTOP_CAPABILITIES } from '../../../../core/api/capabilities.mjs';
 import { STRUCTURE_TYPES, isListedType } from '../../map/structure-types.mjs';
+import { topicMeta } from '../guides/topics.mjs';
 import { dimOfType, nearestTargets, savedQuery, searchHome, splitSaved } from './home-search.mjs';
 
 const world = { id: 'w', genVersion: '1.21.60' };
@@ -70,4 +71,18 @@ test('lo que hay adentro también se busca en el mapa', () => {
   const [first] = nearestTargets('elytra', '1.21.60');
   assert.deepEqual([first.id, first.want], ['end_city', 'ship']);
   assert.deepEqual(nearestTargets('herrero', '1.21.60').map((r) => r.want), ['weaponsmith']);
+});
+
+test('un tema que la versión del mundo no tiene va al final y dice desde cuál existe', () => {
+  const topics = (text, gameVersion) => search(text, { ...world, gameVersion }).topics;
+  const last = topics('lanza', '1.21.60').at(-1);
+  assert.equal(last.params.item, 'spear');
+  assert.match(topicMeta(last, '1.21.60'), /existe desde la 1\.21\.130\.$/);
+  assert.equal(topicMeta(last, '1.21.130'), last.meta);
+  assert.equal(topicMeta(last, null), last.meta, 'sin versión anotada, como en las guías: la más nueva');
+  for (const [text, old] of [['copper', '1.16'], ['congelacion', '26.50'], ['disco', '1.20'], ['maza', '1.20.80']]) {
+    const lacks = topics(text, old).map((entry) => topicMeta(entry, old) !== entry.meta);
+    assert.deepEqual(lacks, [...lacks].sort(), text);
+  }
+  assert.match(topicMeta(topics('ancient city', '1.18.30').find((entry) => entry.params.trip === 'ancient_city'), '1.18.30'), /solo con su experimento/);
 });

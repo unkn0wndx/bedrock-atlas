@@ -67,6 +67,7 @@ Es por cofre, no por estructura, y la pantalla dice que no es una promesa.
 
 ## Lo que la app no puede buscar
 
+- **Lo que tiene que haber adentro (`want`):** si el objeto solo sale en una parte de la estructura (el barco, el sótano del iglú, el herrero de armas, un tipo de bastión), el botón busca una que la tenga. Si ahí también sale en otra parte, busca cualquiera.
 - **Mazmorras:** no están en el mapa. La guía da la probabilidad, lo dice y no pone botón.
 - **Ruinas de océanos cálidos** (huevo de rastreador): el mapa no las separa de las demás, así que el botón busca el bioma.
 - Creepers, zombis y pesca no son de un lugar.

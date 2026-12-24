@@ -57,7 +57,7 @@ export function searchHome(text, { world, caps }) {
   const nearest = world ? nearestTargets(text, world.genVersion) : [];
   // Quien escribe "aldea" busca una aldea, no lo que la app hace con ellas.
   const nearestFirst = nearest.length > 0 && searchTerms(nearest[0].label).join(' ').startsWith(searchTerms(text).join(' '));
-  const { features, topics } = searchGuide(text, caps, MAX_TOPICS);
+  const { features, topics } = searchGuide(text, caps, MAX_TOPICS, world?.gameVersion);
   return { coords: null, topics, features: features.slice(0, nearestFirst ? FEW_FEATURES : MAX_FEATURES), nearest, nearestFirst };
 }
 

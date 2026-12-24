@@ -74,6 +74,16 @@ export function whereToGet(id, version) {
 /** true si en esa versión hay alguna forma de tenerlo encontrándolo. */
 export const isFound = (id, version) => whereToGet(id, version).groups.length > 0;
 
+/**
+ * La primera versión donde sale, o undefined si ya salía en la primera de la que hay tablas.
+ * @param {string} id
+ */
+export function foundSince(id) {
+  if (isFound(id, FIRST_VERSION)) return undefined;
+  const steps = [...Object.values(TABLES[id] ?? {}).flatMap((s) => s.map(([since]) => since)), ...(lootItem(id)?.other ?? []).map((o) => o.since)];
+  return steps.filter(Boolean).sort(compareVersions).find((v) => isFound(id, v));
+}
+
 /** Los objetos que existen en esa versión y coinciden con lo escrito. Sin nada escrito, todos. */
 export function searchLoot(text, version) {
   const items = LOOT_ITEMS().filter((i) => isFound(i.id, version));

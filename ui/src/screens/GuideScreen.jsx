@@ -50,6 +50,7 @@ export default function GuideScreen({ world, page, params, returnTo, onNavigate 
 
   return (
     <GuideList
+      world={world}
       start={params}
       returnTo={returnTo}
       // Con el regreso va cómo estaba la lista: al volver, aunque sea pasando por el mapa, sigue igual.
