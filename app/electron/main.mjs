@@ -35,6 +35,7 @@ import { createLifecycle } from './lifecycle.mjs';
 import { createPathGuard } from './path-guard.mjs';
 import { openWithRecovery } from './recover-database.mjs';
 import { runSmokeChecks } from './smoke.mjs';
+import { ZOOM_FILE, nextZoom, readZoom, saveZoom, zoomCommand } from './zoom.mjs';
 import { resolveLanguage, t, useLanguage } from '../../core/i18n/index.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -364,6 +365,8 @@ function showInFolder(filePath) {
 // ---------- ventana y seguridad ----------
 
 function createWindow() {
+  const zoomFile = join(app.getPath('userData'), ZOOM_FILE);
+  let zoom = readZoom(zoomFile);
   const win = new BrowserWindow({
     width: 1280,
     height: 840,
@@ -380,8 +383,20 @@ function createWindow() {
       sandbox: true,
       webSecurity: true,
       spellcheck: false,
+      zoomFactor: zoom,
     },
   });
+  const contents = win.webContents;
+  contents.on('before-input-event', (event, input) => {
+    const command = zoomCommand(input);
+    if (!command) return;
+    event.preventDefault(); // el mapa también usa + y -
+    zoom = nextZoom(zoom, command);
+    contents.setZoomFactor(zoom);
+    saveZoom(zoomFile, zoom);
+  });
+  // Chromium recuerda el tamaño por página mientras la app está abierta: al cargar otra vez manda el guardado.
+  contents.on('did-navigate', () => contents.setZoomFactor(zoom));
   if (!SMOKE) win.once('ready-to-show', () => win.show());
   return win;
 }

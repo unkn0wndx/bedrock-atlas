@@ -4,6 +4,7 @@
 //   1. Sin mundos: window.atlas responde, cada pantalla se dibuja y el motor compila en la ventana.
 //   2. Con un mundo: el mapa se dibuja (biomas y estructuras), se marca una como encontrada y queda
 //      guardada, y las pantallas se vuelven a recorrer.
+//   3. Ctrl + y Ctrl 0 cambian el tamaño de la app.
 //
 // Cualquier error de consola la hace fallar. Busca las cosas por sus atributos (data-screen, data-pin,
 // data-status) y no por su texto, que cambia con el idioma del sistema.
@@ -41,9 +42,10 @@ export async function runSmokeChecks(win, url, { wasmUrl }) {
     result.map = await inPage(smokeMap);
     const { screens } = await inPage(smokeScreens, {});
     result.screensWithWorld = screens;
+    result.zoom = await smokeZoom(contents);
 
     const { tiles, structure, mark } = result.map;
-    result.ok = tiles && !!structure && mark?.status === 'found' && screensOk(screens) && consoleErrors.length === 0;
+    result.ok = tiles && !!structure && mark?.status === 'found' && screensOk(screens) && result.zoom.ok && consoleErrors.length === 0;
   } catch (err) {
     result.error = err?.message || String(err);
   }
@@ -51,6 +53,19 @@ export async function runSmokeChecks(win, url, { wasmUrl }) {
 }
 
 const screensOk = (screens) => screens.length >= 4 && screens.every((s) => s.ok);
+
+/** Las teclas pasan por before-input-event, igual que las de verdad. */
+async function smokeZoom(contents) {
+  const press = async (keyCode) => {
+    contents.sendInputEvent({ type: 'keyDown', keyCode, modifiers: ['control'] });
+    contents.sendInputEvent({ type: 'keyUp', keyCode, modifiers: ['control'] });
+    await new Promise((done) => setTimeout(done, 200));
+    return Math.round(contents.getZoomFactor() * 100) / 100;
+  };
+  const bigger = await press('=');
+  const back = await press('0');
+  return { bigger, back, ok: bigger === 1.1 && back === 1 };
+}
 
 /** Dentro de la página: recorre las pantallas por la barra de navegación. */
 async function smokeScreens({ wasmUrl }) {
