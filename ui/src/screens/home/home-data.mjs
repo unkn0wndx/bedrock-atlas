@@ -6,7 +6,7 @@ import { planTravel } from '../../../../core/tools/index.mjs';
 import { daysBetween, formatDate } from '../../components/format.js';
 import { formatBlocks } from '../../map/measure.mjs';
 import { typeInfo } from '../../map/structure-types.mjs';
-import { markerName } from '../tools/text.js';
+import { markerName } from '../../map/tool-text.js';
 import { perLanguage, t } from '../../../../core/i18n/index.mjs';
 
 /**

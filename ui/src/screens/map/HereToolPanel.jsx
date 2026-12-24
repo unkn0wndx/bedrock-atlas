@@ -10,7 +10,7 @@ import { DEATH_NOTE, DEATH_STYLE, destName, hereConvertedText, hereDistanceText,
 import { textFromPoint } from '../../map/map-tools.mjs';
 import { DIM_LABELS } from '../../map/structure-types.mjs';
 import CoordFields from '../tools/CoordFields.jsx';
-import { markerName } from '../tools/text.js';
+import { markerName } from '../../map/tool-text.js';
 import '../tools/tools.css';
 import { axis } from './ItemButton.jsx';
 import HereCompass from './HereCompass.jsx';

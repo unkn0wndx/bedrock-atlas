@@ -8,7 +8,7 @@
 // - con "Solo sin revisar", ninguna que ya tenga un estado.
 
 import { compareNear, distance, planTravel } from '../../../core/tools/index.mjs';
-import { markerName, toward } from '../screens/tools/text.js';
+import { markerName, toward } from './tool-text.js';
 import { BIOMES, DEEP_DARK_Y,biomeLabel, biomeSearchY, biomesFor } from './biomes.mjs';
 import { foldText, matchName, otherTypeNames } from './map-search.mjs';
 import { markKey, toItem } from './marks.mjs';

@@ -11,7 +11,7 @@ import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { toolDef } from '../../map/map-tools.mjs';
 import { portalSaveHint } from '../../map/nether-tool.mjs';
 import { ShortcutStats, ShortcutSteps } from '../tools/ShortcutResult.jsx';
-import { markerName } from '../tools/text.js';
+import { markerName } from '../../map/tool-text.js';
 import '../tools/tools.css';
 import { isTouch } from './is-touch.js';
 import ToolPointFields from './ToolPointFields.jsx';

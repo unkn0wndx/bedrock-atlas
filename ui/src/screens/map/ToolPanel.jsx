@@ -26,7 +26,7 @@ import { fixMarker, rowPoints } from '../../map/portals-tool.mjs';
 import { slimeCopyText } from '../../map/slime-tool.mjs';
 import { typeInfo } from '../../map/structure-types.mjs';
 import { useEngineValue } from '../../map/use-structures.mjs';
-import { markerName } from '../tools/text.js';
+import { markerName } from '../../map/tool-text.js';
 import HereToolPanel from './HereToolPanel.jsx';
 import MeasurePanel from './MeasurePanel.jsx';
 import NearestToolPanel from './NearestToolPanel.jsx';

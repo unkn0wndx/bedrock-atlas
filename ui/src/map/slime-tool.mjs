@@ -4,7 +4,7 @@
 
 import { CHUNK_SIZE, SLIME_MAX_Y, direction, nearestSlimeChunk } from '../../../core/tools/index.mjs';
 import { formatBlocks } from './measure.mjs';
-import { toward } from '../screens/tools/text.js';
+import { toward } from './tool-text.js';
 import { t, tn } from '../../../core/i18n/index.mjs';
 
 /**

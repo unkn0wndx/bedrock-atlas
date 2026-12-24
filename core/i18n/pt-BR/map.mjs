@@ -790,7 +790,7 @@ export default {
   "Deja los portales separados para que no se mezclen.": "Deixe os portais separados para não se misturarem.",
   "Si ya hay otro portal cerca del punto de salida, el juego puede mandarte a ese. Deja los portales separados para que no se mezclen.": "Se já houver outro portal perto do ponto de saída, o jogo pode te mandar para ele. Deixe os portais separados para não se misturarem.",
 
-  // ui/src/screens/tools/text.js
+  // ui/src/map/tool-text.js
   "hacia el norte": "para o norte",
   "hacia el noreste": "para o nordeste",
   "hacia el este": "para o leste",

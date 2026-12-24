@@ -6,7 +6,7 @@
 import { formatNumber, t } from '../../../../core/i18n/index.mjs';
 import { distance } from '../../../../core/tools/index.mjs';
 import { tRich, tnRich } from '../../components/rich-text.js';
-import { blocksAway, formatWalk, markerName, toward } from './text.js';
+import { blocksAway, formatWalk, markerName, toward } from '../../map/tool-text.js';
 
 function WarnIcon() {
   return (

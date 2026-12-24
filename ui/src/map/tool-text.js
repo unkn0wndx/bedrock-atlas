@@ -1,6 +1,6 @@
 // Textos de las herramientas del mapa que dependen de un cálculo.
 
-import { currentLocale, perLanguage, t } from '../../../../core/i18n/index.mjs';
+import { currentLocale, perLanguage, t } from '../../../core/i18n/index.mjs';
 
 /** Los rumbos de core/tools. */
 const TOWARD = perLanguage(() => ({
@@ -16,7 +16,7 @@ const TOWARD = perLanguage(() => ({
 
 /**
  * "hacia el noreste", para ponerlo en una frase como un dato.
- * @param {import('../../../../core/tools/coords.mjs').Direction} direction
+ * @param {import('../../../core/tools/coords.mjs').Direction} direction
  */
 export const toward = (direction) => TOWARD()[direction];
 
