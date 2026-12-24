@@ -594,6 +594,11 @@ button.home-row:hover {
     background: var(--line-strong);
   }
 
+  /* Letra grande del sistema (use-big-text.js): en cuatro columnas las palabras se parten. */
+  .home-bar[data-big] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .home-bar > li + li {
     border-left: 0;
   }

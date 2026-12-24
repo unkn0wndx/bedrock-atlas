@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { featureOf } from '../../../../core/guide/features.mjs';
 import FeatureIcon from '../guide/FeatureIcon.jsx';
+import { useBigText } from './use-big-text.js';
 import { perLanguage, t } from '../../../../core/i18n/index.mjs';
 
 /** Lo que va en la barra, en orden: ids de core/guide/features.mjs. */
@@ -24,6 +25,7 @@ const busyTyping = (target) => Boolean(target?.closest?.('input, textarea, selec
 export default function QuickBar({ phone, onPick }) {
   const slots = QUICK_IDS.filter((id) => !phone || id !== 'map').map(slotOf);
   const [at, setAt] = useState(0);
+  const big = useBigText();
   const pickRef = useRef(onPick);
   pickRef.current = onPick;
 
@@ -43,7 +45,7 @@ export default function QuickBar({ phone, onPick }) {
   const shown = slots[at] ?? slots[0];
   return (
     <section aria-label={t('Barra rápida')} className="home-quick">
-      <ul className="home-bar">
+      <ul className="home-bar" data-big={(phone && big) || undefined}>
         {slots.map((s, i) => (
           <li key={s.feature.id}>
             <button

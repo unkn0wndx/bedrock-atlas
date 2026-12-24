@@ -1588,6 +1588,36 @@
   }
 }
 
+/* Teléfono parado: con la letra grande del sistema, las dimensiones le quitan el lugar a la
+   búsqueda. Cuando ya no queda para escribir, la búsqueda baja a su propio renglón. */
+@media (max-width: 599px) {
+  .map-header {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .map-title {
+    flex: 1 1 0;
+  }
+  .map-add-marker {
+    flex: none;
+    order: 1;
+  }
+  /* Termina el primer renglón. Mide cero y se come la separación que agrega. */
+  .map-header::before {
+    content: '';
+    order: 2;
+    flex: 0 0 100%;
+    margin-bottom: -8px;
+  }
+  .map-dims {
+    order: 3;
+  }
+  .map-search {
+    flex: 1 1 110px;
+    order: 4;
+  }
+}
+
 /* --- Teléfono (PHONE_QUERY en ui/src/components/phone.js) ------------------------------- */
 
 @media (max-width: 599px), (pointer: coarse) and (max-height: 499px) {
