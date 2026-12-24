@@ -168,7 +168,7 @@ textarea.paste-text {
 
 /* Con el dedo, X, Y y Z llevan su botón ±: en tres columnas no se ve el número. */
 @media (max-width: 599px) and (pointer: coarse) {
-  .paste-coord {
+  .paste-fields .paste-coord {
     grid-column: 1 / -1;
     flex-direction: row;
     align-items: center;
