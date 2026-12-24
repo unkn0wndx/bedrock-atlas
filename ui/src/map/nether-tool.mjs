@@ -16,7 +16,7 @@
 // en un viaje tan corto que queda cerca de por donde sales, mientras no tengas ahí un portal:
 // el juego puede mandarte de vuelta a él.
 
-import { PORTAL_PLACEMENT_RADIUS, distance, planNetherShortcut, toNether } from '../../../core/tools/index.mjs';
+import { PORTAL_PLACEMENT_RADIUS, auditPortals, distance, planNetherShortcut, toNether } from '../../../core/tools/index.mjs';
 import { formatBlocks } from './measure.mjs';
 import { t, tn } from '../../../core/i18n/index.mjs';
 
@@ -68,12 +68,28 @@ export function matchPortals(planned, known, radius = PORTAL_PLACEMENT_RADIUS) {
 const portalKey = (p) => p.id ?? `${p.dim ?? 'overworld'}|${p.x}|${p.z}`;
 
 /**
+ * Los portales que ya tienes y que quedarían cruzados con los que faltan por construir: vas por uno
+ * y al volver sales en otro. Los que ya lo estaban y no son de este viaje no se cuentan.
+ * @param {PlannedPortal[]} planned
+ * @param {ReturnType<typeof matchPortals>} matches
+ * @param {KnownPortal[]} known
+ */
+function crossedPortals(planned, matches, known) {
+  const before = known.map((p) => ({ ...p, id: portalKey(p), dim: p.dim ?? 'overworld', known: p }));
+  const added = planned.filter((p) => !matches[p.role]).map((p) => ({ id: `(${p.role})`, dim: p.dim, x: p.x, y: null, z: p.z }));
+  const crossedIn = (portals) => auditPortals(portals).filter((l) => l.status === 'crossed' && l.portal.known);
+  const already = new Set(crossedIn(before).map((l) => l.portal.id));
+  const trip = new Set(Object.values(matches).map(portalKey));
+  return crossedIn([...before, ...added]).filter((l) => trip.has(l.portal.id) || !already.has(l.portal.id)).map((l) => l.portal.known);
+}
+
+/**
  * El plan con tus portales. Los que ya son uno de los del viaje no generan avisos (el de
  * salida, solo si ya tienes el de llegada); los demás sí, como en planNetherShortcut.
  * @param {Point} from
  * @param {Point} to
  * @param {KnownPortal[]} [knownPortals]
- * @returns {{ plan: NetherShortcut, planned: PlannedPortal[], matches: ReturnType<typeof matchPortals> }}
+ * @returns {{ plan: NetherShortcut, planned: PlannedPortal[], matches: ReturnType<typeof matchPortals>, crossed: KnownPortal[] }}
  */
 export function planShortcut(from, to, knownPortals = []) {
   const base = planNetherShortcut(from, to);
@@ -81,7 +97,8 @@ export function planShortcut(from, to, knownPortals = []) {
   const own = [matches.entry, matches.exit, matches.arrival, matches.arrival ? matches.origin : null];
   const same = new Set(own.filter(Boolean).map(portalKey));
   const plan = planNetherShortcut(from, to, { knownPortals: knownPortals.filter((p) => !same.has(portalKey(p))) });
-  return { plan, planned: plannedPortals(plan, from), matches };
+  const planned = plannedPortals(plan, from);
+  return { plan, planned, matches, crossed: crossedPortals(planned, matches, knownPortals) };
 }
 
 /**

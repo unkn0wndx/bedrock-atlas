@@ -196,3 +196,13 @@ test('resumen del panel de abajo', () => {
   const same = planShortcut(from, from).plan;
   assert.equal(netherSummary({ from, to: from }, same), 'Atajo por el Nether: 0\u00a0bloques por el Nether');
 });
+
+test('avisa cuáles de tus portales quedarían cruzados', () => {
+  const base = { id: 'base', name: 'Base', dim: 'overworld', x: 0, y: 64, z: 0 };
+  const nether = { id: 'n', name: 'N', dim: 'nether', x: 0, y: 64, z: 0 };
+  const other = { id: 'o', name: 'Otro', dim: 'overworld', x: 40, y: 64, z: 0 };
+  const goal = { x: 2000, z: 0 };
+  assert.deepEqual(planShortcut(base, goal, [base, nether]).crossed, [], 'un par que conecta bien no se cruza');
+  assert.deepEqual(planShortcut(other, goal, [base, nether, other]).crossed.map((p) => p.id), ['o']);
+  assert.deepEqual(planShortcut({ x: 5000, z: 0 }, { x: 9000, z: 0 }, [base, nether, other]).crossed, [], 'ya estaba cruzado y no es de este viaje');
+});

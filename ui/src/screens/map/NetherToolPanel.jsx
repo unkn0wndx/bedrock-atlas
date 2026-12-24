@@ -187,7 +187,7 @@ export default function NetherToolPanel({
         </p>
       </div>
 
-      {result && <ShortcutSteps plan={result.plan} matches={result.matches} from={tool.from} to={tool.to} fromName={fromName} toName={toName} />}
+      {result && <ShortcutSteps plan={result.plan} matches={result.matches} crossed={result.crossed} from={tool.from} to={tool.to} fromName={fromName} toName={toName} />}
 
       <div className="map-btn-row">
         {result && (

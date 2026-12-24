@@ -13,6 +13,8 @@ import { compareText, listAnd, t, tn } from '../../../core/i18n/index.mjs';
 const withDim = (name, dim) => (dim === 'nether' ? t('{name} (Nether)', { name }) : t('{name} (superficie)', { name }));
 /** Solo lo que withDim le agrega al nombre. */
 const dimTag = (dim) => withDim('', dim);
+/** "Base (Nether, X 10, Z 20)": para dos que se llaman igual en la misma dimensión. */
+const withPlace = (name, { dim, x, z }) => (dim === 'nether' ? t('{name} (Nether, X {x}, Z {z})', { name, x, z }) : t('{name} (superficie, X {x}, Z {z})', { name, x, z }));
 
 /**
  * @typedef {'overworld'|'nether'|'end'} Dim
@@ -29,19 +31,33 @@ const dimTag = (dim) => withDim('', dim);
  * @property {string|null} fix           dónde poner el que falta
  */
 
+/** Cómo se le dice a un portal: su nombre y, si otro se llama igual, también dónde está. */
+export const nameOf = (p) => p.label ?? markerName(p);
+
+/** Les pone `label` a los que se llaman igual que otro. */
+function tellApart(portals) {
+  return portals.map((p) => {
+    const name = markerName(p);
+    const same = portals.filter((o) => o !== p && markerName(o) === name);
+    if (!same.length) return p;
+    return { ...p, label: same.some((o) => o.dim === p.dim) ? withPlace(name, p) : withDim(name, p.dim) };
+  });
+}
+
 /**
  * Los marcadores que son portales y están en la superficie o el Nether. Siempre en el mismo
  * orden (superficie primero, por nombre): la lista no debe cambiar de lugar al pasar a otra
  * dimensión, que es cuando la app reordena los marcadores.
  */
 export function portalsOf(worldMarkers) {
-  return worldMarkers
+  const portals = worldMarkers
     .filter((m) => m.category === 'portal' && (m.dim === 'overworld' || m.dim === 'nether'))
     .map((m) => ({ id: m.id, name: m.name, dim: m.dim, x: m.x, y: Number.isFinite(m.y) ? m.y : null, z: m.z }))
     .sort((a, b) => Number(a.dim === 'nether') - Number(b.dim === 'nether') || compareText(markerName(a), markerName(b)) || (a.id < b.id ? -1 : 1));
+  return tellApart(portals);
 }
 
-const quoted = (p) => `«${markerName(p)}»`;
+const quoted = (p) => `«${nameOf(p)}»`;
 const quotedList = (portals) => listAnd(portals.map(quoted));
 
 /** Qué pasa al cruzar un portal, ida y vuelta. */
@@ -135,7 +151,7 @@ export function portalRows(portals) {
       id: portal.id,
       tone: status !== 'paired' ? 'bad' : link.sure ? 'ok' : 'maybe',
       link,
-      title: pair ? `${markerName(portal)} ↔ ${markerName(pair)}` : markerName(portal),
+      title: pair ? `${nameOf(portal)} ↔ ${nameOf(pair)}` : nameOf(portal),
       text: linkText(link),
       notes,
       fix: fixText(link),
@@ -162,6 +178,7 @@ const at = (p, dim) => pointInDim(p, p.dim, dim);
 
 /** Nombre de un portal de la otra dimensión. Los que se guardan desde aquí ya la dicen. */
 function farLabel(p) {
+  if (p.label) return p.label;
   const name = markerName(p);
   return name.endsWith(dimTag(p.dim)) ? name : withDim(name, p.dim);
 }
@@ -200,7 +217,7 @@ export function portalShapes(r, dim) {
     }
     if (fix?.works && fix.place.dim === dim) {
       const { x, z } = fix.place;
-      missing.push({ kind: 'point', id: `fix-${id}`, x, z, variant: dim === 'nether' ? 'nether-portal' : 'portal', label: t('Falta uno: {portal}', { portal: markerName(portal) }) });
+      missing.push({ kind: 'point', id: `fix-${id}`, x, z, variant: dim === 'nether' ? 'nether-portal' : 'portal', label: t('Falta uno: {portal}', { portal: nameOf(portal) }) });
     }
   }
   lines.sort((a, b) => LINE_ORDER[a.variant] - LINE_ORDER[b.variant]);

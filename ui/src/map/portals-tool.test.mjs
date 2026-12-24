@@ -112,3 +112,17 @@ test('"Ver en el mapa" muestra los portales del renglón en la dimensión del pr
   const r = check(m('A', 'overworld', 0, 0), m('B', 'overworld', 40, 0), m('N', 'nether', 0, 0));
   assert.deepEqual(rowPoints(r.rows[0]), { dim: 'overworld', points: [{ x: 40, z: 0 }, { x: 4, z: 4 }, { x: 0, z: 0 }] });
 });
+
+test('dos portales que se llaman igual se distinguen por dónde están', () => {
+  const named = (id, name, ...rest) => ({ ...m(id, ...rest), name });
+  const r = check(named('a', 'Base', 'overworld', 0, 0), m('B', 'overworld', 40, 0), named('n', 'Base', 'nether', 0, 0));
+  assert.equal(r.rows[0].text, 'Está cruzado: sales en «Base (Nether)», pero al volver apareces en «Base (superficie)».');
+  assert.equal(r.rows[1].title, 'Base (superficie) ↔ Base (Nether)');
+  assert.deepEqual(portalShapes(r, 'overworld').filter((s) => s.variant === 'far-portal').map((s) => s.label), ['Base (Nether)'], 'la dimensión se dice una sola vez');
+  assert.equal(fixMarker(r.rows[0].link).name, 'Portal de B (Nether)');
+
+  const twins = check(named('a', 'Base', 'overworld', 0, 0), named('b', 'Base', 'overworld', 40, 0), m('N', 'nether', 0, 0));
+  assert.equal(twins.rows[0].title, 'Base (superficie, X 40, Z 0)');
+  assert.equal(twins.rows[0].text, 'Está cruzado: sales en «N», pero al volver apareces en «Base (superficie, X 0, Z 0)».');
+  assert.equal(fixMarker(twins.rows[0].link).name, 'Portal de Base (Nether)');
+});

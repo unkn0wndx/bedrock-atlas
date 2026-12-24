@@ -3,9 +3,10 @@
 // portales que ya tienes salen por su nombre: ya no hay que construirlos. Los usa el panel
 // del mapa (NetherToolPanel.jsx). Estilos en tools.css.
 
-import { formatNumber, t } from '../../../../core/i18n/index.mjs';
+import { formatNumber, listAnd, t } from '../../../../core/i18n/index.mjs';
 import { distance } from '../../../../core/tools/index.mjs';
 import { tRich, tnRich } from '../../components/rich-text.js';
+import { nameOf } from '../../map/portals-tool.mjs';
 import { blocksAway, formatWalk, markerName, toward } from '../../map/tool-text.js';
 
 function WarnIcon() {
@@ -118,14 +119,15 @@ function arriveText({ arrival }, plan, to, toName) {
  * @param {{
  *   plan: import('../../../../core/tools/nether.mjs').NetherShortcut,
  *   matches?: ReturnType<typeof import('../../map/nether-tool.mjs').matchPortals>,
+ *   crossed?: { name?: string|null }[],
  *   from: { x: number, z: number },
  *   to: { x: number, z: number },
  *   fromName: string|null,
  *   toName: string|null,
  * }} props
- *   fromName y toName: null si es un punto suelto.
+ *   crossed: los tuyos que quedarían cruzados. fromName y toName: null si es un punto suelto.
  */
-export function ShortcutSteps({ plan, matches = {}, from, to, fromName, toName }) {
+export function ShortcutSteps({ plan, matches = {}, crossed = [], from, to, fromName, toName }) {
   const { exit, arrival } = matches;
 
   const warnings = [];
@@ -145,6 +147,14 @@ export function ShortcutSteps({ plan, matches = {}, from, to, fromName, toName }
         {exit
           ? tRich('En el Nether, {portal} está {distance} de ese. Los dos se pueden mezclar.', near)
           : tRich('En el Nether, {portal} está {distance} de donde construirías el nuevo. Puede que te sirva ese, o que los dos se mezclen.', near)}
+      </li>,
+    );
+  }
+
+  if (crossed.length) {
+    warnings.push(
+      <li key="crossed">
+        {tnRich(crossed.length, '<b>{list}</b> puede quedar cruzado: al volver saldrías por otro portal. Cuando los marques, míralos en «Revisar mis portales».', '<b>{list}</b> pueden quedar cruzados: al volver saldrías por otro portal. Cuando los marques, míralos en «Revisar mis portales».', { list: listAnd(crossed.map(nameOf)) })}
       </li>,
     );
   }
