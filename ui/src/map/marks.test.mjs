@@ -55,6 +55,13 @@ test('una estructura movida se dibuja en su posición real y guarda la predicha'
   assert.deepEqual([it.x, it.z, it.predX, it.predZ], [-168, -904, -200, -856]);
   // "Movida" sin coordenadas reales todavía se dibuja en la predicha.
   assert.equal(toItem('village', 1, 2, mark('village', 1, 2, 'moved')).moved, false);
+  // Completarla (o cualquier otro estado) no la regresa a donde se predijo.
+  for (const status of ['unchecked', 'found', 'completed', 'missing']) {
+    const it = toItem('village', 1, 2, mark('village', 1, 2, status, { realX: 30, realZ: 40 }));
+    assert.deepEqual([it.x, it.z, it.moved, it.status], [30, 40, true, status]);
+  }
+  // Sin cambio de lugar no hay nada corregido.
+  assert.equal(toItem('village', 1, 2, mark('village', 1, 2, 'found', { realX: 1, realZ: 2 })).moved, false);
 });
 
 test('las marcas salen aunque esa capa esté demasiado lejos para predecir', () => {

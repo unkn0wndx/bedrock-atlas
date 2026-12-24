@@ -4,15 +4,13 @@
 // screens/map/use-world-data.js.
 //
 // - Los cambios de una misma estructura se mandan de uno en uno y cada uno parte de lo
-//   último que sí se guardó. Así una nota que no se pudo guardar no arrastra al estado, y al
-//   revés.
+//   último que sí se guardó. Así una nota que no se pudo guardar no arrastra al estado ni a la
+//   posición corregida, y al revés.
 // - Lo que no se guardó queda en `failures` con lo que escribió el usuario (patch). Un cambio
 //   nuevo del mismo campo lo reemplaza.
 // - Vive fuera de la pantalla: si un cambio falla al salir del mapa, al volver sigue anotado.
 
 import { indexMarks, markPayload } from './marks.mjs';
-
-const REAL_FIELDS = ['realX', 'realY', 'realZ'];
 
 /**
  * @typedef {import('../../../core/api/contract.mjs').StructureMark} StructureMark
@@ -26,7 +24,6 @@ const REAL_FIELDS = ['realX', 'realY', 'realZ'];
 /** Lo que queda sin guardar de `failed` después de un cambio nuevo. */
 function withoutReplaced(failed, patch) {
   const replaced = new Set(Object.keys(patch));
-  if (replaced.has('status')) REAL_FIELDS.forEach((f) => replaced.add(f));
   return Object.fromEntries(Object.entries(failed).filter(([k]) => !replaced.has(k)));
 }
 

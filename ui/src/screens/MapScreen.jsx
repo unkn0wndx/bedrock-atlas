@@ -150,7 +150,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
   const [dim, setDim] = useState(memory.dim);
   const [selection, setSelection] = useState(memory.selection);
   const [viewInfo, setViewInfo] = useState(null);
-  const { notice, setNotice, alerts, closeAlert, fail, attempt } = useNotices();
+  const { notice, setNotice, undoNotice, alerts, closeAlert, fail, attempt } = useNotices();
 
   const typeChoices = useTypeChoices(settings);
   const statusFilter = useStatusFilter();
@@ -458,6 +458,13 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     : null;
   const failedEdit = selectedItem ? data.failures.find((f) => f.item.dim === selectedItem.dim && f.item.key === selectedItem.key) ?? null : null;
 
+  /** Quita la posición corregida; el aviso la puede devolver. */
+  const uncorrect = async (item) => {
+    const { realX, realY, realZ } = item.mark;
+    if (!(await data.saveMark(item, { realX: null, realY: null, realZ: null }))) return;
+    setNotice(t('Regresó a donde dice el mapa'), () => data.saveMark(item, { realX, realY, realZ }));
+  };
+
   const clearMark = async (item) => {
     const ok = await data.clearMark(item);
     if (ok) {
@@ -742,7 +749,12 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
   // Con el panel de abajo va fuera del mapa: adentro, el panel lo taparía (map.css).
   const toast = (
     <div className="map-toast" role="status" aria-live="polite" data-map-overlay data-empty={notice ? undefined : 'true'}>
-      {notice}
+      <span>{notice?.text}</span>
+      {notice?.undo && (
+        <button type="button" className="map-toast-undo" onClick={undoNotice}>
+          {t('Deshacer')}
+        </button>
+      )}
     </div>
   );
 
@@ -906,6 +918,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
               selection={selection}
               onSave={data.saveMark}
               onRetrySave={() => failedEdit && data.retryMark(failedEdit.id)}
+              onUncorrect={uncorrect}
               onClearMark={clearMark}
               onCopy={copyCoords}
               onMarkerHere={(p) => setMarkerDialog(p)}

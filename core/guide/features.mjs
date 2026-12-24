@@ -705,9 +705,9 @@ export const FEATURES = perLanguage(() => Object.freeze([
     gives: { icon: 'pin', label: t('En su lugar real') },
     when: [t('Llegaste y estaba unos bloques más allá.')],
     steps: [
-      [t('Toca la estructura'), t('Y cambia su estado a «Movida».')],
+      [t('Toca la estructura'), t('Y luego «Corregir la posición». No cambia su estado.')],
       [t('Escribe las coordenadas'), t('En «Coordenadas reales». Y puede quedar vacía.')],
-      [t('Mira el mapa'), t('El ícono pasa a su lugar. Lo que decía el mapa se conserva.')],
+      [t('Mira el mapa'), t('El ícono pasa a su lugar y ahí sigue aunque la completes. «Volver a la predicha» lo regresa.')],
     ],
     words: t('movida real lugar equivocada mover posicion'),
     asks: [t('no está donde dice el mapa'), t('está en otro lugar')],

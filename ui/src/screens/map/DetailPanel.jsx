@@ -1,5 +1,5 @@
-// Panel de detalle: la estructura (o el marcador) elegida, sus cinco estados,
-// coordenadas reales si está movida, notas, progreso de la zona, lo que hay en la zona
+// Panel de detalle: la estructura (o el marcador) elegida, sus cinco estados, dónde está de verdad
+// (con cualquier estado), notas, progreso de la zona, lo que hay en la zona
 // por tipo (cada tipo despliega sus estructuras y se puede ocultar: ZoneSummary), la lista de
 // una por una (alternativa en texto al mapa) y las marcas huérfanas.
 // El foco no se pierde: al elegir una de la lista, al borrar o al elegir un ícono del mapa con el
@@ -12,6 +12,7 @@ import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { initialChoice } from '../../map/marker-style.mjs';
 import { MARKER_CATEGORY_LABELS, STATUS_INFO, typeInfo } from '../../map/structure-types.mjs';
 import { NOTE_MAX, limitHint } from '../../map/text-limits.mjs';
+import { coordinateProblem } from '../../map/tool-text.js';
 import { distance } from '../../map/view.mjs';
 import ItemButton, { axis as c } from './ItemButton.jsx';
 import ZoneSummary from './ZoneSummary.jsx';
@@ -72,16 +73,63 @@ function CoordField({ axis, value, onChange, invalid, disabled }) {
 }
 
 /**
+ * Dónde está de verdad la estructura. Empieza en lo corregido o, si no hay, en la predicción; se
+ * guarda al escribir.
+ */
+function RealPosition({ item, written, ready, onWrite, onRemove }) {
+  const [text, setText] = useState(() => ({
+    x: String(written.realX ?? item.predX),
+    y: written.realY == null ? '' : String(written.realY),
+    z: String(written.realZ ?? item.predZ),
+  }));
+  const problemsOf = (next) => {
+    const { x, y, z } = { x: readCoordinate(next.x), y: readCoordinate(next.y), z: readCoordinate(next.z) };
+    return { x, z, y: y.problem === 'empty' ? { value: null, problem: null } : y };
+  };
+  const read = problemsOf(text);
+  const problems = [read.x.problem, read.y.problem, read.z.problem].filter(Boolean);
+  const field = (axis) => ({
+    axis: axis.toUpperCase(),
+    value: text[axis],
+    invalid: Boolean(read[axis].problem),
+    disabled: !ready,
+    onChange: (v) => {
+      const next = { ...text, [axis]: v };
+      setText(next);
+      const { x, y, z } = problemsOf(next);
+      if (!x.problem && !y.problem && !z.problem) onWrite({ realX: x.value, realY: y.value, realZ: z.value });
+    },
+  });
+  return (
+    <div className="map-moved-box">
+      <span className="map-moved-title">{t('Coordenadas reales')}</span>
+      <div className="map-moved-fields">
+        <CoordField {...field('x')} />
+        <CoordField {...field('y')} />
+        <CoordField {...field('z')} />
+      </div>
+      {problems.length > 0 && (
+        <span className="map-field-error" role="alert">
+          {problems.includes('range') ? coordinateProblem('range') : t('Escribe números enteros. Y puede quedar vacía.')}
+        </span>
+      )}
+      <span className="map-moved-help">
+        {t('El mapa la dibuja aquí, con cualquier estado. La predicción se conserva: {x} · {z}.', { x: c('X', item.predX), z: c('Z', item.predZ) })}
+      </span>
+      {onRemove && (
+        <button type="button" className="map-btn-ghost" disabled={!ready} onClick={onRemove}>
+          {t('Volver a la predicha')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
  * Lo que se edita de una estructura: estado, coordenadas reales y notas. Se vuelve a montar cuando
  * llegan tus marcas (`ready`): antes no se sabe qué había, y guardar encima lo borraría.
  */
-/** null si está vacía, NaN si no sirve. */
-function parseCoord(text) {
-  const { value, problem } = readCoordinate(text);
-  return problem && problem !== 'empty' ? NaN : value;
-}
-
-function StructureFields({ item, unsaved, ready, onSave, onRetry }) {
+function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect }) {
   const lastNoteRef = useRef(null);
   /** De la nota: 'saving' desde que se escribe, 'saved' ya guardada; null si no ha cambiado. */
   const [noteState, setNoteState] = useState(null);
@@ -93,40 +141,27 @@ function StructureFields({ item, unsaved, ready, onSave, onRetry }) {
   // Los campos empiezan con lo que se escribió, aunque no se haya podido guardar.
   const written = { ...(item.mark ?? {}), ...(unsaved ?? {}) };
   const [note, setNote] = useState(written.note ?? '');
-  const [rx, setRx] = useState(String(written.realX ?? item.predX));
-  const [ry, setRy] = useState(written.realY == null ? '' : String(written.realY));
-  const [rz, setRz] = useState(String(written.realZ ?? item.predZ));
+  /** Se pidió corregir la posición; ya corregida, sus campos se ven siempre. */
+  const [correcting, setCorrecting] = useState(Boolean(unsaved && 'realX' in unsaved));
+  const corrected = item.status === 'moved' || item.moved;
+  const correctRef = useRef(null);
   const noteId = useId();
   const noteUnsaved = Boolean(unsaved && 'note' in unsaved);
   const noteHint = noteUnsaved
     ? t('Esta nota todavía no se guarda.')
     : limitHint(note.length) ?? (noteState === 'saving' ? t('Guardando…') : noteState === 'saved' ? t('Guardada||nota') : null);
 
-  const px = parseCoord(rx);
-  const py = parseCoord(ry);
-  const pz = parseCoord(rz);
-  const badX = !Number.isFinite(px);
-  const badZ = !Number.isFinite(pz);
-  const badY = py !== null && !Number.isFinite(py);
-
-  function setReal(next) {
-    const x = parseCoord(next.rx ?? rx);
-    const y = parseCoord(next.ry ?? ry);
-    const z = parseCoord(next.rz ?? rz);
-    if (Number.isFinite(x) && Number.isFinite(z) && (y === null || Number.isFinite(y))) {
-      schedule(item, { realX: x, realY: y, realZ: z });
-    }
-  }
-
   function pickStatus(status) {
     flush();
-    if (status === 'moved' && item.status !== 'moved') {
-      const x = Number.isFinite(px) ? px : item.predX;
-      const z = Number.isFinite(pz) ? pz : item.predZ;
-      onSave(item, { status, realX: x, realZ: z, realY: Number.isFinite(py) ? py : null });
-    } else {
-      onSave(item, { status });
-    }
+    // La posición corregida se queda con cualquier estado; sin una, "Movida" parte de la predicha.
+    onSave(item, { status });
+  }
+
+  function uncorrect() {
+    flush();
+    setCorrecting(false);
+    onUncorrect(item);
+    correctRef.current?.focus();
   }
 
   return (
@@ -145,17 +180,12 @@ function StructureFields({ item, unsaved, ready, onSave, onRetry }) {
         </div>
       </div>
 
-      {item.status === 'moved' && (
-        <div className="map-moved-box">
-          <span className="map-moved-title">{t('Coordenadas reales')}</span>
-          <div className="map-moved-fields">
-            <CoordField axis="X" value={rx} invalid={badX} disabled={!ready} onChange={(v) => { setRx(v); setReal({ rx: v }); }} />
-            <CoordField axis="Y" value={ry} invalid={badY} disabled={!ready} onChange={(v) => { setRy(v); setReal({ ry: v }); }} />
-            <CoordField axis="Z" value={rz} invalid={badZ} disabled={!ready} onChange={(v) => { setRz(v); setReal({ rz: v }); }} />
-          </div>
-          {(badX || badZ || badY) && <span className="map-field-error">{t('Escribe números enteros. Y puede quedar vacía.')}</span>}
-          <span className="map-moved-help">{t('La predicción se conserva. El mapa dibuja la estructura donde realmente está.')}</span>
-        </div>
+      {corrected || correcting ? (
+        <RealPosition item={item} written={written} ready={ready} onWrite={(real) => schedule(item, real)} onRemove={item.moved && item.status !== 'moved' ? uncorrect : null} />
+      ) : (
+        <button type="button" ref={correctRef} className="map-btn-secondary" disabled={!ready} onClick={() => setCorrecting(true)}>
+          {t('Corregir la posición')}
+        </button>
       )}
 
       <label className="map-field map-label" htmlFor={noteId}>
@@ -197,14 +227,13 @@ function StructureFields({ item, unsaved, ready, onSave, onRetry }) {
  * `unsaved`: lo que se escribió aquí y no se pudo guardar (MarkPatch de mark-saver.mjs), o null.
  * `ready`: tus marcas ya llegaron; mientras no, `wait` dice por qué no se puede editar.
  */
-function StructureDetail({ item, unsaved, ready, wait, genVersion, spawn, titleRef, onSave, onRetry, onClearMark, onCopy, onMarkerHere, onClose }) {
+function StructureDetail({ item, unsaved, ready, wait, genVersion, spawn, titleRef, onSave, onRetry, onUncorrect, onClearMark, onCopy, onMarkerHere, onClose }) {
   const info = typeInfo(item.type);
   const mark = item.mark;
   const confirm = useConfirm();
   const askId = useId();
-  const away = spawnDistanceText(item.predX, item.predZ, spawn);
-  const copyX = item.moved ? item.x : item.predX;
-  const copyZ = item.moved ? item.z : item.predZ;
+  const away = spawnDistanceText(item.x, item.z, spawn);
+  const place = { x: c('X', item.x), z: c('Z', item.z) };
   const copyY = mark?.realY ?? null;
 
   return (
@@ -218,7 +247,7 @@ function StructureDetail({ item, unsaved, ready, wait, genVersion, spawn, titleR
             {info.label}
           </h2>
           <p>
-            {t('Predicha en {x} · {z}', { x: c('X', item.predX), z: c('Z', item.predZ) })}
+            {item.moved ? t('Está en {x} · {z}', place) : t('Predicha en {x} · {z}', place)}
             {away && ` · ${away}`}
           </p>
         </div>
@@ -263,13 +292,13 @@ function StructureDetail({ item, unsaved, ready, wait, genVersion, spawn, titleR
           {wait}
         </p>
       )}
-      <StructureFields key={String(ready)} item={item} unsaved={unsaved} ready={ready} onSave={onSave} onRetry={onRetry} />
+      <StructureFields key={String(ready)} item={item} unsaved={unsaved} ready={ready} onSave={onSave} onRetry={onRetry} onUncorrect={onUncorrect} />
 
       <div className="map-btn-row">
-        <button type="button" className="map-btn-secondary" onClick={() => onCopy(copyX, copyY, copyZ)}>
+        <button type="button" className="map-btn-secondary" onClick={() => onCopy(item.x, copyY, item.z)}>
           {t('Copiar coordenadas')}
         </button>
-        <button type="button" className="map-btn-ghost" onClick={() => onMarkerHere({ x: copyX, y: copyY, z: copyZ, name: info.label })}>
+        <button type="button" className="map-btn-ghost" onClick={() => onMarkerHere({ x: item.x, y: copyY, z: item.z, name: info.label })}>
           {t('Marcador aquí')}
         </button>
       </div>
@@ -384,6 +413,7 @@ export default function DetailPanel({
   selection,
   onSave,
   onRetrySave,
+  onUncorrect,
   onClearMark,
   onCopy,
   onMarkerHere,
@@ -454,6 +484,7 @@ export default function DetailPanel({
           titleRef={titleRef}
           onSave={onSave}
           onRetry={onRetrySave}
+          onUncorrect={onUncorrect}
           onClearMark={thenFocusTitle(onClearMark)}
           onCopy={onCopy}
           onMarkerHere={onMarkerHere}

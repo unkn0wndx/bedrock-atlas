@@ -634,8 +634,8 @@ export function createMockAtlas(options = {}) {
         }
         for (const m of state.marks) {
           if (m.worldId !== worldId || !m.note || !fold(m.note).includes(q)) continue;
-          const x = m.status === 'moved' && m.realX != null ? m.realX : m.predX;
-          const z = m.status === 'moved' && m.realZ != null ? m.realZ : m.predZ;
+          const x = m.realX ?? m.predX;
+          const z = m.realZ ?? m.predZ;
           results.push({ kind: 'mark', dim: m.dim, x, z, title: m.type, snippet: m.note, type: m.type });
         }
         return clone(results);

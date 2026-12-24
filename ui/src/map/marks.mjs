@@ -28,10 +28,11 @@ export function indexMarks(marks) {
  * @property {string} type
  * @property {number} predX
  * @property {number} predZ
- * @property {number} x               Donde se dibuja: la posición real si está movida.
+ * @property {number} x               Donde se dibuja: la posición real, si la corregiste.
  * @property {number} z
  * @property {import('../../../core/api/contract.mjs').StructureStatus} status
- * @property {boolean} moved
+ * @property {boolean} moved          Se sabe dónde está de verdad y no es donde se predijo. No depende
+ *   del estado: una estructura corregida se puede completar.
  * @property {boolean} orphan
  * @property {boolean} [predicted]   Se comprobó que el mapa la predice ahí. Sin esto puede ser
  *   huérfana aunque `orphan` sea false: el motor tarda en revisar las marcas.
@@ -41,7 +42,8 @@ export function indexMarks(marks) {
 /** @returns {StructureItem} */
 export function toItem(type, predX, predZ, mark, orphan = false) {
   const status = mark?.status ?? 'unchecked';
-  const moved = status === 'moved' && Number.isFinite(mark?.realX) && Number.isFinite(mark?.realZ);
+  const real = Number.isFinite(mark?.realX) && Number.isFinite(mark?.realZ);
+  const moved = real && (status === 'moved' || mark.realX !== predX || mark.realZ !== predZ);
   return {
     key: markKey(type, predX, predZ),
     type,

@@ -88,6 +88,12 @@ test('"No existe" nunca sale y "Movida" sale donde está de verdad', () => {
   assert.equal(r.hit.item.predX, 200, 'el detalle se abre con la posición predicha');
 });
 
+test('una corregida y completada sale en su lugar real aunque su predicción esté lejos', () => {
+  const tool = villages();
+  const far = [mark(9000, 0, 'completed', { realX: 60, realZ: 0 })];
+  assert.deepEqual(coords(nearestResult(tool, ctx(seen(tool, [{ x: 500, z: 0 }]), far))), ['60,0', '500,0']);
+});
+
 test('una movida cuenta aunque su predicción esté más lejos de lo ya visto', () => {
   const tool = villages();
   const far = [mark(9000, 0, 'moved', { realX: 60, realZ: 0 })];
