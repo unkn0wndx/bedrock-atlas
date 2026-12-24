@@ -53,19 +53,21 @@ export function biomeCells(gen, { id, y, rect, fine, origin }) {
  * encontró. Prefiere un punto con el mismo bioma alrededor: en la pura orilla el juego puede
  * mostrar el vecino.
  * @param {{ biomes: Function, biomeAt: Function }} gen
- * @param {{ id: number, y: number, near: { x: number, z: number }, origin: { x: number, z: number } }} args
+ * @param {{ id: number|Set<number>, y: number, near: { x: number, z: number }, origin: { x: number, z: number } }} args
+ *   id: con varios, sirve cualquiera ("Mar" son todos los océanos)
  * @returns {{ x: number, z: number }}
  */
 export function biomeSpot(gen, { id, y, near, origin }) {
+  const wanted = (v) => (typeof id === 'number' ? v === id : id.has(v));
   const half = SPOT_SIDE / 2;
-  if (Math.abs(origin.x - near.x) <= half && Math.abs(origin.z - near.z) <= half && gen.biomeAt(origin.x, origin.z, y) === id) {
+  if (Math.abs(origin.x - near.x) <= half && Math.abs(origin.z - near.z) <= half && wanted(gen.biomeAt(origin.x, origin.z, y))) {
     return { x: origin.x, z: origin.z };
   }
   const n = SPOT_SIDE / SPOT_SCALE;
   const x0 = Math.floor((near.x - half) / SPOT_SCALE);
   const z0 = Math.floor((near.z - half) / SPOT_SCALE);
   const ids = gen.biomes({ scale: SPOT_SCALE, x: x0, z: z0, w: n, h: n, y });
-  const is = (i, j) => i >= 0 && j >= 0 && i < n && j < n && ids[j * n + i] === id;
+  const is = (i, j) => i >= 0 && j >= 0 && i < n && j < n && wanted(ids[j * n + i]);
   const inside = (i, j) => is(i - 1, j) && is(i + 1, j) && is(i, j - 1) && is(i, j + 1);
   const spots = [];
   for (let j = 0; j < n; j++) {
@@ -77,6 +79,6 @@ export function biomeSpot(gen, { id, y, near, origin }) {
     }
   }
   spots.sort((a, b) => a.edge - b.edge || a.d - b.d);
-  for (const s of spots) if (gen.biomeAt(s.x, s.z, y) === id) return { x: s.x, z: s.z };
+  for (const s of spots) if (wanted(gen.biomeAt(s.x, s.z, y))) return { x: s.x, z: s.z };
   return { x: near.x, z: near.z };
 }

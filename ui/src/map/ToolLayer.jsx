@@ -4,7 +4,8 @@
 //   { kind: 'line', id, from, to, label?,
 //     variant: 'surface'|'nether'|'guide'|'link-ok'|'link-maybe'|'link-bad' }
 //   { kind: 'point', id, x, z, label?,
-//     variant: 'portal'|'nether-portal'|'far-portal'|'target'|'origin'|'hit'|'me' }
+//     variant: 'portal'|'nether-portal'|'far-portal'|'target'|'origin'|'hit'|'me'|'base'|'place',
+//     text? }   text: lo que va adentro ('place')
 //     con onTap, un toque ahí lo llama si no hay un pin (lo revisa MapView)
 //   { kind: 'area', id, x0, z0, x1, z1, variant: 'slime', label? }   bloques con los bordes
 // Va dentro de .map-pins (se mueve con el mapa): px y pz dan el centro de un bloque en
@@ -21,7 +22,7 @@ const LABEL_GAP_PX = 30;
 /** Un área más chica que esto en pantalla se dibuja como un aro (no se vería). */
 const MIN_AREA_PX = 14;
 
-const POINT_GLYPH = { portal: ICONS.portal, 'nether-portal': ICONS.portal };
+const POINT_GLYPH = { portal: ICONS.portal, 'nether-portal': ICONS.portal, base: ICONS.base };
 
 /**
  * @param {{
@@ -87,7 +88,7 @@ export default function ToolLayer({ shapes, px, pz, bpp }) {
 
       {points.map((p, i) => (
         <span key={p.id} className="map-tool-point" data-variant={p.variant} data-id={p.id} style={{ left: px(p.x), top: pz(p.z) }} aria-hidden="true">
-          <span className="map-tool-point-mark">{POINT_GLYPH[p.variant] && <Glyph d={POINT_GLYPH[p.variant]} size={14} strokeWidth={2.4} />}</span>
+          <span className="map-tool-point-mark">{POINT_GLYPH[p.variant] && <Glyph d={POINT_GLYPH[p.variant]} size={14} strokeWidth={2.4} />}{p.text}</span>
           {showLabel[i] && <span className="map-tool-point-label">{p.label}</span>}
         </span>
       ))}

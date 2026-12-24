@@ -4,7 +4,8 @@
 // Corre igual en el Web Worker (tile-worker.js) y en Node (pruebas y
 // render-preview.mjs): recibe un motor ya cargado y no toca el DOM.
 
-import { DIM } from '../../../engine/index.mjs';
+import { DIM, compareVersions } from '../../../engine/index.mjs';
+import { baseCells, baseSpots } from './base-scan.mjs';
 import { biomeCells, biomeSpot } from './biome-scan.mjs';
 import { buildPalette, paintIds } from './palette.mjs';
 import { coastBorder, coastKinds, fixCoasts, innerHeights, shade } from './terrain.mjs';
@@ -124,6 +125,14 @@ export function createMapService(engine, { maxGenerators = 6 } = {}) {
     return id;
   }
 
+  // Dónde no se puede construir ("Dónde hacer mi base"): mares y ríos, por versión.
+  const waters = new Map();
+  function waterOf(genVersion) {
+    if (!waters.has(genVersion)) waters.set(genVersion, Uint8Array.from({ length: 256 }, (_, id) => (/ocean|river/.test(engine.biomeName(genVersion, id) ?? '') ? 1 : 0)));
+    return waters.get(genVersion);
+  }
+  const idsOf = (genVersion, names) => new Set(names.map((name) => biomeId(genVersion, name)));
+
   // Las costas del relieve, por versión: los ids de los biomas dependen de ella.
   const kinds = new Map();
   function kindsOf(genVersion) {
@@ -178,6 +187,18 @@ export function createMapService(engine, { maxGenerators = 6 } = {}) {
       const id = biomeId(world.genVersion, biome);
       const spot = biomeSpot(g, { id, y, near, origin });
       return { ...spot, onMap: g.biomeAt(spot.x, spot.z, BIOME_Y) === id };
+    },
+    /** Una parte de la cuadrícula de "Dónde hacer mi base" (base-scan.mjs). */
+    baseCells({ world, dim, rect, layers }) {
+      const scan = layers.map((l) => ({ y: l.y, bit: l.bit, ids: idsOf(world.genVersion, l.biomes) }));
+      const mask = baseCells(gen(world, dim), { rect, layers: scan, water: waterOf(world.genVersion), old: compareVersions(world.genVersion, '1.18') < 0 });
+      return { result: mask, transfer: [mask.buffer] };
+    },
+    /** Los lugares, con todo lo que ya se vio. */
+    baseSpots({ world, dim, wishes, ...args }) {
+      const list = wishes.map((w) => (w.points ? w : { ...w, ids: idsOf(world.genVersion, w.biomes) }));
+      const found = baseSpots(gen(world, dim), { ...args, wishes: list, water: waterOf(world.genVersion) });
+      return { ...found, spots: found.spots.map((s) => ({ ...s, biome: engine.biomeName(world.genVersion, s.biome) })) };
     },
     /** Color de cada bioma en el mapa: { cherry_grove: '#c98fb0', … }. */
     biomeColors({ genVersion, biomes }) {

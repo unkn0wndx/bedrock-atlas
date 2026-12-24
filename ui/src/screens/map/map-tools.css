@@ -404,6 +404,25 @@
 .map-tool-point[data-variant='hit'] .map-tool-point-label {
   left: 32px;
 }
+/* Dónde hacer mi base: el lugar que se ve, con una casa, y los demás con su número. */
+.map-tool-point[data-variant='base'] .map-tool-point-mark {
+  left: -17px;
+  top: -17px;
+  width: 34px;
+  height: 34px;
+  border-color: #ffffff;
+  background: #2f9e44;
+  color: #ffffff;
+  box-shadow: 0 0 0 2px #0b0f0d;
+}
+.map-tool-point[data-variant='base'] .map-tool-point-label {
+  left: 24px;
+}
+.map-tool-point[data-variant='place'] .map-tool-point-mark {
+  background: #8fe388;
+  font-size: 13px;
+  font-weight: 700;
+}
 /* "Tú": una flecha, con un color que no usa ningún otro punto. Va debajo de los marcadores, para
    que se vea el que esté parado ahí ("Morí aquí" siempre lo está). */
 .map-tool-point[data-variant='me'] .map-tool-point-mark {
@@ -712,6 +731,102 @@
 }
 .map-tool-panel button:disabled {
   opacity: 0.5;
+  cursor: default;
+}
+
+/* --- "Dónde hacer mi base" ---------------------------------------------------------------- */
+
+.map-base-ideas,
+.map-base-near {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.map-tool-panel .map-base-idea {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 6px 12px;
+  text-align: left;
+}
+.map-base-idea-icons {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+.map-base-wishes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.map-base-wish {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.map-base-wish .map-icon-btn + .map-icon-btn {
+  margin-left: -10px;
+}
+.map-base-wish-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.map-base-wish-text strong {
+  font-size: 14px;
+  color: var(--text);
+}
+.map-base-wish-text svg {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+.map-base-wish[data-met='false'] svg:not(.structure-icon),
+.map-base-wish .map-base-note[data-maybe='true'] {
+  color: var(--warn);
+}
+.map-base-wish .map-icon-btn svg:not(.structure-icon) {
+  color: var(--muted);
+}
+/* Las flechas van en la esquina, junto a "Lugar 1 de 5": así caben sin deslizar en el teléfono. */
+.map-base-box {
+  position: relative;
+}
+.map-base-steps {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  display: flex;
+}
+.map-base-steps .map-icon-btn {
+  color: var(--text);
+}
+.map-base-verdict {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--text);
+}
+.map-base-verdict svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--warn);
+}
+.map-base-verdict[data-complete='true'] svg {
+  color: var(--accent);
+}
+.map-base-reach button {
+  flex: 1;
+}
+.map-tool-panel button[aria-disabled='true'] {
+  opacity: 0.6;
   cursor: default;
 }
 

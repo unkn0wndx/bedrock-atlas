@@ -1,4 +1,4 @@
-// "Qué buscas" en "Lo más cercano": un campo con la lista de estructuras y biomas de la
+// "Qué buscas" en "Lo más cercano" (y qué quieres cerca en "Dónde hacer mi base"): un campo con la lista de estructuras y biomas de la
 // dimensión que se ve. Se escribe para acortarla y se elige con un toque o con las flechas y
 // Enter. Qué se ofrece y cómo coincide: ui/src/map/nearest-tool.mjs.
 
@@ -38,10 +38,13 @@ export function TargetIcon({ target, colors }) {
  *   dim: 'overworld'|'nether'|'end',
  *   onPick: (target: import('../../map/map-tools.mjs').NearestTarget) => void,
  *   onCancel?: () => void,
+ *   label?: string,
+ *   takeFocus?: boolean,
  * }} props
  *   colors: el color de cada bioma en el mapa. onCancel: Esc cuando ya había algo elegido.
+ *   label: el nombre del campo. takeFocus: queda listo para escribir al abrirse.
  */
-export default function TargetPicker({ options, colors, dim, onPick, onCancel }) {
+export default function TargetPicker({ options, colors, dim, onPick, onCancel, label = t('Qué buscas'), takeFocus = true }) {
   const id = useId();
   const [text, setText] = useState('');
   const [active, setActive] = useState(0);
@@ -55,7 +58,8 @@ export default function TargetPicker({ options, colors, dim, onPick, onCancel })
   }, [options, text]);
   const at = Math.min(active, shown.length - 1);
 
-  useEffect(() => focusToType(() => inputRef.current), []);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => (takeFocus ? focusToType(() => inputRef.current) : undefined), []);
 
   function move(to) {
     const next = Math.max(0, Math.min(to, shown.length - 1));
@@ -80,7 +84,7 @@ export default function TargetPicker({ options, colors, dim, onPick, onCancel })
     <div className="map-target-picker">
       <div className="map-target-search">
         <label className="map-label" htmlFor={`${id}-q`}>
-          {t('Qué buscas')}
+          {label}
         </label>
         <input
           ref={inputRef}

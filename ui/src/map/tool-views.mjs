@@ -7,16 +7,22 @@
 //   el mundo: { world, dim, portals, worldMarkers, marks, orphanKeys, search }.
 // - search: si le pregunta al motor por partes (use-tool-search.js): request(tool, ctx) dice
 //   qué buscar (null: nada) y more(tool, ctx), si hace falta otra parte. Lo encontrado hasta
-//   ahora llega en ctx.search.
+//   ahora llega en ctx.search. `run` es la búsqueda: key(request), start(request) y
+//   advance(search, call), que ve la siguiente parte.
 // - shapes(tool, result, dim): las figuras para ToolLayer.jsx.
 // - summary(tool, result, dim): el renglón del panel de abajo.
 // - viewPoints(tool, dim): los puntos que el mapa debe mostrar al escribirlos a mano.
 // - focus(tool, result, dim): lo que se muestra en cuanto hay resultado: { key, points, minBpp?,
 //   maxBpp?, onlyIfHidden? }. El mapa se mueve cuando cambia `key`; con onlyIfHidden, solo si
 //   algún punto no se ve.
+// - step(tool, i): la herramienta al tocar una figura con `step: i` (otro de los lugares).
 
+import { advanceBase, baseKey, startBase } from './base-search.mjs';
+import { baseFocus, baseRequest, baseResult, baseShapes, baseSummary, baseWantsMore } from './base-tool.mjs';
 import { hereFocus, hereResult, hereShapes, hereSummary } from './here-tool.mjs';
+import { showPlace } from './map-tools.mjs';
 import { measureSummary } from './measure.mjs';
+import { advance, requestKey, startSearch } from './nearest-search.mjs';
 import { nearestFocus, nearestRequest, nearestResult, nearestShapes, nearestSummary, nearestWantsMore } from './nearest-tool.mjs';
 import { netherShapes, netherSummary, netherToolPlan, netherViewPoints } from './nether-tool.mjs';
 import { portalShapes, portalsResult, portalsSummary } from './portals-tool.mjs';
@@ -38,11 +44,19 @@ function slimeFocus(tool, r) {
 
 export const TOOL_VIEWS = Object.freeze({
   nearest: {
-    search: { request: nearestRequest, more: nearestWantsMore },
+    search: { request: nearestRequest, more: nearestWantsMore, run: { key: requestKey, start: startSearch, advance } },
     result: nearestResult,
     shapes: nearestShapes,
     summary: nearestSummary,
     focus: nearestFocus,
+  },
+  base: {
+    search: { request: baseRequest, more: baseWantsMore, run: { key: baseKey, start: startBase, advance: advanceBase } },
+    result: baseResult,
+    shapes: baseShapes,
+    summary: baseSummary,
+    focus: baseFocus,
+    step: showPlace,
   },
   here: {
     result: hereResult,

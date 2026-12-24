@@ -11,8 +11,8 @@ import '../tools/tools.css';
 import { axis } from './ItemButton.jsx';
 import { rescueFocus } from './rescue-focus.js';
 import TargetPicker, { TargetIcon } from './TargetPicker.jsx';
+import ToolOrigin from './ToolOrigin.jsx';
 import ToolPanelHead from './ToolPanelHead.jsx';
-import ToolPointFields from './ToolPointFields.jsx';
 import { perLanguage, t } from '../../../../core/i18n/index.mjs';
 
 const WHAT_IN_DIM = perLanguage(() => ({
@@ -139,7 +139,6 @@ export default function NearestToolPanel({
   const running = asked && !hit && finder.running;
   const last = Boolean(result?.done) && result.at >= result.hits.length - 1;
   const structure = target.kind === 'structure';
-  const inList = places.some((p) => p.id === tool.originId);
   return (
     <aside key="result" className="map-panel map-tool-panel" aria-label={t('Lo más cercano')}>
       <ToolPanelHead tool="nearest" onClose={onClose} />
@@ -233,32 +232,7 @@ export default function NearestToolPanel({
         </p>
       ))}
 
-      <fieldset className="tools-point">
-        <legend>{t('Desde')}</legend>
-        {places.length > 0 && (
-          <select className="tools-select" aria-label={t('Lugar de partida')} value={inList ? tool.originId : ''} onChange={(e) => e.target.value && onPlace(e.target.value)}>
-            <option value="" disabled>
-              {tool.originId === 'center' ? t('El centro del mapa') : tool.origin ? t('Un punto del mapa') : t('Elige un lugar…')}
-            </option>
-            {places.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        )}
-        <ToolPointFields point={tool.origin} onType={onTypePoint} />
-        <div className="map-btn-row">
-          <button type="button" className="map-btn-secondary map-tool-pick" aria-pressed={waiting} onClick={onWait}>
-            <Icon name="target" size={18} />
-            {waiting ? t('Toca el mapa…') : t('Elegir en el mapa')}
-          </button>
-          <button type="button" className="map-btn-secondary map-tool-pick" onClick={() => onPlace('center')}>
-            <Icon name="spawn" size={18} />
-            {t('Centro del mapa')}
-          </button>
-        </div>
-      </fieldset>
+      <ToolOrigin tool={tool} places={places} onPlace={onPlace} onTypePoint={onTypePoint} onWait={onWait} />
 
       <div className="map-btn-row">
         <button type="button" className="map-btn-secondary" onClick={onClose}>

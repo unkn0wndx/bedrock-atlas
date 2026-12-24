@@ -36,10 +36,14 @@ export function useMapTool({ dim, client, world, saved, camera, viewRect, covere
   const view = tool ? TOOL_VIEWS[tool.id] : null;
   const base = useMemo(() => ({ ...world, dim, search: null }), [world, dim]);
   const request = view?.search?.request(tool, base) ?? null;
-  const finder = useToolSearch(client, request, (search) => view.search.more(tool, { ...base, search }));
+  const finder = useToolSearch(client, view?.search?.run ?? null, request, (search) => view.search.more(tool, { ...base, search }));
   const ctx = useMemo(() => ({ ...base, search: finder.search }), [base, finder.search]);
   const result = useMemo(() => (tool ? TOOL_VIEWS[tool.id].result?.(tool, ctx) ?? null : null), [tool, ctx]);
-  const shapes = useMemo(() => (tool ? TOOL_VIEWS[tool.id].shapes?.(tool, result, dim) ?? null : null), [tool, result, dim]);
+  const shapes = useMemo(() => {
+    const { shapes: draw, step } = tool ? TOOL_VIEWS[tool.id] : {};
+    const list = draw?.(tool, result, dim) ?? null;
+    return step && list ? list.map((s) => (s.step === undefined ? s : { ...s, onTap: () => setTool((prev) => step(prev, s.step)) })) : list;
+  }, [tool, result, dim]);
 
   const savedRef = useRef(saved);
   savedRef.current = saved;

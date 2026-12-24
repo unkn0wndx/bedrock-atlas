@@ -7,6 +7,7 @@
 //   data     lo que necesita del mundo y del mapa (MapScreen.jsx):
 //     dim, genVersion, client, typesHere, enabled, worldMarkers
 //     me                       "Tú", o null
+//     spawn                    el spawn del mundo, o null si todavía no se sabe
 //     centerOfView()           el bloque del centro del mapa
 //     onDim(dim, point?)       pasa a otra dimensión, centrada en ese punto
 //     onShowPoints(dim, points) muestra esos puntos
@@ -14,11 +15,13 @@
 //     onOpenStructure(item)    abre el detalle de una estructura
 //     onNewMarker(initial, dim) abre "Agregar marcador" con eso puesto
 //     onCreateMarker(marker, notice) lo guarda de una vez; da el marcador, o null si falló
+//     onSaveSpot(marker)       lo mismo, con "Deshacer" en el aviso
 //     onSavePortals(list), onCopy(text, notice)
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { SEA, baseCopyText, baseIdeas, baseMarker, baseOptions, sameTarget } from '../../map/base-tool.mjs';
 import { deathMarker } from '../../map/here-tool.mjs';
-import { ME_ID, pointFromView, setDestination, setMe, pickPoint, setNearest, setNetherPoint, stepNearest, waitFor } from '../../map/map-tools.mjs';
+import { ME_ID, SPAWN_ID, addWish, pointFromView, setBase, setDestination, setMe, pickPoint, setNearest, setNetherPoint, showPlace, stepNearest, waitFor } from '../../map/map-tools.mjs';
 import { removeLastPoint } from '../../map/measure.mjs';
 import { nearestCopyText, nearestCount, nearestOptions, originPlaces, targetLabel } from '../../map/nearest-tool.mjs';
 import { netherCopyText, portalMarkersToSave } from '../../map/nether-tool.mjs';
@@ -27,6 +30,7 @@ import { slimeCopyText } from '../../map/slime-tool.mjs';
 import { typeInfo } from '../../map/structure-types.mjs';
 import { useEngineValue } from '../../map/use-structures.mjs';
 import { markerName } from '../../map/tool-text.js';
+import BaseToolPanel from './BaseToolPanel.jsx';
 import HereToolPanel from './HereToolPanel.jsx';
 import MeasurePanel from './MeasurePanel.jsx';
 import NearestToolPanel from './NearestToolPanel.jsx';
@@ -157,6 +161,69 @@ function NearestTool({ session, data }) {
   );
 }
 
+function BaseTool({ session, data }) {
+  const { tool, setTool, result, finder, type, showFocus, end } = session;
+  const { genVersion, client, typesHere, enabled, worldMarkers, me, spawn } = data;
+  const options = useMemo(() => baseOptions({ dim: 'overworld', genVersion, types: typesHere, enabled }), [genVersion, typesHere, enabled]);
+  const ideas = useMemo(() => baseIdeas(options), [options]);
+  const biomes = useMemo(() => options.filter((o) => o.kind === 'biome' && o.id !== SEA).map((o) => o.id), [options]);
+  const colors = useEngineValue(
+    () => client?.call('biomeColors', { genVersion, biomes }, { priority: -40 }).then((c) => c && { ...c, [SEA]: c.ocean }) ?? null,
+    [client, genVersion, biomes],
+  );
+  const places = useMemo(() => {
+    const list = originPlaces(me, worldMarkers, 'overworld');
+    if (!spawn) return list;
+    const at = list[0]?.id === ME_ID ? 1 : 0;
+    return [...list.slice(0, at), { id: SPAWN_ID, label: t('Spawn'), x: spawn.x, z: spawn.z }, ...list.slice(at)];
+  }, [me, worldMarkers, spawn]);
+  const [saving, setSaving] = useState(false);
+  const place = result?.place ?? null;
+
+  function from(id) {
+    const p = id === 'center' ? data.centerOfView() : places.find((q) => q.id === id);
+    if (p) setTool((prev) => setBase(prev, { origin: { x: p.x, z: p.z }, originId: id }));
+  }
+  async function save() {
+    if (!place || saving) return;
+    setSaving(true);
+    await data.onSaveSpot(baseMarker(place));
+    setSaving(false);
+  }
+
+  return (
+    <BaseToolPanel
+      tool={tool}
+      result={result}
+      finder={finder}
+      options={options}
+      ideas={ideas}
+      colors={colors.value}
+      places={places}
+      saved={Boolean(place) && worldMarkers.some((m) => m.dim === 'overworld' && m.x === place.x && m.z === place.z)}
+      onIdea={(wishes) => {
+        setTool((prev) => setBase(prev, { wishes }));
+        data.onShowMap();
+      }}
+      onAdd={(wish) => {
+        setTool((prev) => addWish(prev, wish));
+        data.onShowMap();
+      }}
+      onRemove={(wish) => setTool((prev) => setBase(prev, { wishes: prev.wishes.filter((w) => !sameTarget(w, wish)) }))}
+      onNear={(near) => setTool((prev) => setBase(prev, { near }))}
+      onShow={(at) => setTool((prev) => showPlace(prev, at))}
+      onPlace={from}
+      onTypePoint={(p) => type('origin', p)}
+      onWait={() => setTool((prev) => waitFor(prev, 'origin'))}
+      onFocus={showFocus}
+      onDetail={data.onOpenStructure}
+      onSave={save}
+      onCopy={() => place && data.onCopy(baseCopyText(place), t('Coordenadas copiadas: {coords}', { coords: baseCopyText(place) }))}
+      onClose={end}
+    />
+  );
+}
+
 function HereTool({ session, data }) {
   const { tool, setTool, result, showFocus, end } = session;
   const { dim, worldMarkers } = data;
@@ -220,7 +287,7 @@ function PortalsTool({ session, data }) {
   );
 }
 
-const PANELS = { nearest: NearestTool, here: HereTool, measure: MeasureTool, nether: NetherTool, portals: PortalsTool, slime: SlimeTool };
+const PANELS = { nearest: NearestTool, base: BaseTool, here: HereTool, measure: MeasureTool, nether: NetherTool, portals: PortalsTool, slime: SlimeTool };
 
 export default function ToolPanel({ session, data }) {
   // Al abrirla desde un menú o volver del detalle de un pin, el botón que se tocó ya no existe: el
