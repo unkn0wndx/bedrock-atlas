@@ -58,6 +58,12 @@
   flex: none;
 }
 
+/* Un ajuste que no se guardó (Ajustes): el mismo lugar, en rojo. */
+.world-notice.settings-error {
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--surface));
+  background: color-mix(in srgb, var(--danger) 12%, var(--surface));
+}
+
 /* ---------- primera vez en el teléfono ---------- */
 
 .first-steps {
@@ -195,7 +201,8 @@
     order: 1;
   }
 
-  .world-notice .btn-primary {
+  .world-notice .btn-primary,
+  .world-notice .btn-sm {
     order: 2;
     flex: 1 1 100%;
   }

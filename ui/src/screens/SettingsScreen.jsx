@@ -8,6 +8,7 @@ import { useCapabilities } from '../api/capabilities.js';
 import Icon from '../components/Icon.jsx';
 import Switch from '../components/Switch.jsx';
 import { SCHEDULE_LABELS, friendlyFolder } from '../components/format.js';
+import { applyLanguage } from '../components/language.js';
 import { describeUpdate, useUpdateStatus } from '../components/update-status.js';
 import SyncSection from './settings/SyncSection.jsx';
 import { LANGUAGES, perLanguage, t } from '../../../core/i18n/index.mjs';
@@ -42,7 +43,8 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
   const caps = useCapabilities(); // en el teléfono no hay respaldos ni actualizaciones
   const [pending, setPending] = useState({}); // lo cambiado que todavía se está guardando
   const [error, setError] = useState(null);
-  const [status, setStatus] = useState('');
+  const [retry, setRetry] = useState(/** @type {(() => void)|null} */ (null));
+  const [saved, setSaved] = useState(false); // se dice al dibujar, para que salga en el idioma de ahora
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState(null);
   const ids = { language: useId(), schedule: useId(), keep: useId(), folder: useId() };
@@ -55,17 +57,25 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
       .catch(() => {});
   }, []);
 
+  function clearError() {
+    setError(null);
+    setRetry(null);
+  }
+
   /** Guarda al momento. Devuelve si se pudo. */
   async function save(patch) {
-    setError(null);
+    clearError();
     setPending((p) => ({ ...p, ...patch }));
     try {
       const next = await atlas.settings.set(patch);
       onSettingsChanged?.(next);
-      setStatus(t('Cambios guardados.'));
+      if ('language' in patch) await applyLanguage(next.language).catch(() => {}); // si falla, App.jsx lo anota
+      setSaved(true);
       return true;
     } catch (err) {
+      setSaved(false);
       setError(t('No se pudo guardar el ajuste: {message}', { message: err.message }));
+      setRetry(() => () => save(patch));
       return false;
     } finally {
       // Solo lo de este cambio: puede haber otro guardándose.
@@ -74,7 +84,7 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
   }
 
   async function pickFolder() {
-    setError(null);
+    clearError();
     try {
       const folder = await atlas.dialog.pickFolder();
       if (folder) await save({ backupFolder: folder });
@@ -85,7 +95,7 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
 
   async function exportAll() {
     setExporting(true);
-    setError(null);
+    clearError();
     setExported(null);
     try {
       const backup = await atlas.backups.create('manual');
@@ -110,14 +120,8 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
         <h1 className="page-title">{t('Ajustes')}</h1>
 
         <p className="visually-hidden" role="status">
-          {status}
+          {saved && t('Cambios guardados.')}
         </p>
-        {error && (
-          <div className="notice notice-error" role="alert">
-            <span>{error}</span>
-          </div>
-        )}
-
         <section aria-labelledby="s-apariencia" className="settings-section">
           <h2 id="s-apariencia" className="eyebrow settings-title">
             {t('Apariencia')}
@@ -219,7 +223,10 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
           </div>
         </section>
 
-        <SyncSection settings={current} save={save} onError={setError} />
+        <SyncSection settings={current} save={save} onError={(message) => {
+          setRetry(null);
+          setError(message);
+        }} />
 
         <section aria-labelledby="s-motor" className="settings-section">
           <h2 id="s-motor" className="eyebrow settings-title">
@@ -271,6 +278,21 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
             </button>
           </div>
         </section>
+
+        {/* Abajo y siempre a la vista: el ajuste que falló puede estar en cualquier parte de la pantalla. */}
+        {error && (
+          <div className="world-notice settings-error" role="alert">
+            <span className="world-notice-text">{error}</span>
+            {retry && (
+              <button type="button" className="btn btn-sm" onClick={retry}>
+                {t('Reintentar')}
+              </button>
+            )}
+            <button type="button" className="btn-icon" aria-label={t('Cerrar el aviso')} onClick={clearError}>
+              <Icon name="close" strokeWidth={2} />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
