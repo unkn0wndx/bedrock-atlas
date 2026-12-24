@@ -244,6 +244,7 @@ export default {
   "level.dat truncado o dañado": "level.dat truncated or damaged",
   "level.dat con un largo negativo": "level.dat with a negative length",
   "Tipo NBT desconocido: {type}": "Unknown NBT type: {type}",
+  "level.dat tiene demasiados datos para ser de un mundo": "level.dat has too much data to belong to a world",
   "level.dat no empieza con un compound NBT": "level.dat doesn’t start with an NBT compound",
   "level.dat sin RandomSeed": "level.dat has no RandomSeed",
 
@@ -254,6 +255,7 @@ export default {
 
   // platform/desktop/bedrock-worlds.mjs
   "No se pudo leer la carpeta de mundos del juego ({unreadable}). Revisa que tengas permiso para abrirla.": "Couldn’t read the game’s worlds folder ({unreadable}). Check that you have permission to open it.",
+  "El level.dat es demasiado grande para ser de un mundo.": "The level.dat is too large to belong to a world.",
 
   // platform/desktop/database.mjs
   "El archivo de tus datos (atlas.db) está dañado.": "Your data file (atlas.db) is damaged.",

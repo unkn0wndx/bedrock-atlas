@@ -7,6 +7,9 @@ import { t } from '../i18n/index.mjs';
 
 export { DIMENSIONS, MARKER_CATEGORIES, PLATFORMS, STRUCTURE_STATUS } from '../api/contract.mjs';
 
+/** Largo máximo del nombre de un mundo. */
+export const WORLD_NAME_MAX = 100;
+
 const INT64_MIN = -(2n ** 63n);
 const INT64_MAX = 2n ** 63n - 1n;
 

@@ -72,3 +72,9 @@ test('archivos dañados dan un error claro', () => {
   assert.throws(() => parseLevelDat(sample.subarray(0, 20)), /truncado/);
   assert.throws(() => readWorldInfo(buildLevelDat({ LevelName: [TAG.String, 'x'] })), /RandomSeed/);
 });
+
+test('un level.dat con demasiados datos se rechaza antes de llenar la memoria', () => {
+  const many = buildLevelDat({ RandomSeed: [TAG.Long, 1n], relleno: [TAG.List, new Array(250_000).fill(0)] });
+  assert.throws(() => parseLevelDat(many), /demasiados datos/);
+  assert.equal(readWorldInfo(buildLevelDat({ RandomSeed: [TAG.Long, 1n], relleno: [TAG.List, new Array(1000).fill(0)] })).seed, '1');
+});

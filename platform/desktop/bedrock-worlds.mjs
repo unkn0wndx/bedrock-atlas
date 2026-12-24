@@ -3,8 +3,20 @@
 import { existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import { WORLD_NAME_MAX } from '../../core/db/validate.mjs';
 import { readWorldInfo } from '../../core/worlds/leveldat.mjs';
 import { t } from '../../core/i18n/index.mjs';
+
+// Un mundo descargado puede traer cualquier cosa, y todos se leen al abrir la app. Un level.dat de
+// verdad pesa unos KB y levelname.txt es una línea.
+const LEVEL_DAT_MAX_BYTES = 8 * 1024 * 1024;
+const LEVEL_NAME_MAX_BYTES = 4 * 1024;
+
+/** El nombre como cabe en la app, sin partir un emoji a la mitad; null si no queda nada. */
+function worldName(text) {
+  const name = (text ?? '').trim().slice(0, WORLD_NAME_MAX);
+  return name.replace(/[\ud800-\udbff]$/, '').trim() || null;
+}
 
 /** Carpetas donde Bedrock guarda mundos en Windows, de la más nueva a la más vieja. */
 export function bedrockWorldRoots(env = process.env) {
@@ -38,15 +50,18 @@ async function readWorld(folder) {
   if (!existsSync(levelDat)) return null;
   let displayName = null;
   try {
-    displayName = (await readFile(join(folder, 'levelname.txt'), 'utf8')).trim() || null;
+    const path = join(folder, 'levelname.txt');
+    if ((await stat(path)).size <= LEVEL_NAME_MAX_BYTES) displayName = worldName(await readFile(path, 'utf8'));
   } catch {
     // levelname.txt es opcional; se usa el nombre de level.dat
   }
   let lastPlayed = null;
   try {
-    lastPlayed = (await stat(levelDat)).mtime;
+    const st = await stat(levelDat);
+    lastPlayed = st.mtime;
+    if (st.size > LEVEL_DAT_MAX_BYTES) throw new Error(t('El level.dat es demasiado grande para ser de un mundo.'));
     const info = readWorldInfo(new Uint8Array(await readFile(levelDat)));
-    return { folder, ...info, name: displayName ?? info.name, lastPlayed };
+    return { folder, ...info, name: displayName ?? worldName(info.name), lastPlayed };
   } catch (e) {
     return { folder, name: displayName, lastPlayed, error: e.message };
   }

@@ -11,12 +11,19 @@ const TAG = {
   ByteArray: 7, String: 8, List: 9, Compound: 10, IntArray: 11, LongArray: 12,
 };
 
+/**
+ * Datos que se leen como máximo de un level.dat. Uno de verdad tiene unos cientos; en uno hecho a
+ * propósito, cada byte puede ser un dato que en memoria ocupa decenas y agotarla cerraría la app.
+ */
+const MAX_VALUES = 200_000;
+
 class Reader {
   /** @param {Uint8Array} bytes */
   constructor(bytes) {
     this.view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     this.bytes = bytes;
     this.pos = 0;
+    this.values = 0;
     this.decoder = new TextDecoder('utf-8');
   }
   need(n) {
@@ -43,8 +50,15 @@ class Reader {
     return n;
   }
 
+  /** Cuenta `n` datos más. Se llama antes de guardarlos. */
+  spend(n) {
+    this.values += n;
+    if (this.values > MAX_VALUES) throw new Error(t('level.dat tiene demasiados datos para ser de un mundo'));
+  }
+
   payload(type, depth = 0) {
     if (depth > 512) throw new Error('level.dat demasiado anidado');
+    this.spend(1);
     switch (type) {
       case TAG.Byte: return this.i8();
       case TAG.Short: return this.i16();
@@ -70,8 +84,8 @@ class Reader {
           obj[name] = this.payload(tag, depth + 1);
         }
       }
-      case TAG.IntArray: { const n = this.count(); const a = []; for (let i = 0; i < n; i++) a.push(this.i32()); return a; }
-      case TAG.LongArray: { const n = this.count(); const a = []; for (let i = 0; i < n; i++) a.push(this.i64()); return a; }
+      case TAG.IntArray: { const n = this.count(); this.spend(n); const a = []; for (let i = 0; i < n; i++) a.push(this.i32()); return a; }
+      case TAG.LongArray: { const n = this.count(); this.spend(n); const a = []; for (let i = 0; i < n; i++) a.push(this.i64()); return a; }
       default: throw new Error(t('Tipo NBT desconocido: {type}', { type }));
     }
   }

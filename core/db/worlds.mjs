@@ -6,6 +6,7 @@ import { transaction } from './sql.mjs';
 import {
   PLATFORMS,
   STRUCTURE_STATUS,
+  WORLD_NAME_MAX,
   bool,
   checkKeys,
   gameVersionText,
@@ -112,7 +113,7 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
       checkKeys(input, ['name', 'seed', 'platform', 'gameVersion', 'genVersion', 'sourceFolder', 'isCustomMap'], t('Mundo'));
       const world = {
         id: newId(),
-        name: requiredText(input.name, t('Nombre del mundo'), 100),
+        name: requiredText(input.name, t('Nombre del mundo'), WORLD_NAME_MAX),
         seed: seedText(input.seed),
         platform: oneOf(input.platform, PLATFORMS, t('Plataforma')),
         gameVersion: gameVersionText(input.gameVersion),
@@ -171,7 +172,7 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
         sets.push(`${column} = ?`);
         args.push(value);
       };
-      if (patch.name !== undefined) put('name', requiredText(patch.name, t('Nombre del mundo'), 100));
+      if (patch.name !== undefined) put('name', requiredText(patch.name, t('Nombre del mundo'), WORLD_NAME_MAX));
       if (patch.platform !== undefined) {
         const platform = oneOf(patch.platform, PLATFORMS, t('Plataforma'));
         put('platform', platform);
