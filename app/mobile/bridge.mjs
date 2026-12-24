@@ -9,18 +9,23 @@
 
 import { serveHostRequest } from '../../platform/mobile/host.mjs';
 import { MOBILE_METHODS, WINDOW_METHODS } from '../../platform/mobile/methods.mjs';
+import { createStorageCare } from './storage-care.mjs';
 import { perLanguage, t } from '../../core/i18n/index.mjs';
 
 const WORKER_FAILED = perLanguage(() => t('No se pudo iniciar la parte de la app que guarda tus datos.'));
+
+/** Después de estos ya hay algo del usuario que cuidar (storage-care.mjs). */
+const SAVES = ['worlds.add', 'markers.create', 'marks.set'];
 
 /**
  * Arma un objeto con la forma de window.atlas que habla con `port` (un Worker o algo con
  * `postMessage` y `onmessage`/`onerror`). Sin DOM: se prueba con Node.
  * @param {{ postMessage: (msg: any) => void, onmessage: any, onerror?: any }} port
- * @param {{ host?: Record<string, (...args: any[]) => Promise<any>>|null }} [options]
+ * @param {{ host?: Record<string, (...args: any[]) => Promise<any>>|null, storageCare?: ReturnType<typeof createStorageCare>|null }} [options]
  *   host: las operaciones del plugin de la carpeta (app/mobile/folder-access.mjs), o null si no hay.
+ *   storageCare: si el sistema cuida los datos. Solo la ventana lo puede pedir; se agrega a `app.info()`.
  */
-export function createWorkerAtlas(port, { host = null } = {}) {
+export function createWorkerAtlas(port, { host = null, storageCare = null } = {}) {
   let nextId = 1;
   /** @type {Map<number, { resolve: (v: any) => void, reject: (e: Error) => void }>} */
   const pending = new Map();
@@ -91,6 +96,22 @@ export function createWorkerAtlas(port, { host = null } = {}) {
         }
       });
   }
+  if (storageCare) {
+    const info = api.app.info;
+    api.app.info = async () => {
+      const [value, dataProtected] = await Promise.all([info(), storageCare.status()]);
+      return { ...value, dataProtected };
+    };
+    for (const name of SAVES) {
+      const [ns, fn] = name.split('.');
+      const save = api[ns][fn];
+      api[ns][fn] = async (...args) => {
+        const value = await save(...args);
+        storageCare.onSaved();
+        return value;
+      };
+    }
+  }
   return api;
 }
 
@@ -110,8 +131,8 @@ export function notifyWorker(port, name) {
  */
 export function installMobileAtlas({ host = null } = {}) {
   const worker = new Worker(new URL('../../platform/mobile/db-worker.mjs', import.meta.url), { type: 'module', name: 'atlas-datos' });
-  window.atlas = createWorkerAtlas(worker, { host });
-  // Pide que el sistema no borre los datos de la app si falta espacio (si lo permite).
-  navigator.storage?.persist?.().catch(() => {});
+  const storageCare = createStorageCare(navigator.storage);
+  storageCare.ask();
+  window.atlas = createWorkerAtlas(worker, { host, storageCare });
   return { atlas: window.atlas, worker };
 }

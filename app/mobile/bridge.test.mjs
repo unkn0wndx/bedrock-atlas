@@ -10,6 +10,7 @@ import { openMemoryDatabase } from '../../platform/mobile/sqlite.mjs';
 import { createMobileServices, dispatch } from '../../platform/mobile/services.mjs';
 import { UNAVAILABLE } from '../../platform/mobile/services.mjs';
 import { createWorkerAtlas, notifyWorker } from './bridge.mjs';
+import { createStorageCare } from './storage-care.mjs';
 
 let sqlite3;
 let engine;
@@ -114,4 +115,17 @@ test('ignora respuestas que no esperaba', async () => {
   port.onmessage({ data: { id: 999, ok: true, value: 1 } });
   port.onmessage({ data: null });
   port.onmessage({});
+});
+
+test('app.info dice si el sistema cuida los datos, y se vuelve a pedir al guardar algo', async () => {
+  const answers = [false, true];
+  const storageCare = createStorageCare({ persist: async () => answers.shift() }, { log: () => {} });
+  storageCare.ask();
+  const atlas = createWorkerAtlas(await fakeWorker(), { storageCare });
+  const info = await atlas.app.info();
+  assert.deepEqual([info.platform, info.dataProtected], ['android', false]);
+  await assert.rejects(atlas.worlds.add({}));
+  assert.equal((await atlas.app.info()).dataProtected, false, 'no se guardó nada');
+  await atlas.worlds.add({ name: 'Mundo', seed: '4242', platform: 'xbox' });
+  assert.equal((await atlas.app.info()).dataProtected, true);
 });

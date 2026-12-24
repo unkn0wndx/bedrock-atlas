@@ -679,7 +679,7 @@ export function createMockAtlas(options = {}) {
           ...clone(state.backupStatus),
           ...(missing && { lastResult: 'error', lastError: missingMessage() }),
           folder: state.settings.backupFolder,
-          folderMissing: missing,
+          ...(missing && { folderMissing: true }),
         };
       },
 

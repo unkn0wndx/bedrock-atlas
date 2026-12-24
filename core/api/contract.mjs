@@ -155,7 +155,7 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {'ok'|'error'|null} lastResult
  * @property {string|null} lastError      También si la carpeta que ya se usaba no está: la app no crea otra vacía.
  * @property {string} folder
- * @property {boolean} folderMissing      La carpeta que ya se usaba no está: `list()` sale vacía y no se puede respaldar
+ * @property {boolean} [folderMissing]    Solo viene (true) si la carpeta que ya se usaba no está: `list()` sale vacía y no se puede respaldar
  *   hasta que vuelva o se elija otra. `lastBackupAt` sigue diciendo cuándo fue el último.
  *
  * @typedef {object} Settings

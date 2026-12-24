@@ -356,7 +356,7 @@ test('sin datos de ejemplo empieza vacío', async () => {
   assert.deepEqual(await atlas.worlds.list(), []);
   assert.deepEqual(await atlas.worlds.detectLocal(), []);
   assert.deepEqual(await atlas.backups.list(), []);
-  assert.deepEqual(await atlas.backups.status(), { lastBackupAt: null, lastResult: null, lastError: null, folder: (await atlas.settings.get()).backupFolder, folderMissing: false });
+  assert.deepEqual(await atlas.backups.status(), { lastBackupAt: null, lastResult: null, lastError: null, folder: (await atlas.settings.get()).backupFolder });
 });
 
 test('dialog.pickFolder simula una carpeta en el navegador', async () => {

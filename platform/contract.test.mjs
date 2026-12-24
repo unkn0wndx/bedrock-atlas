@@ -110,7 +110,7 @@ const FIELDS = {
   foundMark: ['dim', 'kind', 'predX', 'predZ', 'snippet', 'title', 'type', 'x', 'z'],
   snapshot: ['createdAt', 'dim', 'genVersion', 'id', 'scale', 'worldId', 'x0', 'x1', 'z0', 'z1'],
   backup: ['createdAt', 'device', 'id', 'kind', 'problem', 'sizeBytes', 'summary'],
-  backupStatus: ['folder', 'folderMissing', 'lastBackupAt', 'lastError', 'lastResult'],
+  backupStatus: ['folder', 'lastBackupAt', 'lastError', 'lastResult'],
 };
 const assertFields = (value, kind) => assert.deepEqual(Object.keys(value).sort(), FIELDS[kind], kind);
 
@@ -424,7 +424,7 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       assert.deepEqual(await atlas.backups.list(), []);
       const empty = await atlas.backups.status();
       assertFields(empty, 'backupStatus');
-      assert.deepEqual({ ...empty, folder: '' }, { lastBackupAt: null, lastResult: null, lastError: null, folder: '', folderMissing: false });
+      assert.deepEqual({ ...empty, folder: '' }, { lastBackupAt: null, lastResult: null, lastError: null, folder: '' });
 
       const made = await atlas.backups.create();
       assertFields(made, 'backup');
@@ -480,7 +480,7 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       assert.ok(untouched());
 
       await atlas.settings.set({ backupFolder: other });
-      assert.equal((await atlas.backups.status()).folderMissing, false);
+      assert.ok(!('folderMissing' in (await atlas.backups.status())));
       const made = await atlas.backups.create();
       assert.deepEqual(await atlas.backups.list(), [made]);
       assert.equal((await atlas.backups.status()).lastResult, 'ok');

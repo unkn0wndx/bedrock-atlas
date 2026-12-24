@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { atlas } from '../api/atlas.js';
+import { describeLastBackup, historyNote } from '../components/backup-status.js';
 import Icon from '../components/Icon.jsx';
 import {
   BACKUP_KIND_LABELS,
@@ -26,7 +27,7 @@ import { DIM_LABELS } from '../map/structure-types.mjs';
 import { useWorldExport } from './dialogs/ExportWorldDialog.jsx';
 import RestoreBackupDialog from './dialogs/RestoreBackupDialog.jsx';
 import WorldFileIcon from './dialogs/WorldFileIcon.jsx';
-import { t, tn } from '../../../core/i18n/index.mjs';
+import { t } from '../../../core/i18n/index.mjs';
 
 /**
  * Props de ui/src/screens/README.md: `{ onNavigate }`. El armazón además pasa
@@ -52,6 +53,7 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
   const [restoreTarget, setRestoreTarget] = useState(null);
   const [restored, setRestored] = useState(null);
   const [restores, setRestores] = useState(0); // sube al restaurar: las fotos también cambian
+  const [checking, setChecking] = useState(false);
   const doneTimer = useRef(null);
   const settings = settingsProp ?? ownSettings;
   const exporter = useWorldExport();
@@ -92,6 +94,8 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
     } catch (err) {
       setCreating('idle');
       setError(t('No se pudo respaldar: {message}', { message: err.message }));
+      load().catch(() => {}); // la tarjeta también dice que falló
+      onBackupsChanged?.();
     }
   }
 
@@ -103,12 +107,26 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
     onBackupsChanged?.();
   }
 
-  const latest = list?.find((b) => b.device?.own && b.createdAt === status?.lastBackupAt) ?? null;
+  /** "Volver a revisar": si la carpeta ya volvió, la barra lateral también se entera. */
+  async function checkAgain() {
+    setChecking(true);
+    try {
+      await load();
+      setError(null);
+      onBackupsChanged?.();
+    } catch (err) {
+      setError(t('No pudimos leer los respaldos: {message}', { message: err.message }));
+    } finally {
+      setChecking(false);
+    }
+  }
+
   const keep = settings?.backupKeep ?? 30;
   const folder = status?.folder ?? settings?.backupFolder ?? '';
   const cloud = cloudService(folder);
   const onlyHere = isOnlyOnThisPc(folder);
   const syncOn = Boolean(settings?.syncFolder);
+  const folderMissing = Boolean(status?.folderMissing);
 
   return (
     <div className="screen">
@@ -133,7 +151,7 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
               {exporter.exportingId ? t('Exportando…') : t('Exportar este mundo')}
             </button>
           )}
-          <button type="button" className="btn btn-primary" data-spot="backup-now" onClick={backupNow} disabled={creating === 'busy'}>
+          <button type="button" className="btn btn-primary" data-spot="backup-now" onClick={backupNow} disabled={creating === 'busy' || folderMissing}>
             <Icon name="backups" size={16} strokeWidth={2.2} />
             {creating === 'busy' ? t('Respaldando…') : creating === 'done' ? t('Respaldo listo') : t('Respaldar ahora')}
           </button>
@@ -146,6 +164,24 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
         {error && (
           <div className="notice notice-error" role="alert">
             <span>{error}</span>
+          </div>
+        )}
+
+        {folderMissing && (
+          <div className="notice notice-error" role="alert">
+            <Icon name="warning" strokeWidth={2} color="var(--danger)" className="notice-icon" />
+            <div className="notice-body">
+              <span>{status.lastError}</span>
+              <span>{t('Mientras tanto no se hacen respaldos.')}</span>
+              <span className="notice-actions">
+                <button type="button" className="btn btn-sm" onClick={() => onNavigate('settings', { spot: 'backupFolder' })}>
+                  {t('Elegir la carpeta')}
+                </button>
+                <button type="button" className="btn btn-sm" onClick={checkAgain} disabled={checking}>
+                  {checking ? t('Revisando…') : t('Volver a revisar')}
+                </button>
+              </span>
+            </div>
           </div>
         )}
 
@@ -163,7 +199,7 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
         <div className="stat-grid">
           <div className="stat-card">
             <span className="eyebrow">{t('Último respaldo')}</span>
-            <LastBackup status={status} latest={latest} />
+            <LastBackup status={status} list={list} />
           </div>
           <div className="stat-card">
             <span className="eyebrow">{t('Dónde se guarda')}</span>
@@ -186,7 +222,7 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
           </div>
         </div>
 
-        {onlyHere && (
+        {onlyHere && !folderMissing && (
           <div className="notice notice-warn">
             <Icon name="warning" strokeWidth={2} color="var(--warn)" className="notice-icon" />
             <span>
@@ -218,7 +254,12 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
             </h2>
             {list?.length > 0 && <span className="section-note">{historyNote(list, keep)}</span>}
           </div>
-          <History list={list} onRestore={setRestoreTarget} />
+          <History list={list} folderMissing={folderMissing} onRestore={setRestoreTarget} />
+          {list?.some((b) => b.problem) && (
+            <p className="small muted">
+              {t('Los que no se pueden leer no se pueden restaurar: elige otro. La lista se revisa sola cada minuto, por si el archivo vuelve a estar disponible.')}
+            </p>
+          )}
           {list?.some((b) => !b.device) && (
             <p className="small muted">
               {t('Los que dicen «No se sabe» los hizo una versión anterior de la app, que no anotaba de qué PC eran. No se borran solos: cuando ya no los necesites, bórralos desde la carpeta.')}
@@ -235,56 +276,32 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
         </p>
       </div>
 
-      <RestoreBackupDialog backup={restoreTarget} syncOn={syncOn} onClose={() => setRestoreTarget(null)} onRestored={onRestored} />
+      <RestoreBackupDialog backup={restoreTarget && (list?.find((b) => b.id === restoreTarget.id) ?? restoreTarget)} syncOn={syncOn} onClose={() => setRestoreTarget(null)} onRestored={onRestored} />
       {exporter.dialog}
     </div>
   );
 }
 
-/** "12 copias · 5 de 30 automáticas de esta PC": solo esas se borran solas. */
-function historyNote(list, keep) {
-  const own = list.filter((b) => b.kind === 'auto' && b.device?.own).length;
-  return `${tn(list.length, '{n} copia', '{n} copias')} · ${t('{own} de {keep} automáticas de esta PC', { own, keep })}`;
-}
-
-function LastBackup({ status, latest }) {
-  if (!status) return <span className="stat-value stat-value-lg">…</span>;
-  if (status.lastResult === 'error') {
-    return (
-      <>
-        <span className="stat-value stat-value-lg">
-          <span className="status-dot status-dot-lg" data-state="error" aria-hidden="true" />
-          {t('Falló')}
-        </span>
-        <span className="stat-note">{status.lastError ?? t('El último respaldo no se pudo completar.')}</span>
-      </>
-    );
-  }
-  if (!status.lastBackupAt) {
-    return (
-      <>
-        <span className="stat-value stat-value-lg">
-          <span className="status-dot status-dot-lg" data-state="none" aria-hidden="true" />
-          {t('Todavía no hay')}
-        </span>
-        <span className="stat-note">{t('Haz el primero con «Respaldar ahora».')}</span>
-      </>
-    );
-  }
-  const recent = Date.now() - new Date(status.lastBackupAt).getTime() < 60_000;
+function LastBackup({ status, list }) {
+  const { state, headline, notes } = describeLastBackup(status, list);
   return (
     <>
       <span className="stat-value stat-value-lg">
-        <span className="status-dot status-dot-lg" data-state="ok" aria-hidden="true" />
-        {recent ? t('Hace un momento') : formatDateTime(status.lastBackupAt)}
+        {status && <span className="status-dot status-dot-lg" data-state={state} aria-hidden="true" />}
+        {headline}
       </span>
-      <span className="stat-note">{latest ? `${t('Correcto')} · ${backupContents(latest.summary)}` : t('Correcto')}</span>
+      {notes.map((note) => (
+        <span key={note} className="stat-note">
+          {note}
+        </span>
+      ))}
     </>
   );
 }
 
-function History({ list, onRestore }) {
+function History({ list, folderMissing, onRestore }) {
   if (!list) return <p className="empty">{t('Cargando…')}</p>;
+  if (folderMissing) return <p className="empty">{t('Tus respaldos salen aquí cuando la carpeta vuelva a estar o elijas otra.')}</p>;
   if (!list.length) return <p className="empty">{t('Todavía no hay respaldos. Haz el primero con «Respaldar ahora».')}</p>;
   return (
     <div className="table-wrap">
@@ -320,12 +337,24 @@ function History({ list, onRestore }) {
                 <th scope="row">{when}</th>
                 <td className={b.kind === 'pre-gen-change' ? 'warn-text' : undefined}>{BACKUP_KIND_LABELS()[b.kind] ?? b.kind}</td>
                 <td>{owner}</td>
-                <td>{backupContents(b.summary)}</td>
-                <td>{formatBytes(b.sizeBytes)}</td>
+                {b.problem ? (
+                  <td className="warn-text" colSpan={2}>
+                    {b.problem}
+                  </td>
+                ) : (
+                  <>
+                    <td>{backupContents(b.summary)}</td>
+                    <td>{formatBytes(b.sizeBytes)}</td>
+                  </>
+                )}
                 <td className="cell-action">
-                  <button type="button" className="btn-link" onClick={() => onRestore(b)} aria-label={t('Restaurar el respaldo de {when} ({owner})', { when, owner })}>
-                    {t('Restaurar')}
-                  </button>
+                  {b.problem ? (
+                    <span className="small muted">{t('No se puede leer')}</span>
+                  ) : (
+                    <button type="button" className="btn-link" onClick={() => onRestore(b)} aria-label={t('Restaurar el respaldo de {when} ({owner})', { when, owner })}>
+                      {t('Restaurar')}
+                    </button>
+                  )}
                 </td>
               </tr>
             );

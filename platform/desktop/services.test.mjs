@@ -66,7 +66,7 @@ test('una base nueva queda migrada, sin respaldos, y app.info dice las versiones
   });
   assert.deepEqual(await services.worlds.list(), []);
   assert.deepEqual(await services.backups.list(), []);
-  assert.deepEqual(await services.backups.status(), { lastBackupAt: null, lastResult: null, lastError: null, folder: backupDir, folderMissing: false });
+  assert.deepEqual(await services.backups.status(), { lastBackupAt: null, lastResult: null, lastError: null, folder: backupDir });
   await services.close();
   const db = new DatabaseSync(join(dataDir, 'atlas.db'), { readOnly: true });
   assert.equal(getSchemaVersion(db), LATEST_SCHEMA_VERSION);
@@ -195,7 +195,7 @@ test('un respaldo manual es un solo archivo con la fecha, el tipo y su resumen',
   copy.close();
 
   assert.deepEqual(await services.backups.list(), [b]);
-  assert.deepEqual(await services.backups.status(), { lastBackupAt: b.createdAt, lastResult: 'ok', lastError: null, folder: backupDir, folderMissing: false });
+  assert.deepEqual(await services.backups.status(), { lastBackupAt: b.createdAt, lastResult: 'ok', lastError: null, folder: backupDir });
 
   // Otro en el mismo segundo no pisa al primero.
   const second = await services.backups.create('manual');

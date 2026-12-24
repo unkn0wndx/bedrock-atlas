@@ -8,6 +8,7 @@ import WorldSwitch from '../components/WorldSwitch.jsx';
 import { usePhoneLayout } from '../components/phone.js';
 import { openFeature } from './guide/open-feature.js';
 import ContinueCard from './home/ContinueCard.jsx';
+import DataCareNotice from './home/DataCareNotice.jsx';
 import FirstWorld from './home/FirstWorld.jsx';
 import { GuidesCard, PendingCard, RecentCard, StartCard } from './home/HomeCards.jsx';
 import HomeSearch from './home/HomeSearch.jsx';
@@ -30,14 +31,14 @@ import { perLanguage, t } from '../../../core/i18n/index.mjs';
  *   onWorldsChanged: () => Promise<void>,
  * }} props
  */
-export default function HomeScreen({ world, params, dataVersion, onNavigate, onOpenWorld, onWorldsChanged }) {
+export default function HomeScreen({ world, params, settings, dataVersion, onNavigate, onOpenWorld, onWorldsChanged }) {
   if (!world) return <FirstWorld onNavigate={onNavigate} onOpenWorld={onOpenWorld} onWorldsChanged={onWorldsChanged} />;
-  return <WorldHome key={world.id} world={world} startText={params?.text ?? ''} dataVersion={dataVersion} onNavigate={onNavigate} />;
+  return <WorldHome key={world.id} world={world} startText={params?.text ?? ''} syncFolder={settings?.syncFolder} dataVersion={dataVersion} onNavigate={onNavigate} />;
 }
 
 const HERE = perLanguage(() => ({ screen: 'home', label: t('Inicio') }));
 
-function WorldHome({ world, startText, dataVersion, onNavigate }) {
+function WorldHome({ world, startText, syncFolder, dataVersion, onNavigate }) {
   const phone = usePhoneLayout();
   const [text, setText] = useState(startText);
   const notes = useWorldNotes(world.id, dataVersion);
@@ -85,6 +86,7 @@ function WorldHome({ world, startText, dataVersion, onNavigate }) {
             <span>{t('No se pudieron leer tus marcas y marcadores: {error}', { error: notes.error })}</span>
           </div>
         )}
+        {!searching && <DataCareNotice notes={notes} syncFolder={syncFolder} onNavigate={onNavigate} />}
         {!searching && (
           <div className="home-columns">
             <div className="home-column">

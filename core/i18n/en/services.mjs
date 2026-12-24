@@ -76,8 +76,8 @@ export default {
   // core/db/markers.mjs
   "Nombre del marcador": "Marker name",
   "Marcador": "Marker",
-  "No existe ese mundo": "That world doesn’t exist",
   "Cambios del marcador": "Marker changes",
+  "No existe ese mundo": "That world doesn’t exist",
   "No existe ese marcador": "That marker doesn’t exist",
 
   // core/db/marks.mjs
@@ -140,9 +140,9 @@ export default {
   "Plataforma": "Platform",
   "Carpeta del mundo": "World folder",
   "Mapa descargado": "Downloaded map",
-  "Ese mundo de la PC ya está en tus mundos": "That world from this PC is already in your worlds",
-  "Cambios del mundo": "World changes",
   "Fecha de apertura": "Date opened",
+  "Cambios del mundo": "World changes",
+  "Ese mundo de la PC ya está en tus mundos": "That world from this PC is already in your worlds",
 
   // core/sync/folder-port.mjs
   "Bedrock Atlas ya no tiene permiso para usar la carpeta de sincronización. Elígela otra vez en Ajustes.": "Bedrock Atlas no longer has permission to use the sync folder. Choose it again in Settings.",
