@@ -78,6 +78,8 @@ export default {
   // core/db/markers.mjs
   "Nombre del marcador": "Marker name",
   "Marcador": "Marker",
+  "Marcadores: falta la lista": "Markers: the list is missing",
+  "Son demasiados marcadores juntos: se pueden {max} a la vez": "Too many markers at once: the limit is {max} at a time",
   "Cambios del marcador": "Marker changes",
   "No existe ese mundo": "That world doesn’t exist",
   "No existe ese marcador": "That marker doesn’t exist",

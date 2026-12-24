@@ -55,6 +55,7 @@ export const TOPICS = perLanguage(() => Object.freeze([
   ...LOOT_ITEMS().map((i) => topic('loot', { item: i.id }, i.name, i.match.enchant ? t('Libro de encantamientos') : i.name, [idWords(i.id), i.words], { meta: t('En qué cofres o criaturas sale'), inside: i.name })),
   topic('loot', { view: 'trims' }, t('Plantillas de armadura'), t('Plantillas de armadura'), ['armor trim smithing template', t('acabados coleccion')]),
   ...[...COLLECTIONS(), ...SINGLES()].map((g) => topic('achievements', { goal: g.id }, g.title, `${t('Logro')} ${g.title}`, [g.en, g.words], { meta: t('Logro que depende de un lugar') })),
+  topic('whatsnew', {}, t('Qué trajo cada versión'), t('Qué trajo cada versión'), [t('actualizar novedades')]),
 ]));
 
 const MIN_LETTERS = 3;

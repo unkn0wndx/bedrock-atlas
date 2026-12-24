@@ -12,6 +12,7 @@ import { Icon, StructureIcon, ToolIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { findBiomes, findCommands } from '../../map/map-finds.mjs';
 import { findIntent } from '../../map/map-intent.mjs';
+import { pasteListHandler } from '../../map/paste-list.mjs';
 import { parseCoords, resultTitle, typeSections, withoutListed } from '../../map/map-search.mjs';
 import { DIM_LABELS, statusLabel } from '../../map/structure-types.mjs';
 import { isTouch } from './is-touch.js';
@@ -116,15 +117,16 @@ const savedKey = (r, i) => `${r.kind}-${r.markerId ?? r.type}-${r.x}-${r.z}-${i}
  *   onPick: (result: object) => void,
  *   onShowType: (type: string) => void,
  *   onDo: (intent: import('../../map/map-intent.mjs').MapIntent) => void,
+ *   onPasteList: (text: string) => void,
  *   genVersion: string,
  *   ask?: { text: string, key: number }|null,
  * }} props
  *   scope: lo que hay en el mapa (typeSections). onPick recibe uno de los resultados que
  *   describe map-search.mjs. onShowType: muestra en el mapa un tipo oculto. onDo: lo que hay que abrir (una
- *   herramienta, buscar lo más cercano). ask: otra pantalla
+ *   herramienta, buscar lo más cercano). onPasteList: se pegó una lista de lugares. ask: otra pantalla
  *   pidió buscar: con `key` nueva, pone ese texto y deja el campo listo para escribir.
  */
-export default function MapSearch({ worldId, genVersion, dim, scope, onPick, onShowType, onDo, ask = null }) {
+export default function MapSearch({ worldId, genVersion, dim, scope, onPick, onShowType, onDo, onPasteList, ask = null }) {
   const id = useId();
   const [text, setText] = useState('');
   /** Marcadores y notas que encontró la base de datos, y con qué texto (null: todavía no se busca). */
@@ -278,6 +280,7 @@ export default function MapSearch({ worldId, genVersion, dim, scope, onPick, onS
         enterKeyHint="search"
         aria-controls={showList ? `${id}-list` : undefined}
         aria-expanded={showList}
+        onPaste={pasteListHandler(onPasteList)}
         onChange={(e) => {
           setText(e.target.value);
           setOpen(true);

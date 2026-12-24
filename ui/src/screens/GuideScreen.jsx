@@ -34,6 +34,7 @@ export default function GuideScreen({ world, page, params, returnTo, onNavigate 
         params={params ?? {}}
         back={back}
         onFind={(place) => onNavigate('map', { intent: findIntent(place), returnTo: { screen: 'guide', page, params, label: guide.title } })}
+        onReviewGeneration={() => onNavigate('worlds', { params: { open: 'generation', worldId: world.id }, returnTo: { screen: 'guide', page, params, label: guide.title } })}
         onOpenGuide={(id, next, label = guide.title) =>
           // Una copia: abrir otra vez lo mismo cuenta como nuevo (guides/kit/opened-with.mjs).
           onNavigate('guide', { page: id, params: next ? { ...next } : null, returnTo: { screen: 'guide', page, params, label } })

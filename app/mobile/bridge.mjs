@@ -15,7 +15,7 @@ import { perLanguage, t } from '../../core/i18n/index.mjs';
 const WORKER_FAILED = perLanguage(() => t('No se pudo iniciar la parte de la app que guarda tus datos.'));
 
 /** Después de estos ya hay algo del usuario que cuidar (storage-care.mjs). */
-const SAVES = ['worlds.add', 'markers.create', 'marks.set'];
+const SAVES = ['worlds.add', 'markers.create', 'markers.createMany', 'marks.set'];
 
 /**
  * Arma un objeto con la forma de window.atlas que habla con `port` (un Worker o algo con

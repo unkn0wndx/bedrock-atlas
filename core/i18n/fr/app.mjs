@@ -544,6 +544,9 @@ export default {
   // ui/src/screens/guides/potions/BrewPlan.jsx
   "Cómo se usa": "Utilisation",
 
+  // ui/src/screens/guides/whatsnew/WhatsNewGuide.jsx
+  "Bioma": "Biome",
+
   // ui/src/screens/home/ContinueCard.jsx
   "Seguir donde te quedaste": "Reprenez où vous en étiez",
   "Tu mapa está listo": "Votre carte est prête",
@@ -581,17 +584,22 @@ export default {
   "Lo último que hiciste": "Votre dernière activité",
   "Guarda dónde está tu casa": "Enregistrez où est votre maison",
   "Con un marcador no la pierdes.": "Avec un repère, vous ne la perdrez pas.",
+  "Trae las coordenadas que ya tienes": "Apportez les coordonnées que vous avez déjà",
+  "Pega tu lista y se vuelven marcadores.": "Collez votre liste et elles deviennent des repères.",
   "Busca la aldea más cercana": "Trouvez le village le plus proche",
   "Desde el centro de tu mapa.": "Depuis le centre de votre carte.",
   "Di dónde estás": "Dites où vous êtes",
   "Te dice hacia dónde caminar.": "L’appli vous indique où marcher.",
   "Para empezar": "Pour commencer",
+  "Tu mundo se actualizó": "Votre monde a été mis à jour",
+  "Ya puede tener {n} cosa nueva": "Il peut maintenant avoir {n} nouveauté",
+  "Ya puede tener {n} cosas nuevas": "Il peut maintenant avoir {n} nouveautés",
+  "Hasta la {version}, como “{name}”.": "Jusqu’à la {version}, comme « {name} ».",
   "Guías del juego": "Guides du jeu",
   "Ver toda la Guía": "Voir tout le Guide",
 
   // ui/src/screens/home/HomeSearch.jsx
   "Buscar lo más cercano en tu mapa": "Trouver le plus proche sur votre carte",
-  "Bioma": "Biome",
   "Busca una función, un marcador o unas coordenadas": "Cherchez une fonction, un repère ou des coordonnées",
   "Me morí, hierro, 184 -96": "Je suis mort, fer, 184 -96",
   "Escribe qué te pasó o qué buscas: me morí, hierro, 184 -96": "Écrivez ce qui vous arrive ou ce que vous cherchez : je suis mort, fer, 184 -96",

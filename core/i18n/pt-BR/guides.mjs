@@ -1143,6 +1143,8 @@ export default {
   "En qué cofres y criaturas sale lo que buscas, y con qué probabilidad.": "Em quais baús e criaturas sai o que você procura, e com que chance.",
   "Logros de lugares": "Conquistas de lugares",
   "Los logros de Bedrock que piden encontrar un lugar, con lo que te falta.": "As conquistas do Bedrock que pedem encontrar um lugar, com o que falta.",
+  "Lo nuevo de tu versión": "As novidades da sua versão",
+  "Qué biomas y estructuras llegaron desde que hiciste tu mundo, y cómo encontrarlos.": "Quais biomas e estruturas chegaram desde que você criou seu mundo, e como encontrá-los.",
 
   // core/guides/villagers/how-to.mjs
   "Sin una cama para él no toma oficio.": "Sem uma cama para ele, não pega profissão.",
@@ -1541,6 +1543,14 @@ export default {
   "Sirve si ese árbol te queda lejos.": "Serve se essa árvore fica longe de você.",
   "Para criar ajolotes.": "Para reproduzir axolotes.",
 
+  // core/guides/whatsnew/updates.mjs
+  "Antes de la 1.16": "Antes da 1.16",
+  "1.16 o 1.17": "1.16 ou 1.17",
+  "De la 1.21 a la 1.21.44": "Da 1.21 à 1.21.44",
+  "De la 1.21.50 a la 26.20": "Da 1.21.50 à 26.20",
+  "26.30 o 26.40": "26.30 ou 26.40",
+  "26.50 o 26.60": "26.50 ou 26.60",
+
   // ui/src/screens/guides/achievements/AchievementsGuide.jsx
   "Lo que sigue": "O próximo",
   "Llevas {done} de {total}": "Você já tem {done} de {total}",
@@ -1906,6 +1916,8 @@ export default {
   "acabados coleccion": "enfeites coleção",
   "Logro": "Conquista",
   "Logro que depende de un lugar": "Conquista que depende de um lugar",
+  "Qué trajo cada versión": "O que cada versão trouxe",
+  "actualizar novedades": "atualizar novidades",
 
   // ui/src/screens/guides/villagers/HaveView.jsx
   "¿Qué te sobra?": "O que está sobrando?",
@@ -1974,4 +1986,24 @@ export default {
   "El de nivel Maestro siempre vende el primero de cada renglón; los demás salen antes.": "O de nível Mestre sempre vende o primeiro de cada linha; os outros saem antes.",
   "En pantanos y selvas no hay aldeas: lleva dos aldeanos y que críen ahí, o cura a un aldeano zombi que haya aparecido ahí. Uno de otro lugar sigue siendo de donde era.": "Em pântanos e selvas não há vilas: leve dois aldeões para se reproduzirem lá, ou cure um aldeão zumbi que tenha aparecido ali. Um de outro lugar continua sendo de onde era.",
   "Se prende al crear o editar el mundo, y después ya no se puede quitar. Hasta la 26.70 no es parte del juego normal.": "Ativa-se ao criar ou editar o mundo, e depois não dá mais para tirar. Até a 26.70 não faz parte do jogo normal.",
+
+  // ui/src/screens/guides/whatsnew/WhatsNewGuide.jsx
+  "Tu mapa todavía no lo dibuja": "Seu mapa ainda não desenha",
+  "Tu mundo todavía no lo tiene": "Seu mundo ainda não tem",
+  "¿Con qué versión se hizo tu mundo?": "Em que versão seu mundo foi criado?",
+  "Elige una versión": "Escolha uma versão",
+  "Se tomó de la generación de tu mapa. Si el mundo es más viejo, cámbiala.": "Foi tirada da geração do seu mapa. Se o mundo for mais antigo, mude.",
+  "La app no lo sabe. Elige la que recuerdes.": "O app não sabe. Escolha a que você lembrar.",
+  "Llegó {n} cosa nueva hasta la {version}.": "Chegou {n} novidade até a {version}.",
+  "Llegaron {n} cosas nuevas hasta la {version}.": "Chegaram {n} novidades até a {version}.",
+  "Entre esas dos versiones no hay biomas ni estructuras nuevos.": "Não há biomas nem estruturas novos entre essas duas versões.",
+  "La lista empieza en la 1.16. Lo que llegó antes no está aquí.": "A lista começa na 1.16. O que chegou antes não está aqui.",
+  "Lo nuevo solo sale en zonas sin explorar": "As novidades só aparecem em áreas não exploradas",
+  "Donde ya habías pasado, el juego deja el terreno como estaba. La app no sabe qué zonas exploraste: si el más cercano cae en una, sigue con «Siguiente» hasta uno en terreno nuevo.": "Por onde você já passou, o jogo deixa o terreno como estava. O app não sabe quais áreas você explorou: se o mais próximo cair em uma delas, siga com “Próximo” até um em terreno novo.",
+  "Con la 1.18, lo ya explorado solo cambió por debajo de Y 0.": "Com a 1.18, o que já estava explorado só mudou abaixo de Y 0.",
+  "Tu mapa se calcula con la generación {genVersion}": "Seu mapa é calculado com a geração {genVersion}",
+  "Por eso todavía no dibuja todo lo nuevo. Puedes pasarlo a una más nueva: antes de cambiar ves cuántas marcas se moverían.": "Por isso ele ainda não desenha todas as novidades. Você pode passar para uma mais nova: antes de mudar, vê quantas marcações sairiam do lugar.",
+  "Desde la {version}": "Desde a {version}",
+  "Solo con un experimento": "Só com um experimento",
+  "En la {version} salen únicamente si tu mundo tiene prendido su experimento. Sin él no están en el juego, aunque el mapa los dibuje.": "Na {version} só aparecem se o seu mundo estiver com o experimento ativado. Sem ele não estão no jogo, mesmo que o mapa os desenhe.",
 };

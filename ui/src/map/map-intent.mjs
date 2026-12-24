@@ -21,11 +21,12 @@ import { perLanguage, t } from '../../../core/i18n/index.mjs';
  *   coordenadas"; zone: el panel "En esta zona"; point-menu: el menú del centro del mapa; spawn:
  *   lo centra
  * @typedef {{ type: 'search', text?: string, dim?: Dim }} SearchIntent
- * @typedef {ToolIntent|PickIntent|MarkerIntent|LayerIntent|PlainIntent|SearchIntent} MapIntent
+ * @typedef {{ type: 'paste-list', text?: string, dim?: Dim }} PasteListIntent  text: la lista, si ya se pegó
+ * @typedef {ToolIntent|PickIntent|MarkerIntent|LayerIntent|PlainIntent|SearchIntent|PasteListIntent} MapIntent
  */
 
 /** Todo lo que se le puede pedir al mapa. */
-export const INTENT_TYPES = Object.freeze(['tool', 'pick', 'marker', 'death', 'goto', 'search', 'filters', 'layer', 'unchecked', 'zone', 'point-menu', 'spawn']);
+export const INTENT_TYPES = Object.freeze(['tool', 'pick', 'marker', 'paste-list', 'death', 'goto', 'search', 'filters', 'layer', 'unchecked', 'zone', 'point-menu', 'spawn']);
 
 /** Las capas que se prenden desde otra pantalla: en qué dimensión y qué se avisa. */
 export const INTENT_LAYERS = perLanguage(() => Object.freeze({

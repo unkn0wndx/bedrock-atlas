@@ -12,7 +12,7 @@
 import { MOBILE_CAPABILITIES } from '../../../core/api/capabilities.mjs';
 import { STRUCTURE_STATUS } from '../../../core/api/contract.mjs';
 import { backupDeviceTag, backupsToRotate, compareNewestFirst, formatBackupName, isOwnBackup, parseBackupName } from '../../../core/backup/index.mjs';
-import { parseMarker, parseMarkerPatch } from '../../../core/db/markers.mjs';
+import { parseMarker, parseMarkerIds, parseMarkerPatch, parseMarkers } from '../../../core/db/markers.mjs';
 import { markKey, mergeMark } from '../../../core/db/marks.mjs';
 import { searchTerms, shorten } from '../../../core/db/search.mjs';
 import { DEFAULT_SETTINGS, parseSettings } from '../../../core/db/settings.mjs';
@@ -585,6 +585,15 @@ export function createMockAtlas(options = {}) {
         return clone(marker);
       },
 
+      async createMany(worldId, inputs) {
+        const parsed = parseMarkers(inputs);
+        findWorld(worldId);
+        const at = nowIso();
+        const added = parsed.map((m) => ({ id: newId('marker'), worldId, ...m, createdAt: at, updatedAt: at }));
+        state.markers.push(...added);
+        return clone(added);
+      },
+
       async update(id, patch) {
         const i = state.markers.findIndex((m) => m.id === id);
         if (i < 0) throw new Error(t('No existe ese marcador'));
@@ -599,6 +608,10 @@ export function createMockAtlas(options = {}) {
         if (!current) return; // ya no está
         state.markers = state.markers.filter((m) => m !== current);
         putTomb(state.deleted.markers, (m) => m.id === id, { id, worldId: current.worldId, deletedAt: nowIso(current.updatedAt) });
+      },
+
+      async removeMany(ids) {
+        for (const id of parseMarkerIds(ids)) await this.remove(id);
       },
     },
 

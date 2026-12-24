@@ -17,6 +17,7 @@
 [data-plate='villagers'] { --plate: #3f6b34; }
 [data-plate='loot'] { --plate: #7a5a12; }
 [data-plate='achievements'] { --plate: #7a2f4a; }
+[data-plate='whatsnew'] { --plate: #8a3f63; }
 
 .plate {
   flex: none;
@@ -136,7 +137,7 @@
 
 .fguide-cards {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 

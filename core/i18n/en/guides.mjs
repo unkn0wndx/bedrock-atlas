@@ -1143,6 +1143,8 @@ export default {
   "En qué cofres y criaturas sale lo que buscas, y con qué probabilidad.": "Which chests and mobs have what you're looking for, and how likely it is.",
   "Logros de lugares": "Location achievements",
   "Los logros de Bedrock que piden encontrar un lugar, con lo que te falta.": "Bedrock achievements that ask you to find a place, and what you still need.",
+  "Lo nuevo de tu versión": "What’s new in your version",
+  "Qué biomas y estructuras llegaron desde que hiciste tu mundo, y cómo encontrarlos.": "Which biomes and structures have arrived since you made your world, and how to find them.",
 
   // core/guides/villagers/how-to.mjs
   "Sin una cama para él no toma oficio.": "They won't take a job without a bed for them.",
@@ -1541,6 +1543,14 @@ export default {
   "Sirve si ese árbol te queda lejos.": "Useful if that tree is far from you.",
   "Para criar ajolotes.": "For breeding axolotls.",
 
+  // core/guides/whatsnew/updates.mjs
+  "Antes de la 1.16": "Before 1.16",
+  "1.16 o 1.17": "1.16 or 1.17",
+  "De la 1.21 a la 1.21.44": "1.21 to 1.21.44",
+  "De la 1.21.50 a la 26.20": "1.21.50 to 26.20",
+  "26.30 o 26.40": "26.30 or 26.40",
+  "26.50 o 26.60": "26.50 or 26.60",
+
   // ui/src/screens/guides/achievements/AchievementsGuide.jsx
   "Lo que sigue": "Up next",
   "Llevas {done} de {total}": "You have {done} of {total}",
@@ -1906,6 +1916,8 @@ export default {
   "acabados coleccion": "trims collection",
   "Logro": "Achievement",
   "Logro que depende de un lugar": "Achievement that depends on a place",
+  "Qué trajo cada versión": "What each version added",
+  "actualizar novedades": "update what’s new",
 
   // ui/src/screens/guides/villagers/HaveView.jsx
   "¿Qué te sobra?": "What do you have extra?",
@@ -1974,4 +1986,24 @@ export default {
   "El de nivel Maestro siempre vende el primero de cada renglón; los demás salen antes.": "The Master level one always sells the first in each row; the others show up earlier.",
   "En pantanos y selvas no hay aldeas: lleva dos aldeanos y que críen ahí, o cura a un aldeano zombi que haya aparecido ahí. Uno de otro lugar sigue siendo de donde era.": "There are no villages in swamps or jungles: take two villagers there to breed, or cure a zombie villager that spawned there. One from somewhere else stays from where it was.",
   "Se prende al crear o editar el mundo, y después ya no se puede quitar. Hasta la 26.70 no es parte del juego normal.": "You turn it on when you create or edit the world, and after that you can't remove it. Up through 26.70 it isn't part of the regular game.",
+
+  // ui/src/screens/guides/whatsnew/WhatsNewGuide.jsx
+  "Tu mapa todavía no lo dibuja": "Your map doesn’t draw it yet",
+  "Tu mundo todavía no lo tiene": "Your world doesn’t have it yet",
+  "¿Con qué versión se hizo tu mundo?": "Which version was your world made in?",
+  "Elige una versión": "Choose a version",
+  "Se tomó de la generación de tu mapa. Si el mundo es más viejo, cámbiala.": "Taken from your map’s generation. If the world is older, change it.",
+  "La app no lo sabe. Elige la que recuerdes.": "The app can’t tell. Choose the one you remember.",
+  "Llegó {n} cosa nueva hasta la {version}.": "{n} new thing arrived up to {version}.",
+  "Llegaron {n} cosas nuevas hasta la {version}.": "{n} new things arrived up to {version}.",
+  "Entre esas dos versiones no hay biomas ni estructuras nuevos.": "There are no new biomes or structures between those two versions.",
+  "La lista empieza en la 1.16. Lo que llegó antes no está aquí.": "The list starts at 1.16. Anything that arrived earlier isn’t here.",
+  "Lo nuevo solo sale en zonas sin explorar": "New things only appear in unexplored areas",
+  "Donde ya habías pasado, el juego deja el terreno como estaba. La app no sabe qué zonas exploraste: si el más cercano cae en una, sigue con «Siguiente» hasta uno en terreno nuevo.": "Where you’ve already been, the game leaves the terrain as it was. The app doesn’t know which areas you’ve explored: if the nearest one falls in one, keep tapping “Next” until you reach new terrain.",
+  "Con la 1.18, lo ya explorado solo cambió por debajo de Y 0.": "With 1.18, explored areas only changed below Y 0.",
+  "Tu mapa se calcula con la generación {genVersion}": "Your map is calculated with generation {genVersion}",
+  "Por eso todavía no dibuja todo lo nuevo. Puedes pasarlo a una más nueva: antes de cambiar ves cuántas marcas se moverían.": "That’s why it doesn’t draw everything new yet. You can move it to a newer one: before changing, you see how many marks would move.",
+  "Desde la {version}": "Since {version}",
+  "Solo con un experimento": "Only with an experiment",
+  "En la {version} salen únicamente si tu mundo tiene prendido su experimento. Sin él no están en el juego, aunque el mapa los dibuje.": "In {version} they only appear if your world has their experiment turned on. Without it they aren’t in the game, even if the map draws them.",
 };

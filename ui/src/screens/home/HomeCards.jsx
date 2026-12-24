@@ -3,6 +3,8 @@
 
 import { useState } from 'react';
 import { featureOf, gameGuideFeatures } from '../../../../core/guide/features.mjs';
+import { GUIDES_KEY, guideData, parseGuides } from '../../../../core/guides/memory.mjs';
+import { countNew, updateNews } from '../../../../core/guides/whatsnew/updates.mjs';
 import Icon from '../../components/Icon.jsx';
 import { keepFocus } from '../../components/keep-focus.js';
 import { StructureIcon } from '../../map/icons.jsx';
@@ -11,7 +13,9 @@ import { findIntent } from '../../map/map-intent.mjs';
 import { PIN_ICON_PX } from '../../map/pin-sprites.mjs';
 import FeatureIcon, { FeatureSlot } from '../guide/FeatureIcon.jsx';
 import { byDay, pendingStructures, recentActivity } from './home-data.mjs';
-import { perLanguage, t } from '../../../../core/i18n/index.mjs';
+import { readStorage } from '../map/storage.js';
+import { targetLabel } from '../../map/nearest-tool.mjs';
+import { perLanguage, t, tn } from '../../../../core/i18n/index.mjs';
 
 const MAX_PENDING = 3;
 
@@ -126,6 +130,7 @@ export function RecentCard({ world, marks, markers, onShow }) {
 /** Lo primero que conviene hacer en un mundo sin nada anotado. */
 const FIRST_STEPS = perLanguage(() => [
   { id: 'add-marker', title: t('Guarda dónde está tu casa'), meta: t('Con un marcador no la pierdes.'), intent: { type: 'marker', initial: { category: 'base' } } },
+  { id: 'paste-list', title: t('Trae las coordenadas que ya tienes'), meta: t('Pega tu lista y se vuelven marcadores.'), intent: { type: 'paste-list' } },
   { id: 'nearest', title: t('Busca la aldea más cercana'), meta: t('Desde el centro de tu mapa.'), intent: findIntent({ kind: 'structure', id: 'village', dim: 'overworld' }) },
   { id: 'here', title: t('Di dónde estás'), meta: t('Te dice hacia dónde caminar.'), intent: { type: 'tool', tool: 'here' } },
 ]);
@@ -138,6 +143,28 @@ export function StartCard({ onIntent }) {
         {FIRST_STEPS().map((s) => (
           <Row key={s.id} icon={<FeatureIcon icon={featureOf(s.id).icon} />} title={s.title} meta={s.meta} onPick={() => onIntent(s.intent)} />
         ))}
+      </ul>
+    </Card>
+  );
+}
+
+/**
+ * El mundo se actualizó y ya tiene cosas que su mapa no conocía. Sale hasta que se abre la guía.
+ * @param {{ world: object, onOpen: () => void }} props
+ */
+export function NewsCard({ world, onOpen }) {
+  const [news] = useState(() => updateNews(world, guideData(parseGuides(readStorage(GUIDES_KEY)), world.id, 'whatsnew')));
+  if (!news) return null;
+  const [first] = news.groups[0].items;
+  return (
+    <Card id="inicio-nuevo" title={t('Tu mundo se actualizó')}>
+      <ul className="home-rows">
+        <Row
+          icon={<FeatureIcon icon="guide:whatsnew" />}
+          title={tn(countNew(news), 'Ya puede tener {n} cosa nueva', 'Ya puede tener {n} cosas nuevas')}
+          meta={t('Hasta la {version}, como “{name}”.', { version: world.gameVersion, name: targetLabel(first) })}
+          onPick={onOpen}
+        />
       </ul>
     </Card>
   );

@@ -137,6 +137,11 @@ const GUIDE_SEARCH = perLanguage(() => ({
     words: t('logro trofeo biomas explorar visitar platino'),
     asks: [t('qué logros me faltan'), t('visitar 17 biomas'), t('visitar todos los océanos')],
   },
+  whatsnew: {
+    short: t('Lo nuevo'),
+    words: t('actualizar actualizacion version novedades nuevo mundo viejo biomas estructuras'),
+    asks: [t('actualicé mi mundo'), t('qué hay de nuevo'), t('mi mundo es viejo')],
+  },
 }));
 
 const guideFeature = ({ id, title, summary }) =>
@@ -819,6 +824,31 @@ export const FEATURES = perLanguage(() => Object.freeze([
     open: { screen: 'map', intent: { type: 'marker' } },
     requires: null,
     covers: ['menu:marker'],
+  },
+  {
+    id: 'paste-list',
+    category: 'markers',
+    title: t('Pegar una lista'),
+    short: t('Pegar una lista'),
+    icon: 'copy',
+    summary: t('Convierte las coordenadas de tus notas en marcadores, todas juntas.'),
+    where: t('Mapa, en «Agregar marcador»'),
+    needs: [{ icon: 'note', label: t('Tus coordenadas') }],
+    gives: { icon: 'marker:house', label: t('Un marcador por renglón') },
+    when: [t('Tienes tus coordenadas en una libreta, un chat o las notas del teléfono.')],
+    steps: [
+      [t('Toca «Pegar una lista»'), t('Está en «Agregar marcador». También se abre si pegas tu lista en el buscador de Inicio o del mapa.')],
+      [t('Pega tus coordenadas'), t('Una por renglón, como «Base 120 64 -340». Un renglón que diga Nether o End vale para los que siguen.')],
+      [t('Toca «Revisar la lista»'), t('Corrige nombre, coordenadas, dimensión o categoría. Lo que ya tienes en ese lugar sale sin la marca y no se agrega.')],
+      [t('Arregla lo que no se entendió'), t('Queda abajo, tal como lo escribiste. Corrígelo y toca «Leer otra vez».')],
+      [t('Guárdalos'), t('Se guardan todos o ninguno, hasta 200 a la vez. «Deshacer», en el aviso, los quita todos.')],
+    ],
+    note: t('Lo que quede sin leer sigue en «Pegar una lista» hasta que cierres la app.'),
+    words: t('importar libreta notas copiar varios marcadores coordenadas excel tabla texto'),
+    asks: [t('tengo mis coordenadas en una libreta'), t('quiero agregar muchos marcadores')],
+    open: { screen: 'map', intent: { type: 'paste-list' } },
+    requires: null,
+    covers: [],
   },
   {
     id: 'marker-style',

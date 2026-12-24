@@ -269,10 +269,15 @@ export async function createMobileServices({
     markers: {
       list: (worldId, dim) => exclusive(async () => r().markers.list(worldId, dim)),
       create: (worldId, input) => afterChange(exclusive(async () => r().markers.create(worldId, input))),
+      createMany: (worldId, inputs) => afterChange(exclusive(async () => r().markers.createMany(worldId, inputs))),
       update: (id, patch) => afterChange(exclusive(async () => r().markers.update(id, patch))),
       remove: (id) =>
         afterChange(exclusive(async () => {
           r().markers.remove(id);
+        })),
+      removeMany: (ids) =>
+        afterChange(exclusive(async () => {
+          r().markers.removeMany(ids);
         })),
     },
 

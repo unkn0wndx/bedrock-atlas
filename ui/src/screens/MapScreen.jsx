@@ -33,6 +33,7 @@ import { markerCopy, withMarkerId } from '../map/marker-undo.mjs';
 import { nearestStart } from '../map/nearest-tool.mjs';
 import { portalsPartlySavedNotice, portalsRemovedNotice, portalsSavedNotice } from '../map/nether-tool.mjs';
 import { LAYER_PIXEL_ICONS } from '../map/pixel-icons.mjs';
+import { leftoverOf, pastedNotice, pastedUndoneNotice, rememberLeftover } from '../map/paste-list.mjs';
 import { portalsOf } from '../map/portals-tool.mjs';
 import { DIM_LABELS, isListedType, statusLabel, typeInfo } from '../map/structure-types.mjs';
 import { activeTypesFor, emptyViewHint, filterSections } from '../map/type-filter.mjs';
@@ -51,6 +52,7 @@ import MapSearch from './map/MapSearch.jsx';
 import MapSheet from './map/MapSheet.jsx';
 import MapToolsMenu from './map/MapToolsMenu.jsx';
 import StructureFilter from './map/StructureFilter.jsx';
+import PasteListDialog from './map/PasteListDialog.jsx';
 import ToolPanel from './map/ToolPanel.jsx';
 import { useEngineClient } from './map/use-engine-client.js';
 import { useHere } from './map/use-here.js';
@@ -176,6 +178,8 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
   /** Diálogos y menús abiertos (null: cerrado). */
   const [markerDialog, setMarkerDialog] = useState(null);
   const [goTo, setGoTo] = useState(null);
+  /** "Pegar una lista": { text } con lo que ya trae. */
+  const [pasteList, setPasteList] = useState(null);
   /** Menú del punto: { x, z, sx, sy, markerId? }. */
   const [pointMenu, setPointMenu] = useState(null);
   /** Menú del botón "Herramientas": { sx, sy } del botón. */
@@ -530,6 +534,26 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     setNotice(id ? t('Marcador “{name}” actualizado', { name: m.name }) : t('Marcador “{name}” guardado', { name: m.name }));
   };
 
+  // "Pegar una lista": todos o ninguno, y un solo "Deshacer". El error se ve en el diálogo.
+  const savePasted = async (list, leftover) => {
+    const created = await data.createMarkerBatch(list);
+    rememberLeftover(world.id, leftover.text);
+    setPasteList(null);
+    setLayer('markers', true);
+    const here = created.filter((m) => m.dim === dim);
+    const shown = here.length ? here : created.filter((m) => m.dim === created[0].dim);
+    select(null);
+    toolData.onShowPoints(shown[0].dim, shown);
+    setNotice(pastedNotice(created.length, leftover.lines), () => removePasted(created));
+  };
+  const removePasted = (list) =>
+    attempt('paste-list', t('No se pudieron quitar los marcadores de la lista'), async () => {
+      const ids = list.map((m) => m.id);
+      await data.removeMarkerBatch(ids);
+      setSelection((s) => (s?.kind === 'marker' && ids.includes(s.id) ? null : s));
+      setNotice(pastedUndoneNotice(ids.length));
+    });
+
   // "Morí aquí" desde Inicio o la guía: el marcador queda como destino de "Estoy aquí".
   const saveDeath = async (values) => {
     const { created, error } = await data.createMarkers([values]);
@@ -693,6 +717,9 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
       case 'marker':
         setMarkerDialog({ ...centerOfView(), y: null, ...asked.initial });
         break;
+      case 'paste-list':
+        openPasteList(asked.text);
+        break;
       case 'death':
         setMarkerDialog(deathDraft(here.me, dim, new Date()));
         break;
@@ -735,6 +762,12 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     }
   }
 
+  /** Sin texto, sigue con lo que quedó sin entender la vez pasada. */
+  function openPasteList(text = leftoverOf(world.id)) {
+    setMarkerDialog(null);
+    setPasteList({ text });
+  }
+
   /** Centra otra dimensión en un punto (o esta, si ya es la que se ve). */
   const viewAt = (p) => ({ cx: p.x + 0.5, cz: p.z + 0.5, bpp: Math.min(bpp, PLACE_BPP) });
 
@@ -768,6 +801,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
   };
 
   const closeMarkerDialog = useCallback(() => setMarkerDialog(null), []);
+  const closePasteList = useCallback(() => setPasteList(null), []);
   const closeGoTo = useCallback(() => setGoTo(null), []);
   const closePointMenu = useCallback(() => setPointMenu(null), []);
   const closeToolsMenu = useCallback(() => setToolsMenu(null), []);
@@ -834,6 +868,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
             onPick={onSearchPick}
             onShowType={showType}
             onDo={setFound}
+            onPasteList={openPasteList}
             ask={searchAsk}
           />
         }
@@ -996,7 +1031,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
         {layout === 'sheet' && toast}
       </div>
       {markerDialog && (
-        <MarkerDialog initial={markerDialog} dimLabel={DIM_LABELS()[dim]} onSubmit={(values) => (markerDialog.death ? saveDeath(values) : saveMarker(values, markerDialog.id))} onClose={closeMarkerDialog} />
+        <MarkerDialog initial={markerDialog} dimLabel={DIM_LABELS()[dim]} onSubmit={(values) => (markerDialog.death ? saveDeath(values) : saveMarker(values, markerDialog.id))} onPasteList={() => openPasteList()} onClose={closeMarkerDialog} />
       )}
       {goTo && (
         <GoToDialog
@@ -1009,6 +1044,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
           onClose={closeGoTo}
         />
       )}
+      {pasteList && <PasteListDialog text={pasteList.text} dim={dim} markers={worldMarkers} onSave={savePasted} onClose={closePasteList} />}
     </div>
   );
 }

@@ -24,6 +24,7 @@ const OPENS = {
     if (view) return s.view === view;
     return want ? s.want === want : s.view === 'jobs' && s.job === job;
   },
+  whatsnew: () => true,
 };
 
 test('cada guía del juego tiene temas, y todos se abren', () => {

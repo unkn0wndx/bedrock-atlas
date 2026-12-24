@@ -78,6 +78,8 @@ export default {
   // core/db/markers.mjs
   "Nombre del marcador": "Nom du repère",
   "Marcador": "Repère",
+  "Marcadores: falta la lista": "Repères : il manque la liste",
+  "Son demasiados marcadores juntos: se pueden {max} a la vez": "Trop de repères à la fois : la limite est de {max}",
   "Cambios del marcador": "Modifications du repère",
   "No existe ese mundo": "Ce monde n’existe pas",
   "No existe ese marcador": "Ce repère n’existe pas",

@@ -68,7 +68,7 @@ The tools are on the map, under the wrench button, and some also with a right cl
 
 *Home* has a search box that understands situations, such as "I died", and also takes coordinates and items. Below it are a quick bar, the place where you left the map, and what you still have to finish. *Guide* explains everything the app does step by step, and its *Try it* button opens that exact feature.
 
-### Includes seven game guides
+### Includes eight game guides
 
 ![Mining guide with the best height for diamonds](docs/screenshots/guia-minar.png)
 
@@ -81,6 +81,7 @@ Made for Bedrock Edition and adjusted to the version of your world:
 - **Villagers:** which profession gives you what you want and which block it needs.
 - **Where do I get…?:** choose an item and see which chests and mobs have it and how likely it is. It also has a checklist for the armor trims.
 - **Location achievements:** the Bedrock achievements that ask you to find a place, with what you still need and a button to find it on your map.
+- **What’s new in your version:** which biomes and structures have arrived since you made your world, and where the nearest one is.
 
 ### Backs up and syncs your notes
 

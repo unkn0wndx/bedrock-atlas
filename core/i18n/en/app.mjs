@@ -544,6 +544,9 @@ export default {
   // ui/src/screens/guides/potions/BrewPlan.jsx
   "Cómo se usa": "How to use it",
 
+  // ui/src/screens/guides/whatsnew/WhatsNewGuide.jsx
+  "Bioma": "Biome",
+
   // ui/src/screens/home/ContinueCard.jsx
   "Seguir donde te quedaste": "Pick up where you left off",
   "Tu mapa está listo": "Your map is ready",
@@ -581,17 +584,22 @@ export default {
   "Lo último que hiciste": "The last things you did",
   "Guarda dónde está tu casa": "Save where your house is",
   "Con un marcador no la pierdes.": "With a marker you won’t lose it.",
+  "Trae las coordenadas que ya tienes": "Bring the coordinates you already have",
+  "Pega tu lista y se vuelven marcadores.": "Paste your list and they become markers.",
   "Busca la aldea más cercana": "Find the nearest village",
   "Desde el centro de tu mapa.": "From the center of your map.",
   "Di dónde estás": "Say where you are",
   "Te dice hacia dónde caminar.": "It tells you which way to walk.",
   "Para empezar": "To get started",
+  "Tu mundo se actualizó": "Your world was updated",
+  "Ya puede tener {n} cosa nueva": "It can now have {n} new thing",
+  "Ya puede tener {n} cosas nuevas": "It can now have {n} new things",
+  "Hasta la {version}, como “{name}”.": "Up to {version}, such as “{name}”.",
   "Guías del juego": "Game guides",
   "Ver toda la Guía": "See the whole Guide",
 
   // ui/src/screens/home/HomeSearch.jsx
   "Buscar lo más cercano en tu mapa": "Find the nearest on your map",
-  "Bioma": "Biome",
   "Busca una función, un marcador o unas coordenadas": "Search for a feature, a marker or coordinates",
   "Me morí, hierro, 184 -96": "I died, iron, 184 -96",
   "Escribe qué te pasó o qué buscas: me morí, hierro, 184 -96": "Type what happened or what you’re looking for: I died, iron, 184 -96",
