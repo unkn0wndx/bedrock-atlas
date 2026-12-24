@@ -498,6 +498,8 @@ export default {
   "No se pudo cambiar el ajuste": "Impossible de modifier le réglage",
   "No se pudieron leer tus marcas: {error}": "Impossible de lire vos marquages : {error}",
   "Leyendo tus marcas…": "Lecture de vos marquages…",
+  "No se pudieron calcular las estructuras de una parte del mapa": "Impossible de calculer les structures d’une partie de la carte",
+  "No se pudo calcular una parte del mapa": "Impossible de calculer une partie de la carte",
   "No se pudieron copiar las coordenadas": "Impossible de copier les coordonnées",
   "Coordenadas copiadas: {text}": "Coordonnées copiées : {text}",
   "No se pudieron guardar los portales": "Impossible d’enregistrer les portails",

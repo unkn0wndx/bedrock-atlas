@@ -498,6 +498,8 @@ export default {
   "No se pudo cambiar el ajuste": "Couldn’t change the setting",
   "No se pudieron leer tus marcas: {error}": "Couldn’t read your marks: {error}",
   "Leyendo tus marcas…": "Reading your marks…",
+  "No se pudieron calcular las estructuras de una parte del mapa": "Couldn’t calculate the structures in part of the map",
+  "No se pudo calcular una parte del mapa": "Couldn’t calculate part of the map",
   "No se pudieron copiar las coordenadas": "Couldn’t copy the coordinates",
   "Coordenadas copiadas: {text}": "Coordinates copied: {text}",
   "No se pudieron guardar los portales": "Couldn’t save the portals",

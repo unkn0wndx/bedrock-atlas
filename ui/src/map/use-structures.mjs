@@ -18,10 +18,12 @@ const MAX_STRUCTURE_TILES = 200;
  * @param {Set<string>} types
  * @param {import('./view.mjs').Rect|null} rect
  * @param {import('./tile-cache.mjs').LruCache|null} cache
+ * @param {(err: Error, retry: () => void) => void} [onError]  no se pudieron calcular; `retry` las pide otra vez
  * @returns {{ type: string, x: number, z: number }[]}
  */
-export function useStructurePredictions(client, world, dim, types, rect, cache) {
+export function useStructurePredictions(client, world, dim, types, rect, cache, onError) {
   const [version, setVersion] = useState(0);
+  const [attempt, setAttempt] = useState(0);
 
   const worldKey = world ? `${world.genVersion}|${world.seed}` : '';
   const typeList = useMemo(() => [...types].sort(), [types]);
@@ -50,10 +52,13 @@ export function useStructurePredictions(client, world, dim, types, rect, cache) 
           for (const type of missing) cache.set(`${worldKey}|${dim}|${type}|${t.sx}|${t.sz}`, res[type] ?? []);
           setVersion((v) => v + 1);
         })
-        .catch(() => {});
+        .catch((err) => {
+          // Si el motor no arrancó, ya lo avisa client.onFailure.
+          if (!client.failure) onError?.(err, () => setAttempt((n) => n + 1));
+        });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, cache, worldKey, dim, typesKey, tilesKey]);
+  }, [client, cache, worldKey, dim, typesKey, tilesKey, attempt]);
 
   return useMemo(() => {
     const out = [];

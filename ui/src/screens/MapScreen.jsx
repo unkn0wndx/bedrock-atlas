@@ -223,7 +223,23 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
 
   const bpp = viewInfo?.bpp ?? DEFAULT_BPP;
   const active = useMemo(() => activeTypesFor(typesHere, enabled, bpp), [typesHere, enabled, bpp]);
-  const predictions = useStructurePredictions(client, worldArg, dim, active.predicted, viewInfo?.rect ?? null, structures);
+  const onStructuresError = useCallback(
+    (err, retry) =>
+      fail('structures', t('No se pudieron calcular las estructuras de una parte del mapa'), err, () => {
+        closeAlert('structures');
+        retry();
+      }),
+    [fail, closeAlert],
+  );
+  const onTileError = useCallback(
+    (err) =>
+      fail('tiles', t('No se pudo calcular una parte del mapa'), err, () => {
+        closeAlert('tiles');
+        mapRef.current?.retryTiles();
+      }),
+    [fail, closeAlert],
+  );
+  const predictions = useStructurePredictions(client, worldArg, dim, active.predicted, viewInfo?.rect ?? null, structures, onStructuresError);
   const items = useMemo(
     () =>
       viewInfo
@@ -813,6 +829,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
             showSlimeChunks={slimes && dim === 'overworld'}
             showTerrain={terrain && dim === 'overworld'}
             onViewChange={onViewChange}
+            onTileError={onTileError}
             onCenterSpawn={() => spawn && camera.centerOn(spawn.x, spawn.z)}
             onGoTo={() => setGoTo(centerOfView())}
             onSnapshot={canSnapshot ? saveSnapshot : undefined}

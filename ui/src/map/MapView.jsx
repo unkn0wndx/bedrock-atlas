@@ -23,6 +23,7 @@ import { drawGroup, drawPin, readStatusColors } from './pin-sprites.mjs';
 import PinLayer from './PinLayer.jsx';
 import { createSlimeChunks } from './slime-chunks.mjs';
 import { STATUS_INFO } from './structure-types.mjs';
+import { createTileFailures, tileProgress } from './tile-failures.mjs';
 import {
   SCALES,
   TILE_CELLS,
@@ -154,6 +155,7 @@ export default function MapView({
   onPointMenu,
   menuPoint = null,
   touch = false,
+  onTileError,
   label = t('Mapa de la semilla'),
   children,
 }) {
@@ -174,6 +176,9 @@ export default function MapView({
   propsRef.current = { client, world, dim, tileStore, showChunkGrid, showGridLines, showSlimeChunks, showTerrain, items, markers, measure, pick, onPointMenu, menuPoint, selection };
   const onViewChangeRef = useRef(onViewChange);
   onViewChangeRef.current = onViewChange;
+  const onTileErrorRef = useRef(onTileError);
+  onTileErrorRef.current = onTileError;
+  const [failures] = useState(() => createTileFailures());
   const disposedRef = useRef(false);
   const loadingRef = useRef(false);
   const rafRef = useRef(0);
@@ -250,7 +255,7 @@ export default function MapView({
       const jobKey = `t|${key}`;
       if (keep.has(jobKey)) return;
       keep.add(jobKey);
-      if (store.has(key)) return;
+      if (store.has(key) || failures.has(key)) return;
       if (c.has(jobKey)) {
         c.reprioritize(jobKey, priority);
         return;
@@ -269,8 +274,11 @@ export default function MapView({
           requestDrawRef.current();
           if (terrain) showCoordsRef.current(); // ya se sabe la altura bajo el cursor
         })
-        .catch(() => {
-          // Los fallos del motor se avisan con client.onFailure.
+        .catch((err) => {
+          // Si el motor no arrancó, ya lo avisa client.onFailure.
+          if (c.failure || disposedRef.current) return;
+          if (failures.add(key)) onTileErrorRef.current?.(err);
+          requestDrawRef.current(); // pide otra vez el cuadro, o quita "Calculando el mapa…"
         });
     };
     const rect = visibleRect(v);
@@ -284,7 +292,7 @@ export default function MapView({
     const ring = { x0: rect.x0 - span, z0: rect.z0 - span, x1: rect.x1 + span, z1: rect.z1 + span };
     for (const tile of tilesForRect(ring, scale)) ask(scale, tile.tx, tile.tz, 1000 + tile.d);
     c.retain('t|', keep);
-  }, []);
+  }, [failures]);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -308,8 +316,7 @@ export default function MapView({
     const scale = pickScale(v.bpp);
     const rect = visibleRect(v);
     const targets = tilesForRect(rect, scale);
-    let missing = 0;
-    for (const tile of targets) if (!store.has(tileKey(wk, d, scale, tile.tx, tile.tz))) missing++;
+    const { missing, loading: isLoading } = tileProgress(targets.map((tile) => tileKey(wk, d, scale, tile.tx, tile.tz)), store, failures);
 
     if (missing) {
       // Mientras llega el relieve, el mapa de siempre.
@@ -394,13 +401,12 @@ export default function MapView({
     // así que también sale en la foto del mapa.
     if (coordGrid) drawGrid(ctx, v, dpr, gridColorsFrom(sectionRef.current && getComputedStyle(sectionRef.current)));
 
-    const isLoading = missing > 0;
     if (isLoading !== loadingRef.current) {
       loadingRef.current = isLoading;
       setLoading(isLoading);
     }
     requestTiles(v, scale, targets, missing);
-  }, [requestTiles]);
+  }, [requestTiles, failures]);
 
   const requestDrawRef = useRef(() => {});
   requestDrawRef.current = () => {
@@ -506,6 +512,11 @@ export default function MapView({
       },
       zoomBy: (factor) => zoomAround(factor),
       snapshot: () => takeSnapshot(),
+      // Vuelve a pedir los cuadros que no se pudieron calcular (onTileError).
+      retryTiles: () => {
+        failures.clear();
+        requestDrawRef.current();
+      },
       // El foco del teclado al ícono elegido o, si no se ve en el mapa, al mapa.
       focusSelected: () => {
         if (!pinsRef.current?.focusSelected()) focusMap();
