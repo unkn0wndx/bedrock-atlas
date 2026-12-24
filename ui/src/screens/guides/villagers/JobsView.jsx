@@ -5,8 +5,9 @@ import { PixelIcon } from '../../../map/icons.jsx';
 import { traderFacts } from '../../../../../core/guides/villagers/how-to.mjs';
 import { JOBS, WANDERING_TRADER, jobInfo, levelName, sellerName } from '../../../../../core/guides/villagers/jobs.mjs';
 import { jobLevels } from '../../../../../core/guides/villagers/search.mjs';
+import { Picker, usePicker } from '../kit/Picker.jsx';
 import Slot from '../kit/Slot.jsx';
-import { BlockRecipe, ExperimentNote, Picker, TradeRow, jobRows, usePicker } from './parts.jsx';
+import { BlockRecipe, ExperimentNote, TradeRow, jobRows } from './parts.jsx';
 import { t } from '../../../../../core/i18n/index.mjs';
 
 export default function JobsView({ state, change, goTo, version, world, onFind }) {
@@ -14,7 +15,7 @@ export default function JobsView({ state, change, goTo, version, world, onFind }
   const picker = usePicker(job !== null);
 
   return (
-    <div className="villagers-split">
+    <div className="guide-split">
       <Picker title={t('Oficios')} picker={picker} chosen={job && { name: sellerName(job), rows: jobRows(job) }} change={t('Ver otro')}>
         <div className="slot-grid">
           {[...JOBS(), WANDERING_TRADER()].map((j) => (
@@ -32,7 +33,7 @@ export default function JobsView({ state, change, goTo, version, world, onFind }
         </div>
       </Picker>
 
-      <div className="villagers-result">
+      <div className="guide-result">
         {job ? (
           <JobDetail key={job} job={job} version={version} world={world} onFind={onFind} goTo={goTo} headRef={picker.result} />
         ) : (

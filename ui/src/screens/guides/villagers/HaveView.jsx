@@ -5,9 +5,10 @@ import { ITEMS } from '../../../../../core/guides/villagers/items.mjs';
 import { toggled } from '../../../../../core/guides/villagers/memory.mjs';
 import { COMMON_SPARES, findBuyers, searchSpares } from '../../../../../core/guides/villagers/search.mjs';
 import { keepFocus } from '../../../components/keep-focus.js';
+import { SearchField } from '../kit/Picker.jsx';
 import Slot from '../kit/Slot.jsx';
 import SellerCard from './SellerCard.jsx';
-import { SearchField, itemRows } from './parts.jsx';
+import { itemRows } from './parts.jsx';
 import { t, tn } from '../../../../../core/i18n/index.mjs';
 
 export default function HaveView({ state, change, goTo, version }) {
@@ -28,7 +29,7 @@ export default function HaveView({ state, change, goTo, version }) {
   const toggle = (id) => change((s) => ({ have: toggled(s.have, id) }));
 
   return (
-    <div className="villagers-split">
+    <div className="guide-split">
       <section className="guide-card">
         <h2>{t('¿Qué te sobra?')}</h2>
         <SearchField label={t('Escribe o elige todo lo que tengas')} value={query} onChange={setQuery} onEnter={() => query.trim() && found[0] && toggle(found[0])} />
@@ -67,7 +68,7 @@ export default function HaveView({ state, change, goTo, version }) {
         </div>
       </section>
 
-      <div className="villagers-result">
+      <div className="guide-result">
         <h2 className="guide-subtitle" ref={result} tabIndex={-1} aria-live="polite">
           {sellers.length ? tn(sellers.length, 'A quién vendérselo: {n} opción', 'A quién vendérselo: {n} opciones') : t('A quién vendérselo')}
         </h2>

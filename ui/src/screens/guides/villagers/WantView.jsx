@@ -3,10 +3,11 @@
 import { useState } from 'react';
 import { BOOKS_NEVER_SOLD } from '../../../../../core/guides/villagers/jobs.mjs';
 import { findSellers, searchSpares, searchWants, wantInfo } from '../../../../../core/guides/villagers/search.mjs';
+import { Picker, SearchField, usePicker } from '../kit/Picker.jsx';
 import Slot from '../kit/Slot.jsx';
 import SellerCard from './SellerCard.jsx';
 import { ITEM_ICONS } from './icons.mjs';
-import { ExperimentNote, Picker, SearchField, usePicker } from './parts.jsx';
+import { ExperimentNote } from './parts.jsx';
 import { perLanguage, t } from '../../../../../core/i18n/index.mjs';
 
 const PRICES = perLanguage(() => t('Son los precios normales: suben si compras mucho lo mismo y bajan con descuentos.'));
@@ -34,7 +35,7 @@ export default function WantView({ state, change, goTo, version, world, onFind, 
   }
 
   return (
-    <div className="villagers-split">
+    <div className="guide-split">
       <Picker title={t('¿Qué buscas?')} picker={picker} chosen={info && { name: info.name, rows: ITEM_ICONS()[info.icon] }} change={t('Buscar otra cosa')}>
         <SearchField label={t('Escribe o elige')} value={query} onChange={setQuery} onEnter={() => query.trim() && found[0] && pick(found[0].id)} />
         {found.length > 0 ? (
@@ -48,7 +49,7 @@ export default function WantView({ state, change, goTo, version, world, onFind, 
         )}
       </Picker>
 
-      <div className="villagers-result">
+      <div className="guide-result">
         <h2 className="guide-subtitle" ref={picker.result} tabIndex={-1} aria-live="polite">
           {info ? (want === 'emerald' ? t('Para ganar esmeraldas') : t('Quién vende: {name}', { name: info.name })) : t('Quién lo vende')}
         </h2>
