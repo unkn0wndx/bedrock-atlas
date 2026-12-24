@@ -9,6 +9,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, mergeConfig } from 'vite';
+import { sqlitePatch } from '../../platform/mobile/sqlite-patch.mjs';
 import base from '../../ui/vite.config.mjs';
 
 export const OUT_DIR = fileURLToPath(new URL('../../dist-web', import.meta.url));
@@ -74,7 +75,8 @@ export default mergeConfig(
   base,
   defineConfig({
     publicDir: fileURLToPath(new URL('./public', import.meta.url)),
-    plugins: [web],
+    plugins: [web, sqlitePatch()],
+    worker: { plugins: () => [sqlitePatch()] },
     define: { __ATLAS_APP_VERSION__: JSON.stringify(VERSION) },
     optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
     build: { outDir: OUT_DIR },
