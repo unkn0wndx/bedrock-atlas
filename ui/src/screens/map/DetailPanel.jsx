@@ -14,6 +14,7 @@ import { NOTE_MAX, limitHint } from '../../map/text-limits.mjs';
 import { coordinateProblem } from '../../map/tool-text.js';
 import { distance } from '../../map/view.mjs';
 import ItemButton, { axis as c } from './ItemButton.jsx';
+import { canCount } from '../../map/zone-text.mjs';
 import ZoneSummary from './ZoneSummary.jsx';
 import { ColorPicker } from './MarkerStylePicker.jsx';
 import SignedNumberInput from './SignedNumberInput.jsx';
@@ -582,32 +583,34 @@ export default function DetailPanel({
         )}
       </ZoneSummary>
 
-      <div className="map-progress">
-        <div className="map-progress-head">
-          <span className="map-progress-title">{t('Progreso en esta zona')}</span>
-          <span className="map-progress-count">
-            {t('{checked} de {total} revisadas', { checked: progress.checked, total: progress.total })}
-          </span>
-        </div>
-        <div
-          className="map-progress-bar"
-          role="progressbar"
-          aria-label={t('Estructuras revisadas en esta zona')}
-          aria-valuemin={0}
-          aria-valuemax={progress.total}
-          aria-valuenow={progress.checked}
-        >
-          <div style={{ width: `${progress.pct}%` }} />
-        </div>
-        {hiddenByZoom && <p className="map-zone-hint">{t('Acércate para contar todas las estructuras de la zona.')}</p>}
-        <div className="map-progress-counts">
-          {STATUS_INFO().map((s) => (
-            <span key={s.key}>
-              {s.label} <strong>{progress.counts[s.key] ?? 0}</strong>
+      {canCount(progress, typeFilter?.farTypes) && (
+        <div className="map-progress">
+          <div className="map-progress-head">
+            <span className="map-progress-title">{t('Progreso en esta zona')}</span>
+            <span className="map-progress-count">
+              {t('{checked} de {total} revisadas', { checked: progress.checked, total: progress.total })}
             </span>
-          ))}
+          </div>
+          <div
+            className="map-progress-bar"
+            role="progressbar"
+            aria-label={t('Estructuras revisadas en esta zona')}
+            aria-valuemin={0}
+            aria-valuemax={progress.total}
+            aria-valuenow={progress.checked}
+          >
+            <div style={{ width: `${progress.pct}%` }} />
+          </div>
+          {hiddenByZoom && <p className="map-zone-hint">{t('Acércate para contar todas las estructuras de la zona.')}</p>}
+          <div className="map-progress-counts">
+            {STATUS_INFO().map((s) => (
+              <span key={s.key}>
+                {s.label} <strong>{progress.counts[s.key] ?? 0}</strong>
+              </span>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
     </aside>
   );
 }

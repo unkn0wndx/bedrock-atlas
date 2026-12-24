@@ -5,7 +5,7 @@ import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { MARKER_BATCH_MAX, MARKER_CATEGORIES } from '../../../../core/api/contract.mjs';
 import Modal, { useRequestClose } from '../../components/Modal.jsx';
 import { Icon } from '../../map/icons.jsx';
-import { correctedText, PASTE_MAX, pendingReason, pendingText, readRows, reviewRows } from '../../map/paste-list.mjs';
+import { correctedText, PASTE_MAX, pendingReason, pendingSummary, pendingText, readRows, reviewRows } from '../../map/paste-list.mjs';
 import { DIM_LABELS, MARKER_CATEGORY_LABELS } from '../../map/structure-types.mjs';
 import { NAME_MAX, limitHint } from '../../map/text-limits.mjs';
 import SignedNumberInput from './SignedNumberInput.jsx';
@@ -236,6 +236,7 @@ export default function PasteListDialog({ text: startText, dim: startDim, marker
             <p className="paste-summary" tabIndex={-1}>
               {tn(chosen.length, 'Se va a agregar {n} lugar.', 'Se van a agregar {n} lugares.')}
               {outside > 0 && ` ${tn(outside, '{n} queda fuera: no tiene la marca.', '{n} quedan fuera: no tienen la marca.')}`}
+              {pending.length > 0 && ` ${pendingSummary(pending)}`}
             </p>
             <label className="paste-all">
               <span>{t('Categoría para todos')}</span>

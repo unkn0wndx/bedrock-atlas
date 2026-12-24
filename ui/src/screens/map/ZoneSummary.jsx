@@ -14,8 +14,9 @@ import { visibleOfType } from '../../map/map-search.mjs';
 import { markerIconId } from '../../map/marker-style.mjs';
 import { countByCategory, countByType, isUnreliable } from '../../map/type-filter.mjs';
 import { typeInfo } from '../../map/structure-types.mjs';
+import { zoneTitle } from '../../map/zone-text.mjs';
 import ItemButton from './ItemButton.jsx';
-import { compareText, listAnd, t, tn } from '../../../../core/i18n/index.mjs';
+import { compareText, t } from '../../../../core/i18n/index.mjs';
 
 const KEEP_MS = 2500;
 /** Estructuras de un tipo que se listan al desplegarlo. */
@@ -131,8 +132,6 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
   const hidden = typeFilter ? typeFilter.types.filter((type) => !enabled.has(type) && !kept.has(type)) : [];
   const far = typeFilter ? typeFilter.types.filter((type) => typeFilter.farTypes.has(type)) : [];
   const categories = countByCategory(markers);
-  const seen = [tn(items.length, '{n} estructura', '{n} estructuras')];
-  if (markers.length) seen.push(tn(markers.length, '{n} marcador', '{n} marcadores'));
 
   // Si el botón tocado desaparece, el foco se queda en el título de la zona.
   const keepFocus = () =>
@@ -170,7 +169,7 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
   return (
     <section className="map-zone" aria-labelledby={titleId}>
       <h3 id={titleId} ref={titleRef} tabIndex={-1} className="map-zone-title">
-        {statusFiltered ? t('En esta zona: {counts} (con filtro)', { counts: listAnd(seen) }) : t('En esta zona: {counts}', { counts: listAnd(seen) })}
+        {zoneTitle({ items, markers, farTypes: typeFilter?.farTypes ?? null, filtered: statusFiltered })}
       </h3>
       {statusFiltered && <p className="map-zone-hint">{t('Algunos estados están ocultos. Cámbialo en la leyenda, abajo del mapa.')}</p>}
 

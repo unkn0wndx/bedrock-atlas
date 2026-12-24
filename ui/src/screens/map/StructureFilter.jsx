@@ -1,4 +1,4 @@
-// Filtros del mapa: un botón arriba a la izquierda ("Filtros · 14 de 18 estructuras") que
+// Filtros del mapa: un botón arriba a la izquierda ("Filtros · 14 de 18 tipos") que
 // abre un panel con un botón por tipo de estructura de esta dimensión (ícono y nombre) y
 // otros para mis marcadores, el spawn, los chunks de slimes y la cuadrícula.
 // El panel no tapa el mapa todo el tiempo: se cierra con Esc, con la X, tocando afuera o con
@@ -127,7 +127,7 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
           <span className="map-filter-btn-label">{t('Filtros')}</span>
           {types.length > 0 && (
             <span className="map-filter-btn-count">
-              {tnRich(types.length, '{shown} de {n}<unit> estructura</unit>', '{shown} de {n}<unit> estructuras</unit>', { shown }, { unit: (inner) => <span className="map-filter-btn-unit">{inner}</span> })}
+              {tnRich(types.length, '{shown} de {n}<unit> tipo</unit>', '{shown} de {n}<unit> tipos</unit>', { shown }, { unit: (inner) => <span className="map-filter-btn-unit">{inner}</span> })}
             </span>
           )}
         </button>
