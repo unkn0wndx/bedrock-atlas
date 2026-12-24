@@ -1372,7 +1372,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     gives: { icon: 'marker:door', label: t('La herramienta que sirve') },
     when: [t('No sabes cómo se llama lo que buscas.'), t('Quieres seguir donde ibas.')],
     steps: [
-      [t('Escribe qué te pasó'), t('Con tus palabras: «me morí» o unas coordenadas. Con «hierro» sale a qué altura hay, y con el nombre de una poción, cómo se prepara.')],
+      [t('Escribe qué te pasó'), t('Con tus palabras: «me morí» o unas coordenadas. Con «hierro» sale a qué altura hay, y con el nombre de una poción, cómo se prepara. Tus marcadores salen primero por su nombre.')],
       [t('Usa la barra rápida'), t('Tócala, o con teclado pulsa del 1 al 9.')],
       [t('Sigue donde ibas'), t('«Seguir en el mapa» te deja en el mismo punto.')],
       [t('Mira qué falta'), t('Lo encontrado sin completar, y lo último que anotaste en este mundo.')],

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DESKTOP_CAPABILITIES } from '../../../../core/api/capabilities.mjs';
 import { STRUCTURE_TYPES, isListedType } from '../../map/structure-types.mjs';
-import { dimOfType, nearestTargets, savedQuery, searchHome } from './home-search.mjs';
+import { dimOfType, nearestTargets, savedQuery, searchHome, splitSaved } from './home-search.mjs';
 
 const world = { id: 'w', genVersion: '1.21.60' };
 const search = (text, w = world) => searchHome(text, { world: w, caps: DESKTOP_CAPABILITIES });
@@ -39,6 +39,26 @@ test('cada tipo que se ofrece tiene su dimensión', () => {
   const nether = Object.keys(STRUCTURE_TYPES()).filter((t) => isListedType(t) && dimOfType(t) === 'nether');
   assert.deepEqual(nether, ['ruined_portal_nether', 'fortress', 'bastion_remnant']);
   assert.equal(dimOfType('end_city'), 'end');
+});
+
+test('tus marcadores van primero si se llaman como lo escrito', () => {
+  const marker = (title, snippet = null) => ({ kind: 'marker', title, snippet });
+  const base = marker('Base principal');
+  const farm = marker('Granja de hierro');
+  const chest = marker('Almacén', 'zanahorias de la granja');
+  const died = marker('Morí aquí');
+  const note = { kind: 'mark', title: 'village', snippet: 'granja' };
+  const split = (text, saved) => splitSaved(saved, text, search(text));
+  assert.ok(search('base principal').features.length > 0, 'hay funciones que antes quedaban arriba');
+  assert.deepEqual(split('base principal', [chest, base]), { named: [base], rest: [chest] });
+  assert.deepEqual(split('granja', [chest, note, farm]), { named: [farm], rest: [chest, note] });
+  // «Hierro» y «aldea» tienen su propia respuesta: solo se adelanta el que empieza así.
+  const village = marker('Aldea del río');
+  assert.deepEqual(split('hierro', [farm]), { named: [], rest: [farm] });
+  assert.deepEqual(split('aldea', [marker('Casa de la aldea'), village]).named, [village]);
+  // «Me morí» es una situación: se busca la función, no el lugar de la vez pasada.
+  assert.deepEqual(split('me morí', [died]), { named: [], rest: [died] });
+  assert.deepEqual(split('Morí aquí', [died]), { named: [died], rest: [] });
 });
 
 test('a la base de datos van solo las palabras que importan', () => {

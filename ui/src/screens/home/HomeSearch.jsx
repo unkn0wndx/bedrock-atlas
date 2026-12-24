@@ -14,7 +14,7 @@ import { resultTitle } from '../../map/map-search.mjs';
 import { DIM_LABELS } from '../../map/structure-types.mjs';
 import FeatureIcon from '../guide/FeatureIcon.jsx';
 import { openFeature } from '../guide/open-feature.js';
-import { savedQuery, searchHome } from './home-search.mjs';
+import { savedQuery, searchHome, splitSaved } from './home-search.mjs';
 import { t, tn } from '../../../../core/i18n/index.mjs';
 
 const SEARCH_DELAY_MS = 200;
@@ -89,11 +89,23 @@ function Group({ title, children }) {
 export default function HomeSearch({ world, phone, text, dim, onText, onNavigate }) {
   const caps = useCapabilities();
   const inputRef = useRef(null);
+  const enterFor = useRef(/** @type {string|null} */ (null));
   const boxRef = useRef(null);
   const query = text.trim();
   const { list: saved, error } = useSaved(world, query);
-  const { coords, features, topics, nearest, nearestFirst } = searchHome(query, { world, caps });
+  const found = searchHome(query, { world, caps });
+  const { coords, features, topics, nearest, nearestFirst } = found;
   const total = (coords ? 1 : 0) + features.length + topics.length + nearest.length + (saved?.length ?? 0);
+
+  const { named, rest } = splitSaved(saved ?? [], query, found);
+
+  // Enter antes de que lleguen los marcadores: se abre el primero cuando ya están, no una función
+  // que iba a quedar debajo.
+  useEffect(() => {
+    if (enterFor.current === null || !saved) return;
+    if (enterFor.current === query) rows()[0]?.click();
+    enterFor.current = null;
+  });
 
   const toMap = (intent) => onNavigate('map', { intent });
   // Al regresar, lo escrito sigue ahí.
@@ -115,7 +127,8 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
     const list = rows();
     if (e.key === 'Enter' && e.target === inputRef.current) {
       e.preventDefault();
-      list[0]?.click();
+      if (saved || coords) list[0]?.click();
+      else enterFor.current = query;
       return;
     }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -125,6 +138,16 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
     if (next < 0) inputRef.current?.focus();
     else list[Math.min(next, list.length - 1)]?.focus();
   }
+
+  const savedRow = (r) => (
+    <Row
+      key={`${r.kind}-${r.markerId ?? r.type}-${r.dim}-${r.x}-${r.z}`}
+      icon={r.kind === 'marker' ? <MarkerChip marker={r} size={32} /> : <StructureIcon type={r.type} size={32} />}
+      title={resultTitle(r)}
+      meta={`${DIM_LABELS()[r.dim] ?? r.dim}, X ${r.x}, Z ${r.z}${r.snippet ? `. ${r.snippet}` : ''}`}
+      onPick={() => toMap({ type: 'pick', pick: r })}
+    />
+  );
 
   const nearestGroup = nearest.length > 0 && (
     <Group title={t('Buscar lo más cercano en tu mapa')}>
@@ -162,6 +185,7 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
       </p>
       {query && (
         <div className="home-results">
+          {named.length > 0 && <Group title={t('Tus marcadores')}>{named.map(savedRow)}</Group>}
           {nearestFirst && nearestGroup}
           {coords && (
             <Group title={t('Coordenadas')}>
@@ -201,19 +225,7 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
               ))}
             </Group>
           )}
-          {saved?.length > 0 && (
-            <Group title={t('Lo que anotaste en {name}', { name: world.name })}>
-              {saved.map((r) => (
-                <Row
-                  key={`${r.kind}-${r.markerId ?? r.type}-${r.dim}-${r.x}-${r.z}`}
-                  icon={r.kind === 'marker' ? <MarkerChip marker={r} size={32} /> : <StructureIcon type={r.type} size={32} />}
-                  title={resultTitle(r)}
-                  meta={`${DIM_LABELS()[r.dim] ?? r.dim}, X ${r.x}, Z ${r.z}${r.snippet ? `. ${r.snippet}` : ''}`}
-                  onPick={() => toMap({ type: 'pick', pick: r })}
-                />
-              ))}
-            </Group>
-          )}
+          {rest.length > 0 && <Group title={t('Lo que anotaste en {name}', { name: world.name })}>{rest.map(savedRow)}</Group>}
           {!nearestFirst && nearestGroup}
           {error && <p className="home-empty">{t('No se pudo buscar en tus marcadores y notas: {error}', { error })}</p>}
           {!error && saved && !total && (

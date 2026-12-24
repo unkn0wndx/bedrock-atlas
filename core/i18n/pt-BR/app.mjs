@@ -32,6 +32,7 @@ export default {
   "Inicio": "Início",
 
   // core/guide/features.mjs
+  "Tus marcadores": "Seus marcadores",
   "Respaldos": "Backups",
   "Otros dispositivos": "Outros dispositivos",
   "Mapa": "Mapa",

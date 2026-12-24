@@ -5,6 +5,7 @@
 import { BIOMES, biomeLabel, biomesFor } from '../../map/biomes.mjs';
 import { foldText, matchName, matchTypes, parseCoords } from '../../map/map-search.mjs';
 import { STRUCTURE_TYPES, isListedType, typeInfo } from '../../map/structure-types.mjs';
+import { matchName as nameMatch, splitWords } from '../../../../core/guides/search-text.mjs';
 import { searchGuide, searchTerms } from '../guide/feature-search.mjs';
 
 const MAX_FEATURES = 5;
@@ -55,6 +56,31 @@ export function searchHome(text, { world, caps }) {
   const nearestFirst = nearest.length > 0 && foldText(nearest[0].label).startsWith(searchTerms(text).join(' '));
   const { features, topics } = searchGuide(text, caps, MAX_TOPICS);
   return { coords: null, topics, features: features.slice(0, nearestFirst ? FEW_FEATURES : MAX_FEATURES), nearest, nearestFirst };
+}
+
+/** matchName de search-text.mjs: coincide por el nombre. */
+const BY_NAME = 3;
+
+/**
+ * Tus marcadores que se llaman como lo escrito, que van antes que lo demás: quien escribe «granja»
+ * o «base principal» busca la suya. Con dos excepciones:
+ * - Si lo escrito es el nombre o la situación de una función («me morí»), solo se le adelanta el que
+ *   se llama igual: «Morí aquí» no es lo que se busca.
+ * - Si hay un tema de las guías o una estructura con ese nombre («hierro», «aldea»), solo los que
+ *   empiezan así: «Granja de hierro» va después de a qué altura hay hierro.
+ * @param {import('../../../../core/api/contract.mjs').SearchResult[]} saved
+ * @param {string} text
+ * @param {ReturnType<typeof searchHome>} found
+ */
+export function splitSaved(saved, text, { features, topics, nearestFirst }) {
+  const phrase = (s) => splitWords(s).join(' ');
+  const written = phrase(text);
+  const terms = searchTerms(text).join(' ');
+  const forFeature = features.some((f) => [f.title, f.short, ...f.asks].some((s) => phrase(s) === written));
+  const hasSubject = topics.length > 0 || nearestFirst;
+  const matches = (name) => (hasSubject ? searchTerms(name).join(' ').startsWith(terms) : nameMatch(terms, name) === BY_NAME);
+  const isNamed = (r) => r.kind === 'marker' && (phrase(r.title) === written || (!forFeature && matches(r.title)));
+  return { named: saved.filter(isNamed), rest: saved.filter((r) => !isNamed(r)) };
 }
 
 /** Lo que se le pide a la base: sin las palabras que sobran ("dónde guardé mi hierro" → "hierro"). */
