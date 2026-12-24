@@ -1,0 +1,12 @@
+/* Los íconos de pixel art (PixelImage.jsx): cada cuadrito mide pixeles enteros, sin suavizar. */
+.pixel-image {
+  display: block;
+  flex: none;
+  max-width: none;
+  image-rendering: pixelated;
+}
+.pixel-glyph {
+  display: block;
+  flex: none;
+  overflow: visible;
+}

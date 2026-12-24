@@ -180,7 +180,7 @@ export default function GuideList({ world, start, returnTo, onOpen }) {
 
         <div className="fguide-ask">
           <label className="fguide-search">
-            <Icon name="search" size={20} />
+            <Icon name="search" size={20} art={32} />
             <span className="visually-hidden">{t('Buscar en la Guía')}</span>
             <input
               type="search"

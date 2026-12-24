@@ -1,45 +1,34 @@
 // Dibujo en la foto del mapa (canvas 2D) de lo que en pantalla es HTML: los pines de
 // los marcadores con su color e ícono y la ruta de "Medir" con sus etiquetas.
 
-import { MARKER_ICONS } from './marker-icons.mjs';
-import { PALETTE, iconRuns } from './pixel-icons.mjs';
-import { PIN_BOX, PIN_OUTLINE, PIN_PATH, markerStyle, tiltedIcon } from './marker-style.mjs';
+import { FRAME_GRID, PIN_ROWS, markerPinGrid } from './marker-pin.mjs';
+import { PIN_BOX, PIN_OUTLINE, markerStyle, pinCenter } from './marker-style.mjs';
 import { formatBlocks } from './measure.mjs';
+import { drawGrid } from './pin-sprites.mjs';
 
 /**
  * Pin de un marcador con la punta en (x, y), igual que en pantalla.
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} [tilt]  grados que se inclina sobre su punta (markerTilts)
  */
-export function drawMarkerPin(ctx, x, y, marker, tilt = 0) {
-  const s = markerStyle(marker);
-  const b = PIN_BOX;
-  const icon = tiltedIcon(tilt);
+export function drawMarkerPin(ctx, x, y, marker, tilt) {
   ctx.save();
-  ctx.translate(Math.round(x) - b.tipX, Math.round(y) - b.tipY);
-  ctx.save();
-  ctx.translate(b.tipX, b.tipY);
-  ctx.rotate((tilt * Math.PI) / 180);
-  ctx.translate(-b.tipX, -b.tipY);
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
-  ctx.shadowBlur = 3;
-  ctx.shadowOffsetY = 1;
-  const body = new Path2D(PIN_PATH);
-  ctx.fillStyle = s.color;
-  ctx.fill(body);
-  ctx.shadowColor = 'transparent';
-  ctx.lineWidth = 1.75;
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = PIN_OUTLINE;
-  ctx.stroke(body);
-  ctx.beginPath();
-  ctx.arc(b.faceX, b.faceY, b.faceR, 0, Math.PI * 2);
-  ctx.fillStyle = s.face;
-  ctx.fill();
-  ctx.restore();
-  for (const r of iconRuns((MARKER_ICONS()[s.icon] ?? MARKER_ICONS().flag).rows)) {
-    ctx.fillStyle = PALETTE[r.key];
-    ctx.fillRect(icon.x + r.x, icon.y + r.y, r.w, 1);
+  ctx.translate(Math.round(x), Math.round(y));
+  if (tilt === undefined) {
+    drawGrid(ctx, markerPinGrid(marker), 0, 0, { cell: PIN_BOX.width / FRAME_GRID, originY: PIN_ROWS });
+  } else {
+    // En abanico: un tallo desde el bloque y el marco más chico en la otra punta.
+    const c = pinCenter(tilt);
+    ctx.lineCap = 'round';
+    for (const [color, width] of [[PIN_OUTLINE, 5], [markerStyle(marker).color, 2.5]]) {
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(c.x, c.y);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke();
+    }
+    drawGrid(ctx, markerPinGrid(marker, { tip: false }), c.x, c.y);
   }
   ctx.restore();
 }

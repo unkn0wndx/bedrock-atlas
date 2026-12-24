@@ -6,7 +6,7 @@
 // Los cálculos están en ui/src/map/nether-tool.mjs.
 
 import { useId } from 'react';
-import { Icon, StructureIcon, ToolIcon } from '../../map/icons.jsx';
+import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { toolDef } from '../../map/map-tools.mjs';
 import { portalSaveHint } from '../../map/nether-tool.mjs';
@@ -40,7 +40,7 @@ function PointRow({ label, pointKey, point, placeId, marker, structureType, name
           {label}
         </span>
         {marker && <MarkerChip marker={marker} size={28} />}
-        {structureType && <StructureIcon type={structureType} size={28} tight />}
+        {structureType && <StructureIcon type={structureType} size={28} />}
         <select
           className="tools-select"
           aria-label={SELECT_LABELS()[pointKey]}
@@ -120,7 +120,7 @@ export default function NetherToolPanel({
     <aside className="map-panel map-tool-panel" aria-label={def.label}>
       <div className="map-detail-head">
         <span className="map-detail-icon map-tool-icon" data-tool="nether">
-          <ToolIcon name="portal" size={22} />
+          <Icon name="portal" size={22} art={32} />
         </span>
         <div className="map-detail-title">
           <h2 tabIndex={-1}>{def.label}</h2>

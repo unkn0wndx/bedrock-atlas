@@ -241,4 +241,4 @@ Con cualquiera de las dos, prueba así: instala una versión, publica una más n
 
 ## Ícono
 
-`npm run icon` vuelve a dibujar `build/icon.png` (256 px) y `build/icon.ico` (16 a 256 px) desde `build/make-icon.mjs`: el cubo verde de la marca (`--accent`) sobre el fondo de la app (`--bg`). Sube los dos archivos junto con el cambio al script.
+`npm run icon` vuelve a dibujar `build/icon.png` (256 px) y `build/icon.ico` (16 a 256 px) desde `build/make-icon.mjs`: la marca (`LOGO` en `ui/src/map/ui-icons.mjs`) sobre un cuadro oscuro de pixeles. También dibuja los de la versión web (`app/web/public/icons/`) y los dos del APK (`ic_launcher_foreground_atlas.xml` y `ic_launcher_monochrome_atlas.xml`). Sube todos junto con el cambio.

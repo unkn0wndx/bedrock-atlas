@@ -27,7 +27,7 @@ export default function WorldSwitch({ world, onOpen }) {
           <span className="world-switch-meta">{t('Agrega uno para ver su mapa')}</span>
         </span>
       )}
-      <Icon name="chevronsUpDown" size={16} strokeWidth={2} color="var(--muted)" />
+      <Icon name="chevronsUpDown" size={16} color="var(--muted)" />
     </button>
   );
 }

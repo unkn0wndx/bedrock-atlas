@@ -27,7 +27,7 @@ export function TargetIcon({ target, colors }) {
   if (target.kind === 'structure') {
     return (
       <span className="map-search-icon" aria-hidden="true">
-        <StructureIcon type={target.id} size={28} tight />
+        <StructureIcon type={target.id} size={28} />
       </span>
     );
   }

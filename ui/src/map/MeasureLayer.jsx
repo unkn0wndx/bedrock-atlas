@@ -4,11 +4,7 @@
 // Los números también están en el panel (MeasurePanel.jsx): aquí son decorativos.
 
 import { useRef } from 'react';
-import { ICONS } from './icons.jsx';
 import { formatBlocks, measureRoute, segmentMidpoint } from './measure.mjs';
-
-/** Trazo de 24×24 del botón "Medir": una regla (ICONS.measure). */
-export const MEASURE_GLYPH = ICONS.measure;
 
 /** Un tramo más corto que esto en pantalla no lleva etiqueta (no cabría). */
 const MIN_LABEL_PX = 64;

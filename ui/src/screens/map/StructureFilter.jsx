@@ -6,7 +6,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useBackHandler } from '../../components/back-button.js';
-import { Glyph, ICONS, Icon, StructureIcon } from '../../map/icons.jsx';
+import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { typeInfo } from '../../map/structure-types.mjs';
 import { tnRich } from '../../components/rich-text.js';
 import { dismissPress, pressIsOnMap } from './outside-press.js';
@@ -38,7 +38,7 @@ export function ToggleTile({ icon, label, on, hint, count, title, warn, onClick,
         <span className="map-toggle-count">{count}</span>
       ) : (
         <span className="map-toggle-check" aria-hidden="true">
-          {on && <Glyph d={ICONS.check} size={14} strokeWidth={2.6} />}
+          {on && <Icon name="check" size={14} />}
         </span>
       )}
     </button>
@@ -123,7 +123,7 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
           aria-controls={panelId}
           onClick={() => setOpen((o) => !o)}
         >
-          <Icon name="filter" size={16} />
+          <Icon name="filter" size={26} art={32} />
           <span className="map-filter-btn-label">{t('Filtros')}</span>
           {types.length > 0 && (
             <span className="map-filter-btn-count">

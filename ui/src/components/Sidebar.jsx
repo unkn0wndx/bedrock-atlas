@@ -28,7 +28,7 @@ export default function Sidebar({ screen, world, backupStatus, settings, onNavig
   return (
     <nav aria-label={t('Principal')} className="sidebar">
       <div className="brand">
-        <Icon name="logo" size={26} color="var(--accent)" />
+        <Icon name="logo" size={26} />
         <span className="brand-name">{t('Bedrock Atlas')}</span>
       </div>
 
@@ -45,7 +45,7 @@ export default function Sidebar({ screen, world, backupStatus, settings, onNavig
               aria-current={screen === item.id ? 'page' : undefined}
               onClick={() => onNavigate(item.id)}
             >
-              <Icon name={item.icon} />
+              <Icon name={item.icon} size={24} art={32} />
               {item.label}
               {item.id === 'settings' && syncError && (
                 <span className="nav-alert">

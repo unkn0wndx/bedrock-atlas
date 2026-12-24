@@ -413,91 +413,36 @@
   place-items: center;
   cursor: pointer;
 }
-/* El color de la placa y la figura dicen qué estructura es; el aro, su estado: claro y delgado
-   si falta revisarla, y de color, más ancho y con insignia en la esquina (•, ✓, ✕, →) si ya la
-   revisaste. El halo oscuro de afuera separa el aro de los biomas claros (nieve, desierto).
-   El mismo dibujo está en pin-sprites.mjs (drawPin). */
-.map-pin-face {
-  position: relative;
+/* De lejos los íconos miden la mitad: se tocan más de cerca para no tapar el mapa vacío. */
+.map-pin[data-far='true'] {
   width: 32px;
   height: 32px;
-  flex: none;
-  box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  border-radius: 7px;
-  border: 2px solid var(--st-ring, var(--muted));
-  background: #0b0f0d;
-  color: var(--st-fg, var(--text));
-  box-shadow: 0 0 0 1px rgba(5, 8, 7, 0.85), 0 1px 4px rgba(0, 0, 0, 0.6);
+  margin: -16px 0 0 -16px;
+}
+/* La pieza dice qué estructura es; el filo, su estado: claro y delgado si falta revisarla, y de
+   color, más ancho y con insignia en la esquina (•, ✓, ✕, →) si ya la revisaste. Todo viene en la
+   imagen (pin-sprites.mjs). */
+.map-pin .pin-image {
   transition: transform 0.12s;
 }
-.map-pin-face:not([data-status='unchecked']) {
-  box-shadow: 0 0 0 1px var(--st-ring, var(--muted)), 0 0 0 2px rgba(5, 8, 7, 0.85), 0 1px 4px rgba(0, 0, 0, 0.6);
-}
-.map-pin-face::after {
-  content: '';
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  width: 13px;
-  height: 13px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  border: 1.5px solid #0b0f0d;
-  background: var(--st-ring) center / 9px 9px no-repeat;
-  display: none;
-}
-.map-pin-face[data-status='found']::after {
-  display: block;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Ccircle cx='4' cy='4' r='1.7' fill='%230b120e'/%3E%3C/svg%3E");
-}
-.map-pin-face[data-status='completed']::after {
-  display: block;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1.4 4.3l1.7 1.7 3.5-3.9' fill='none' stroke='%230b120e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-}
-.map-pin-face[data-status='missing']::after {
-  display: block;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M2 2l4 4M6 2L2 6' fill='none' stroke='%232a0d0a' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
-}
-.map-pin-face[data-status='moved']::after {
-  display: block;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1.3 4h5M4.3 1.8L6.5 4 4.3 6.2' fill='none' stroke='%232a1f08' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-}
-.map-pin-face .structure-icon {
-  display: block;
-}
-/* No existe: la placa y la figura quedan grises y tenues; el aro y la insignia roja siguen claros. */
-.map-pin-face[data-status='missing'] .structure-icon {
-  filter: grayscale(1);
-  opacity: 0.55;
-}
-.map-pin:hover .map-pin-face {
-  transform: scale(1.12);
-}
-.map-pin[aria-pressed='true'] .map-pin-face {
-  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--text);
+.map-pin:hover .pin-image {
+  transform: translateY(-2px);
 }
 .map-pin:focus-visible {
   outline: none;
 }
 /* Aro doble de colores fijos: se distingue sobre cualquier bioma, en los dos temas. */
-.map-pin:focus-visible .map-pin-face {
-  outline: none;
+.map-pin:focus-visible::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
   box-shadow: 0 0 0 2px #0b120e, 0 0 0 5px #fff, 0 0 0 7px #0b120e;
-}
-/* Huérfana: la marca ya no coincide con la predicción. Contorno punteado extra. */
-.map-pin[data-orphan='true'] .map-pin-face {
-  opacity: 0.85;
-}
-.map-pin[data-orphan='true']:not(:focus-visible) .map-pin-face {
-  outline: 2px dotted #f4b740; /* igual en los dos temas: los biomas de abajo no cambian */
-  outline-offset: 2px;
 }
 
 .map-pin-label {
   position: absolute;
-  transform: translate(-50%, -48px);
+  transform: translate(-50%, -52px);
   padding: 4px 10px;
   border-radius: var(--radius-sm);
   background: var(--bg);
@@ -509,12 +454,12 @@
 }
 
 .map-marker {
-  /* Pin de 30×38 (MarkerBadge.jsx) con la punta en el bloque: 5 px de relleno + 37 px. */
+  /* Pin de 40×48 (MarkerBadge.jsx) con la punta en el bloque, y 2 px de relleno. */
   position: absolute;
   width: 44px;
-  height: 48px;
-  margin: -42px 0 0 -22px;
-  padding: 5px 7px;
+  height: 52px;
+  margin: -50px 0 0 -22px;
+  padding: 2px;
   border: 0;
   background: transparent;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
@@ -527,14 +472,25 @@
   outline-offset: 2px;
   box-shadow: 0 0 0 7px #0b120e;
 }
-.map-marker > svg {
-  display: block;
+.map-marker > .marker-pin-shape {
   transition: transform 0.12s;
-  transform-origin: 50% 100%;
 }
-.map-marker:hover > svg,
-.map-marker[aria-pressed='true'] > svg {
-  transform: scale(1.12);
+.map-marker:hover > .marker-pin-shape {
+  transform: translateY(-2px);
+}
+/* El elegido: un marco blanco alrededor del suyo. */
+.map-marker[aria-pressed='true']:not([data-fanned])::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #0b0f0d;
+}
+.map-marker > .marker-pin-shape {
+  position: relative;
 }
 .map-marker-label {
   position: absolute;
@@ -561,12 +517,9 @@
 
 .map-spawn {
   position: absolute;
-  width: 26px;
-  height: 26px;
-  margin: -13px 0 0 -13px;
-  display: grid;
-  place-items: center;
-  color: #ffffff;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
   pointer-events: none;
 }
@@ -665,21 +618,6 @@
 }
 .map-legend-link:hover {
   color: var(--link-hover);
-}
-.map-swatch {
-  width: 10px;
-  height: 10px;
-  flex: none;
-  border-radius: 3px;
-  box-sizing: border-box;
-  border: 2px solid var(--st-ring);
-  background: var(--st-bg);
-  box-shadow: 0 0 0 1px rgba(5, 8, 7, 0.55); /* el halo del pin: sin él, el aro claro no se ve en el tema claro */
-}
-.map-swatch-lg {
-  width: 12px;
-  height: 12px;
-  border-radius: 4px;
 }
 /* Abajo del botón Filtros y no en la leyenda, que cambiaba de alto con cada cálculo. Las medidas
    de .map-filter están en map-filters.css; el panel abierto lo tapa. */
@@ -1333,9 +1271,6 @@
   gap: 12px;
   text-align: center;
   color: var(--muted);
-}
-.map-empty svg {
-  color: var(--accent);
 }
 .map-empty h1 {
   margin: 0;

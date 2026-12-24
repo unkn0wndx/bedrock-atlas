@@ -63,23 +63,21 @@ export function typeInfo(type) {
 /**
  * Capas de tipos de estructura. En el mapa cada tipo se prende o apaga por separado
  * (type-filter.mjs); la capa le da sus valores:
- * - maxBpp: más alejado que esto, las predicciones del tipo no se piden
- *   (serían demasiadas para verse). Las estructuras que ya marcaste se ven igual.
  * - defaultOn: si arranca prendido. Los muy numerosos y los poco confiables, no.
  * - unreliable: siguen el ajuste settings.showUnreliable.
- * @type {() => { id: string, label: string, types: string[], maxBpp: number, defaultOn: boolean, unreliable?: boolean }[]}
+ * @type {() => { id: string, label: string, types: string[], defaultOn: boolean, unreliable?: boolean }[]}
  */
 export const LAYER_GROUPS = perLanguage(() => [
-  { id: 'villages', label: t('Aldeas'), types: ['village', 'pillager_outpost'], maxBpp: 8, defaultOn: true },
-  { id: 'temples', label: t('Templos e iglús'), types: ['desert_pyramid', 'jungle_pyramid', 'swamp_hut', 'igloo'], maxBpp: 8, defaultOn: true },
-  { id: 'portals', label: t('Portales en ruinas'), types: ['ruined_portal', 'ruined_portal_nether'], maxBpp: 8, defaultOn: true },
-  { id: 'chambers', label: t('Cámaras y ciudades'), types: ['trial_chambers', 'ancient_city', 'trail_ruins'], maxBpp: 8, defaultOn: true },
-  { id: 'ocean', label: t('Océano'), types: ['ocean_ruin', 'shipwreck', 'monument'], maxBpp: 8, defaultOn: true },
-  { id: 'nether', label: t('Fortalezas y bastiones'), types: ['fortress', 'bastion_remnant'], maxBpp: 8, defaultOn: true },
-  { id: 'end', label: t('Estructuras del End'), types: ['end_city', 'end_gateway'], maxBpp: 8, defaultOn: true },
-  { id: 'other', label: t('Otras estructuras'), types: ['mansion', 'stronghold', 'desert_well', 'abandoned_camp'], maxBpp: 8, defaultOn: true },
-  { id: 'numerous', label: t('Minas y tesoros'), types: ['mineshaft', 'buried_treasure', 'dungeon'], maxBpp: 2, defaultOn: false },
-  { id: 'unreliable', label: t('Poco confiables'), types: ['amethyst_geode', 'lavalake', 'ravine'], maxBpp: 1, defaultOn: false, unreliable: true },
+  { id: 'villages', label: t('Aldeas'), types: ['village', 'pillager_outpost'], defaultOn: true },
+  { id: 'temples', label: t('Templos e iglús'), types: ['desert_pyramid', 'jungle_pyramid', 'swamp_hut', 'igloo'], defaultOn: true },
+  { id: 'portals', label: t('Portales en ruinas'), types: ['ruined_portal', 'ruined_portal_nether'], defaultOn: true },
+  { id: 'chambers', label: t('Cámaras y ciudades'), types: ['trial_chambers', 'ancient_city', 'trail_ruins'], defaultOn: true },
+  { id: 'ocean', label: t('Océano'), types: ['ocean_ruin', 'shipwreck', 'monument'], defaultOn: true },
+  { id: 'nether', label: t('Fortalezas y bastiones'), types: ['fortress', 'bastion_remnant'], defaultOn: true },
+  { id: 'end', label: t('Estructuras del End'), types: ['end_city', 'end_gateway'], defaultOn: true },
+  { id: 'other', label: t('Otras estructuras'), types: ['mansion', 'stronghold', 'desert_well', 'abandoned_camp'], defaultOn: true },
+  { id: 'numerous', label: t('Minas y tesoros'), types: ['mineshaft', 'buried_treasure', 'dungeon'], defaultOn: false },
+  { id: 'unreliable', label: t('Poco confiables'), types: ['amethyst_geode', 'lavalake', 'ravine'], defaultOn: false, unreliable: true },
 ]);
 
 /** Capa de un tipo. Un tipo que no está en ninguna capa cae en "Otras estructuras". */

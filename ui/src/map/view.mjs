@@ -21,7 +21,7 @@ export const MIN_BPP = 1 / 16;
 export const MAX_BPP = 128;
 /** Tamaño mínimo de una celda en pantalla. Menos que esto gasta cálculo sin verse mejor. */
 export const MIN_CELL_PX = 1.2;
-/** Lado de los cuadros con los que se piden las estructuras, en bloques. */
+/** Lado de los cuadros con los que se piden las estructuras, en bloques (de cerca: ver structureTileSize). */
 export const STRUCTURE_TILE = 2048;
 
 /**
@@ -191,6 +191,18 @@ export function tileScreenRect(view, scale, tx, tz, dpr = 1) {
   const x = Math.round(a.sx * dpr);
   const y = Math.round(a.sy * dpr);
   return { x, y, w: Math.round(b.sx * dpr) - x, h: Math.round(b.sy * dpr) - y };
+}
+
+/**
+ * Más cuadros de estructuras que esto en pantalla y no se piden. Una pantalla 4K completa ocupa
+ * hasta 198 a 8, 32 y 128 bloques por pixel, justo antes de que los cuadros sean más grandes.
+ */
+export const MAX_STRUCTURE_TILES = 200;
+
+/** Lado de los cuadros según el acercamiento: de lejos, más grandes, para no pedir miles. */
+export function structureTileSize(bpp) {
+  if (bpp <= 8) return STRUCTURE_TILE;
+  return bpp <= 32 ? STRUCTURE_TILE * 4 : STRUCTURE_TILE * 16;
 }
 
 /**

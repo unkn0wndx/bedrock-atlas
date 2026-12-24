@@ -168,7 +168,7 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
   return (
     <div className="home-search" ref={boxRef} onKeyDown={onKeyDown} role="search">
       <label className="home-search-field">
-        <Icon name="search" size={20} />
+        <Icon name="search" size={20} art={32} />
         <span className="visually-hidden">{t('Busca una función, un marcador o unas coordenadas')}</span>
         <input
           ref={inputRef}

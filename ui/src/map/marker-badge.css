@@ -1,16 +1,18 @@
-/* Ficha redonda de un marcador (MarkerBadge.jsx): aro del color elegido, cara oscura y el
-   ícono en pixel art. El contorno oscuro de afuera la separa de fondos claros. */
+/* Ficha de un marcador (MarkerBadge.jsx): el marco cuadrado de su pin, del color elegido, con la luz
+   arriba a la izquierda. El contorno oscuro de afuera la separa de fondos claros. */
 .marker-chip {
   flex: none;
   box-sizing: border-box;
   display: inline-grid;
   place-items: center;
-  border-radius: 50%;
-  border: 3px solid var(--marker-color, #f4b740);
+  border: 2px solid;
+  border-color: color-mix(in srgb, #fff 40%, var(--marker-color, #f4b740)) color-mix(in srgb, #000 32%, var(--marker-color, #f4b740))
+    color-mix(in srgb, #000 32%, var(--marker-color, #f4b740)) color-mix(in srgb, #fff 40%, var(--marker-color, #f4b740));
   background: var(--marker-face, #0b0f0d);
   box-shadow: 0 0 0 1px rgba(11, 15, 13, 0.85);
 }
-.marker-icon,
 .marker-pin-shape {
   display: block;
+  flex: none;
+  image-rendering: pixelated;
 }

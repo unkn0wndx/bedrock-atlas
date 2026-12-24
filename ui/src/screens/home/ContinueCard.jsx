@@ -5,9 +5,8 @@ import { useEffect, useState } from 'react';
 import Icon from '../../components/Icon.jsx';
 import { formatTimeAgo } from '../../components/format.js';
 import { mapPreview } from '../../components/map-image.js';
-import { StructureIcon } from '../../map/icons.jsx';
 import { MarkerPinShape } from '../../map/MarkerBadge.jsx';
-import { PIN_ICON_PX } from '../../map/pin-sprites.mjs';
+import { PinImage } from '../../map/PinImage.jsx';
 import { DIM_LABELS } from '../../map/structure-types.mjs';
 import { markPlace, placeText } from './home-data.mjs';
 import { t } from '../../../../core/i18n/index.mjs';
@@ -79,8 +78,8 @@ export default function ContinueCard({ world, place, notes, onOpen }) {
         <div className="home-map-art" aria-hidden="true">
           {image && <img src={image.url} alt="" draggable={false} style={{ left: `calc(50% + ${image.left}px)`, top: `calc(50% + ${image.top}px)`, width: image.width, height: image.height }} />}
           {structures.map((p) => (
-            <span key={p.key} className="home-pin" data-status={p.status} style={{ left: `calc(50% + ${p.left}px)`, top: `calc(50% + ${p.top}px)` }}>
-              <StructureIcon type={p.type} size={PIN_ICON_PX} tight />
+            <span key={p.key} className="home-pin" style={{ left: `calc(50% + ${p.left}px)`, top: `calc(50% + ${p.top}px)` }}>
+              <PinImage look={p} />
             </span>
           ))}
           {markers.map((p) => (
@@ -103,7 +102,7 @@ export default function ContinueCard({ world, place, notes, onOpen }) {
         </p>
         <button type="button" className="btn btn-primary" onClick={onOpen}>
           {opened ? t('Seguir en el mapa') : t('Abrir el mapa')}
-          <Icon name="arrowRight" strokeWidth={2.2} />
+          <Icon name="arrowRight" />
         </button>
       </div>
     </section>

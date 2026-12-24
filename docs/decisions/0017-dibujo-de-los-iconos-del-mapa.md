@@ -1,6 +1,6 @@
 # 0017. Grupos y lienzo para los íconos del mapa
 
-Fecha: 2026-12-23. Estado: aceptada.
+Fecha: 2026-12-23. Estado: aceptada; los grupos y el dibujo de los pines cambiaron en la [0030](0030-iconos-del-juego-y-que-se-ve-de-lejos.md).
 
 ## Contexto
 

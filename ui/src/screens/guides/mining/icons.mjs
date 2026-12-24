@@ -1,6 +1,8 @@
 // Íconos propios de esta guía, en el formato de ui/src/map/pixel-icons.mjs (16×16, letras de
 // PALETTE). Dibujados aquí: no son texturas del juego.
 
+import { OBJECTS } from '../objects.mjs';
+
 /** El ícono de la guía: en su encabezado, en Inicio y en la Guía. Un pico sobre un diamante. */
 export const GUIDE_ICON = [
   '................',
@@ -21,7 +23,7 @@ export const GUIDE_ICON = [
   '.......kkk......',
 ];
 
-/** Un dibujo por mineral. @type {Record<string, string[]>} */
+/** Un dibujo por mineral. @type {Record<string, string[]|import('../../../map/pixel-art.mjs').Art>} */
 export const ORE_ICONS = {
   // Trozo de carbón con filos claros.
   coal: [
@@ -194,72 +196,14 @@ export const ORE_ICONS = {
     'kkkkkkkkkkkkkkkk',
     '................',
   ],
-  // Bloque de escombros ancestrales, con sus vueltas vistas de frente.
-  ancient_debris: [
-    '................',
-    '.kkkkkkkkkkkkkk.',
-    '.kbobbnbbobbbnk.',
-    '.kbkkkkkkkkkknk.',
-    '.kokttttttttkbk.',
-    '.kbktnnnnnntkbk.',
-    '.knktnoooontkok.',
-    '.kbktnokkontkbk.',
-    '.kbktnokkontkbk.',
-    '.koktnoooontknk.',
-    '.kbktnnnnnntkbk.',
-    '.knkttttttttkbk.',
-    '.kbkkkkkkkkkkok.',
-    '.kbbnbbobbnbbbk.',
-    '.kkkkkkkkkkkkkk.',
-    '................',
-  ],
-  // Netherrack con pepitas de oro.
-  nether_gold: [
-    '................',
-    '.kkkkkkkkkkkkkk.',
-    '.kmmRmmmmRmmmmk.',
-    '.kmyGmmRmmmGymk.',
-    '.kRGGYmmmmGGYRk.',
-    '.kmmYmmRmmmYmmk.',
-    '.kmRmmmyGmmmmRk.',
-    '.kmmmmyGGYmRmmk.',
-    '.kRmmmmGYmmmmmk.',
-    '.kmyGmmmmmRmmmk.',
-    '.kGGGYmRmmmyGmk.',
-    '.kmYYmmmmmGGGYk.',
-    '.kmmmRmmRmmYYmk.',
-    '.kRmmmmmmmRmmmk.',
-    '.kkkkkkkkkkkkkk.',
-    '................',
-  ],
+  ancient_debris: OBJECTS.ancient_debris,
+  nether_gold: OBJECTS.nether_gold,
 };
-
-const PICKAXE = [
-  '................',
-  '................',
-  '....kkkkkk......',
-  '...k111122kk....',
-  '....kkkk213k....',
-  '........kk23k...',
-  '.......kbkk12k..',
-  '......kbk.k23k..',
-  '.....kbk..k213k.',
-  '....kbk....k23k.',
-  '...kbk.....k23k.',
-  '..kbk.......kk..',
-  '.kbk............',
-  '.kk.............',
-  '................',
-  '................',
-];
-
-/** El mismo pico con el color de su material: claro, medio y sombra. */
-const inMaterial = (light, mid, dark) => PICKAXE.map((row) => row.replaceAll('1', light).replaceAll('2', mid).replaceAll('3', dark));
 
 /** El pico más sencillo que sirve (`pick` de core/guides/mining/ores.mjs). */
 export const PICKAXE_ICONS = {
-  wood: inMaterial('t', 'o', 'b'),
-  stone: inMaterial('s', 'g', 'd'),
-  iron: inMaterial('w', 'l', 's'),
-  diamond: inMaterial('i', 'c', 'P'),
+  wood: OBJECTS.wooden_pickaxe,
+  stone: OBJECTS.stone_pickaxe,
+  iron: OBJECTS.iron_pickaxe,
+  diamond: OBJECTS.diamond_pickaxe,
 };

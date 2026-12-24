@@ -124,7 +124,7 @@ function GenChangeBody({ change, onClose, onChanged, busy, setBusy }) {
       </p>
 
       <div className="notice notice-warn">
-        <Icon name="warning" strokeWidth={2} color="var(--warn)" className="notice-icon" />
+        <Icon name="warning" color="var(--warn)" className="notice-icon" />
         <span>{t('Lo que ya exploraste en el juego no cambia: esos terrenos se quedan como se generaron. El mapa nuevo acierta en las zonas que todavía no visitas.')}</span>
       </div>
 

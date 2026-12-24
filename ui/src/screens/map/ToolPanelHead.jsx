@@ -1,4 +1,4 @@
-import { Icon, ToolIcon } from '../../map/icons.jsx';
+import { Icon } from '../../map/icons.jsx';
 import { toolDef } from '../../map/map-tools.mjs';
 import { t } from '../../../../core/i18n/index.mjs';
 
@@ -12,7 +12,7 @@ export default function ToolPanelHead({ tool, onClose, children }) {
   return (
     <div className="map-detail-head">
       <span className="map-detail-icon map-tool-icon" data-tool={tool}>
-        <ToolIcon name={def.icon} size={22} />
+        <Icon name={def.icon} size={22} art={32} />
       </span>
       <div className="map-detail-title">
         <h2 tabIndex={-1}>{def.label}</h2>

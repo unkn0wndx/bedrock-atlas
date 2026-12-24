@@ -7,10 +7,9 @@ import { GUIDES_KEY, guideData, parseGuides } from '../../../../core/guides/memo
 import { countNew, updateNews } from '../../../../core/guides/whatsnew/updates.mjs';
 import Icon from '../../components/Icon.jsx';
 import { keepFocus } from '../../components/keep-focus.js';
-import { StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { findIntent } from '../../map/map-intent.mjs';
-import { PIN_ICON_PX } from '../../map/pin-sprites.mjs';
+import { PinImage } from '../../map/PinImage.jsx';
 import FeatureIcon, { FeatureSlot } from '../guide/FeatureIcon.jsx';
 import { byDay, pendingStructures, recentActivity } from './home-data.mjs';
 import { readStorage } from '../map/storage.js';
@@ -18,14 +17,6 @@ import { targetLabel } from '../../map/nearest-tool.mjs';
 import { perLanguage, t, tn } from '../../../../core/i18n/index.mjs';
 
 const MAX_PENDING = 3;
-
-function StatusIcon({ type, status }) {
-  return (
-    <span className="home-chip" data-status={status}>
-      <StructureIcon type={type} size={PIN_ICON_PX} tight />
-    </span>
-  );
-}
 
 function Row({ icon, title, meta, onPick }) {
   const inside = (
@@ -83,7 +74,7 @@ export function PendingCard({ marks, place, onShow }) {
       {list.length > 0 && (
         <ul className="home-rows">
           {shown.map((p) => (
-            <Row key={p.key} icon={<StatusIcon type={p.type} status="found" />} title={p.label} meta={p.note ? `${p.where}. ${p.note}` : p.where} onPick={() => onShow(p.pick)} />
+            <Row key={p.key} icon={<PinImage look={{ type: p.type, status: 'found' }} />} title={p.label} meta={p.note ? `${p.where}. ${p.note}` : p.where} onPick={() => onShow(p.pick)} />
           ))}
         </ul>
       )}
@@ -115,7 +106,7 @@ export function RecentCard({ world, marks, markers, onShow }) {
             {day.items.map((a) => (
               <Row
                 key={a.key}
-                icon={a.marker ? <MarkerChip marker={a.marker} size={28} /> : a.type ? <StatusIcon type={a.type} status={a.status} /> : <FeatureIcon icon="sprout" />}
+                icon={a.marker ? <MarkerChip marker={a.marker} size={28} /> : a.type ? <PinImage look={{ type: a.type, status: a.status }} /> : <FeatureIcon icon="sprout" />}
                 title={a.text}
                 onPick={a.pick && (() => onShow(a.pick))}
               />

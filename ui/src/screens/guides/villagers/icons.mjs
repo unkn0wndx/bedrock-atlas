@@ -3,27 +3,13 @@
 // con otros colores.
 
 import { MARKER_ICONS } from '../../../map/marker-icons.mjs';
+import { PIXEL_ICONS } from '../../../map/pixel-icons.mjs';
+import { UI_ICONS } from '../../../map/ui-icons.mjs';
 import { perLanguage } from '../../../../../core/i18n/index.mjs';
+import { BOTTLES, OBJECTS } from '../objects.mjs';
 
 /** El ícono de la guía: en su encabezado, en Inicio y en la Guía. Un aldeano. */
-export const GUIDE_ICON = [
-  '................',
-  '....kkkkkkkk....',
-  '...kttttttttk...',
-  '...kttttttttk...',
-  '...kttttttttk...',
-  '...knnnnnnnnk...',
-  '...kwvtootvwk...',
-  '...ktttootttk...',
-  '...ktttootttk...',
-  '...kttkookttk...',
-  '...kotnoontok...',
-  '....kttkkttk....',
-  '..kkbbbbbbbbkk..',
-  '.kbbbbnbbnbbbbk.',
-  '.kbbbbnbbnbbbbk.',
-  '.kkkkkkkkkkkkkk.',
-];
+export const GUIDE_ICON = PIXEL_ICONS.village;
 
 /** Cambia unos colores por otros. */
 function recolor(rows, colors) {
@@ -47,24 +33,6 @@ function block(face) {
   const edge = '.kkkkkkkkkkkkkk.';
   return ['................', edge, ...face.map((row) => `.k${row}k.`), edge, '................'];
 }
-
-/** Grano de los bloques lisos: 1 claro, 2 medio, 3 oscuro. */
-const GRAIN = block([
-  '221222232222',
-  '212222222122',
-  '222231222222',
-  '222222222312',
-  '132222122222',
-  '222222222222',
-  '222312222132',
-  '222222222222',
-  '122222213222',
-  '222132222222',
-  '222222222212',
-  '323223232233',
-]);
-
-const grain = (light, mid, dark) => recolor(GRAIN, { 1: light, 2: mid, 3: dark });
 
 // Armaduras: w claro, l medio, s oscuro.
 const HELMET = [
@@ -140,25 +108,6 @@ const BOOTS = [
   '................',
 ];
 
-// Herramientas: la cabeza en w, l y s; el mango siempre de madera.
-const PICKAXE = [
-  '................',
-  '.....kkkkk......',
-  '....kwlllsk.....',
-  '.....kkkllsk....',
-  '........kllskk..',
-  '........nblllk..',
-  '.......nbkkllk..',
-  '......nbk..klk..',
-  '.....nbk...klk..',
-  '....nbk....ksk..',
-  '...nbk.....ksk..',
-  '..nbk.......k...',
-  '.nbk............',
-  '.kk.............',
-  '................',
-  '................',
-];
 const AXE = [
   '................',
   '......kkkk......',
@@ -245,7 +194,6 @@ const armor = (name, tint) => ({
   [`${name}_boots`]: tint(BOOTS),
 });
 const tools = (name, colors) => ({
-  [`${name}_pickaxe`]: recolor(PICKAXE, colors),
   [`${name}_axe`]: recolor(AXE, colors),
   [`${name}_shovel`]: recolor(SHOVEL, colors),
   [`${name}_hoe`]: recolor(HOE, colors),
@@ -308,25 +256,6 @@ const PAPER = [
   '................',
 ];
 
-const ARROW = [
-  '................',
-  '...........kkkk.',
-  '...........kswk.',
-  '..........nbssk.',
-  '.........nbkkkk.',
-  '........nbk.....',
-  '.......nbk......',
-  '......nbk.......',
-  '.....nbk........',
-  '..k.nbk.........',
-  '.klknk..........',
-  '.kllkk..........',
-  '..klllk.........',
-  '...kkk..........',
-  '................',
-  '................',
-];
-
 /** Botella: 1 y 2 son el líquido. */
 const BOTTLE = [
   '................',
@@ -348,27 +277,6 @@ const BOTTLE = [
 ];
 const bottle = (light, dark) => recolor(BOTTLE, { 1: light, 2: dark });
 
-/** Cubeta: 1 y 2 son lo que lleva. */
-const BUCKET = [
-  '................',
-  '................',
-  '...kkkkkkkkkk...',
-  '..kwllllllllsk..',
-  '..kl11111111sk..',
-  '..kl11211121sk..',
-  '..kkkkkkkkkkkk..',
-  '..kwwllllllssk..',
-  '...kwwllllssk...',
-  '...kwllllllsk...',
-  '...kwllllllsk...',
-  '....kwllllsk....',
-  '....kwllllsk....',
-  '.....kkkkkk.....',
-  '................',
-  '................',
-];
-const bucket = (light, dark) => recolor(BUCKET, { 1: light, 2: dark });
-
 /** Un montón de polvo: 1 claro, 2 medio, 3 oscuro. */
 const DUST = [
   '................',
@@ -389,44 +297,6 @@ const DUST = [
   '................',
 ];
 const dust = (light, mid, dark) => recolor(DUST, { 1: light, 2: mid, 3: dark });
-
-const INGOT = [
-  '................',
-  '................',
-  '................',
-  '................',
-  '.....kkkkkkkkk..',
-  '....kwwwwwwwlk..',
-  '...kwllllllsk...',
-  '..kwllllllssk...',
-  '..kkkkkkkkssk...',
-  '.kwlllllskssk...',
-  '.klllllsskkk....',
-  '.kkkkkkkkk......',
-  '................',
-  '................',
-  '................',
-  '................',
-];
-
-const GEM = [
-  '................',
-  '................',
-  '................',
-  '....kkkkkkkk....',
-  '...kwccccccPk...',
-  '..kwccwwccccPk..',
-  '.kwcccccccccPPk.',
-  '.kkkkkkkkkkkkkk.',
-  '..kcccciccccPk..',
-  '...kcccicccPk...',
-  '....kccicPPk....',
-  '.....kciPPk.....',
-  '......kcPk......',
-  '.......kk.......',
-  '................',
-  '................',
-];
 
 /** Un trozo suelto: 1 claro, 2 medio, 3 oscuro. */
 const LUMP = [
@@ -531,25 +401,6 @@ const ROOT = [
 ];
 const root = (light, mid, dark) => recolor(ROOT, { 1: light, 2: mid, 3: dark });
 
-const APPLE = [
-  '................',
-  '................',
-  '........kk......',
-  '.......kbkvk....',
-  '....kkkkbkkkk...',
-  '...krrrrbrrrrk..',
-  '..krwwrrrrrrrmk.',
-  '..krwrrrrrrrrmk.',
-  '..krrrrrrrrrrmk.',
-  '..krrrrrrrrrrmk.',
-  '..krrrrrrrrrmmk.',
-  '...krrrrrrrrmk..',
-  '...kmrrrrrrmmk..',
-  '....kkmmmmkk....',
-  '......kkkk......',
-  '................',
-];
-
 const STEW = [
   '................',
   '................',
@@ -566,74 +417,6 @@ const STEW = [
   '....knnnnnnk....',
   '.....kkkkkk.....',
   '................',
-  '................',
-];
-
-const PLANKS = block([
-  'tooooooootoo',
-  'ootooooooooo',
-  'bbbbbbbbbbbb',
-  'ooooktoooooo',
-  'oooobooootoo',
-  'bbbbbbbbbbbb',
-  'toooooooootk',
-  'oootoooooobo',
-  'bbbbbbbbbbbb',
-  'ooootkoooooo',
-  'otooobooooto',
-  'bbbbbbbbbbbb',
-]);
-
-const SLAB = [
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '.kkkkkkkkkkkkkk.',
-  '.k112211122211k.',
-  '.k222222222222k.',
-  '.k222132222322k.',
-  '.k222222222222k.',
-  '.k333333333333k.',
-  '.kkkkkkkkkkkkkk.',
-  '................',
-  '................',
-];
-
-const FURNACE = block([
-  'slsssslsssls',
-  'ssssssssssss',
-  'sgggggggggss',
-  'ssssssssssss',
-  'gsgsgsgsgsgs',
-  'ssssssssssss',
-  'sskkkkkkkkss',
-  'skddddddddks',
-  'skdOdGOdOdks',
-  'skOGOGGOGOks',
-  'skkkkkkkkkks',
-  'gggggggggggg',
-]);
-
-const MAP = [
-  '................',
-  '.kkkkkkkkkkkkkk.',
-  '.kyyyyyyyyyyyYk.',
-  '.kyVVVyyyAAAyYk.',
-  '.kyVvVVyAAAAyYk.',
-  '.kyyVVVyyAAAyYk.',
-  '.kyyyVyyyyAAyYk.',
-  '.kyyyykyyyyyyYk.',
-  '.kykyyyykyyyyYk.',
-  '.kyyyyyyyykryYk.',
-  '.kyVVyyyyyrkrYk.',
-  '.kyVVVyyyyyryYk.',
-  '.kyyyyyyyyyyyYk.',
-  '.kYYYYYYYYYYYuk.',
-  '.kkkkkkkkkkkkkk.',
   '................',
 ];
 
@@ -659,35 +442,18 @@ const DIAL = [
 
 /** El dibujo de cada objeto (`icon` en core/guides/villagers/items.mjs). */
 export const ITEM_ICONS = perLanguage(() => ({
-  emerald: [
-    '................',
-    '......kkkk......',
-    '.....kVVVvk.....',
-    '....kVwVVvvk....',
-    '...kVwVVVvvek...',
-    '...kVVVVVvvek...',
-    '...kVVVVVvvek...',
-    '...kVVVVVvvek...',
-    '...kVVVVVvvek...',
-    '...kVVVVVvvek...',
-    '...kvVVVvvvek...',
-    '....kvvvvvek....',
-    '.....kvveek.....',
-    '......kkkk......',
-    '................',
-    '................',
-  ],
+  emerald: OBJECTS.emerald,
   coal: lump('s', 'd', 'k'),
-  iron_ingot: INGOT,
-  gold_ingot: recolor(INGOT, { w: 'y', l: 'G', s: 'O' }),
-  diamond: GEM,
+  iron_ingot: OBJECTS.iron_ingot,
+  gold_ingot: OBJECTS.gold_ingot,
+  diamond: MARKER_ICONS().gem.art,
   redstone: dust('O', 'r', 'R'),
   lapis: lump('i', 'A', 'a'),
   quartz: lump('w', 'w', 'l'),
   flint: lump('s', 'g', 'd'),
   clay_ball: lump('l', 's', 'g'),
   gunpowder: dust('l', 's', 'g'),
-  brick: recolor(INGOT, { w: 'O', l: 'r', s: 'm' }),
+  brick: OBJECTS.brick,
   stick: [
     '................',
     '................',
@@ -874,7 +640,7 @@ export const ITEM_ICONS = perLanguage(() => ({
     '................',
   ],
 
-  wheat: MARKER_ICONS().wheat.rows,
+  wheat: MARKER_ICONS().wheat.art,
   potato: lump('y', 't', 'o'),
   carrot: root('G', 'O', 'r'),
   golden_carrot: root('y', 'G', 'O'),
@@ -896,38 +662,8 @@ export const ITEM_ICONS = perLanguage(() => ({
     '.......k........',
     '................',
   ],
-  pumpkin: [
-    '................',
-    '.......kk.......',
-    '......kvek......',
-    '..kkkkkvekkkkk..',
-    '.kOGOObOOOObOmk.',
-    '.kOGOObOOOObOmk.',
-    'kOGOObOOOOObOOmk',
-    'kOGOObOOOOObOOmk',
-    'kOGOObOOOOObOOmk',
-    'kOGOObOOOOObOOmk',
-    'kOOOObOOOOObOOmk',
-    '.kOOObOOOOObOmk.',
-    '.kbOOObOOObOmmk.',
-    '..kkkkkkkkkkkk..',
-    '................',
-    '................',
-  ],
-  melon: block([
-    'VvvVevvVvvVe',
-    'VvevVvvVevVv',
-    'vVvvVevvVvVe',
-    'VvvVvevVvvVv',
-    'VevVvvVvevVe',
-    'vVvvVevvVvVv',
-    'VvvVevvVvvVe',
-    'VvevVvvVevVv',
-    'vVvvVevvVvVe',
-    'VvvVvevVvvVv',
-    'VevVvvVvevVe',
-    'eeeeeeeeeeee',
-  ]),
+  pumpkin: OBJECTS.pumpkin,
+  melon: OBJECTS.melon,
   melon_slice: [
     '................',
     '................',
@@ -964,34 +700,8 @@ export const ITEM_ICONS = perLanguage(() => ({
     '................',
     '................',
   ],
-  kelp_block: recolor(block([
-    '112111121112',
-    '121121112111',
-    '333333333333',
-    '211112111121',
-    '111211121111',
-    '333333333333',
-    '121111211112',
-    '111121111211',
-    '333333333333',
-    '112111121111',
-    '211121111121',
-    '333333333333',
-  ]), { 1: 'e', 2: 'v', 3: 'd' }),
-  hay: block([
-    'GYGYYGGYGYYG',
-    'YGYGYYGYYGYG',
-    'rrrrrrrrrrrr',
-    'GYYGYGYGYYGY',
-    'YGYYGYGYYGYG',
-    'GYGYYGYYGYGY',
-    'YYGYGYGYYGYG',
-    'GYYGYYGYGYYG',
-    'rrrrrrrrrrrr',
-    'YGYGYYGYYGYG',
-    'GYYGYGYGYYGY',
-    'uuuuuuuuuuuu',
-  ]),
+  kelp_block: OBJECTS.kelp_block,
+  hay: OBJECTS.hay,
   bread: [
     '................',
     '................',
@@ -1010,8 +720,8 @@ export const ITEM_ICONS = perLanguage(() => ({
     '................',
     '................',
   ],
-  apple: APPLE,
-  golden_apple: recolor(APPLE, { r: 'G', m: 'O' }),
+  apple: OBJECTS.apple,
+  golden_apple: OBJECTS.golden_apple,
   pie: [
     '................',
     '................',
@@ -1093,24 +803,11 @@ export const ITEM_ICONS = perLanguage(() => ({
   ],
 
   paper: PAPER,
-  book: BOOK,
+  book: UI_ICONS.guide,
   writable_book: overlay(BOOK, FEATHER.map((row) => `....${row.slice(0, 12)}`)),
   enchanted_book: recolor(BOOK, { o: 'x', b: 'Q', t: 'X' }),
-  bookshelf: block([
-    'tttttttttttt',
-    'bbbbbbbbbbbb',
-    'rrAkvvkGrkAA',
-    'rrAkvvkGrkAA',
-    'rrAkvvkGrkAA',
-    'bbbbbbbbbbbb',
-    'tttttttttttt',
-    'vkAAkrrGkvvr',
-    'vkAAkrrGkvvr',
-    'vkAAkrrGkvvr',
-    'bbbbbbbbbbbb',
-    'tttttttttttt',
-  ]),
-  map: MAP,
+  bookshelf: OBJECTS.bookshelf,
+  map: UI_ICONS.map,
   name_tag: [
     '................',
     '................',
@@ -1129,24 +826,7 @@ export const ITEM_ICONS = perLanguage(() => ({
     '................',
     '................',
   ],
-  compass: overlay(recolor(DIAL, { 1: 'd' }), [
-    '................',
-    '................',
-    '................',
-    '................',
-    '..........r.....',
-    '.........rr.....',
-    '.........r......',
-    '........rr......',
-    '.......wr.......',
-    '......ww........',
-    '......w.........',
-    '................',
-    '................',
-    '................',
-    '................',
-    '................',
-  ]),
+  compass: UI_ICONS.spawn,
   clock: overlay(recolor(DIAL, { 1: 'A', s: 'G', l: 'y', g: 'O' }), [
     '................',
     '................',
@@ -1166,8 +846,8 @@ export const ITEM_ICONS = perLanguage(() => ({
     '................',
   ]),
 
-  arrow: ARROW,
-  tipped_arrow: recolor(ARROW, { s: 'x', w: 'X' }),
+  arrow: UI_ICONS.goto,
+  tipped_arrow: OBJECTS.tipped_arrow,
   bow: [
     '................',
     '.......kkkkk....',
@@ -1205,7 +885,10 @@ export const ITEM_ICONS = perLanguage(() => ({
     '................',
   ],
   iron_sword: SWORD,
-  diamond_sword: recolor(SWORD, DIAMOND),
+  diamond_sword: MARKER_ICONS().sword.art,
+  stone_pickaxe: OBJECTS.stone_pickaxe,
+  iron_pickaxe: OBJECTS.iron_pickaxe,
+  diamond_pickaxe: OBJECTS.diamond_pickaxe,
   ...tools('stone', STONE),
   ...tools('iron', {}),
   ...tools('diamond', DIAMOND),
@@ -1231,7 +914,7 @@ export const ITEM_ICONS = perLanguage(() => ({
     '................',
     '................',
   ],
-  shield: MARKER_ICONS().shield.rows,
+  shield: MARKER_ICONS().shield.art,
   fishing_rod: [
     '................',
     '............kk..',
@@ -1269,48 +952,31 @@ export const ITEM_ICONS = perLanguage(() => ({
     '................',
   ],
 
-  ender_pearl: [
-    '................',
-    '................',
-    '.....kkkkkk.....',
-    '...kkpppppPkk...',
-    '...kpPPpppppk...',
-    '..kpPcPpppppek..',
-    '..kpPPppppppek..',
-    '..kpppppPppeek..',
-    '..kppppPPPppek..',
-    '..kpppppPppeek..',
-    '..kppppppppeek..',
-    '...kppppppeek...',
-    '...kkeeeeeekk...',
-    '.....kkkkkk.....',
-    '................',
-    '................',
-  ],
+  ender_pearl: PIXEL_ICONS.end_gateway,
   experience_bottle: bottle('V', 'G'),
   glass_bottle: bottle('.', '.'),
-  water_bottle: bottle('A', 'i'),
-  potion: bottle('l', 'w'),
-  splash_potion: bottle('g', 's'),
-  water_bucket: bucket('A', 'i'),
-  lava_bucket: bucket('O', 'G'),
-  milk_bucket: bucket('w', 'l'),
+  water_bottle: BOTTLES.drink_water,
+  potion: BOTTLES.drink_invisibility,
+  splash_potion: BOTTLES.splash_weakness,
+  water_bucket: PIXEL_ICONS.desert_well,
+  lava_bucket: OBJECTS.lava_bucket,
+  milk_bucket: OBJECTS.milk_bucket,
 
-  gravel: grain('l', 's', 'd'),
-  stone: grain('l', 's', 'g'),
-  granite: grain('t', 'o', 'b'),
-  dripstone: grain('o', 'b', 'n'),
-  quartz_block: grain('w', 'w', 'l'),
-  terracotta: grain('O', 'O', 'r'),
-  glowstone: grain('w', 'G', 'O'),
-  wool: grain('w', 'w', 'l'),
-  sand: grain('w', 'y', 'Y'),
-  ice: grain('w', 'i', 'A'),
-  blue_ice: grain('i', 'A', 'a'),
-  planks: PLANKS,
-  slab: recolor(SLAB, { 1: 't', 2: 'o', 3: 'b' }),
-  stone_slab: recolor(SLAB, { 1: 'l', 2: 's', 3: 'g' }),
-  furnace: FURNACE,
+  gravel: OBJECTS.gravel,
+  stone: OBJECTS.stone,
+  granite: OBJECTS.granite,
+  dripstone: OBJECTS.dripstone,
+  quartz_block: OBJECTS.quartz_block,
+  terracotta: OBJECTS.terracotta,
+  glowstone: OBJECTS.glowstone,
+  wool: OBJECTS.wool,
+  sand: OBJECTS.sand,
+  ice: OBJECTS.ice,
+  blue_ice: OBJECTS.blue_ice,
+  planks: OBJECTS.planks,
+  slab: OBJECTS.slab,
+  stone_slab: OBJECTS.stone_slab,
+  furnace: OBJECTS.furnace,
   glass: [
     '................',
     '.kkkkkkkkkkkkkk.',
@@ -1347,24 +1013,7 @@ export const ITEM_ICONS = perLanguage(() => ({
     '................',
     '................',
   ],
-  campfire: [
-    '................',
-    '.......G........',
-    '......GO...G....',
-    '...O..GOO.......',
-    '......OGGO..O...',
-    '....OOGwGO......',
-    '....OGwwGGO.....',
-    '...OGGwwwGO.....',
-    '...OOGwwGGOO....',
-    '..kkkOGGGOkkkk..',
-    '.kbobkkOOkkobbk.',
-    '.kttkbbkkkbbkok.',
-    '.knnkkkbbbkkknk.',
-    '..kkknnnnnnnkk..',
-    '....kkkkkkkk....',
-    '................',
-  ],
+  campfire: PIXEL_ICONS.abandoned_camp,
   bell: [
     '................',
     '.......kk.......',
@@ -1419,7 +1068,7 @@ export const ITEM_ICONS = perLanguage(() => ({
     '................',
     '................',
   ],
-  bed: MARKER_ICONS().bed.rows,
+  bed: MARKER_ICONS().bed.art,
   banner: [
     '................',
     '...kkkkkkkkkk...',
@@ -1474,21 +1123,8 @@ export const ITEM_ICONS = perLanguage(() => ({
     '.kkkkkkkkkkkkkk.',
     '................',
   ],
-  boat: MARKER_ICONS().boat.rows,
-  log: block([
-    'nbnnbnbnnbnn',
-    'nbnnbnbnnbnn',
-    'nbbnbnbnnbbn',
-    'nnbnbnbbnnbn',
-    'bnbnbnnbnnbn',
-    'bnbnnbnbnbbn',
-    'bnbbnbnbnbnn',
-    'bnnbnbnbnbnn',
-    'bbnbnbnbnbbn',
-    'nbnbnbnbnnbn',
-    'nbnbnbbnnnbn',
-    'nbnbnnbnnnbn',
-  ]),
+  boat: MARKER_ICONS().boat.art,
+  log: OBJECTS.log,
   sapling: [
     '................',
     '.......kk.......',
@@ -1583,20 +1219,7 @@ export const JOB_ICONS = {
     '.kkkkkkkkkkkkkk.',
     '................',
   ],
-  fletching_table: block([
-    'tttttttttttt',
-    'yyyyyyyyyyyy',
-    'tttttttttttt',
-    'okkoooooooos',
-    'okwkoooookss',
-    'ooknbooobkko',
-    'oooonboboooo',
-    'oooooobooooo',
-    'oooobonboooo',
-    'ookkoooonkko',
-    'okwkooookwko',
-    'bbbbbbbbbbbb',
-  ]),
+  fletching_table: OBJECTS.fletching_table,
   brewing_stand: [
     '................',
     '.......kk.......',
@@ -1615,20 +1238,7 @@ export const JOB_ICONS = {
     '..kkkkkkkkkkkk..',
     '................',
   ],
-  blast_furnace: block([
-    'lllllllllllg',
-    'lssssssssssg',
-    'lskkkkkkkksg',
-    'lssssssssssg',
-    'lskkkkkkkksg',
-    'lssssssssssg',
-    'gggggggggggg',
-    'dkkkkkkkkkkd',
-    'dkOGOGGOGOkd',
-    'dkGOGwwGOGkd',
-    'dkkkkkkkkkkd',
-    'dddddddddddd',
-  ]),
+  blast_furnace: OBJECTS.blast_furnace,
   smithing_table: block([
     'dddddddddddd',
     'gssgggggssgd',
@@ -1693,34 +1303,8 @@ export const JOB_ICONS = {
     'nbbbbbbbbbbn',
     'nnnnnnnnnnnn',
   ]),
-  smoker: block([
-    'ttttttttttto',
-    'gggggggggggg',
-    'nbgkkkkkkgbn',
-    'nbgkddddkgbn',
-    'nbgkkkkkkgbn',
-    'nbggggggggbn',
-    'nbgkkkkkkgbn',
-    'nbgkdOOdkgbn',
-    'nbgkOGGOkgbn',
-    'nbgkkkkkkgbn',
-    'nbggggggggbn',
-    'gggggggggggg',
-  ]),
-  barrel: block([
-    'obnobnobnobn',
-    'tbnobnobtbno',
-    'gggggggggggg',
-    'obnobnobnobn',
-    'obntbnobnobt',
-    'obnobkkbnobn',
-    'obnobkkbnobn',
-    'tbnobnobntbn',
-    'obnobnobnobn',
-    'gggggggggggg',
-    'obntbnobnobn',
-    'nnnnnnnnnnnn',
-  ]),
+  smoker: OBJECTS.smoker,
+  barrel: OBJECTS.barrel,
   loom: block([
     'tttttttttttt',
     'bbbbbbbbbbbb',

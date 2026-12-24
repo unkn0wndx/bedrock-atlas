@@ -8,7 +8,7 @@
 // y el panel queda al lado del mapa.
 
 import { useEffect, useRef, useState } from 'react';
-import { Glyph } from '../../map/icons.jsx';
+import { Icon } from '../../map/icons.jsx';
 import { TAP_SLOP_PX, clampSheetDrag, sheetAfterDrag, sheetAfterTap } from '../../map/gestures.mjs';
 
 /**
@@ -105,7 +105,7 @@ export default function MapSheet({ layout, state, onChange, summary, children })
         <span className="map-sheet-grip" aria-hidden="true" />
         <span className="map-sheet-summary">{summary}</span>
         <span className="map-sheet-chevron" aria-hidden="true">
-          <Glyph d={closed ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} size={18} />
+          <Icon name={closed ? 'up' : 'down'} size={18} />
         </span>
       </button>
       {children}

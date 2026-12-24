@@ -4,10 +4,10 @@
 import { useState } from 'react';
 import { atlas } from '../../api/atlas.js';
 import { useCapabilities } from '../../api/capabilities.js';
+import Icon from '../../components/Icon.jsx';
 import Modal from '../../components/Modal.jsx';
 import { formatBytes } from '../../components/format.js';
 import { saveCopyNote, worldPrint } from '../home/world-copies.js';
-import WorldFileIcon from './WorldFileIcon.jsx';
 import { WORLD_FILE_FILTERS, exportFileName, splitPath, worldFileContents } from './world-file-text.js';
 import { DIMENSIONS } from '../../../../core/api/contract.mjs';
 import { t } from '../../../../core/i18n/index.mjs';
@@ -105,7 +105,7 @@ function FileCard({ name, result }) {
   return (
     <div className="backup-summary">
       <span className="backup-summary-icon">
-        <WorldFileIcon name="file" size={22} />
+        <Icon name="file" size={22} />
       </span>
       <div className="backup-summary-text">
         <span className="strong world-file-name">{name}</span>

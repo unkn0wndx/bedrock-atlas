@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIM, loadEngine } from '../../../engine/index.mjs';
-import { groupOf } from './structure-types.mjs';
 import {
   DEFAULT_MAP_LAYERS,
   activeTypesFor,
@@ -91,16 +90,16 @@ test('capas extra: marcadores y spawn prendidos, cuadrícula apagada, y se leen 
   assert.deepEqual(parseMapLayers('{"grid":true,"markers":"no","otra":true}'), { markers: true, spawn: true, grid: true });
 });
 
-test('cada tipo usa el alejamiento máximo de su capa y avisa cuáles quedaron lejos', () => {
+test('de lejos se ocultan los tipos que más hay y avisa cuáles', () => {
   const types = ['village', 'mineshaft', 'ravine'];
   const enabled = new Set(types);
   const near = activeTypesFor(types, enabled, 1);
   assert.deepEqual([...near.predicted], types);
   assert.equal(near.tooFar, false);
-  const mid = activeTypesFor(types, enabled, groupOf('mineshaft').maxBpp);
+  const mid = activeTypesFor(types, enabled, 5);
   assert.deepEqual([...mid.predicted], ['village', 'mineshaft']);
   assert.deepEqual([...mid.farTypes], ['ravine']);
-  const far = activeTypesFor(types, enabled, 4);
+  const far = activeTypesFor(types, enabled, 16);
   assert.deepEqual([...far.predicted], ['village']);
   assert.deepEqual([...far.farTypes], ['mineshaft', 'ravine']);
   assert.ok(far.marked.has('mineshaft'), 'tus marcas se siguen viendo de lejos');

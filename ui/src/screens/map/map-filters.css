@@ -69,9 +69,6 @@
 .map-filter-btn[aria-expanded='true'] {
   border-color: var(--accent);
 }
-.map-filter-btn svg {
-  color: var(--accent);
-}
 .map-filter-btn-count {
   font-weight: 400;
   color: var(--muted);

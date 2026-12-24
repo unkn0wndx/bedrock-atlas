@@ -2,8 +2,7 @@
 // mismo en la otra dimensión (por el Nether ÷ 8, en la superficie × 8).
 // Va en lugar del detalle mientras se mide (al lado del mapa o en el panel de abajo).
 
-import { Glyph, Icon } from '../../map/icons.jsx';
-import { MEASURE_GLYPH } from '../../map/MeasureLayer.jsx';
+import { Icon } from '../../map/icons.jsx';
 import { formatBlocks, measureRoute, otherDimension } from '../../map/measure.mjs';
 import { isTouch } from './is-touch.js';
 import { t } from '../../../../core/i18n/index.mjs';
@@ -28,7 +27,7 @@ export default function MeasurePanel({ points, dim, onRemoveLast, onClear, onEnd
     <aside className="map-panel map-measure-panel" aria-label={t('Medir distancia')}>
       <div className="map-detail-head">
         <span className="map-detail-icon">
-          <Glyph d={MEASURE_GLYPH} size={22} />
+          <Icon name="measure" size={22} art={32} />
         </span>
         <div className="map-detail-title">
           <h2 tabIndex={-1}>{t('Medir distancia')}</h2>

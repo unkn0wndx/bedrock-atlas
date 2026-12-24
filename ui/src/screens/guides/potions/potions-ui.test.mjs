@@ -37,6 +37,6 @@ test('todo tiene dibujo', () => {
 });
 
 test('dos efectos no comparten dibujo', () => {
-  const seen = new Set(EFFECTS().map((e) => bottleIcon(e.id).join('\n')));
+  const seen = new Set(EFFECTS().map((e) => JSON.stringify(bottleIcon(e.id))));
   assert.equal(seen.size, EFFECTS().length);
 });

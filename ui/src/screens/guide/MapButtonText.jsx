@@ -7,7 +7,7 @@ export default function MapButtonText({ children }) {
   return splitButtonNames(children).map(({ text, icon }, i) =>
     icon ? (
       <span key={i}>
-        <span style={{ display: 'inline-block', verticalAlign: '-3px', marginRight: 4 }}>
+        <span style={{ display: 'inline-block', verticalAlign: '-3px', margin: '0 7px 0 3px' }}>
           <Icon name={icon} size={16} />
         </span>
         {text}

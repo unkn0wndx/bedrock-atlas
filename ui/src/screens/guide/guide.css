@@ -65,10 +65,9 @@
   align-items: center;
 }
 
-.fguide-search svg {
+.fguide-search .pixel-image {
   position: absolute;
   left: 16px;
-  color: var(--muted);
   pointer-events: none;
 }
 
@@ -528,7 +527,7 @@
     gap: 20px;
   }
 
-  .fguide-search svg {
+  .fguide-search .pixel-image {
     left: 14px;
   }
 

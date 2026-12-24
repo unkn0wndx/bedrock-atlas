@@ -13,7 +13,7 @@
 // el panel de la herramienta) y no recibe clics: los pines de abajo se siguen tocando.
 // Estilos en screens/map/map-tools.css.
 
-import { Glyph, ICONS } from './icons.jsx';
+import { Icon } from './icons.jsx';
 import { LABEL_GAP, markRadius, placeLabels } from './tool-labels.mjs';
 
 /** Una línea más corta que esto en pantalla no lleva etiqueta (no cabría). */
@@ -21,7 +21,8 @@ const MIN_LABEL_PX = 72;
 /** Un área más chica que esto en pantalla se dibuja como un aro (no se vería). */
 const MIN_AREA_PX = 14;
 
-const POINT_GLYPH = { portal: ICONS.portal, 'nether-portal': ICONS.portal, base: ICONS.base };
+/** El ícono de un punto, por su variante. */
+const POINT_ICON = { portal: 'portal', 'nether-portal': 'portal', base: 'base' };
 
 /**
  * @param {{
@@ -87,7 +88,7 @@ export default function ToolLayer({ shapes, px, pz, bpp, area, taken }) {
 
       {points.map((p) => (
         <span key={p.id} className="map-tool-point" data-variant={p.variant} data-id={p.id} style={{ left: px(p.x), top: pz(p.z) }} aria-hidden="true">
-          <span className="map-tool-point-mark">{POINT_GLYPH[p.variant] && <Glyph d={POINT_GLYPH[p.variant]} size={14} strokeWidth={2.4} />}{p.text}</span>
+          <span className="map-tool-point-mark">{POINT_ICON[p.variant] && <Icon name={POINT_ICON[p.variant]} size={16} />}{p.text}</span>
           {sides.has(p.id) && (
             <span className="map-tool-point-label" data-side={sides.get(p.id)} style={{ '--from-point': `${markRadius(p.variant) + LABEL_GAP}px` }}>
               {p.label}

@@ -13,6 +13,7 @@ import { oreById } from '../../../../core/guides/mining/ores.mjs';
 import { GAME_GUIDES } from '../../../../core/guides/registry.mjs';
 import { VIEWS } from '../../../../core/guides/villagers/memory.mjs';
 import { NAV_ITEMS } from '../../components/nav-items.js';
+import { isDrawing } from '../../map/drawing.test-helper.mjs';
 import { INTENT_LAYERS, INTENT_TYPES } from '../../map/map-intent.mjs';
 import { MAP_TOOLS, pointMenuItems } from '../../map/map-tools.mjs';
 import { DIM_LABELS } from '../../map/structure-types.mjs';
@@ -64,8 +65,8 @@ test('cada ícono está dibujado', async () => {
   for (const f of FEATURES()) {
     for (const key of new Set([f.icon, f.gives.icon, ...f.needs.map((p) => p.icon)])) {
       const [kind, id] = key.split(':');
-      const rows = kind === 'guide' ? (await import(`../guides/${id}/icons.mjs`)).GUIDE_ICON : findFeatureIcon(key);
-      if (rows?.length !== 16) problems.push(`- "${f.id}": ${key}`);
+      const drawing = kind === 'guide' ? (await import(`../guides/${id}/icons.mjs`)).GUIDE_ICON : findFeatureIcon(key);
+      if (!isDrawing(drawing)) problems.push(`- "${f.id}": ${key}`);
     }
   }
   assert.equal(problems.length, 0, `Estos íconos no existen. Dibújalos en ui/src/screens/guide/icons.mjs:\n${problems.join('\n')}`);

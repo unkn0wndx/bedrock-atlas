@@ -7,8 +7,9 @@
 // - Las poco confiables (geodas, lagos de lava, barrancos) siguen el ajuste showUnreliable:
 //   se pueden prender en el mapa, pero esa elección no se guarda y se olvida cuando cambia el
 //   ajuste (como hacía la capa "Poco confiables").
-// - Cada tipo hereda el maxBpp de su capa: más alejado que eso no se piden sus predicciones.
+// - De lejos, los tipos que más hay se dejan de pedir (structure-density.mjs).
 
+import { typesThatFit } from './structure-density.mjs';
 import { LAYER_GROUPS, MARKER_CATEGORY_LABELS, UNLISTED_TYPES, groupOf, typeInfo } from './structure-types.mjs';
 import { compareText, formatNumber, t } from '../../../core/i18n/index.mjs';
 
@@ -117,10 +118,11 @@ export function activeTypesFor(types, enabled, bpp) {
   const predicted = new Set();
   const marked = new Set();
   const farTypes = new Set();
-  for (const type of types) {
-    if (!enabled.has(type)) continue;
+  const on = types.filter((type) => enabled.has(type));
+  const fit = typesThatFit(on, bpp);
+  for (const type of on) {
     marked.add(type);
-    if (bpp <= groupOf(type).maxBpp) predicted.add(type);
+    if (fit.has(type)) predicted.add(type);
     else farTypes.add(type);
   }
   // Los que no salen en los filtros no se pueden apagar: tus marcas de esos tipos se ven siempre.
@@ -137,7 +139,7 @@ const END_EMPTY_RADIUS = 1000;
  * @returns {{ text: string, find: string|null }}  find: el tipo del que conviene buscar el más cercano
  */
 export function emptyViewHint({ dim, bpp, center }) {
-  // Al alejarse mucho más que esto, las estructuras se dejan de pedir (maxBpp de su capa).
+  // Al alejarse más que esto se empiezan a ocultar las que más hay (typesThatFit).
   const near = bpp <= 4;
   if (dim === 'end' && Math.hypot(center.x, center.z) < END_EMPTY_RADIUS) {
     const blocks = formatNumber(END_EMPTY_RADIUS);

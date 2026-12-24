@@ -5,6 +5,7 @@
 import { useEffect, useId, useState } from 'react';
 import { INSIDE_TYPES, describeInside, insideKnown } from '../../map/inside.mjs';
 import { Icon } from '../../map/icons.jsx';
+import { ShipBadge } from '../../map/PinImage.jsx';
 import { axis } from './ItemButton.jsx';
 import { t } from '../../../../core/i18n/index.mjs';
 
@@ -82,7 +83,7 @@ export default function InsideSection({ client, world, dim, item, onShow, onCopy
       {state?.error && <p className="map-inside-fact">{t('No se pudo calcular qué hay adentro: {error}', { error: state.error })}</p>}
       {inside?.facts.map((f) => (
         <p key={f.id} className="map-inside-fact">
-          {f.id === 'ship' && inside.places.length > 0 && <span className="map-ship-mark" aria-hidden="true" />}
+          {f.id === 'ship' && inside.places.length > 0 && <ShipBadge />}
           {f.text}
         </p>
       ))}

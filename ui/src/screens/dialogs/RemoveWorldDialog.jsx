@@ -84,7 +84,7 @@ function RemoveWorldBody({ world, onClose, onRemoved, busy, setBusy }) {
 
       {synced && (
         <div className="notice notice-warn">
-          <Icon name="warning" strokeWidth={2} color="var(--warn)" className="notice-icon" />
+          <Icon name="warning" color="var(--warn)" className="notice-icon" />
           <span>{t('Tienes la sincronización encendida: también se borra en tus otros dispositivos.')}</span>
         </div>
       )}

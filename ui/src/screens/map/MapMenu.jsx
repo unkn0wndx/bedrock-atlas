@@ -9,7 +9,7 @@
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useBackHandler } from '../../components/back-button.js';
-import { ToolIcon } from '../../map/icons.jsx';
+import { Icon } from '../../map/icons.jsx';
 import { placeMenu } from '../../map/point-menu.mjs';
 import { dismissPress, pressIsOnMap } from './outside-press.js';
 
@@ -101,7 +101,7 @@ export default function MapMenu({ anchor, title, items, onAction, onClose, close
             data-action={it.id}
             onClick={() => onAction(it.id)}
           >
-            <ToolIcon name={it.icon} size={18} />
+            <Icon name={it.icon} size={18} />
             {it.label}
           </button>
         ))}

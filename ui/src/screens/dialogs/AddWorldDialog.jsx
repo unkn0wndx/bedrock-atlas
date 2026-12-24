@@ -130,7 +130,7 @@ export function AddWorldForm({ from = null, draft = null, onAdded, onShowLocal, 
 
       {platform === 'pc' && caps.localWorlds && !from && (
         <div className="notice notice-ok">
-          <Icon name="monitor" strokeWidth={2} color="var(--accent)" className="notice-icon" />
+          <Icon name="monitor" color="var(--accent)" className="notice-icon" />
           <div className="notice-body">
             <span>
               {t('Los mundos de esta PC no hace falta escribirlos: salen en la lista «Encontrados en esta PC» con su semilla y su versión. Escribe aquí los que tengas en otra PC.')}
@@ -177,7 +177,7 @@ export function AddWorldForm({ from = null, draft = null, onAdded, onShowLocal, 
 
       {note && (
         <div className="notice notice-ok">
-          <Icon name="check" strokeWidth={2.2} color="var(--accent)" className="notice-icon" />
+          <Icon name="check" color="var(--accent)" className="notice-icon" />
           <span>{note}</span>
         </div>
       )}

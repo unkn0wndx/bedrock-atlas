@@ -1667,9 +1667,9 @@ textarea,
   .nav-link {
     flex-direction: column;
     justify-content: center;
-    gap: 3px;
+    gap: 7px; /* el ícono sobresale 4 px de su lugar */
     min-height: 50px;
-    padding: 5px 1px;
+    padding: 3px 1px;
     font-size: 11px;
     line-height: 1.2;
     text-align: center;
@@ -1740,7 +1740,7 @@ textarea,
   }
 
   /* Sin sus íconos, las seis pantallas caben en el mismo renglón que el mundo. */
-  .nav-link > svg {
+  .nav-link > .pixel-image {
     display: none;
   }
 }
@@ -1806,7 +1806,7 @@ textarea,
     min-height: 58px;
     flex-direction: column;
     justify-content: center;
-    gap: 3px;
+    gap: 7px; /* el ícono sobresale 4 px de su lugar */
     padding: 6px 2px;
     font-size: 12px;
     line-height: 1.2;

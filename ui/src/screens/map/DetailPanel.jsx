@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
+import { StatusBadge } from '../../map/PinImage.jsx';
 import { initialChoice } from '../../map/marker-style.mjs';
 import { MARKER_CATEGORY_LABELS, STATUS_INFO, typeInfo } from '../../map/structure-types.mjs';
 import { NOTE_MAX, limitHint } from '../../map/text-limits.mjs';
@@ -180,7 +181,7 @@ function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect })
         <div role="group" aria-labelledby={`${noteId}-st`} className="map-status-group">
           {STATUS_INFO().map((s) => (
             <button key={s.key} type="button" className="map-status-btn" aria-pressed={ready && item.status === s.key} data-status={s.key} disabled={!ready} onClick={() => pickStatus(s.key)}>
-              <span className="map-swatch map-swatch-lg" data-status={s.key} aria-hidden="true" />
+              <StatusBadge status={s.key} size={12} />
               {s.label}
             </button>
           ))}

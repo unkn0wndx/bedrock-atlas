@@ -6,16 +6,9 @@
 import { formatNumber, listAnd, t } from '../../../../core/i18n/index.mjs';
 import { distance } from '../../../../core/tools/index.mjs';
 import { tRich, tnRich } from '../../components/rich-text.js';
+import { Icon } from '../../map/icons.jsx';
 import { nameOf } from '../../map/portals-tool.mjs';
 import { blocksAway, formatWalk, markerName, toward } from '../../map/tool-text.js';
-
-function WarnIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" strokeWidth="2" aria-hidden="true">
-      <path d="M12 3l10 18H2zM12 10v5M12 18h.01" />
-    </svg>
-  );
-}
 
 /** Más lejos que esto del lugar ideal, se dice a cuánto está. */
 const NEAR_ENOUGH = 3;
@@ -184,7 +177,7 @@ export function ShortcutSteps({ plan, matches = {}, crossed = [], from, to, from
 
       {warnings.length > 0 ? (
         <div className="tools-warn" role="note">
-          <WarnIcon />
+          <Icon name="warning" />
           <ul className="tools-warn-list">
             {warnings}
             <li>{t('Deja los portales separados para que no se mezclen.')}</li>
@@ -193,7 +186,7 @@ export function ShortcutSteps({ plan, matches = {}, crossed = [], from, to, from
       ) : (
         !arrival && (
           <div className="tools-warn" role="note">
-            <WarnIcon />
+            <Icon name="warning" />
             <span>
               {t('Si ya hay otro portal cerca del punto de salida, el juego puede mandarte a ese. Deja los portales separados para que no se mezclen.')}
             </span>

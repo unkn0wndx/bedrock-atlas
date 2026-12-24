@@ -2,23 +2,30 @@
 // cursor. Funciones puras, sin DOM ni React (pin-layout.test.mjs).
 //
 // De cerca (GROUP_MIN_BPP o menos) cada estructura es un pin y las que caen en el mismo lugar
-// se acomodan en fila (spreadOverlaps). De lejos esa fila mediría miles de bloques, así que las
-// que se encimarían se juntan en un grupo: un solo punto con cuántas son.
+// se acomodan en fila (spreadOverlaps). De lejos esa fila mediría miles de bloques, así que cada
+// una se queda en su lugar aunque se encime con otra, y solo las que caen casi en el mismo punto
+// se juntan: un ícono con cuántas son. Todavía más lejos (isFar) los íconos miden la mitad.
 //
 // Las posiciones van en "pixeles del mundo": (bloque + 0.5) / bpp. No dependen de dónde está la
 // vista, así que mover el mapa no cambia los grupos ni obliga a recalcularlos.
 
+import { PIN_BOX, pinCenter } from './marker-style.mjs';
 import { PointGrid } from './point-grid.mjs';
 import { statusLabel, typeInfo } from './structure-types.mjs';
 import { spreadOverlaps } from './view.mjs';
 import { compareText, t, tn } from '../../../core/i18n/index.mjs';
 
-/** Más alejado que esto (bloques por pixel), los íconos que se encimarían se juntan en grupos. */
+/** Más alejado que esto (bloques por pixel), los íconos que caen en el mismo punto se juntan. */
 export const GROUP_MIN_BPP = 2;
-/** Dos íconos más cerca que esto se juntan: la cara de un pin mide 32 px, más su halo. */
-export const GROUP_RADIUS_PX = 36;
+/** Dos íconos más cerca que esto casi se taparían por completo: se ven como uno, con su número. */
+export const GROUP_RADIUS_PX = 10;
+/** Más alejado que esto, los íconos son chicos: caben muchos más sin taparse. */
+export const FAR_BPP = 4;
+export const isFar = (bpp) => bpp > FAR_BPP;
 /** Mitad del cuadro que se toca alrededor de un pin (map.css, .map-pin: 44×44). */
 export const HIT_HALF_PX = 22;
+/** Lo mismo con los íconos chicos: más grande taparía el mapa vacío de alrededor. */
+export const HIT_HALF_FAR_PX = 16;
 /** Con más íconos que esto alrededor de la vista se dibujan en un lienzo; con menos, son botones. */
 export const CANVAS_FROM = 60;
 /** Para volver a botones tienen que quedar menos que esto (así no cambia a cada rato al mover). */
@@ -29,7 +36,7 @@ export const CANVAS_UNTIL = 45;
  *
  * @typedef {object} MapObject  Un punto dibujado: una estructura o un grupo.
  * @property {string} id        Llave de la estructura; en un grupo, la de la que da el lugar.
- * @property {'pin'|'group'} kind
+ * @property {'pin'|'group'} kind  group: varias en el mismo punto.
  * @property {number} x         Centro del dibujo, en pixeles del mundo.
  * @property {number} y
  * @property {StructureItem} item       La estructura; en un grupo, la que da el lugar.
@@ -62,7 +69,7 @@ export function groupingOrder(items) {
 }
 
 /**
- * Junta las estructuras que se encimarían. Primero elige las que dan el lugar (ninguna a menos
+ * Junta las estructuras que caen en el mismo punto. Primero elige las que dan el lugar (ninguna a menos
  * de `radius` de otra) y luego cada una de las demás va con la más cercana de esas. El punto
  * dibujado siempre es el lugar real de una estructura, no un promedio donde no hay nada.
  * @param {StructureItem[]} ordered  de groupingOrder
@@ -112,7 +119,7 @@ export function groupItems(ordered, bpp, radius = GROUP_RADIUS_PX) {
  *   markers?: {x: number, z: number}[] }} opts
  *   ordered: groupingOrder(items), para no ordenar otra vez en cada paso de la rueda.
  *   markers: los marcadores del usuario; de lejos, lo que quedaría detrás de uno se corre abajo.
- * @returns {MapObject[]}
+ * @returns {MapObject[]}  en el orden en que se dibujan: las de más abajo, encima
  */
 export function layoutPins(items, { bpp, selectedKey = null, ordered, markers = [] }) {
   if (bpp <= GROUP_MIN_BPP) {
@@ -125,22 +132,22 @@ export function layoutPins(items, { bpp, selectedKey = null, ordered, markers = 
   const selected = selectedKey ? items.find((it) => it.key === selectedKey) : null;
   const objects = groupItems(selected ? order.filter((it) => it !== selected) : order, bpp);
   makeRoom(objects, markers, bpp, selected);
+  objects.sort((a, b) => a.y - b.y || a.x - b.x);
   if (selected) {
     objects.push({ id: selected.key, kind: 'pin', x: worldPx(selected.x, bpp), y: worldPx(selected.z, bpp), item: selected, members: [selected] });
   }
   return objects;
 }
 
-/** Separación entre la elegida y lo que tiene junto. */
-const SELECTED_GAP_PX = 32;
-/** El pin de un marcador mide 30×38 con la punta en su bloque. Para no quedar detrás: */
-const MARKER_BELOW_PX = 17; // hacia abajo, el marcador queda parado encima
-const MARKER_ASIDE_PX = 21; // a un lado
-const MARKER_TOP_PX = 40;
-/** Alrededor de un marcador inclinado (de su punta al centro de su cara). */
+/** Lo que mide un ícono, que es lo que se separa de la elegida o de otro al correrlo. */
+const PIN_FACE_PX = 32;
+const PIN_FACE_FAR_PX = 20;
+/** Para no quedar detrás del pin de un marcador (PIN_BOX: 40×48 con la punta en su bloque): */
+const MARKER_BELOW_PX = 15; // hacia abajo, el marcador queda parado encima
+const MARKER_ASIDE_PX = 28; // a un lado
+const MARKER_TOP_PX = PIN_BOX.height + 2;
+/** Alrededor de un marcador inclinado (de su punta al centro de su marco). */
 const MARKER_TILTED_PX = 22;
-/** Al correr un ícono se prefiere un lugar que no quede encima de otro. */
-const CLEAR_PX = 32;
 
 /** Ocho puntos alrededor de otro. */
 function around(p, radius) {
@@ -153,11 +160,12 @@ function around(p, radius) {
  */
 function makeRoom(objects, markers, bpp, selected) {
   if (!objects.length || (!markers.length && !selected)) return;
-  const near = new PointGrid(MARKER_TOP_PX + CLEAR_PX);
+  const face = isFar(bpp) ? PIN_FACE_FAR_PX : PIN_FACE_PX;
+  const near = new PointGrid(MARKER_TOP_PX + PIN_FACE_PX);
   for (const o of objects) near.add(o.x, o.y, o);
   const tilts = markerTilts(markers, bpp);
   const markerSpots = markers.map((m) => ({ x: worldPx(m.x, bpp), y: worldPx(m.z, bpp), tilt: tilts.get(m) }));
-  const nearMarkers = new PointGrid(MARKER_FACE_PX + MARKER_TILTED_PX);
+  const nearMarkers = new PointGrid(MARKER_TOP_PX);
   for (const m of markerSpots) nearMarkers.add(m.x, m.y, m);
   const hidden = (p) => {
     let found = null;
@@ -169,16 +177,16 @@ function makeRoom(objects, markers, bpp, selected) {
         if (Math.abs(dx) < MARKER_ASIDE_PX && dy > -MARKER_TOP_PX && dy < MARKER_BELOW_PX) found = m;
         return;
       }
-      const face = markerFace(m.tilt);
-      const along = Math.max(0, Math.min(1, (dx * face.x + dy * face.y) / MARKER_FACE_PX ** 2));
-      if (Math.hypot(dx - along * face.x, dy - along * face.y) < MARKER_TILTED_PX) found = m;
+      const c = pinCenter(m.tilt);
+      const along = Math.max(0, Math.min(1, (dx * c.x + dy * c.y) / PIN_BOX.fanReach ** 2));
+      if (Math.hypot(dx - along * c.x, dy - along * c.y) < MARKER_TILTED_PX) found = m;
     });
     return found;
   };
   const crowded = (p, o) => {
     let found = false;
     near.near(p.x, p.y, (other) => {
-      if (other !== o && Math.hypot(other.x - p.x, other.y - p.y) < CLEAR_PX) found = true;
+      if (other !== o && Math.hypot(other.x - p.x, other.y - p.y) < face) found = true;
     });
     return found;
   };
@@ -208,25 +216,17 @@ function makeRoom(objects, markers, bpp, selected) {
   const x = worldPx(selected.x, bpp);
   const y = worldPx(selected.z, bpp);
   near.near(x, y, (o) => {
-    if (Math.hypot(o.x - x, o.y - y) >= SELECTED_GAP_PX) return;
-    moveTo(o, around({ x, y }, SELECTED_GAP_PX));
+    if (Math.hypot(o.x - x, o.y - y) >= face) return;
+    moveTo(o, around({ x, y }, face));
   });
 }
 
 // --- Marcadores del usuario -------------------------------------------------------------
 
-/** De la punta de un marcador al centro de su cara (PIN_BOX en marker-style.mjs). */
-const MARKER_FACE_PX = 23;
-/** Dos marcadores con las puntas más cerca que esto se taparían la cara. */
-const FAN_RADIUS_PX = 22;
-/** Con esta inclinación las caras de dos marcadores en el mismo bloque casi no se tocan. */
+/** Dos marcadores con las puntas más cerca que esto se taparían el ícono. */
+const FAN_RADIUS_PX = 28;
+/** Con esta inclinación los marcos de dos marcadores en el mismo bloque no se tocan. */
 const FAN_STEP_DEG = 50;
-
-/** Centro de la cara de un marcador inclinado, respecto a su punta. */
-export function markerFace(tilt) {
-  const a = (tilt * Math.PI) / 180;
-  return { x: Math.sin(a) * MARKER_FACE_PX, y: -Math.cos(a) * MARKER_FACE_PX };
-}
 
 /**
  * Marcadores que se taparían entre sí: se abren como abanico, cada uno con la punta en su

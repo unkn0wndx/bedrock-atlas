@@ -26,7 +26,7 @@ export const GUIDE_ICON = [
 
 /** Un ícono por objeto (llaves de ITEMS). */
 export const ITEM_ICONS = perLanguage(() => ({
-  sword: MARKER_ICONS().sword.rows,
+  sword: MARKER_ICONS().sword.art,
   pickaxe: [
     '................',
     '...kkkkkkkk.....',
@@ -45,7 +45,7 @@ export const ITEM_ICONS = perLanguage(() => ({
     '.kkk............',
     '................',
   ],
-  shield: MARKER_ICONS().shield.rows,
+  shield: MARKER_ICONS().shield.art,
   // Punta de lanza en rombo y asta larga.
   spear: [
     '...........kkkkk',

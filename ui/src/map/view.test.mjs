@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   MAX_BPP,
+  MAX_STRUCTURE_TILES,
   MIN_BPP,
   STRUCTURE_TILE,
   TILE_CELLS,
@@ -12,6 +13,7 @@ import {
   pickScale,
   screenToWorld,
   spreadOverlaps,
+  structureTileSize,
   structureTilesForRect,
   tileCellOrigin,
   tileRect,
@@ -153,6 +155,17 @@ test('los cuadros de estructuras no se solapan y tienen bordes incluidos', () =>
   assert.equal(a.x1, -1);
   assert.equal(b.x0, 0);
   assert.equal(b.x1, STRUCTURE_TILE - 1);
+});
+
+test('de lejos los cuadros de estructuras son más grandes: una pantalla 4K nunca pide miles', () => {
+  assert.equal(structureTileSize(1), STRUCTURE_TILE);
+  assert.equal(structureTileSize(8), STRUCTURE_TILE);
+  for (let bpp = 8; bpp <= MAX_BPP; bpp *= 1.05) {
+    const size = structureTileSize(bpp);
+    assert.equal(size % STRUCTURE_TILE, 0);
+    const rect = { x0: -1920 * bpp, z0: -1080 * bpp, x1: 1920 * bpp, z1: 1080 * bpp };
+    assert.ok(structureTilesForRect(rect, size).length <= MAX_STRUCTURE_TILES, `${bpp} bloques por pixel`);
+  }
 });
 
 test('la barra de escala usa largos redondos y no pasa del máximo', () => {

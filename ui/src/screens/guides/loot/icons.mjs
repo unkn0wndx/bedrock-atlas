@@ -1,8 +1,9 @@
 // Íconos propios de esta guía, en el formato de ui/src/map/pixel-icons.mjs (16×16, letras de PALETTE).
 // Los discos, las plantillas y los diseños de estandarte salen de un dibujo con otros colores.
 
-import { ITEM_ICONS as ADVENTURE } from '../adventure/icons.mjs';
+import { PIXEL_ICONS } from '../../../map/pixel-icons.mjs';
 import { ITEM_ICONS as ENCHANTING } from '../enchanting/icons.mjs';
+import { OBJECTS } from '../objects.mjs';
 import { ITEM_ICONS as VILLAGERS } from '../villagers/icons.mjs';
 
 /** El ícono de la guía: en su encabezado, en Inicio y en la Guía. Un cofre abierto con algo que brilla. */
@@ -108,18 +109,17 @@ const HORSE_ARMOR = [
   '................',
 ];
 
-const golden = VILLAGERS().golden_apple;
 const book = VILLAGERS().enchanted_book;
 
 /** Cada objeto de core/guides/loot/items.mjs, por su id. */
 export const LOOT_ICONS = {
-  enchanted_golden_apple: recolor(golden, { k: 'x', O: 'X' }),
-  golden_apple: golden,
-  totem: ADVENTURE.totem,
+  enchanted_golden_apple: OBJECTS.enchanted_golden_apple,
+  golden_apple: OBJECTS.golden_apple,
+  totem: PIXEL_ICONS.mansion,
   elytra: ENCHANTING().elytra,
-  netherite_ingot: recolor(VILLAGERS().iron_ingot, { w: 's', l: 'g', s: 'd' }),
+  netherite_ingot: OBJECTS.netherite_ingot,
   trident: ENCHANTING().trident,
-  wither_skull: ADVENTURE.wither_skull,
+  wither_skull: OBJECTS.wither_skull,
   nautilus_shell: VILLAGERS().nautilus_shell,
   heavy_core: [
     '................',

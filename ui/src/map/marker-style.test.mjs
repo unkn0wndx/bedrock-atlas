@@ -12,8 +12,8 @@ import {
   markerIconId,
   markerStyle,
   mixHex,
+  pinCenter,
   stylePatch,
-  tiltedIcon,
 } from './marker-style.mjs';
 
 test('la paleta tiene llaves únicas, cortas y colores hexadecimales', () => {
@@ -97,12 +97,13 @@ test('al editar solo se manda lo que cambió: un valor de una versión más nuev
   assert.deepEqual(stylePatch({}, { color: null, icon: null }, true), { color: null, icon: null }, 'al crear se manda todo');
 });
 
-
-test('el ícono de un pin inclinado sigue a la cara, en pixeles enteros', () => {
-  assert.deepEqual(tiltedIcon(), { x: PIN_BOX.iconX, y: PIN_BOX.iconY });
-  const r = PIN_BOX.tipY - PIN_BOX.faceY;
-  assert.deepEqual(tiltedIcon(90), { x: PIN_BOX.iconX + r, y: PIN_BOX.iconY + r });
-  assert.deepEqual(tiltedIcon(-90), { x: PIN_BOX.iconX - r, y: PIN_BOX.iconY + r });
-  const { x, y } = tiltedIcon(37);
-  assert.ok(Number.isInteger(x) && Number.isInteger(y));
+test('el marco de un pin inclinado gira alrededor de su bloque, en pixeles enteros', () => {
+  assert.deepEqual(pinCenter(), { x: 0, y: PIN_BOX.width / 2 - PIN_BOX.height }, 'derecho: arriba de la punta');
+  for (const side of [90, -90]) {
+    const at = pinCenter(side);
+    assert.equal(at.x, Math.sign(side) * PIN_BOX.fanReach);
+    assert.ok(Math.abs(at.y) === 0, 'acostado: a la altura de su bloque');
+  }
+  const { x, y } = pinCenter(37);
+  assert.ok(Number.isInteger(x) && Number.isInteger(y) && y < 0);
 });

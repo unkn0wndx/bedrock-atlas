@@ -8,7 +8,6 @@ import { useCapabilities } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
 import Modal from '../../components/Modal.jsx';
 import { PLATFORM_LABELS, formatWhen } from '../../components/format.js';
-import WorldFileIcon from './WorldFileIcon.jsx';
 import { WORLD_FILE_FILTERS, countsInWords, worldFileContents } from './world-file-text.js';
 import { perLanguage, t } from '../../../../core/i18n/index.mjs';
 
@@ -104,7 +103,7 @@ function FileSummary({ preview }) {
   return (
     <div className="backup-summary">
       <span className="backup-summary-icon">
-        <WorldFileIcon name="file" size={22} />
+        <Icon name="file" size={22} />
       </span>
       <div className="backup-summary-text">
         <span className="strong">{world.name}</span>
@@ -180,7 +179,7 @@ function ChooseBody({ path, preview, worlds, busy, setBusy, onClose, onImported 
       )}
 
       <div className="notice notice-ok">
-        <Icon name="check" strokeWidth={2.2} color="var(--accent)" className="notice-icon" />
+        <Icon name="check" color="var(--accent)" className="notice-icon" />
         <span>
           {caps.backups
             ? t('No se borra nada: lo que ya tienes se queda. Antes de importar guardamos un respaldo de todo, por si quieres volver.')
@@ -233,7 +232,7 @@ function DoneBody({ result, onClose, onOpenWorld }) {
   return (
     <>
       <div className="notice notice-ok" role="status">
-        <Icon name="check" strokeWidth={2.2} color="var(--accent)" className="notice-icon" />
+        <Icon name="check" color="var(--accent)" className="notice-icon" />
         <span>
           {mode === 'new'
             ? addedText

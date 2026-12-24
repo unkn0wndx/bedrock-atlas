@@ -1,21 +1,36 @@
-// Los íconos sobre el mapa: estructuras, grupos de estructuras, marcadores del usuario y spawn.
+// Los íconos sobre el mapa: estructuras, marcadores del usuario y spawn.
 //
 // Dónde va cada uno lo calcula pin-layout.mjs. Con pocos a la vista cada uno es un botón; con
 // muchos se dibujan en un lienzo (PinCanvas.jsx) y solo son botones el que está bajo el cursor,
 // el elegido y el que tiene el foco del teclado. Para el usuario responden igual.
 //
-// - Los marcadores siempre son botones y van encima: ninguna estructura los tapa ni entran en
-//   un grupo.
+// - Los marcadores siempre son botones y van encima: ninguna estructura los tapa ni se juntan con
+//   ellas.
+// - Los íconos se pueden encimar: un clic es para el que tiene el centro más cerca del cursor.
 // - Teclado: una sola parada de Tab. Las flechas pasan al ícono más cercano hacia ese lado (y el
-//   mapa se mueve si no se ve), Enter lo elige (y el foco pasa al panel) o abre el grupo.
+//   mapa se mueve si no se ve), Enter lo elige (y el foco pasa al panel) o, si son varias, acerca.
 
-import { memo, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Glyph, StructureIcon } from './icons.jsx';
+import { memo, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Icon } from './icons.jsx';
 import { MarkerPinShape } from './MarkerBadge.jsx';
-import { markerStyle } from './marker-style.mjs';
+import { markerStyle, pinCenter } from './marker-style.mjs';
 import PinCanvas from './PinCanvas.jsx';
-import { canvasMode, groupName, groupSummary, markerFace, markerTilts, nearestTo, nextInDirection, objectAt, pinName, worldPx } from './pin-layout.mjs';
-import { PIN_ICON_PX, groupSize, ringParts } from './pin-sprites.mjs';
+import {
+  HIT_HALF_FAR_PX,
+  HIT_HALF_PX,
+  canvasMode,
+  groupName,
+  groupSummary,
+  isFar,
+  markerTilts,
+  nearestTo,
+  nextInDirection,
+  objectAt,
+  pinName,
+  worldPx,
+} from './pin-layout.mjs';
+import { PinImage } from './PinImage.jsx';
+import { lookOf } from './pin-sprites.mjs';
 import { statusLabel, typeInfo } from './structure-types.mjs';
 import { inRect, visibleRect } from './view.mjs';
 import './pins.css';
@@ -27,77 +42,41 @@ const READY_MARGIN_PX = 140;
 const NEED_MARGIN_PX = 40;
 const structureId = (key) => `s|${key}`;
 const markerId = (id) => `m|${id}`;
+const hitHalf = (bpp) => (isFar(bpp) ? HIT_HALF_FAR_PX : HIT_HALF_PX);
 
+const sameItem = (a, b) => a.key === b.key && a.x === b.x && a.z === b.z && a.status === b.status && a.orphan === b.orphan && a.ship === b.ship;
+const sameObject = (a, b) =>
+  a === b || (a.id === b.id && a.kind === b.kind && a.members.length === b.members.length && sameItem(a.item, b.item) && a.members.every((m, i) => sameItem(m, b.members[i])));
+
+/** Una estructura, o varias en el mismo punto: entonces lleva cuántas son y tocarla acerca el mapa. */
 const StructurePin = memo(
-  function StructurePin({ item, left, top, selected, onPick }) {
+  function StructurePin({ object, left, top, far, selected, onTap }) {
+    const { kind, item, members } = object;
+    const group = kind === 'group';
     return (
       <button
         type="button"
         tabIndex={-1}
-        className="map-pin"
+        className={group ? 'map-pin map-group' : 'map-pin'}
         style={{ left, top }}
-        aria-label={pinName(item)}
-        aria-pressed={selected}
-        data-pin={structureId(item.key)}
-        data-orphan={item.orphan ? 'true' : undefined}
+        aria-label={group ? groupName(object) : pinName(item)}
+        aria-pressed={group ? undefined : selected}
+        data-pin={structureId(object.id)}
+        data-far={far ? 'true' : undefined}
         data-x={item.x}
         data-z={item.z}
-        onClick={(e) => onPick(item, e)}
+        onClick={(e) => onTap(object, e)}
       >
-        <span className="map-pin-face" data-status={item.status}>
-          <StructureIcon type={item.type} size={PIN_ICON_PX} tight />
-          {item.ship && item.status !== 'missing' && <span className="map-ship-mark" />}
-        </span>
+        <PinImage look={{ ...lookOf(object), far, selected }} />
+        {group && (
+          <span className="map-group-label" aria-hidden="true">
+            {groupSummary(members)}
+          </span>
+        )}
       </button>
     );
   },
-  (a, b) =>
-    a.left === b.left &&
-    a.top === b.top &&
-    a.selected === b.selected &&
-    a.onPick === b.onPick &&
-    a.item.key === b.item.key &&
-    a.item.x === b.item.x &&
-    a.item.z === b.item.z &&
-    a.item.status === b.item.status &&
-    a.item.orphan === b.item.orphan &&
-    a.item.ship === b.item.ship,
-);
-
-/** Aro del grupo repartido por estado, igual que drawGroup en pin-sprites.mjs. */
-function ringOf(members) {
-  const stops = ringParts(members).map((p) => `var(--ring-${p.status}) ${p.from * 100}% ${p.to * 100}%`);
-  return `conic-gradient(${stops.join(', ')})`;
-}
-
-const sameMembers = (a, b) =>
-  a.length === b.length && a.every((m, i) => m.key === b[i].key && m.status === b[i].status && m.orphan === b[i].orphan);
-
-const GroupPin = memo(
-  function GroupPin({ group, left, top, onOpen }) {
-    return (
-      <button
-        type="button"
-        tabIndex={-1}
-        className="map-group"
-        style={{ left, top }}
-        aria-label={groupName(group)}
-        data-pin={structureId(group.id)}
-        data-orphan={group.members.some((m) => m.orphan) ? 'true' : undefined}
-        data-x={group.item.x}
-        data-z={group.item.z}
-        onClick={() => onOpen(group)}
-      >
-        <span className="map-group-face" style={{ '--group-size': `${groupSize(group.members.length)}px`, '--group-ring': ringOf(group.members) }}>
-          {group.members.length}
-        </span>
-        <span className="map-group-label" aria-hidden="true">
-          {groupSummary(group.members)}
-        </span>
-      </button>
-    );
-  },
-  (a, b) => a.left === b.left && a.top === b.top && a.onOpen === b.onOpen && a.group.id === b.group.id && sameMembers(a.group.members, b.group.members),
+  (a, b) => a.left === b.left && a.top === b.top && a.far === b.far && a.selected === b.selected && a.onTap === b.onTap && sameObject(a.object, b.object),
 );
 
 const MarkerPin = memo(function MarkerPin({ marker, left, top, tilt, selected, crowded, onPick }) {
@@ -126,19 +105,16 @@ const MarkerPin = memo(function MarkerPin({ marker, left, top, tilt, selected, c
 });
 
 /** Los botones. Aparte y con memo: al mover el mapa solo cambia el transform del contenedor. */
-const Buttons = memo(function Buttons({ objects, markers, tilts, crowded, ax, ay, bpp, selection, onPickItem, onPickMarker, onOpenGroup }) {
+const Buttons = memo(function Buttons({ objects, markers, tilts, crowded, ax, ay, bpp, selection, onTap, onPickMarker }) {
+  const far = isFar(bpp);
   const selectedKey = selection?.kind === 'structure' ? selection.key : null;
   const selectedId = selection?.kind === 'marker' ? selection.id : null;
   return (
     <>
       <div className="map-pins-structures">
-        {objects.map((o) =>
-          o.kind === 'group' ? (
-            <GroupPin key={o.id} group={o} left={o.x - ax} top={o.y - ay} onOpen={onOpenGroup} />
-          ) : (
-            <StructurePin key={o.id} item={o.item} left={o.x - ax} top={o.y - ay} selected={o.id === selectedKey} onPick={onPickItem} />
-          ),
-        )}
+        {objects.map((o) => (
+          <StructurePin key={o.id} object={o} left={o.x - ax} top={o.y - ay} far={far} selected={o.id === selectedKey} onTap={onTap} />
+        ))}
       </div>
       {markers.map((m) => (
         <MarkerPin
@@ -229,7 +205,7 @@ export default function PinLayer({ ref, view, anchor, objects, markers, spawn, s
   // que la estructura también se pueda tocar.
   const crowded = useMemo(() => {
     const out = new Set();
-    for (const m of readyMarkers) if (objectAt(ready, worldPx(m.x, bpp), worldPx(m.z, bpp) + 6, 22)) out.add(m.id);
+    for (const m of readyMarkers) if (objectAt(ready, worldPx(m.x, bpp), worldPx(m.z, bpp) + 6, HIT_HALF_PX)) out.add(m.id);
     return out;
   }, [ready, readyMarkers, bpp]);
 
@@ -249,7 +225,7 @@ export default function PinLayer({ ref, view, anchor, objects, markers, spawn, s
         const s = stateRef.current;
         if (!s.canvas) return null;
         const v = s.view;
-        return objectAt(s.ready, sx + v.cx / v.bpp - v.width / 2, sy + v.cz / v.bpp - v.height / 2);
+        return objectAt(s.ready, sx + v.cx / v.bpp - v.width / 2, sy + v.cz / v.bpp - v.height / 2, hitHalf(v.bpp));
       },
       hover: (o) => setHoverKey(o?.id ?? null),
       /** El foco del teclado al ícono elegido; false si no está en el mapa. */
@@ -263,16 +239,33 @@ export default function PinLayer({ ref, view, anchor, objects, markers, spawn, s
     [onReveal],
   );
 
+  // El clic le toca al botón de encima, que puede ser un vecino: vale el del centro más cercano.
+  const onTap = useCallback(
+    (object, e) => {
+      const s = stateRef.current;
+      let hit = object;
+      if (e.detail > 0) {
+        const r = e.currentTarget.getBoundingClientRect();
+        const x = object.x + e.clientX - (r.left + r.right) / 2;
+        const y = object.y + e.clientY - (r.top + r.bottom) / 2;
+        hit = objectAt(s.ready, x, y, hitHalf(s.view.bpp)) ?? object;
+      }
+      if (hit.kind === 'group') onOpenGroup(hit);
+      else onPickItem(hit.item, e);
+    },
+    [onPickItem, onOpenGroup],
+  );
+
   // --- Teclado ----------------------------------------------------------------------------
 
   function stops() {
     const s = stateRef.current;
     return [
       ...s.objects.map((o) => ({ id: structureId(o.id), x: o.x, y: o.y })),
-      // De un marcador cuenta el centro de su cara, que es lo que se ve; no su punta.
+      // De un marcador cuenta el centro de su marco, que es lo que se ve; no su punta.
       ...s.markers.map((m) => {
-        const face = markerFace(s.tilts.get(m) ?? 0);
-        return { id: markerId(m.id), x: worldPx(m.x, s.view.bpp) + face.x, y: worldPx(m.z, s.view.bpp) + face.y };
+        const c = pinCenter(s.tilts.get(m));
+        return { id: markerId(m.id), x: worldPx(m.x, s.view.bpp) + c.x, y: worldPx(m.z, s.view.bpp) + c.y };
       }),
     ];
   }
@@ -362,12 +355,12 @@ export default function PinLayer({ ref, view, anchor, objects, markers, spawn, s
         )}
         {spawn && rect && inRect(rect, spawn.x, spawn.z) && (
           <span className="map-spawn" role="img" aria-label={spawn.label} style={{ left: px(spawn.x), top: pz(spawn.z) }}>
-            <Glyph d="M12 2v5M12 17v5M2 12h5M17 12h5M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z" size={26} strokeWidth={2.2} />
+            <Icon name="spawn" size={32} />
           </span>
         )}
       </div>
 
-      {canvas && <PinCanvas view={view} objects={ready} skip={skip} />}
+      {canvas && <PinCanvas view={view} objects={ready} skip={skip} far={isFar(bpp)} />}
 
       <div ref={layerRef} role="application" aria-label={t('Íconos del mapa')} onKeyDown={onKeyDown} onFocus={onFocus} onBlur={onBlur}>
         {total > 0 && (
@@ -385,9 +378,8 @@ export default function PinLayer({ ref, view, anchor, objects, markers, spawn, s
             ay={ay}
             bpp={bpp}
             selection={selection}
-            onPickItem={onPickItem}
+            onTap={onTap}
             onPickMarker={onPickMarker}
-            onOpenGroup={onOpenGroup}
           />
           {selectedPin && (
             <span className="map-pin-label" style={{ left: selectedPin.x - ax, top: selectedPin.y - ay }} aria-hidden="true">

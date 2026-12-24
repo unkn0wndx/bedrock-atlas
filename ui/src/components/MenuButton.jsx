@@ -101,7 +101,7 @@ export default function MenuButton({ label, text, icon, className = '', disabled
           setOpen(true);
         }}
       >
-        <Icon name={icon} size={16} strokeWidth={2.4} />
+        <Icon name={icon} size={16} />
         {text}
       </button>
       {open &&

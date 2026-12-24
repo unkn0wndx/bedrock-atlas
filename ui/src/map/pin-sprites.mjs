@@ -1,229 +1,228 @@
-// Dibujo en canvas 2D de los pines de estructuras y de los grupos. Se usa cuando hay muchos
-// (PinCanvas.jsx) y en la foto del mapa. Tiene que verse igual que los botones: los estilos de
-// los pines están en screens/map/map.css (.map-pin) y los de los grupos en pins.css.
+// El dibujo de los pines de estructuras: la pieza suelta con un filo de color que dice su estado y,
+// si ya la revisaste, su insignia. Todo sale de una sola cuadrícula de pixeles (pinGrid), sin DOM:
+// los botones y las listas la usan como imagen (PinImage.jsx); el lienzo (PinCanvas.jsx) y la foto
+// del mapa la pintan con drawPin. Así se ven igual en todos lados.
 
-import { FIGURE_GRID, PALETTE, SHADE_OPACITY, iconRuns, plateIcon } from './pixel-icons.mjs';
-import { STATUS_INFO } from './structure-types.mjs';
+import { gridOf, gridRuns, grayGrid, halfGrid, scaleGrid } from './pixel-art.mjs';
+import { structureArt } from './pixel-icons.mjs';
+import { LruCache } from './tile-cache.mjs';
 
-/** Lado de la cara del pin, con su aro de 2 px (map.css, .map-pin-face). */
-export const PIN_PX = 32;
-/** Tamaño del ícono dentro del aro: cada pixel del dibujo mide 2 px exactos. */
-export const PIN_ICON_PX = 28;
-const PIN_BASE = '#0B0F0D'; // el fondo de .map-pin-face: se nota en las que no existen
-const HALO = 'rgba(5, 8, 7, 0.85)';
-const ORPHAN = '#F4B740'; // el mismo de map.css y pins.css, en los dos temas
+/** El filo de cada estado: los mismos de tokens.css (--st-ring); una prueba lo revisa. */
+export const STATUS_RING = Object.freeze({ unchecked: '#DDE5E0', found: '#6EA8FE', completed: '#57D38C', missing: '#F27B6B', moved: '#F4B740' });
+/** El borde oscuro de afuera: separa el filo de los biomas claros (nieve, desierto). */
+const EDGE = '#0B0F0D';
+/** Contorno punteado de una marca huérfana. */
+const ORPHAN = '#F4B740';
+/** Segundo filo de la elegida. */
+const CHOSEN = '#FFFFFF';
+/** La marca de una ciudad con barco. */
+const SHIP = Object.freeze({ paper: '#F0E6FF', ink: '#3B2456' });
+/** El número de cuántas hay en el mismo punto. */
+const COUNT = Object.freeze({ paper: '#151B18', ink: '#FFFFFF' });
 
-/** Insignias de la esquina del pin (las mismas de map.css), en una caja de 8×8. */
-const STATUS_MARKS = {
-  found: { dot: 1.7, color: '#0b120e' },
-  completed: { d: 'M1.4 4.3l1.7 1.7 3.5-3.9', color: '#0b120e' },
-  missing: { d: 'M2 2l4 4M6 2L2 6', color: '#2a0d0a' },
-  moved: { d: 'M1.3 4h5M4.3 1.8L6.5 4 4.3 6.2', color: '#2a1f08' },
+/** Lado del dibujo completo, con lo que sobresale; el centro es el lugar de la estructura. */
+export const PIN_SIDE = 52;
+/** De lejos (isFar en pin-layout.mjs) la pieza mide la mitad. */
+export const PIN_SIDE_FAR = 36;
+
+/** Lo que va dentro de cada insignia, en 5×5. */
+const SIGNS = {
+  found: ['.....', '.###.', '.###.', '.###.', '.....'],
+  completed: ['....#', '...#.', '#.#..', '.#...', '.....'],
+  missing: ['#...#', '.#.#.', '..#..', '.#.#.', '#...#'],
+  moved: ['..#..', '...#.', '#####', '...#.', '..#..'],
+  ship: ['..#..', '..##.', '..###', '#####', '.###.'],
 };
 
-/** Marca de una ciudad con barco, en la esquina de abajo: un velero (igual en pins.css, .map-ship-mark). */
-const SHIP_MARK = 'M1 5.4h6L6 7.2H2zM4.4 0.8v4L7 4.8zM3.6 1.8v3H1.6z';
+/** Números de 5×7. */
+const DIGITS = [
+  ['.###.', '#...#', '#..##', '#.#.#', '##..#', '#...#', '.###.'],
+  ['..#..', '.##..', '..#..', '..#..', '..#..', '..#..', '.###.'],
+  ['.###.', '#...#', '....#', '...#.', '..#..', '.#...', '#####'],
+  ['####.', '....#', '....#', '.###.', '....#', '....#', '####.'],
+  ['...#.', '..##.', '.#.#.', '#..#.', '#####', '...#.', '...#.'],
+  ['#####', '#....', '####.', '....#', '....#', '#...#', '.###.'],
+  ['..##.', '.#...', '#....', '####.', '#...#', '#...#', '.###.'],
+  ['#####', '....#', '...#.', '..#..', '..#..', '..#..', '..#..'],
+  ['.###.', '#...#', '#...#', '.###.', '#...#', '#...#', '.###.'],
+  ['.###.', '#...#', '#...#', '.####', '....#', '...#.', '.##..'],
+];
 
-/** Colores de cada estado leídos de tokens.css ([data-status]). */
-export function readStatusColors(host) {
-  const out = {};
-  for (const { key } of STATUS_INFO()) {
-    const el = document.createElement('span');
-    el.dataset.status = key;
-    host.appendChild(el);
-    out[key] = { ring: getComputedStyle(el).getPropertyValue('--st-ring').trim() };
-    el.remove();
+/** Un cuadrito con borde oscuro y algo dibujado adentro, con sus esquinas recortadas. */
+function badge(rows, { paper, ink }) {
+  const w = rows[0].length + 4;
+  const h = rows.length + 4;
+  return Array.from({ length: h }, (_, y) =>
+    Array.from({ length: w }, (_, x) => {
+      const edgeX = x === 0 || x === w - 1;
+      const edgeY = y === 0 || y === h - 1;
+      if (edgeX && edgeY) return null;
+      if (edgeX || edgeY) return EDGE;
+      return rows[y - 2]?.[x - 2] === '#' ? ink : paper;
+    }),
+  );
+}
+
+/** El dibujo de adentro con cuadritos de 2 px. */
+const doubled = (rows) => rows.flatMap((row) => Array(2).fill([...row].map((c) => c + c).join('')));
+
+const inkOn = (paper) => ({ paper, ink: EDGE });
+
+/** La insignia de un estado: en los pines y en la leyenda. Sin revisar no lleva nada adentro. */
+export function statusBadge(status, small = false) {
+  const rows = SIGNS[status];
+  if (!rows) return badge(small ? Array(5).fill('.....') : Array(9).fill('.........'), { paper: STATUS_RING.unchecked, ink: EDGE });
+  // 13×13 px: el dibujo de 10×10 queda un pixel más arriba y a la izquierda que el centro.
+  return small ? badge(rows, inkOn(STATUS_RING[status])) : badge(doubled(rows).slice(0, 9).map((r) => r.slice(0, 9)), inkOn(STATUS_RING[status]));
+}
+
+/** La marca de "con barco", también en el panel. */
+export const shipBadge = (small = false) => badge(small ? SIGNS.ship : doubled(SIGNS.ship).slice(0, 9).map((r) => r.slice(0, 9)), SHIP);
+
+function countBadge(count) {
+  const digits = [...String(Math.min(count, 99))].map((d) => DIGITS[Number(d)]);
+  return badge(DIGITS[0].map((_, y) => digits.map((d) => d[y]).join('.')), COUNT);
+}
+
+/** La pieza en pixeles de pantalla. De lejos, a la mitad (las caras, a dos tercios). */
+function body(type, far) {
+  const drawing = structureArt(type);
+  const grid = gridOf(drawing);
+  if (!far) return scaleGrid(grid, drawing.cell);
+  if (drawing.cell === 1) return halfGrid(grid);
+  return scaleGrid(grid, drawing.cell === 3 ? 2 : drawing.cell / 2);
+}
+
+function paste(out, grid, x0, y0) {
+  grid.forEach((row, y) =>
+    row.forEach((c, x) => {
+      if (c && out[y0 + y]?.[x0 + x] !== undefined) out[y0 + y][x0 + x] = c;
+    }),
+  );
+}
+
+/** Rodea lo pintado con `width` pixeles más. `paint` da el color de cada uno; null lo deja vacío. */
+function grow(solid, out, width, paint) {
+  let now = solid;
+  for (let i = 0; i < width; i++) {
+    const next = now.map((row) => [...row]);
+    now.forEach((row, y) =>
+      row.forEach((on, x) => {
+        if (on) return;
+        for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (now[y + b]?.[x + a]) next[y][x] = true;
+        if (next[y][x]) out[y][x] = paint(x, y);
+      }),
+    );
+    now = next;
   }
+  return now;
+}
+
+/**
+ * @typedef {object} PinLook  Todo lo que cambia cómo se ve un pin.
+ * @property {string} type
+ * @property {string} [status]
+ * @property {boolean} [orphan]
+ * @property {boolean} [ship]
+ * @property {number} [count]     cuántas hay en ese punto
+ * @property {boolean} [selected]
+ * @property {boolean} [far]
+ */
+
+/** Dos pines con la misma llave se ven igual y comparten dibujo. */
+export const lookKey = (l) => `${l.type}|${l.status}|${l.orphan ? 1 : 0}|${l.ship ? 1 : 0}|${l.count ?? 1}|${l.selected ? 1 : 0}|${l.far ? 1 : 0}`;
+const grids = new LruCache(400);
+
+/**
+ * El pin completo, un pixel de pantalla por casilla y con la estructura en el centro.
+ * @param {PinLook} look
+ * @returns {import('./pixel-art.mjs').Grid}
+ */
+export function pinGrid(look) {
+  const key = lookKey(look);
+  let out = grids.get(key);
+  if (out) return out;
+  const { type, orphan, ship, count = 1, selected, far = false } = look;
+  const status = STATUS_RING[look.status] ? look.status : 'unchecked';
+  const side = far ? PIN_SIDE_FAR : PIN_SIDE;
+  out = Array.from({ length: side }, () => Array(side).fill(null));
+  const piece = body(type, far);
+  paste(out, status === 'missing' ? grayGrid(piece) : piece, Math.floor((side - piece[0].length) / 2), Math.floor((side - piece.length) / 2));
+
+  let solid = out.map((row) => row.map(Boolean));
+  // Una que ya revisaste lleva el filo más ancho.
+  solid = grow(solid, out, status === 'unchecked' ? 1 : 2, () => STATUS_RING[status]);
+  solid = grow(solid, out, 1, () => EDGE);
+  if (selected) {
+    solid = grow(solid, out, 2, () => CHOSEN);
+    grow(solid, out, 1, () => EDGE);
+  } else if (orphan) {
+    grow(solid, out, 2, (x, y) => (((x >> 1) + (y >> 1)) % 2 ? ORPHAN : null));
+  }
+
+  const half = side / 2;
+  if (status !== 'unchecked') {
+    if (far) paste(out, statusBadge(status, true), half + 4, half - 13);
+    else paste(out, statusBadge(status), half + 8, half - 21);
+  }
+  if (count > 1) {
+    const number = countBadge(count);
+    const right = half + (far ? 14 : 21);
+    paste(out, number, Math.min(side, right) - number[0].length, half + (far ? 3 : 9));
+  } else if (ship && status !== 'missing') {
+    if (far) paste(out, shipBadge(true), half + 4, half + 4);
+    else paste(out, shipBadge(), half + 8, half + 8);
+  }
+  grids.set(key, out);
   return out;
 }
 
-/** Sombra y halo oscuro de afuera: separan el aro de los biomas claros. */
-function drawHalo(ctx, path) {
-  ctx.save();
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
-  ctx.shadowBlur = 4 * (ctx.getTransform().a || 1);
-  ctx.shadowOffsetY = ctx.getTransform().a || 1;
-  ctx.fillStyle = HALO;
-  ctx.fill(path);
-  ctx.restore();
-}
-
-/** La placa y la figura dentro del aro. Una que no existe queda gris y tenue. */
-function drawPlate(ctx, type, missing) {
-  const { plate, shade, figure } = plateIcon(type);
-  const off = (PIN_PX - PIN_ICON_PX) / 2;
-  // Cada pixel del dibujo se redondea a pixeles enteros para que no se vea borroso. El dibujo
-  // trae 1 de margen (16×16): lo que queda fuera de la cara se recorta.
-  const scale = ctx.getTransform().a || 1;
-  const at = (v) => off + Math.round(((v - 1) * PIN_ICON_PX * scale) / FIGURE_GRID) / scale;
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(off, off, PIN_ICON_PX, PIN_ICON_PX, 5);
-  ctx.fillStyle = PIN_BASE;
-  ctx.fill();
-  ctx.clip();
-  const alpha = ctx.globalAlpha * (missing ? 0.55 : 1);
-  if (missing) ctx.filter = 'grayscale(1)';
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = plate;
-  ctx.fillRect(off, off, PIN_ICON_PX, PIN_ICON_PX);
-  const paint = (rows, opacity) => {
-    ctx.globalAlpha = alpha * opacity;
-    for (const r of iconRuns(rows)) {
-      ctx.fillStyle = PALETTE[r.key];
-      ctx.fillRect(at(r.x), at(r.y), at(r.x + r.w) - at(r.x), at(r.y + 1) - at(r.y));
-    }
+/**
+ * Cómo se ve un punto del mapa: una estructura o varias en el mismo lugar. Con varias, el filo es el
+ * de su estado si todas tienen el mismo; si no, el de sin revisar: ahí todavía hay algo que ver.
+ * @param {{ item: { type: string, status: string, orphan?: boolean, ship?: boolean }, members: { status: string, orphan?: boolean }[] }} object
+ * @returns {PinLook}
+ */
+export function lookOf({ item, members }) {
+  if (members.length < 2) return { type: item.type, status: item.status, orphan: item.orphan, ship: item.ship };
+  return {
+    type: item.type,
+    status: members.every((m) => m.status === item.status) ? item.status : 'unchecked',
+    orphan: members.some((m) => m.orphan),
+    count: members.length,
   };
-  paint(shade, SHADE_OPACITY);
-  paint(figure, 1);
-  ctx.restore();
 }
 
 /**
- * Pin de una estructura con el centro en (x, y): aro, placa, figura, insignia y, si es huérfana, el
- * contorno punteado.
+ * Pinta una cuadrícula con su centro en (x, y), un pixel de pantalla por casilla. Las orillas de cada
+ * casilla se redondean a pixeles del dispositivo para que no se vea borroso.
  * @param {CanvasRenderingContext2D} ctx
- * @param {Record<string, {ring: string}>} colors  de readStatusColors
- * @param {{ status: string, type: string, orphan?: boolean, ship?: boolean }} item
+ * @param {import('./pixel-art.mjs').Grid} grid
+ * @param {{ cell?: number, originX?: number, originY?: number }} [opts]  qué punto de la cuadrícula va en (x, y)
  */
-export function drawPin(ctx, x, y, colors, item) {
-  const status = colors[item.status] ? item.status : 'unchecked';
-  const c = colors[status];
+export function drawGrid(ctx, grid, x, y, { cell = 1, originX = grid[0].length / 2, originY = grid.length / 2 } = {}) {
+  const scale = ctx.getTransform().a || 1;
+  const at = (v) => Math.round(v * cell * scale) / scale;
   ctx.save();
-  ctx.translate(x - PIN_PX / 2, y - PIN_PX / 2);
-  if (item.orphan) ctx.globalAlpha = 0.85;
-
-  // Una que ya revisaste lleva el aro 1 px más ancho hacia afuera.
-  const extra = status === 'unchecked' ? 0 : 1;
-  const halo = new Path2D();
-  halo.roundRect(-1 - extra, -1 - extra, PIN_PX + 2 + 2 * extra, PIN_PX + 2 + 2 * extra, 8 + extra);
-  drawHalo(ctx, halo);
-  ctx.beginPath();
-  ctx.roundRect(-extra, -extra, PIN_PX + 2 * extra, PIN_PX + 2 * extra, 7 + extra);
-  ctx.fillStyle = c.ring;
-  ctx.fill();
-  drawPlate(ctx, item.type, status === 'missing');
-
-  if (item.orphan) {
-    ctx.beginPath();
-    ctx.roundRect(-3, -3, PIN_PX + 6, PIN_PX + 6, 10);
-    ctx.lineWidth = 2;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = ORPHAN;
-    ctx.setLineDash([0.01, 4]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-
-  if (item.ship && status !== 'missing') {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(PIN_PX - 2.5, PIN_PX - 2.5, 5.75, 0, Math.PI * 2);
-    ctx.fillStyle = '#f0e6ff';
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = '#0b0f0d';
-    ctx.stroke();
-    ctx.translate(PIN_PX - 6.5, PIN_PX - 6.5);
-    ctx.fillStyle = '#3b2456';
-    ctx.fill(new Path2D(SHIP_MARK));
-    ctx.restore();
-  }
-
-  const mark = STATUS_MARKS[status];
-  if (mark) {
-    ctx.beginPath();
-    ctx.arc(PIN_PX - 2.5, 2.5, 5.75, 0, Math.PI * 2);
-    ctx.fillStyle = c.ring;
-    ctx.fill();
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = '#0b0f0d';
-    ctx.stroke();
-    ctx.translate(PIN_PX - 7, -2);
-    ctx.scale(9 / 8, 9 / 8);
-    if (mark.dot) {
-      ctx.beginPath();
-      ctx.arc(4, 4, mark.dot, 0, Math.PI * 2);
-      ctx.fillStyle = mark.color;
-      ctx.fill();
-    } else {
-      ctx.strokeStyle = mark.color;
-      ctx.lineWidth = 1.6;
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-      ctx.stroke(new Path2D(mark.d));
-    }
+  ctx.translate(x - at(originX), y - at(originY));
+  for (const r of gridRuns(grid)) {
+    ctx.fillStyle = r.color;
+    ctx.fillRect(at(r.x), at(r.y), at(r.x + r.w) - at(r.x), at(r.y + 1) - at(r.y));
   }
   ctx.restore();
 }
 
-/** Diámetro del grupo según cuántas estructuras junta. */
-export function groupSize(count) {
-  if (count < 10) return 30;
-  return count < 100 ? 34 : 40;
-}
+/** Lo que se ve translúcido: una marca que ya no coincide con ninguna predicción. */
+export const ORPHAN_OPACITY = 0.85;
 
 /**
- * Partes del aro de un grupo: qué fracción tiene cada estado, en el orden de la leyenda.
- * @param {{ status: string }[]} members
- * @returns {{ status: string, from: number, to: number }[]}  de 0 a 1, desde arriba
- */
-export function ringParts(members) {
-  const counts = new Map();
-  for (const m of members) counts.set(m.status, (counts.get(m.status) ?? 0) + 1);
-  const out = [];
-  let from = 0;
-  for (const { key } of STATUS_INFO()) {
-    const n = counts.get(key);
-    if (!n) continue;
-    const to = from + n / members.length;
-    out.push({ status: key, from, to });
-    from = to;
-  }
-  return out;
-}
-
-/**
- * Grupo con el centro en (x, y): un círculo con cuántas son y el aro repartido por estado.
+ * Un pin con el centro en (x, y).
  * @param {CanvasRenderingContext2D} ctx
- * @param {{ status: string, orphan?: boolean }[]} members
+ * @param {PinLook} look
  */
-export function drawGroup(ctx, x, y, colors, members) {
-  const size = groupSize(members.length);
-  const r = size / 2;
+export function drawPin(ctx, x, y, look) {
   ctx.save();
-  ctx.translate(x, y);
-  const halo = new Path2D();
-  halo.arc(0, 0, r + 1, 0, Math.PI * 2);
-  drawHalo(ctx, halo);
-  ctx.beginPath();
-  ctx.arc(0, 0, r - 1, 0, Math.PI * 2);
-  ctx.fillStyle = '#151B18';
-  ctx.fill();
-  ctx.lineWidth = 3;
-  for (const p of ringParts(members)) {
-    ctx.beginPath();
-    ctx.arc(0, 0, r - 1.5, (p.from - 0.25) * Math.PI * 2, (p.to - 0.25) * Math.PI * 2);
-    ctx.strokeStyle = (colors[p.status] ?? colors.unchecked).ring;
-    ctx.stroke();
-  }
-  if (members.some((m) => m.orphan)) {
-    ctx.beginPath();
-    ctx.arc(0, 0, r + 3, 0, Math.PI * 2);
-    ctx.lineWidth = 2;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = ORPHAN;
-    ctx.setLineDash([0.01, 4]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  }
-  ctx.font = GROUP_FONT;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#E6ECE8';
-  ctx.fillText(String(members.length), 0, 4);
+  if (look.orphan) ctx.globalAlpha *= ORPHAN_OPACITY;
+  drawGrid(ctx, pinGrid(look), x, y);
   ctx.restore();
 }
-
-/** La misma letra de .map-group-face (pins.css). */
-export const GROUP_FONT = "700 13px 'Inter Variable', Inter, system-ui, sans-serif";

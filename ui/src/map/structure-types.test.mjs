@@ -27,11 +27,6 @@ test('solo las capas de minas y de poco confiables arrancan apagadas', () => {
   assert.equal(groupOf('mineshaft').id, groupOf('buried_treasure').id);
 });
 
-test('las capas numerosas se dejan de pedir antes al alejarse', () => {
-  assert.ok(groupOf('mineshaft').maxBpp < groupOf('village').maxBpp);
-  assert.ok(groupOf('ravine').maxBpp <= groupOf('mineshaft').maxBpp);
-});
-
 test('los tipos escondidos son los que el motor nombra pero no calcula', () => {
   assert.deepEqual([...UNLISTED_TYPES], ['dungeon', 'end_gateway']);
   const area = { x0: -4096, z0: -4096, x1: 4096, z1: 4096 };

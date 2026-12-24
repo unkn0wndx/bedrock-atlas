@@ -10,24 +10,6 @@
   pointer-events: none;
 }
 
-/* Una ciudad del End con barco: un velero en la esquina de abajo (el mismo dibujo está en
-   pin-sprites.mjs, SHIP_MARK). También va en el panel, junto a "Tiene barco". */
-.map-ship-mark {
-  flex: none;
-  width: 13px;
-  height: 13px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  border: 1.5px solid #0b0f0d;
-  background: #f0e6ff center / 8px 8px no-repeat;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1 5.4h6L6 7.2H2zM4.4 0.8v4L7 4.8zM3.6 1.8v3H1.6z' fill='%233b2456'/%3E%3C/svg%3E");
-}
-.map-pin-face .map-ship-mark {
-  position: absolute;
-  right: -6px;
-  bottom: -6px;
-}
-
 /* Las estructuras en su propia capa: al pasar el cursor una sube sobre sus vecinas, pero nunca
    sobre los marcadores, que van después. */
 .map-pins-structures {
@@ -50,60 +32,13 @@
   z-index: 2;
 }
 
-/* Grupo: varias estructuras que se encimarían. Redondo y con número, para que no se confunda con
-   un pin. El aro se reparte por estado (el mismo dibujo está en pin-sprites.mjs, drawGroup). */
+/* Varias estructuras en el mismo punto: llevan cuántas son y tocarlas acerca el mapa. */
 .map-group {
-  /* Los mismos de tokens.css ([data-status]); un aro lleva varios a la vez. */
-  --ring-unchecked: #dde5e0;
-  --ring-found: #6ea8fe;
-  --ring-completed: #57d38c;
-  --ring-missing: #f27b6b;
-  --ring-moved: #f4b740;
-  position: absolute;
-  width: 44px;
-  height: 44px;
-  margin: -22px 0 0 -22px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  display: grid;
-  place-items: center;
   cursor: zoom-in;
 }
 /* Si una herramienta espera un punto, tocar el grupo lo da en vez de acercar. */
 .map-section[data-picking] .map-group {
   cursor: inherit;
-}
-.map-group-face {
-  width: var(--group-size, 30px);
-  height: var(--group-size, 30px);
-  box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  border: 3px solid transparent;
-  border-radius: 50%;
-  background: linear-gradient(#151b18, #151b18) padding-box, var(--group-ring) border-box;
-  box-shadow: 0 0 0 1px rgba(5, 8, 7, 0.85), 0 1px 4px rgba(0, 0, 0, 0.6);
-  color: #e6ece8;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-  transition: transform 0.12s;
-}
-.map-group:hover .map-group-face {
-  transform: scale(1.12);
-}
-.map-group:focus-visible {
-  outline: none;
-}
-/* El mismo aro doble que .map-pin (map.css): se distingue sobre cualquier bioma. */
-.map-group:focus-visible .map-group-face {
-  outline: none;
-  box-shadow: 0 0 0 2px #0b120e, 0 0 0 5px #fff, 0 0 0 7px #0b120e;
-}
-.map-group[data-orphan='true']:not(:focus-visible) .map-group-face {
-  outline: 2px dotted #f4b740;
-  outline-offset: 2px;
 }
 .map-group-label {
   position: absolute;
@@ -126,11 +61,11 @@
   display: block;
 }
 
-/* Un marcador con una estructura debajo: se toca de la mitad de la punta para arriba. */
+/* Un marcador con una estructura debajo: se toca el marco, y la punta deja tocar la estructura. */
 .map-marker[data-crowded='true'] {
-  height: 34px;
+  height: 42px;
 }
-.map-marker[data-crowded='true'] > svg {
+.map-marker[data-crowded='true'] > .marker-pin-shape {
   pointer-events: none;
 }
 
@@ -142,7 +77,7 @@
 .map-marker[data-fanned='true'] > svg {
   overflow: visible;
 }
-.map-marker[data-fanned='true'] > svg :is(path, circle) {
+.map-marker[data-fanned='true'] > svg image {
   pointer-events: auto;
 }
 

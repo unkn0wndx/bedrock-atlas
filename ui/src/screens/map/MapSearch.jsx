@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
 import { useBackHandler } from '../../components/back-button.js';
 import { usePhoneLayout } from '../../components/phone.js';
-import { Icon, StructureIcon, ToolIcon } from '../../map/icons.jsx';
+import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { findBiomes, findCommands, findInside } from '../../map/map-finds.mjs';
 import { findIntent } from '../../map/map-intent.mjs';
@@ -50,7 +50,7 @@ function Result({ icon, title, meta, note, onClick }) {
 
 const TypeIcon = ({ type }) => (
   <span className="map-search-icon" aria-hidden="true">
-    <StructureIcon type={type} size={28} tight />
+    <StructureIcon type={type} size={28} />
   </span>
 );
 
@@ -342,7 +342,7 @@ export default function MapSearch({ worldId, genVersion, dim, scope, onPick, onS
                   <Result
                     icon={
                       <span className="map-search-icon" aria-hidden="true">
-                        <ToolIcon name="search" />
+                        <Icon name="search" />
                       </span>
                     }
                     title={t('Buscar lo más cercano: {place}', { place: b.label })}
@@ -356,7 +356,7 @@ export default function MapSearch({ worldId, genVersion, dim, scope, onPick, onS
                   <Result
                     icon={
                       <span className="map-search-icon" aria-hidden="true">
-                        <ToolIcon name={c.icon} />
+                        <Icon name={c.icon} />
                       </span>
                     }
                     title={c.label}

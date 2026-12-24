@@ -39,7 +39,7 @@ Decisiones y porqués: [ADR 0021](decisions/0021-idiomas.md).
 
 ## Cómo se dibuja el mapa
 
-`ui/src/map/MapView.jsx` tiene la vista (centro y acercamiento) y los gestos. De abajo hacia arriba, sobre el mapa van (ADR [0017](decisions/0017-dibujo-de-los-iconos-del-mapa.md)):
+`ui/src/map/MapView.jsx` tiene la vista (centro y acercamiento) y los gestos. De abajo hacia arriba, sobre el mapa van (ADR [0017](decisions/0017-dibujo-de-los-iconos-del-mapa.md) y [0030](decisions/0030-iconos-del-juego-y-que-se-ve-de-lejos.md)):
 
 1. **Biomas, chunks de slimes y cuadrícula**, en un lienzo (`map-canvas`). Los cuadros los calculan los workers del motor (`engine-client.mjs`, hasta 6 en la PC y 4 en el teléfono) y se guardan en una caché. Si un cuadro no se pudo calcular, el mapa lo avisa y deja reintentar (`tile-failures.mjs`). Los chunks de slimes se recuerdan por regiones con un límite (`slime-chunks.mjs`). Con "Relieve" prendido, el worker calcula también la altura de cada celda y devuelve el cuadro con sombras y costas corregidas (`terrain.mjs`, ADR [0022](decisions/0022-relieve-del-terreno.md)).
 2. **Líneas de las estructuras movidas y spawn.**
@@ -48,6 +48,8 @@ Decisiones y porqués: [ADR 0021](decisions/0021-idiomas.md).
 5. **Lo que dibujan las herramientas, "Medir" y el menú del punto**, como hijos de `PinLayer`: se mueven con el mapa sin volver a dibujarse.
 
 Dónde va cada ícono, qué se junta en un grupo, qué hay bajo el cursor y a dónde llevan las flechas lo calcula `pin-layout.mjs`: funciones puras, con pruebas, en pixeles del mundo (`(bloque + 0.5) / bpp`), que no cambian al arrastrar. Las coordenadas del cursor se escriben directo en su texto, sin pasar por el estado de React.
+
+Qué tipos se piden al motor según el acercamiento lo decide `structure-density.mjs`, y el tamaño de los cuadros en que se piden, `structureTileSize()` en `view.mjs`: más grandes de lejos, para no pedir miles.
 
 ## Modelo de datos (SQLite)
 

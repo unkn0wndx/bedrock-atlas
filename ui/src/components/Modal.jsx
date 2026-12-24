@@ -158,7 +158,7 @@ export default function Modal({ open, onClose, title, lead, showClose = false, b
             </div>
             {showClose && (
               <button type="button" className="btn-icon modal-close" aria-label={t('Cerrar')} onClick={requestClose} disabled={busy} hidden={asking}>
-                <Icon name="close" strokeWidth={2} />
+                <Icon name="close" />
               </button>
             )}
           </div>

@@ -22,7 +22,6 @@ import { useWorldExport } from './dialogs/ExportWorldDialog.jsx';
 import GenChangeDialog from './dialogs/GenChangeDialog.jsx';
 import { useWorldImport } from './dialogs/ImportWorldDialog.jsx';
 import RemoveWorldDialog from './dialogs/RemoveWorldDialog.jsx';
-import WorldFileIcon from './dialogs/WorldFileIcon.jsx';
 import './worlds.css';
 import { t, tn } from '../../../core/i18n/index.mjs';
 
@@ -222,18 +221,18 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
             <div className="page-actions">
               {caps.localWorlds && (
                 <button type="button" className="btn" onClick={() => scan(true)} disabled={scanning}>
-                  <Icon name="monitor" size={16} strokeWidth={2} />
+                  <Icon name="monitor" size={16} />
                   {scanning ? t('Buscando…') : t('Buscar mundos en esta PC')}
                 </button>
               )}
               {caps.worldFiles && (
                 <button type="button" className="btn" data-spot="import-world" onClick={importer.importWorld} disabled={importer.opening}>
-                  <WorldFileIcon name="import" size={16} strokeWidth={2} />
+                  <Icon name="import" size={16} />
                   {importer.opening ? t('Abriendo…') : t('Importar mundo')}
                 </button>
               )}
               <button type="button" className="btn btn-primary" onClick={() => setAddForm({ from: null })}>
-                <Icon name="plus" size={16} strokeWidth={2.2} />
+                <Icon name="plus" size={16} />
                 {t('Agregar mundo')}
               </button>
             </div>
@@ -304,7 +303,7 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
 
         {notice && (
           <div className="world-notice">
-            <Icon name="check" strokeWidth={2.2} color="var(--accent)" className="notice-icon" />
+            <Icon name="check" color="var(--accent)" className="notice-icon" />
             <span className="world-notice-text">{notice.text}</span>
             {notice.worldId && worlds.some((w) => w.id === notice.worldId) && (
               <button type="button" className="btn btn-primary" ref={openMapRef} onClick={() => onOpenWorld(notice.worldId)}>
@@ -312,7 +311,7 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
               </button>
             )}
             <button type="button" className="btn-icon" aria-label={t('Cerrar el aviso')} onClick={() => setNotice(null)}>
-              <Icon name="close" strokeWidth={2} />
+              <Icon name="close" />
             </button>
           </div>
         )}
@@ -357,7 +356,7 @@ function FirstSteps({ onAdd, onSync, onImport }) {
     <div className="first-steps">
       <button type="button" className="first-step" onClick={onAdd}>
         <span className="first-step-icon">
-          <Icon name="plus" size={22} strokeWidth={2} />
+          <Icon name="plus" size={22} />
         </span>
         <span className="first-step-text">
           <span className="strong">{t('Agregar mundo con su semilla')}</span>
@@ -367,7 +366,7 @@ function FirstSteps({ onAdd, onSync, onImport }) {
       {onSync && (
         <button type="button" className="first-step" onClick={onSync}>
           <span className="first-step-icon">
-            <Icon name="monitor" size={22} strokeWidth={2} />
+            <Icon name="monitor" size={22} />
           </span>
           <span className="first-step-text">
             <span className="strong">{t('Traer mis mundos de la PC')}</span>
@@ -378,7 +377,7 @@ function FirstSteps({ onAdd, onSync, onImport }) {
       {onImport && (
         <button type="button" className="first-step" data-spot="import-world" onClick={onImport}>
           <span className="first-step-icon">
-            <WorldFileIcon name="import" size={22} strokeWidth={2} />
+            <Icon name="import" size={22} />
           </span>
           <span className="first-step-text">
             <span className="strong">{t('Importar mundo')}</span>
@@ -397,9 +396,9 @@ function WorldCard({ world, current, pending, justChanged, photos, onOpen, onRev
   const opened = world.lastOpenedAt ? t('abierto {when}', { when: formatDaysAgo(world.lastOpenedAt) }) : t('todavía sin abrir');
   const progressLabelId = `progreso-${world.id}`;
   const actions = [
-    { id: 'edit', label: t('Editar'), icon: <Icon name="edit" strokeWidth={2} />, onSelect: onEdit },
-    onExport && { id: 'export', label: t('Exportar a un archivo'), icon: <WorldFileIcon name="export" strokeWidth={2} />, onSelect: onExport },
-    { id: 'remove', label: t('Borrar'), icon: <Icon name="trash" strokeWidth={2} />, danger: true, onSelect: onRemove },
+    { id: 'edit', label: t('Editar'), icon: <Icon name="edit" />, onSelect: onEdit },
+    onExport && { id: 'export', label: t('Exportar a un archivo'), icon: <Icon name="export" />, onSelect: onExport },
+    { id: 'remove', label: t('Borrar'), icon: <Icon name="trash" />, danger: true, onSelect: onRemove },
   ].filter(Boolean);
 
   return (
@@ -453,7 +452,7 @@ function WorldCard({ world, current, pending, justChanged, photos, onOpen, onRev
 
         {justChanged && (
           <div className="notice notice-ok">
-            <Icon name="check" strokeWidth={2.2} color="var(--accent)" className="notice-icon" />
+            <Icon name="check" color="var(--accent)" className="notice-icon" />
             <span>{photos ? t('Foto guardada · mapa en {justChanged}', { justChanged }) : t('Listo: mapa en {justChanged}', { justChanged })}</span>
           </div>
         )}
@@ -498,7 +497,7 @@ function SeedRow({ world, onCopied }) {
         <span className="input-mono seed-value">{world.seed}</span>
       </span>
       <button type="button" className="btn-icon" data-spot="seed" onClick={copy} aria-label={t('Copiar la semilla de {name}', { name: world.name })} title={copied ? t('Copiada') : t('Copiar la semilla')}>
-        {copied ? <Icon name="check" strokeWidth={2.2} color="var(--accent)" /> : <Icon name="copy" strokeWidth={2} />}
+        {copied ? <Icon name="check" color="var(--accent)" /> : <Icon name="copy" />}
       </button>
     </div>
   );

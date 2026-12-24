@@ -56,10 +56,9 @@
   align-items: center;
 }
 
-.home-search-field svg {
+.home-search-field .pixel-image {
   position: absolute;
   left: 16px;
-  color: var(--muted);
   pointer-events: none;
 }
 
@@ -327,18 +326,6 @@ button.home-row:hover {
   from {
     opacity: 0;
   }
-}
-
-.home-pin,
-.home-chip {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  box-sizing: border-box;
-  border: 2px solid var(--st-ring, var(--line-strong));
-  border-radius: 7px;
-  background: #0b0f0d;
 }
 
 .home-pin {

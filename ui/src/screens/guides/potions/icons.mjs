@@ -1,70 +1,13 @@
 // Íconos propios de esta guía, en el formato de ui/src/map/pixel-icons.mjs (16×16, letras de PALETTE).
-//
-// Las botellas salen de un solo dibujo: el líquido lleva el color del efecto y encima su figura,
-// para que no dependan solo del color. La tapa dice si es tomable (corcho), arrojadiza (gris, con
-// gotas a los lados) o persistente (morada, con nube).
+// Las botellas son las del juego (guides/objects.mjs): el líquido lleva el color del efecto y la forma
+// dice si es tomable, arrojadiza (ladeada) o persistente (con el cuello ancho).
 
-/** Tapa y lados de cada forma; "#" es la figura, "1" el líquido y "2" su sombra. */
-const TOPS = {
-  drink: ['......kkkk......', '......kook......', '......kbbk......', '.....kkkkkk.....'],
-  splash: ['.....kkkkkk.....', '.i...kslsgk...i.', '..i..ksssgk..i..', '.....kkkkkk.....'],
-  lingering: ['.....kkkkkk.....', '.....kxXxQk.....', '.....kxxxQk.....', '.....kkkkkk.....'],
-};
-const BODY = ['......kiik......', '....kkiwiikk....', '...kiwiiiiiik...', '..kiw111111ik...', '..k1########2k..', '..k1########2k..', '..k1########2k..', '..k1########2k..', '..k1########2k..', '..k1########2k..', '...k22222222k...', '....kkkkkkkk....'];
-const MIST = { 14: 'X..k22222222k..X', 15: 'zX..kkkkkkkk..Xz' };
-
-/** Figura de 8×6 de cada poción: "a" es su color, "b" otro, y el punto deja ver el líquido. */
-function bottle(form, { fill, shade, a = 'w', b = 'w', shape }) {
-  const rows = [...TOPS[form], ...BODY].map((row, y) => {
-    if (y < 8 || y > 13) return row;
-    const figure = [...shape[y - 8]].map((c) => ({ a, b, '.': '1' })[c]).join('');
-    return row.replace('########', figure);
-  });
-  rows[7] = '..kiw1111112ik..';
-  if (form === 'lingering') for (const [y, row] of Object.entries(MIST)) rows[y] = row;
-  return rows.map((row) => row.replaceAll('1', fill).replaceAll('2', shade));
-}
-
-const EMPTY = Array(6).fill('........');
-const HEART = ['.aa..aa.', 'aaaaaaaa', 'aaaaaaaa', '.aaaaaa.', '..aaaa..', '...aa...'];
-
-/** @type {Record<string, { fill: string, shade: string, a?: string, b?: string, shape: string[] }>} */
-const LIQUIDS = {
-  water: { fill: 'A', shade: 'a', a: 'i', shape: ['........', '.aa.....', '........', '.....aa.', '........', '..aa....'] },
-  awkward: { fill: 'a', shade: 'q', a: 'A', shape: ['........', '..a.....', '.....a..', '.a......', '....a...', '........'] },
-  mundane: { fill: 'a', shade: 'q', shape: EMPTY },
-  thick: { fill: 'a', shade: 'q', a: 'q', shape: ['.aaaaaa.', '........', '.aaaaaa.', '........', '.aaaaaa.', '........'] },
-
-  night_vision: { fill: 'V', shade: 'v', a: 'k', b: 'w', shape: ['..aaaa..', '.abbbba.', 'abbaabba', 'abbaabba', '.abbbba.', '..aaaa..'] },
-  fire_resistance: { fill: 'O', shade: 'r', a: 'R', b: 'G', shape: ['...a....', '..aa.a..', '.aabaaa.', '.abbbba.', '.abbbba.', '..aaaa..'] },
-  water_breathing: { fill: 'P', shade: 'p', a: 'w', shape: ['.....aaa', '.aa..a.a', '.aa..aaa', '........', '...aa...', '...aa...'] },
-  swiftness: { fill: 'c', shade: 'P', a: 'a', shape: ['aa..aa..', '.aa..aa.', '..aa..aa', '..aa..aa', '.aa..aa.', 'aa..aa..'] },
-  strength: { fill: 'G', shade: 'O', a: 'R', shape: ['......aa', '.....aaa', '.a..aaa.', '.aaaaa..', '..aaa...', '.aa.aa..'] },
-  healing: { fill: 'r', shade: 'R', a: 'w', shape: ['...aa...', '...aa...', '.aaaaaa.', '.aaaaaa.', '...aa...', '...aa...'] },
-  regeneration: { fill: 'z', shade: 'Z', a: 'R', shape: HEART },
-  leaping: { fill: 'v', shade: 'e', a: 'y', shape: ['...aa...', '..aaaa..', '.aaaaaa.', '...aa...', '...aa...', '...aa...'] },
-  slow_falling: { fill: 't', shade: 'o', a: 'n', b: 'w', shape: ['..aaaa..', '.abbbba.', 'aaaaaaaa', '.a....a.', '..a..a..', '...aa...'] },
-  invisibility: { fill: 'l', shade: 's', a: 'g', shape: ['..a..a..', '.a....a.', '..a..a..', '........', '.a....a.', '.a.aa.a.'] },
-  turtle_master: { fill: 'x', shade: 'Q', a: 'e', b: 'V', shape: ['..aaaa..', '.abaaba.', 'aaabbaaa', 'abaaaaba', 'aaaaaaaa', '.bb..bb.'] },
-  weakness: { fill: 'g', shade: 'd', a: 'l', shape: ['...aa...', '...aa...', '...aa...', '.aaaaaa.', '..aaaa..', '...aa...'] },
-  slowness: { fill: 'A', shade: 'a', a: 'w', b: 'Y', shape: ['.aaaaaa.', '..abba..', '...aa...', '...aa...', '..a..a..', '.abbbba.'] },
-  poison: { fill: 'e', shade: 'k', a: 'V', shape: ['..aaaa..', '.aaaaaa.', '.a.aa.a.', '.aaaaaa.', '..aaaa..', '..a..a..'] },
-  harming: { fill: 'R', shade: 'k', a: 'r', shape: ['.aa..aa.', 'aaa.aaaa', 'aaaa.aaa', '.aa.aaa.', '..aa.a..', '...aa...'] },
-  wind_charged: { fill: 'i', shade: 'A', a: 'a', shape: ['...aaa..', '......a.', 'aaaaaa..', '........', 'aaaaaaa.', '.......a'] },
-  weaving: { fill: 'b', shade: 'n', a: 'w', shape: ['a..aa..a', '.a....a.', '..a..a..', '..a..a..', '.a....a.', 'a..aa..a'] },
-  oozing: { fill: 'V', shade: 'v', a: 'e', b: 'k', shape: ['.aaaaaa.', '.abaaba.', '.abaaba.', '.aaaaaa.', '.aabbaa.', '.aaaaaa.'] },
-  infested: { fill: 's', shade: 'g', a: 'd', b: 'w', shape: ['........', '.aa.....', 'abaa....', '..aaaa..', '....aaaa', '.......a'] },
-  freezing: { fill: 'w', shade: 'i', a: 'A', shape: ['...aa...', '.a.aa.a.', '..aaaa..', '..aaaa..', '.a.aa.a.', '...aa...'] },
-};
-
-/** Cada botella en sus tres formas: "splash_healing". */
-export const BOTTLE_ICONS = Object.fromEntries(
-  Object.entries(LIQUIDS).flatMap(([id, liquid]) => Object.keys(TOPS).map((form) => [`${form}_${id}`, bottle(form, liquid)])),
-);
+import { LAYER_PIXEL_ICONS } from '../../../map/pixel-icons.mjs';
+import { BOTTLES, OBJECTS, bottle } from '../objects.mjs';
 
 /** El dibujo de una botella: un efecto o una base ("water", "awkward"…). */
 export function bottleIcon(id, form = 'drink') {
-  return BOTTLE_ICONS[`${form}_${id}`];
+  return BOTTLES[`${form}_${id}`];
 }
 
 /** Un montoncito de polvo con sus colores: claro, medio y sombra. */
@@ -89,7 +32,7 @@ function dust(light, mid, dark) {
   ].map((row) => row.replaceAll('1', light).replaceAll('2', mid).replaceAll('3', dark));
 }
 
-/** @type {Record<string, string[]>} */
+/** @type {Record<string, string[]|import('../../../map/pixel-art.mjs').Art>} */
 export const ITEM_ICONS = {
   brewing_stand: [
     '................',
@@ -168,7 +111,7 @@ export const ITEM_ICONS = {
     '.....kkkk.......',
     '................',
   ],
-  dragon_breath: bottle('drink', { fill: 'X', shade: 'z', a: 'x', b: 'w', shape: ['..aa....', '.aaaa.aa', 'aaaaaaaa', '..b.....', '.....aa.', '...aaaa.'] }),
+  dragon_breath: bottle('drink', '#D98AE0'),
   spider_eye: [
     '................',
     '................',
@@ -385,42 +328,8 @@ export const ITEM_ICONS = {
     'l......l......l.',
     '.......l........',
   ],
-  slime_block: [
-    'kkkkkkkkkkkkkkkk',
-    'kVVVVVVVVVVVVVvk',
-    'kVwVVVVVVVVVVVvk',
-    'kVVVVVVVVVVVVVvk',
-    'kVVVvvvvvvvvVVvk',
-    'kVVVvVvvvvvvVVvk',
-    'kVVVvvvvvvvvVVvk',
-    'kVVVvvvvvvvvVVvk',
-    'kVVVvvvvvvvvVVvk',
-    'kVVVvvvvvvveVVvk',
-    'kVVVvvvvvveeVVvk',
-    'kVVVvvvvvvvvVVvk',
-    'kVVVVVVVVVVVVVvk',
-    'kVVVVVVVVVVVVVvk',
-    'kvvvvvvvvvvvvvek',
-    'kkkkkkkkkkkkkkkk',
-  ],
-  stone: [
-    'kkkkkkkkkkkkkkkk',
-    'kllssslllsssslsk',
-    'kssssgssssssgssk',
-    'ksgssssssgggsssk',
-    'kssssssssssssssk',
-    'kssgggsssssssgsk',
-    'kssssssslssgsssk',
-    'kslsssgsssssssgk',
-    'kssssggssssssssk',
-    'kssssssssgsslssk',
-    'ksgsssssggssssgk',
-    'ksssslssssssssgk',
-    'ksggsssssssggssk',
-    'ksssssgssssssssk',
-    'kgsgggsssgggssgk',
-    'kkkkkkkkkkkkkkkk',
-  ],
+  slime_block: LAYER_PIXEL_ICONS.slime_chunks,
+  stone: OBJECTS.stone,
   ice_ball: [
     '................',
     '................',
@@ -442,4 +351,4 @@ export const ITEM_ICONS = {
 };
 
 /** El ícono de la guía: en su encabezado, en Inicio y en la Guía. */
-export const GUIDE_ICON = bottle('drink', { fill: 'x', shade: 'Q', a: 'X', b: 'w', shape: ['.....aa.', '.aa..aa.', '.aa.....', '....b...', '..a...a.', '........'] });
+export const GUIDE_ICON = bottle('drink', '#9C5CF2');

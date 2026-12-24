@@ -154,7 +154,7 @@ export default function HereToolPanel({ tool, result, dim, markers, saving, onHe
       <fieldset className="tools-point">
         <legend>{t('Voy a')}</legend>
         <div className="map-tool-place">
-          {dest?.type && <StructureIcon type={dest.type} size={28} tight />}
+          {dest?.type && <StructureIcon type={dest.type} size={28} />}
           <select
             className="tools-select"
             aria-label={t('A dónde vas')}

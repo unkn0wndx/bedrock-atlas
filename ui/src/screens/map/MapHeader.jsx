@@ -30,7 +30,7 @@ export default function MapHeader({ world, spawn, dim, onDim, search, onAddMarke
       </div>
       {search}
       <button type="button" className="map-btn-primary map-add-marker" title={t('Agregar marcador')} onClick={onAddMarker}>
-        <Icon name="plus" size={16} strokeWidth={2.2} />
+        <Icon name="plus" size={16} />
         <span className="map-add-marker-label">{t('Agregar marcador')}</span>
       </button>
     </header>

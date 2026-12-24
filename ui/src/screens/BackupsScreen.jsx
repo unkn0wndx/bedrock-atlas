@@ -26,7 +26,6 @@ import { tRich } from '../components/rich-text.js';
 import { DIM_LABELS } from '../map/structure-types.mjs';
 import { useWorldExport } from './dialogs/ExportWorldDialog.jsx';
 import RestoreBackupDialog from './dialogs/RestoreBackupDialog.jsx';
-import WorldFileIcon from './dialogs/WorldFileIcon.jsx';
 import { t } from '../../../core/i18n/index.mjs';
 
 /**
@@ -148,12 +147,12 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
                 disabled={!!exporter.exportingId}
                 title={t('Guarda {name} en un archivo .atlas.json para pasarlo a otra PC o compartirlo', { name: world.name })}
               >
-                <WorldFileIcon name="export" size={16} strokeWidth={2} />
+                <Icon name="export" size={16} />
                 {exporter.exportingId ? t('Exportando…') : t('Exportar este mundo')}
               </button>
             )}
             <button type="button" className="btn btn-primary" data-spot="backup-now" onClick={backupNow} disabled={creating === 'busy' || folderMissing}>
-              <Icon name="backups" size={16} strokeWidth={2.2} />
+              <Icon name="backups" size={16} />
               {creating === 'busy' ? t('Respaldando…') : creating === 'done' ? t('Respaldo listo') : t('Respaldar ahora')}
             </button>
           </div>
@@ -171,7 +170,7 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
 
         {folderMissing && (
           <div className="notice notice-error" role="alert">
-            <Icon name="warning" strokeWidth={2} color="var(--danger)" className="notice-icon" />
+            <Icon name="warning" color="var(--danger)" className="notice-icon" />
             <div className="notice-body">
               <span>{status.lastError}</span>
               <span>{t('Mientras tanto no se hacen respaldos.')}</span>
@@ -189,7 +188,7 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
 
         {restored && (
           <div className="notice notice-ok" role="status">
-            <Icon name="check" strokeWidth={2.2} color="var(--accent)" className="notice-icon" />
+            <Icon name="check" color="var(--accent)" className="notice-icon" />
             <span>
               {t('Listo: tus datos volvieron a como estaban {when}.', { when: formatWhen(restored.createdAt) })}{' '}
               {syncOn && t('En la siguiente sincronización regresa lo que tus otros dispositivos ya tenían de después.')}{' '}
@@ -226,7 +225,7 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
 
         {onlyHere && !folderMissing && (
           <div className="notice notice-warn">
-            <Icon name="warning" strokeWidth={2} color="var(--warn)" className="notice-icon" />
+            <Icon name="warning" color="var(--warn)" className="notice-icon" />
             <span>
               {t('Tus respaldos parecen estar solo en esta PC, en la carpeta «{folder}». Si la PC falla, se pierden con ella. Con «Cambiar carpeta» puedes elegir una de OneDrive o Google Drive.', { folder: folderPlace(folder) })}
             </span>

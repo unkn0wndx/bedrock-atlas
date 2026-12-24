@@ -5,7 +5,7 @@
 
 import { SLIME_MAX_Y } from '../../../../core/tools/index.mjs';
 import { tRich } from '../../components/rich-text.js';
-import { Icon, ToolIcon } from '../../map/icons.jsx';
+import { Icon } from '../../map/icons.jsx';
 import { toolDef } from '../../map/map-tools.mjs';
 import { slimeDistanceText } from '../../map/slime-tool.mjs';
 import '../tools/tools.css';
@@ -36,7 +36,7 @@ export default function SlimeToolPanel({ tool, result, places, onPlace, onTypePo
     <aside className="map-panel map-tool-panel" aria-label={def.label}>
       <div className="map-detail-head">
         <span className="map-detail-icon map-tool-icon" data-tool="slime">
-          <ToolIcon name="slime" size={32} />
+          <Icon name="slime" size={32} />
         </span>
         <div className="map-detail-title">
           <h2 tabIndex={-1}>{def.label}</h2>

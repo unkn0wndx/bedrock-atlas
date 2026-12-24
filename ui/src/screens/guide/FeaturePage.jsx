@@ -34,7 +34,7 @@ const ON_WEB = perLanguage(() => ({
 function Part({ sign, icon, label }) {
   return (
     <span className="ficha-part">
-      {sign && <Icon name={sign} strokeWidth={2.4} color="var(--muted)" />}
+      {sign && <Icon name={sign} color="var(--muted)" />}
       <FeatureIcon icon={icon} />
       {label}
     </span>
@@ -91,7 +91,7 @@ export default function FeaturePage({ feature, world, back, onStep, onNavigate }
           {available && (
             <button type="button" className="btn btn-primary ficha-try" onClick={() => openFeature(feature, { world, onNavigate, returnTo: here })}>
               <span className="ficha-try-text">{onMap && !world ? t('Agregar un mundo para probar') : feature.open.screen === 'map' ? t('Probar en {name}', { name: world.name }) : t('Probar')}</span>
-              <Icon name="arrowRight" strokeWidth={2.2} />
+              <Icon name="arrowRight" />
             </button>
           )}
         </header>
@@ -140,7 +140,7 @@ export default function FeaturePage({ feature, world, back, onStep, onNavigate }
               <ul className="ficha-when">
                 {feature.when.map((text) => (
                   <li key={text}>
-                    <Icon name="check" size={16} strokeWidth={2.4} color="var(--accent)" />
+                    <Icon name="check" size={16} color="var(--accent)" />
                     {text}
                   </li>
                 ))}

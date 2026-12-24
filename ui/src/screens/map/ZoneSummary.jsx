@@ -8,7 +8,7 @@
 // La lista de una por una de todos los tipos (children) queda en "Ver la lista".
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { Glyph, StructureIcon } from '../../map/icons.jsx';
+import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerIconArt } from '../../map/MarkerBadge.jsx';
 import { visibleOfType } from '../../map/map-search.mjs';
 import { markerIconId } from '../../map/marker-style.mjs';
@@ -21,10 +21,6 @@ import { compareText, t } from '../../../../core/i18n/index.mjs';
 const KEEP_MS = 2500;
 /** Estructuras de un tipo que se listan al desplegarlo. */
 const TYPE_LIST_LIMIT = 20;
-
-const EYE = 'M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z';
-const EYE_OFF = `${EYE}M4 4l16 16`;
-const CHEVRON = 'M6 9l6 6 6-6';
 
 /** Un tipo: el renglón que se despliega y, aparte, el ojo que lo oculta o lo muestra. */
 function TypeRow({ type, label, count, on, open, onToggleOpen, onToggleVisible, items, center, selectedKey, onPick }) {
@@ -45,12 +41,12 @@ function TypeRow({ type, label, count, on, open, onToggleOpen, onToggleVisible, 
           {on && <span className="map-toggle-count">{count}</span>}
           {on && count > 0 && (
             <span className="map-type-chevron" aria-hidden="true">
-              <Glyph d={CHEVRON} size={16} />
+              <Icon name="down" size={16} />
             </span>
           )}
         </button>
         <button type="button" className="map-type-eye" aria-label={eyeLabel} title={eyeLabel} onClick={onToggleVisible}>
-          <Glyph d={on ? EYE : EYE_OFF} size={20} />
+          <Icon name={on ? 'eye' : 'eye_off'} size={20} />
         </button>
       </div>
       {listed.length > 0 && (
@@ -236,7 +232,7 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
                   title={show}
                   onClick={() => showHidden(type)}
                 >
-                  <StructureIcon type={type} size={28} tight />
+                  <StructureIcon type={type} size={28} />
                 </button>
               );
             })}

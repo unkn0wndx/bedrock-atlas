@@ -20,53 +20,53 @@ El prototipo vive en un lienzo de diseño (privado del dueño del repo). Aquí e
 - Tema oscuro por defecto, verde como acento. Tipos: **Space Grotesk** para títulos y números grandes, **Inter** para todo lo demás.
 - Barra lateral fija con: Inicio, Mapa, Mis mundos, Respaldos, Guía, Ajustes y el estado del último respaldo.
 - Botones y campos de 44 px de alto como mínimo. Foco visible azul (`--info`).
-- Íconos de la interfaz: trazos hechos aquí (SVG en línea). Estructuras: pixel art propio (ver abajo). Nada de emoji ni texturas del juego.
+- Íconos: todo es pixel art propio, con las formas y los colores del juego (ADR [0030](../decisions/0030-iconos-del-juego-y-que-se-ve-de-lejos.md)). Los lugares y las herramientas son objetos a color y los botones chicos, pixeles de un solo color, el del texto (`ui/src/map/ui-icons.mjs`; se usan con `Icon`). Nada de emoji ni texturas del juego.
+- La marca es un bloque de pasto visto de esquina con un mapa encima (`LOGO` en `ui-icons.mjs`). De ahí sale también el ícono de la app (`npm run icon`).
 
 ## Estados de estructura
 
 | Llave | Texto | Cómo se ve en el mapa |
 |---|---|---|
-| `unchecked` | Sin revisar | Aro claro y delgado, sin insignia |
-| `found` | Encontrada | Aro azul con insignia • |
-| `completed` | Completada | Aro verde con insignia ✓ |
-| `missing` | No existe | Aro rojo con insignia ✕; la placa y la figura quedan grises y tenues |
-| `moved` | Movida | Aro ámbar con insignia →; se dibuja en la posición real y se guarda la predicha |
+| `unchecked` | Sin revisar | Filo claro y delgado, sin insignia |
+| `found` | Encontrada | Filo azul con insignia ■ |
+| `completed` | Completada | Filo verde con insignia ✓ |
+| `missing` | No existe | Filo rojo con insignia ✕; el dibujo queda gris |
+| `moved` | Movida | Filo ámbar con insignia →; se dibuja en la posición real y se guarda la predicha |
 
-El color nunca es la única pista: todo estado revisado lleva su insignia y un aro más ancho, y el texto aparece en el panel y en la leyenda.
+El color nunca es la única pista: todo estado revisado lleva su insignia y un filo más ancho, y el texto aparece en el panel y en la leyenda.
 
 ## Íconos de estructuras
 
 ![Hoja de referencia de los íconos](structure-icons.png)
 
-- Cada tipo es **una sola figura grande sobre una placa de su color**, dibujada aquí ([`ui/src/map/pixel-icons.mjs`](../../ui/src/map/pixel-icons.mjs)). No son texturas ni sprites del juego ni de otros mapas. De lejos se reconoce por el color y de cerca por la silueta: ancla para el naufragio, rieles para la mina, sombrero para la cabaña de bruja.
-- Antes eran escenas de 16×16 con mucho detalle, a 20 px y todas sobre el mismo fondo oscuro: en el mapa no se distinguía una de otra. Se compararon tres estilos sobre un mapa real (placa de color, figura suelta con contorno blanco y placa oscura) y ganó la placa de color.
-- Cada figura es de 14×14 (`FIGURES`): una fila de texto por renglón, cada letra es un color de la paleta común (`PALETTE`) y el punto es transparente. Luz desde arriba a la izquierda. El contorno se agrega solo y da el ícono de 16×16. Ningún tipo repite el color de placa de otro.
-- Tamaños: en el pin del mapa, 28 px dentro de una cara de 32 px, así que cada pixel del dibujo mide 2 px exactos; igual en las listas y en Inicio. 32 px, con un margen de la placa, en el panel de detalle, en los filtros y en los tipos de "En esta zona". Nítidos en múltiplos de 16 px, o de 14 sin el margen (`tight`).
-- Las guías usan la figura sin placa (`PIXEL_ICONS`), porque tienen su propio cuadro.
-- Las capas que no son estructuras usan el pin ámbar (mis marcadores), trazos (spawn, cuadrícula) y un slime en pixel art (`LAYER_PIXEL_ICONS` en el mismo archivo). Los íconos de los marcadores están aparte (ver "Mis marcadores").
-- La placa dice qué es y el aro, su estado, con la insignia en la esquina de arriba. Un halo oscuro alrededor del aro lo separa de los biomas claros (nieve, desierto).
+- Cada tipo es **una pieza que ya conoces del juego, vista de frente**: la cara de quien vive ahí (aldeano, saqueador, blaze, piglin), un bloque o un objeto. Dibujadas aquí ([`ui/src/map/pixel-icons.mjs`](../../ui/src/map/pixel-icons.mjs)): no son texturas ni sprites del juego ni de otros mapas.
+- Van **sueltas, sin placa**. En el mapa las rodea un filo del color de su estado y un borde oscuro que las separa de los biomas claros (nieve, desierto).
+- Formato (`art()` en `pixel-art.mjs`): los colores en orden y una fila de texto por renglón, donde la primera letra es el primer color y el punto es transparente. 16×16 con cuadritos de 2 px, u 8 de ancho con cuadritos de 3 px para las caras. Texturas con varios tonos cercanos y la luz desde arriba.
+- Se ven nítidos cuando cada cuadrito mide un número entero de pixeles: 32 px en el mapa, los filtros, las listas y el panel. `Icon` y `PixelImage` aceptan `art` para dibujarlos a 32 px aunque su lugar en el texto mida menos.
+- Todo el pin sale de una sola cuadrícula (`pinGrid` en `pin-sprites.mjs`): los botones y las listas la usan como imagen, y el lienzo y la foto del mapa la pintan. Así se ven igual en todos lados.
+- Las capas que no son estructuras están en `LAYER_PIXEL_ICONS`, y los íconos de los marcadores, aparte (ver "Mis marcadores").
 - Son decorativos (`aria-hidden`): el nombre lo dice el texto de al lado o el `aria-label` del pin.
-- Para un tipo nuevo: agrega su placa y sus 14 filas en `FIGURES` con el nombre del motor como llave. `pixel-icons.test.mjs` revisa que todos los tipos tengan ícono, el tamaño, las letras y que la placa no se repita. Mientras no tenga dibujo, sale con el genérico (un "?" sobre gris).
-
-- **Ciudad del End con barco:** un velero chico en la esquina de abajo a la derecha (`SHIP_MARK` en `pin-sprites.mjs`, `.map-ship-mark` en `pins.css`). Es la única seña de lo que hay adentro que va en el mapa, porque decide si vale el viaje. No sale en las marcadas como "No existe", y en un grupo no se ve. El nombre del pin también lo dice: "con barco".
+- Para un tipo nuevo: agrega su dibujo en `PIXEL_ICONS` con el nombre del motor como llave, y cuántas hay en `structure-density.mjs`. `pixel-icons.test.mjs` revisa que todos los tipos tengan ícono, el tamaño y los colores. Mientras no tenga dibujo, sale con el genérico (un "?" sobre piedra).
+- **Ciudad del End con barco:** una insignia clara con un velero en la esquina de abajo a la derecha (`shipBadge`). Es la única seña de lo que hay adentro que va en el mapa, porque decide si vale el viaje. No sale en las marcadas como "No existe" ni cuando hay varias en el mismo punto. El nombre del pin también lo dice: "con barco".
 
 ## Íconos sobre el mapa
 
 - **De cerca** (hasta 2 bloques por pixel) cada estructura es un pin en su lugar. Las que caen en el mismo punto, como una fortaleza debajo de una aldea, se acomodan en fila.
-- **De lejos**, las que se encimarían se juntan en un **grupo**: un círculo oscuro con cuántas son. Es redondo para que no se confunda con un pin. El aro se reparte por estado, con los colores de la tabla de arriba, y lleva un contorno ámbar punteado si adentro hay una marca huérfana. Las que caben siguen como pin.
-- El grupo está en el lugar real de una de sus estructuras, nunca en un punto intermedio donde no hay nada. Al pasar el cursor o llegar con el teclado, una etiqueta dice qué tiene: "Aldea (2), Naufragio y 3 más".
-- **Tocar un grupo acerca el mapa** hasta que sus estructuras se ven una por una. Si una herramienta espera un punto o se está midiendo, da el lugar del grupo, igual que un pin.
-- La estructura elegida siempre se ve sola y en su lugar, aunque el mapa esté lejos. Los filtros se aplican antes de agrupar: lo oculto no cuenta en el número.
-- **Mis marcadores van siempre encima** y nunca entran en un grupo. De lejos, la estructura que quedaría detrás de uno se corre unos pixeles para que los dos se vean y se puedan tocar. Los que se taparían entre sí se abren como **abanico**: cada uno conserva la punta en su bloque y el ícono derecho. Si aun así uno queda tapado, otro clic en el mismo lugar pasa al siguiente.
-- **Teclado:** todos los íconos son una sola parada de Tab. Las flechas pasan al más cercano hacia ese lado (el mapa se mueve si no se ve) y Enter lo elige o abre el grupo. El nombre de cada uno lleva sus coordenadas: "Portal en ruinas, X 136, Z -264, Sin revisar".
-- Con muchos íconos a la vista se dibujan en un lienzo. Se tienen que ver igual que los botones: si cambia `.map-pin-face` (`map.css`) o `.map-group-face` (`ui/src/map/pins.css`), cambia también `drawPin` o `drawGroup` (`ui/src/map/pin-sprites.mjs`), que además se usan en la foto del mapa.
+- **De lejos** cada una se queda en su lugar aunque se encime con otra, como en otros mapas del juego. A más de 4 bloques por pixel los íconos miden la mitad.
+- Solo las que caen casi en el mismo punto (a menos de 10 px) se ven como **una con un número** en la esquina: cuántas hay ahí. El lugar es el de una de ellas, nunca un punto intermedio. Lleva el filo de su estado si todas tienen el mismo; si no, el de sin revisar. Al pasar el cursor o llegar con el teclado, una etiqueta dice qué tiene: "Aldea (2), Naufragio y 3 más".
+- **Tocar una con número acerca el mapa** hasta que sus estructuras se ven una por una. Si una herramienta espera un punto o se está midiendo, da su lugar, igual que un pin.
+- **Los tipos que más hay se ocultan primero al alejarse** (`structure-density.mjs`), cuando con todo lo prendido el mapa ya no se vería: primero cámaras de desafío, ruinas oceánicas y portales; al último, templos, fortalezas y mansiones. Cuenta lo que está prendido: con solo las aldeas, se ven desde mucho más lejos. Lo que ya marcaste se ve siempre.
+- La estructura elegida siempre se ve sola y en su lugar, aunque el mapa esté lejos. Los filtros se aplican antes: lo oculto no cuenta en el número.
+- **Mis marcadores van siempre encima** y nunca se juntan con nada. De lejos, la estructura que quedaría detrás de uno se corre unos pixeles para que los dos se vean y se puedan tocar. Los que se taparían entre sí se abren como **abanico**: cada uno conserva la punta en su bloque y el ícono derecho. Si aun así uno queda tapado, otro clic en el mismo lugar pasa al siguiente.
+- **Teclado:** todos los íconos son una sola parada de Tab. Las flechas pasan al más cercano hacia ese lado (el mapa se mueve si no se ve) y Enter lo elige o, si lleva número, acerca el mapa. El nombre de cada uno lleva sus coordenadas: "Portal en ruinas, X 136, Z -264, Sin revisar".
+- Con muchos íconos a la vista se dibujan en un lienzo, con el mismo dibujo que los botones.
 
 ## Filtros del mapa
 
 - Arriba a la izquierda del mapa va un solo botón, **Filtros · 14 de 18 tipos**, que abre un panel encima del mapa (no lo tapa todo el tiempo). Se cierra con la X, con Esc, tocando afuera o con Atrás en el teléfono. En el teléfono el panel ocupa el ancho.
 - El panel tiene **Mostrar todas** y **Ocultar todas** y un botón por tipo de estructura de la dimensión, con su ícono de 32 px y su nombre, en tres secciones: *Estructuras*, *Minas y tesoros* (son muchas: se ven solo de cerca) y *Poco confiables* (con aviso; "Mostrar todas" no las prende). Abajo, *En el mapa*: Mis marcadores, Spawn, Chunks de slimes (solo en la superficie) y Cuadrícula.
 - Cada botón es un interruptor (`aria-pressed`). Prendido: borde sólido de acento, fondo teñido y palomita; las poco confiables prendidas van en ámbar. Apagado: borde punteado, texto tenue, ícono apagado y la casilla vacía. Así el color no es la única pista.
-- Si un tipo prendido no se ve porque el mapa está muy lejos, su botón dice "Acércate para verlas" (cada tipo tiene su propio límite, el de su capa en `structure-types.mjs`). Junto al botón Filtros aparece "Acércate para ver más estructuras".
+- Si un tipo prendido no se ve porque el mapa está muy lejos, su botón dice "Acércate para verlas" (depende de cuántas hay de ese tipo y de qué más está prendido: `structure-density.mjs`). Junto al botón Filtros aparece "Acércate para ver más estructuras".
 - **Mazmorra** (`dungeon`) y **Portal del End** (`end_gateway`) no salen en los filtros ni en la búsqueda: el motor no calcula dónde están (`UNLISTED_TYPES` en `structure-types.mjs`). Si ya hay una marca guardada de uno de esos tipos, se sigue viendo.
 - Si no hay ninguna estructura a la vista, junto al botón Filtros sale una pista. En el End, cerca del centro, dice que las ciudades están a más de 1 000 bloques.
 - Lo elegido se recuerda en el equipo (`localStorage`: `atlas.map.typeChoices` y `atlas.map.layers`). Sin nada guardado, salen como su capa: minas y tesoros enterrados apagados; las poco confiables siguen el ajuste "Estructuras poco confiables" y lo que se elija en el mapa para ellas no se guarda. Un tipo nuevo del motor sale prendido.
@@ -113,16 +113,16 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un a
 
 ## Mis marcadores: color e ícono
 
-- Cada marcador puede tener un **color** (12 de una paleta: ámbar, naranja, rojo, rosa, morado, índigo, azul, turquesa, verde, lima, café y blanco) y un **ícono** (20 en pixel art de 16×16: casa, cofre, cama, puerta, portal, trigo, árbol, pico, espada, escudo, corazón, estrella, bandera, peligro, montaña, barco, vista, llave, gema y antorcha). Los íconos se dibujaron aquí, con la paleta de los de estructuras; no son texturas del juego.
+- Cada marcador puede tener un **color** (12 de una paleta: ámbar, naranja, rojo, rosa, morado, índigo, azul, turquesa, verde, lima, café y blanco) y un **ícono** (20 en pixel art: casa, cofre, cama, puerta, portal, trigo, árbol, pico, espada, escudo, corazón, estrella, bandera, peligro, montaña, barco, vista, llave, gema y antorcha). Los íconos se dibujaron aquí, con las formas del juego; no son sus texturas.
 - **Automático** (lo de siempre) usa lo de la categoría: todas en ámbar, con casa (Base), cofre (Almacén), portal (Portal), trigo (Granja) y bandera (Otro).
 - Se eligen en el diálogo del marcador (al crear y al editar), con una vista previa del pin arriba. El color también se cambia desde el panel del marcador.
-- Pin del mapa: gota del color elegido con contorno oscuro y una cara oscura teñida de ese color con el ícono adentro. Así se lee igual con cualquier color y sobre cualquier bioma. La etiqueta del pin elegido lleva una raya del mismo color.
-- Donde no cabe un pin (panel, búsqueda, listas de la zona, herramientas) va una ficha redonda: aro del color y el ícono en el centro.
+- Pin del mapa: un marco cuadrado de pixeles del color elegido con la punta abajo, en su bloque, y el ícono sobre un fondo oscuro teñido de ese color (`marker-pin.mjs`). Así se lee igual con cualquier color y sobre cualquier bioma. La etiqueta del pin elegido lleva una raya del mismo color.
+- Donde no cabe un pin (panel, búsqueda, listas de la zona, herramientas) va el mismo marco sin la punta.
 - Se guardan llaves estables (`"blue"`, `"chest"`), nunca colores ni dibujos. Una llave que esta versión no conoce (de una versión más nueva, por la sincronización) se ve como Automático, pero no se borra: el diálogo solo manda lo que cambiaste. El código está en `ui/src/map/marker-style.mjs`, `marker-icons.mjs` y `MarkerBadge.jsx`. Llaves nuevas, siempre al final; las que existen no se renombran.
 
 ## Menú del punto
 
-- **Clic derecho** en el mapa (en el teléfono, **mantener el dedo quieto** medio segundo) abre un menú chico en ese punto, con una mira mientras está abierto: **Agregar marcador aquí** (el diálogo ya trae X y Z; la Y queda vacía), **Medir desde aquí**, lo de cada herramienta que sirve en esa dimensión (ver abajo) y **Copiar coordenadas**. Sobre un pin, el punto es el de la estructura o el marcador; sobre un grupo, el de la estructura que le da el lugar.
+- **Clic derecho** en el mapa (en el teléfono, **mantener el dedo quieto** medio segundo) abre un menú chico en ese punto, con una mira mientras está abierto: **Agregar marcador aquí** (el diálogo ya trae X y Z; la Y queda vacía), **Medir desde aquí**, lo de cada herramienta que sirve en esa dimensión (ver abajo) y **Copiar coordenadas**. Sobre un pin, el punto es el de la estructura o el marcador; sobre un ícono con número, el de la estructura que le da el lugar.
 - Un clic normal sigue igual: elige estructuras y marcadores, y en un lugar vacío quita la selección. El botón **Agregar marcador** de arriba sigue usando el centro de la vista.
 - Se cierra con Esc, con Atrás en el teléfono, tocando afuera, moviendo el mapa o con la rueda. El primer clic afuera solo lo cierra. Flechas, Inicio y Fin se mueven entre las opciones.
 

@@ -44,7 +44,7 @@ function RestoreBody({ backup, syncOn, onClose, onRestored, busy, setBusy }) {
   const summary = (
     <div className="backup-summary">
       <span className="backup-summary-icon">
-        <Icon name="backups" size={22} />
+        <Icon name="backups" size={22} art={32} />
       </span>
       <div className="backup-summary-text">
         <span className="strong">
@@ -80,7 +80,7 @@ function RestoreBody({ backup, syncOn, onClose, onRestored, busy, setBusy }) {
 
       {(other || !backup.device) && (
         <div className="notice notice-warn">
-          <Icon name="warning" strokeWidth={2} color="var(--warn)" className="notice-icon" />
+          <Icon name="warning" color="var(--warn)" className="notice-icon" />
           <span>
             {other
               ? t('Este respaldo es de otra PC: «{other}». Lo que tienes en esta se cambia por lo que había en esa.', { other })
@@ -100,7 +100,7 @@ function RestoreBody({ backup, syncOn, onClose, onRestored, busy, setBusy }) {
 
       {syncOn && (
         <div className="notice notice-warn">
-          <Icon name="warning" strokeWidth={2} color="var(--warn)" className="notice-icon" />
+          <Icon name="warning" color="var(--warn)" className="notice-icon" />
           <div className="notice-body">
             <span>
               <strong>{t('Tienes la sincronización encendida.')}</strong> {t('Lo que se agregó o cambió después de ese día y ya llegó a tus otros dispositivos regresa aquí en la siguiente sincronización.')}
@@ -111,7 +111,7 @@ function RestoreBody({ backup, syncOn, onClose, onRestored, busy, setBusy }) {
       )}
 
       <div className="notice notice-ok">
-        <Icon name="check" strokeWidth={2.2} color="var(--accent)" className="notice-icon" />
+        <Icon name="check" color="var(--accent)" className="notice-icon" />
         <span>{t('Antes de restaurar guardamos una copia de cómo está todo ahora, así puedes deshacerlo.')}</span>
       </div>
 

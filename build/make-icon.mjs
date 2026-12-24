@@ -1,155 +1,153 @@
-// Dibuja el ícono de la app: el cubo verde de la marca (barra lateral, docs/design/canvas/)
-// sobre un cuadro redondeado del color de fondo de la app (#0E1311).
+// Dibuja el ícono de la app: el bloque con el mapa encima (LOGO en ui/src/map/ui-icons.mjs, el mismo
+// de la barra lateral) sobre un cuadro del color de fondo de la app (#0E1311), con las esquinas en
+// escalones de pixeles.
 //
 // Uso: npm run icon
-// Escribe build/icon.png (256 px) y build/icon.ico (16 a 256 px), que usa electron-builder
-// para el .exe, el instalador y los accesos directos, y los de la versión web en
-// app/web/public/icons/ (cuadrados completos: cada sistema les recorta las esquinas).
+// Escribe:
+// - build/icon.png (256 px) y build/icon.ico (16 a 256 px), que usa electron-builder para el .exe, el
+//   instalador y los accesos directos.
+// - Los de la versión web en app/web/public/icons/ (cuadrados completos: cada sistema les recorta las
+//   esquinas).
+// - Los de Android en app/android/app/src/main/res/drawable/: el dibujo del ícono y de la pantalla de
+//   inicio, y el de un solo color para los íconos temáticos.
 //
-// No usa dependencias: cada tamaño se dibuja aparte con funciones de distancia (así los
-// tamaños chicos salen nítidos y con el trazo más grueso, en vez de achicar el de 256).
+// No usa dependencias. En casi todos los tamaños cada cuadrito del dibujo mide un número entero de
+// pixeles; en los demás se promedia.
 
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
+import { gridOf, gridRuns } from '../ui/src/map/pixel-art.mjs';
+import { LOGO } from '../ui/src/map/ui-icons.mjs';
 
 const OUT_DIR = fileURLToPath(new URL('.', import.meta.url));
-const ICO_SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256];
 
-// Colores de ui/src/styles/tokens.css
-const BG_TOP = [0x13, 0x1a, 0x17]; // un poco más claro arriba; el promedio queda en --bg (#0E1311)
-const BG_BOTTOM = [0x0b, 0x10, 0x0e];
+// Fondo y borde: los de ui/src/styles/tokens.css, un poco más claro arriba.
+const BG_TOP = [0x16, 0x20, 0x1b];
+const BG_BOTTOM = [0x10, 0x16, 0x13];
 const BORDER = [0x2e, 0x3a, 0x34]; // --line-strong
-const ACCENT = [0x57, 0xd3, 0x8c]; // --accent
 
-// El logo en su cuadro de 24 × 24 (Icon.jsx: 'M12 2l9 5v10l-9 5-9-5V7z', 'M3 7l9 5 9-5M12 12v10').
-const TOP = [12, 2];
-const RIGHT_TOP = [21, 7];
-const RIGHT_BOTTOM = [21, 17];
-const BOTTOM = [12, 22];
-const LEFT_BOTTOM = [3, 17];
-const LEFT_TOP = [3, 7];
-const CENTER = [12, 12];
-const OUTLINE = [TOP, RIGHT_TOP, RIGHT_BOTTOM, BOTTOM, LEFT_BOTTOM, LEFT_TOP];
-const SEGMENTS = [
-  ...OUTLINE.map((p, i) => [p, OUTLINE[(i + 1) % OUTLINE.length]]),
-  [LEFT_TOP, CENTER],
-  [CENTER, RIGHT_TOP],
-  [CENTER, BOTTOM],
-];
-// Caras con un tinte verde muy suave, para que se lea como cubo también en tamaños chicos.
-const FACES = [
-  { points: [TOP, RIGHT_TOP, CENTER, LEFT_TOP], alpha: 0.2 },
-  { points: [LEFT_TOP, CENTER, BOTTOM, LEFT_BOTTOM], alpha: 0.08 },
-];
+const LOGO_GRID = gridOf(LOGO);
+/** El dibujo deja libres dos cuadritos por lado: el bloque mide 28. */
+const MARGIN = 2;
+const BLOCK = LOGO_GRID.length - MARGIN * 2;
 
-const lerp = (a, b, t) => a + (b - a) * t;
-const clamp01 = (v) => Math.min(1, Math.max(0, v));
-/** Cobertura de un píxel a partir de la distancia con signo al borde (negativa = adentro). */
-const coverage = (d) => clamp01(0.5 - d);
+/** Cuánto mide el bloque en cada tamaño del .ico. En los chicos llena casi todo el cuadro. */
+const ICO_SIZES = new Map([[16, 14], [20, 18], [24, 22], [32, 28], [40, 35], [48, 42], [64, 56], [128, 84], [256, 168]]);
 
-function distanceToSegment(px, py, [ax, ay], [bx, by]) {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const t = clamp01(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy));
-  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
-}
+/** Lo que falta en cada fila de una esquina, en escalones. */
+const CORNER = [5, 3, 2, 1, 1];
 
-function roundedRectDistance(px, py, cx, cy, half, radius) {
-  const qx = Math.abs(px - cx) - half + radius;
-  const qy = Math.abs(py - cy) - half + radius;
-  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - radius;
-}
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const LOGO_RGB = LOGO_GRID.map((row) => row.map((c) => c && rgb(c)));
 
-/** Distancia con signo a un polígono convexo (negativa adentro). */
-function convexPolygonDistance(px, py, points) {
-  let min = Infinity;
-  let inside = true;
-  let sign = 0;
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i];
-    const b = points[(i + 1) % points.length];
-    min = Math.min(min, distanceToSegment(px, py, a, b));
-    const cross = (b[0] - a[0]) * (py - a[1]) - (b[1] - a[1]) * (px - a[0]);
-    if (cross !== 0) {
-      const s = Math.sign(cross);
-      if (sign === 0) sign = s;
-      else if (s !== sign) inside = false;
+/** Color y opacidad promedio del dibujo en un cuadro, en cuadritos (con decimales). */
+function sampleLogo(x0, y0, x1, y1) {
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let covered = 0;
+  for (let y = Math.floor(y0); y < y1; y++) {
+    for (let x = Math.floor(x0); x < x1; x++) {
+      const c = LOGO_RGB[y]?.[x];
+      if (!c) continue;
+      const area = (Math.min(x + 1, x1) - Math.max(x, x0)) * (Math.min(y + 1, y1) - Math.max(y, y0));
+      r += c[0] * area;
+      g += c[1] * area;
+      b += c[2] * area;
+      covered += area;
     }
   }
-  return inside ? -min : min;
+  return covered > 0 ? { color: [r / covered, g / covered, b / covered], alpha: covered / ((x1 - x0) * (y1 - y0)) } : null;
 }
 
 /**
  * Dibuja el ícono a `size` píxeles. Devuelve RGBA sin premultiplicar.
- * full: el fondo llega hasta los bordes, sin esquinas redondas ni transparencia, y el cubo mide `cube`
- * veces el ícono.
+ * full: el fondo llega hasta los bordes, sin esquinas ni transparencia.
+ * @param {number} size
+ * @param {{ block: number, full?: boolean }} opts  block: lo que mide el bloque, en pixeles
  */
-export function renderIcon(size, { full = false, cube = 0.62 } = {}) {
-  // 0 en 16 px, 1 en 256 px: los tamaños chicos llevan menos margen y trazo más grueso.
-  const t = clamp01((Math.log2(size) - 4) / 4);
-  const margin = full ? 0 : size * lerp(0, 0.04, t);
-  const half = size / 2 - margin;
-  const radius = full ? 0 : size * lerp(0.19, 0.22, t);
-  const border = !full && size >= 32 ? Math.max(1, size / 128) : 0;
-  const strokeUnits = lerp(2.2, 1.8, t);
-  const cubeHeight = size * lerp(0.8, cube, t);
-  let scale = cubeHeight / (20 + strokeUnits); // píxeles por unidad del logo
-  let strokePx = strokeUnits * scale;
-  let cx = size / 2;
-  if (size <= 48) {
-    // En tamaños chicos, las tres líneas verticales caen justo sobre la cuadrícula de píxeles:
-    // medio cubo (9 unidades) mide un número entero de píxeles y el trazo también.
-    scale = Math.max(1, Math.round(9 * scale)) / 9;
-    strokePx = Math.max(1, Math.round(strokePx));
-    cx = strokePx % 2 ? Math.floor(size / 2) + 0.5 : Math.round(size / 2);
-  }
-  const strokeHalf = strokePx / 2;
-  const cy = size / 2;
-  const toPx = ([x, y]) => [cx + (x - 12) * scale, cy + (y - 12) * scale];
-  const segments = SEGMENTS.map(([a, b]) => [toPx(a), toPx(b)]);
-  const faces = FACES.map((f) => ({ points: f.points.map(toPx), alpha: f.alpha * lerp(0.6, 1, t) }));
-  const c = size / 2;
-
+export function renderIcon(size, { block, full = false }) {
+  const step = Math.max(1, Math.round(size / 44)); // lo que mide un escalón de la esquina
+  const inside = (x, y, inset) => {
+    const dx = Math.floor(Math.min(x, size - 1 - x) / step) - inset;
+    const dy = Math.floor(Math.min(y, size - 1 - y) / step) - inset;
+    return dy >= 0 && dx >= (size < 32 ? 1 - Math.min(1, dy) : (CORNER[dy] ?? 0));
+  };
+  const cell = block / BLOCK;
+  const from = Math.round((size - block) / 2);
   const out = new Uint8Array(size * size * 4);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const px = x + 0.5;
-      const py = y + 0.5;
-      // Color premultiplicado
-      let r = 0;
-      let g = 0;
-      let b = 0;
-      let a = 0;
-      const over = (color, alpha) => {
-        if (alpha <= 0) return;
-        r = color[0] * alpha + r * (1 - alpha);
-        g = color[1] * alpha + g * (1 - alpha);
-        b = color[2] * alpha + b * (1 - alpha);
-        a = alpha + a * (1 - alpha);
-      };
-
-      const tileDist = roundedRectDistance(px, py, c, c, half, radius);
-      const tile = full ? 1 : coverage(tileDist);
-      if (tile > 0) {
-        const v = clamp01((py - margin) / (2 * half));
-        over(BG_TOP.map((ch, i) => lerp(ch, BG_BOTTOM[i], v)), tile);
-        if (border > 0) over(BORDER, tile - coverage(tileDist + border));
-        for (const face of faces) over(ACCENT, face.alpha * coverage(convexPolygonDistance(px, py, face.points)) * tile);
-        let d = Infinity;
-        for (const [p0, p1] of segments) d = Math.min(d, distanceToSegment(px, py, p0, p1));
-        over(ACCENT, coverage(d - strokeHalf) * tile);
-      }
-
-      const i = (y * size + x) * 4;
-      out[i] = a > 0 ? Math.round(r / a) : 0;
-      out[i + 1] = a > 0 ? Math.round(g / a) : 0;
-      out[i + 2] = a > 0 ? Math.round(b / a) : 0;
-      out[i + 3] = Math.round(a * 255);
+      if (!full && !inside(x, y, 0)) continue;
+      let color = !full && size >= 32 && !inside(x, y, 1) ? BORDER : y < size / 2 ? BG_TOP : BG_BOTTOM;
+      const u = (x - from) / cell + MARGIN;
+      const v = (y - from) / cell + MARGIN;
+      const logo = sampleLogo(u, v, u + 1 / cell, v + 1 / cell);
+      if (logo) color = color.map((c, i) => c + (logo.color[i] - c) * logo.alpha);
+      out.set([...color.map(Math.round), 255], (y * size + x) * 4);
     }
   }
   return out;
+}
+
+// ---------- Android ----------
+
+/** Lado del dibujo de un ícono adaptable y lo que mide cada cuadrito: el bloque cabe en el círculo de 66. */
+const ANDROID_SIDE = 108;
+const ANDROID_CELL = 2;
+
+/** Un vector de Android con un trazo por color. */
+function androidVector(comment, paths) {
+  const shift = (ANDROID_SIDE - LOGO_GRID.length * ANDROID_CELL) / 2;
+  return `<?xml version="1.0" encoding="utf-8"?>
+<!-- ${comment} Lo escribe build/make-icon.mjs (npm run icon). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="${ANDROID_SIDE}dp"
+    android:height="${ANDROID_SIDE}dp"
+    android:viewportWidth="${ANDROID_SIDE}"
+    android:viewportHeight="${ANDROID_SIDE}">
+    <group
+        android:scaleX="${ANDROID_CELL}"
+        android:scaleY="${ANDROID_CELL}"
+        android:translateX="${shift}"
+        android:translateY="${shift}">
+${paths
+  .map(
+    ({ color, alpha, d }) => `        <path
+            android:fillColor="${color}"${alpha === undefined ? '' : `
+            android:fillAlpha="${alpha}"`}
+            android:pathData="${d}" />`,
+  )
+  .join('\n')}
+    </group>
+</vector>
+`;
+}
+
+const runPath = (runs) => runs.map(({ x, y, w }) => `M${x},${y}h${w}v1h-${w}z`).join('');
+
+/** El bloque a color. Abajo va su silueta: sin ella se verían rayas entre los cuadritos. */
+export function androidForeground() {
+  const runs = gridRuns(LOGO_GRID);
+  const colors = [...new Set(runs.map((r) => r.color))];
+  const silhouette = gridRuns(LOGO_GRID.map((row) => row.map((c) => c && LOGO.colors.g)));
+  return androidVector('El bloque de la marca (LOGO en ui/src/map/ui-icons.mjs).', [
+    { color: LOGO.colors.g, d: runPath(silhouette) },
+    ...colors.filter((c) => c !== LOGO.colors.g).map((color) => ({ color, d: runPath(runs.filter((r) => r.color === color)) })),
+  ]);
+}
+
+/** El de un solo color: el sistema solo usa la opacidad, así que lo claro va más lleno. */
+export function androidMonochrome() {
+  const shade = ([r, g, b]) => (r * 0.3 + g * 0.59 + b * 0.11 > 125 ? 1 : r > b * 2 ? 0.45 : 0.7);
+  const levels = LOGO_GRID.map((row) => row.map((c) => c && String(shade(rgb(c)))));
+  const runs = gridRuns(levels);
+  return androidVector(
+    'El bloque de la marca en un solo color, para los íconos temáticos.',
+    ['1', '0.7', '0.45'].map((alpha) => ({ color: '#FFFFFF', alpha, d: runPath(runs.filter((r) => r.color === alpha)) })),
+  );
 }
 
 // ---------- PNG ----------
@@ -251,8 +249,8 @@ export function encodeIco(images) {
 
 const runDirectly = !!process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();
 if (runDirectly) {
-  const images = ICO_SIZES.map((size) => {
-    const rgba = renderIcon(size);
+  const images = [...ICO_SIZES].map(([size, block]) => {
+    const rgba = renderIcon(size, { block });
     // 256 va como PNG (así lo pide Windows); los demás como BMP.
     return { size, rgba, data: size >= 256 ? encodePng(size, rgba) : encodeIcoBitmap(size, rgba) };
   });
@@ -261,14 +259,17 @@ if (runDirectly) {
   writeFileSync(new URL('icon.ico', import.meta.url), encodeIco(images));
   const web = new URL('../app/web/public/icons/', import.meta.url);
   mkdirSync(web, { recursive: true });
-  // En el "maskable", Android puede recortar un círculo del 80 %: el cubo va más chico para que quepa.
+  // En el "maskable", Android puede recortar un círculo del 80 %: el bloque va más chico para que quepa.
   for (const [name, size, options] of [
-    ['apple-touch-icon', 180, { full: true }],
-    ['icon-192', 192, {}],
-    ['icon-512', 512, {}],
-    ['maskable-512', 512, { full: true, cube: 0.5 }],
+    ['apple-touch-icon', 180, { block: 112, full: true }],
+    ['icon-192', 192, { block: 140 }],
+    ['icon-512', 512, { block: 336 }],
+    ['maskable-512', 512, { block: 280, full: true }],
   ]) {
     writeFileSync(new URL(`${name}.png`, web), encodePng(size, renderIcon(size, options)));
   }
-  console.log(`Listo: ${OUT_DIR}icon.png y icon.ico (${ICO_SIZES.join(', ')} px)`);
+  const android = new URL('../app/android/app/src/main/res/drawable/', import.meta.url);
+  writeFileSync(new URL('ic_launcher_foreground_atlas.xml', android), androidForeground());
+  writeFileSync(new URL('ic_launcher_monochrome_atlas.xml', android), androidMonochrome());
+  console.log(`Listo: ${OUT_DIR}icon.png y icon.ico (${[...ICO_SIZES.keys()].join(', ')} px), app/web/public/icons/ y los de Android`);
 }

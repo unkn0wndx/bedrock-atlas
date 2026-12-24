@@ -117,4 +117,4 @@ Las partes con props que conviene conocer:
 - `StructureFilter` abre sus filtros cuando cambia `openKey`, y `MapSearch` escribe y enfoca con `ask` (`{ text, key }`): así los abre la Guía.
 - `MarkerDialog` (`map/Dialogs.jsx`): con `initial.death` es el de "Morí aquí": pide la dimensión, empieza en X y `onSubmit` recibe también `dim`. `initial` puede traer `color` e `icon`. Al crear manda los dos (`null` = Automático); al editar, solo los que cambiaron.
 - `DetailPanel` (`map/DetailPanel.jsx`): `onRestyleMarker(marker, { color })` es opcional; sin él no sale el selector de color en el panel del marcador.
-- Para dibujar un marcador: `MarkerPinShape` (pin) y `MarkerChip` (ficha redonda) de `ui/src/map/MarkerBadge.jsx`. Reciben el marcador tal cual y caen en lo de la categoría si el color o el ícono no se conocen.
+- Para dibujar un marcador: `MarkerPinShape` (pin) y `MarkerChip` (el mismo marco, sin la punta) de `ui/src/map/MarkerBadge.jsx`. Reciben el marcador tal cual y caen en lo de la categoría si el color o el ícono no se conocen.

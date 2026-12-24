@@ -12,14 +12,15 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isDoubleTap, movedBeyond, pinchFrame, pinchStep } from './gestures.mjs';
 import { drawGrid, gridColorsFrom } from './grid-lines.mjs';
-import { Glyph, ICONS, Icon } from './icons.jsx';
-import MeasureLayer, { MEASURE_GLYPH } from './MeasureLayer.jsx';
+import { Icon } from './icons.jsx';
+import MeasureLayer from './MeasureLayer.jsx';
 import { LONG_PRESS_MS, pinPointOf } from './point-menu.mjs';
 import ToolLayer from './ToolLayer.jsx';
 import { drawMarkerPin, drawMeasureRoute } from './snapshot-draw.mjs';
 import { formatBlocks, measureRoute } from './measure.mjs';
-import { HIT_HALF_PX, bppToSplit, centerOfItems, groupingOrder, layoutPins, markerTilts } from './pin-layout.mjs';
-import { drawGroup, drawPin, readStatusColors } from './pin-sprites.mjs';
+import { HIT_HALF_PX, bppToSplit, centerOfItems, groupingOrder, isFar, layoutPins, markerTilts } from './pin-layout.mjs';
+import { StatusBadge } from './PinImage.jsx';
+import { drawPin, lookOf } from './pin-sprites.mjs';
 import PinLayer from './PinLayer.jsx';
 import { createSlimeChunks } from './slime-chunks.mjs';
 import { STATUS_INFO } from './structure-types.mjs';
@@ -1030,7 +1031,6 @@ export default function MapView({
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(src, 0, 0, out.width, out.height);
     const rect = visibleRect(v);
-    const colors = readStatusColors(sectionRef.current);
     // En el mismo orden que en pantalla: estructuras, marcadores y la ruta de "Medir".
     const { items: shownItems, markers: shownMarkers, selection: chosen } = propsRef.current;
     const chosenKey = chosen?.kind === 'structure' ? chosen.key : null;
@@ -1038,8 +1038,7 @@ export default function MapView({
       const x = Math.round(o.x - v.cx / v.bpp + v.width / 2);
       const y = Math.round(o.y - v.cz / v.bpp + v.height / 2);
       if (x < -PIN_EDGE_PX || y < -PIN_EDGE_PX || x > v.width + PIN_EDGE_PX || y > v.height + PIN_EDGE_PX) continue;
-      if (o.kind === 'group') drawGroup(ctx, x, y, colors, o.members);
-      else drawPin(ctx, x, y, colors, o.item);
+      drawPin(ctx, x, y, { ...lookOf(o), far: isFar(v.bpp) });
     }
     const tilts = markerTilts(shownMarkers, v.bpp);
     for (const m of shownMarkers) {
@@ -1140,7 +1139,7 @@ export default function MapView({
                   title={shown ? t('Ocultar: {label}', { label: s.label }) : t('Mostrar: {label}', { label: s.label })}
                   onClick={() => statusFilter.onToggle(s.key)}
                 >
-                  <span className="map-swatch" data-status={s.key} aria-hidden="true" />
+                  <StatusBadge status={s.key} size={10} className="map-swatch" />
                   {s.label}
                 </button>
               );
@@ -1158,7 +1157,7 @@ export default function MapView({
         ) : (
           STATUS_INFO().map((s) => (
             <span key={s.key} className="map-legend-item">
-              <span className="map-swatch" data-status={s.key} aria-hidden="true" />
+              <StatusBadge status={s.key} size={10} />
               {s.label}
             </span>
           ))
@@ -1174,14 +1173,14 @@ export default function MapView({
           <Icon name="minus" size={20} />
         </button>
         <button type="button" data-spot="spawn" aria-label={t('Centrar en el spawn')} title={t('Centrar en el spawn')} onClick={onCenterSpawn}>
-          <Icon name="spawn" size={18} />
+          <Icon name="spawn" size={18} art={32} />
         </button>
         <button type="button" aria-label={t('Ir a coordenadas')} title={t('Ir a coordenadas')} onClick={onGoTo}>
-          <Icon name="goto" size={18} />
+          <Icon name="goto" size={18} art={32} />
         </button>
         {onToggleMeasure && (
           <button type="button" className="map-measure-toggle" aria-label={t('Medir distancia')} title={measure ? t('Terminar de medir') : t('Medir distancia')} aria-pressed={Boolean(measure)} onClick={onToggleMeasure}>
-            <Glyph d={MEASURE_GLYPH} size={18} />
+            <Icon name="measure" size={18} art={32} />
           </button>
         )}
         {onOpenTools && (
@@ -1199,12 +1198,12 @@ export default function MapView({
               onOpenTools({ sx: r.left - s.left, sy: r.top - s.top });
             }}
           >
-            <Glyph d={ICONS.tools} size={18} />
+            <Icon name="tools" size={18} art={32} />
           </button>
         )}
         {onSnapshot && (
           <button type="button" data-spot="snapshot" aria-label={t('Guardar foto del mapa')} title={t('Guardar foto del mapa')} onClick={onSnapshot}>
-            <Icon name="camera" size={18} />
+            <Icon name="camera" size={18} art={32} />
           </button>
         )}
       </div>

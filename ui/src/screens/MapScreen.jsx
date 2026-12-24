@@ -112,7 +112,7 @@ function EmptyState({ onNavigate }) {
   return (
     <div className="map-screen map-screen-empty">
       <div className="map-empty">
-        <Icon name="world" size={40} strokeWidth={1.6} />
+        <Icon name="world" size={40} />
         <h1>{t('Todavía no hay un mundo abierto')}</h1>
         <p>
           {caps.localWorlds
@@ -259,7 +259,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
       }),
     [fail, closeAlert],
   );
-  const predictions = useStructurePredictions(client, worldArg, dim, active.predicted, viewInfo?.rect ?? null, structures, onStructuresError);
+  const predictions = useStructurePredictions(client, worldArg, dim, active.predicted, viewInfo?.rect ?? null, bpp, structures, onStructuresError);
   const items = useMemo(
     () =>
       viewInfo

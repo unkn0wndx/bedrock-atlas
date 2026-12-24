@@ -247,7 +247,7 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
           </div>
           {newest && (
             <div className="notice notice-warn settings-notice">
-              <Icon name="warning" strokeWidth={2} color="var(--warn)" className="notice-icon" />
+              <Icon name="warning" color="var(--warn)" className="notice-icon" />
               <span>
                 {t('Las versiones del juego más nuevas que {version} todavía no están soportadas. Esos mundos usan la generación {gen} y pueden no mostrar lo que agregó el juego después.', { version: upTo, gen: newest })}
               </span>
@@ -292,7 +292,7 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
               </button>
             )}
             <button type="button" className="btn-icon" aria-label={t('Cerrar el aviso')} onClick={clearError}>
-              <Icon name="close" strokeWidth={2} />
+              <Icon name="close" />
             </button>
           </div>
         )}

@@ -144,19 +144,22 @@ export function initialChoice(marker) {
   };
 }
 
-/** Pin del mapa en una caja de 30×38: gota con la punta (15, 37) en el bloque y la cara del ícono. */
-export const PIN_BOX = Object.freeze({ width: 30, height: 38, tipX: 15, tipY: 37, faceX: 15, faceY: 14, faceR: 10.25, iconX: 7, iconY: 6 });
-export const PIN_PATH = 'M15 37C15 37 2 24.6 2 14A13 13 0 0 1 28 14C28 24.6 15 37 15 37Z';
 /** Contorno oscuro de todos los pines: separa cualquier color de los biomas claros y oscuros. */
 export const PIN_OUTLINE = '#0B0F0D';
 
-/** Esquina del ícono en un pin inclinado `tilt` grados sobre su punta: la cara gira, el ícono no. */
-export function tiltedIcon(tilt = 0) {
-  const b = PIN_BOX;
+/**
+ * Pin del mapa (marker-pin.mjs), con cuadritos de 2 px: 40×48 con la punta abajo, en el bloque. Los que
+ * van en abanico son de 1 px: un marco de 20 al final de un tallo que sale del bloque.
+ */
+export const PIN_BOX = Object.freeze({ width: 40, height: 48, tipX: 20, tipY: 48, fanSide: 20, fanReach: 24 });
+
+/**
+ * Centro del marco de un pin, respecto a la punta. Uno inclinado `tilt` grados sigue con el marco
+ * derecho.
+ * @param {number} [tilt]  de markerTilts; sin él, el pin de siempre
+ */
+export function pinCenter(tilt) {
+  if (tilt === undefined) return { x: 0, y: PIN_BOX.width / 2 - PIN_BOX.height };
   const a = (tilt * Math.PI) / 180;
-  const r = b.tipY - b.faceY;
-  return {
-    x: b.iconX + Math.round(Math.sin(a) * r),
-    y: b.iconY + Math.round(r - Math.cos(a) * r),
-  };
+  return { x: Math.round(Math.sin(a) * PIN_BOX.fanReach), y: Math.round(-Math.cos(a) * PIN_BOX.fanReach) };
 }

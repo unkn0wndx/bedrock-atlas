@@ -24,4 +24,4 @@ export const GUIDE_ICON = [
 ];
 
 /** Un bioma por visitar. */
-export const BIOME_ICON = MARKER_ICONS().flag.rows;
+export const BIOME_ICON = MARKER_ICONS().flag.art;

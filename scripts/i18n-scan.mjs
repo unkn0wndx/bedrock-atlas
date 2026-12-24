@@ -42,6 +42,8 @@ export function looksVisible(text) {
   if (!/\p{L}{2}/u.test(s) || BRANDS.test(s) || KEYS.test(s)) return false;
   if (/^(SELECT|INSERT|UPDATE|DELETE|CREATE|DROP|PRAGMA|BEGIN|COMMIT|ROLLBACK|ALTER|SAVEPOINT|RELEASE|WITH|ATTACH|DETACH|VACUUM)\b/.test(s)) return false;
   if (/^(https?|file|app|data|blob|content|node):/.test(s) || /^[./#@]/.test(s)) return false;
+  // Los colores de un dibujo: 'FEE489 CBE6ED …'.
+  if (/^[0-9A-F]{6}( [0-9A-F]{6})*$/.test(s)) return false;
   // Dibujos SVG, selectores CSS, firmas de métodos y columnas de la base.
   if (/^M[\d\s.,a-zA-Z-]+$/.test(s) && /\d/.test(s) && !/[a-z]{3}/.test(s)) return false;
   if (/^(a|button|input)[,[]/.test(s) || /^\(.*\) => /.test(s) || /\b[a-z]+_[a-z_]+, /.test(s) || /^\(\?:/.test(s)) return false;

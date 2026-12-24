@@ -96,7 +96,7 @@ function Option({ option, onToggle, onLevel }) {
     <li className="enchanting-option" data-on={on || undefined}>
       <button type="button" className="enchanting-toggle" aria-pressed={on} disabled={Boolean(off)} onClick={onToggle}>
         <span className="enchanting-box" aria-hidden="true">
-          {on && <Icon name="check" size={16} strokeWidth={3} />}
+          {on && <Icon name="check" size={16} />}
         </span>
         <span className="enchanting-option-text">
           <span className="enchanting-option-name">

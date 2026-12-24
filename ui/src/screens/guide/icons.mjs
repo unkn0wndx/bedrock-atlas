@@ -9,29 +9,20 @@
 //   'guide:potions'       el de una guía del juego (se piden aparte: ver GUIDE_ICONS)
 
 import { MARKER_ICONS } from '../../map/marker-icons.mjs';
+import { pinGrid } from '../../map/pin-sprites.mjs';
+import { artOf } from '../../map/pixel-art.mjs';
 import { GENERIC_PIXEL_ICON, LAYER_PIXEL_ICONS, PIXEL_ICONS } from '../../map/pixel-icons.mjs';
+import { UI_ICONS } from '../../map/ui-icons.mjs';
 
-/** @type {Record<string, string[]>} */
+/** El centro de un dibujo cuadrado, de `side` pixeles. */
+function crop(grid, side) {
+  const from = (grid.length - side) / 2;
+  return grid.slice(from, from + side).map((row) => row.slice(from, from + side));
+}
+
+/** @type {Record<string, string[]|import('../../map/pixel-art.mjs').Art>} */
 export const FEATURE_ART = {
-  // Mapa doblado en tres, con río y una marca.
-  map: [
-    '................',
-    '.kkkkkkkkkkkkkk.',
-    '.kyyykyyyykyyyk.',
-    '.kyVVkAAAykyYyk.',
-    '.kyVvkAAAAkYYyk.',
-    '.kyvvkyAAAkAyyk.',
-    '.kyyykyyAAkAAyk.',
-    '.kyrykryyykyAyk.',
-    '.kyyrkyyyykVyyk.',
-    '.kyrykryyykVVyk.',
-    '.kYyykyyVVkvVyk.',
-    '.kYYykyVVvkvYyk.',
-    '.kYYYkYYYYkYYYk.',
-    '.kkkkkkkkkkkkkk.',
-    '................',
-    '................',
-  ],
+  map: UI_ICONS.map,
   // Superficie, Nether y End, uno sobre otro.
   dims: [
     '......kkkk......',
@@ -146,44 +137,8 @@ export const FEATURE_ART = {
     '......kkkk......',
     '................',
   ],
-  // Cámara.
-  camera: [
-    '................',
-    '................',
-    '.....kkkkkk.....',
-    '....kggggggk....',
-    '.kkkkkkkkkkkkkk.',
-    '.kllllllllllrlk.',
-    '.kllllkkkkllllk.',
-    '.ksssklAAiksssk.',
-    '.ksskiAAAAAkssk.',
-    '.ksskAAwAAAkssk.',
-    '.ksskAAAAaakssk.',
-    '.ksssklaaaksssk.',
-    '.kggggkkkkggggk.',
-    '.kkkkkkkkkkkkkk.',
-    '................',
-    '................',
-  ],
-  // Embudo.
-  funnel: [
-    '................',
-    '.kkkkkkkkkkkkkk.',
-    '.klwwwwwwwwwlsk.',
-    '.kkllllllllsskk.',
-    '..kkllllllsskk..',
-    '...kkllllsskk...',
-    '....kkllsskk....',
-    '.....kllssk.....',
-    '.....kllssk.....',
-    '.....kllssk.....',
-    '.....kllssk.....',
-    '.....kllskk.....',
-    '.....kllk.......',
-    '.....kkkk.......',
-    '................',
-    '................',
-  ],
+  camera: UI_ICONS.camera,
+  funnel: UI_ICONS.filter,
   // Palomita en un cuadro verde.
   check: [
     '................',
@@ -317,82 +272,10 @@ export const FEATURE_ART = {
     '......kkkkkkkkk.',
     '................',
   ],
-  // Catalejo.
-  spyglass: [
-    '................',
-    '............kk..',
-    '...........kGGk.',
-    '..........kOGGyk',
-    '.........kkOGGk.',
-    '........kOkkOk..',
-    '.......kGOOkk...',
-    '......kGGOOk....',
-    '.....kkGGOk.....',
-    '....kOkkkk......',
-    '...kGOOk........',
-    '..kGGOOk........',
-    '.kiGGOk.........',
-    '.kiikk..........',
-    '..kk............',
-    '................',
-  ],
-  // Brújula.
-  compass: [
-    '................',
-    '.....kkkkkk.....',
-    '...kkllllllkk...',
-    '..kllddddddlsk..',
-    '..kldddddrrdsk..',
-    '.kldddddrrrddsk.',
-    '.klddddrrrdddsk.',
-    '.klddddrkkdddsk.',
-    '.kldddkkwddddsk.',
-    '.kldddwwwddddsk.',
-    '.klddwwwdddddsk.',
-    '..kldwwdddddsk..',
-    '..ksldddddddsk..',
-    '...kkssssssgk...',
-    '.....kkkkkk.....',
-    '................',
-  ],
-  // Regla con lo que mide.
-  ruler: [
-    '................',
-    '................',
-    '..rr........rr..',
-    '..rrrr.rr.rrrr..',
-    '..rr........rr..',
-    '................',
-    'kkkkkkkkkkkkkkkk',
-    'kyyyyyyyyyyyyyOk',
-    'kGkGkGkGkGkGkGOk',
-    'kGkGGGkGGGkGGGOk',
-    'kGkGGGGGGGkGGGOk',
-    'kGGGGGGGGGGGGGOk',
-    'kOOOOOOOOOOOOOOk',
-    'kkkkkkkkkkkkkkkk',
-    '................',
-    '................',
-  ],
-  // Dos portales unidos.
-  portals: [
-    '................',
-    '................',
-    '.kkkkkk..kkkkkk.',
-    '.kQQqQk..kQqQQk.',
-    '.kqkkkk..kkkkqk.',
-    '.kQkXxk..kxXkQk.',
-    '.kqkxXk..kXxkqk.',
-    '.kQkXxkGGkxXkQk.',
-    '.kQkxXkGGkXxkQk.',
-    '.kqkXxk..kxXkqk.',
-    '.kQkxXk..kXxkQk.',
-    '.kqkkkk..kkkkqk.',
-    '.kQqQQk..kQQqQk.',
-    '.kkkkkk..kkkkkk.',
-    '................',
-    '................',
-  ],
+  spyglass: MARKER_ICONS().eye.art,
+  compass: UI_ICONS.spawn,
+  ruler: UI_ICONS.measure,
+  portals: MARKER_ICONS().portal.art,
   // Brote que sale de la semilla.
   sprout: [
     '................',
@@ -583,25 +466,7 @@ export const FEATURE_ART = {
     '................',
     '................',
   ],
-  // Libro.
-  book: [
-    '................',
-    '..kkkkkkkkkkkk..',
-    '.kvvvvvvvvvvvek.',
-    '.kvVvvvvvvvvvek.',
-    '.kvvGGGGGGGvvek.',
-    '.kvvGvvvvvGvvek.',
-    '.kvvGGGGGGGvvek.',
-    '.kvvvvvvvvvvvek.',
-    '.kvvvvvvvvvvvek.',
-    '.kvvvvvvvvvvvek.',
-    '.keeeeeeeeeeeek.',
-    '.kwwwwwwwwwwwwk.',
-    '.kllllllllllllk.',
-    '..kkkkkkkkkkkk..',
-    '................',
-    '................',
-  ],
+  book: UI_ICONS.guide,
   // Esquinas de un recuadro.
   zone: [
     '................',
@@ -621,29 +486,12 @@ export const FEATURE_ART = {
     '.kkkkk....kkkkk.',
     '................',
   ],
-  // Un número en un círculo.
-  group: [
-    '................',
-    '.....kkkkkk.....',
-    '...kkVVVAAAkk...',
-    '..kVVkkkkkkAAk..',
-    '..kVkdddddddkk..',
-    '.kVkddwddwwdkAk.',
-    '.kVkdwwdwddwkAk.',
-    '.klkddwddddwklk.',
-    '.klkddwdddwdklk.',
-    '.klkddwddwddklk.',
-    '.klkdwwwdwwwklk.',
-    '..klkddddddkls..',
-    '..kllkkkkkklk...',
-    '...kkllllllkk...',
-    '.....kkkkkk.....',
-    '................',
-  ],
+  // Uno del mapa con su número, tal como se ve de lejos.
+  group: artOf(crop(pinGrid({ type: 'village', count: 3, far: true }), 32), 1),
 };
 
 const SOURCES = {
-  marker: (id) => MARKER_ICONS()[id]?.rows,
+  marker: (id) => MARKER_ICONS()[id]?.art,
   structure: (id) => PIXEL_ICONS[id],
   layer: (id) => LAYER_PIXEL_ICONS[id],
 };

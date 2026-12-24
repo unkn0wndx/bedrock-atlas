@@ -17,7 +17,8 @@ import { ME_ID } from './map-tools.mjs';
 import { formatBlocks } from './measure.mjs';
 import { FINE_BLOCKS } from './nearest-search.mjs';
 import { GROUP_MIN_BPP } from './pin-layout.mjs';
-import { groupOf, typeInfo } from './structure-types.mjs';
+import { maxBppOf } from './structure-density.mjs';
+import { typeInfo } from './structure-types.mjs';
 import { isUnreliable } from './type-filter.mjs';
 import { compareText, t, tn } from '../../../core/i18n/index.mjs';
 
@@ -271,13 +272,13 @@ export function nearestShapes(tool, r) {
 
 /**
  * El encontrado al centro, y el punto de partida a la vista si cabe. Nunca tan lejos que la
- * estructura quede dentro de un grupo de íconos o que su tipo ya no se dibuje.
+ * estructura quede junta con otra en un solo ícono o que su tipo ya no se dibuje.
  */
 export function nearestFocus(tool, r) {
   if (!r?.hit) return null;
   const { x, z } = r.hit;
   const o = tool.origin;
-  const maxBpp = tool.target.kind === 'structure' ? Math.min(GROUP_MIN_BPP, groupOf(tool.target.id).maxBpp) : GROUP_MIN_BPP;
+  const maxBpp = tool.target.kind === 'structure' ? Math.min(GROUP_MIN_BPP, maxBppOf(tool.target.id)) : GROUP_MIN_BPP;
   return {
     key: `${tool.target.kind}|${tool.target.id}|${o.x},${o.z}|${x},${z}`,
     points: [{ x, z }, o, { x: 2 * x - o.x, z: 2 * z - o.z }],
