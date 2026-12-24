@@ -19,7 +19,9 @@ Ejes del juego: **−Z es el norte**, +Z el sur, +X el este y −X el oeste.
 | `toOverworld({x, z})` | `x × 8`, `z × 8`. |
 | `distance(a, b)` | Distancia horizontal en línea recta. La altura no cuenta. |
 | `direction(from, to)` | Uno de `N NE E SE S SW W NW`: sectores de 45° centrados en cada rumbo (el norte va de −22.5° a 22.5°). `null` si los dos puntos son el mismo. |
-| `parseCoordinate(texto)` | Lee lo que escribe el usuario: entero con signo opcional. `null` si está vacío o no es un entero. |
+| `readCoordinate(texto)` | Lee lo que escribe el usuario en un campo: entero con signo opcional, también con el menos tipográfico (−) y con comas de miles ("1,240"). Da `{ value, problem }`; `problem` dice si está vacío, no es un entero o queda fuera del mundo (30 millones de bloques). |
+| `parseCoordinate(texto)` | Solo el valor: `null` si no sirve. |
+| `parseCoords(texto)` | Lee X y Z, o X, Y y Z, escritas juntas como se suelen copiar: "184 -96", "X 184 · Z -96", "184 ~ -96". Una coma con tres cifras y sin espacio separa miles: "1,240, -500" es X 1240, Z -500, y "100,200" es un solo número. |
 
 Todas devuelven `0` en lugar de `−0`.
 

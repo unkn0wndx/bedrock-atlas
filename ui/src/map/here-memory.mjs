@@ -3,14 +3,14 @@
 // va en la base de datos, así que no viaja con la sincronización ni con los respaldos.
 // Funciones puras (here-memory.test.mjs); quien lee y escribe es screens/map/use-here.js.
 
+import { MAX_COORDINATE } from '../../../core/tools/coords.mjs';
+
 /** Llave de localStorage. */
 export const HERE_KEY = 'atlas.map.here';
 /** Mundos que se recuerdan; al pasarse, se olvida el que lleva más tiempo sin cambiar. */
 export const MAX_WORLDS = 50;
 
 const DIMS = ['overworld', 'nether', 'end'];
-/** El borde del mundo está a 30 millones de bloques: más lejos, lo guardado está dañado. */
-const MAX_COORD = 30_000_000;
 
 /**
  * @typedef {import('./map-tools.mjs').Place} Place
@@ -19,7 +19,8 @@ const MAX_COORD = 30_000_000;
  */
 
 const text = (v) => (typeof v === 'string' && v.length > 0 && v.length <= 100 ? v : null);
-const block = (v) => Number.isInteger(v) && Math.abs(v) <= MAX_COORD;
+/** Más lejos que el borde del mundo, lo guardado está dañado. */
+const block = (v) => Number.isInteger(v) && Math.abs(v) <= MAX_COORDINATE;
 
 /** @returns {Place|null} */
 function cleanPlace(p) {

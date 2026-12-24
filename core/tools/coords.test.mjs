@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DIRECTIONS, chunkOf, direction, distance, parseCoordinate, toNether, toOverworld } from './coords.mjs';
+import { DIRECTIONS, chunkOf, direction, distance, parseCoordinate, parseCoords, readCoordinate, toNether, toOverworld } from './coords.mjs';
 
 test('parseCoordinate: enteros con signo, vacío o basura → null', () => {
   assert.equal(parseCoordinate('120'), 120);
@@ -8,7 +8,7 @@ test('parseCoordinate: enteros con signo, vacío o basura → null', () => {
   assert.equal(parseCoordinate('+5'), 5);
   assert.equal(parseCoordinate('\u221232'), -32);
   assert.ok(Object.is(parseCoordinate('-0'), 0));
-  for (const bad of ['', '  ', '-', '12.5', '1,200', '1e3', 'abc', '--4', '99999999999999999999']) {
+  for (const bad of ['', '  ', '-', '12.5', '1,20', '1, 200', '12,3456', '1e3', 'abc', '--4', '99999999999999999999']) {
     assert.equal(parseCoordinate(bad), null, JSON.stringify(bad));
   }
   assert.equal(parseCoordinate(42), null);
@@ -18,6 +18,28 @@ test('parseCoordinate: solo lo que cabe en un mundo', () => {
   assert.equal(parseCoordinate('-30000000'), -30_000_000);
   assert.equal(parseCoordinate('30000001'), null);
   assert.equal(parseCoordinate('3000000000'), null, 'el motor la leería como otra coordenada');
+});
+
+test('una coma con tres cifras y sin espacio separa miles', () => {
+  assert.equal(parseCoordinate('1,240'), 1240);
+  assert.equal(parseCoordinate('\u22123,500,000'), -3_500_000);
+  assert.deepEqual(parseCoords('1,240, -500'), { x: 1240, y: null, z: -500 });
+  assert.deepEqual(parseCoords('-1,240 3,500'), { x: -1240, y: null, z: 3500 });
+  assert.deepEqual(parseCoords('X: 1,240, Y: 70, Z: \u2212500'), { x: 1240, y: 70, z: -500 });
+  assert.deepEqual(parseCoords('1,240.5, 70, -12,000.2'), { x: 1240, y: 70, z: -12001 });
+  // Lo que no puede ser un número con miles sigue siendo una lista.
+  assert.deepEqual(parseCoords('184,70,-96'), { x: 184, y: 70, z: -96 });
+  assert.deepEqual(parseCoords('184,70,250'), { x: 184, y: 70, z: 250 });
+  assert.deepEqual(parseCoords('1840,-960'), { x: 1840, y: null, z: -960 });
+  assert.deepEqual(parseCoords('100, 200'), { x: 100, y: null, z: 200 });
+  assert.equal(parseCoords('1,240'), null, 'un solo número: antes llevaba a X 1, Z 240');
+});
+
+test('readCoordinate: dice por qué no sirve', () => {
+  assert.deepEqual(readCoordinate(' '), { value: null, problem: 'empty' });
+  assert.deepEqual(readCoordinate('12.5'), { value: null, problem: 'invalid' });
+  assert.deepEqual(readCoordinate('40000000'), { value: null, problem: 'range' });
+  assert.deepEqual(readCoordinate('-42'), { value: -42, problem: null });
 });
 
 test('chunkOf: bordes del chunk 0', () => {

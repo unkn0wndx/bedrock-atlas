@@ -142,15 +142,6 @@ export function coordsText(x, y, z) {
   return `${x} ${y ?? '~'} ${z}`;
 }
 
-/** Convierte lo que se escribió en un campo de coordenada. Vacío → null; inválido → NaN. */
-export function parseCoord(text) {
-  const s = String(text ?? '').trim();
-  if (s === '') return null;
-  if (!/^[-+]?\d+$/.test(s)) return NaN;
-  const n = Number(s);
-  return Math.abs(n) <= 30_000_000 ? n : NaN;
-}
-
 // --- Filtro por estado --------------------------------------------------------------
 
 const STATUSES = ['unchecked', 'found', 'completed', 'missing', 'moved'];

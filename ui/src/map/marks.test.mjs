@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildItems, coordsText, filterByStatus, indexMarks, markKey, markPayload, onlyUnchecked, orphanMarks, parseCoord, parseHiddenStatuses, progressOf, toItem, toggleStatus } from './marks.mjs';
+import { buildItems, coordsText, filterByStatus, indexMarks, markKey, markPayload, onlyUnchecked, orphanMarks, parseHiddenStatuses, progressOf, toItem, toggleStatus } from './marks.mjs';
 
 const mark = (type, predX, predZ, status, extra = {}) => ({
   dim: 'overworld',
@@ -126,15 +126,9 @@ test('pasar a "Movida" parte de la posición predicha', () => {
   assert.deepEqual([q.realX, q.realZ], [80, 140]);
 });
 
-test('coordenadas: texto para copiar y lectura de campos', () => {
+test('coordenadas: texto para copiar', () => {
   assert.equal(coordsText(136, null, -264), '136 ~ -264');
   assert.equal(coordsText(136, 64, -264), '136 64 -264');
-  assert.equal(parseCoord(''), null);
-  assert.equal(parseCoord('  -904 '), -904);
-  assert.equal(parseCoord('+12'), 12);
-  assert.ok(Number.isNaN(parseCoord('12.5')));
-  assert.ok(Number.isNaN(parseCoord('abc')));
-  assert.ok(Number.isNaN(parseCoord('99999999999')));
 });
 
 test('el filtro por estado oculta lo pedido y nunca las huérfanas', () => {

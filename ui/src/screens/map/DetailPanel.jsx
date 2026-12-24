@@ -10,7 +10,6 @@ import { useCapabilities } from '../../api/capabilities.js';
 import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { initialChoice } from '../../map/marker-style.mjs';
-import { parseCoord } from '../../map/marks.mjs';
 import { MARKER_CATEGORY_LABELS, STATUS_INFO, typeInfo } from '../../map/structure-types.mjs';
 import { NOTE_MAX, limitHint } from '../../map/text-limits.mjs';
 import { distance } from '../../map/view.mjs';
@@ -19,6 +18,7 @@ import ZoneSummary from './ZoneSummary.jsx';
 import { ColorPicker } from './MarkerStylePicker.jsx';
 import SignedNumberInput from './SignedNumberInput.jsx';
 import { useConfirm } from './use-confirm.js';
+import { readCoordinate } from '../../../../core/tools/coords.mjs';
 import { formatNumber, t, tn } from '../../../../core/i18n/index.mjs';
 
 const ZONE_LIST_LIMIT = 80;
@@ -75,6 +75,12 @@ function CoordField({ axis, value, onChange, invalid, disabled }) {
  * Lo que se edita de una estructura: estado, coordenadas reales y notas. Se vuelve a montar cuando
  * llegan tus marcas (`ready`): antes no se sabe qué había, y guardar encima lo borraría.
  */
+/** null si está vacía, NaN si no sirve. */
+function parseCoord(text) {
+  const { value, problem } = readCoordinate(text);
+  return problem && problem !== 'empty' ? NaN : value;
+}
+
 function StructureFields({ item, unsaved, ready, onSave, onRetry }) {
   const lastNoteRef = useRef(null);
   /** De la nota: 'saving' desde que se escribe, 'saved' ya guardada; null si no ha cambiado. */

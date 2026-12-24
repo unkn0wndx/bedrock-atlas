@@ -476,6 +476,8 @@ export default {
   "a menos de 1 bloque": "à moins de 1 bloc",
   "a 1 bloque": "à 1 bloc",
   "a unos {blocks} bloques": "à environ {blocks} blocs",
+  "Número entero": "Nombre entier",
+  "Entre {min} y {max}": "Entre {min} et {max}",
 
   // ui/src/map/type-filter.mjs
   "Las ciudades del End están a más de {blocks} bloques del centro: aléjate o muévete": "Les villes de l’End sont à plus de {blocks} blocs du centre : dézoomez ou déplacez-vous",
@@ -565,7 +567,6 @@ export default {
   "Acércate para contar todas las estructuras de la zona.": "Zoomez pour compter toutes les structures de la zone.",
 
   // ui/src/screens/map/Dialogs.jsx
-  "Número entero": "Nombre entier",
   "Y (opcional)": "Y (facultatif)",
   "Escribe dónde fue. Al guardarlo queda como destino, para volver por tus cosas.": "Écrivez où c’était. Une fois enregistré, il devient votre destination, pour aller récupérer vos affaires.",
   "En {dimLabel}. Solo se guarda en esta app, no en tu mundo.": "{dimLabel}. Enregistré seulement dans cette appli, pas dans votre monde.",

@@ -1,5 +1,5 @@
 // Lo que la búsqueda del mapa resuelve sin ir a la base de datos: coordenadas escritas
-// ("184 -96", "184, 70, -96") y nombres de tipos de estructura ("naufragio", "aldeas").
+// ("184 -96", "184, 70, -96"; las lee core/tools/coords.mjs) y nombres de tipos de estructura ("naufragio", "aldeas").
 // Los marcadores y las notas los busca core/db/search.mjs. Funciones puras
 // (map-search.test.mjs); la lista la dibuja screens/map/MapSearch.jsx.
 //
@@ -13,43 +13,15 @@
 import { STRUCTURE_TYPES, isListedType, typeInfo } from './structure-types.mjs';
 import { distance } from './view.mjs';
 import { foldText, wordForms } from '../../../core/guides/search-text.mjs';
+import { parseCoords } from '../../../core/tools/coords.mjs';
 import { perLanguage, t } from '../../../core/i18n/index.mjs';
 
-export { foldText };
+export { foldText, parseCoords };
 
-/** El borde del mundo está a 30 millones de bloques. */
-const MAX_COORD = 30_000_000;
 /** Con menos letras, un nombre de tipo coincide con demasiadas cosas. */
 const MIN_TYPE_LETTERS = 3;
 const MAX_TYPES = 4;
 const MAX_PER_TYPE = 5;
-
-const NUMBER = /^[-+]?\d+(\.\d+)?$/;
-
-/**
- * Coordenadas escritas de cualquier forma en la que se suelen copiar: "184 -96",
- * "184, 70, -96", "X 184 · Z -96", "184 ~ -96", "Posición: 184, 70, -96".
- * Con dos números son X y Z; con tres, X, Y y Z.
- * @param {string} text
- * @returns {{ x: number, y: number|null, z: number }|null}
- */
-export function parseCoords(text) {
-  if (typeof text !== 'string') return null;
-  const parts = text
-    .replace(/[\u2212\u2013]/g, '-')
-    .replace(/^[^\d:~+-]*:/, '')
-    .replace(/\b[xyz]\s*[:=]?\s*(?=[-+~\d])/gi, ' ')
-    .split(/[\s,;·/()[\]]+/)
-    .filter(Boolean);
-  if (parts.length !== 2 && parts.length !== 3) return null;
-  const [px, py, pz] = parts.length === 3 ? parts : [parts[0], '~', parts[1]];
-  if (!NUMBER.test(px) || !NUMBER.test(pz) || !(py === '~' || NUMBER.test(py))) return null;
-  const block = (s) => Math.floor(Number(s)) + 0;
-  const x = block(px);
-  const z = block(pz);
-  if (Math.abs(x) > MAX_COORD || Math.abs(z) > MAX_COORD) return null;
-  return { x, y: py === '~' ? null : block(py), z };
-}
 
 /** Otros nombres con los que se busca un tipo. El del motor (en inglés) también sirve. */
 const OTHER_NAMES = perLanguage(() => ({
