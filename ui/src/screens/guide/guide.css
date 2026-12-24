@@ -1,34 +1,62 @@
-/* La Guía: lista (fguide-) y fichas (ficha-). Los espacios, las tarjetas y los pasos son los de
-   guides/kit/guides.css. */
+/* La Guía: portada (fguide-) y fichas (ficha-). Los espacios, las tarjetas y los subtítulos son
+   los de guides/kit/guides.css. */
 
-/* ---------- lista ---------- */
+/* ---------- placas ---------- */
+
+/* El color de cada tema (THEMES) y de cada guía del juego. Son los mismos en los dos temas de la
+   app: encima van letras blancas (5:1 o más) y dibujos que traen sus colores. */
+[data-plate='find'] { --plate: #1d6a70; }
+[data-plate='map'] { --plate: #2b6b45; }
+[data-plate='notes'] { --plate: #8a5a1e; }
+[data-plate='worlds'] { --plate: #28568f; }
+[data-plate='app'] { --plate: #4a5560; }
+[data-plate='potions'] { --plate: #3e2a6b; }
+[data-plate='adventure'] { --plate: #7a3b22; }
+[data-plate='enchanting'] { --plate: #1f4e7a; }
+[data-plate='mining'] { --plate: #4a4f57; }
+[data-plate='villagers'] { --plate: #3f6b34; }
+
+.plate {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius);
+  background: var(--plate);
+}
+
+.plate[data-size='48'] {
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+}
+
+/* ---------- portada ---------- */
+
+.guide-page.fguide {
+  gap: 24px;
+}
 
 .fguide-top {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
-}
-
-.fguide-top-text {
-  flex: 1 1 260px;
-  min-width: 0;
 }
 
 .fguide-keys {
   flex: none;
 }
 
-.fguide-bare {
-  width: 16px;
-  height: 16px;
-  border: 0;
-  background: transparent;
+.fguide-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
 }
 
 .fguide-search {
-  flex: 1 1 260px;
-  max-width: 360px;
   position: relative;
   display: flex;
   align-items: center;
@@ -36,92 +64,166 @@
 
 .fguide-search svg {
   position: absolute;
-  left: 14px;
+  left: 16px;
   color: var(--muted);
   pointer-events: none;
 }
 
 .fguide-search .input {
   width: 100%;
-  padding-left: 42px;
+  min-height: 52px;
+  padding-left: 48px;
+  font-size: 16px;
 }
 
-.fguide-chips {
+.fguide-situations,
+.fguide-cards,
+.fguide-rows,
+.fguide-topics,
+.ficha-steps,
+.ficha-when {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fguide-situations {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.fguide-chip {
+.fguide-situations > li {
   flex: none;
+}
+
+.fguide-situation {
   min-height: var(--control-h);
-  padding: 0 14px;
+  padding: 0 16px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border-radius: calc(var(--control-h) / 2);
   background: transparent;
-  color: var(--text);
-  font-weight: 500;
-}
-
-.fguide-chip:hover {
-  background: var(--hover);
-}
-
-.fguide-chip[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-}
-
-.fguide-chip-count {
-  margin-left: 2px;
-  color: var(--muted);
-  font-weight: 500;
-}
-
-.fguide-chip[aria-pressed='true'] .fguide-chip-count {
-  color: inherit;
-}
-
-.fguide-section {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.fguide-section-title {
-  font-size: 14px;
-  font-weight: 600;
   color: var(--text-2);
 }
 
-.fguide-slots {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.fguide-slots > li {
+.fguide-section,
+.fguide-group {
   display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.fguide-slots .slot-item {
+.fguide-section {
+  gap: 12px;
+}
+
+.fguide-group {
+  gap: 4px;
+}
+
+.fguide-group + .fguide-group {
+  margin-top: 8px;
+}
+
+.fguide-group-title {
+  padding: 4px 10px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.fguide-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fguide-cards > li,
+.fguide-rows > li,
+.fguide-topics > li {
+  display: flex;
+  min-width: 0;
+}
+
+.fguide-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+}
+
+.fguide-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.fguide-row-text .small {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.fguide-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+}
+
+.fguide-tab {
   flex: 1 1 auto;
+  min-height: var(--control-h);
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font-weight: 600;
 }
 
-/* Los temas de adentro de las guías del juego: llevan un renglón más, así que no caben en espacios. */
+.fguide-tab[aria-pressed='true'] {
+  background: var(--plate);
+  color: #fff;
+}
+
+.fguide-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 4px 16px;
+}
+
+.fguide-row {
+  flex: 1;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+/* Los temas de adentro de las guías del juego. */
 .fguide-topics {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.fguide-topics > li {
-  display: flex;
 }
 
 .fguide-topic {
@@ -139,18 +241,16 @@
   text-align: left;
 }
 
-.fguide-topic:hover {
-  background: var(--hover);
-}
-
 .fguide-topic > .structure-icon {
   flex: none;
 }
 
-.fguide-topic-text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
+.fguide-situation:hover,
+.fguide-card:hover,
+.fguide-row:hover,
+.fguide-topic:hover,
+.fguide-tab[aria-pressed='false']:hover {
+  background: var(--hover);
 }
 
 /* ---------- ficha ---------- */
@@ -166,6 +266,26 @@
   margin-top: 4px;
 }
 
+.ficha-head .page-title:has(+ .ficha-pc) {
+  display: inline;
+  margin-right: 10px;
+}
+
+.ficha-pc {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.ficha-head .ficha-pc {
+  vertical-align: 5px;
+}
+
 .ficha-try {
   flex: 0 1 auto;
   max-width: 100%;
@@ -179,6 +299,30 @@
   white-space: nowrap;
 }
 
+.ficha-recipe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.ficha-part {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.ficha-part > svg {
+  flex: none;
+}
+
 .ficha-body {
   display: grid;
   grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
@@ -186,7 +330,6 @@
   gap: 24px;
 }
 
-.ficha-main,
 .ficha-side,
 .ficha-section {
   display: flex;
@@ -194,7 +337,6 @@
   min-width: 0;
 }
 
-.ficha-main,
 .ficha-side {
   gap: 24px;
 }
@@ -203,64 +345,60 @@
   gap: 12px;
 }
 
-/* Si los nombres no caben en un renglón, lo que sigue baja: las palabras no se parten. */
-.ficha-recipe {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: flex-start;
-  gap: clamp(8px, 3vw, 28px);
-  padding: 8px 0;
+/* Los pasos, unidos por una línea. */
+.ficha-steps {
+  counter-reset: paso;
 }
 
-.ficha-recipe-step {
+.ficha-steps > li {
+  counter-increment: paso;
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: clamp(8px, 3vw, 28px);
-  min-width: 0;
+  gap: 14px;
+  padding-bottom: 18px;
 }
 
-/* El + y la flecha van a la altura del centro del espacio (72 px). */
-.ficha-recipe-step > svg {
+.ficha-steps > li:last-child {
+  padding-bottom: 0;
+}
+
+.ficha-steps > li::before {
+  content: counter(paso);
   flex: none;
-  margin-top: 25px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--plate);
+  color: #fff;
+  font-weight: 700;
 }
 
-.ficha-part {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  width: 136px;
+.ficha-steps > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 34px;
+  bottom: 0;
+  left: 16px;
+  width: 2px;
+  background: var(--line-strong);
+}
+
+.ficha-steps > li > div {
   min-width: 0;
-  text-align: center;
+  padding-top: 6px;
 }
 
-.ficha-part-label {
-  font-weight: 600;
-  line-height: 1.3;
-  max-width: 100%;
-  overflow-wrap: break-word;
-  hyphens: auto;
-}
-
-.ficha-step {
-  padding-top: 3px;
+.ficha-steps p {
+  margin-top: 2px;
   color: var(--text-2);
 }
 
-.ficha-step strong {
-  color: var(--text);
-}
-
-.ficha-when,
-.ficha-related {
+.ficha-when {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .ficha-when > li {
@@ -275,9 +413,6 @@
 }
 
 .ficha-facts {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   margin: 0;
 }
 
@@ -288,7 +423,6 @@
 }
 
 .ficha-facts dt {
-  flex: 0 0 92px;
   color: var(--muted);
 }
 
@@ -297,10 +431,23 @@
   margin: 0;
 }
 
-.btn.ficha-link {
-  width: 100%;
-  justify-content: flex-start;
+.ficha-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.ficha-nav .btn {
+  padding-block: 8px;
   text-align: left;
+  white-space: normal;
+}
+
+.ficha-nav .ficha-next {
+  margin-left: auto;
+  text-align: right;
 }
 
 /* ---------- teclas y gestos ---------- */
@@ -354,6 +501,19 @@
   font-weight: 600;
 }
 
+/* Con menos ancho, las guías del juego van en renglones: el ícono a un lado. */
+@media (max-width: 1100px) {
+  .fguide-cards {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    gap: 8px;
+  }
+
+  .fguide-card {
+    flex-direction: row;
+    padding: 12px;
+  }
+}
+
 @media (max-width: 860px) {
   .ficha-body {
     grid-template-columns: minmax(0, 1fr);
@@ -361,21 +521,20 @@
 }
 
 @media (max-width: 599px) {
-  .fguide-search {
-    flex-basis: 100%;
-    max-width: none;
+  .guide-page.fguide {
+    gap: 20px;
   }
 
-  .fguide-top-text {
-    flex-basis: 100%;
+  .fguide-search svg {
+    left: 14px;
   }
 
-  .fguide-keys {
-    order: 3;
+  .fguide-search .input {
+    padding: 0 8px 0 44px;
   }
 
-  /* Las categorías se deslizan en un renglón, de orilla a orilla. */
-  .fguide-chips {
+  /* Las situaciones se deslizan en un renglón, de orilla a orilla. */
+  .fguide-situations {
     flex-wrap: nowrap;
     margin: 0 -16px;
     padding: 0 16px;
@@ -389,29 +548,6 @@
 
   .ficha-try {
     flex: 1 1 100%;
-  }
-
-  /* Cada parte mide por lo menos su palabra más larga y crece hasta donde haya lugar. */
-  .ficha-recipe-step {
-    flex: 1 1 min-content;
-    justify-content: center;
-    max-width: 136px;
-  }
-
-  .ficha-part {
-    flex: 1 1 min-content;
-    width: auto;
-    min-width: 76px;
-    max-width: 112px;
-  }
-
-  .ficha-recipe,
-  .ficha-recipe-step {
-    gap: 6px;
-  }
-
-  .ficha-recipe-step > svg {
-    width: 18px;
   }
 
   .ficha-controls dt {

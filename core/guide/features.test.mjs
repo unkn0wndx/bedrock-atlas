@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CAPABILITY_KEYS, MOBILE_CAPABILITIES } from '../api/capabilities.mjs';
 import { CONTROL_GROUPS } from './controls.mjs';
-import { CATEGORIES, FEATURES, TEXT_LIMITS, featureAvailable, featureOf, featuresByCategory, needsWorld } from './features.mjs';
+import { FEATURES, TEXT_LIMITS, THEMES, featureAvailable, featureOf, featuresByTheme, gameGuideFeatures, needsWorld, neighborsOf, themeOf } from './features.mjs';
 import { perLanguage } from '../i18n/index.mjs';
 
 const FILE = 'core/guide/features.mjs';
@@ -27,18 +27,17 @@ function textsOf(f) {
   ];
 }
 
-test('cada ficha tiene un id propio y una categoría que existe', () => {
+test('cada ficha tiene un id propio y una sección que existe', () => {
   const seen = new Set();
-  const categories = new Set(CATEGORIES().map((c) => c.id));
+  const sections = new Set(['guides', ...THEMES().flatMap((theme) => theme.sections.map((s) => s.id))]);
   const problems = [];
   for (const f of FEATURES()) {
     if (seen.has(f.id)) problems.push(`el id "${f.id}" está repetido`);
     seen.add(f.id);
     if (!/^[a-z]+(-[a-z]+)*$/.test(f.id)) problems.push(`"${f.id}": el id va en minúsculas y con guiones`);
-    if (!categories.has(f.category)) problems.push(`"${f.id}": la categoría "${f.category}" no existe`);
+    if (!sections.has(f.category)) problems.push(`"${f.id}": la sección "${f.category}" no está en ningún tema de THEMES`);
   }
   report(problems);
-  assert.deepEqual(featuresByCategory().map((c) => c.id), CATEGORIES().map((c) => c.id), 'hay una categoría sin fichas');
 });
 
 test('cada ficha dice qué hace, cuándo sirve y cómo se usa', () => {
@@ -68,17 +67,25 @@ test('los textos caben y dicen "semilla"', () => {
   report(problems);
 });
 
-test('los enlaces entre fichas existen, sin repetirse ni apuntar a sí mismas', () => {
-  const problems = [];
-  for (const f of FEATURES()) {
-    if (!f.related.length) problems.push(`"${f.id}": falta related`);
-    if (new Set(f.related).size !== f.related.length) problems.push(`"${f.id}": related tiene un id repetido`);
-    for (const id of f.related) {
-      if (id === f.id) problems.push(`"${f.id}": related apunta a sí misma`);
-      else if (!featureOf(id)) problems.push(`"${f.id}": related apunta a "${id}", que no existe`);
-    }
-  }
-  report(problems);
+test('cada ficha sale una sola vez: con las guías del juego o en un tema', () => {
+  const shown = [...gameGuideFeatures(), ...featuresByTheme().flatMap((theme) => theme.sections.flatMap((s) => s.features))].map((f) => f.id);
+  assert.deepEqual([...shown].sort(), FEATURES().map((f) => f.id).sort());
+  for (const theme of featuresByTheme()) for (const s of theme.sections) assert.ok(s.features.length, `la sección "${s.id}" no tiene fichas`);
+  for (const theme of THEMES()) assert.ok(theme.sections.length === 1 || theme.sections.every((s) => s.label), `"${theme.id}": con varias secciones, cada una lleva nombre`);
+});
+
+test('de una ficha se pasa a la de al lado sin salir de su tema', () => {
+  const ids = (id) => {
+    const { previous, next } = neighborsOf(featureOf(id));
+    return [previous?.id ?? null, next?.id ?? null];
+  };
+  assert.deepEqual(ids('nether-shortcut'), ['died-here', 'check-portals']);
+  assert.deepEqual(ids('nearest'), [null, 'here'], 'la primera del tema');
+  assert.deepEqual(ids('nearest-slime'), ['measure', null], 'la última del tema');
+  assert.deepEqual(ids('filters'), ['point-menu', 'zone'], 'cruza de una sección a otra');
+  assert.deepEqual(ids('potions'), [null, null], 'las guías del juego no están en un tema');
+  assert.equal(themeOf(featureOf('add-marker')).id, 'notes');
+  assert.equal(themeOf(featureOf('potions')), null);
 });
 
 test('una función que el teléfono no tiene lo declara, y las guías del juego sirven en todos lados', () => {

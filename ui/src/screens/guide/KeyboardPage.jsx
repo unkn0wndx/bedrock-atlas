@@ -5,10 +5,12 @@ import { CONTROL_GROUPS } from '../../../../core/guide/controls.mjs';
 import { featureOf } from '../../../../core/guide/features.mjs';
 import Icon from '../../components/Icon.jsx';
 import { usePhoneLayout } from '../../components/phone.js';
-import { FeatureSlot } from './FeatureIcon.jsx';
+import { FeaturePlate } from './FeatureIcon.jsx';
+import StepNav from './StepNav.jsx';
 import { t } from '../../../../core/i18n/index.mjs';
 
-export default function KeyboardPage({ back }) {
+/** @param {{ back: { label: string, onReturn: () => void }, onStep: (id: string) => void }} props */
+export default function KeyboardPage({ back, onStep }) {
   const phone = usePhoneLayout();
   const feature = featureOf('keyboard');
   const order = (g) => (Boolean(g.touch) === phone ? 0 : 1);
@@ -21,7 +23,7 @@ export default function KeyboardPage({ back }) {
           {back.label}
         </button>
         <header className="ficha-head">
-          <FeatureSlot icon={feature.icon} size={48} className="slot-lg" />
+          <FeaturePlate feature={feature} size={48} />
           <div className="guide-head-text">
             <h1 className="page-title">{feature.title}</h1>
             <p className="page-lead">{feature.summary}</p>
@@ -43,6 +45,7 @@ export default function KeyboardPage({ back }) {
             </section>
           ))}
         </div>
+        <StepNav feature={feature} onStep={onStep} />
       </div>
     </div>
   );

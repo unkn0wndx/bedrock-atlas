@@ -8,13 +8,16 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { CAPABILITY_KEYS } from '../../../../core/api/capabilities.mjs';
 import { DEFAULT_SETTINGS } from '../../../../core/db/settings.mjs';
-import { FEATURES } from '../../../../core/guide/features.mjs';
+import { FEATURES, THEMES, gameGuideFeatures } from '../../../../core/guide/features.mjs';
+import { oreById } from '../../../../core/guides/mining/ores.mjs';
 import { GAME_GUIDES } from '../../../../core/guides/registry.mjs';
+import { VIEWS } from '../../../../core/guides/villagers/memory.mjs';
 import { NAV_ITEMS } from '../../components/nav-items.js';
 import { INTENT_LAYERS, INTENT_TYPES } from '../../map/map-intent.mjs';
 import { MAP_TOOLS, pointMenuItems } from '../../map/map-tools.mjs';
 import { DIM_LABELS } from '../../map/structure-types.mjs';
 import { findFeatureIcon } from './icons.mjs';
+import { SITUATIONS } from './situations.mjs';
 import { perLanguage } from '../../../../core/i18n/index.mjs';
 
 const FILE = 'core/guide/features.mjs';
@@ -88,6 +91,23 @@ test('"Probar" lleva a algo que existe', () => {
     if (intent.type === 'layer' && !INTENT_LAYERS()[intent.layer]) problems.push(`- "${id}": la capa "${intent.layer}" no existe`);
   }
   assert.equal(problems.length, 0, `Corrige \`open\` en ${FILE}:\n${problems.join('\n')}`);
+});
+
+test('las situaciones de la portada llevan a una página que existe y entiende lo que se le pide', () => {
+  const opens = {
+    mining: (params) => oreById(params.ore),
+    villagers: (params) => VIEWS.includes(params.view),
+  };
+  for (const s of SITUATIONS()) {
+    assert.ok(FEATURES().some((f) => f.id === s.page), `"${s.label}": la página "${s.page}" no existe`);
+    if (s.params) assert.ok(opens[s.page]?.(s.params), `"${s.label}": ${s.page} no entiende ${JSON.stringify(s.params)}`);
+  }
+});
+
+test('cada tema y cada guía del juego tiene su color', () => {
+  const css = readFileSync(new URL('./guide.css', import.meta.url), 'utf8');
+  const missing = [...THEMES(), ...gameGuideFeatures()].filter(({ id }) => !css.includes(`[data-plate='${id}']`)).map((x) => x.id);
+  assert.deepEqual(missing, [], 'Agrega su --plate en ui/src/screens/guide/guide.css');
 });
 
 test('los botones que nombran los pasos existen', () => {

@@ -19,6 +19,15 @@ test('se regresa por el mismo camino: Inicio, una guía, otra y el mapa', () => 
   assert.equal(routeBack(third.route), null);
 });
 
+test('pasar a la página de al lado regresa a donde regresaba la anterior', () => {
+  const list = { theme: 'find' };
+  const here = routeTo(NO_ROUTE, { page: 'here', returnTo: { screen: 'guide', label: 'Guía', params: list } });
+  const next = routeTo(routeTo(here, { page: 'died-here', sameReturn: true }), { page: 'measure', sameReturn: true });
+  assert.deepEqual(next, { ...NO_ROUTE, page: 'measure', returnTo: here.returnTo });
+  assert.equal(routeBack(next).route.params, list);
+  assert.deepEqual(routeTo(NO_ROUTE, { page: 'here', sameReturn: true }), { ...NO_ROUTE, page: 'here' });
+});
+
 test('ir desde la barra lateral olvida el camino', () => {
   const there = routeTo(NO_ROUTE, { page: 'potions', returnTo: { screen: 'home', label: 'Inicio' } });
   assert.deepEqual(routeTo(there), NO_ROUTE);

@@ -1,5 +1,6 @@
 // El ícono de una ficha, en pixel art. Decorativo: el texto de al lado dice qué es.
 
+import { themeOf } from '../../../../core/guide/features.mjs';
 import { PixelIcon } from '../../map/icons.jsx';
 import { GUIDE_ICONS } from '../guides/registry.js';
 import { featureIcon } from './icons.mjs';
@@ -12,10 +13,22 @@ export default function FeatureIcon({ icon, size = 32 }) {
 }
 
 /** El ícono dentro de su espacio de inventario. */
-export function FeatureSlot({ icon, size = 32, className = '' }) {
+export function FeatureSlot({ icon }) {
   return (
-    <span className={`slot ${className}`} aria-hidden="true">
-      <FeatureIcon icon={icon} size={size} />
+    <span className="slot" aria-hidden="true">
+      <FeatureIcon icon={icon} />
+    </span>
+  );
+}
+
+/** De qué color es una ficha (guide.css, data-plate): el de su tema; cada guía del juego tiene el suyo. */
+export const plateOf = (feature) => themeOf(feature)?.id ?? feature.id;
+
+/** El ícono de una ficha sobre la placa de su color. */
+export function FeaturePlate({ feature, size = 32 }) {
+  return (
+    <span className="plate" data-plate={plateOf(feature)} data-size={size} aria-hidden="true">
+      <FeatureIcon icon={feature.icon} size={size} />
     </span>
   );
 }

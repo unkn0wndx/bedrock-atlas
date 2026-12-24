@@ -1299,6 +1299,7 @@ export default {
   "En total": "Au total",
   "El paso más caro": "L’étape la plus chère",
   "Paso": "Étape",
+  "Pasos": "Étapes",
   "Ya cuenta que juntaste libros, pero no los niveles que gastaste al juntarlos.": "Tient compte des livres que vous avez combinés, mais pas des niveaux dépensés pour les combiner.",
   "Es con libros que no has juntado: si juntas dos iguales, ese libro sale más caro. Anótalo arriba.": "C’est avec des livres non combinés : si vous en combinez deux identiques, ce livre coûte plus cher. Indiquez-le plus haut.",
   "Es el orden más barato para estos libros. Los libros y el objeto cobran más cada vez que pasan por el yunque.": "C’est l’ordre le moins cher pour ces livres. Les livres et l’objet coûtent plus à chaque passage à l’enclume.",

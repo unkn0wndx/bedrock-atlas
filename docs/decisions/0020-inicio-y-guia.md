@@ -19,7 +19,19 @@ Lo que no se podía romper:
 
 - **Cada función tiene una ficha en `core/guide/features.mjs`**: qué hace, pasos, cuándo sirve, palabras y situaciones con las que se busca, y a dónde lleva "Probar". De esa lista salen la Guía, el buscador y la barra de Inicio. Con los textos en cada pantalla habría tres versiones de lo mismo.
 - **"Probar" abre justo eso** con la misma navegación de siempre: `intent` para lo que hace el mapa y `spot` para señalar un botón de otra pantalla. Regresa a la ficha.
-- **Las guías del juego son una categoría más**, la primera. Su lista (`core/guides/registry.mjs`) va aparte porque cada una tiene su propia pantalla y sus datos por versión.
+- **Las guías del juego van en la misma lista**, con su propia categoría. Su registro (`core/guides/registry.mjs`) va aparte porque cada una tiene su propia pantalla y sus datos por versión.
+
+### La portada de la Guía
+
+Cambió el 2026-12-23. Antes eran 61 espacios iguales con un nombre corto, en diez categorías: para saber qué hacía cada uno había que abrirlo, y una guía para jugar se veía igual que un ajuste.
+
+- **Primero lo que te pasó, luego las guías para jugar y al final la app.** Las situaciones se tocan sin escribir y abren la página que las resuelve.
+- **Cinco temas en lugar de diez categorías** (`THEMES`): Encontrar y viajar, Usar el mapa, Anotar, Mundos y copias, La app. Van en pestañas, y cada cosa dice qué hace.
+- **Un color por tema**, en la pestaña, el ícono y los pasos. Nunca es la única pista: el nombre siempre está escrito.
+- **Al final de una ficha, la de antes y la que sigue en su tema**, en lugar de una lista de fichas parecidas elegida a mano (`related`), que había que mantener en cada una.
+- **Lo que solo tiene la app de PC lo dice siempre**, no solo en el teléfono.
+
+Se comparó con un índice fijo a un lado y la ficha al otro. Sirve para saltar rápido entre temas, pero supone que ya sabes qué buscas y en el teléfono no cabe.
 
 ### Las pruebas la mantienen viva
 

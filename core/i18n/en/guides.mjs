@@ -1299,6 +1299,7 @@ export default {
   "En total": "Total",
   "El paso más caro": "Most expensive step",
   "Paso": "Step",
+  "Pasos": "Steps",
   "Ya cuenta que juntaste libros, pero no los niveles que gastaste al juntarlos.": "It already counts that you combined books, but not the levels you spent combining them.",
   "Es con libros que no has juntado: si juntas dos iguales, ese libro sale más caro. Anótalo arriba.": "This is with books you haven't combined: if you combine two matching ones, that book costs more. Note it above.",
   "Es el orden más barato para estos libros. Los libros y el objeto cobran más cada vez que pasan por el yunque.": "This is the cheapest order for these books. Books and items cost more every time they go through the anvil.",

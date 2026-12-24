@@ -32,10 +32,9 @@ export default {
   "Inicio": "Accueil",
 
   // core/guide/features.mjs
-  "Guías del juego": "Guides du jeu",
-  "Mapa": "Carte",
   "Respaldos": "Sauvegardes",
-  "Sincronización": "Synchronisation",
+  "Otros dispositivos": "Autres appareils",
+  "Mapa": "Carte",
   "Tu mapa": "Votre carte",
   "Agregar mundo": "Ajouter un monde",
   "Mis mundos": "Mes mondes",
@@ -556,6 +555,7 @@ export default {
   "Di dónde estás": "Dites où vous êtes",
   "Te dice hacia dónde caminar.": "L’appli vous indique où marcher.",
   "Para empezar": "Pour commencer",
+  "Guías del juego": "Guides du jeu",
   "Ver toda la Guía": "Voir tout le Guide",
 
   // ui/src/screens/home/HomeSearch.jsx
@@ -632,6 +632,7 @@ export default {
   "Cerca de «{name}»": "Près de « {name} »",
 
   // ui/src/screens/settings/SyncSection.jsx
+  "Sincronización": "Synchronisation",
   "Google Drive": "Google Drive",
   "Conectado. Tus mundos, marcadores y estructuras revisadas se guardan en una carpeta oculta de tu Google Drive. «Desconectar» solo apaga la sincronización aquí: no borra nada.": "Connecté. Vos mondes, repères et structures vérifiées sont enregistrés dans un dossier caché de votre Google Drive. « Déconnecter » désactive seulement la synchronisation ici : rien n’est supprimé.",
   "Lo más fácil: conecta la misma cuenta de Google en cada dispositivo. La app solo puede ver su propia carpeta, no el resto de tu Drive.": "Le plus simple : connectez le même compte Google sur chaque appareil. L’appli ne voit que son propre dossier, pas le reste de votre Drive.",
@@ -649,7 +650,6 @@ export default {
   "Apagar": "Désactiver",
   "Nombre de este dispositivo": "Nom de cet appareil",
   "Así lo ven tus otros dispositivos.": "C’est ainsi que vos autres appareils le voient.",
-  "Otros dispositivos": "Autres appareils",
   "Mundos que se juntaron": "Mondes réunis",
   "En Respaldos hay una copia de antes.": "Une copie d’avant est dans Sauvegardes.",
   "Elige una carpeta de tu nube que también vean tus otros dispositivos, como una de Google Drive u OneDrive. Se pasan tus mundos, marcadores y estructuras revisadas. Las fotos del mapa, los ajustes y los respaldos se quedan en cada dispositivo.": "Choisissez un dossier de votre cloud que vos autres appareils voient aussi, par exemple de Google Drive ou OneDrive. Vos mondes, repères et structures vérifiées sont transmis. Les photos de la carte, les réglages et les sauvegardes restent sur chaque appareil.",

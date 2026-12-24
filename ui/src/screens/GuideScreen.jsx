@@ -1,6 +1,6 @@
 // La Guía: todo lo que hace la app y las guías del juego. `page` dice qué se abre: una guía del
 // juego (core/guides/registry.mjs), la ficha de una función (core/guide/features.mjs), 'keyboard'
-// o, sin nada, la lista. Las partes están en screens/guide/.
+// o, sin nada, la portada. Las partes están en screens/guide/.
 
 import { featureOf } from '../../../core/guide/features.mjs';
 import { gameGuide } from '../../../core/guides/registry.mjs';
@@ -42,9 +42,10 @@ export default function GuideScreen({ world, page, params, returnTo, onNavigate 
     );
   }
 
-  if (page === 'keyboard') return <KeyboardPage back={back} />;
+  const onStep = (id) => onNavigate('guide', { page: id, sameReturn: true });
+  if (page === 'keyboard') return <KeyboardPage back={back} onStep={onStep} />;
   const feature = featureOf(page);
-  if (feature) return <FeaturePage key={feature.id} feature={feature} world={world} back={back} onNavigate={onNavigate} />;
+  if (feature) return <FeaturePage key={feature.id} feature={feature} world={world} back={back} onStep={onStep} onNavigate={onNavigate} />;
 
   return (
     <GuideList

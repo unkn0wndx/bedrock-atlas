@@ -32,10 +32,9 @@ export default {
   "Inicio": "Início",
 
   // core/guide/features.mjs
-  "Guías del juego": "Guias do jogo",
-  "Mapa": "Mapa",
   "Respaldos": "Backups",
-  "Sincronización": "Sincronização",
+  "Otros dispositivos": "Outros dispositivos",
+  "Mapa": "Mapa",
   "Tu mapa": "Seu mapa",
   "Agregar mundo": "Adicionar mundo",
   "Mis mundos": "Meus mundos",
@@ -556,6 +555,7 @@ export default {
   "Di dónde estás": "Diga onde você está",
   "Te dice hacia dónde caminar.": "Mostra para onde andar.",
   "Para empezar": "Para começar",
+  "Guías del juego": "Guias do jogo",
   "Ver toda la Guía": "Ver o Guia inteiro",
 
   // ui/src/screens/home/HomeSearch.jsx
@@ -632,6 +632,7 @@ export default {
   "Cerca de «{name}»": "Perto de “{name}”",
 
   // ui/src/screens/settings/SyncSection.jsx
+  "Sincronización": "Sincronização",
   "Google Drive": "Google Drive",
   "Conectado. Tus mundos, marcadores y estructuras revisadas se guardan en una carpeta oculta de tu Google Drive. «Desconectar» solo apaga la sincronización aquí: no borra nada.": "Conectado. Seus mundos, marcadores e estruturas conferidas são salvos em uma pasta oculta do seu Google Drive. “Desconectar” só desliga a sincronização aqui: não apaga nada.",
   "Lo más fácil: conecta la misma cuenta de Google en cada dispositivo. La app solo puede ver su propia carpeta, no el resto de tu Drive.": "O mais fácil: conecte a mesma conta do Google em cada dispositivo. O app só consegue ver a própria pasta, não o resto do seu Drive.",
@@ -649,7 +650,6 @@ export default {
   "Apagar": "Desligar",
   "Nombre de este dispositivo": "Nome deste dispositivo",
   "Así lo ven tus otros dispositivos.": "É assim que seus outros dispositivos o veem.",
-  "Otros dispositivos": "Outros dispositivos",
   "Mundos que se juntaron": "Mundos que foram juntados",
   "En Respaldos hay una copia de antes.": "Em Backups há uma cópia de antes.",
   "Elige una carpeta de tu nube que también vean tus otros dispositivos, como una de Google Drive u OneDrive. Se pasan tus mundos, marcadores y estructuras revisadas. Las fotos del mapa, los ajustes y los respaldos se quedan en cada dispositivo.": "Escolha uma pasta da sua nuvem que seus outros dispositivos também vejam, como uma do Google Drive ou do OneDrive. Vão seus mundos, marcadores e estruturas conferidas. As fotos do mapa, as configurações e os backups ficam em cada dispositivo.",

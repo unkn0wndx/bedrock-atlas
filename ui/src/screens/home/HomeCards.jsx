@@ -2,7 +2,7 @@
 // sin nada anotado) y las guías del juego. Los datos los arma home-data.mjs.
 
 import { useState } from 'react';
-import { featuresByCategory, featureOf } from '../../../../core/guide/features.mjs';
+import { featureOf, gameGuideFeatures } from '../../../../core/guide/features.mjs';
 import Icon from '../../components/Icon.jsx';
 import { keepFocus } from '../../components/keep-focus.js';
 import { StructureIcon } from '../../map/icons.jsx';
@@ -143,8 +143,6 @@ export function StartCard({ onIntent }) {
   );
 }
 
-const gameGuides = () => featuresByCategory().find((c) => c.id === 'guides').features;
-
 /** @param {{ onOpen: (id: string) => void, onAll: () => void }} props */
 export function GuidesCard({ onOpen, onAll }) {
   return (
@@ -156,7 +154,7 @@ export function GuidesCard({ onOpen, onAll }) {
         </button>
       </div>
       <ul className="home-guides">
-        {gameGuides().map((g) => (
+        {gameGuideFeatures().map((g) => (
           <li key={g.id}>
             <button type="button" className="slot-item" title={g.summary} data-feature={g.id} onClick={() => onOpen(g.id)}>
               <FeatureSlot icon={g.icon} />

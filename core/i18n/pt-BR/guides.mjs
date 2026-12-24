@@ -1299,6 +1299,7 @@ export default {
   "En total": "No total",
   "El paso más caro": "O passo mais caro",
   "Paso": "Passo",
+  "Pasos": "Passos",
   "Ya cuenta que juntaste libros, pero no los niveles que gastaste al juntarlos.": "Já conta que você juntou livros, mas não os níveis que gastou ao juntar.",
   "Es con libros que no has juntado: si juntas dos iguales, ese libro sale más caro. Anótalo arriba.": "Vale para livros que você não juntou: se juntar dois iguais, esse livro fica mais caro. Marque acima.",
   "Es el orden más barato para estos libros. Los libros y el objeto cobran más cada vez que pasan por el yunque.": "É a ordem mais barata para estes livros. Os livros e o item cobram mais a cada vez que passam pela bigorna.",

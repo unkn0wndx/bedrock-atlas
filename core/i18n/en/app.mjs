@@ -32,10 +32,9 @@ export default {
   "Inicio": "Home",
 
   // core/guide/features.mjs
-  "Guías del juego": "Game guides",
-  "Mapa": "Map",
   "Respaldos": "Backups",
-  "Sincronización": "Sync",
+  "Otros dispositivos": "Other devices",
+  "Mapa": "Map",
   "Tu mapa": "Your map",
   "Agregar mundo": "Add world",
   "Mis mundos": "My worlds",
@@ -556,6 +555,7 @@ export default {
   "Di dónde estás": "Say where you are",
   "Te dice hacia dónde caminar.": "It tells you which way to walk.",
   "Para empezar": "To get started",
+  "Guías del juego": "Game guides",
   "Ver toda la Guía": "See the whole Guide",
 
   // ui/src/screens/home/HomeSearch.jsx
@@ -632,6 +632,7 @@ export default {
   "Cerca de «{name}»": "Near “{name}”",
 
   // ui/src/screens/settings/SyncSection.jsx
+  "Sincronización": "Sync",
   "Google Drive": "Google Drive",
   "Conectado. Tus mundos, marcadores y estructuras revisadas se guardan en una carpeta oculta de tu Google Drive. «Desconectar» solo apaga la sincronización aquí: no borra nada.": "Connected. Your worlds, markers and checked structures are saved in a hidden folder in your Google Drive. “Disconnect” only turns off sync here: it doesn’t delete anything.",
   "Lo más fácil: conecta la misma cuenta de Google en cada dispositivo. La app solo puede ver su propia carpeta, no el resto de tu Drive.": "Easiest way: connect the same Google account on each device. The app can only see its own folder, not the rest of your Drive.",
@@ -649,7 +650,6 @@ export default {
   "Apagar": "Turn off",
   "Nombre de este dispositivo": "Name of this device",
   "Así lo ven tus otros dispositivos.": "This is how your other devices see it.",
-  "Otros dispositivos": "Other devices",
   "Mundos que se juntaron": "Worlds that were merged",
   "En Respaldos hay una copia de antes.": "There’s a copy from before in Backups.",
   "Elige una carpeta de tu nube que también vean tus otros dispositivos, como una de Google Drive u OneDrive. Se pasan tus mundos, marcadores y estructuras revisadas. Las fotos del mapa, los ajustes y los respaldos se quedan en cada dispositivo.": "Choose a folder in your cloud that your other devices can also see, such as one in Google Drive or OneDrive. Your worlds, markers and checked structures are synced. Map snapshots, settings and backups stay on each device.",

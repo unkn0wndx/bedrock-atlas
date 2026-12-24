@@ -39,15 +39,20 @@ Props que recibe cada pantalla:
 
 ## La Guía
 
-La lista (`guide/GuideList.jsx`), la página de una función (`guide/FeaturePage.jsx`) y la hoja de teclas y gestos (`guide/KeyboardPage.jsx`) se dibujan con `core/guide/`. Los textos no van en la pantalla.
+La portada (`guide/GuideList.jsx`), la página de una función (`guide/FeaturePage.jsx`) y la hoja de teclas y gestos (`guide/KeyboardPage.jsx`) se dibujan con `core/guide/`. Los textos no van en la pantalla.
+
+- **Portada:** el buscador con situaciones para tocar (`guide/situations.mjs`), las guías del juego y los temas de la app en pestañas. Los temas y sus secciones son `THEMES`, en `core/guide/features.mjs`.
+- **Color:** cada tema y cada guía del juego tiene el suyo en `guide/guide.css` (`data-plate`). Lo llevan la pestaña, la placa del ícono y los números de los pasos.
+- **Ficha:** al final se pasa a la de antes o a la que sigue en su tema (`guide/StepNav.jsx`), en el orden de `FEATURES`. Es una navegación con `sameReturn`: el regreso sigue siendo la portada.
 
 **Agregar o cambiar una función de la app:** su ficha en `core/guide/features.mjs`, en el mismo cambio.
 
-1. Escribe los pasos con los nombres exactos de los botones, entre «»: una prueba revisa que existan.
-2. En `covers` va lo que explica: `tool:` (`MAP_TOOLS`), `screen:` (`NAV_ITEMS`), `menu:` (`pointMenuItems`), `setting:`, `cap:` (`CAPABILITY_KEYS`) o `guide:` (`GAME_GUIDES`).
-3. En `open`, a dónde lleva "Probar": pantalla y, si hace falta, `intent`, `params` o `spot` (con su `data-spot` en la pantalla). `guide/open-feature.js` lo abre, también desde Inicio.
-4. Si necesita un ícono nuevo, 16×16 en `guide/icons.mjs`. También sirven los del mapa: `structure:village`, `marker:chest`.
-5. `node --test "core/guide/*.test.mjs" "ui/src/screens/guide/*.test.mjs"` dice qué falta y dónde.
+1. En `category` va su sección (una de `THEMES`), y ponla junto a las que se leen antes y después.
+2. Escribe los pasos con los nombres exactos de los botones, entre «»: una prueba revisa que existan.
+3. En `covers` va lo que explica: `tool:` (`MAP_TOOLS`), `screen:` (`NAV_ITEMS`), `menu:` (`pointMenuItems`), `setting:`, `cap:` (`CAPABILITY_KEYS`) o `guide:` (`GAME_GUIDES`).
+4. En `open`, a dónde lleva "Probar": pantalla y, si hace falta, `intent`, `params` o `spot` (con su `data-spot` en la pantalla). `guide/open-feature.js` lo abre, también desde Inicio.
+5. Si necesita un ícono nuevo, 16×16 en `guide/icons.mjs`. También sirven los del mapa: `structure:village`, `marker:chest`.
+6. `node --test "core/guide/*.test.mjs" "ui/src/screens/guide/*.test.mjs"` dice qué falta y dónde.
 
 Una función que el teléfono no tiene lleva `requires`: ahí la ficha lo dice y no ofrece "Probar".
 

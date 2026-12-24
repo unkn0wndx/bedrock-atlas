@@ -1,10 +1,12 @@
-// La ficha de una función: su receta (qué pones y qué obtienes), los pasos, cuándo sirve y
-// "Probar", que abre justo eso. Los textos son de core/guide/features.mjs.
+// La ficha de una función: qué pones y qué obtienes, los pasos en línea, cuándo sirve, "Probar",
+// que abre justo eso, y el paso a la ficha de al lado. Los textos son de core/guide/features.mjs.
 
-import { CATEGORIES, featureAvailable, featureOf, needsWorld } from '../../../../core/guide/features.mjs';
+import { featureAvailable, needsWorld } from '../../../../core/guide/features.mjs';
 import { useCapabilities } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
-import FeatureIcon, { FeatureSlot } from './FeatureIcon.jsx';
+import FeatureIcon, { FeaturePlate, plateOf } from './FeatureIcon.jsx';
+import PcOnly from './PcOnly.jsx';
+import StepNav from './StepNav.jsx';
 import { openFeature } from './open-feature.js';
 import { listAnd, perLanguage, t } from '../../../../core/i18n/index.mjs';
 
@@ -15,35 +17,31 @@ const INSTEAD = perLanguage(() => ({
   backups: t('Aquí, lo que anotas se copia a tus otros dispositivos con la sincronización.'),
 }));
 
-function Part({ icon, label }) {
+/** sign: el + o la flecha de antes. Van juntos, para que en el teléfono no se quede solo en un renglón. */
+function Part({ sign, icon, label }) {
   return (
     <span className="ficha-part">
-      <FeatureSlot icon={icon} size={48} className="slot-lg" />
-      <span className="ficha-part-label">{label}</span>
+      {sign && <Icon name={sign} strokeWidth={2.4} color="var(--muted)" />}
+      <FeatureIcon icon={icon} />
+      {label}
     </span>
   );
 }
 
+/** Qué pones y qué obtienes, en un renglón. */
 function Recipe({ needs, gives }) {
   return (
-    <section className="guide-card" aria-labelledby="ficha-receta">
-      <h2 id="ficha-receta">{t('La receta')}</h2>
+    <>
       <p className="visually-hidden">
         {t('Pones: {needs}. Obtienes: {label}.', { needs: listAnd(needs.map((p) => p.label)), label: gives.label })}
       </p>
       <div className="ficha-recipe" aria-hidden="true">
         {needs.map((p, i) => (
-          <span key={p.label} className="ficha-recipe-step">
-            {i > 0 && <Icon name="plus" size={22} strokeWidth={2.4} color="var(--muted)" />}
-            <Part {...p} />
-          </span>
+          <Part key={p.label} sign={i > 0 ? 'plus' : null} {...p} />
         ))}
-        <span className="ficha-recipe-step">
-          <Icon name="arrowRight" size={24} strokeWidth={2.4} color="var(--muted)" />
-          <Part {...gives} />
-        </span>
+        <Part sign="arrowRight" {...gives} />
       </div>
-    </section>
+    </>
   );
 }
 
@@ -52,27 +50,28 @@ function Recipe({ needs, gives }) {
  *   feature: import('../../../../core/guide/features.mjs').Feature,
  *   world: import('../../../../core/api/contract.mjs').World|null,
  *   back: { label: string, onReturn: () => void },
+ *   onStep: (id: string) => void,
  *   onNavigate: (screen: string, to?: object) => void,
- * }} props
+ * }} props  onStep: pasa a otra ficha y se regresa al mismo lugar que desde esta
  */
-export default function FeaturePage({ feature, world, back, onNavigate }) {
+export default function FeaturePage({ feature, world, back, onStep, onNavigate }) {
   const caps = useCapabilities();
   const available = featureAvailable(feature, caps);
   const onMap = needsWorld(feature);
   const here = { screen: 'guide', page: feature.id, label: feature.title };
   return (
     <div className="screen">
-      <div className="page guide-page ficha">
+      <div className="page guide-page ficha" data-plate={plateOf(feature)}>
         <button type="button" className="guide-back" onClick={back.onReturn}>
           <Icon name="back" />
           {back.label}
         </button>
 
         <header className="ficha-head">
-          <FeatureSlot icon={feature.icon} size={48} className="slot-lg" />
+          <FeaturePlate feature={feature} size={48} />
           <div className="guide-head-text">
-            <p className="eyebrow">{CATEGORIES().find((c) => c.id === feature.category).label}</p>
             <h1 className="page-title">{feature.title}</h1>
+            {feature.requires && <PcOnly />}
             <p className="page-lead">{feature.summary}</p>
           </div>
           {available && (
@@ -92,24 +91,24 @@ export default function FeaturePage({ feature, world, back, onNavigate }) {
           </div>
         )}
 
+        <Recipe needs={feature.needs} gives={feature.gives} />
+
         <div className="ficha-body">
-          <div className="ficha-main">
-            <Recipe needs={feature.needs} gives={feature.gives} />
-            <section className="ficha-section" aria-labelledby="ficha-pasos">
-              <h2 id="ficha-pasos" className="guide-subtitle">
-                {t('Pasos')}
-              </h2>
-              <ol className="step-list">
-                {feature.steps.map(([title, text]) => (
-                  <li key={title}>
-                    <span className="ficha-step">
-                      <strong>{title}.</strong> {text}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          </div>
+          <section className="ficha-section" aria-labelledby="ficha-pasos">
+            <h2 id="ficha-pasos" className="guide-subtitle">
+              {t('Paso por paso')}
+            </h2>
+            <ol className="ficha-steps">
+              {feature.steps.map(([title, text]) => (
+                <li key={title}>
+                  <div>
+                    <strong>{title}</strong>
+                    <p>{text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
 
           <div className="ficha-side">
             <section className="ficha-section" aria-labelledby="ficha-cuando">
@@ -136,28 +135,10 @@ export default function FeaturePage({ feature, world, back, onNavigate }) {
                 <dt>{t('Dónde está')}</dt>
                 <dd>{feature.where}</dd>
               </div>
-              <div>
-                <dt>{t('Funciona en')}</dt>
-                <dd>{feature.requires ? t('La app de PC') : t('PC y teléfono')}</dd>
-              </div>
             </dl>
-            <section className="ficha-section" aria-labelledby="ficha-mas">
-              <h2 id="ficha-mas" className="guide-subtitle">
-                {t('También te puede servir')}
-              </h2>
-              <ul className="ficha-related">
-                {feature.related.map(featureOf).map((f) => (
-                  <li key={f.id}>
-                    <button type="button" className="btn ficha-link" onClick={() => onNavigate('guide', { page: f.id, returnTo: here })}>
-                      <FeatureIcon icon={f.icon} size={16} />
-                      {f.title}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
           </div>
         </div>
+        <StepNav feature={feature} onStep={onStep} />
       </div>
     </div>
   );

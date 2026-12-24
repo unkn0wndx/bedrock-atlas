@@ -19,12 +19,14 @@ function shorten(returnTo, steps) {
 
 /**
  * La ruta nueva. Con `to.returnTo`, el regreso de donde estabas queda debajo; sin él, se empieza
- * de cero (la barra lateral).
+ * de cero (la barra lateral). Con `sameReturn` se regresa al mismo lugar que ahora: es pasar a la
+ * página de al lado, no entrar más adentro.
  * @param {Route} current
- * @param {Partial<Route>} [to]
+ * @param {Partial<Route> & { sameReturn?: boolean }} [to]
  * @returns {Route}
  */
-export function routeTo(current, to = {}) {
+export function routeTo(current, { sameReturn = false, ...to } = {}) {
+  if (sameReturn) return { ...NO_ROUTE, ...to, returnTo: current.returnTo };
   const returnTo = to.returnTo ? shorten({ ...to.returnTo, returnTo: current.returnTo }, MAX_STEPS) : null;
   return { ...NO_ROUTE, ...to, returnTo };
 }

@@ -9,7 +9,6 @@ export default {
   "Nota": "Note",
 
   // core/guide/features.mjs
-  "Herramientas": "Tools",
   "Estructuras": "Structures",
   "Lo más cercano": "Nearest",
   "Qué buscas": "What you’re looking for",
@@ -17,15 +16,15 @@ export default {
   "Estoy aquí": "I’m here",
   "A dónde vas": "Where you’re going",
   "Morí aquí": "I died here",
-  "Medir distancia": "Measure distance",
   "Atajo por el Nether": "Nether shortcut",
   "Revisar mis portales": "Check my portals",
+  "Medir distancia": "Measure distance",
   "Chunk de slimes más cercano": "Nearest slime chunk",
   "Ir a coordenadas": "Go to coordinates",
   "Buscar": "Search",
   "Filtros": "Filters",
-  "Cuadrícula": "Grid",
   "Relieve": "Terrain",
+  "Cuadrícula": "Grid",
   "Sin revisar": "Unchecked",
   "Notas": "Notes",
   "Copiar coordenadas": "Copy coordinates",
@@ -53,6 +52,7 @@ export default {
 
   // core/guides/enchanting/data.mjs
   "hielo": "ice",
+  "Herramientas": "Tools",
 
   // core/guides/villagers/items.mjs
   "Trigo": "Wheat",
