@@ -1,7 +1,7 @@
 // Diálogos del mapa: agregar marcador e ir a coordenadas.
 // Los botones se quedan siempre a la vista, abajo, aunque el diálogo no quepa.
 // Usan <dialog> nativo: atrapa el foco, Esc (o "atrás" en el teléfono) lo cierra y el fondo queda inerte.
-// Si ya escribiste algo, Esc, "atrás" y la X preguntan antes, igual que en components/Modal.jsx.
+// Si ya escribiste algo, Esc, "atrás", la X y «Cancelar» preguntan antes, igual que en components/Modal.jsx.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { MARKER_CATEGORIES } from '../../../../core/api/contract.mjs';
@@ -123,12 +123,15 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
   const written = JSON.stringify([name, category, dim, x, y, z, note, contents, style]);
   const [untouched] = useState(written);
   const discard = useConfirm();
+  const cancelRef = useRef(null);
   function dismiss() {
     if (busy) return;
     if (discard.open) discard.cancel();
     else if (written === untouched) onClose();
     else {
-      discard.askRef.current = document.activeElement; // a donde vuelve el foco si sigue escribiendo
+      // A donde vuelve el foco si sigue escribiendo. «Cancelar» se dibuja de nuevo: se busca al volver.
+      const at = document.activeElement;
+      discard.askRef.current = at === cancelRef.current ? { focus: () => cancelRef.current?.focus() } : at;
       discard.ask();
     }
   }
@@ -254,7 +257,7 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
             </>
           ) : (
             <>
-              <button type="button" className="map-btn-secondary" onClick={onClose}>
+              <button ref={cancelRef} type="button" className="map-btn-secondary" onClick={dismiss}>
                 {t('Cancelar')}
               </button>
               <button type="submit" className="map-btn-primary" disabled={busy}>

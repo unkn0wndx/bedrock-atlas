@@ -9,6 +9,7 @@ import {
   readEditForm,
   readLastPlatform,
   saveLastPlatform,
+  startValues,
   versionOptions,
   versionValue,
 } from './world-form.js';
@@ -20,6 +21,17 @@ const fakeStorage = (data = {}) => ({ getItem: (k) => data[k] ?? null, setItem: 
 test('se puede elegir cualquier plataforma del contrato, todas con nombre', () => {
   assert.deepEqual(PLATFORM_CHOICES().map((p) => p.id), [...PLATFORMS]);
   for (const p of PLATFORM_CHOICES()) assert.notEqual(p.label, p.id, p.id);
+});
+
+test('el formulario de agregar empieza con lo que se dejó escrito, y al corregir, con ese mundo', () => {
+  const options = versionOptions(GENS, '26.60');
+  const empty = { platform: 'xbox', name: '', seed: '', version: { choice: options[0], custom: '' } };
+  assert.deepEqual(startValues(options, { lastPlatform: 'xbox' }), empty);
+  assert.deepEqual(startValues(options, { lastPlatform: 'xbox', draft: null }), empty);
+  const draft = { platform: 'switch', name: 'Mi mundo', seed: '-42', version: { choice: OTHER_VERSION, custom: '26.70' } };
+  assert.deepEqual(startValues(options, { lastPlatform: 'xbox', draft }), draft);
+  const from = { platform: 'pc', name: 'Casa', seed: '4242', gameVersion: '26.60' };
+  assert.deepEqual(startValues(options, { from, draft }), { platform: 'pc', name: 'Casa', seed: '4242', version: versionValue(options, '26.60') });
 });
 
 test('recuerda la última plataforma y no se rompe sin almacenamiento o con basura', () => {

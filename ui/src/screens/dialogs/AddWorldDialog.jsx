@@ -12,10 +12,10 @@ import { atlas } from '../../api/atlas.js';
 import { useCapabilities } from '../../api/capabilities.js';
 import { parseSeedInput } from '../../api/validate.js';
 import Icon from '../../components/Icon.jsx';
-import Modal from '../../components/Modal.jsx';
+import Modal, { useRequestClose } from '../../components/Modal.jsx';
 import { tRich } from '../../components/rich-text.js';
 import { PlatformField, TextField, VersionField } from './WorldFields.jsx';
-import { ADD_FIELDS, generationNote, readAddForm, readLastPlatform, saveLastPlatform, versionOptions, versionValue } from './world-form.js';
+import { ADD_FIELDS, generationNote, readAddForm, readLastPlatform, saveLastPlatform, startValues, versionOptions } from './world-form.js';
 import { t } from '../../../../core/i18n/index.mjs';
 
 /**
@@ -47,22 +47,25 @@ export default function AddWorldDialog({ open, from = null, onClose, onAdded, on
       }
       initialFocus={from ? '[data-field="seed"]' : readLastPlatform() ? 'input[type="radio"]:checked' : 'input[type="radio"]'}
     >
-      <AddWorldForm from={from} onClose={onClose} onAdded={onAdded} onShowLocal={onShowLocal} genVersions={genVersions} newestGenVersion={newestGenVersion} busy={busy} setBusy={setBusy} onDirty={setDirty} />
+      <AddWorldForm from={from} onAdded={onAdded} onShowLocal={onShowLocal} genVersions={genVersions} newestGenVersion={newestGenVersion} busy={busy} setBusy={setBusy} onDirty={setDirty} />
     </Modal>
   );
 }
 
 /**
  * El formulario, sin el diálogo: también va en la primera pantalla de Inicio, sin «Cancelar» y con
- * otro texto en el botón.
+ * otro texto en el botón. `draft` es una caja `{ current }` donde se guarda lo escrito, para que
+ * siga ahí al volver de otra pantalla; en el diálogo no hace falta, porque pregunta antes de cerrar.
  */
-export function AddWorldForm({ from = null, onClose, onAdded, onShowLocal, genVersions, newestGenVersion, busy, setBusy, onDirty, submitLabel = t('Agregar mundo') }) {
+export function AddWorldForm({ from = null, draft = null, onAdded, onShowLocal, genVersions, newestGenVersion, busy, setBusy, onDirty, submitLabel = t('Agregar mundo') }) {
   const caps = useCapabilities();
   const options = versionOptions(genVersions, newestGenVersion);
-  const [platform, setPlatform] = useState(() => from?.platform ?? readLastPlatform());
-  const [name, setName] = useState(from?.name ?? '');
-  const [seed, setSeed] = useState(from?.seed ?? '');
-  const [version, setVersion] = useState(() => (from ? versionValue(options, from.gameVersion) : { choice: options[0], custom: '' }));
+  const requestClose = useRequestClose();
+  const [start] = useState(() => startValues(options, { from, draft: draft?.current, lastPlatform: readLastPlatform() }));
+  const [platform, setPlatform] = useState(start.platform);
+  const [name, setName] = useState(start.name);
+  const [seed, setSeed] = useState(start.seed);
+  const [version, setVersion] = useState(start.version);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
   const refs = { platform: useRef(null), name: useRef(null), seed: useRef(null), version: useRef(null) };
@@ -73,6 +76,10 @@ export function AddWorldForm({ from = null, onClose, onAdded, onShowLocal, genVe
     onDirty?.(dirty);
     return () => onDirty?.(false);
   }, [dirty, onDirty]);
+
+  useEffect(() => {
+    if (draft) draft.current = { platform, name, seed, version };
+  }, [draft, platform, name, seed, version]);
 
   const note = generationNote(genVersions, version);
   // Se muestra mientras escribe, para que vea qué número se va a usar.
@@ -182,8 +189,8 @@ export function AddWorldForm({ from = null, onClose, onAdded, onShowLocal, genVe
       )}
 
       <div className="modal-actions">
-        {onClose && (
-          <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>
+        {requestClose && (
+          <button type="button" className="btn btn-outline" onClick={requestClose} disabled={busy}>
             {t('Cancelar')}
           </button>
         )}

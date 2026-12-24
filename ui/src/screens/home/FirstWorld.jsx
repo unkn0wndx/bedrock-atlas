@@ -5,11 +5,15 @@ import { useEffect, useRef, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
 import { useCapabilities } from '../../api/capabilities.js';
 import { genForGame, loadGenVersions } from '../../api/generations.js';
+import { calmBehavior } from '../../components/calm-scroll.js';
 import Icon from '../../components/Icon.jsx';
 import WorldThumbnail from '../../components/WorldThumbnail.jsx';
 import { AddWorldForm } from '../dialogs/AddWorldDialog.jsx';
 import FeatureIcon from '../guide/FeatureIcon.jsx';
 import { perLanguage, t } from '../../../../core/i18n/index.mjs';
+
+/** Lo escrito en el formulario, mientras la app siga abierta: desde aquí se puede ir a la Guía y volver. */
+const draft = { current: null };
 
 const MAX_FOUND = 4;
 const HERE = perLanguage(() => ({ screen: 'home', label: t('Inicio') }));
@@ -127,6 +131,7 @@ export default function FirstWorld({ onNavigate, onOpenWorld, onWorldsChanged })
   }, []);
 
   async function onAdded(world) {
+    draft.current = null;
     await onWorldsChanged();
     onOpenWorld(world.id);
   }
@@ -138,6 +143,7 @@ export default function FirstWorld({ onNavigate, onOpenWorld, onWorldsChanged })
           <h1 className="page-title">{t('Aquí va tu mundo')}</h1>
           <p className="page-lead">{t('El mapa está en blanco hasta que le des una semilla.')}</p>
           <AddWorldForm
+            draft={draft}
             genVersions={genVersions}
             newestGenVersion={genVersions?.at(-1) ?? null}
             busy={busy}
@@ -145,7 +151,7 @@ export default function FirstWorld({ onNavigate, onOpenWorld, onWorldsChanged })
             submitLabel={t('Dibujar mi mapa')}
             onAdded={onAdded}
             onShowLocal={() => {
-              foundRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+              foundRef.current?.scrollIntoView({ block: 'start', behavior: calmBehavior() });
               foundRef.current?.focus({ preventScroll: true });
             }}
           />

@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
-import Modal from '../../components/Modal.jsx';
+import Modal, { useRequestClose } from '../../components/Modal.jsx';
 import { PlatformField, TextField, VersionField } from './WorldFields.jsx';
 import { readEditForm, versionOptions, versionValue } from './world-form.js';
 import { t } from '../../../../core/i18n/index.mjs';
@@ -45,6 +45,7 @@ export default function EditWorldDialog({ world, fromThisPc, onClose, onSaved, o
 }
 
 function EditWorldForm({ world, fromThisPc, onClose, onSaved, onWrongSeed, genVersions, newestGenVersion, busy, setBusy, onDirty }) {
+  const requestClose = useRequestClose();
   const options = versionOptions(genVersions, newestGenVersion);
   const [saved] = useState(() => versionValue(options, world.gameVersion));
   const [name, setName] = useState(world.name);
@@ -130,7 +131,7 @@ function EditWorldForm({ world, fromThisPc, onClose, onSaved, onWrongSeed, genVe
       )}
 
       <div className="modal-actions">
-        <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>
+        <button type="button" className="btn btn-outline" onClick={requestClose} disabled={busy}>
           {t('Cancelar')}
         </button>
         <button type="submit" className="btn btn-primary" disabled={busy}>

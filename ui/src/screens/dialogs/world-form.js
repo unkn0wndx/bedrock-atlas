@@ -54,6 +54,18 @@ export function versionValue(options, gameVersion) {
   return { choice: OTHER_VERSION, custom: version ?? '' };
 }
 
+/**
+ * Con qué empieza el formulario de agregar: los datos del mundo que se corrige (`from`), lo que se
+ * dejó escrito (`draft`) o vacío, con la última plataforma usada.
+ * @param {string[]} options
+ * @param {{ from?: { platform: string, name: string, seed: string, gameVersion: string|null }|null, draft?: object|null, lastPlatform?: string|null }} [sources]
+ * @returns {{ platform: string|null, name: string, seed: string, version: { choice: string, custom: string } }}
+ */
+export function startValues(options, { from = null, draft = null, lastPlatform = null } = {}) {
+  if (from) return { platform: from.platform, name: from.name, seed: from.seed, version: versionValue(options, from.gameVersion) };
+  return { platform: lastPlatform, name: '', seed: '', version: { choice: options[0], custom: '' }, ...draft };
+}
+
 /** Versión elegida o escrita (ver parseGameVersion). */
 export function readVersion({ choice, custom }) {
   return parseGameVersion(choice === OTHER_VERSION ? custom : choice);

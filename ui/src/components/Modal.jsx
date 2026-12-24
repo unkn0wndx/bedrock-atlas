@@ -2,10 +2,15 @@
 // en el teléfono) cierra, el foco se queda dentro (Tab y Mayús+Tab dan la vuelta) y al cerrar
 // vuelve a donde estaba. Con algo escrito (`dirty`), antes de cerrar pregunta si se descarta.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { useBackHandler } from './back-button.js';
 import Icon from './Icon.jsx';
 import { t } from '../../../core/i18n/index.mjs';
+
+const CloseContext = createContext(/** @type {(() => void)|null} */ (null));
+
+/** Para el botón «Cancelar» de adentro: cierra como la X, y con algo escrito pregunta antes. */
+export const useRequestClose = () => useContext(CloseContext);
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -17,7 +22,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  *   lead?: import('react').ReactNode,
  *   showClose?: boolean,         botón X arriba a la derecha
  *   busy?: boolean,              mientras trabaja, Escape y la X no cierran
- *   dirty?: boolean,             hay algo escrito: Escape, Atrás y la X preguntan antes de cerrar
+ *   dirty?: boolean,             hay algo escrito: Escape, Atrás, la X y «Cancelar» (useRequestClose) preguntan antes de cerrar
  *   wide?: boolean,              para una imagen
  *   initialFocus?: string,       selector del elemento que recibe el foco al abrir
  *   children: import('react').ReactNode,
@@ -32,7 +37,7 @@ export default function Modal({ open, onClose, title, lead, showClose = false, b
   const titleId = useId();
   const leadId = useId();
 
-  /** Escape, Atrás y la X. En la pregunta, regresan a lo que se estaba escribiendo. */
+  /** Escape, Atrás, la X y «Cancelar». En la pregunta, regresan a lo que se estaba escribiendo. */
   function requestClose() {
     if (busy) return;
     if (asking) keepWriting();
@@ -169,7 +174,7 @@ export default function Modal({ open, onClose, title, lead, showClose = false, b
           )}
           {/* Escondido, no quitado: lo escrito sigue ahí. */}
           <div className="modal-content" hidden={asking}>
-            {children}
+            <CloseContext.Provider value={requestClose}>{children}</CloseContext.Provider>
           </div>
         </>
       )}
