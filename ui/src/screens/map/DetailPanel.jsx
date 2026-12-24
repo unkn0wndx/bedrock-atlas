@@ -6,7 +6,6 @@
 // teclado pasa al título del panel, y Esc regresa al ícono.
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { useCapabilities } from '../../api/capabilities.js';
 import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { initialChoice } from '../../map/marker-style.mjs';
@@ -314,7 +313,6 @@ function StructureDetail({ item, unsaved, ready, wait, genVersion, spawn, titleR
 }
 
 function MarkerDetail({ marker, spawn, titleRef, onCopy, onEdit, onRemove, onRestyle, onClose }) {
-  const { backups } = useCapabilities();
   const confirm = useConfirm();
   const askId = useId();
   const facts = [
@@ -372,9 +370,7 @@ function MarkerDetail({ marker, spawn, titleRef, onCopy, onEdit, onRemove, onRes
       {confirm.open && (
         <div className="map-confirm" role="group" aria-labelledby={askId}>
           <span id={askId}>
-            {backups
-              ? t('¿Borrar “{name}” con su nota y lo que anotaste que guardas ahí? No se puede deshacer, salvo restaurando un respaldo.', { name: marker.name })
-              : t('¿Borrar “{name}” con su nota y lo que anotaste que guardas ahí? No se puede deshacer.', { name: marker.name })}
+            {t('¿Borrar “{name}” con su nota y lo que anotaste que guardas ahí? Al borrarlo, por unos segundos lo puedes deshacer.', { name: marker.name })}
           </span>
           <div className="map-btn-row">
             <button type="button" ref={confirm.cancelRef} className="map-btn-secondary" onClick={confirm.cancel}>

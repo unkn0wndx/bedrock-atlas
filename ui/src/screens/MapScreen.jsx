@@ -29,8 +29,9 @@ import { pointMenuItems, setDestination, toolDef } from '../map/map-tools.mjs';
 import MapView, { SLIME_MAX_BPP } from '../map/MapView.jsx';
 import { buildItems, coordsText, filterByStatus, markKey, progressOf, toItem } from '../map/marks.mjs';
 import { meShape } from '../map/here-tool.mjs';
+import { markerCopy, withMarkerId } from '../map/marker-undo.mjs';
 import { nearestStart } from '../map/nearest-tool.mjs';
-import { portalsPartlySavedNotice, portalsSavedNotice } from '../map/nether-tool.mjs';
+import { portalsPartlySavedNotice, portalsRemovedNotice, portalsSavedNotice } from '../map/nether-tool.mjs';
 import { LAYER_PIXEL_ICONS } from '../map/pixel-icons.mjs';
 import { portalsOf } from '../map/portals-tool.mjs';
 import { DIM_LABELS, isListedType, statusLabel, typeInfo } from '../map/structure-types.mjs';
@@ -337,6 +338,8 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     [worldArg, worldMarkers, marks, orphanKeys],
   );
   const [here, rememberHere] = useHere(world.id);
+  const latestRef = useRef(null);
+  latestRef.current = { here, dim };
   /** Qué estructura se ve justo en un punto (al tocar su pin, el punto es el suyo). */
   const shownItemsRef = useRef(shownItems);
   shownItemsRef.current = shownItems;
@@ -387,16 +390,30 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     copyToClipboard(text, t('Coordenadas copiadas: {text}', { text }));
   };
 
-  async function savePortals(list) {
+  /** `before`: los que ya se habían guardado, si es un reintento. "Deshacer" los quita todos. */
+  async function savePortals(list, before = []) {
     const { created, error } = await data.createMarkers(list);
+    const all = [...before, ...created];
     if (created.length) setLayer('markers', true);
     if (!error) {
       closeAlert('portals');
-      setNotice(portalsSavedNotice(created.length));
+      setNotice(portalsSavedNotice(all.length), all.length ? () => removePortals(all) : null);
       return;
     }
     const what = created.length ? portalsPartlySavedNotice(created.length) : t('No se pudieron guardar los portales');
-    fail('portals', what, error, () => savePortals(list.slice(created.length)));
+    fail('portals', what, error, () => savePortals(list.slice(created.length), all));
+  }
+
+  function removePortals(list) {
+    const left = [...list];
+    return attempt('portals', t('No se pudieron quitar los portales'), async () => {
+      while (left.length) {
+        await data.removeMarker(left[0].id);
+        const { id } = left.shift();
+        setSelection((s) => (s?.kind === 'marker' && s.id === id ? null : s));
+      }
+      setNotice(portalsRemovedNotice(list.length));
+    });
   }
 
   /** Guarda un marcador sin pasar por el diálogo ("Morí aquí"). Da null si no se pudo. */
@@ -526,7 +543,20 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     attempt(`marker-${marker.id}`, t('No se pudo borrar el marcador “{name}”', { name: marker.name }), async () => {
       await data.removeMarker(marker.id);
       setSelection((s) => (s?.kind === 'marker' && s.id === marker.id ? null : s));
-      setNotice(t('Marcador “{name}” borrado', { name: marker.name }));
+      setNotice(t('Marcador “{name}” borrado', { name: marker.name }), () => restoreMarker(marker));
+    });
+
+  /** "Deshacer" un borrado (marker-undo.mjs). */
+  const restoreMarker = (marker) =>
+    attempt(`marker-${marker.id}`, t('No se pudo recuperar el marcador “{name}”', { name: marker.name }), async () => {
+      const { created, error } = await data.createMarkers([markerCopy(marker)]);
+      if (error) throw error;
+      const [m] = created;
+      const now = latestRef.current; // pueden haber pasado segundos desde que se borró
+      if (now.here.dest?.markerId === marker.id) rememberHere(withMarkerId(now.here, marker.id, m.id));
+      toolSession.setTool((prev) => withMarkerId(prev, marker.id, m.id));
+      if (m.dim === now.dim) select({ kind: 'marker', id: m.id });
+      setNotice(t('Marcador “{name}” recuperado', { name: marker.name }));
     });
 
   // Las fotos se ven en Respaldos: donde no existe esa pantalla, no hay botón.

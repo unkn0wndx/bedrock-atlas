@@ -248,7 +248,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
       [t('Di de dónde sales'), t('En «Desde», elige un marcador, escribe X y Z o toca el mapa.')],
       [t('Di a dónde vas'), t('Haz lo mismo en «Hasta». Las dos posiciones son de la superficie.')],
       [t('Haz los portales'), t('Entra por el primero, camina en el Nether hasta el punto que te da y construye ahí el segundo.')],
-      [t('Guárdalos'), t('Con «Guardar los portales» quedan como marcadores en tu mapa.')],
+      [t('Guárdalos'), t('Con «Guardar los portales» quedan como marcadores en tu mapa. «Deshacer», en el aviso, los quita.')],
     ],
     note: t('El juego usa un portal que ya exista a 128 bloques o menos. En el End no funciona.'),
     words: t('portal viaje lejos rapido viajar tunel infierno octavo'),
@@ -870,7 +870,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     steps: [
       [t('Toca el marcador'), t('En el mapa, o búscalo por su nombre.')],
       [t('Toca «Editar»'), t('Cambia lo que quieras y toca «Guardar cambios».')],
-      [t('O «Borrar»'), t('Te pregunta antes de quitarlo.')],
+      [t('O «Borrar»'), t('Te pregunta antes de quitarlo. Si fue por error, toca «Deshacer» en el aviso.')],
     ],
     words: t('quitar cambiar mover eliminar renombrar'),
     asks: [t('me mudé de casa'), t('quiero quitar un marcador')],
