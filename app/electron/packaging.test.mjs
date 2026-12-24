@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { FALLBACK_LANGUAGE, LANGUAGES } from '../../core/i18n/index.mjs';
+import { withoutDevServer } from '../../ui/vite.config.mjs';
+import { CONTENT_SECURITY_POLICY } from './csp.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const builderConfig = read('../../electron-builder.yml');
@@ -94,4 +96,19 @@ test('main.mjs usa lifecycle.mjs: respaldo al cerrar, sincronización, respaldos
 
 test('todo lo que pide la ventana pasa por path-guard.mjs', () => {
   assert.match(mainSource, /async function dispatch\(name, args, event\) \{\n {2}paths\.check\(name, args\);\n {2}const value = await run\(name, args, event\);\n {2}paths\.learn\(name, value\);/);
+});
+
+// ---------- lo que puede cargar la ventana ----------
+
+test('la política de contenido es la misma en la página y en la cabecera de app://', () => {
+  const inPage = read('../../ui/index.html').match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
+  // Lo único de más en la página es la recarga en vivo; al compilar se quita.
+  assert.equal(inPage, CONTENT_SECURITY_POLICY.replace("connect-src 'self'", "connect-src 'self' ws://localhost:5173"));
+  assert.match(mainSource, /'content-security-policy': CONTENT_SECURITY_POLICY/);
+});
+
+test('la app compilada no se puede conectar al servidor de desarrollo', () => {
+  const html = withoutDevServer(read('../../ui/index.html'));
+  assert.ok(html.includes(CONTENT_SECURITY_POLICY));
+  assert.throws(() => withoutDevServer('<html></html>'), /cambió/, 'si la página cambia, compilar falla');
 });

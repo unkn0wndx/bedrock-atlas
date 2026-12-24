@@ -30,6 +30,7 @@ import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { API_METHODS } from '../../core/api/contract.mjs';
+import { CONTENT_SECURITY_POLICY } from './csp.mjs';
 import { createLifecycle } from './lifecycle.mjs';
 import { createPathGuard } from './path-guard.mjs';
 import { openWithRecovery } from './recover-database.mjs';
@@ -445,6 +446,7 @@ function registerAppProtocol() {
       return new Response(body, {
         headers: {
           'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream',
+          'content-security-policy': CONTENT_SECURITY_POLICY,
           'x-content-type-options': 'nosniff',
         },
       });
