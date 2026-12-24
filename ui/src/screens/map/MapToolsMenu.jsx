@@ -1,8 +1,8 @@
 // Menú del botón "Herramientas" del mapa (junto a "Medir"): las herramientas que sirven en
-// esta dimensión (toolsForDim en map-tools.mjs), con la abierta marcada. Tocar el mapa lo
+// esta dimensión y "Morí aquí" (toolMenuItems en map-tools.mjs), con la abierta marcada. Tocar el mapa lo
 // cierra sin quitar la selección ni elegir un pin.
 
-import { toolsForDim } from '../../map/map-tools.mjs';
+import { toolMenuItems } from '../../map/map-tools.mjs';
 import MapMenu from './MapMenu.jsx';
 import { t } from '../../../../core/i18n/index.mjs';
 
@@ -18,7 +18,7 @@ const toggle = () => document.querySelector('[data-tools-toggle]');
  * }} props
  */
 export default function MapToolsMenu({ anchor, dim, active, onStart, onClose }) {
-  const items = toolsForDim(dim).map((item) => ({ id: item.id, label: item.label, icon: item.icon, checked: active === item.id }));
+  const items = toolMenuItems(dim).map((item) => ({ ...item, checked: active === item.id }));
   return (
     <MapMenu
       anchor={anchor}

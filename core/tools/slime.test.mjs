@@ -5,7 +5,6 @@ import {
   isSlimeChunk,
   mtFirstOutput,
   nearestSlimeChunk,
-  slimeChunksAround,
   slimeSeed,
 } from './slime.mjs';
 
@@ -96,28 +95,6 @@ test('SLIME_MAX_Y: los slimes de chunk aparecen debajo de Y 40', () => {
   assert.equal(SLIME_MAX_Y, 40);
 });
 
-test('slimeChunksAround: coincide con revisar chunk por chunk', () => {
-  const p = { x: 120, z: -120 }; // chunk (7, -8)
-  const r = 6;
-  const got = slimeChunksAround(p, r);
-  const expected = [];
-  for (let cz = -8 - r; cz <= -8 + r; cz++) {
-    for (let cx = 7 - r; cx <= 7 + r; cx++) {
-      if (isSlimeChunk(cx, cz)) expected.push({ cx, cz, x: cx * 16, z: cz * 16 });
-    }
-  }
-  assert.deepEqual(got, expected);
-  assert.ok(got.length > 0);
-});
-
-test('slimeChunksAround: radio 0 solo revisa el chunk del punto; negativos con piso', () => {
-  // (-1, 5) está en el chunk (-1, 0), que es de slimes; su esquina es (-16, 0).
-  assert.deepEqual(slimeChunksAround({ x: -1, z: 5 }, 0), [{ cx: -1, cz: 0, x: -16, z: 0 }]);
-  assert.deepEqual(slimeChunksAround({ x: 0, z: 0 }, 0), []);
-  assert.throws(() => slimeChunksAround({ x: 0, z: 0 }, -1), RangeError);
-  assert.throws(() => slimeChunksAround({ x: 0, z: 0 }, 1.5), RangeError);
-});
-
 test('nearestSlimeChunk: si ya estás en uno, distancia 0', () => {
   assert.deepEqual(nearestSlimeChunk({ x: -16, z: 0 }), { cx: -1, cz: 0, x: -16, z: 0, distance: 0 });
   assert.deepEqual(nearestSlimeChunk({ x: -1, z: 15 }), { cx: -1, cz: 0, x: -16, z: 0, distance: 0 });
@@ -134,10 +111,14 @@ test('nearestSlimeChunk: ninguno más cerca dentro del radio', () => {
     const nx = Math.min(Math.max(p.x, near.x), near.x + 15);
     const nz = Math.min(Math.max(p.z, near.z), near.z + 15);
     assert.equal(near.distance, Math.hypot(p.x - nx, p.z - nz));
-    for (const c of slimeChunksAround(p, 10)) {
-      const cx = Math.min(Math.max(p.x, c.x), c.x + 15);
-      const cz = Math.min(Math.max(p.z, c.z), c.z + 15);
-      assert.ok(Math.hypot(p.x - cx, p.z - cz) >= near.distance);
+    const at = { cx: Math.floor(p.x / 16), cz: Math.floor(p.z / 16) };
+    for (let cz = at.cz - 10; cz <= at.cz + 10; cz++) {
+      for (let cx = at.cx - 10; cx <= at.cx + 10; cx++) {
+        if (!isSlimeChunk(cx, cz)) continue;
+        const x = Math.min(Math.max(p.x, cx * 16), cx * 16 + 15);
+        const z = Math.min(Math.max(p.z, cz * 16), cz * 16 + 15);
+        assert.ok(Math.hypot(p.x - x, p.z - z) >= near.distance);
+      }
     }
   }
 });

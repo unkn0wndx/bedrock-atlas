@@ -55,14 +55,16 @@ export function ToggleTile({ icon, label, on, hint, count, title, warn, onClick,
  *   onHideAll: (types: string[]) => void,
  *   extras: { key: string, label: string, on: boolean, icon: import('react').ReactNode, hint?: string|null, onToggle: () => void }[],
  *   gridOn?: boolean,
- *   emptyHint?: string|null,
+ *   emptyHint?: ReturnType<typeof import('../../map/type-filter.mjs').emptyViewHint>|null,
+ *   onFind?: (type: string) => void,
  *   openKey?: number,
  * }} props
  * openKey: al subir, abre el panel (lo pide otra pantalla: map-intent.mjs).
  * emptyHint: qué hacer si no hay ninguna estructura a la vista (se dice junto al botón).
+ * onFind: busca el más cercano de un tipo.
  * Con la cuadrícula prendida (gridOn) el botón se corre para no tapar sus etiquetas.
  */
-export default function StructureFilter({ sections, enabled, farTypes, onToggleType, onShowAll, onHideAll, extras, gridOn = false, emptyHint = null, openKey = 0 }) {
+export default function StructureFilter({ sections, enabled, farTypes, onToggleType, onShowAll, onHideAll, extras, gridOn = false, emptyHint = null, onFind, openKey = 0 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const buttonRef = useRef(null);
@@ -131,8 +133,13 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
         </button>
         {(anyFar || emptyHint) && !open && (
           <span className="map-filter-hint" role="status">
-            {anyFar ? t('Acércate para ver más estructuras') : emptyHint}
+            {anyFar ? t('Acércate para ver más estructuras') : emptyHint.text}
           </span>
+        )}
+        {!anyFar && emptyHint?.find === 'end_city' && !open && (
+          <button type="button" className="map-btn-secondary map-filter-find" onClick={() => onFind(emptyHint.find)}>
+            {t('Ir a la ciudad del End más cercana')}
+          </button>
         )}
       </div>
 

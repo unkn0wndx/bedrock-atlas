@@ -24,13 +24,14 @@ import { atlas } from '../api/atlas.js';
 import { screenAvailable, useCapabilities } from '../api/capabilities.js';
 import { useBackHandler } from '../components/back-button.js';
 import { Icon, MarkerShape, PixelIcon } from '../map/icons.jsx';
-import { deathDraft, intentDim, intentNotice, intentStart, targetProblem } from '../map/map-intent.mjs';
-import { pointMenuItems, setDestination, toolDef } from '../map/map-tools.mjs';
+import { deathDraft, findIntent, intentDim, intentNotice, intentStart, targetProblem } from '../map/map-intent.mjs';
+import { netherStart, pointMenuItems, setDestination, slimeStart, toolDef } from '../map/map-tools.mjs';
 import MapView, { SLIME_MAX_BPP } from '../map/MapView.jsx';
 import { buildItems, coordsText, filterByStatus, markKey, progressOf, toItem } from '../map/marks.mjs';
 import { meShape } from '../map/here-tool.mjs';
+import { markerCopy, withMarkerId } from '../map/marker-undo.mjs';
 import { nearestStart } from '../map/nearest-tool.mjs';
-import { portalsPartlySavedNotice, portalsSavedNotice } from '../map/nether-tool.mjs';
+import { portalsPartlySavedNotice, portalsRemovedNotice, portalsSavedNotice } from '../map/nether-tool.mjs';
 import { LAYER_PIXEL_ICONS } from '../map/pixel-icons.mjs';
 import { portalsOf } from '../map/portals-tool.mjs';
 import { DIM_LABELS, isListedType, statusLabel, typeInfo } from '../map/structure-types.mjs';
@@ -109,8 +110,8 @@ function EmptyState({ onNavigate }) {
             ? t('Agrega un mundo de esta PC, o escribe la semilla de uno de consola o teléfono, para ver su mapa.')
             : t('Agrega un mundo escribiendo su semilla para ver su mapa.')}
         </p>
-        <button type="button" className="map-btn-primary" onClick={() => onNavigate?.('worlds')}>
-          {t('Ir a Mis mundos')}
+        <button type="button" className="map-btn-primary" onClick={() => onNavigate?.('worlds', { params: { open: 'add' } })}>
+          {t('Agregar mundo')}
         </button>
       </div>
     </div>
@@ -130,6 +131,7 @@ export default function MapScreen({ world, settings, onNavigate, onSettingsChang
       onSettingsChanged={onSettingsChanged}
       client={engine.client}
       tileStore={engine.tileStore}
+      structures={engine.structures}
       engineError={engine.error}
       dataVersion={dataVersion}
       intent={intent}
@@ -139,17 +141,25 @@ export default function MapScreen({ world, settings, onNavigate, onSettingsChang
   );
 }
 
-function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engineError, dataVersion, intent, onIntentDone, returnTo }) {
+function WorldMap({ world, settings, onSettingsChanged, client, tileStore, structures, engineError, dataVersion, intent: asked, onIntentDone: onAskedDone, returnTo }) {
   const caps = useCapabilities();
   const mapRef = useRef(null);
   const bodyRef = useRef(null);
   const worldArg = useMemo(() => ({ seed: world.seed, genVersion: world.genVersion }), [world.seed, world.genVersion]);
 
+  /** Lo que hay que abrir: lo que pidió otra pantalla o la búsqueda de este mapa. */
+  const [found, setFound] = useState(null);
+  const intent = asked ?? found;
+  const onIntentDone = () => {
+    setFound(null);
+    onAskedDone?.();
+  };
+
   const memory = useViewMemory(world.id, worldKeyOf(world));
   const [dim, setDim] = useState(memory.dim);
   const [selection, setSelection] = useState(memory.selection);
   const [viewInfo, setViewInfo] = useState(null);
-  const { notice, setNotice, alerts, closeAlert, fail, attempt } = useNotices();
+  const { notice, setNotice, undoNotice, alerts, closeAlert, fail, attempt } = useNotices();
 
   const typeChoices = useTypeChoices(settings);
   const statusFilter = useStatusFilter();
@@ -222,7 +232,23 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
 
   const bpp = viewInfo?.bpp ?? DEFAULT_BPP;
   const active = useMemo(() => activeTypesFor(typesHere, enabled, bpp), [typesHere, enabled, bpp]);
-  const predictions = useStructurePredictions(client, worldArg, dim, active.predicted, viewInfo?.rect ?? null);
+  const onStructuresError = useCallback(
+    (err, retry) =>
+      fail('structures', t('No se pudieron calcular las estructuras de una parte del mapa'), err, () => {
+        closeAlert('structures');
+        retry();
+      }),
+    [fail, closeAlert],
+  );
+  const onTileError = useCallback(
+    (err) =>
+      fail('tiles', t('No se pudo calcular una parte del mapa'), err, () => {
+        closeAlert('tiles');
+        mapRef.current?.retryTiles();
+      }),
+    [fail, closeAlert],
+  );
+  const predictions = useStructurePredictions(client, worldArg, dim, active.predicted, viewInfo?.rect ?? null, structures, onStructuresError);
   const items = useMemo(
     () =>
       viewInfo
@@ -320,6 +346,8 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     [worldArg, worldMarkers, marks, orphanKeys],
   );
   const [here, rememberHere] = useHere(world.id);
+  const latestRef = useRef(null);
+  latestRef.current = { here, dim };
   /** Qué estructura se ve justo en un punto (al tocar su pin, el punto es el suyo). */
   const shownItemsRef = useRef(shownItems);
   shownItemsRef.current = shownItems;
@@ -331,7 +359,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     dim,
     client,
     world: toolWorld,
-    saved: () => ({ nearest: nearestStart(here.me, dim, centerOfView()), here }),
+    saved: () => ({ nearest: nearestStart(here.me, dim, centerOfView()), here, nether: netherStart(here.me), slime: slimeStart(here.me) }),
     camera,
     viewRect,
     covered: layout === 'sheet',
@@ -370,16 +398,30 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     copyToClipboard(text, t('Coordenadas copiadas: {text}', { text }));
   };
 
-  async function savePortals(list) {
+  /** `before`: los que ya se habían guardado, si es un reintento. "Deshacer" los quita todos. */
+  async function savePortals(list, before = []) {
     const { created, error } = await data.createMarkers(list);
+    const all = [...before, ...created];
     if (created.length) setLayer('markers', true);
     if (!error) {
       closeAlert('portals');
-      setNotice(portalsSavedNotice(created.length));
+      setNotice(portalsSavedNotice(all.length), all.length ? () => removePortals(all) : null);
       return;
     }
     const what = created.length ? portalsPartlySavedNotice(created.length) : t('No se pudieron guardar los portales');
-    fail('portals', what, error, () => savePortals(list.slice(created.length)));
+    fail('portals', what, error, () => savePortals(list.slice(created.length), all));
+  }
+
+  function removePortals(list) {
+    const left = [...list];
+    return attempt('portals', t('No se pudieron quitar los portales'), async () => {
+      while (left.length) {
+        await data.removeMarker(left[0].id);
+        const { id } = left.shift();
+        setSelection((s) => (s?.kind === 'marker' && s.id === id ? null : s));
+      }
+      setNotice(portalsRemovedNotice(list.length));
+    });
   }
 
   /** Guarda un marcador sin pasar por el diálogo ("Morí aquí"). Da null si no se pudo. */
@@ -457,6 +499,13 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     : null;
   const failedEdit = selectedItem ? data.failures.find((f) => f.item.dim === selectedItem.dim && f.item.key === selectedItem.key) ?? null : null;
 
+  /** Quita la posición corregida; el aviso la puede devolver. */
+  const uncorrect = async (item) => {
+    const { realX, realY, realZ } = item.mark;
+    if (!(await data.saveMark(item, { realX: null, realY: null, realZ: null }))) return;
+    setNotice(t('Regresó a donde dice el mapa'), () => data.saveMark(item, { realX, realY, realZ }));
+  };
+
   const clearMark = async (item) => {
     const ok = await data.clearMark(item);
     if (ok) {
@@ -502,7 +551,20 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     attempt(`marker-${marker.id}`, t('No se pudo borrar el marcador “{name}”', { name: marker.name }), async () => {
       await data.removeMarker(marker.id);
       setSelection((s) => (s?.kind === 'marker' && s.id === marker.id ? null : s));
-      setNotice(t('Marcador “{name}” borrado', { name: marker.name }));
+      setNotice(t('Marcador “{name}” borrado', { name: marker.name }), () => restoreMarker(marker));
+    });
+
+  /** "Deshacer" un borrado (marker-undo.mjs). */
+  const restoreMarker = (marker) =>
+    attempt(`marker-${marker.id}`, t('No se pudo recuperar el marcador “{name}”', { name: marker.name }), async () => {
+      const { created, error } = await data.createMarkers([markerCopy(marker)]);
+      if (error) throw error;
+      const [m] = created;
+      const now = latestRef.current; // pueden haber pasado segundos desde que se borró
+      if (now.here.dest?.markerId === marker.id) rememberHere(withMarkerId(now.here, marker.id, m.id));
+      toolSession.setTool((prev) => withMarkerId(prev, marker.id, m.id));
+      if (m.dim === now.dim) select({ kind: 'marker', id: m.id });
+      setNotice(t('Marcador “{name}” recuperado', { name: marker.name }));
     });
 
   // Las fotos se ven en Respaldos: donde no existe esa pantalla, no hay botón.
@@ -583,7 +645,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     setPendingPick({ ...r, dim: r.dim ?? dim });
   };
 
-  // Lo que pidió otra pantalla al abrir el mapa (map-intent.mjs). Se hace una vez, cuando ya se
+  // Lo que pidió otra pantalla al abrir el mapa, o la búsqueda (map-intent.mjs). Se hace una vez, cuando ya se
   // sabe dónde está la vista y, para buscar una estructura, cuáles calcula el motor aquí.
   const placed = Boolean(viewInfo) && Boolean(memory.view || spawnOverworld || spawnState.error);
   const typesReady = typesState.value?.dim === dim;
@@ -636,6 +698,9 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
         break;
       case 'goto':
         setGoTo(centerOfView());
+        break;
+      case 'spawn':
+        if (spawn) camera.centerOn(spawn.x, spawn.z);
         break;
       case 'search':
         setSearchAsk({ text: asked.text ?? '', key: Date.now() });
@@ -741,7 +806,12 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   // Con el panel de abajo va fuera del mapa: adentro, el panel lo taparía (map.css).
   const toast = (
     <div className="map-toast" role="status" aria-live="polite" data-map-overlay data-empty={notice ? undefined : 'true'}>
-      {notice}
+      <span>{notice?.text}</span>
+      {notice?.undo && (
+        <button type="button" className="map-toast-undo" onClick={undoNotice}>
+          {t('Deshacer')}
+        </button>
+      )}
     </div>
   );
 
@@ -758,10 +828,12 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
         search={
           <MapSearch
             worldId={world.id}
+            genVersion={world.genVersion}
             dim={dim}
             scope={{ types: typesHere, enabled, farTypes: active.farTypes, items: zoneItems, center }}
             onPick={onSearchPick}
             onShowType={showType}
+            onDo={setFound}
             ask={searchAsk}
           />
         }
@@ -800,6 +872,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
             showSlimeChunks={slimes && dim === 'overworld'}
             showTerrain={terrain && dim === 'overworld'}
             onViewChange={onViewChange}
+            onTileError={onTileError}
             onCenterSpawn={() => spawn && camera.centerOn(spawn.x, spawn.z)}
             onGoTo={() => setGoTo(centerOfView())}
             onSnapshot={canSnapshot ? saveSnapshot : undefined}
@@ -832,6 +905,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
               gridOn={layers.grid}
               openKey={filterKey}
               emptyHint={nothingInView && center ? emptyViewHint({ dim, bpp, center }) : null}
+              onFind={(type) => setFound(findIntent({ kind: 'structure', id: type, dim }))}
             />
             {(engineError || data.error) && (
               <div className="map-error" role="alert" data-map-overlay>
@@ -851,6 +925,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
                 onAction={(id, p) => {
                   setPointMenu(null);
                   if (id === 'marker') setMarkerDialog({ x: p.x, y: null, z: p.z });
+                  else if (id === 'death') setMarkerDialog(deathDraft(here.me, dim, new Date(), p));
                   else if (id === 'copy') copyCoords(p.x, null, p.z);
                   else toolSession.fromMenu(id, p);
                 }}
@@ -864,7 +939,8 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
                 active={tool?.id ?? null}
                 onStart={(id) => {
                   setToolsMenu(null);
-                  if (tool?.id !== id) toolSession.begin(id);
+                  if (id === 'death') runIntent({ type: 'death' });
+                  else if (tool?.id !== id) toolSession.begin(id);
                 }}
                 onClose={closeToolsMenu}
               />
@@ -905,6 +981,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
               selection={selection}
               onSave={data.saveMark}
               onRetrySave={() => failedEdit && data.retryMark(failedEdit.id)}
+              onUncorrect={uncorrect}
               onClearMark={clearMark}
               onCopy={copyCoords}
               onMarkerHere={(p) => setMarkerDialog(p)}

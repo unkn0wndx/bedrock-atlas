@@ -34,19 +34,54 @@ export function assertPoint(p, name = 'point') {
 // Convierte -0 en 0 para que los resultados se comparen y muestren bien.
 const clean = (v) => v + 0;
 
+/** Los guiones que se cuelan al copiar de una página, como el menos de siempre. */
+const plainMinus = (text) => text.replace(/[\u2212\u2013]/g, '-');
+
+/** Un número con comas de miles ("1,240", "-3,500,000"): cada coma, con tres cifras y sin espacio. */
+const THOUSANDS = /(?<![\d.,])\d{1,3}(?:,\d{3})+(?!\d|,\d)/g;
+const withoutThousands = (text) => text.replace(THOUSANDS, (n) => n.replaceAll(',', ''));
+
 /**
- * Lee una coordenada escrita por el usuario: un entero con signo opcional ("-120", "+5", " 64 ").
- * Acepta también el signo menos tipográfico (−). Devuelve `null` si está vacía, no es un entero o
- * queda fuera del mundo (MAX_COORDINATE).
+ * Lee una coordenada escrita por el usuario: un entero con signo opcional ("-120", "+5", " 64 ",
+ * "1,240"). `problem` dice por qué no sirve: está vacía, no es un entero o queda fuera del mundo.
  * @param {string} text
- * @returns {number|null}
+ * @returns {{ value: number, problem: null } | { value: null, problem: 'empty'|'invalid'|'range' }}
  */
-export function parseCoordinate(text) {
+export function readCoordinate(text) {
+  const written = typeof text === 'string' ? withoutThousands(plainMinus(text)).trim() : '?';
+  if (written === '') return { value: null, problem: 'empty' };
+  if (!/^[+-]?\d+$/.test(written)) return { value: null, problem: 'invalid' };
+  const value = Number(written);
+  return Math.abs(value) <= MAX_COORDINATE ? { value: clean(value), problem: null } : { value: null, problem: 'range' };
+}
+
+/** Lo mismo cuando no importa el porqué: `null` si no se puede usar. @returns {number|null} */
+export const parseCoordinate = (text) => readCoordinate(text).value;
+
+const NUMBER = /^[-+]?\d+(\.\d+)?$/;
+
+/**
+ * Coordenadas escritas de cualquier forma en la que se suelen copiar: "184 -96",
+ * "184, 70, -96", "X 184 · Z -96", "184 ~ -96", "Posición: 184, 70, -96", "1,240, -500".
+ * Con dos números son X y Z; con tres, X, Y y Z.
+ * @param {string} text
+ * @returns {{ x: number, y: number|null, z: number }|null}
+ */
+export function parseCoords(text) {
   if (typeof text !== 'string') return null;
-  const m = /^\s*([+\-\u2212]?)(\d+)\s*$/.exec(text);
-  if (!m) return null;
-  const value = Number(m[2]) * (m[1] === '-' || m[1] === '\u2212' ? -1 : 1);
-  return Math.abs(value) <= MAX_COORDINATE ? clean(value) : null;
+  const parts = withoutThousands(plainMinus(text))
+    .replace(/^[^\d:~+-]*:/, '')
+    .replace(/\b[xyz]\s*[:=]?\s*(?=[-+~\d])/gi, ' ')
+    .split(/[\s,;·/()[\]]+/)
+    .filter(Boolean);
+  if (parts.length !== 2 && parts.length !== 3) return null;
+  const [px, py, pz] = parts.length === 3 ? parts : [parts[0], '~', parts[1]];
+  if (!NUMBER.test(px) || !NUMBER.test(pz) || !(py === '~' || NUMBER.test(py))) return null;
+  const block = (s) => clean(Math.floor(Number(s)));
+  const x = block(px);
+  const z = block(pz);
+  if (Math.abs(x) > MAX_COORDINATE || Math.abs(z) > MAX_COORDINATE) return null;
+  return { x, y: py === '~' ? null : block(py), z };
 }
 
 /**

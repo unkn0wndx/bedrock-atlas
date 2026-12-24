@@ -12,7 +12,7 @@ export default function WorldSwitch({ world, onOpen }) {
     <button type="button" className="world-switch" onClick={onOpen} title={t('Cambiar de mundo')}>
       {world ? (
         <>
-          <WorldThumbnail world={world} className="world-switch-thumb" />
+          <WorldThumbnail world={world} size="small" className="world-switch-thumb" />
           <span className="world-switch-text">
             <span className="visually-hidden">{t('Mundo actual:')} </span>
             <span className="world-switch-name">{world.name}</span>

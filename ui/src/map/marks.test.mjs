@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildItems, coordsText, filterByStatus, indexMarks, markKey, markPayload, onlyUnchecked, orphanMarks, parseCoord, parseHiddenStatuses, progressOf, toItem, toggleStatus } from './marks.mjs';
+import { buildItems, coordsText, filterByStatus, indexMarks, markKey, markPayload, onlyUnchecked, orphanMarks, parseHiddenStatuses, progressOf, toItem, toggleStatus } from './marks.mjs';
 
 const mark = (type, predX, predZ, status, extra = {}) => ({
   dim: 'overworld',
@@ -55,6 +55,13 @@ test('una estructura movida se dibuja en su posición real y guarda la predicha'
   assert.deepEqual([it.x, it.z, it.predX, it.predZ], [-168, -904, -200, -856]);
   // "Movida" sin coordenadas reales todavía se dibuja en la predicha.
   assert.equal(toItem('village', 1, 2, mark('village', 1, 2, 'moved')).moved, false);
+  // Completarla (o cualquier otro estado) no la regresa a donde se predijo.
+  for (const status of ['unchecked', 'found', 'completed', 'missing']) {
+    const it = toItem('village', 1, 2, mark('village', 1, 2, status, { realX: 30, realZ: 40 }));
+    assert.deepEqual([it.x, it.z, it.moved, it.status], [30, 40, true, status]);
+  }
+  // Sin cambio de lugar no hay nada corregido.
+  assert.equal(toItem('village', 1, 2, mark('village', 1, 2, 'found', { realX: 1, realZ: 2 })).moved, false);
 });
 
 test('las marcas salen aunque esa capa esté demasiado lejos para predecir', () => {
@@ -126,15 +133,9 @@ test('pasar a "Movida" parte de la posición predicha', () => {
   assert.deepEqual([q.realX, q.realZ], [80, 140]);
 });
 
-test('coordenadas: texto para copiar y lectura de campos', () => {
+test('coordenadas: texto para copiar', () => {
   assert.equal(coordsText(136, null, -264), '136 ~ -264');
   assert.equal(coordsText(136, 64, -264), '136 64 -264');
-  assert.equal(parseCoord(''), null);
-  assert.equal(parseCoord('  -904 '), -904);
-  assert.equal(parseCoord('+12'), 12);
-  assert.ok(Number.isNaN(parseCoord('12.5')));
-  assert.ok(Number.isNaN(parseCoord('abc')));
-  assert.ok(Number.isNaN(parseCoord('99999999999')));
 });
 
 test('el filtro por estado oculta lo pedido y nunca las huérfanas', () => {

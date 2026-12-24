@@ -1,7 +1,6 @@
 // Hooks que piden datos al motor (en el worker) para la pantalla del mapa.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { LruCache } from './tile-cache.mjs';
+import { useEffect, useMemo, useState } from 'react';
 import { structureTilesForRect } from './view.mjs';
 
 /**
@@ -12,18 +11,19 @@ const MAX_STRUCTURE_TILES = 200;
 
 /**
  * Estructuras predichas del área, pedidas por cuadros de STRUCTURE_TILE bloques y
- * guardadas por (generación, seed, dimensión, tipo, cuadro).
+ * guardadas en `cache` por (generación, seed, dimensión, tipo, cuadro).
  * @param {import('./engine-client.mjs').EngineClient|null} client
  * @param {{ seed: string, genVersion: string }|null} world
  * @param {string} dim
  * @param {Set<string>} types
  * @param {import('./view.mjs').Rect|null} rect
+ * @param {import('./tile-cache.mjs').LruCache|null} cache
+ * @param {(err: Error, retry: () => void) => void} [onError]  no se pudieron calcular; `retry` las pide otra vez
  * @returns {{ type: string, x: number, z: number }[]}
  */
-export function useStructurePredictions(client, world, dim, types, rect) {
-  const cacheRef = useRef(null);
-  if (!cacheRef.current) cacheRef.current = new LruCache(6000);
+export function useStructurePredictions(client, world, dim, types, rect, cache, onError) {
   const [version, setVersion] = useState(0);
+  const [attempt, setAttempt] = useState(0);
 
   const worldKey = world ? `${world.genVersion}|${world.seed}` : '';
   const typeList = useMemo(() => [...types].sort(), [types]);
@@ -36,8 +36,7 @@ export function useStructurePredictions(client, world, dim, types, rect) {
   const tilesKey = tiles.map((t) => `${t.sx},${t.sz}`).join(';');
 
   useEffect(() => {
-    if (!client || !worldKey || !tiles.length || !typeList.length) return;
-    const cache = cacheRef.current;
+    if (!client || !cache || !worldKey || !tiles.length || !typeList.length) return;
     const worldArg = { seed: world.seed, genVersion: world.genVersion };
     for (const t of tiles) {
       const missing = typeList.filter((type) => !cache.has(`${worldKey}|${dim}|${type}|${t.sx}|${t.sz}`));
@@ -53,14 +52,17 @@ export function useStructurePredictions(client, world, dim, types, rect) {
           for (const type of missing) cache.set(`${worldKey}|${dim}|${type}|${t.sx}|${t.sz}`, res[type] ?? []);
           setVersion((v) => v + 1);
         })
-        .catch(() => {});
+        .catch((err) => {
+          // Si el motor no arrancó, ya lo avisa client.onFailure.
+          if (!client.failure) onError?.(err, () => setAttempt((n) => n + 1));
+        });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, worldKey, dim, typesKey, tilesKey]);
+  }, [client, cache, worldKey, dim, typesKey, tilesKey, attempt]);
 
   return useMemo(() => {
-    const cache = cacheRef.current;
     const out = [];
+    if (!cache) return out;
     for (const t of tiles) {
       for (const type of typeList) {
         const list = cache.get(`${worldKey}|${dim}|${type}|${t.sx}|${t.sz}`);
@@ -69,7 +71,7 @@ export function useStructurePredictions(client, world, dim, types, rect) {
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version, worldKey, dim, typesKey, tilesKey]);
+  }, [version, cache, worldKey, dim, typesKey, tilesKey]);
 }
 
 /**

@@ -18,7 +18,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { deathMarker } from '../../map/here-tool.mjs';
-import { pointFromView, setDestination, setMe, setNearest, setNetherPoint, stepNearest, waitFor } from '../../map/map-tools.mjs';
+import { ME_ID, pointFromView, setDestination, setMe, pickPoint, setNearest, setNetherPoint, stepNearest, waitFor } from '../../map/map-tools.mjs';
 import { removeLastPoint } from '../../map/measure.mjs';
 import { nearestCopyText, nearestCount, nearestOptions, originPlaces, targetLabel } from '../../map/nearest-tool.mjs';
 import { netherCopyText, portalMarkersToSave } from '../../map/nether-tool.mjs';
@@ -26,7 +26,7 @@ import { fixMarker, rowPoints } from '../../map/portals-tool.mjs';
 import { slimeCopyText } from '../../map/slime-tool.mjs';
 import { typeInfo } from '../../map/structure-types.mjs';
 import { useEngineValue } from '../../map/use-structures.mjs';
-import { markerName } from '../tools/text.js';
+import { markerName } from '../../map/tool-text.js';
 import HereToolPanel from './HereToolPanel.jsx';
 import MeasurePanel from './MeasurePanel.jsx';
 import NearestToolPanel from './NearestToolPanel.jsx';
@@ -44,13 +44,20 @@ function MeasureTool({ session, data }) {
 
 function NetherTool({ session, data }) {
   const { tool, setTool, result, type, end } = session;
-  const { worldMarkers, onSavePortals, onCopy } = data;
+  const { me, worldMarkers, onSavePortals, onCopy } = data;
   const [saving, setSaving] = useState(false);
 
-  // Lugares para elegir: los de la superficie y después los del Nether.
-  const places = useMemo(() => [...worldMarkers.filter((m) => m.dim === 'overworld'), ...worldMarkers.filter((m) => m.dim === 'nether')], [worldMarkers]);
+  // Lugares para elegir: "Tú", los de la superficie y después los del Nether.
+  const places = useMemo(
+    () => [
+      ...(me && me.dim !== 'end' ? [{ ...me, id: ME_ID, label: t('Tú') }] : []),
+      ...['overworld', 'nether'].flatMap((dim) => worldMarkers.filter((m) => m.dim === dim).map((m) => ({ id: m.id, dim, x: m.x, z: m.z, label: markerName(m) }))),
+    ],
+    [me, worldMarkers],
+  );
   const markerOf = useCallback((id) => (id ? worldMarkers.find((m) => m.id === id) ?? null : null), [worldMarkers]);
-  /** Nombre del lugar de un punto: el de su marcador o el de su estructura. null si es un punto suelto. */
+  /** Nombre del lugar de un punto: el de su marcador o el de su estructura. null si es un punto suelto
+   *  o "Tú": los portales que se guardan no se llaman "Portal de Tú". */
   const nameOf = (key) => {
     const marker = markerOf(tool[`${key}Id`]);
     if (marker) return markerName(marker);
@@ -89,10 +96,17 @@ function NetherTool({ session, data }) {
 
 function SlimeTool({ session, data }) {
   const { tool, setTool, result, type, showFocus, end } = session;
+  const { me, worldMarkers } = data;
+  const places = useMemo(() => originPlaces(me, worldMarkers, 'overworld'), [me, worldMarkers]);
   return (
     <SlimeToolPanel
       tool={tool}
       result={result}
+      places={places}
+      onPlace={(id) => {
+        const place = places.find((p) => p.id === id);
+        if (place) setTool((prev) => pickPoint({ ...prev, waiting: 'origin' }, place, 'overworld', { markerId: id }));
+      }}
       onTypePoint={(p) => type('origin', p)}
       onWait={() => setTool((prev) => waitFor(prev, 'origin'))}
       onFocus={showFocus}

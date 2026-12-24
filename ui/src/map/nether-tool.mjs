@@ -133,6 +133,11 @@ export function portalsSavedNotice(count) {
   return tn(count, 'Se guardó {n} portal en tus marcadores', 'Se guardaron {n} portales en tus marcadores');
 }
 
+/** Aviso después de deshacer lo guardado. */
+export function portalsRemovedNotice(count) {
+  return tn(count, 'Se quitó {n} portal de tus marcadores', 'Se quitaron {n} portales de tus marcadores');
+}
+
 /** Aviso si algo falló a la mitad: los que sí se guardaron se quedan. */
 export function portalsPartlySavedNotice(count) {
   return tn(count, 'Se guardó {n} portal en tus marcadores. Los demás no', 'Se guardaron {n} portales en tus marcadores. Los demás no');

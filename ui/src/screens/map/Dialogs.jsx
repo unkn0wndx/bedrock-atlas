@@ -9,13 +9,14 @@ import { useBackHandler } from '../../components/back-button.js';
 import { Icon } from '../../map/icons.jsx';
 import { MarkerPinShape } from '../../map/MarkerBadge.jsx';
 import { initialChoice, stylePatch } from '../../map/marker-style.mjs';
-import { parseCoord } from '../../map/marks.mjs';
 import { DIM_LABELS, MARKER_CATEGORY_LABELS } from '../../map/structure-types.mjs';
+import { coordinateProblem } from '../../map/tool-text.js';
 import { NAME_MAX, NOTE_MAX, limitHint } from '../../map/text-limits.mjs';
 import { ColorPicker, IconPicker } from './MarkerStylePicker.jsx';
 import { rescueFocus } from './rescue-focus.js';
 import SignedNumberInput from './SignedNumberInput.jsx';
 import { useConfirm } from './use-confirm.js';
+import { readCoordinate } from '../../../../core/tools/coords.mjs';
 import { t } from '../../../../core/i18n/index.mjs';
 
 /** @param {() => void} onDismiss  Esc o "atrás": cierra, o pregunta antes */
@@ -78,16 +79,20 @@ function Field({ label, children, hint, error }) {
   );
 }
 
-/** Campo de una coordenada. `axis` nombra el botón que le cambia el signo. */
-function CoordField({ axis, label = axis, value, bad, onChange, ...rest }) {
+/**
+ * Campo de una coordenada. `axis` nombra el botón que le cambia el signo y `error` dice qué tiene
+ * de malo lo escrito.
+ */
+function CoordField({ axis, label = axis, value, error, onChange, ...rest }) {
   const id = useId();
+  const bad = Boolean(error);
   return (
     <div className="map-dialog-field">
       <label htmlFor={id}>{label}</label>
       <SignedNumberInput id={id} axis={axis} aria-label={label} value={value} aria-invalid={bad || undefined} aria-describedby={bad ? `${id}-error` : undefined} onChange={onChange} {...rest} />
       {bad && (
         <small id={`${id}-error`} className="map-field-error" role="alert">
-          {t('Número entero')}
+          {error}
         </small>
       )}
     </div>
@@ -143,18 +148,18 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
     discard.cancel();
   }
 
-  const px = parseCoord(x);
-  const py = parseCoord(y);
-  const pz = parseCoord(z);
+  const px = readCoordinate(x);
+  const py = readCoordinate(y);
+  const pz = readCoordinate(z);
   const badName = name.trim() === '';
-  const badX = !Number.isFinite(px);
-  const badZ = !Number.isFinite(pz);
-  const badY = py !== null && !Number.isFinite(py);
+  const errorX = coordinateProblem(px.problem);
+  const errorY = py.problem === 'empty' ? null : coordinateProblem(py.problem);
+  const errorZ = coordinateProblem(pz.problem);
 
   async function submit(e) {
     e.preventDefault();
     setTried(true);
-    if (badName || badX || badZ || badY) {
+    if (badName || errorX || errorY || errorZ) {
       focusFirstBad(ref);
       return;
     }
@@ -164,9 +169,9 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
       await onSubmit({
         name: name.trim(),
         category,
-        x: px,
-        y: py,
-        z: pz,
+        x: px.value,
+        y: py.value,
+        z: pz.value,
         note: note.trim() || null,
         contents: contents.trim() || null,
         ...(death ? { dim } : {}),
@@ -192,9 +197,9 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
         </Field>
       )}
       <div className="map-dialog-row">
-        <CoordField axis="X" value={x} bad={tried && badX} onChange={setX} data-autofocus={death ? '' : undefined} />
-        <CoordField axis="Y" label={t('Y (opcional)')} value={y} bad={tried && badY} onChange={setY} />
-        <CoordField axis="Z" value={z} bad={tried && badZ} onChange={setZ} />
+        <CoordField axis="X" value={x} error={tried && errorX} onChange={setX} data-autofocus={death ? '' : undefined} />
+        <CoordField axis="Y" label={t('Y (opcional)')} value={y} error={tried && errorY} onChange={setY} />
+        <CoordField axis="Z" value={z} error={tried && errorZ} onChange={setZ} />
       </div>
     </>
   );
@@ -278,19 +283,19 @@ export function GoToDialog({ initial, dimLabel, onGo, onClose }) {
   const [x, setX] = useState(String(initial.x));
   const [z, setZ] = useState(String(initial.z));
   const [tried, setTried] = useState(false);
-  const px = parseCoord(x);
-  const pz = parseCoord(z);
-  const badX = !Number.isFinite(px);
-  const badZ = !Number.isFinite(pz);
+  const px = readCoordinate(x);
+  const pz = readCoordinate(z);
+  const errorX = coordinateProblem(px.problem);
+  const errorZ = coordinateProblem(pz.problem);
 
   function submit(e) {
     e.preventDefault();
     setTried(true);
-    if (badX || badZ) {
+    if (errorX || errorZ) {
       focusFirstBad(ref);
       return;
     }
-    onGo(px, pz);
+    onGo(px.value, pz.value);
   }
 
   return (
@@ -304,8 +309,8 @@ export function GoToDialog({ initial, dimLabel, onGo, onClose }) {
         </div>
         <p className="map-dialog-sub">{t('En {dimLabel}.', { dimLabel })}</p>
         <div className="map-dialog-row">
-          <CoordField axis="X" value={x} bad={tried && badX} onChange={setX} data-autofocus="" />
-          <CoordField axis="Z" value={z} bad={tried && badZ} onChange={setZ} />
+          <CoordField axis="X" value={x} error={tried && errorX} onChange={setX} data-autofocus="" />
+          <CoordField axis="Z" value={z} error={tried && errorZ} onChange={setZ} />
         </div>
         <div className="map-dialog-actions">
           <button type="button" className="map-btn-secondary" onClick={onClose}>

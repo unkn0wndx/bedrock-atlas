@@ -4,7 +4,7 @@
 // (core/tools/portal-links.mjs).
 
 import { auditPortals, pointInDim } from '../../../core/tools/index.mjs';
-import { markerName } from '../screens/tools/text.js';
+import { markerName } from './tool-text.js';
 import { portalOf } from './nether-tool.mjs';
 import { NAME_MAX } from './text-limits.mjs';
 import { compareText, listAnd, t, tn } from '../../../core/i18n/index.mjs';

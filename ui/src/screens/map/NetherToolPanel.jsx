@@ -11,7 +11,6 @@ import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { toolDef } from '../../map/map-tools.mjs';
 import { portalSaveHint } from '../../map/nether-tool.mjs';
 import { ShortcutStats, ShortcutSteps } from '../tools/ShortcutResult.jsx';
-import { markerName } from '../tools/text.js';
 import '../tools/tools.css';
 import { isTouch } from './is-touch.js';
 import ToolPointFields from './ToolPointFields.jsx';
@@ -32,8 +31,8 @@ const TOUCH_MENU_HINTS = perLanguage(() => ({
   to: t('También manteniendo el dedo en el mapa: «Ir por el Nether hasta aquí».'),
 }));
 
-function PointRow({ label, pointKey, point, marker, structureType, name, places, waiting, hintId, onSetPoint, onTypePoint, onWait }) {
-  const inList = marker && places.some((m) => m.id === marker.id);
+function PointRow({ label, pointKey, point, placeId, marker, structureType, name, places, waiting, hintId, onSetPoint, onTypePoint, onWait }) {
+  const inList = places.some((p) => p.id === placeId);
   return (
     <div className="map-tool-point-row" role="group" aria-label={label}>
       <div className="map-tool-place">
@@ -45,7 +44,7 @@ function PointRow({ label, pointKey, point, marker, structureType, name, places,
         <select
           className="tools-select"
           aria-label={SELECT_LABELS()[pointKey]}
-          value={inList ? marker.id : ''}
+          value={inList ? placeId : ''}
           onChange={(e) => {
             const m = places.find((p) => p.id === e.target.value);
             if (m) onSetPoint(pointKey, m);
@@ -56,7 +55,7 @@ function PointRow({ label, pointKey, point, marker, structureType, name, places,
           </option>
           {places.map((m) => (
             <option key={m.id} value={m.id}>
-              {m.dim === 'nether' ? `${markerName(m)} (Nether)` : markerName(m)}
+              {m.dim === 'nether' ? `${m.label} (Nether)` : m.label}
             </option>
           ))}
         </select>
@@ -80,20 +79,20 @@ function PointRow({ label, pointKey, point, marker, structureType, name, places,
  * @param {{
  *   tool: import('../../map/map-tools.mjs').NetherTool,
  *   result: ReturnType<typeof import('../../map/nether-tool.mjs').netherToolPlan>,
- *   places: import('../../../../core/api/contract.mjs').Marker[],
+ *   places: { id: string, dim: 'overworld'|'nether', x: number, z: number, label: string }[],
  *   markerOf: (id: string|null) => import('../../../../core/api/contract.mjs').Marker|null,
  *   fromName: string|null,
  *   toName: string|null,
  *   toSave: object[],
  *   saving: boolean,
- *   onSetPoint: (key: 'from'|'to', marker: import('../../../../core/api/contract.mjs').Marker) => void,
+ *   onSetPoint: (key: 'from'|'to', place: { id: string, dim: string, x: number, z: number }) => void,
  *   onTypePoint: (key: 'from'|'to', point: { x: number, z: number }|null) => void,
  *   onWait: (key: 'from'|'to') => void,
  *   onSavePortals: () => void,
  *   onCopy: () => void,
  *   onClose: () => void,
  * }} props
- *   places: los marcadores para elegir (superficie y Nether). fromName y toName: el nombre del
+ *   places: "Tú" y los marcadores para elegir (superficie y Nether). fromName y toName: el nombre del
  *   marcador o de la estructura de cada punto (null si es un punto suelto). toSave: los
  *   portales que faltan en tus marcadores (portalMarkersToSave). onTypePoint: X y Z escritas,
  *   en bloques de la superficie (null si no sirven).
@@ -171,6 +170,7 @@ export default function NetherToolPanel({
             label={label}
             pointKey={key}
             point={tool[key]}
+            placeId={tool[`${key}Id`]}
             marker={markerOf(tool[`${key}Id`])}
             structureType={tool[`${key}Type`]}
             name={names[key]}

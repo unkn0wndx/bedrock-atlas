@@ -9,9 +9,7 @@ import {
   countByType,
   defaultTypeOn,
   emptyViewHint,
-  enabledTypes,
   filterSections,
-  filterSummary,
   hideAllTypes,
   isTypeOn,
   parseMapLayers,
@@ -55,15 +53,15 @@ test('prender y apagar un tipo guarda solo lo que difiere del valor por defecto'
   c = setType(c, 'mineshaft', true, OFF);
   assert.deepEqual(c, { mineshaft: true });
   assert.equal(isTypeOn(c, 'mineshaft', OFF), true);
-  assert.deepEqual([...enabledTypes(['village', 'mineshaft', 'dungeon'], c, OFF)], ['village', 'mineshaft']);
+  assert.deepEqual(['village', 'mineshaft', 'dungeon'].filter((type) => isTypeOn(c, type, OFF)), ['village', 'mineshaft']);
 });
 
 test('"Mostrar todas" no prende las poco confiables; "Ocultar todas" apaga todo', () => {
   const types = ['village', 'mineshaft', 'amethyst_geode'];
   const all = showAllTypes({ village: false }, types, OFF);
-  assert.deepEqual([...enabledTypes(types, all, OFF)], ['village', 'mineshaft']);
+  assert.deepEqual(types.filter((type) => isTypeOn(all, type, OFF)), ['village', 'mineshaft']);
   const none = hideAllTypes(all, types, ON);
-  assert.equal(enabledTypes(types, none, ON).size, 0);
+  assert.ok(types.every((type) => !isTypeOn(none, type, ON)));
 });
 
 test('las elecciones de poco confiables no se guardan y se olvidan al cambiar el ajuste', () => {
@@ -147,10 +145,6 @@ test('cada dimensión tiene en el panel exactamente sus tipos, sin repetir', () 
   }
 });
 
-test('el resumen cuenta cuántos tipos se ven', () => {
-  assert.deepEqual(filterSummary(['village', 'monument', 'mineshaft'], new Set(['village', 'monument'])), { shown: 2, total: 3 });
-});
-
 test('la zona cuenta por tipo (de más a menos) y los marcadores por categoría', () => {
   const items = [{ type: 'village' }, { type: 'monument' }, { type: 'village' }, { type: 'igloo' }];
   assert.deepEqual(
@@ -166,7 +160,9 @@ test('la zona cuenta por tipo (de más a menos) y los marcadores por categoría'
 });
 
 test('sin estructuras a la vista dice hacia dónde ir', () => {
-  assert.match(emptyViewHint({ dim: 'end', bpp: 2, center: { x: 0, z: 0 } }), /ciudades del End.*1,000 bloques.*aléjate o muévete/);
-  assert.equal(emptyViewHint({ dim: 'end', bpp: 2, center: { x: 5000, z: 0 } }), 'No hay estructuras a la vista: aléjate o muévete');
-  assert.equal(emptyViewHint({ dim: 'overworld', bpp: 8, center: { x: 0, z: 0 } }), 'No hay estructuras a la vista: muévete', 'más lejos se dejan de ver');
+  const end = emptyViewHint({ dim: 'end', bpp: 2, center: { x: 0, z: 0 } });
+  assert.equal(end.find, 'end_city', 'el siguiente paso: ir a la más cercana');
+  assert.match(end.text, /ciudades del End.*1,000 bloques.*aléjate o muévete/);
+  assert.deepEqual(emptyViewHint({ dim: 'end', bpp: 2, center: { x: 5000, z: 0 } }), { text: 'No hay estructuras a la vista: aléjate o muévete', find: null });
+  assert.equal(emptyViewHint({ dim: 'overworld', bpp: 8, center: { x: 0, z: 0 } }).text, 'No hay estructuras a la vista: muévete', 'más lejos se dejan de ver');
 });

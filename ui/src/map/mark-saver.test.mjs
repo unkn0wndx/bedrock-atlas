@@ -103,14 +103,17 @@ test('si fallan varios cambios de la misma estructura, el reintento los manda ju
   assert.deepEqual([m.status, m.realX, m.realZ, m.note], ['moved', 1, 2, 'dos']);
 });
 
-test('elegir otro estado reemplaza al que no se guardó, con sus coordenadas', async () => {
+test('elegir otro estado reemplaza al que no se guardó, pero no la posición corregida', async () => {
   const { db, saver } = start([mark()]);
   db.down = true;
   await saver.save(item(saver), { status: 'moved', realX: 1, realY: 2, realZ: 3 });
   db.down = false;
   await saver.save(item(saver), { status: 'missing' });
-  assert.deepEqual(saver.getState().failures, []);
-  assert.equal(saver.getState().marks.get(KEY).status, 'missing');
+  const [f] = saver.getState().failures;
+  assert.deepEqual(f.patch, { realX: 1, realY: 2, realZ: 3 });
+  assert.equal(await saver.retry(f.id), true);
+  const m = saver.getState().marks.get(KEY);
+  assert.deepEqual([m.status, m.realX, m.realZ], ['missing', 1, 3]);
 });
 
 test('borrar: si falla, la marca sigue y se puede reintentar', async () => {

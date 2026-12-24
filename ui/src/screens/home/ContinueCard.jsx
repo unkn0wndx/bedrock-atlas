@@ -16,8 +16,8 @@ import { t } from '../../../../core/i18n/index.mjs';
 const SIZE = { width: 860, height: 420 };
 
 /**
- * La última imagen: calcularla traba un momento la pantalla, y la tarjeta se quita y se pone al
- * buscar y al ir a otra pantalla.
+ * La última imagen: calcularla tarda un momento, y la tarjeta se quita y se pone al buscar y al ir
+ * a otra pantalla.
  * @type {{ key: string, image: Awaited<ReturnType<typeof mapPreview>> }|null}
  */
 let lastPreview = null;

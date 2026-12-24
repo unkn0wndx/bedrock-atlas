@@ -1,5 +1,5 @@
 // Lo que la búsqueda del mapa resuelve sin ir a la base de datos: coordenadas escritas
-// ("184 -96", "184, 70, -96") y nombres de tipos de estructura ("naufragio", "aldeas").
+// ("184 -96", "184, 70, -96"; las lee core/tools/coords.mjs) y nombres de tipos de estructura ("naufragio", "aldeas").
 // Los marcadores y las notas los busca core/db/search.mjs. Funciones puras
 // (map-search.test.mjs); la lista la dibuja screens/map/MapSearch.jsx.
 //
@@ -7,49 +7,32 @@
 //   { kind: 'coords', x, y, z }              ir a ese bloque de la dimensión que se ve
 //   { kind: 'structure', item, distance }    una estructura que ya se ve en el mapa
 //   { kind: 'marker'|'mark', ... }           un SearchResult del contrato
-// Para buscar en todo el mundo ("lo más cercano"), agrega otro kind y ponlo en la sección de
-// su tipo (typeSections): MapSearch.jsx dibuja `results` y `action` de cada sección.
+// Los biomas y las herramientas que también salen están en map-finds.mjs.
 
 import { STRUCTURE_TYPES, isListedType, typeInfo } from './structure-types.mjs';
 import { distance } from './view.mjs';
 import { foldText, wordForms } from '../../../core/guides/search-text.mjs';
+import { parseCoords } from '../../../core/tools/coords.mjs';
 import { perLanguage, t } from '../../../core/i18n/index.mjs';
 
-export { foldText };
+export { foldText, parseCoords };
 
-/** El borde del mundo está a 30 millones de bloques. */
-const MAX_COORD = 30_000_000;
+const NETHER_TYPES = new Set(['fortress', 'bastion_remnant', 'ruined_portal_nether']);
+const END_TYPES = new Set(['end_city']);
+
+/** La dimensión de un tipo de estructura. */
+export function dimOfType(type) {
+  if (NETHER_TYPES.has(type)) return 'nether';
+  return END_TYPES.has(type) ? 'end' : 'overworld';
+}
+
+/** Dónde está un tipo que no es de la dimensión que se ve. */
+const IN_DIM = perLanguage(() => ({ overworld: t('Está en la superficie.'), nether: t('Está en el Nether.'), end: t('Está en el End.') }));
+
 /** Con menos letras, un nombre de tipo coincide con demasiadas cosas. */
 const MIN_TYPE_LETTERS = 3;
 const MAX_TYPES = 4;
 const MAX_PER_TYPE = 5;
-
-const NUMBER = /^[-+]?\d+(\.\d+)?$/;
-
-/**
- * Coordenadas escritas de cualquier forma en la que se suelen copiar: "184 -96",
- * "184, 70, -96", "X 184 · Z -96", "184 ~ -96", "Posición: 184, 70, -96".
- * Con dos números son X y Z; con tres, X, Y y Z.
- * @param {string} text
- * @returns {{ x: number, y: number|null, z: number }|null}
- */
-export function parseCoords(text) {
-  if (typeof text !== 'string') return null;
-  const parts = text
-    .replace(/[\u2212\u2013]/g, '-')
-    .replace(/^[^\d:~+-]*:/, '')
-    .replace(/\b[xyz]\s*[:=]?\s*(?=[-+~\d])/gi, ' ')
-    .split(/[\s,;·/()[\]]+/)
-    .filter(Boolean);
-  if (parts.length !== 2 && parts.length !== 3) return null;
-  const [px, py, pz] = parts.length === 3 ? parts : [parts[0], '~', parts[1]];
-  if (!NUMBER.test(px) || !NUMBER.test(pz) || !(py === '~' || NUMBER.test(py))) return null;
-  const block = (s) => Math.floor(Number(s)) + 0;
-  const x = block(px);
-  const z = block(pz);
-  if (Math.abs(x) > MAX_COORD || Math.abs(z) > MAX_COORD) return null;
-  return { x, y: py === '~' ? null : block(py), z };
-}
 
 /** Otros nombres con los que se busca un tipo. El del motor (en inglés) también sirve. */
 const OTHER_NAMES = perLanguage(() => ({
@@ -131,31 +114,38 @@ export function visibleOfType(items, type, center) {
  *   items: import('./marks.mjs').StructureItem[], center: { x: number, z: number }|null,
  * }} map  lo que hay en el mapa: tipos de la dimensión, los prendidos, los que se ven solo de
  *   cerca y las estructuras a la vista
- * @returns {{ type: string, label: string, state: 'visible'|'none'|'far'|'hidden'|'elsewhere',
- *   note: string|null, action: 'show-type'|null, results: object[], total: number }[]}
+ * @returns {{ type: string, dim: 'overworld'|'nether'|'end', label: string,
+ *   state: 'visible'|'none'|'far'|'hidden'|'elsewhere', note: string|null,
+ *   action: 'show-type'|'find'|null, results: object[], total: number }[]}
+ *   action 'find': buscar el más cercano, en `dim`
  */
 export function typeSections(text, { types, enabled, farTypes, items, center }) {
   const here = new Set(types);
-  const sections = matchTypes(text, types).map((type) => {
+  const others = types.length ? matchTypes(text, Object.keys(STRUCTURE_TYPES()).filter((type) => !here.has(type) && isListedType(type))) : [];
+  // El de otra dimensión puede llamarse igual que uno de aquí (los portales en ruinas): se dice el
+  // de aquí.
+  const labelOf = (type) => typeInfo(type).label;
+  const sameHere = types.filter((type) => others.some((o) => labelOf(o) === labelOf(type)));
+  const sections = [...new Set([...matchTypes(text, types), ...sameHere])].map((type) => {
     const label = typeInfo(type).label;
     const all = visibleOfType(items, type, center);
-    const base = { type, label, note: null, action: null, results: all.slice(0, MAX_PER_TYPE), total: all.length };
+    const base = { type, dim: dimOfType(type), label, note: null, action: null, results: all.slice(0, MAX_PER_TYPE), total: all.length };
     if (all.length) {
       const extra = all.length - base.results.length;
       return { ...base, state: /** @type {const} */ ('visible'), note: extra ? t('Y {extra} más en esta parte del mapa.', { extra }) : null };
     }
     if (!enabled.has(type)) return { ...base, state: /** @type {const} */ ('hidden'), note: t('Está oculto en el mapa.'), action: /** @type {const} */ ('show-type') };
-    if (farTypes.has(type)) return { ...base, state: /** @type {const} */ ('far'), note: t('Acércate para ver dónde hay.') };
-    return { ...base, state: /** @type {const} */ ('none'), note: t('No hay en esta parte del mapa: aléjate o muévete.') };
+    if (farTypes.has(type)) return { ...base, state: /** @type {const} */ ('far'), note: t('Acércate para ver dónde hay.'), action: /** @type {const} */ ('find') };
+    return { ...base, state: /** @type {const} */ ('none'), note: t('No hay en esta parte del mapa: aléjate o muévete.'), action: /** @type {const} */ ('find') };
   });
   // Un tipo que existe pero en otra dimensión: mejor decirlo que "sin resultados".
   const labels = new Set(sections.map((s) => s.label));
-  const others = Object.keys(STRUCTURE_TYPES()).filter((type) => !here.has(type) && isListedType(type));
-  for (const type of types.length ? matchTypes(text, others) : []) {
+  for (const type of others) {
     const label = typeInfo(type).label;
     if (labels.has(label)) continue;
     labels.add(label);
-    sections.push({ type, label, state: 'elsewhere', note: t('No hay en esta dimensión.'), action: null, results: [], total: 0 });
+    const dim = dimOfType(type);
+    sections.push({ type, dim, label, state: 'elsewhere', note: IN_DIM()[dim], action: 'find', results: [], total: 0 });
   }
   return sections.slice(0, MAX_TYPES);
 }

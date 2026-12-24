@@ -91,6 +91,10 @@
   font-size: 12px;
 }
 
+.map-filter-find {
+  background: var(--panel);
+}
+
 .map-filter-panel {
   min-height: 0;
   flex: 0 1 auto;

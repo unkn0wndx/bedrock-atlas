@@ -3,15 +3,16 @@
 // (nearest-tool.test.mjs).
 //
 // Con las estructuras mandan tus marcas (AGENTS.md, regla 5):
-// - "No existe" nunca sale; "Movida" sale en su posición real;
-// - una huérfana que marcaste encontrada, completada o movida también sale: tú la viste;
+// - "No existe" nunca sale; la que corregiste sale en su posición real, con cualquier estado;
+// - una huérfana que marcaste encontrada o completada, o que corregiste, también sale: tú la viste;
 // - con "Solo sin revisar", ninguna que ya tenga un estado.
 
 import { compareNear, distance, planTravel } from '../../../core/tools/index.mjs';
-import { markerName, toward } from '../screens/tools/text.js';
+import { markerName, toward } from './tool-text.js';
 import { BIOMES, DEEP_DARK_Y,biomeLabel, biomeSearchY, biomesFor } from './biomes.mjs';
 import { foldText, matchName, otherTypeNames } from './map-search.mjs';
 import { markKey, toItem } from './marks.mjs';
+import { ME_ID } from './map-tools.mjs';
 import { formatBlocks } from './measure.mjs';
 import { FINE_BLOCKS } from './nearest-search.mjs';
 import { GROUP_MIN_BPP } from './pin-layout.mjs';
@@ -96,7 +97,7 @@ export function matchOptions(options, text) {
  */
 export function originPlaces(me, worldMarkers, dim) {
   const markers = worldMarkers.filter((m) => m.dim === dim).map((m) => ({ id: m.id, label: markerName(m), x: m.x, z: m.z }));
-  return me?.dim === dim ? [{ id: 'me', label: t('Tú'), x: me.x, z: me.z }, ...markers] : markers;
+  return me?.dim === dim ? [{ id: ME_ID, label: t('Tú'), x: me.x, z: me.z }, ...markers] : markers;
 }
 
 /**
@@ -107,7 +108,7 @@ export function originPlaces(me, worldMarkers, dim) {
  * @param {{ x: number, z: number }} center
  */
 export function nearestStart(me, dim, center) {
-  return me?.dim === dim ? { origin: { x: me.x, z: me.z }, originId: 'me' } : { origin: center, originId: 'center' };
+  return me?.dim === dim ? { origin: { x: me.x, z: me.z }, originId: ME_ID } : { origin: center, originId: 'center' };
 }
 
 /**
@@ -134,7 +135,8 @@ function structureHits(search, { marks, orphanKeys, onlyUnchecked }) {
     if (m.type !== type || items.has(key)) continue;
     const orphan = orphanKeys.has(key);
     // Una huérfana sin revisar es solo una predicción vieja: ahí no se sabe que haya algo.
-    if (orphan ? m.status !== 'unchecked' : m.status === 'moved') items.set(key, toItem(type, m.predX, m.predZ, m, orphan));
+    const item = toItem(type, m.predX, m.predZ, m, orphan);
+    if (item.moved || (orphan && m.status !== 'unchecked')) items.set(key, item);
   }
   const hits = [];
   for (const item of items.values()) {

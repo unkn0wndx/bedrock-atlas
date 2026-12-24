@@ -32,7 +32,8 @@ export default function Sidebar({ screen, world, backupStatus, settings, onNavig
         <span className="brand-name">{t('Bedrock Atlas')}</span>
       </div>
 
-      <WorldSwitch world={world} onOpen={() => onNavigate('worlds')} />
+      {/* En el teléfono va arriba de Inicio. */}
+      {!phone && <WorldSwitch world={world} onOpen={() => onNavigate('worlds')} />}
 
       <ul className="nav-list">
         {items.map((item) => (

@@ -762,6 +762,26 @@
   font-size: 13px;
   pointer-events: none;
 }
+.map-toast {
+  width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.map-toast-undo {
+  flex: none;
+  min-height: 44px;
+  margin: -8px -14px -8px 0;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-weight: 600;
+  pointer-events: auto;
+}
+.map-toast-undo:hover {
+  text-decoration: underline;
+}
 .map-toast[data-empty='true'] {
   opacity: 0;
 }
@@ -769,6 +789,8 @@
    panel lo taparía. Queda arriba de lo que se ve del panel y, con el panel completo, sobre él. */
 .map-body > .map-toast {
   z-index: 3;
+  /* Entre los controles de la derecha y su espejo a la izquierda. */
+  max-width: calc(100% - 132px);
   bottom: calc(var(--sheet-peek, 0px) + var(--map-info-h, 44px) + 18px);
 }
 .map-body[data-sheet='half'] > .map-toast {

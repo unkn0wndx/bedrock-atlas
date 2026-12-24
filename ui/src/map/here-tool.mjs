@@ -6,7 +6,7 @@
 // el End no hay equivalente.
 
 import { planTravel, pointInDim } from '../../../core/tools/index.mjs';
-import { formatDuration, markerName, toward } from '../screens/tools/text.js';
+import { formatDuration, markerName, toward } from './tool-text.js';
 import { parseCoords } from './map-search.mjs';
 import { pointFromText } from './map-tools.mjs';
 import { formatBlocks } from './measure.mjs';

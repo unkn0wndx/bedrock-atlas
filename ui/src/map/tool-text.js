@@ -1,6 +1,7 @@
 // Textos de las herramientas del mapa que dependen de un cálculo.
 
-import { currentLocale, perLanguage, t } from '../../../../core/i18n/index.mjs';
+import { MAX_COORDINATE } from '../../../core/tools/coords.mjs';
+import { currentLocale, formatNumber, perLanguage, t } from '../../../core/i18n/index.mjs';
 
 /** Los rumbos de core/tools. */
 const TOWARD = perLanguage(() => ({
@@ -16,7 +17,7 @@ const TOWARD = perLanguage(() => ({
 
 /**
  * "hacia el noreste", para ponerlo en una frase como un dato.
- * @param {import('../../../../core/tools/coords.mjs').Direction} direction
+ * @param {import('../../../core/tools/coords.mjs').Direction} direction
  */
 export const toward = (direction) => TOWARD()[direction];
 
@@ -54,6 +55,16 @@ export function blocksAway(blocks) {
   if (blocks < 1) return t('a menos de 1 bloque');
   if (blocks === 1) return t('a 1 bloque');
   return t('a unos {blocks} bloques', { blocks });
+}
+
+/**
+ * Por qué no sirve lo que se escribió en un campo de coordenada, para ponerlo abajo.
+ * @param {'empty'|'invalid'|'range'|null} problem  de readCoordinate (core/tools/coords.mjs)
+ */
+export function coordinateProblem(problem) {
+  if (!problem) return null;
+  if (problem !== 'range') return t('Número entero');
+  return t('Entre {min} y {max}', { min: formatNumber(-MAX_COORDINATE), max: formatNumber(MAX_COORDINATE) });
 }
 
 /** Nombre para mostrar de un marcador. */

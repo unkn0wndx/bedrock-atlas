@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { toNether } from '../../../core/tools/coords.mjs';
 import {
   MAP_TOOLS,
+  ME_ID,
+  netherStart,
   pickPoint,
   pointFromText,
   pointFromView,
@@ -11,12 +13,14 @@ import {
   setMe,
   setNearest,
   setNetherPoint,
+  slimeStart,
   startTool,
   stepNearest,
   textFromPoint,
   toolAfterDimChange,
   toolAfterMenu,
   toolAvailable,
+  toolMenuItems,
   toolsForDim,
   typePoint,
   waitFor,
@@ -45,9 +49,9 @@ test('en qué dimensiones sirve cada una: el atajo no va en el End y los slimes 
 });
 
 test('menú del punto según la dimensión', () => {
-  assert.deepEqual(ids(pointMenuItems('overworld')), ['marker', 'here', 'measure', 'nether-from', 'nether-to', 'slime', 'copy']);
-  assert.deepEqual(ids(pointMenuItems('nether')), ['marker', 'here', 'measure', 'nether-from', 'nether-to', 'copy']);
-  assert.deepEqual(ids(pointMenuItems('end')), ['marker', 'here', 'measure', 'copy']);
+  assert.deepEqual(ids(pointMenuItems('overworld')), ['marker', 'here', 'death', 'measure', 'nether-from', 'nether-to', 'slime', 'copy']);
+  assert.deepEqual(ids(pointMenuItems('nether')), ['marker', 'here', 'death', 'measure', 'nether-from', 'nether-to', 'copy']);
+  assert.deepEqual(ids(pointMenuItems('end')), ['marker', 'here', 'death', 'measure', 'copy']);
   const labels = Object.fromEntries(pointMenuItems('overworld').map((i) => [i.id, i.label]));
   assert.equal(labels.marker, 'Agregar marcador aquí');
   assert.equal(labels.measure, 'Medir desde aquí');
@@ -160,10 +164,44 @@ test('corregir un punto a mano le quita el marcador y no vuelve a esperar un cli
   assert.deepEqual([t.from, t.to, t.toId, t.waiting], [{ x: 5, z: 6 }, null, null, null]);
 });
 
+test('"Morí aquí" sale en Herramientas y en el menú del punto, en las tres dimensiones', () => {
+  for (const dim of ['overworld', 'nether', 'end']) {
+    assert.ok(ids(toolMenuItems(dim)).includes('death'), dim);
+    assert.ok(ids(pointMenuItems(dim)).includes('death'), dim);
+  }
+  assert.deepEqual(ids(toolMenuItems('overworld')), ['nearest', 'here', 'death', 'measure', 'nether', 'portals', 'slime']);
+});
+
+test('con "Tú" puesto, el atajo y los slimes empiezan ahí', () => {
+  const me = { dim: 'overworld', x: 100, z: -40 };
+  const nether = startTool('nether', netherStart(me));
+  assert.deepEqual([nether.from, nether.fromId, nether.waiting], [{ x: 100, z: -40 }, ME_ID, 'to']);
+  const slime = startTool('slime', slimeStart(me));
+  assert.deepEqual([slime.origin, slime.originId, slime.waiting], [{ x: 100, z: -40 }, ME_ID, null]);
+
+  // En el Nether, el atajo sale del punto de la superficie que le toca; para los slimes no sirve.
+  const below = { dim: 'nether', x: 10, z: -5 };
+  assert.deepEqual(startTool('nether', netherStart(below)).from, { x: 84, z: -36 });
+  assert.deepEqual(startTool('slime', slimeStart(below)), startTool('slime'));
+  // En el End, o sin "Tú", se elige como siempre.
+  for (const other of [null, { dim: 'end', x: 1, z: 1 }]) {
+    assert.equal(startTool('nether', netherStart(other)).waiting, 'from');
+    assert.equal(startTool('slime', slimeStart(other)).waiting, 'origin');
+  }
+});
+
+test('"Ir por el Nether hasta aquí" sale de "Tú" si lo hay', () => {
+  const saved = { nether: netherStart({ dim: 'overworld', x: 0, z: 0 }) };
+  const tool = toolAfterMenu(null, 'nether-to', { x: 800, z: 0 }, 'overworld', {}, saved);
+  assert.deepEqual([tool.from, tool.to, tool.waiting], [{ x: 0, z: 0 }, { x: 800, z: 0 }, null]);
+  const from = toolAfterMenu(null, 'nether-from', { x: 800, z: 0 }, 'overworld', {}, saved);
+  assert.deepEqual([from.from, from.fromId, from.waiting], [{ x: 800, z: 0 }, null, 'to']);
+});
+
 test('escribir el punto de los slimes', () => {
   const t = typePoint(startTool('slime'), 'origin', { x: 1744, z: 48 });
-  assert.deepEqual(t, { id: 'slime', origin: { x: 1744, z: 48 }, waiting: null });
-  assert.deepEqual(typePoint(t, 'origin', null), { id: 'slime', origin: null, waiting: null });
+  assert.deepEqual(t, { id: 'slime', origin: { x: 1744, z: 48 }, originId: null, waiting: null });
+  assert.deepEqual(typePoint(t, 'origin', null), { id: 'slime', origin: null, originId: null, waiting: null });
   assert.equal(typePoint(startTool('slime'), 'origin', null).waiting, 'origin', 'si esperaba un clic, lo sigue esperando');
   const measuring = startTool('measure');
   assert.equal(typePoint(measuring, 'origin', { x: 1, z: 1 }), measuring);
@@ -192,7 +230,7 @@ test('el menú abre el atajo desde o hasta un punto, también desde otra herrami
 });
 
 test('el menú busca el chunk de slimes solo en la superficie', () => {
-  assert.deepEqual(toolAfterMenu(null, 'slime', { x: 33.9, z: -0.5 }, 'overworld'), { id: 'slime', origin: { x: 33, z: -1 }, waiting: null });
+  assert.deepEqual(toolAfterMenu(null, 'slime', { x: 33.9, z: -0.5 }, 'overworld'), { id: 'slime', origin: { x: 33, z: -1 }, originId: null, waiting: null });
   const open = startTool('nether');
   assert.equal(toolAfterMenu(open, 'slime', { x: 1, z: 1 }, 'nether'), open);
   assert.equal(toolAfterMenu(open, 'copy', { x: 1, z: 1 }, 'overworld'), open, 'lo que no es de una herramienta no la cambia');

@@ -68,28 +68,6 @@ function chunkInfo(cx, cz) {
 }
 
 /**
- * Chunks de slimes en el cuadrado de (2r + 1) × (2r + 1) chunks centrado en el chunk del punto.
- * Ordenados de norte a sur y de oeste a este.
- * @param {{ x: number, z: number }} p
- * @param {number} radiusChunks
- * @returns {SlimeChunk[]}
- */
-export function slimeChunksAround(p, radiusChunks) {
-  assertPoint(p);
-  if (!Number.isInteger(radiusChunks) || radiusChunks < 0) {
-    throw new RangeError('radiusChunks debe ser un entero de 0 o más'); // i18n: no se ve
-  }
-  const { cx, cz } = chunkOf(p);
-  const found = [];
-  for (let dz = -radiusChunks; dz <= radiusChunks; dz++) {
-    for (let dx = -radiusChunks; dx <= radiusChunks; dx++) {
-      if (isSlimeChunk(cx + dx, cz + dz)) found.push(chunkInfo(cx + dx, cz + dz));
-    }
-  }
-  return found;
-}
-
-/**
  * Distancia en bloques del punto al bloque más cercano del chunk (0 si el punto está adentro).
  * @param {{ x: number, z: number }} p
  * @param {number} cx

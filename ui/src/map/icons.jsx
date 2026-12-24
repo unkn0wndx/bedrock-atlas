@@ -72,7 +72,8 @@ export const ICONS = {
   lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4',
   spawn: 'M12 2v4M12 18v4M2 12h4M18 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
   target: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
-  goto: 'M4 12h13M12 6l6 6-6 6',
+  // Los ejes X y Z con un punto: ir a unas coordenadas.
+  goto: 'M5 3v16h16M5 3L3 5.5M5 3l2 2.5M21 19l-2.5-2M21 19l-2.5 2M14 8a2.2 2.2 0 1 0 0 4.4A2.2 2.2 0 0 0 14 8z',
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
   close: 'M6 6l12 12M18 6L6 18',
   back: 'M15 5l-7 7 7 7',
@@ -90,6 +91,7 @@ export const ICONS = {
   // un portal, dos portales unidos y una llave.
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.3 15.3L20.5 20.5',
   here: 'M12 3l7.5 17.5L12 16.5l-7.5 4z',
+  skull: 'M12 3a8 8 0 0 0-8 8c0 2.8 1.2 4.5 3 5.6V20h10v-3.4c1.8-1.1 3-2.8 3-5.6a8 8 0 0 0-8-8zM9 10.5v2M15 10.5v2M10.5 20v-2.5M13.5 20v-2.5',
   measure: 'M3 16.5L16.5 3l4.5 4.5L7.5 21zM7 12.5l2 2M10 9.5l2 2M13 6.5l2 2',
   portal: 'M6 3h12v18H6zM9.5 6.5h5v11h-5z',
   portals: 'M3 5h6v14H3zM15 5h6v14h-6zM9 12h6',
