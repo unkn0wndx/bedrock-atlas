@@ -28,7 +28,7 @@ import {
   deviceIdFromFileName,
   isDeviceId,
   isGooglePlace,
-  newestPerDevice,
+  onePerDevice,
   parseSyncFile,
   planSync,
   reviveRecord,
@@ -245,7 +245,7 @@ export function createMockAtlas(options = {}) {
       }
       entries.push(entry);
     }
-    return newestPerDevice(entries);
+    return onePerDevice(entries);
   }
 
   async function syncNow() {

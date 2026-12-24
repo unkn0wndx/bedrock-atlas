@@ -21,4 +21,4 @@ export {
 export { NO_ACCESS_MESSAGE, folderErrorMessage, readFolder, readOwnDevice, readOwnFile, writeOwnFile } from './folder-port.mjs';
 export { GOOGLE_LABEL, GOOGLE_MESSAGES, GOOGLE_PLACE, GOOGLE_SCOPE, createGoogleDrivePort, googleError, isGooglePlace } from './google-drive.mjs';
 export { applySyncPlan, normalizeWorldName, parseReviveRecord, planSync, reviveRecord } from './merge.mjs';
-export { blockedMessage, collectRemotes, newestPerDevice, safetyKindFor, withConflicts } from './round.mjs';
+export { blockedMessage, collectRemotes, onePerDevice, safetyKindFor, withConflicts } from './round.mjs';

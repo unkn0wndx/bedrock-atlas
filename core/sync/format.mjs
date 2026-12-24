@@ -89,7 +89,7 @@ export function syncFileName(deviceId) {
 /**
  * Id del dispositivo dueño de un archivo, o null si el archivo no es de sincronización.
  * Cuentan también las copias "atlas-sync-… (1).json" que hace Google Drive cuando hay dos con el
- * mismo nombre: una puede ser la buena (ver `newestPerDevice`). No cuentan los `.tmp` ni las
+ * mismo nombre: se unen todas (ver `onePerDevice`). No cuentan los `.tmp` ni las
  * copias de conflicto de OneDrive ("atlas-sync-…-PC.json"), que siempre son la versión vieja.
  */
 export function deviceIdFromFileName(name) {

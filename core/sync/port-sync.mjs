@@ -238,7 +238,8 @@ export function createPortSync({
         // La base se dañó y se recuperó: lo que este dispositivo había escrito es una fuente más.
         const before = await readOwnDevice(folder, uri, deviceId, own);
         const mine = collectRemotes(before ? [before] : [], { knownGenVersions });
-        if (before && !mine.remotes.length) throw new Error(mine.devices[0].problem);
+        // Lo que no se entiende tampoco se pisa.
+        if (before && mine.remotes.length < before.files.length) throw new Error(mine.devices[0].problem);
         remotes.push(...mine.remotes);
       }
 
@@ -246,7 +247,7 @@ export function createPortSync({
         if (conf.folder !== uri) return null; // cambió la carpeta mientras se leía
         const rep = repos();
         const revive = parseReviveRecord(rep.meta.get(SYNC_REVIVE_KEY));
-        const plan = planSync({ local: rep.sync.exportState(), remotes, now: now().toISOString(), revive });
+        const plan = planSync({ local: rep.sync.exportState(), remotes, now: now().toISOString(), revive, removed: rep.sync.removedState() });
         let blocked = null;
         const kind = safetyKindFor(plan);
         if (kind) {

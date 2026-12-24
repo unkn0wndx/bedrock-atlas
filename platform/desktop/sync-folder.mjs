@@ -13,7 +13,7 @@ import {
   SYNC_FILE_MAX_BYTES,
   deviceIdFromFileName,
   isDeviceId,
-  newestPerDevice,
+  onePerDevice,
   parseSyncFile,
   syncFileName,
 } from '../../core/sync/index.mjs';
@@ -143,7 +143,7 @@ function readEntry(folder, name, deviceId) {
 }
 
 /**
- * Lee los archivos de los otros dispositivos, uno por dispositivo. Nunca falla por un archivo:
+ * Lee los archivos de los otros dispositivos, juntos los de cada uno. Nunca falla por un archivo:
  * el que no se puede usar vuelve con `problem` (en palabras simples) y se vuelve a intentar la
  * próxima vez. Solo falla si no se puede leer la carpeta.
  * @returns {import('../../core/sync/round.mjs').FolderEntry[]}
@@ -156,7 +156,7 @@ export function readOtherDevices(folder, ownDeviceId) {
     const entry = readEntry(folder, name, deviceId);
     if (entry) entries.push(entry);
   }
-  return newestPerDevice(entries);
+  return onePerDevice(entries);
 }
 
 /**
@@ -172,7 +172,7 @@ export function readOwnDevice(folder, deviceId) {
     .filter(Boolean);
   const unread = entries.find((e) => e.unknown);
   if (unread) throw new Error(t('Todavía no se pudo leer lo que este dispositivo había guardado en la carpeta. {problem}', { problem: unread.problem }));
-  const [own] = newestPerDevice(entries);
+  const [own] = onePerDevice(entries);
   return own?.file ? own : null;
 }
 

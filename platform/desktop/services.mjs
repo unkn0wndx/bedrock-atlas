@@ -348,7 +348,7 @@ export async function createServices({
       if (!cached || cached.sizeBytes !== file.sizeBytes || cached.mtimeMs !== file.mtimeMs) {
         try {
           const info = inspectDatabaseFile(file.path);
-          if (info.schemaVersion < 1) continue; // no es un respaldo de la app
+          if (info.schemaVersion < 1) throw new Error('sin datos de la app'); // i18n: no se ve
           cached = { sizeBytes: file.sizeBytes, mtimeMs: file.mtimeMs, summary: info.summary };
           summaryCache.set(file.path, cached);
         } catch (error) {
@@ -442,9 +442,10 @@ export async function createServices({
     const restored = r();
     for (const [key, value] of Object.entries(device.settings)) restored.settings.setStored(key, value);
     restored.meta.setMany(device.status);
-    // Lo que el respaldo trae y ya estaba borrado vuelve en la próxima sincronización, en vez
+    // Lo que el respaldo trae y ya estaba borrado aquí vuelve en la próxima sincronización, en vez
     // de volver a borrarse (planSync, ADR 0009).
-    restored.meta.set(SYNC_REVIVE_KEY, JSON.stringify(device.revive));
+    const revive = reviveRecord(device.state.deleted, device.revive, { replaced: device.state, restored: restored.sync.exportState() });
+    restored.meta.set(SYNC_REVIVE_KEY, JSON.stringify(revive));
     // Quien restaura quiere lo del respaldo, no lo que quedó en su archivo de sincronización.
     restored.meta.set(SYNC_RECOVERED_KEY, null);
     // Lo restaurado ya está en un respaldo: no cuenta como cambio pendiente.
@@ -506,13 +507,13 @@ export async function createServices({
     }
   }
 
-  async function open() {
   /** Si la carpeta de respaldos está, se anota como usada: si después falta, es que se movió. */
   function noteBackupFolder() {
     const folder = r().settings.get().backupFolder;
     if (existsSync(folder) && r().meta.get(USED_FOLDER_KEY) !== folder) r().meta.set(USED_FOLDER_KEY, folder);
   }
 
+  async function open() {
     rmSync(`${dbPath}.restore`, { force: true }); // de una restauración que se cortó a la mitad
     discardTrial();
     // Sin atlas.db pero con los ajustes de esta PC al lado, no es una instalación nueva: abrirla vacía
@@ -551,8 +552,8 @@ export async function createServices({
       throw isDamagedError(error) ? new DamagedDatabaseError(undefined, { cause: error }) : readableDbError(error);
     }
     attach(conn);
-    try {
     noteBackupFolder();
+    try {
       saveDeviceSettings(dir, r().settings);
     } catch (error) {
       // Esa copia es solo por si la base se daña del todo: no impide abrir la app.
@@ -668,7 +669,7 @@ export async function createServices({
       }
 
       const revive = parseReviveRecord(rep.meta.get(SYNC_REVIVE_KEY));
-      const plan = planSync({ local: rep.sync.exportState(), remotes, now: now().toISOString(), revive });
+      const plan = planSync({ local: rep.sync.exportState(), remotes, now: now().toISOString(), revive, removed: rep.sync.removedState() });
       let blocked = null;
       if (plan.hasWork) {
         // Antes de borrar un mundo o cambiarle la generación, un respaldo (no rota).
@@ -792,8 +793,8 @@ export async function createServices({
    * Anota la versión del juego en los mundos de esta PC que ya están agregados, solo si subió: el
    * juego no vuelve atrás, y dos PC con el mismo mundo no se la cambian una a la otra.
    * El mapa no cambia (regla 4): con la versión nueva, la app puede avisar que hay otra generación.
-   */
    * No cuenta como edición: conserva `updatedAt` y no le gana a nada de otro dispositivo (ADR 0023).
+   */
   async function noteGameVersions(found) {
     const seen = new Map(found.filter((d) => d.gameVersion && !d.error).map((d) => [d.sourceFolder.toLowerCase(), d.gameVersion]));
     const read = (w) => (w.sourceFolder ? seen.get(w.sourceFolder.toLowerCase()) : undefined);
@@ -804,8 +805,8 @@ export async function createServices({
     if (waitsForGoogle) await cloud.now(); // fuera de la cola: la toma para unir
     return exclusive(async () => {
       if (!outdated().length) return;
-      // Anotarla deja a este mundo como el editado más recientemente. Si todavía no llega lo de
-      // los otros dispositivos, un nombre cambiado allá se perdería: primero se sincroniza.
+      // Una edición de otro dispositivo trae la versión que se sabía allá: si se une primero, la que
+      // se anota aquí queda puesta. Si no se pudo (sin internet, por ejemplo), se anota igual.
       if (!onGoogle() && unsynced()) await syncOnce();
       for (const w of outdated()) r().worlds.noteGameVersion(w.id, read(w));
       writeSoon();
@@ -1008,8 +1009,8 @@ export async function createServices({
         exclusive(async () => {
           const rep = r();
           const s = rep.meta.getMany(STATUS_KEYS);
-          return {
           const missing = missingBackupFolder(rep); // sin esperar a que falle el próximo respaldo
+          return {
             lastBackupAt: s['backup.last_at'],
             lastResult: /** @type {'ok'|'error'|null} */ (missing ? 'error' : s['backup.last_result']),
             lastError: missing ?? s['backup.last_error'],
@@ -1071,8 +1072,8 @@ export async function createServices({
           }
           const settings = r().settings.set(patch);
           saveDeviceSettings(dir, r().settings);
-          const before = syncConf.deviceName;
           noteBackupFolder();
+          const before = syncConf.deviceName;
           if (readSyncConf()) {
             rewatch();
             syncSoon(timing.watch);
