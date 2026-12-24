@@ -93,6 +93,21 @@ export function useWorldData(world, dim, { client, worldArg, dataVersion }) {
     },
     [world.id],
   );
+  /** Guarda una lista completa o nada: si falla, el error sale de aquí. */
+  const createMarkerBatch = useCallback(
+    async (list) => {
+      const created = await atlas.markers.createMany(world.id, list);
+      setMarkers((cur) => [...cur, ...created]);
+      setMarkersRev((r) => r + 1);
+      return created;
+    },
+    [world.id],
+  );
+  const removeMarkerBatch = useCallback(async (ids) => {
+    await atlas.markers.removeMany(ids);
+    setMarkers((cur) => cur.filter((m) => !ids.includes(m.id)));
+    setMarkersRev((r) => r + 1);
+  }, []);
   const updateMarker = useCallback(async (id, patch) => {
     const m = await atlas.markers.update(id, patch);
     setMarkers((cur) => cur.map((x) => (x.id === id ? m : x)));
@@ -149,6 +164,8 @@ export function useWorldData(world, dim, { client, worldArg, dataVersion }) {
     markers: dimMarkers,
     worldMarkers,
     createMarkers,
+    createMarkerBatch,
+    removeMarkerBatch,
     updateMarker,
     removeMarker,
   };

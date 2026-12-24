@@ -11,6 +11,7 @@ import { StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { findIntent } from '../../map/map-intent.mjs';
 import { resultTitle } from '../../map/map-search.mjs';
+import { pasteListHandler } from '../../map/paste-list.mjs';
 import { DIM_LABELS } from '../../map/structure-types.mjs';
 import FeatureIcon from '../guide/FeatureIcon.jsx';
 import { openFeature } from '../guide/open-feature.js';
@@ -177,6 +178,7 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
           autoComplete="off"
           spellCheck={false}
           enterKeyHint="go"
+          onPaste={pasteListHandler((list) => toMap({ type: 'paste-list', text: list }))}
           onChange={(e) => onText(e.target.value)}
         />
       </label>

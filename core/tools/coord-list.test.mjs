@@ -83,6 +83,8 @@ test('«Aldea 2 120 -340» se decide con los demás renglones, y sin ellos se pi
   const withY = readPlaceList('Base 100 64 -50\nCueva 5 12 -40').places[1];
   assert.deepEqual([...brief(withY), withY.doubt], ['Cueva', 5, 12, -40, O, null]);
   assert.equal(one('Aldea 2 120 -340').doubt, 'name');
+  assert.equal(readPlaceList('Base 100 64 -50\nCasa 10 20\nAldea 2 120 -340').places[2].doubt, 'name', 'con los dos revueltos no se sabe');
+  assert.deepEqual(brief(one('Aldea 2 1200 -340')), ['Aldea 2', 1200, null, -340, O], '1200 no puede ser una altura');
 });
 
 test('la dimensión, en el renglón o como título de sección', () => {
@@ -152,7 +154,7 @@ test('lo dudoso se señala', () => {
   assert.equal(one('Base 1,240,64,-340').doubt, 'thousands');
   assert.equal(one('Aldea 2 120 64 -340').doubt, null);
   assert.equal(one('Base 120 -340 64').doubt, 'height');
-  assert.equal(readPlaceList('Nether\nTecho 10 -5 20').places[0].doubt, 'height');
+  assert.equal(readPlaceList('Nether\nTecho: 10 -5 20').places[0].doubt, 'height');
   assert.equal(one('Base 120 64 -340').doubt, null);
 });
 

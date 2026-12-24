@@ -25,6 +25,9 @@ const NAME_MAX = 100;
 /** Alturas donde se puede estar. Fuera de aquí la Y se guarda igual, pero se pide revisarla. */
 const HEIGHTS = { overworld: [-64, 320], nether: [0, 256], end: [0, 256] };
 
+/** true si esa altura no existe en esa dimensión. */
+export const heightOutside = (dim, y) => y !== null && (y < HEIGHTS[dim][0] || y > HEIGHTS[dim][1]);
+
 /** Como se le dice a cada dimensión en los cuatro idiomas de la app (sin acentos). */
 const DIM_WORDS = new Map([
   ...['overworld', 'superficie', 'surface', 'mundo normal', 'normal world', 'monde normal', 'mundo superior'].map((w) => [w, 'overworld']),
@@ -324,16 +327,16 @@ export function readPlaceList(text, { dim = 'overworld', max = Infinity } = {}) 
   }
   dropTitle();
 
-  // "Aldea 2 120 -340": si los demás renglones traen dos números, el 2 es del nombre; si traen tres, es la X.
+  // "Aldea 2 120 -340": si los demás renglones traen dos números, el 2 es del nombre; si traen tres,
+  // es la X. Con los dos revueltos o casi nada con qué comparar, se pide revisarlo.
   const clear = places.filter((p) => !p.other);
   const pairs = clear.length > 0 && clear.every((p) => p.y === null);
-  const triples = clear.some((p) => p.y !== null);
+  const sure = clear.every((p) => p.y !== null) ? clear.length > 0 : pairs && clear.length > 1;
   return {
     places: places.map(({ other, ...p }) => {
-      const chosen = other && pairs ? { ...p, ...other } : p;
-      const [low, high] = HEIGHTS[p.dim];
-      const badHeight = chosen.y !== null && (chosen.y < low || chosen.y > high);
-      const doubt = chosen.doubt ?? (badHeight ? 'height' : other && !pairs && !triples ? 'name' : null);
+      const isName = other && (pairs || heightOutside(p.dim, p.y));
+      const chosen = isName ? { ...p, ...other } : p;
+      const doubt = chosen.doubt ?? (heightOutside(p.dim, chosen.y) ? 'height' : other && !sure && (isName || /^\d$/.test(String(p.x))) ? 'name' : null);
       const long = chosen.name.length > NAME_MAX;
       return {
         source: p.source,

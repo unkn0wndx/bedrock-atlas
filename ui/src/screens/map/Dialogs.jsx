@@ -106,9 +106,9 @@ function CoordField({ axis, label = axis, value, error, onChange, ...rest }) {
  * Con `death` es el de "Morí aquí" (deathDraft): pide en qué dimensión, empieza en X y onSubmit
  * recibe también `dim`.
  * @param {{ initial: {id?: string, x: number|null, y: number|null, z: number|null, death?: boolean, dim?: string, hint?: string, name?: string, category?: string, color?: string|null, icon?: string|null, note?: string|null, contents?: string|null}, dimLabel: string,
- *   onSubmit: (data: object) => Promise<void>, onClose: () => void }} props
+ *   onSubmit: (data: object) => Promise<void>, onPasteList: () => void, onClose: () => void }} props
  */
-export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
+export function MarkerDialog({ initial, dimLabel, onSubmit, onPasteList, onClose }) {
   const titleId = useId();
   const [name, setName] = useState(initial.name ?? '');
   const [category, setCategory] = useState(initial.category ?? 'other');
@@ -219,6 +219,12 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
         <p className="map-dialog-sub">
           {death ? t('Escribe dónde fue. Al guardarlo queda como destino, para volver por tus cosas.') : t('En {dimLabel}. Solo se guarda en esta app, no en tu mundo.', { dimLabel })}
         </p>
+        {!editing && !death && written === untouched && (
+          <button type="button" className="map-btn-secondary paste-list-open" onClick={onPasteList}>
+            <Icon name="copy" size={18} />
+            {t('Pegar una lista')}
+          </button>
+        )}
         {death && place}
         {death && initial.hint && <p className="map-dialog-sub">{initial.hint}</p>}
         <Field label={t('Nombre')} error={tried && badName ? t('Ponle un nombre.') : null}>

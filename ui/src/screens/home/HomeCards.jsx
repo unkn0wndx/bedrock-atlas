@@ -126,6 +126,7 @@ export function RecentCard({ world, marks, markers, onShow }) {
 /** Lo primero que conviene hacer en un mundo sin nada anotado. */
 const FIRST_STEPS = perLanguage(() => [
   { id: 'add-marker', title: t('Guarda dónde está tu casa'), meta: t('Con un marcador no la pierdes.'), intent: { type: 'marker', initial: { category: 'base' } } },
+  { id: 'paste-list', title: t('Trae las coordenadas que ya tienes'), meta: t('Pega tu lista y se vuelven marcadores.'), intent: { type: 'paste-list' } },
   { id: 'nearest', title: t('Busca la aldea más cercana'), meta: t('Desde el centro de tu mapa.'), intent: findIntent({ kind: 'structure', id: 'village', dim: 'overworld' }) },
   { id: 'here', title: t('Di dónde estás'), meta: t('Te dice hacia dónde caminar.'), intent: { type: 'tool', tool: 'here' } },
 ]);

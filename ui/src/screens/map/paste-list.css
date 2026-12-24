@@ -1,0 +1,190 @@
+/* "Pegar una lista" (PasteListDialog.jsx). */
+
+.paste-list-open {
+  align-self: flex-start;
+}
+
+textarea.paste-text {
+  padding: 10px 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.paste-default-dim {
+  align-self: flex-start;
+}
+
+.paste-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.paste-summary {
+  font-weight: 600;
+}
+
+.paste-summary:focus {
+  outline: none;
+}
+
+.paste-all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.paste-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paste-row {
+  display: flex;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+
+.paste-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--control-h);
+  height: var(--control-h);
+  margin-top: 20px;
+  cursor: pointer;
+}
+
+.paste-check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+.paste-fields {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) repeat(2, minmax(0, 1.2fr));
+  gap: 4px 8px;
+}
+
+.paste-fields .field {
+  gap: 2px;
+  min-width: 0;
+}
+
+.paste-fields .select {
+  width: 100%;
+  min-width: 0;
+}
+
+.paste-label {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.paste-source,
+.paste-warning {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+
+.paste-source {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.paste-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  color: var(--warn-text);
+}
+
+.paste-warning svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+/* Lo que no se agrega se distingue por la marca y porque sus campos se apagan; se puede leer. */
+.paste-row[data-out] .input,
+.paste-row[data-out] .select {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.paste-pending {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--warn-line);
+  border-radius: var(--radius);
+}
+
+.paste-error {
+  flex: 1 1 100%;
+}
+
+.paste-back {
+  margin-right: auto;
+}
+
+@media (max-width: 859px) {
+  .paste-fields {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .paste-name {
+    grid-column: 1 / -1;
+  }
+
+  .paste-coord {
+    grid-column: span 2;
+  }
+
+  .paste-dim,
+  .paste-category {
+    grid-column: span 3;
+  }
+}
+
+@media (max-width: 599px) {
+  .paste-back {
+    margin-right: 0;
+  }
+}
+
+/* Con el dedo, X, Y y Z llevan su botón ±: en tres columnas no se ve el número. */
+@media (max-width: 599px) and (pointer: coarse) {
+  .paste-coord {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .paste-coord .paste-label {
+    width: 16px;
+  }
+
+  .paste-coord .signed-input {
+    flex: 1;
+    width: 0;
+  }
+
+  .paste-check {
+    width: 32px;
+  }
+}
