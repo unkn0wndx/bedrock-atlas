@@ -12,7 +12,8 @@
   --raised: #1C2621;        /* botón secundario, elemento activo */
   --hover: #18201C;
   --line: #25302B;          /* bordes suaves */
-  --line-strong: #2E3A34;   /* bordes de campos y botones */
+  --line-strong: #2E3A34;   /* bordes de botones */
+  --field-line: #64776D;    /* bordes de campos: 3:1 o más sobre los fondos donde van */
   --overlay-line: #3A4842;
 
   --text: #E6ECE8;
@@ -54,6 +55,7 @@
   --hover: #EDF2EF;
   --line: #D9E1DC;
   --line-strong: #BFCBC4;
+  --field-line: #7B8A82;
   --overlay-line: #A9B7AF;
 
   --text: #121A16;

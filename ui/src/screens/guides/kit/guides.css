@@ -138,7 +138,12 @@ button.slot-item:hover:not(:disabled) {
   background: var(--hover);
 }
 
+/* Se atenúa el dibujo, no el texto: ahí dice por qué no se puede elegir. */
 button.slot-item:disabled {
+  color: var(--muted);
+}
+
+button.slot-item:disabled .slot {
   opacity: 0.5;
 }
 

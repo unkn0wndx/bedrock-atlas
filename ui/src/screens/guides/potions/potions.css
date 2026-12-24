@@ -118,8 +118,9 @@
   font-weight: 400;
 }
 
+/* Su texto dice desde qué versión se puede: tiene que leerse. */
 .potions-choice button:disabled {
-  opacity: 0.6;
+  color: var(--muted);
 }
 
 .potions-bottles {
