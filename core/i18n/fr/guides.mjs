@@ -1731,6 +1731,9 @@ export default {
   "Bedrock {version}": "Bedrock {version}",
   "«{worldName}» no tiene versión anotada.": "Aucune version n’est notée pour « {worldName} ».",
 
+  // ui/src/screens/guides/kit/place-names.mjs
+  "{name} ({dimension})": "{name} ({dimension})",
+
   // ui/src/screens/guides/loot/FindView.jsx
   "¿Qué buscas?": "Que cherchez-vous ?",
   "Escribe o elige": "Écrivez ou choisissez",
@@ -1918,6 +1921,8 @@ export default {
   "Logro que depende de un lugar": "Succès qui dépend d’un lieu",
   "Qué trajo cada versión": "Ce que chaque version a apporté",
   "actualizar novedades": "mise a jour nouveautes",
+  "{what}. Existe desde la {version}; en la tuya, solo con su experimento.": "{what}. Existe depuis la {version} ; dans la vôtre, seulement avec son expérience.",
+  "{what}. Tu mundo no lo tiene: existe desde la {version}.": "{what}. Votre monde ne l’a pas : cela existe depuis la {version}.",
 
   // ui/src/screens/guides/villagers/HaveView.jsx
   "¿Qué te sobra?": "Qu’avez-vous en trop ?",

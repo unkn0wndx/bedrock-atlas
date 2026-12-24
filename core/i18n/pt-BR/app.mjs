@@ -284,7 +284,6 @@ export default {
   "Líneas finas cada 16 bloques cuando te acercas mucho. La cuadrícula con coordenadas se prende en Filtros, sobre el mapa.": "Linhas finas a cada 16 blocos quando você aproxima bastante. A grade com coordenadas é ligada em Filtros, sobre o mapa.",
   "Resalta dónde pueden aparecer slimes. También se cambia en Filtros, sobre el mapa.": "Destaca onde podem aparecer slimes. Também dá para mudar em Filtros, sobre o mapa.",
   "Geodas, lagos de lava y barrancos. El cálculo falla seguido, por eso van apagadas.": "Geodos, lagos de lava e ravinas. O cálculo erra bastante, por isso ficam desligados.",
-  "las cuevas de hielo": "as cavernas de gelo",
   "No se pudo guardar el ajuste: {message}": "Não foi possível salvar a configuração: {message}",
   "No se pudo elegir la carpeta: {message}": "Não foi possível escolher a pasta: {message}",
   "No se pudo guardar la copia: {message}": "Não foi possível salvar a cópia: {message}",
@@ -297,9 +296,9 @@ export default {
   "Las más viejas se borran solas. Las de antes de cambiar una generación no.": "As mais antigas são apagadas sozinhas. As de antes de mudar uma geração, não.",
   "Generación de mapas": "Geração de mapas",
   "Versión más nueva que sabe calcular": "Versão mais nova que sabe calcular",
+  "Los mundos de la {version} usan la generación {gen}, que ya trae las cuevas de hielo.": "Os mundos da {version} usam a geração {gen}, que já tem as cavernas de gelo.",
   "Cada mundo guarda la versión con la que se calcula su mapa. Actualizar la app o el juego no cambia tus mapas sin preguntarte.": "Cada mundo guarda a versão com que o mapa dele é calculado. Atualizar o app ou o jogo não muda seus mapas sem perguntar.",
-  "Bedrock {version} todavía no está soportado. Los mundos de esa versión usan {newest} y pueden no mostrar {missing}.": "O Bedrock {version} ainda não é suportado. Os mundos dessa versão usam {newest} e podem não mostrar {missing}.",
-  "Las versiones del juego más nuevas que {newest} todavía no están soportadas. Esos mundos usan {newest} y pueden no mostrar lo que agregó el juego después.": "As versões do jogo mais novas que {newest} ainda não são suportadas. Esses mundos usam {newest} e podem não mostrar o que o jogo adicionou depois.",
+  "Las versiones del juego más nuevas que {version} todavía no están soportadas. Esos mundos usan la generación {gen} y pueden no mostrar lo que agregó el juego después.": "As versões do jogo mais novas que {version} ainda não são compatíveis. Esses mundos usam a geração {gen} e podem não mostrar o que o jogo adicionou depois.",
   "App": "App",
   "Tus datos": "Seus dados",
   "Guarda una copia de todos tus mundos (marcadores, estructuras revisadas y fotos del mapa) en tu carpeta de respaldos. Para pasar un solo mundo a otra PC, usa Exportar en Mis mundos.": "Salva uma cópia de todos os seus mundos (marcadores, estruturas conferidas e fotos do mapa) na sua pasta de backups. Para levar um só mundo a outro PC, use Exportar em Meus mundos.",
@@ -553,6 +552,7 @@ export default {
 
   // ui/src/screens/dialogs/world-form.js
   "Sin la versión, el mapa se calculará con la generación más nueva que conoce la app ({gen}).": "Sem a versão, o mapa será calculado com a geração mais nova que o app conhece ({gen}).",
+  "El mapa se calculará con la generación {gen}, que también sirve para la {version}.": "O mapa será calculado com a geração {gen}, que também serve para a {version}.",
   "El mapa se calculará con la generación {gen}, la más nueva que conoce la app.": "O mapa será calculado com a geração {gen}, a mais nova que o app conhece.",
   "El mapa se calculará con la generación {gen}.": "O mapa será calculado com a geração {gen}.",
   "Elige dónde juegas.": "Escolha onde você joga.",

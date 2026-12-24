@@ -467,6 +467,10 @@ export default {
   "Atajo por el Nether: elige los dos puntos": "Nether shortcut: choose both points",
 
   // ui/src/map/paste-list.mjs
+  "{n} renglón no se entendió: está al final.": "{n} line wasn’t understood: it’s at the end.",
+  "{n} renglones no se entendieron: están al final.": "{n} lines weren’t understood: they’re at the end.",
+  "{n} lugar no cupo: está al final.": "{n} place didn’t fit: it’s at the end.",
+  "{n} lugares no cupieron: están al final.": "{n} places didn’t fit: they’re at the end.",
   "Escribe cada lugar en su renglón, con dos o tres números, y toca «Leer otra vez».": "Put each place on its own line, with two or three numbers, and tap “Read again”.",
   "Se pueden agregar {max} lugares a la vez y quedó {n} fuera: guarda estos y sigue con ese.": "You can add {max} places at a time and {n} was left out: save these and carry on with that one.",
   "Se pueden agregar {max} lugares a la vez y quedaron {n} fuera: guarda estos y sigue con esos.": "You can add {max} places at a time and {n} were left out: save these and carry on with those.",
@@ -493,6 +497,8 @@ export default {
   // ui/src/map/portals-tool.mjs
   "{name} (Nether)": "{name} (Nether)",
   "{name} (superficie)": "{name} (Overworld)",
+  "{name} (Nether, X {x}, Z {z})": "{name} (Nether, X {x}, Z {z})",
+  "{name} (superficie, X {x}, Z {z})": "{name} (Overworld, X {x}, Z {z})",
   "Conectan de ida y vuelta.": "They connect both ways.",
   "Lo más probable es que conecten de ida y vuelta.": "They most likely connect both ways.",
   "Está cruzado: sales en {out}, pero al volver apareces en {back}.": "It’s crossed: you come out at {out}, but on the way back you show up at {back}.",
@@ -597,6 +603,19 @@ export default {
   "Son muchas: se ven solo de cerca.": "There are lots of them: they only show up close.",
   "El motor las calcula, pero a veces no coinciden con el juego.": "The engine calculates them, but sometimes they don’t match the game.",
 
+  // ui/src/map/zone-text.mjs
+  "{n} estructura": "{n} structure",
+  "{n} estructuras": "{n} structures",
+  "{n} estructura que ya marcaste": "{n} structure you’ve already marked",
+  "{n} estructuras que ya marcaste": "{n} structures you’ve already marked",
+  "En esta zona: acércate para ver las estructuras": "In this area: zoom in to see the structures",
+  "En esta zona: {counts} (con filtro)": "In this area: {counts} (filtered)",
+  "En esta zona: {counts}": "In this area: {counts}",
+  "En esta zona: {n} estructura que ya marcaste": "In this area: {n} structure you’ve already marked",
+  "En esta zona: {n} estructuras que ya marcaste": "In this area: {n} structures you’ve already marked",
+  "En esta zona: {n} estructura · {checked} de {total} revisadas": "In this area: {n} structure · {checked} of {total} checked",
+  "En esta zona: {n} estructuras · {checked} de {total} revisadas": "In this area: {n} structures · {checked} of {total} checked",
+
   // ui/src/screens/MapScreen.jsx
   "Centro del End": "Center of the End",
   "Spawn del mundo, en coordenadas del Nether": "World spawn, in Nether coordinates",
@@ -616,8 +635,6 @@ export default {
   "No se pudo guardar el marcador “{name}”": "Couldn’t save the marker “{name}”",
   "Marcador “{name}” guardado": "Marker “{name}” saved",
   "Mi marcador · {name}": "My marker · {name}",
-  "En esta zona: {n} estructura · {checked} de {total} revisadas": "In this area: {n} structure · {checked} of {total} checked",
-  "En esta zona: {n} estructuras · {checked} de {total} revisadas": "In this area: {n} structures · {checked} of {total} checked",
   "Regresó a donde dice el mapa": "Back to where the map says",
   "Marca borrada": "Mark deleted",
   "Marcador “{name}” actualizado": "Marker “{name}” updated",
@@ -915,8 +932,8 @@ export default {
   "No hay chunks de slimes a menos de 32 chunks (512 bloques) de ese punto.": "There are no slime chunks within 32 chunks (512 blocks) of that point.",
 
   // ui/src/screens/map/StructureFilter.jsx
-  "{shown} de {n}<unit> estructura</unit>": "{shown} of {n}<unit> structure</unit>",
-  "{shown} de {n}<unit> estructuras</unit>": "{shown} of {n}<unit> structures</unit>",
+  "{shown} de {n}<unit> tipo</unit>": "{shown} of {n}<unit> type</unit>",
+  "{shown} de {n}<unit> tipos</unit>": "{shown} of {n}<unit> types</unit>",
   "Acércate para ver más estructuras": "Zoom in to see more structures",
   "Ir a la ciudad del End más cercana": "Go to the nearest End City",
   "Qué mostrar en el mapa": "What to show on the map",
@@ -954,10 +971,6 @@ export default {
   "Mostrar en el mapa: {label}": "Show on the map: {label}",
   "Oculto en el mapa": "Hidden on the map",
   "Se muestran las {max} más cercanas al centro. Acércate para ver el resto.": "Showing the {max} closest to the center. Zoom in to see the rest.",
-  "{n} estructura": "{n} structure",
-  "{n} estructuras": "{n} structures",
-  "En esta zona: {counts} (con filtro)": "In this area: {counts} (filtered)",
-  "En esta zona: {counts}": "In this area: {counts}",
   "Algunos estados están ocultos. Cámbialo en la leyenda, abajo del mapa.": "Some statuses are hidden. Change that in the legend, below the map.",
   "Por tipo": "By type",
   "Mis marcadores por categoría": "My markers by category",
@@ -994,6 +1007,8 @@ export default {
   "{portal} está {distance} de donde sales: el juego puede mandarte a ese en lugar de crear uno nuevo.": "{portal} is {distance} from where you come out: the game may send you to that one instead of creating a new one.",
   "En el Nether, {portal} está {distance} de ese. Los dos se pueden mezclar.": "In the Nether, {portal} is {distance} from that one. The two could get mixed up.",
   "En el Nether, {portal} está {distance} de donde construirías el nuevo. Puede que te sirva ese, o que los dos se mezclen.": "In the Nether, {portal} is {distance} from where you’d build the new one. That one might work for you, or the two might get mixed up.",
+  "<b>{list}</b> puede quedar cruzado: al volver saldrías por otro portal. Cuando los marques, míralos en «Revisar mis portales».": "<b>{list}</b> may end up crossed: on the way back you’d come out of another portal. Once you’ve marked them, look at them in “Check my portals”.",
+  "<b>{list}</b> pueden quedar cruzados: al volver saldrías por otro portal. Cuando los marques, míralos en «Revisar mis portales».": "<b>{list}</b> may end up crossed: on the way back you’d come out of another portal. Once you’ve marked them, look at them in “Check my portals”.",
   "Deja los portales separados para que no se mezclen.": "Keep the portals apart so they don’t get mixed up.",
   "Si ya hay otro portal cerca del punto de salida, el juego puede mandarte a ese. Deja los portales separados para que no se mezclen.": "If there’s already another portal near the exit point, the game may send you to that one. Keep the portals apart so they don’t get mixed up.",
 };

@@ -467,6 +467,10 @@ export default {
   "Atajo por el Nether: elige los dos puntos": "Raccourci par le Nether : choisissez les deux points",
 
   // ui/src/map/paste-list.mjs
+  "{n} renglón no se entendió: está al final.": "{n} ligne n’a pas été comprise : elle est à la fin.",
+  "{n} renglones no se entendieron: están al final.": "{n} lignes n’ont pas été comprises : elles sont à la fin.",
+  "{n} lugar no cupo: está al final.": "{n} lieu en trop : il est à la fin.",
+  "{n} lugares no cupieron: están al final.": "{n} lieux en trop : ils sont à la fin.",
   "Escribe cada lugar en su renglón, con dos o tres números, y toca «Leer otra vez».": "Écrivez chaque lieu sur sa ligne, avec deux ou trois nombres, et touchez « Relire ».",
   "Se pueden agregar {max} lugares a la vez y quedó {n} fuera: guarda estos y sigue con ese.": "Vous pouvez ajouter {max} lieux à la fois et {n} est resté de côté : enregistrez ceux-ci, puis continuez avec lui.",
   "Se pueden agregar {max} lugares a la vez y quedaron {n} fuera: guarda estos y sigue con esos.": "Vous pouvez ajouter {max} lieux à la fois et {n} sont restés de côté : enregistrez ceux-ci, puis continuez avec eux.",
@@ -493,6 +497,8 @@ export default {
   // ui/src/map/portals-tool.mjs
   "{name} (Nether)": "{name} (Nether)",
   "{name} (superficie)": "{name} (Surface)",
+  "{name} (Nether, X {x}, Z {z})": "{name} (Nether, X {x}, Z {z})",
+  "{name} (superficie, X {x}, Z {z})": "{name} (Surface, X {x}, Z {z})",
   "Conectan de ida y vuelta.": "Connexion dans les deux sens.",
   "Lo más probable es que conecten de ida y vuelta.": "Connexion probable dans les deux sens.",
   "Está cruzado: sales en {out}, pero al volver apareces en {back}.": "C’est croisé : vous sortez à {out}, mais au retour vous apparaissez à {back}.",
@@ -597,6 +603,19 @@ export default {
   "Son muchas: se ven solo de cerca.": "Il y en a beaucoup : elles ne se voient que de près.",
   "El motor las calcula, pero a veces no coinciden con el juego.": "Le moteur les calcule, mais elles ne correspondent pas toujours au jeu.",
 
+  // ui/src/map/zone-text.mjs
+  "{n} estructura": "{n} structure",
+  "{n} estructuras": "{n} structures",
+  "{n} estructura que ya marcaste": "{n} structure déjà marquée",
+  "{n} estructuras que ya marcaste": "{n} structures déjà marquées",
+  "En esta zona: acércate para ver las estructuras": "Dans cette zone : zoomez pour voir les structures",
+  "En esta zona: {counts} (con filtro)": "Dans cette zone : {counts} (avec filtre)",
+  "En esta zona: {counts}": "Dans cette zone : {counts}",
+  "En esta zona: {n} estructura que ya marcaste": "Dans cette zone : {n} structure déjà marquée",
+  "En esta zona: {n} estructuras que ya marcaste": "Dans cette zone : {n} structures déjà marquées",
+  "En esta zona: {n} estructura · {checked} de {total} revisadas": "Dans cette zone : {n} structure · {checked} sur {total} vérifiées",
+  "En esta zona: {n} estructuras · {checked} de {total} revisadas": "Dans cette zone : {n} structures · {checked} sur {total} vérifiées",
+
   // ui/src/screens/MapScreen.jsx
   "Centro del End": "Centre de l’End",
   "Spawn del mundo, en coordenadas del Nether": "Spawn du monde, en coordonnées du Nether",
@@ -616,8 +635,6 @@ export default {
   "No se pudo guardar el marcador “{name}”": "Impossible d’enregistrer le repère « {name} »",
   "Marcador “{name}” guardado": "Repère « {name} » enregistré",
   "Mi marcador · {name}": "Mon repère · {name}",
-  "En esta zona: {n} estructura · {checked} de {total} revisadas": "Dans cette zone : {n} structure · {checked} sur {total} vérifiées",
-  "En esta zona: {n} estructuras · {checked} de {total} revisadas": "Dans cette zone : {n} structures · {checked} sur {total} vérifiées",
   "Regresó a donde dice el mapa": "De retour là où la carte l’indique",
   "Marca borrada": "Marquage supprimé",
   "Marcador “{name}” actualizado": "Repère « {name} » mis à jour",
@@ -915,8 +932,8 @@ export default {
   "No hay chunks de slimes a menos de 32 chunks (512 bloques) de ese punto.": "Aucun chunk à slimes à moins de 32 chunks (512 blocs) de ce point.",
 
   // ui/src/screens/map/StructureFilter.jsx
-  "{shown} de {n}<unit> estructura</unit>": "{shown} sur {n}<unit> structure</unit>",
-  "{shown} de {n}<unit> estructuras</unit>": "{shown} sur {n}<unit> structures</unit>",
+  "{shown} de {n}<unit> tipo</unit>": "{shown} sur {n}<unit> type</unit>",
+  "{shown} de {n}<unit> tipos</unit>": "{shown} sur {n}<unit> types</unit>",
   "Acércate para ver más estructuras": "Zoomez pour voir plus de structures",
   "Ir a la ciudad del End más cercana": "Aller à la ville de l’End la plus proche",
   "Qué mostrar en el mapa": "Quoi afficher sur la carte",
@@ -954,10 +971,6 @@ export default {
   "Mostrar en el mapa: {label}": "Afficher sur la carte : {label}",
   "Oculto en el mapa": "Masqué sur la carte",
   "Se muestran las {max} más cercanas al centro. Acércate para ver el resto.": "Les {max} plus proches du centre sont affichées. Zoomez pour voir le reste.",
-  "{n} estructura": "{n} structure",
-  "{n} estructuras": "{n} structures",
-  "En esta zona: {counts} (con filtro)": "Dans cette zone : {counts} (avec filtre)",
-  "En esta zona: {counts}": "Dans cette zone : {counts}",
   "Algunos estados están ocultos. Cámbialo en la leyenda, abajo del mapa.": "Certains états sont masqués. Changez-le dans la légende, sous la carte.",
   "Por tipo": "Par type",
   "Mis marcadores por categoría": "Mes repères par catégorie",
@@ -994,6 +1007,8 @@ export default {
   "{portal} está {distance} de donde sales: el juego puede mandarte a ese en lugar de crear uno nuevo.": "{portal} est {distance} de votre point de sortie : le jeu peut vous envoyer à celui-là au lieu d’en créer un nouveau.",
   "En el Nether, {portal} está {distance} de ese. Los dos se pueden mezclar.": "Dans le Nether, {portal} est {distance} de celui-là. Les deux peuvent se mélanger.",
   "En el Nether, {portal} está {distance} de donde construirías el nuevo. Puede que te sirva ese, o que los dos se mezclen.": "Dans le Nether, {portal} est {distance} de l’endroit où vous construiriez le nouveau. Celui-là peut vous suffire, sinon les deux risquent de se mélanger.",
+  "<b>{list}</b> puede quedar cruzado: al volver saldrías por otro portal. Cuando los marques, míralos en «Revisar mis portales».": "<b>{list}</b> risque d’être croisé : au retour, vous sortiriez par un autre portail. Une fois les portails marqués, regardez dans « Vérifier mes portails ».",
+  "<b>{list}</b> pueden quedar cruzados: al volver saldrías por otro portal. Cuando los marques, míralos en «Revisar mis portales».": "<b>{list}</b> risquent d’être croisés : au retour, vous sortiriez par un autre portail. Une fois les portails marqués, regardez dans « Vérifier mes portails ».",
   "Deja los portales separados para que no se mezclen.": "Gardez les portails éloignés pour qu’ils ne se mélangent pas.",
   "Si ya hay otro portal cerca del punto de salida, el juego puede mandarte a ese. Deja los portales separados para que no se mezclen.": "S’il y a déjà un autre portail près du point de sortie, le jeu peut vous y envoyer. Gardez les portails éloignés pour qu’ils ne se mélangent pas.",
 };

@@ -183,7 +183,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     when: [t('Quieres una aldea, una mansión o un bioma en especial.'), t('Buscas el siguiente que todavía no visitas.')],
     steps: [
       [t('Abre la herramienta'), t('En el mapa, toca Herramientas y luego «Lo más cercano».')],
-      [t('Di qué buscas'), t('En «Qué buscas», escribe el nombre o elígelo de la lista.')],
+      [t('Di qué buscas'), t('En «Qué buscas», escribe el nombre o elígelo de la lista. Se queda elegido hasta que cierres la app.')],
       [t('Di desde dónde'), t('En «Desde», elige un lugar, escribe X y Z o toca «Elegir en el mapa». Si no, empieza en «Tú» si estás en esa dimensión, o en el centro del mapa.')],
       [t('Recórrelos'), t('Pasa de uno a otro con «Siguiente» y «Anterior». «Solo sin revisar» salta los que ya marcaste.')],
     ],
@@ -210,7 +210,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     when: [t('Empiezas un mundo y no sabes dónde vivir.'), t('Quieres una aldea, el mar y un bioma en especial a unos pasos.')],
     steps: [
       [t('Abre la herramienta'), t('En la superficie, toca Herramientas y luego «Dónde hacer mi base».')],
-      [t('Di qué quieres cerca'), t('Toca una idea, como «Aldea junto al mar», o elige de la lista. Con «Agregar otra cosa» pides hasta cinco.')],
+      [t('Di qué quieres cerca'), t('Toca una idea, como «Aldea junto al mar», o elige de la lista. Con «Agregar otra cosa» pides hasta cinco. Se quedan hasta que cierres la app.')],
       [t('Compara los lugares'), t('Pasa de uno a otro con las flechas o toca su número en el mapa. Ves a cuántos bloques y hacia dónde queda cada cosa.')],
       [t('Ajusta la búsqueda'), t('Cambia «A cuántos bloques» o el punto en «Desde». Si nada cumple todo, sale lo que más se acerca y qué le falta.')],
       [t('Guarda el que te guste'), t('«Guardar marcador» lo deja en tu mapa con lo que tiene cerca en la nota.')],
@@ -291,7 +291,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
       [t('Abre la herramienta'), t('En el mapa, toca Herramientas y luego «Atajo por el Nether».')],
       [t('Di de dónde sales'), t('En «Desde», elige un marcador, escribe X y Z o toca el mapa. Si usas «Estoy aquí», empieza en «Tú».')],
       [t('Di a dónde vas'), t('Haz lo mismo en «Hasta». Las dos posiciones son de la superficie.')],
-      [t('Haz los portales'), t('Entra por el primero, camina en el Nether hasta el punto que te da y construye ahí el segundo.')],
+      [t('Haz los portales'), t('Entra por el primero, camina en el Nether hasta el punto que te da y construye ahí el segundo. Si uno de los tuyos puede quedar cruzado, te avisa.')],
       [t('Guárdalos'), t('Con «Guardar los portales» quedan como marcadores en tu mapa. «Deshacer», en el aviso, los quita.')],
     ],
     note: t('El juego usa un portal que ya exista a 128 bloques o menos. En el End no funciona.'),
