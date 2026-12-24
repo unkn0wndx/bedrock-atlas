@@ -39,6 +39,7 @@ import {
   tileSpan,
   tilesForRect,
   viewToFit,
+  visibleCenter,
   visibleRect,
   worldToScreen,
   zoomAt,
@@ -116,6 +117,8 @@ function nextMarkerAt(clientX, clientY, id) {
  * @param {() => void} [props.onCancelTool]  Esc sobre el mapa cierra la herramienta abierta
  * @param {object[]|null} [props.overlay]  figuras de la herramienta abierta (ToolLayer.jsx). Un
  *   punto con onTap también responde al clic si ahí no hay un ícono.
+ * @param {number} [props.covered]  parte del alto que tapa el panel de abajo (0 a 1): la mira, sus
+ *   coordenadas y los botones de acercar usan el centro de lo que sí se ve
  * @param {(anchor: {sx: number, sy: number}) => void} [props.onOpenTools]
  *   muestra el botón "Herramientas" (junto a "Medir"); anchor: el botón, en pixeles del mapa
  * @param {boolean} [props.toolsOpen]  su menú está abierto
@@ -149,6 +152,7 @@ export default function MapView({
   pick = null,
   onCancelTool,
   overlay = null,
+  covered = 0,
   onToggleMeasure,
   onOpenTools,
   toolsOpen = false,
@@ -160,6 +164,8 @@ export default function MapView({
   children,
 }) {
   const sectionRef = useRef(null);
+  const coveredRef = useRef(covered);
+  coveredRef.current = covered;
   const canvasRef = useRef(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [view, setView] = useState(() => ({
@@ -422,17 +428,23 @@ export default function MapView({
     draw();
   }, [fullView, world?.seed, world?.genVersion, dim, showChunkGrid, showGridLines, showSlimeChunks, showTerrain, client, draw]);
 
+  /** El bloque del centro de lo que se ve. */
+  const centerBlock = () => {
+    const { cx, cz } = visibleCenter(viewRef.current, coveredRef.current);
+    return { x: Math.floor(cx), z: Math.floor(cz) };
+  };
+
   // Las coordenadas de abajo: el bloque bajo el cursor o, sin cursor, el del centro.
   const showCoords = useCallback(() => {
     const v = viewRef.current;
     const p = cursorPxRef.current;
-    const b = p && v.width ? blockAt(v, p.x, p.y) : { x: Math.floor(v.cx), z: Math.floor(v.cz) };
+    const b = p && v.width ? blockAt(v, p.x, p.y) : centerBlock();
     const y = heightAt(propsRef.current, v.bpp, b);
     const text = `X ${b.x} · Z ${b.z}${y === null ? '' : ` · Y ~${y}`}`;
     if (coordsRef.current && coordsRef.current.textContent !== text) coordsRef.current.textContent = text;
   }, []);
   const showCoordsRef = useRef(showCoords);
-  useLayoutEffect(showCoords, [fullView, showTerrain, showCoords]);
+  useLayoutEffect(showCoords, [fullView, covered, showTerrain, showCoords]);
 
   // Avisa afuera qué área se ve (para pedir estructuras y contar el progreso).
   const notifyRef = useRef({ last: 0, timer: 0 });
@@ -448,6 +460,8 @@ export default function MapView({
         bpp: v.bpp,
         cx: v.cx,
         cz: v.cz,
+        center: centerBlock(),
+        seenCz: visibleCenter(v, coveredRef.current).cz,
       });
     };
     clearTimeout(n.timer);
@@ -455,7 +469,8 @@ export default function MapView({
     if (wait <= 0) fire();
     else n.timer = setTimeout(fire, wait);
     return () => clearTimeout(n.timer);
-  }, [fullView]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fullView, covered]);
 
   // --- Movimiento ---------------------------------------------------------------
 
@@ -475,8 +490,9 @@ export default function MapView({
 
   const zoomAround = useCallback((factor, sx, sy) => {
     setView((v) => {
-      const s = sizeRef.current;
-      return pickView(zoomAt({ ...v, ...s }, factor, sx ?? s.width / 2, sy ?? s.height / 2));
+      const full = { ...v, ...sizeRef.current };
+      const middle = visibleCenter(full, coveredRef.current);
+      return pickView(zoomAt(full, factor, sx ?? middle.sx, sy ?? middle.sy));
     });
   }, []);
 
@@ -500,8 +516,13 @@ export default function MapView({
   useImperativeHandle(
     ref,
     () => ({
-      getView: () => pickView(viewRef.current),
-      getSize: () => sizeRef.current,
+      // seenCz: dónde queda en Z el centro de lo que se ve (view-memory.mjs).
+      getView: () => ({ ...pickView(viewRef.current), seenCz: visibleCenter(viewRef.current, coveredRef.current).cz }),
+      /** El centro de lo que se ve: el bloque y su pixel. */
+      getCenter: () => {
+        const { sx, sy } = visibleCenter(viewRef.current, coveredRef.current);
+        return { ...centerBlock(), sx, sy };
+      },
       setView: (v) => setView({ cx: v.cx, cz: v.cz, bpp: clampBpp(v.bpp) }),
       centerOn: (x, z, bpp) => setView((v) => pickView(centerOn(v, x, z, bpp ?? v.bpp))),
       // Muestra todos esos bloques (lo de una herramienta); coverBottom: lo que tapa el panel de abajo.
@@ -907,7 +928,7 @@ export default function MapView({
       case 'Enter':
         // Si una herramienta espera un punto (al medir, por ejemplo), Enter da el centro de la vista.
         if (!pick) return;
-        pick.onPick({ x: Math.floor(viewRef.current.cx), z: Math.floor(viewRef.current.cz) }, {});
+        pick.onPick(centerBlock(), {});
         break;
       default:
         return;
@@ -924,6 +945,19 @@ export default function MapView({
   const anchor = anchorRef.current;
   const px = (x) => (x + 0.5 - anchor.x) / fullView.bpp;
   const pz = (z) => (z + 0.5 - anchor.z) / fullView.bpp;
+
+  /** Dónde caben las etiquetas de una herramienta, en los pixeles de px y pz. */
+  function labelRoom() {
+    const { width, height } = fullView;
+    const dx = (fullView.cx - anchor.x) / fullView.bpp - width / 2;
+    const dy = (fullView.cz - anchor.z) / fullView.bpp - height / 2;
+    const box = (x0, y0, x1, y1) => ({ x0: x0 + dx, y0: y0 + dy, x1: x1 + dx, y1: y1 + dy });
+    const taken = [controlsRef.current, infoRef.current].filter(Boolean);
+    return {
+      area: box(0, 0, width, height * (1 - covered)),
+      taken: taken.map((el) => box(el.offsetLeft, el.offsetTop, el.offsetLeft + el.offsetWidth, el.offsetTop + el.offsetHeight)),
+    };
+  }
 
   const selectedKey = selection?.kind === 'structure' ? selection.key : null;
   const ordered = useMemo(() => groupingOrder(items), [items]);
@@ -1077,13 +1111,13 @@ export default function MapView({
         onReveal={showBlock}
         onLeave={focusMap}
       >
-        {overlay && <ToolLayer shapes={overlay} px={px} pz={pz} bpp={fullView.bpp} />}
+        {overlay && <ToolLayer shapes={overlay} px={px} pz={pz} bpp={fullView.bpp} {...labelRoom()} />}
         {measure && <MeasureLayer points={measure.points} px={px} pz={pz} toBlock={blockAtClient} onMove={measure.onMove} />}
         {menuPoint && <span className="map-point-mark" style={{ left: px(menuPoint.x), top: pz(menuPoint.z) }} aria-hidden="true" />}
       </PinLayer>
 
       {/* Mira del centro: en el teléfono las coordenadas de abajo son las de este punto. */}
-      <span className="map-crosshair" aria-hidden="true" />
+      <span className="map-crosshair" aria-hidden="true" style={{ top: `${(1 - covered) * 50}%` }} />
 
       {children}
 

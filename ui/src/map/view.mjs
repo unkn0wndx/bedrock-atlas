@@ -67,6 +67,18 @@ export function inRect(rect, x, z) {
   return x >= rect.x0 && x < rect.x1 && z >= rect.z0 && z < rect.z1;
 }
 
+/**
+ * El centro de lo que sí se ve si algo tapa la parte de abajo (el panel del teléfono).
+ * @param {View} view
+ * @param {number} [covered]  parte del alto que está tapada, de 0 a 1
+ * @returns {{ cx: number, cz: number, sx: number, sy: number }}  en bloques y en pixeles
+ */
+export function visibleCenter(view, covered = 0) {
+  const sx = view.width / 2;
+  const sy = (view.height * (1 - covered)) / 2;
+  return { cx: view.cx, cz: view.cz - ((view.height * covered) / 2) * view.bpp, sx, sy };
+}
+
 /** Desplaza la vista lo que se arrastró el puntero (dx, dy en píxeles). */
 export function panBy(view, dx, dy) {
   return { ...view, cx: view.cx - dx * view.bpp, cz: view.cz - dy * view.bpp };

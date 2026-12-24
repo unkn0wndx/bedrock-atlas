@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MARKER_BATCH_MAX } from '../../../core/api/contract.mjs';
 import { parseMarkers } from '../../../core/db/markers.mjs';
-import { correctedText, isPlaceList, leftoverOf, pasteListHandler, pendingReason, pendingText, readRows, rememberLeftover, reviewRows } from './paste-list.mjs';
+import { correctedText, isPlaceList, leftoverOf, pasteListHandler, pendingReason, pendingSummary, pendingText, readRows, rememberLeftover, reviewRows } from './paste-list.mjs';
 
 const dim = 'overworld';
 const edit = (rows, i, patch) => rows.map((r, n) => (n === i ? { ...r, ...patch } : r));
@@ -109,4 +109,11 @@ test('correctedText: volver al texto conserva lo que ya se corrigió, en su dime
   const view = (rows) => rows.map((r) => `${r.name} ${r.dim} ${r.x} ${r.z}`).sort();
   assert.deepEqual(view(again.rows), view(fixed.rows));
   assert.equal(again.rows.length, 4);
+});
+
+test('el resumen de arriba dice cuántos renglones no se entendieron', () => {
+  const { pending } = readRows('Base 120 64 -340\nMina 1 2 3 4 5\n10 20\nGranja 7', { dim });
+  assert.equal(pendingSummary(pending), '2 renglones no se entendieron: están al final.');
+  assert.equal(pendingSummary([{ why: 'limit' }]), '1 lugar no cupo: está al final.');
+  assert.equal(pendingSummary([]), '');
 });

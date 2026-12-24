@@ -18,6 +18,7 @@ import {
   tileScreenRect,
   tilesForRect,
   viewToFit,
+  visibleCenter,
   visibleRect,
   worldToScreen,
   zoomAt,
@@ -238,4 +239,15 @@ test('viewToFit deja los puntos arriba de lo que tapa el panel', () => {
     const s = worldToScreen(full, p.x + 0.5, p.z + 0.5);
     assert.ok(s.sy >= 72 && s.sy <= 800 - 360 - 72, `Z ${p.z} queda arriba del panel (${s.sy})`);
   }
+});
+
+test('visibleCenter da el centro de lo que no tapa el panel', () => {
+  const v = { cx: 100, cz: 200, bpp: 2, width: 400, height: 800 };
+  assert.deepEqual(visibleCenter(v), { cx: 100, cz: 200, sx: 200, sy: 400 });
+  const half = visibleCenter(v, 0.45);
+  close(half.sy, 220);
+  const at = screenToWorld(v, half.sx, half.sy);
+  close(half.cz, at.z, 'el bloque y el pixel son el mismo punto');
+  assert.equal(half.cx, at.x);
+  close(visibleCenter(zoomAt(v, 2, half.sx, half.sy), 0.45).cz, half.cz, 'acercar ahí no lo mueve');
 });

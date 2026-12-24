@@ -76,6 +76,16 @@ export function correctedText(text, pending, leftover, dim) {
   return [...lines, DIM_LABELS()[dim], leftover].join('\n'); // con su título: antes puede haber quedado otra dimensión
 }
 
+/** Lo mismo, contado para el resumen de arriba: se ve sin bajar hasta el final de la lista. */
+export function pendingSummary(pending) {
+  const over = pending.filter((p) => p.why === 'limit').length;
+  const unread = pending.length - over;
+  return [
+    unread && tn(unread, '{n} renglón no se entendió: está al final.', '{n} renglones no se entendieron: están al final.'),
+    over && tn(over, '{n} lugar no cupo: está al final.', '{n} lugares no cupieron: están al final.'),
+  ].filter(Boolean).join(' ');
+}
+
 /** Por qué quedaron renglones fuera. */
 export function pendingReason(pending) {
   const over = pending.filter((p) => p.why === 'limit').length;

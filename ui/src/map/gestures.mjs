@@ -69,6 +69,13 @@ export function sheetAfterTap(state) {
   return state === 'peek' ? 'half' : 'peek';
 }
 
+/**
+ * Cómo queda el panel al cerrar una herramienta: como estaba antes de abrirla. Si estaba abierto
+ * por lo que tenías elegido, se cierra: al abrir la herramienta eso se dejó de elegir.
+ * @param {{ sheet: 'peek'|'half'|'full', selected: boolean }} before
+ */
+export const sheetAfterTool = ({ sheet, selected }) => (selected ? 'peek' : sheet);
+
 /** Lo que el panel sigue al dedo mientras se arrastra: no sube más allá de completo ni baja de cerrado. */
 export function clampSheetDrag(state, dy) {
   if (state === 'full') return Math.max(0, dy);

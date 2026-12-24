@@ -9,6 +9,7 @@ import {
   pinchStep,
   sheetAfterDrag,
   sheetAfterTap,
+  sheetAfterTool,
 } from './gestures.mjs';
 import { panBy, screenToWorld, zoomAt } from './view.mjs';
 
@@ -84,4 +85,9 @@ test('el panel no se arrastra más allá de sus bordes', () => {
   assert.equal(clampSheetDrag('peek', 30), 0);
   assert.equal(clampSheetDrag('peek', -30), -30);
   assert.equal(clampSheetDrag('half', -30), -30);
+});
+
+test('al cerrar una herramienta el panel queda como estaba', () => {
+  for (const sheet of ['peek', 'half', 'full']) assert.equal(sheetAfterTool({ sheet, selected: false }), sheet);
+  assert.equal(sheetAfterTool({ sheet: 'half', selected: true }), 'peek', 'lo abrió lo que tenías elegido, que ya no lo está');
 });

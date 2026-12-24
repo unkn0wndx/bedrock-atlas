@@ -25,6 +25,7 @@ import { screenAvailable, useCapabilities } from '../api/capabilities.js';
 import { useBackHandler } from '../components/back-button.js';
 import { Icon, MarkerShape, PixelIcon } from '../map/icons.jsx';
 import { baseStart } from '../map/base-tool.mjs';
+import { sheetAfterTool } from '../map/gestures.mjs';
 import { deathDraft, findIntent, intentDim, intentNotice, intentStart, targetProblem } from '../map/map-intent.mjs';
 import { netherStart, pointMenuItems, setDestination, slimeStart, toolDef } from '../map/map-tools.mjs';
 import MapView, { SLIME_MAX_BPP } from '../map/MapView.jsx';
@@ -37,9 +38,11 @@ import { LAYER_PIXEL_ICONS } from '../map/pixel-icons.mjs';
 import { leftoverOf, pastedNotice, pastedUndoneNotice, rememberLeftover } from '../map/paste-list.mjs';
 import { portalsOf } from '../map/portals-tool.mjs';
 import { DIM_LABELS, isListedType, statusLabel, typeInfo } from '../map/structure-types.mjs';
+import { forgetOrigin, rememberTool, toolChoice } from '../map/tool-memory.mjs';
 import { activeTypesFor, emptyViewHint, filterSections } from '../map/type-filter.mjs';
 import { useEngineValue, useStructurePredictions } from '../map/use-structures.mjs';
 import { inRect } from '../map/view.mjs';
+import { zoneSummary } from '../map/zone-text.mjs';
 import { copyText } from '../components/clipboard.js';
 import DetailPanel from './map/DetailPanel.jsx';
 import InsideSection from './map/InsideSection.jsx';
@@ -51,7 +54,7 @@ import MapAlerts from './map/MapAlerts.jsx';
 import MapContextMenu from './map/MapContextMenu.jsx';
 import MapHeader from './map/MapHeader.jsx';
 import MapSearch from './map/MapSearch.jsx';
-import MapSheet from './map/MapSheet.jsx';
+import MapSheet, { SHEET_HALF_SHOWN } from './map/MapSheet.jsx';
 import MapToolsMenu from './map/MapToolsMenu.jsx';
 import StructureFilter from './map/StructureFilter.jsx';
 import PasteListDialog from './map/PasteListDialog.jsx';
@@ -279,7 +282,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     () => (viewRect ? progressOf(items.filter((it) => active.predicted.has(it.type)), viewRect) : EMPTY_PROGRESS),
     [items, viewRect, active],
   );
-  const center = useMemo(() => (viewInfo ? { x: Math.floor(viewInfo.cx), z: Math.floor(viewInfo.cz) } : null), [viewInfo]);
+  const center = viewInfo?.center ?? null;
   const nothingInView = useSettled(
     Boolean(viewRect) && active.predicted.size > 0 && !items.some((it) => inRect(viewRect, it.x, it.z)),
     EMPTY_HINT_DELAY_MS,
@@ -333,8 +336,8 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
   // --- Herramientas -------------------------------------------------------------------
 
   const centerOfView = () => {
-    const v = camera.getView();
-    return v ? { x: Math.floor(v.cx), z: Math.floor(v.cz) } : { x: 0, z: 0 };
+    const { x = 0, z = 0 } = mapRef.current?.getCenter() ?? {};
+    return { x, z };
   };
   /** Con el panel completo no se ve el mapa: baja a media pantalla. */
   const showMap = () => setSheet((s) => (s === 'full' ? 'half' : s));
@@ -374,7 +377,13 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     dim,
     client,
     world: toolWorld,
-    saved: () => ({ nearest: nearestStart(here.me, dim, centerOfView()), base: baseStart(here.me, spawnOverworld, centerOfView()), here, nether: netherStart(here.me), slime: slimeStart(here.me) }),
+    saved: () => ({
+      nearest: { ...nearestStart(here.me, dim, centerOfView()), ...toolChoice(worldKeyOf(world), 'nearest', dim) },
+      base: { ...baseStart(here.me, spawnOverworld, centerOfView()), ...toolChoice(worldKeyOf(world), 'base', dim) },
+      here,
+      nether: netherStart(here.me),
+      slime: slimeStart(here.me),
+    }),
     camera,
     viewRect,
     covered: layout === 'sheet',
@@ -387,6 +396,15 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     }, [closeMenus, select]),
   });
   const { tool, begin: beginTool } = toolSession;
+  const worldKey = worldKeyOf(world);
+  const openToolRef = useRef({ tool: null, dim });
+  useEffect(() => {
+    const before = openToolRef.current;
+    openToolRef.current = { tool, dim };
+    rememberTool(worldKey, tool, dim);
+    // Se cerró sin cambiar de dimensión: la cerraste tú (al salir del mapa esto ya no corre).
+    if (before.tool && before.tool.id !== tool?.id && before.dim === dim) forgetOrigin(worldKey, before.tool.id, dim);
+  }, [worldKey, tool, dim]);
   // "Tú" y el destino se recuerdan al cambiarlos, aunque después se cierre la herramienta.
   const hereTool = tool?.id === 'here' ? tool : null;
   useEffect(() => {
@@ -469,6 +487,16 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     if (toolStage === 'wait') setSheet('peek');
     else if (toolStage === 'ready') setSheet((s) => (s === 'peek' ? 'half' : s));
   }, [toolStage, tool?.id]);
+  // Al cerrarla, el panel vuelve a como estaba.
+  const beforeToolRef = useRef({ sheet, selected: Boolean(selection) });
+  const hadToolRef = useRef(false);
+  useEffect(() => {
+    if (tool) hadToolRef.current = true;
+    else if (hadToolRef.current) {
+      hadToolRef.current = false;
+      if (!selection) setSheet(sheetAfterTool(beforeToolRef.current));
+    } else beforeToolRef.current = { sheet, selected: Boolean(selection) };
+  }, [tool, sheet, selection]);
 
   // Si al abrirse el panel lo elegido queda tapado o fuera, el mapa se mueve para que se vea.
   const selectedPoint = selectedItem ?? selectedMarker;
@@ -491,12 +519,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
         ? `${typeInfo(selectedItem.type).label} · ${selectedItem.orphan ? t('Huérfana') : statusLabel(selectedItem.status)}`
         : selectedMarker
           ? t('Mi marcador · {name}', { name: selectedMarker.name })
-          : tn(
-              zoneItems.length,
-              'En esta zona: {n} estructura · {checked} de {total} revisadas',
-              'En esta zona: {n} estructuras · {checked} de {total} revisadas',
-              { checked: progress.checked, total: progress.total },
-            );
+          : zoneSummary({ items: zoneItems, farTypes: active.farTypes, progress });
 
   // --- Guardar ------------------------------------------------------------------------
 
@@ -720,6 +743,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
   function runIntent(asked) {
     switch (asked.type) {
       case 'tool':
+        if (asked.target) forgetOrigin(worldKey, asked.tool, dim);
         beginTool(asked.tool, intentStart(asked, world.genVersion));
         break;
       case 'pick':
@@ -763,12 +787,9 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
         select(null);
         setSheet((s) => (s === 'peek' ? 'half' : s));
         break;
-      case 'point-menu': {
-        const at = centerOfView();
-        const { width, height } = mapRef.current.getSize();
-        setPointMenu({ ...at, sx: width / 2, sy: height / 2 });
+      case 'point-menu':
+        setPointMenu(mapRef.current.getCenter());
         break;
-      }
       default:
     }
   }
@@ -931,6 +952,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
             pick={toolSession.pick}
             onCancelTool={tool ? toolSession.cancel : undefined}
             overlay={overlay}
+            covered={layout === 'sheet' && sheet !== 'peek' ? SHEET_HALF_SHOWN : 0}
             onToggleMeasure={() => (tool?.id === 'measure' ? toolSession.end() : toolSession.begin('measure'))}
             onOpenTools={(anchor) => {
               setPointMenu(null);

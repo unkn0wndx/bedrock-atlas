@@ -15,7 +15,8 @@ const DIMS = ['overworld', 'nether', 'end'];
 const MAX_COORD = 60_000_000;
 
 /**
- * @typedef {{ cx: number, cz: number, bpp: number }} SavedView
+ * @typedef {{ cx: number, cz: number, bpp: number, seenCz?: number }} SavedView
+ *   seenCz: el Z del centro de lo que se veía, si el panel del teléfono tapaba una parte
  * @typedef {{ dim: 'overworld'|'nether'|'end', views: Record<string, SavedView>, at: number }} WorldViews
  */
 
@@ -24,8 +25,14 @@ export function cleanView(v) {
   if (!v || typeof v !== 'object') return null;
   const { cx, cz, bpp } = v;
   if (![cx, cz, bpp].every(Number.isFinite) || Math.abs(cx) > MAX_COORD || Math.abs(cz) > MAX_COORD || bpp <= 0) return null;
-  return { cx: Math.round(cx * 10) / 10, cz: Math.round(cz * 10) / 10, bpp: clampBpp(bpp) };
+  const tenths = (n) => Math.round(n * 10) / 10;
+  const clean = { cx: tenths(cx), cz: tenths(cz), bpp: clampBpp(bpp) };
+  const seenCz = Number.isFinite(v.seenCz) && Math.abs(v.seenCz) <= MAX_COORD ? tenths(v.seenCz) : clean.cz;
+  return seenCz === clean.cz ? clean : { ...clean, seenCz };
 }
+
+/** La misma vista, centrada en lo que se veía: para Inicio, donde no hay un panel que tape. */
+export const seenView = ({ cx, cz, bpp, seenCz = cz }) => ({ cx, cz: seenCz, bpp });
 
 /** @returns {WorldViews|null} */
 function cleanWorld(w) {

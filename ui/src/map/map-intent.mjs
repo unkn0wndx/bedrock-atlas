@@ -113,5 +113,5 @@ export function intentStart(intent, genVersion) {
   if (intent.tool !== 'nearest' || !intent.target) return undefined;
   const { kind, id } = intent.target;
   const target = wantLost(intent, genVersion) ? { kind, id } : intent.target;
-  return (tool) => setNearest(tool, { target });
+  return (tool) => setNearest(tool, { target, onlyUnchecked: false });
 }

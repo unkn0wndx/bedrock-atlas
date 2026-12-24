@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
 import { estimateSpawn } from '../../components/map-image.js';
 import { HERE_KEY, parseHere } from '../../map/here-memory.mjs';
-import { VIEWS_KEY, parseViews } from '../../map/view-memory.mjs';
+import { VIEWS_KEY, parseViews, seenView } from '../../map/view-memory.mjs';
 import { readStorage } from '../map/storage.js';
 
 const DIMS = ['overworld', 'nether', 'end'];
@@ -43,7 +43,7 @@ export function useLastPlace(world) {
   useLayoutEffect(() => {
     const w = parseViews(readStorage(VIEWS_KEY))[world.id];
     setSaved({
-      place: w ? { view: { dim: w.dim, ...w.views[w.dim] }, at: w.at || null } : null,
+      place: w ? { view: { dim: w.dim, ...seenView(w.views[w.dim]) }, at: w.at || null } : null,
       me: parseHere(readStorage(HERE_KEY))[world.id]?.me ?? null,
     });
   }, [world.id]);

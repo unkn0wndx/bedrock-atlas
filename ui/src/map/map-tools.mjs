@@ -212,16 +212,17 @@ export function pointFromView(p, dim) {
  * Herramienta recién abierta. Las que se usan tocando el mapa esperan su primer punto; las que
  * se usan desde su panel, no (en el teléfono, esperar un punto lo baja).
  * @param {string} id
- * @param {object} [saved]  con lo que abre: { origin, originId } en "Lo más cercano", la base y los slimes;
+ * @param {object} [saved]  con lo que abre: { origin, originId } en "Lo más cercano", la base y los slimes
+ *   (y en las dos primeras, lo elegido la última vez: tool-memory.mjs);
  *   { me, dest } en "Estoy aquí"; { from, fromId } en el atajo por el Nether
  * @returns {MapTool|null}
  */
 export function startTool(id, saved = {}) {
   switch (id) {
     case 'nearest':
-      return { id, target: null, origin: saved?.origin ?? null, originId: saved?.originId ?? null, onlyUnchecked: false, at: 0, waiting: null };
+      return { id, target: saved?.target ?? null, origin: saved?.origin ?? null, originId: saved?.originId ?? null, onlyUnchecked: saved?.onlyUnchecked ?? false, at: 0, waiting: null };
     case 'base':
-      return { id, wishes: [], near: DEFAULT_NEAR, origin: saved?.origin ?? null, originId: saved?.originId ?? null, at: 0, waiting: null };
+      return { id, wishes: saved?.wishes ?? [], near: saved?.near ?? DEFAULT_NEAR, origin: saved?.origin ?? null, originId: saved?.originId ?? null, at: 0, waiting: null };
     case 'here':
       return { id, me: saved?.me ?? null, dest: saved?.dest ?? null, waiting: null };
     case 'portals':

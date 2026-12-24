@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_WORLDS, cleanView, parseViews, rememberViews } from './view-memory.mjs';
+import { MAX_WORLDS, cleanView, parseViews, rememberViews, seenView } from './view-memory.mjs';
 
 const view = (cx, cz, bpp = 2) => ({ cx, cz, bpp });
 
@@ -44,4 +44,14 @@ test('lo dañado se ignora y no impide abrir el mapa', () => {
   assert.deepEqual(rememberViews({}, 'x', { dim: 'overworld', views: {} }, 1), {});
   assert.equal(cleanView({ cx: 0, cz: 0, bpp: 0 }), null);
   assert.equal(cleanView({ cx: 0, cz: 0, bpp: 9999 }).bpp, 128, 'el acercamiento queda dentro de lo que se puede');
+});
+
+test('Inicio usa el centro de lo que se veía; el mapa vuelve a quedar igual', () => {
+  const all = rememberViews({}, 'a', { dim: 'overworld', views: { overworld: { ...view(10, 500), seenCz: 140.04 } } }, 1);
+  const saved = parseViews(JSON.stringify(all)).a.views.overworld;
+  assert.deepEqual(saved, { ...view(10, 500), seenCz: 140 });
+  assert.deepEqual(seenView(saved), view(10, 140));
+  assert.deepEqual(seenView(view(10, 500)), view(10, 500), 'sin panel, o guardada antes de que existiera');
+  assert.deepEqual(cleanView({ ...view(10, 500), seenCz: 500 }), view(10, 500));
+  assert.deepEqual(cleanView({ ...view(10, 500), seenCz: 'x' }), view(10, 500));
 });
