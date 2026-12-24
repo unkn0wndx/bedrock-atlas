@@ -42,6 +42,7 @@ ui/                     Interfaz en React (Vite). Solo usa window.atlas, el moto
     home/, guide/       Las partes de Inicio y de la Guía; guides/, las pantallas de las guías del juego
   src/styles/tokens.css Colores y tipos del diseño (tema oscuro y claro)
 platform/
+  contract.test.mjs     Las mismas pruebas del contrato contra el escritorio, el teléfono y la API en memoria
   desktop/              Adaptadores de Node/Electron
     services.mjs        Implementa el contrato: abre la base, respaldos, mundos de la PC
     bedrock-worlds.mjs  Busca los mundos de Bedrock en esta PC (solo lectura)

@@ -1,0 +1,514 @@
+// El contrato (core/api/contract.mjs), probado igual contra las tres implementaciones: el
+// escritorio, el teléfono y la API en memoria con la que se desarrolla la interfaz (ADR 0005).
+//
+// Aquí va lo que las tres deben cumplir. Lo propio de cada una se prueba junto a ella. Cada una
+// abre sin datos, con un reloj que avanza un segundo cada vez que se lee.
+
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, test } from 'node:test';
+import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
+import { createWorkerAtlas } from '../app/mobile/bridge.mjs';
+import { API_METHODS, MAIN_PROCESS_METHODS } from '../core/api/contract.mjs';
+import { capabilitiesOf } from '../core/api/capabilities.mjs';
+import { formatBackupName } from '../core/backup/index.mjs';
+import { DEFAULT_SETTINGS } from '../core/db/settings.mjs';
+import { loadEngine } from '../engine/index.mjs';
+import { createMockAtlas } from '../ui/src/api/mock.js';
+import { createServices } from './desktop/services.mjs';
+import { createMobileServices, dispatch } from './mobile/services.mjs';
+import { openMemoryDatabase } from './mobile/sqlite.mjs';
+
+const PNG = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82, 7, 7, 7);
+const DEVICE = '0b7f6c1e-1111-4111-8111-111111111111';
+
+let engine;
+let sqlite3;
+const roots = [];
+const closers = [];
+before(async () => {
+  [engine, sqlite3] = await Promise.all([loadEngine(), sqlite3InitModule({ print: () => {}, printErr: () => {} })]);
+});
+after(async () => {
+  for (const close of closers) await close();
+  for (const root of roots) rmSync(root, { recursive: true, force: true });
+});
+
+function clock() {
+  let t = Date.parse('2026-12-22T18:00:00.000Z');
+  return () => new Date((t += 1000));
+}
+
+async function openDesktop() {
+  const root = mkdtempSync(join(tmpdir(), 'atlas-contrato-'));
+  roots.push(root);
+  const services = await createServices({ dataDir: join(root, 'datos'), env: { OneDrive: join(root, 'OneDrive') }, now: clock(), hostName: 'PC de prueba' });
+  closers.push(() => services.close());
+  return { atlas: services, folder: join(root, 'OneDrive', 'Bedrock Atlas', 'Respaldos') };
+}
+
+const IMPLEMENTATIONS = {
+  escritorio: {
+    skip: MAIN_PROCESS_METHODS,
+    open: async () => (await openDesktop()).atlas,
+    async withUnreadableBackup() {
+      const { atlas, folder } = await openDesktop();
+      await atlas.backups.create();
+      writeFileSync(join(folder, formatBackupName(new Date(2026, 11, 1), 'auto', 1, { id: DEVICE, name: 'Laptop' })), 'esto no es una base');
+      return atlas;
+    },
+    async withoutBackupFolder() {
+      const { atlas, folder } = await openDesktop();
+      await atlas.backups.create();
+      renameSync(folder, `${folder} movida`);
+      return { atlas, other: `${folder} nueva`, untouched: () => !existsSync(folder) };
+    },
+  },
+  // Por el mismo camino que en la app: la ventana y el Worker se pasan copias (app/mobile/bridge.mjs).
+  teléfono: {
+    skip: [],
+    async open() {
+      const services = await createMobileServices({
+        db: openMemoryDatabase(sqlite3),
+        now: clock(),
+        getEngine: async () => engine,
+        safetyCopy: async () => {},
+        device: { id: DEVICE, name: 'Teléfono de prueba' },
+        folder: /** @type {any} */ ({ access: async () => false }),
+      });
+      const port = {
+        onmessage: null,
+        postMessage(msg) {
+          const { id, method, args } = structuredClone(msg);
+          dispatch(services, method, args).then(
+            (value) => port.onmessage({ data: structuredClone({ id, ok: true, value }) }),
+            (error) => port.onmessage({ data: { id, ok: false, error: { message: error.message } } }),
+          );
+        },
+      };
+      return createWorkerAtlas(port);
+    },
+  },
+  memoria: {
+    skip: [],
+    open: async () => createMockAtlas({ empty: true, now: clock() }),
+    withUnreadableBackup: async () => createMockAtlas({ now: clock() }),
+    async withoutBackupFolder() {
+      return { atlas: createMockAtlas({ now: clock(), missingBackupFolder: true }), other: 'D:\\Respaldos', untouched: () => true };
+    },
+  },
+};
+
+/** Los campos que promete el contrato: ni uno de más (la interfaz se apoyaría en él) ni uno de menos. */
+const FIELDS = {
+  world: ['createdAt', 'gameVersion', 'genVersion', 'id', 'isCustomMap', 'lastOpenedAt', 'name', 'platform', 'seed', 'sourceFolder', 'stats', 'updatedAt'],
+  mark: ['dim', 'genVersion', 'note', 'predX', 'predZ', 'realX', 'realY', 'realZ', 'status', 'type', 'updatedAt'],
+  marker: ['category', 'color', 'contents', 'createdAt', 'dim', 'icon', 'id', 'name', 'note', 'updatedAt', 'worldId', 'x', 'y', 'z'],
+  foundMarker: ['category', 'color', 'dim', 'icon', 'kind', 'markerId', 'snippet', 'title', 'x', 'z'],
+  foundMark: ['dim', 'kind', 'predX', 'predZ', 'snippet', 'title', 'type', 'x', 'z'],
+  snapshot: ['createdAt', 'dim', 'genVersion', 'id', 'scale', 'worldId', 'x0', 'x1', 'z0', 'z1'],
+  backup: ['createdAt', 'device', 'id', 'kind', 'problem', 'sizeBytes', 'summary'],
+  backupStatus: ['folder', 'folderMissing', 'lastBackupAt', 'lastError', 'lastResult'],
+};
+const assertFields = (value, kind) => assert.deepEqual(Object.keys(value).sort(), FIELDS[kind], kind);
+
+const WORLD = { name: 'Mundo de prueba', seed: '4242', platform: 'pc', gameVersion: '1.21.132' };
+const VILLAGE = { dim: 'overworld', type: 'village', predX: 136, predZ: -264 };
+const GEN = '1.21.60';
+
+for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
+  describe(`contrato: ${name}`, () => {
+    const setup = async () => {
+      const atlas = await impl.open();
+      return { atlas, world: await atlas.worlds.add(WORLD) };
+    };
+
+    test('tiene cada método', async () => {
+      const atlas = await impl.open();
+      for (const method of API_METHODS.filter((m) => !impl.skip.includes(m))) {
+        const [group, fn] = method.split('.');
+        assert.equal(typeof atlas[group]?.[fn], 'function', method);
+      }
+    });
+
+    test('worlds.add completa lo que falta y rechaza lo que no se puede guardar', async () => {
+      const { atlas, world } = await setup();
+      assertFields(world, 'world');
+      assert.deepEqual(
+        { ...world, id: '', createdAt: '', updatedAt: '' },
+        {
+          ...WORLD,
+          id: '',
+          createdAt: '',
+          updatedAt: '',
+          genVersion: GEN,
+          sourceFolder: null,
+          isCustomMap: false,
+          lastOpenedAt: null,
+          stats: { marks: { unchecked: 0, found: 0, completed: 0, missing: 0, moved: 0 }, markers: 0 },
+        },
+      );
+      const newest = (await atlas.app.info()).newestGenVersion;
+      const bare = await atlas.worlds.add({ name: '  Sin versión ', seed: ' -899768065723880815 ', platform: 'xbox' });
+      assert.deepEqual([bare.name, bare.seed, bare.gameVersion, bare.genVersion], ['Sin versión', '-899768065723880815', null, newest]);
+      // "1.26.60" y "26.60" son la misma, y se muestra como en el juego.
+      assert.equal((await atlas.worlds.add({ ...WORLD, name: 'C', gameVersion: '1.26.60' })).gameVersion, '26.60');
+      assert.equal((await atlas.worlds.add({ ...WORLD, name: 'D', genVersion: undefined, sourceFolder: undefined, isCustomMap: undefined })).genVersion, GEN);
+
+      const count = (await atlas.worlds.list()).length;
+      for (const bad of [
+        { name: ' ' },
+        { name: 'x'.repeat(101) },
+        { seed: 'abc' },
+        { seed: '' },
+        { platform: 'atari' },
+        { platform: undefined },
+        { gameVersion: 'la última' },
+        { genVersion: '99.1' },
+        { isCustomMap: 'sí' },
+        { color: 'azul' },
+      ]) {
+        await assert.rejects(atlas.worlds.add({ ...WORLD, ...bad }), Error, JSON.stringify(bad));
+      }
+      await assert.rejects(atlas.worlds.add());
+      assert.equal((await atlas.worlds.list()).length, count, 'lo rechazado no deja nada');
+    });
+
+    test('worlds.add no repite un mundo de la misma carpeta y le pone la suya al que no la tenía', async () => {
+      const { atlas, world } = await setup();
+      const folder = 'C:\\Juegos\\minecraftWorlds\\abc';
+      const linked = await atlas.worlds.add({ ...WORLD, name: ' mundo DE prueba', gameVersion: '26.60', sourceFolder: folder });
+      assert.deepEqual([linked.id, linked.name, linked.gameVersion, linked.genVersion, linked.sourceFolder], [world.id, world.name, world.gameVersion, GEN, folder]);
+      assert.equal(linked.updatedAt, world.updatedAt, 'no es una edición');
+      await assert.rejects(atlas.worlds.add({ ...WORLD, name: 'Otro', sourceFolder: folder.toUpperCase() }), /ya está/);
+      const other = await atlas.worlds.add({ ...WORLD, name: 'Otro nombre', sourceFolder: 'C:\\Juegos\\minecraftWorlds\\def' });
+      assert.notEqual(other.id, world.id);
+    });
+
+    test('worlds.list va del último abierto, o agregado, al más viejo', async () => {
+      const { atlas, world } = await setup();
+      const b = await atlas.worlds.add({ ...WORLD, name: 'B' });
+      const c = await atlas.worlds.add({ ...WORLD, name: 'C' });
+      const order = async () => (await atlas.worlds.list()).map((w) => w.id);
+      assert.deepEqual(await order(), [c.id, b.id, world.id]);
+      await atlas.worlds.update(world.id, { lastOpenedAt: '2026-12-22T20:00:00.000Z' });
+      assert.deepEqual(await order(), [world.id, c.id, b.id]);
+      await atlas.worlds.update(b.id, { lastOpenedAt: '2026-12-01T00:00:00.000Z' });
+      assert.deepEqual(await order(), [world.id, c.id, b.id]);
+    });
+
+    test('worlds.update: abrir un mundo no es editarlo, y lo que no viene no cambia', async () => {
+      const { atlas, world } = await setup();
+      const opened = await atlas.worlds.update(world.id, { lastOpenedAt: '2026-12-22T15:00:00-05:00' });
+      assert.equal(opened.lastOpenedAt, '2026-12-22T20:00:00.000Z');
+      assert.equal(opened.updatedAt, world.updatedAt, 'si cambiara, le ganaría a una edición de otro dispositivo');
+      const same = await atlas.worlds.update(world.id, { name: undefined, genVersion: undefined, seed: undefined });
+      assert.deepEqual(same, opened);
+
+      const edited = await atlas.worlds.update(world.id, { name: ' Mi mundo ', platform: 'switch', isCustomMap: true, gameVersion: null, genVersion: '26.60' });
+      assert.deepEqual([edited.name, edited.platform, edited.isCustomMap, edited.gameVersion, edited.genVersion], ['Mi mundo', 'switch', true, null, '26.60']);
+      assert.equal(edited.seed, world.seed);
+      assert.ok(edited.updatedAt > world.updatedAt);
+
+      for (const bad of [{ seed: '1' }, { name: '' }, { platform: 'atari' }, { genVersion: '99.1' }, { genVersion: null }, { gameVersion: 'x' }, { lastOpenedAt: 'ayer' }, { isCustomMap: 1 }]) {
+        await assert.rejects(atlas.worlds.update(world.id, bad), Error, JSON.stringify(bad));
+      }
+      await assert.rejects(atlas.worlds.update('nada', { name: 'x' }), /No existe ese mundo/);
+      assert.deepEqual(await atlas.worlds.get(world.id), edited, 'un error no deja cambios a medias');
+    });
+
+    test('worlds.remove borra todo lo suyo; repetirlo no falla', async () => {
+      const { atlas, world } = await setup();
+      await atlas.marks.set(world.id, { ...VILLAGE, status: 'found', genVersion: GEN });
+      await atlas.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 0, z: 0 });
+      await atlas.worlds.remove(world.id);
+      await atlas.worlds.remove(world.id);
+      assert.equal(await atlas.worlds.get(world.id), null);
+      // Leer lo de un mundo que ya no está (otro dispositivo pudo borrarlo) no es un error.
+      assert.deepEqual(
+        await Promise.all([
+          atlas.marks.list(world.id, 'overworld'),
+          atlas.markers.list(world.id),
+          atlas.search.query(world.id, 'casa'),
+          atlas.snapshots.list(world.id),
+        ]),
+        [[], [], [], []],
+      );
+      await assert.rejects(atlas.marks.set(world.id, { ...VILLAGE, status: 'found', genVersion: GEN }), /No existe ese mundo/);
+      await assert.rejects(atlas.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 0, z: 0 }), /No existe ese mundo/);
+    });
+
+    test('marks.set conserva la nota y la posición real que no vienen; null las borra', async () => {
+      const { atlas, world } = await setup();
+      const set = (data) => atlas.marks.set(world.id, { ...VILLAGE, genVersion: GEN, ...data });
+      const first = await set({ status: 'moved', realX: 140, realY: 70, realZ: -260, note: '  Con herrero ' });
+      assertFields(first, 'mark');
+      assert.deepEqual({ ...first, updatedAt: '' }, { ...VILLAGE, status: 'moved', realX: 140, realY: 70, realZ: -260, note: 'Con herrero', genVersion: GEN, updatedAt: '' });
+
+      const done = await set({ status: 'completed' });
+      assert.deepEqual({ ...done, updatedAt: '' }, { ...first, status: 'completed', updatedAt: '' });
+      assert.ok(done.updatedAt > first.updatedAt);
+      assert.deepEqual(await set({ status: 'completed', note: undefined, realX: undefined }).then((m) => [m.note, m.realX]), ['Con herrero', 140]);
+      assert.equal((await set({ status: 'moved' })).realX, 140, 'movida, con la posición que ya tenía');
+
+      const cleared = await set({ status: 'found', realX: null, realY: null, realZ: null, note: null });
+      assert.deepEqual([cleared.realX, cleared.realY, cleared.realZ, cleared.note], [null, null, null, null]);
+      assert.deepEqual(await atlas.marks.list(world.id, 'overworld'), [cleared]);
+      assert.equal((await atlas.worlds.get(world.id)).stats.marks.found, 1);
+    });
+
+    test('marks.set rechaza lo que no se puede guardar', async () => {
+      const { atlas, world } = await setup();
+      const good = { ...VILLAGE, status: 'found', genVersion: GEN };
+      for (const bad of [
+        { status: 'moved' },
+        { status: 'moved', realX: 1 },
+        { status: 'perdida' },
+        { dim: 'cielo' },
+        { type: '' },
+        { predX: 1.5 },
+        { predZ: '3' },
+        { realX: 10.2, realZ: 3 },
+        { note: 7 },
+        { genVersion: '99.1' },
+        { genVersion: undefined },
+        { color: 'azul' },
+      ]) {
+        await assert.rejects(atlas.marks.set(world.id, { ...good, ...bad }), Error, JSON.stringify(bad));
+      }
+      assert.deepEqual(await atlas.marks.list(world.id, 'overworld'), []);
+    });
+
+    test('marks.list va por tipo y posición; marks.clear quita la marca y repetirlo no falla', async () => {
+      const { atlas, world } = await setup();
+      const keys = [['village', 5, 1], ['igloo', 9, 9], ['village', -5, 3], ['village', -5, 2]];
+      for (const [type, predX, predZ] of keys) await atlas.marks.set(world.id, { dim: 'overworld', type, predX, predZ, status: 'found', genVersion: GEN });
+      await atlas.marks.set(world.id, { dim: 'nether', type: 'bastion_remnant', predX: 0, predZ: 0, status: 'found', genVersion: GEN });
+      const listed = async (dim) => (await atlas.marks.list(world.id, dim)).map((m) => [m.type, m.predX, m.predZ]);
+      assert.deepEqual(await listed('overworld'), [['igloo', 9, 9], ['village', -5, 2], ['village', -5, 3], ['village', 5, 1]]);
+      await assert.rejects(atlas.marks.list(world.id, 'cielo'), /Dimensión/);
+
+      const igloo = { dim: 'overworld', type: 'igloo', predX: 9, predZ: 9 };
+      await atlas.marks.clear(world.id, igloo);
+      await atlas.marks.clear(world.id, igloo);
+      assert.equal((await listed('overworld')).length, 3);
+      await assert.rejects(atlas.marks.clear(world.id, { dim: 'overworld' }));
+    });
+
+    test('marcadores: crear, cambiar solo lo que viene, borrar dos veces', async () => {
+      const { atlas, world } = await setup();
+      const base = { dim: 'nether', category: 'portal', name: ' Portal ', x: 12, z: -3 };
+      const m = await atlas.markers.create(world.id, base);
+      assertFields(m, 'marker');
+      assert.deepEqual(
+        { ...m, id: '', createdAt: '', updatedAt: '' },
+        { ...base, name: 'Portal', id: '', worldId: world.id, y: null, color: null, icon: null, note: null, contents: null, createdAt: '', updatedAt: '' },
+      );
+      const second = await atlas.markers.create(world.id, { ...base, dim: 'overworld', name: 'Casa', y: 64, color: '#12ab34', icon: 'futuro', note: ' ', contents: 'Camas' });
+      assert.deepEqual([second.color, second.icon, second.note], ['#12ab34', 'futuro', null], 'un ícono que no conoce se guarda igual');
+      assert.deepEqual((await atlas.markers.list(world.id)).map((x) => x.id), [m.id, second.id]);
+      assert.deepEqual((await atlas.markers.list(world.id, 'nether')).map((x) => x.id), [m.id]);
+
+      const edited = await atlas.markers.update(second.id, { name: 'Casa nueva', x: undefined, contents: null });
+      assert.deepEqual({ ...edited, updatedAt: '' }, { ...second, name: 'Casa nueva', contents: null, updatedAt: '' });
+      assert.ok(edited.updatedAt > second.updatedAt);
+      assert.deepEqual(await atlas.markers.update(second.id, {}), edited, 'sin cambios no es una edición');
+
+      for (const bad of [{ x: 1.5 }, { x: '1' }, { y: 0.5 }, { category: 'castillo' }, { dim: 'cielo' }, { name: '' }, { name: 'x'.repeat(101) }, { note: 5 }, { worldId: 'otro' }]) {
+        await assert.rejects(atlas.markers.create(world.id, { ...base, ...bad }), Error, `crear ${JSON.stringify(bad)}`);
+        await assert.rejects(atlas.markers.update(m.id, bad), Error, `cambiar ${JSON.stringify(bad)}`);
+      }
+      assert.deepEqual((await atlas.markers.list(world.id, 'nether')), [m]);
+      await assert.rejects(atlas.markers.update('nada', { name: 'x' }), /No existe ese marcador/);
+
+      await atlas.markers.remove(m.id);
+      await atlas.markers.remove(m.id);
+      assert.equal((await atlas.markers.list(world.id)).length, 1);
+    });
+
+    test('search.query: todas las palabras, en cualquier campo y desde su principio', async () => {
+      const { atlas, world } = await setup();
+      const add = (data) => atlas.markers.create(world.id, { dim: 'overworld', category: 'storage', x: 1, z: 2, ...data });
+      const chest = await add({ name: 'Cofre del Almacén', contents: 'Hierro y redstone', color: 'blue' });
+      const farm = await add({ name: 'Granja', category: 'farm', note: 'La de hierro' });
+      const mark = (predX, data) => atlas.marks.set(world.id, { ...VILLAGE, predX, status: 'completed', genVersion: GEN, ...data });
+      await mark(100, { realX: 110, realZ: -250, note: 'Aldea con cañón' });
+      await mark(200, { note: 'Muralla rota' });
+      const other = await atlas.worlds.add({ ...WORLD, name: 'Otro' });
+      await atlas.markers.create(other.id, { dim: 'overworld', category: 'base', name: 'Hierro ajeno', x: 0, z: 0 });
+      const ids = async (text) => (await atlas.search.query(world.id, text)).map((r) => r.markerId ?? r.predX).sort();
+
+      const [found] = await atlas.search.query(world.id, 'hierro cofre');
+      assertFields(found, 'foundMarker');
+      assert.deepEqual(found, { kind: 'marker', dim: 'overworld', x: 1, z: 2, title: 'Cofre del Almacén', snippet: found.snippet, markerId: chest.id, category: 'storage', color: 'blue', icon: null });
+      assert.deepEqual(await ids('hierro'), [chest.id, farm.id].sort());
+      assert.deepEqual(await ids('ALMACEN'), [chest.id]);
+      assert.deepEqual(await ids('almac'), [chest.id]);
+      assert.deepEqual(await ids('macen'), [], 'no busca a la mitad de una palabra');
+      assert.deepEqual(await ids('hierro diamante'), []);
+      assert.deepEqual(await ids('  "-*  '), []);
+      assert.deepEqual(await ids('hierro*, (cofre)'), [chest.id]);
+      assert.equal((await atlas.search.query(world.id, 'almacen'))[0].snippet, 'Hierro y redstone', 'si solo coincide el nombre, dice lo que guarda');
+      assert.equal((await atlas.search.query(world.id, 'granja'))[0].snippet, 'La de hierro');
+
+      const [village] = await atlas.search.query(world.id, 'canon');
+      assertFields(village, 'foundMark');
+      assert.deepEqual(village, { kind: 'mark', dim: 'overworld', x: 110, z: -250, title: 'village', snippet: 'Aldea con cañón', type: 'village', predX: 100, predZ: -264 }, 'donde está de verdad, con cualquier estado');
+      const [wall] = await atlas.search.query(world.id, 'muralla');
+      assert.deepEqual([wall.x, wall.z], [200, -264]);
+    });
+
+    test('fotos del mapa: guardar, listar de la más nueva a la más vieja y leer', async () => {
+      const { atlas, world } = await setup();
+      const input = { dim: 'overworld', genVersion: GEN, x0: -10, z0: -10, x1: 10, z1: 10, scale: 0.5, png: PNG };
+      const saved = await atlas.snapshots.save(world.id, input);
+      assertFields(saved, 'snapshot');
+      assert.equal(saved.scale, 0.5);
+      const newer = await atlas.snapshots.save(world.id, { ...input, scale: 4 });
+      assert.deepEqual(await atlas.snapshots.list(world.id), [newer, saved]);
+      assert.deepEqual([...(await atlas.snapshots.read(saved.id))], [...PNG]);
+      for (const bad of [{ png: new Uint8Array(20) }, { png: new Uint8Array() }, { genVersion: '99.1' }, { scale: 0 }, { x0: 1.5 }, { dim: 'cielo' }]) {
+        await assert.rejects(atlas.snapshots.save(world.id, { ...input, ...bad }), Error, Object.keys(bad)[0]);
+      }
+      await assert.rejects(atlas.snapshots.read('nada'), /No existe esa foto/);
+    });
+
+    test('ajustes: los de fábrica, cambios parciales y ninguno a medias', async () => {
+      const atlas = await impl.open();
+      const start = await atlas.settings.get();
+      assert.deepEqual({ ...start, backupFolder: '', deviceName: '' }, { ...DEFAULT_SETTINGS, backupFolder: '', deviceName: '' });
+      const next = await atlas.settings.set({ theme: 'light', backupKeep: 1000, deviceName: '  Mi   equipo ', language: undefined });
+      assert.deepEqual(next, { ...start, theme: 'light', backupKeep: 1000, deviceName: 'Mi equipo' });
+      assert.deepEqual(await atlas.settings.get(), next);
+      for (const bad of [{ theme: 'rosa' }, { language: 'xx' }, { backupKeep: 0 }, { backupKeep: 1001 }, { backupKeep: 2.5 }, { backupSchedule: 'a veces' }, { showTerrain: 'sí' }, { deviceName: ' ' }, { syncFolder: '' }, { syncFolder: 'carpeta' }, { volumen: 3 }]) {
+        await assert.rejects(atlas.settings.set({ checkUpdates: false, ...bad }), Error, JSON.stringify(bad));
+      }
+      assert.deepEqual(await atlas.settings.get(), next);
+    });
+
+    test('la sincronización empieza apagada', async () => {
+      const atlas = await impl.open();
+      const status = await atlas.sync.status();
+      assert.deepEqual([status.state, status.folder, status.lastSyncAt, status.lastError, status.revision, status.devices, status.joined], ['off', null, null, null, 0, [], []]);
+      await assert.rejects(atlas.sync.now(), /apagada/);
+    });
+
+    test('lo que se devuelve es una copia', async () => {
+      const { atlas, world } = await setup();
+      const id = world.id;
+      world.stats.markers = 99;
+      world.name = 'Cambiado';
+      (await atlas.settings.get()).theme = 'light';
+      const again = await atlas.worlds.get(id);
+      assert.deepEqual([again.name, again.stats.markers, (await atlas.settings.get()).theme], [WORLD.name, 0, 'dark']);
+      structuredClone(again);
+    });
+
+    if (!impl.withUnreadableBackup) {
+      test('lo que esta plataforma no tiene falla con un mensaje', async () => {
+        const atlas = await impl.open();
+        const caps = capabilitiesOf(await atlas.app.info());
+        assert.deepEqual([caps.backups, caps.worldFiles, caps.localWorlds], [false, false, false]);
+        for (const method of ['backups.status', 'backups.list', 'backups.create', 'backups.restore', 'worlds.detectLocal', 'worlds.export', 'worlds.previewImport', 'worlds.import']) {
+          const [group, fn] = method.split('.');
+          await assert.rejects(atlas[group][fn]('x', 'y'), /teléfono/, method);
+        }
+      });
+      return;
+    }
+
+    test('respaldos: hacer, listar y restaurar con una copia antes', async () => {
+      const { atlas, world } = await setup();
+      assert.deepEqual(await atlas.backups.list(), []);
+      const empty = await atlas.backups.status();
+      assertFields(empty, 'backupStatus');
+      assert.deepEqual({ ...empty, folder: '' }, { lastBackupAt: null, lastResult: null, lastError: null, folder: '', folderMissing: false });
+
+      const made = await atlas.backups.create();
+      assertFields(made, 'backup');
+      assert.deepEqual([made.kind, made.summary, made.problem, made.device.own], ['manual', { worlds: 1, markers: 0, marks: 0, snapshots: 0 }, null, true]);
+      assert.deepEqual(await atlas.backups.list(), [made]);
+      assert.deepEqual(await atlas.backups.status(), { ...empty, lastBackupAt: made.createdAt, lastResult: 'ok' });
+
+      await atlas.worlds.update(world.id, { name: 'Después', genVersion: '26.60' });
+      await atlas.settings.set({ theme: 'light', deviceName: 'Otro nombre' });
+      const { safetyBackupId } = await atlas.backups.restore(made.id);
+      const list = await atlas.backups.list();
+      assert.deepEqual(list.map((b) => b.kind), ['pre-restore', 'pre-gen-change', 'manual']);
+      assert.equal(list[0].id, safetyBackupId);
+      assert.deepEqual(await atlas.worlds.get(world.id), world);
+      const { theme, deviceName } = await atlas.settings.get();
+      assert.deepEqual([theme, deviceName], ['dark', 'Otro nombre'], 'lo de este equipo no cambia');
+
+      await assert.rejects(atlas.backups.create('semanal'), /Tipo de respaldo/);
+      await assert.rejects(atlas.backups.restore('nada.db'), /no es válido/);
+      await assert.rejects(atlas.backups.restore(made.id.replace('manual', 'auto')), /ya no está/);
+    });
+
+    test('respaldos: solo se borran solos los automáticos', async () => {
+      const { atlas } = await setup();
+      await atlas.settings.set({ backupKeep: 2 });
+      for (const kind of ['manual', 'auto', 'auto', 'auto']) await atlas.backups.create(kind);
+      assert.deepEqual((await atlas.backups.list()).map((b) => b.kind), ['auto', 'auto', 'manual']);
+    });
+
+    test('un respaldo que no se puede leer sale en la lista con su motivo y no se restaura', async () => {
+      const atlas = await impl.withUnreadableBackup();
+      const list = await atlas.backups.list();
+      const bad = list.filter((b) => b.problem);
+      assert.ok(bad.length > 0 && bad.length < list.length);
+      for (const b of list) {
+        assertFields(b, 'backup');
+        assert.equal(b.summary === null, b.problem !== null);
+      }
+      const before = await atlas.worlds.list();
+      for (const b of bad) await assert.rejects(atlas.backups.restore(b.id));
+      assert.deepEqual(await atlas.worlds.list(), before);
+      assert.equal((await atlas.backups.list()).length, list.length, 'ni siquiera hace la copia de antes');
+    });
+
+    test('si falta la carpeta de respaldos lo dice, no crea otra vacía, y se arregla al elegir una', async () => {
+      const { atlas, other, untouched } = await impl.withoutBackupFolder();
+      const status = await atlas.backups.status();
+      assert.deepEqual([status.folderMissing, status.lastResult], [true, 'error']);
+      assert.match(status.lastError, /No se encuentra la carpeta/);
+      assert.ok(status.lastBackupAt, 'sigue diciendo cuándo fue el último');
+      assert.deepEqual(await atlas.backups.list(), []);
+      await assert.rejects(atlas.backups.create(), /No se encuentra la carpeta/);
+      assert.ok(untouched());
+
+      await atlas.settings.set({ backupFolder: other });
+      assert.equal((await atlas.backups.status()).folderMissing, false);
+      const made = await atlas.backups.create();
+      assert.deepEqual(await atlas.backups.list(), [made]);
+      assert.equal((await atlas.backups.status()).lastResult, 'ok');
+    });
+
+    test('exportar un mundo y traerlo de vuelta', async () => {
+      const { atlas, world } = await setup();
+      await atlas.marks.set(world.id, { ...VILLAGE, status: 'found', note: 'Con herrero', genVersion: GEN });
+      await atlas.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 0, z: 0 });
+      const { file, counts } = await atlas.worlds.export(world.id, join(tmpRoot(), 'mundo'));
+      assert.match(file, /mundo\.atlas\.json$/);
+      assert.deepEqual(counts, { marks: 1, markers: 1, snapshots: 0 });
+      const preview = await atlas.worlds.previewImport(file);
+      assert.deepEqual([preview.world.name, preview.counts, preview.sameSeed], [world.name, counts, [{ id: world.id, name: world.name }]]);
+      const made = await atlas.worlds.import(file, { mode: 'new' });
+      assert.notEqual(made.world.id, world.id);
+      assert.deepEqual([made.mode, made.added, made.updated], ['new', counts, { marks: 0, markers: 0 }]);
+      const merged = await atlas.worlds.import(file, { mode: 'merge', targetWorldId: world.id });
+      assert.deepEqual([merged.added, merged.updated], [{ marks: 0, markers: 0, snapshots: 0 }, { marks: 0, markers: 0 }]);
+      assert.deepEqual((await atlas.backups.list()).map((b) => b.kind), ['pre-import', 'pre-import']);
+      await assert.rejects(atlas.worlds.import(file, { mode: 'otro' }), /Elige/);
+      await assert.rejects(atlas.worlds.export('nada', join(tmpRoot(), 'x')), /No existe ese mundo/);
+    });
+  });
+}
+
+function tmpRoot() {
+  const root = mkdtempSync(join(tmpdir(), 'atlas-contrato-'));
+  roots.push(root);
+  return root;
+}

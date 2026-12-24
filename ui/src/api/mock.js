@@ -5,8 +5,20 @@
 // - en el proceso principal, mientras no exista platform/desktop/services.mjs;
 // - en las pruebas.
 // Por eso no usa nada del DOM ni de Node. Nada de esto se guarda: al cerrar, se pierde.
+//
+// Se porta como la de verdad: valida con las mismas funciones (core/db) y platform/contract.test.mjs
+// corre las mismas pruebas contra las dos y la del teléfono.
 
-import { BACKUP_KINDS, DIMENSIONS, MARKER_CATEGORIES, PLATFORMS, STRUCTURE_STATUS } from '../../../core/api/contract.mjs';
+import { MOBILE_CAPABILITIES } from '../../../core/api/capabilities.mjs';
+import { STRUCTURE_STATUS } from '../../../core/api/contract.mjs';
+import { backupDeviceTag, backupsToRotate, compareNewestFirst, formatBackupName, isOwnBackup, parseBackupName } from '../../../core/backup/index.mjs';
+import { parseMarker, parseMarkerPatch } from '../../../core/db/markers.mjs';
+import { markKey, mergeMark } from '../../../core/db/marks.mjs';
+import { searchTerms, shorten } from '../../../core/db/search.mjs';
+import { DEFAULT_SETTINGS, parseSettings } from '../../../core/db/settings.mjs';
+import { parseSnapshot } from '../../../core/db/snapshots.mjs';
+import { DIMENSIONS, WORLD_NAME_MAX, gameVersionText, oneOf, requireObject } from '../../../core/db/validate.mjs';
+import { isSameLocalWorld, parseWorld, parseWorldPatch } from '../../../core/db/worlds.mjs';
 import {
   buildWorldFile,
   importedWorldName,
@@ -38,18 +50,18 @@ import {
   syncFileName,
   withConflicts,
 } from '../../../core/sync/index.mjs';
-import { LANGUAGE_CHOICES } from '../../../core/i18n/languages.mjs';
+import { t } from '../../../core/i18n/index.mjs';
 import { normalizeGameVersion } from '../../../core/worlds/game-version.mjs';
-import { genForGame, loadGenVersions } from './generations.js';
+import { toSeed } from '../../../engine/index.mjs';
+import { compareVersions, genForGame, loadGenVersions } from './generations.js';
 import { encodePng } from './png.js';
-import { parseSeed, parseWorldName } from './validate.js';
 
 const DEFAULT_NEWEST_GEN = '26.60';
-const SETTINGS_SCHEDULES = ['daily-on-close', 'on-change', 'weekly', 'manual'];
-const THEMES = ['dark', 'light', 'system'];
 const MB = 1024 * 1024;
 const SUGGESTED_SYNC_FOLDER = 'C:\\Users\\Usuario\\OneDrive\\Bedrock Atlas\\Sincronización';
 const GB = 1024 * MB;
+const SAMPLE_FOLDER = 'D:\\Respaldos\\Bedrock Atlas';
+const FULL_PATH = /^([a-z]:[\\/]|\\\\|\/)/i;
 
 /**
  * @typedef {object} MockOptions
@@ -62,7 +74,16 @@ const GB = 1024 * MB;
  *                                             (ruta → texto); si dos API comparten el mismo, se pueden sincronizar.
  * @property {string} [deviceId]              Id de este "dispositivo" para la sincronización (UUID).
  * @property {string} [deviceName]            Nombre del dispositivo por defecto.
+ * @property {boolean} [missingBackupFolder]  La carpeta de respaldos que ya se usaba no está.
+ * @property {boolean} [phone]                Se presenta como el teléfono: sin respaldos ni archivos, y sin
+ *                                             la promesa del sistema de cuidar los datos.
  */
+
+/** Casos para ver en el navegador, además del normal: `http://localhost:5173/?ejemplo=sin-carpeta`. */
+export const SAMPLE_CASES = Object.freeze({
+  'sin-carpeta': { missingBackupFolder: true },
+  telefono: { phone: true },
+});
 
 /**
  * Crea una API en memoria con la misma forma que `window.atlas`.
@@ -80,15 +101,19 @@ export function createMockAtlas(options = {}) {
   const newId = (prefix) => `${prefix}-${(++counter).toString(36)}-${now().getTime().toString(36)}`;
 
   /** Todo el estado. Se clona completo para los respaldos. */
-  let state = options.empty ? emptyState() : sampleState(now());
+  const start = now();
+  let state = options.empty ? emptyState() : sampleState(start);
   if (options.deviceName) state.settings.deviceName = String(options.deviceName).slice(0, DEVICE_NAME_MAX);
-  const backups = options.empty ? [] : sampleBackups(now(), state);
+  const deviceId = isDeviceId(options.deviceId) ? options.deviceId : randomDeviceId();
+  /** Los respaldos "en disco", cada uno con su carpeta. Los que tienen `problem` no se pueden leer. */
+  let backups = options.empty ? [] : sampleBackups(start, state, deviceId);
+  if (backups.length) state.backupStatus = { lastBackupAt: backups[0].createdAt, lastResult: 'ok', lastError: null };
+  const missingFolder = options.missingBackupFolder ? state.settings.backupFolder : null;
   /** Archivos .atlas.json "en disco": ruta → texto. El último exportado es el que ofrece dialog.openFile. */
   const files = options.files ?? new Map();
   let lastFile = null;
 
   // Sincronización (ADR 0009): el archivo de cada dispositivo vive en `files`, en la carpeta elegida.
-  const deviceId = isDeviceId(options.deviceId) ? options.deviceId : randomDeviceId();
   const sync = { lastSyncAt: null, lastError: null, revision: 0, lastChanges: null, devices: [], joined: [], written: null, revive: null };
 
   // ---------- utilidades internas ----------
@@ -97,8 +122,13 @@ export function createMockAtlas(options = {}) {
 
   function findWorld(id) {
     const w = state.worlds.find((x) => x.id === id);
-    if (!w) throw new Error('No encontramos ese mundo. Puede que se haya borrado.');
+    if (!w) throw new Error(t('No existe ese mundo'));
     return w;
+  }
+
+  async function assertGenVersion(name) {
+    if (typeof name !== 'string' || !name) throw new Error(t('Falta la versión de generación'));
+    if (!(await genVersions()).includes(name)) throw new Error(t('La generación "{name}" no existe. Elige una de la lista.', { name }));
   }
 
   function withStats(w) {
@@ -106,31 +136,12 @@ export function createMockAtlas(options = {}) {
     for (const m of state.marks) if (m.worldId === w.id) marks[m.status]++;
     const markers = state.markers.filter((m) => m.worldId === w.id).length;
     const { platformAt, ...world } = w; // la fecha de la plataforma es solo de la sincronización
-    return clone({ ...world, stats: { marks, markers } });
+    return clone({ ...world, gameVersion: normalizeGameVersion(world.gameVersion), stats: { marks, markers } });
   }
 
   function publicMark(m) {
     const { worldId, ...rest } = m;
     return clone(rest);
-  }
-
-  function checkDim(dim) {
-    if (!DIMENSIONS.includes(dim)) throw new Error(`Dimensión desconocida: "${dim}".`);
-  }
-
-  function checkCoord(value, label) {
-    if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`La coordenada ${label} debe ser un número.`);
-    return Math.round(value);
-  }
-
-  function optCoord(value, label) {
-    return value === undefined || value === null ? null : checkCoord(value, label);
-  }
-
-  function optText(value) {
-    if (value === undefined || value === null) return null;
-    const s = String(value).trim();
-    return s ? s : null;
   }
 
   function summary(s = state) {
@@ -148,34 +159,38 @@ export function createMockAtlas(options = {}) {
     return JSON.stringify({ ...s, snapshots: s.snapshots.map(({ png, ...rest }) => rest) }).length + photos;
   }
 
+  const folderMissing = () => state.settings.backupFolder === missingFolder;
+  const missingMessage = () =>
+    t('No se encuentra la carpeta de respaldos. Si la moviste o le cambiaste el nombre, elígela otra vez. Si está en la nube o en otro disco, revisa que esté conectada.');
+  const inBackupFolder = () => (folderMissing() ? [] : backups.filter((b) => b.folder === state.settings.backupFolder).sort(compareNewestFirst));
+
   function makeBackup(kind) {
-    if (!BACKUP_KINDS.includes(kind)) throw new Error(`Tipo de respaldo desconocido: "${kind}".`);
-    const createdAt = nowIso();
+    const { backupFolder: folder, deviceName, backupKeep } = state.settings;
+    if (folderMissing()) {
+      const why = missingMessage();
+      state.backupStatus = { ...state.backupStatus, lastResult: 'error', lastError: why };
+      throw new Error(t('No se pudo hacer el respaldo en {target}: {why}', { target: folder, why }));
+    }
     const backup = {
-      id: backupFileName(createdAt, kind, backups),
-      kind,
-      createdAt,
-      device: { name: state.settings.deviceName, own: true },
+      ...backupFile(now(), kind, { id: deviceId, name: deviceName }, backups),
+      folder,
       sizeBytes: estimateSize(state),
       summary: summary(),
+      problem: null,
       data: clone(state),
     };
-    backups.unshift(backup);
-    // Rotación: solo los automáticos de este dispositivo se borran solos (ADR 0015).
-    const keep = state.settings.backupKeep;
-    let autos = 0;
-    for (let i = 0; i < backups.length; i++) {
-      if (backups[i].kind !== 'auto' || !backups[i].device?.own) continue;
-      autos++;
-      if (autos > keep) backups.splice(i--, 1);
+    backups.push(backup);
+    if (kind === 'auto') {
+      const old = new Set(backupsToRotate(inBackupFolder(), backupKeep, deviceId, backup.id));
+      backups = backups.filter((b) => b.folder !== folder || !old.has(b.id));
     }
-    state.backupStatus = { lastBackupAt: createdAt, lastResult: 'ok', lastError: null };
+    state.backupStatus = { lastBackupAt: backup.createdAt, lastResult: 'ok', lastError: null };
     return publicBackup(backup);
   }
 
   function publicBackup(b) {
-    const { data, ...rest } = b;
-    return clone(rest);
+    const { id, kind, createdAt, sizeBytes, problem } = b;
+    return clone({ id, kind, createdAt, device: b.device && { name: b.device.name, own: isOwnBackup(b, deviceId) }, sizeBytes, summary: b.summary, problem });
   }
 
   // ---------- sincronización ----------
@@ -250,7 +265,15 @@ export function createMockAtlas(options = {}) {
 
   async function syncNow() {
     const folder = syncFolder();
-    if (!folder) throw new Error('La sincronización está apagada: primero conecta Google o elige una carpeta.');
+    if (!folder) throw new Error(t('La sincronización está apagada: primero conecta Google o elige una carpeta.'));
+    try {
+      await syncWith(folder);
+    } catch (error) {
+      sync.lastError = error.message; // como la de verdad: el error queda en el estado
+    }
+  }
+
+  async function syncWith(folder) {
     const known = await genVersions().catch(() => null);
     const knownGenVersions = known ? new Set(known) : { has: () => true };
     const { remotes, devices } = collectRemotes(readOtherDevices(folder), { knownGenVersions, previous: sync.devices });
@@ -315,6 +338,7 @@ export function createMockAtlas(options = {}) {
           version: options.version ?? '0.1.0',
           newestGenVersion: versions[versions.length - 1] ?? DEFAULT_NEWEST_GEN,
           dataDir: options.dataDir ?? '(en memoria: datos de ejemplo)',
+          ...(options.phone && { platform: 'android', capabilities: { ...MOBILE_CAPABILITIES, googleDrive: true }, dataProtected: false }),
         };
       },
       async showInFolder() {
@@ -338,7 +362,7 @@ export function createMockAtlas(options = {}) {
       async list() {
         return state.worlds
           .slice()
-          .sort((a, b) => (b.lastOpenedAt ?? '').localeCompare(a.lastOpenedAt ?? '') || a.name.localeCompare(b.name))
+          .sort((a, b) => byText(b.lastOpenedAt ?? b.createdAt, a.lastOpenedAt ?? a.createdAt) || byText(a.name, b.name))
           .map(withStats);
       },
 
@@ -347,85 +371,59 @@ export function createMockAtlas(options = {}) {
         return w ? withStats(w) : null;
       },
 
-      async detectLocal() {
+      async detectLocal({ sizes = true } = {}) {
+        const mine = (d) => state.worlds.find((w) => sameFolder(w.sourceFolder, d.sourceFolder));
         for (const d of state.detected) {
-          const w = state.worlds.find((x) => x.sourceFolder === d.sourceFolder);
-          if (w && d.gameVersion && normalizeGameVersion(w.gameVersion) !== d.gameVersion) w.gameVersion = d.gameVersion; // no es una edición: conserva updatedAt
+          const w = mine(d);
+          const read = normalizeGameVersion(d.gameVersion);
+          // No es una edición: conserva updatedAt.
+          if (w && read && (!w.gameVersion || compareVersions(read, w.gameVersion) > 0)) w.gameVersion = read;
         }
-        return clone(
-          state.detected.map((d) => ({
-            ...d,
-            alreadyAdded: state.worlds.some((w) => w.sourceFolder && w.sourceFolder === d.sourceFolder),
-          })),
-        );
+        return clone(state.detected.map((d) => ({ ...d, sizeBytes: sizes ? d.sizeBytes : 0, alreadyAdded: Boolean(mine(d)) })));
       },
 
-      async add(input = {}) {
-        const name = parseWorldName(input.name);
-        if (!name.ok) throw new Error(name.error);
-        const seed = parseSeed(input.seed);
-        if (!seed.ok) throw new Error(seed.error);
-        const platform = input.platform ?? 'pc';
-        if (!PLATFORMS.includes(platform)) throw new Error(`Plataforma desconocida: "${platform}".`);
-        const sourceFolder = optText(input.sourceFolder);
-        if (sourceFolder && state.worlds.some((w) => w.sourceFolder === sourceFolder)) {
-          throw new Error('Ese mundo ya está en tu lista.');
+      async add(input) {
+        requireObject(input, t('Mundo'));
+        if (input.seed == null || String(input.seed).trim() === '') throw new Error(t('Falta la semilla'));
+        const seed = toSeed(input.seed).toString();
+        let { genVersion } = input;
+        if (genVersion == null) genVersion = genForGame(await genVersions(), gameVersionText(input.gameVersion));
+        else await assertGenVersion(genVersion);
+        const parsed = parseWorld({ ...input, seed, genVersion });
+        if (parsed.sourceFolder) {
+          if (state.worlds.some((w) => sameFolder(w.sourceFolder, parsed.sourceFolder))) throw new Error(t('Ese mundo de la PC ya está en tus mundos'));
+          const twin = state.worlds.find((w) => isSameLocalWorld(w, parsed, () => false));
+          if (twin) {
+            twin.sourceFolder = parsed.sourceFolder;
+            return withStats(twin);
+          }
         }
-        const gameVersion = optText(input.gameVersion);
-        const genVersion = optText(input.genVersion) ?? genForGame(await genVersions(), gameVersion);
-        if (!genVersion) throw new Error('No pudimos elegir la generación para ese mundo.');
         const at = nowIso();
-        const world = {
-          id: newId('world'),
-          name: name.name,
-          seed: seed.seed,
-          platform,
-          gameVersion,
-          genVersion,
-          sourceFolder,
-          isCustomMap: !!input.isCustomMap,
-          createdAt: at,
-          updatedAt: at,
-          lastOpenedAt: null,
-        };
+        const world = { id: newId('world'), ...parsed, createdAt: at, updatedAt: at, lastOpenedAt: null };
         state.worlds.push(world);
         return withStats(world);
       },
 
-      async update(id, patch = {}) {
+      async update(id, patch) {
         const w = findWorld(id);
-        const allowed = ['name', 'platform', 'gameVersion', 'genVersion', 'isCustomMap', 'lastOpenedAt'];
-        for (const key of Object.keys(patch)) {
-          if (!allowed.includes(key)) throw new Error(`No se puede cambiar "${key}" de un mundo.`);
-        }
-        const next = { ...w };
-        if (patch.name !== undefined) {
-          const name = parseWorldName(patch.name);
-          if (!name.ok) throw new Error(name.error);
-          next.name = name.name;
-        }
-        if (patch.platform !== undefined) {
-          if (!PLATFORMS.includes(patch.platform)) throw new Error(`Plataforma desconocida: "${patch.platform}".`);
-          next.platform = patch.platform;
-          if (next.platform !== w.platform) next.platformAt = nowIso(w.platformAt);
-        }
-        if (patch.gameVersion !== undefined) next.gameVersion = patch.gameVersion ?? null;
-        if (patch.isCustomMap !== undefined) next.isCustomMap = !!patch.isCustomMap;
-        if (patch.lastOpenedAt !== undefined) next.lastOpenedAt = patch.lastOpenedAt;
-        if (patch.genVersion !== undefined && patch.genVersion !== w.genVersion) {
-          const versions = await genVersions();
-          if (!versions.includes(patch.genVersion)) throw new Error(`La generación "${patch.genVersion}" no existe.`);
+        if (patch?.genVersion !== undefined && patch.genVersion !== w.genVersion) {
+          await assertGenVersion(patch.genVersion);
           makeBackup('pre-gen-change'); // primero se respalda cómo estaba
-          next.genVersion = patch.genVersion;
         }
-        next.updatedAt = nowIso(w.updatedAt);
-        Object.assign(w, next);
+        const { changes, edited } = parseWorldPatch(patch);
+        if (changes.platform && changes.platform !== w.platform) w.platformAt = nowIso(w.platformAt);
+        Object.assign(w, changes, edited && { updatedAt: nowIso(w.updatedAt) });
         return withStats(w);
       },
 
       async remove(id) {
-        const w = findWorld(id);
-        makeBackup('pre-delete');
+        const w = state.worlds.find((x) => x.id === id);
+        if (!w) return; // ya no está
+        try {
+          makeBackup('pre-delete');
+        } catch (error) {
+          throw new Error(t('No se borró «{name}»: antes de borrar un mundo se guarda un respaldo y no se pudo. {message}', { name: w.name, message: error.message }));
+        }
         const ids = [id, ...(state.aliases[id] ?? [])];
         // Más nueva que todo lo que se conoce del mundo, también lo que se borró adentro.
         const inside = [...state.marks, ...state.markers, ...state.deleted.marks, ...state.deleted.markers].filter((x) => ids.includes(x.worldId));
@@ -488,7 +486,7 @@ export function createMockAtlas(options = {}) {
           const at = nowIso();
           target = {
             id: newId('world'),
-            name: importedWorldName(file.world.name, state.worlds.map((w) => w.name), 80),
+            name: importedWorldName(file.world.name, state.worlds.map((w) => w.name), WORLD_NAME_MAX),
             seed: file.world.seed,
             platform: file.world.platform,
             gameVersion: file.world.gameVersion,
@@ -542,151 +540,151 @@ export function createMockAtlas(options = {}) {
 
     marks: {
       async list(worldId, dim) {
-        findWorld(worldId);
-        checkDim(dim);
-        return state.marks.filter((m) => m.worldId === worldId && m.dim === dim).map(publicMark);
+        if (dim != null) oneOf(dim, DIMENSIONS, t('Dimensión'));
+        return state.marks
+          .filter((m) => m.worldId === worldId && (dim == null || m.dim === dim))
+          .sort((a, b) => byText(a.dim, b.dim) || byText(a.type, b.type) || a.predX - b.predX || a.predZ - b.predZ)
+          .map(publicMark);
       },
 
-      async set(worldId, input = {}) {
-        const w = findWorld(worldId);
-        checkDim(input.dim);
-        if (!input.type) throw new Error('Falta el tipo de estructura.');
-        if (!STRUCTURE_STATUS.includes(input.status)) throw new Error(`Estado desconocido: "${input.status}".`);
-        const predX = checkCoord(input.predX, 'X predicha');
-        const predZ = checkCoord(input.predZ, 'Z predicha');
-        const key = { dim: input.dim, type: String(input.type), predX, predZ };
-        const before = [...state.marks, ...state.deleted.marks].filter((x) => sameMark(x, worldId, key));
-        const mark = {
-          worldId,
-          dim: input.dim,
-          type: String(input.type),
-          predX,
-          predZ,
-          status: input.status,
-          realX: optCoord(input.realX, 'X'),
-          realY: optCoord(input.realY, 'Y'),
-          realZ: optCoord(input.realZ, 'Z'),
-          note: optText(input.note),
-          genVersion: input.genVersion ?? w.genVersion,
-          updatedAt: nowIso(...before.map((x) => x.updatedAt ?? x.deletedAt)),
-        };
-        const i = state.marks.findIndex((m) => sameMark(m, worldId, mark));
-        if (i >= 0) state.marks[i] = mark;
+      async set(worldId, input) {
+        if (typeof input?.genVersion === 'string') await assertGenVersion(input.genVersion);
+        findWorld(worldId);
+        const key = markKey(input);
+        const i = state.marks.findIndex((m) => sameMark(m, worldId, key));
+        const previous = state.marks[i] ?? null;
+        const tomb = state.deleted.marks.find((m) => sameMark(m, worldId, key));
+        const mark = { worldId, ...mergeMark(input, previous), updatedAt: nowIso(previous?.updatedAt, tomb?.deletedAt) };
+        if (previous) state.marks[i] = mark;
         else state.marks.push(mark);
-        state.deleted.marks = state.deleted.marks.filter((t) => !sameMark(t, worldId, mark));
+        state.deleted.marks = state.deleted.marks.filter((m) => m !== tomb);
         return publicMark(mark);
       },
 
-      async clear(worldId, key = {}) {
-        findWorld(worldId);
+      async clear(worldId, input) {
+        const key = markKey(input);
         const current = state.marks.find((m) => sameMark(m, worldId, key));
         if (!current) return;
-        const { dim, type, predX, predZ } = key;
-        putTomb(state.deleted.marks, (t) => sameMark(t, worldId, key), { worldId, dim, type, predX, predZ, deletedAt: nowIso(current.updatedAt) });
-        state.marks = state.marks.filter((m) => !sameMark(m, worldId, key));
+        putTomb(state.deleted.marks, (m) => sameMark(m, worldId, key), { worldId, ...key, deletedAt: nowIso(current.updatedAt) });
+        state.marks = state.marks.filter((m) => m !== current);
       },
     },
 
     markers: {
       async list(worldId, dim) {
-        findWorld(worldId);
-        if (dim !== undefined && dim !== null) checkDim(dim);
-        return clone(state.markers.filter((m) => m.worldId === worldId && (dim == null || m.dim === dim)));
+        if (dim != null) oneOf(dim, DIMENSIONS, t('Dimensión'));
+        return clone(state.markers.filter((m) => m.worldId === worldId && (dim == null || m.dim === dim)).sort((a, b) => byText(a.createdAt, b.createdAt)));
       },
 
-      async create(worldId, input = {}) {
+      async create(worldId, input) {
         findWorld(worldId);
-        const ts = nowIso();
-        const marker = buildMarker({ id: newId('marker'), worldId, createdAt: ts }, input, ts);
+        const parsed = parseMarker(input);
+        const at = nowIso();
+        const marker = { id: newId('marker'), worldId, ...parsed, createdAt: at, updatedAt: at };
         state.markers.push(marker);
         return clone(marker);
       },
 
-      async update(id, patch = {}) {
+      async update(id, patch) {
         const i = state.markers.findIndex((m) => m.id === id);
-        if (i < 0) throw new Error('No encontramos ese marcador.');
+        if (i < 0) throw new Error(t('No existe ese marcador'));
+        const changes = parseMarkerPatch(patch);
         const current = state.markers[i];
-        const marker = buildMarker(current, { ...current, ...patch }, nowIso(current.updatedAt));
-        state.markers[i] = marker;
-        return clone(marker);
+        if (Object.keys(changes).length) state.markers[i] = { ...current, ...changes, updatedAt: nowIso(current.updatedAt) };
+        return clone(state.markers[i]);
       },
 
       async remove(id) {
         const current = state.markers.find((m) => m.id === id);
-        if (!current) throw new Error('No encontramos ese marcador.');
+        if (!current) return; // ya no está
         state.markers = state.markers.filter((m) => m !== current);
-        putTomb(state.deleted.markers, (t) => t.id === id, { id, worldId: current.worldId, deletedAt: nowIso(current.updatedAt) });
+        putTomb(state.deleted.markers, (m) => m.id === id, { id, worldId: current.worldId, deletedAt: nowIso(current.updatedAt) });
       },
     },
 
     search: {
       async query(worldId, text) {
-        findWorld(worldId);
-        const q = fold(text);
-        if (!q) return [];
-        const results = [];
+        const terms = searchTerms(text).map(fold);
+        if (!terms.length) return [];
+        const found = [];
         for (const m of state.markers) {
-          if (m.worldId !== worldId) continue;
-          const field = [m.name, m.note, m.contents].find((f) => f && fold(f).includes(q));
-          if (field !== undefined) {
-            results.push({ kind: 'marker', dim: m.dim, x: m.x, z: m.z, title: m.name, snippet: field === m.name ? m.note ?? m.contents ?? null : field, markerId: m.id, category: m.category, color: m.color, icon: m.icon });
-          }
+          const hit = m.worldId === worldId && matchFields(terms, [[m.name, 10], [m.note, 2], [m.contents, 4]]);
+          if (!hit) continue;
+          found.push({
+            score: hit.score,
+            result: {
+              kind: 'marker',
+              dim: m.dim,
+              x: m.x,
+              z: m.z,
+              title: m.name,
+              // Si solo coincidió el nombre, se muestra lo que guarda o su nota.
+              snippet: hit.text === m.name ? shorten(m.contents ?? m.note) : excerpt(hit.text, terms),
+              markerId: m.id,
+              category: m.category,
+              color: m.color,
+              icon: m.icon,
+            },
+          });
         }
         for (const m of state.marks) {
-          if (m.worldId !== worldId || !m.note || !fold(m.note).includes(q)) continue;
-          const x = m.status === 'moved' && m.realX != null ? m.realX : m.predX;
-          const z = m.status === 'moved' && m.realZ != null ? m.realZ : m.predZ;
-          results.push({ kind: 'mark', dim: m.dim, x, z, title: m.type, snippet: m.note, type: m.type });
+          const hit = m.worldId === worldId && matchFields(terms, [[m.note, 1]]);
+          if (!hit) continue;
+          // Donde está de verdad: la posición real si se anotó, con cualquier estado.
+          const known = m.realX != null && m.realZ != null;
+          const [x, z] = known ? [m.realX, m.realZ] : [m.predX, m.predZ];
+          found.push({
+            score: hit.score,
+            result: { kind: 'mark', dim: m.dim, x, z, title: m.type, snippet: excerpt(m.note, terms), type: m.type, predX: m.predX, predZ: m.predZ },
+          });
         }
-        return clone(results);
+        return clone(
+          found
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 50)
+            .map((f) => f.result),
+        );
       },
     },
 
     snapshots: {
       async list(worldId) {
-        findWorld(worldId);
         return state.snapshots
           .filter((s) => s.worldId === worldId)
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .reverse()
+          .sort((a, b) => byText(b.createdAt, a.createdAt))
           .map(({ png, ...rest }) => clone(rest));
       },
 
-      async save(worldId, input = {}) {
+      async save(worldId, input) {
+        if (typeof input?.genVersion === 'string') await assertGenVersion(input.genVersion);
         findWorld(worldId);
-        checkDim(input.dim);
-        if (!(input.png instanceof Uint8Array) || input.png.length < 8) throw new Error('La foto del mapa llegó vacía.');
-        const snap = {
-          id: newId('snapshot'),
-          worldId,
-          dim: input.dim,
-          genVersion: String(input.genVersion),
-          x0: checkCoord(input.x0, 'x0'),
-          z0: checkCoord(input.z0, 'z0'),
-          x1: checkCoord(input.x1, 'x1'),
-          z1: checkCoord(input.z1, 'z1'),
-          scale: checkCoord(input.scale, 'de escala'),
-          createdAt: nowIso(),
-          png: new Uint8Array(input.png),
-        };
-        state.snapshots.push(snap);
-        const { png, ...rest } = snap;
+        const { png, ...fields } = parseSnapshot(input);
+        const rest = { id: newId('snapshot'), worldId, ...fields, createdAt: nowIso() };
+        state.snapshots.push({ ...rest, png: new Uint8Array(png) });
         return clone(rest);
       },
 
       async read(id) {
         const s = state.snapshots.find((x) => x.id === id);
-        if (!s) throw new Error('No encontramos esa foto del mapa.');
+        if (!s) throw new Error(t('No existe esa foto del mapa'));
         return new Uint8Array(s.png);
       },
     },
 
     backups: {
       async status() {
-        return { ...clone(state.backupStatus), folder: state.settings.backupFolder };
+        const missing = folderMissing();
+        return {
+          ...clone(state.backupStatus),
+          ...(missing && { lastResult: 'error', lastError: missingMessage() }),
+          folder: state.settings.backupFolder,
+          folderMissing: missing,
+        };
       },
 
       async list() {
-        return backups.map(publicBackup);
+        return inBackupFolder().map(publicBackup);
       },
 
       async create(kind = 'manual') {
@@ -694,8 +692,10 @@ export function createMockAtlas(options = {}) {
       },
 
       async restore(id) {
-        const target = backups.find((b) => b.id === id);
-        if (!target) throw new Error('No encontramos ese respaldo.');
+        if (!parseBackupName(id)) throw new Error(t('Ese respaldo no es válido'));
+        const target = inBackupFolder().find((b) => b.id === id);
+        if (!target) throw new Error(t('Ese respaldo ya no está en la carpeta'));
+        if (target.problem) throw new Error(target.problem);
         const safety = makeBackup('pre-restore');
         const { backupFolder, syncFolder, deviceName } = state.settings; // lo de esta PC no cambia al restaurar
         // Lo que ya estaba borrado no vuelve a borrar lo que trae el respaldo (ADR 0009).
@@ -728,47 +728,12 @@ export function createMockAtlas(options = {}) {
         return clone(state.settings);
       },
 
-      async set(patch = {}) {
-        const next = { ...state.settings };
-        for (let [key, value] of Object.entries(patch)) {
-          switch (key) {
-            case 'theme':
-              if (!THEMES.includes(value)) throw new Error(`Tema desconocido: "${value}".`);
-              break;
-            case 'language':
-              if (!LANGUAGE_CHOICES.includes(value)) throw new Error(`Idioma desconocido: "${value}".`);
-              break;
-            case 'backupSchedule':
-              if (!SETTINGS_SCHEDULES.includes(value)) throw new Error(`Frecuencia desconocida: "${value}".`);
-              break;
-            case 'backupKeep':
-              if (!Number.isInteger(value) || value < 1 || value > 999) throw new Error('Las copias que se guardan deben ser un número entre 1 y 999.');
-              break;
-            case 'backupFolder':
-              if (typeof value !== 'string' || !value.trim()) throw new Error('Elige una carpeta para los respaldos.');
-              break;
-            case 'showUnreliable':
-            case 'showChunkGrid':
-            case 'showSlimeChunks':
-            case 'showTerrain':
-            case 'checkUpdates':
-              if (typeof value !== 'boolean') throw new Error(`El ajuste "${key}" debe ser sí o no.`);
-              break;
-            case 'syncFolder':
-              if (value === null || isGooglePlace(value)) break;
-              if (typeof value !== 'string' || !/^([a-z]:[\\/]|\\\\|\/)/i.test(value.trim())) throw new Error('Elige una carpeta completa para sincronizar');
-              value = value.trim();
-              break;
-            case 'deviceName':
-              value = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
-              if (!value) throw new Error('Escribe un nombre para este dispositivo');
-              if (value.length > DEVICE_NAME_MAX) throw new Error(`El nombre del dispositivo es demasiado largo (máximo ${DEVICE_NAME_MAX} letras)`);
-              break;
-            default:
-              throw new Error(`Ajuste desconocido: "${key}".`);
-          }
-          next[key] = value;
-        }
+      async set(patch) {
+        const changes = parseSettings(patch);
+        if (changes.backupFolder !== undefined && !FULL_PATH.test(changes.backupFolder)) throw new Error(t('Elige una carpeta completa para los respaldos'));
+        const { syncFolder: place } = changes;
+        if (place && !isGooglePlace(place) && !options.phone && !FULL_PATH.test(place)) throw new Error(t('Elige una carpeta completa para sincronizar'));
+        const next = { ...state.settings, ...changes };
         if (next.syncFolder !== state.settings.syncFolder) {
           Object.assign(sync, { lastSyncAt: null, lastError: null, lastChanges: null, devices: [], written: null });
         }
@@ -780,7 +745,7 @@ export function createMockAtlas(options = {}) {
     dialog: {
       async pickFolder() {
         // En el navegador no hay selector de carpetas: se simula uno.
-        return 'D:\\Respaldos\\Bedrock Atlas';
+        return SAMPLE_FOLDER;
       },
       async saveFile({ defaultName } = {}) {
         return `D:\\Exportados\\${defaultName ?? 'mundo.atlas.json'}`;
@@ -812,39 +777,44 @@ function fold(text) {
     .trim();
 }
 
-function buildMarker(base, input, timestamp) {
-  if (!DIMENSIONS.includes(input.dim)) throw new Error(`Dimensión desconocida: "${input.dim}".`);
-  if (!MARKER_CATEGORIES.includes(input.category)) throw new Error(`Categoría desconocida: "${input.category}".`);
-  const name = String(input.name ?? '').trim();
-  if (!name) throw new Error('Escribe un nombre para el marcador.');
-  for (const [label, v] of [['X', input.x], ['Z', input.z]]) {
-    if (typeof v !== 'number' || !Number.isFinite(v)) throw new Error(`La coordenada ${label} debe ser un número.`);
-  }
-  if (input.y != null && (typeof input.y !== 'number' || !Number.isFinite(input.y))) throw new Error('La coordenada Y debe ser un número.');
-  const text = (v) => (v == null || String(v).trim() === '' ? null : String(v).trim());
-  return {
-    id: base.id,
-    worldId: base.worldId,
-    dim: input.dim,
-    category: input.category,
-    name,
-    x: Math.round(input.x),
-    y: input.y == null ? null : Math.round(input.y),
-    z: Math.round(input.z),
-    color: text(input.color),
-    icon: text(input.icon),
-    note: text(input.note),
-    contents: text(input.contents),
-    createdAt: base.createdAt,
-    updatedAt: timestamp,
-  };
+/** Como ordena SQLite: por el código de cada letra, sin reglas de ningún idioma. */
+const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+const sameFolder = (a, b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
+
+const wordsOf = (text) => fold(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/**
+ * Busca como FTS5 (core/db/search.mjs): todas las palabras, cada una en cualquier campo y desde su
+ * principio. Da el campo donde coinciden más y un puntaje según el peso de cada campo, o null.
+ * @param {string[]} terms
+ * @param {Array<[string|null, number]>} fields  texto y peso
+ */
+function matchFields(terms, fields) {
+  const hits = fields.map(([text, weight]) => {
+    const words = wordsOf(text);
+    return { text, weight, found: new Set(terms.filter((term) => words.some((w) => w.startsWith(term)))) };
+  });
+  if (!terms.every((term) => hits.some((h) => h.found.has(term)))) return null;
+  const best = hits.reduce((a, b) => (b.found.size > a.found.size ? b : a));
+  return { text: best.text, score: hits.reduce((sum, h) => sum + h.weight * h.found.size, 0) };
 }
 
-function backupFileName(iso, kind, existing) {
-  const stamp = iso.slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
-  let name = `bedrock-atlas-${stamp}-${kind}.db`;
-  for (let n = 2; existing.some((b) => b.id === name); n++) name = `bedrock-atlas-${stamp}-${kind}-${n}.db`;
-  return name;
+/** Un pedazo de 12 palabras donde está lo que se busca, como snippet() de FTS5. */
+function excerpt(text, terms) {
+  const parts = text.split(/\s+/);
+  if (parts.length <= 12) return text;
+  const first = parts.findIndex((part) => wordsOf(part).some((w) => terms.some((term) => w.startsWith(term))));
+  const from = Math.min(Math.max(first, 0), parts.length - 12);
+  return `${from > 0 ? '…' : ''}${parts.slice(from, from + 12).join(' ')}${from + 12 < parts.length ? '…' : ''}`;
+}
+
+/** El archivo de un respaldo: su nombre y lo que se lee de él, con la hora hasta los segundos. */
+function backupFile(date, kind, device, existing) {
+  let seq = 1;
+  let id = formatBackupName(date, kind, seq, device);
+  while (existing.some((b) => b.id === id)) id = formatBackupName(date, kind, ++seq, device);
+  return { id, kind, seq, createdAt: parseBackupName(id).createdAt.toISOString(), device: device && { name: device.name, tag: backupDeviceTag(device.id) } };
 }
 
 /** Id de dispositivo al azar (UUID v4), sin depender de Node ni del navegador. */
@@ -876,20 +846,7 @@ function emptyState() {
 }
 
 function defaultSettings() {
-  return {
-    theme: 'dark',
-    language: 'system',
-    backupFolder: 'C:\\Users\\Usuario\\OneDrive\\Bedrock Atlas\\Respaldos',
-    backupSchedule: 'daily-on-close',
-    backupKeep: 30,
-    showUnreliable: false,
-    showChunkGrid: true,
-    showSlimeChunks: false,
-    showTerrain: false,
-    checkUpdates: true,
-    syncFolder: null,
-    deviceName: 'Este dispositivo',
-  };
+  return { ...DEFAULT_SETTINGS, backupFolder: 'C:\\Users\\Usuario\\OneDrive\\Bedrock Atlas\\Respaldos' };
 }
 
 // ---------- datos de ejemplo ----------
@@ -1095,33 +1052,38 @@ function sampleState(base) {
     aliases: {},
     detected,
     settings: defaultSettings(),
-    backupStatus: { lastBackupAt: at(base, { hours: 2 }), lastResult: 'ok', lastError: null },
+    backupStatus: { lastBackupAt: null, lastResult: null, lastError: null },
   };
 }
 
-function sampleBackups(base, state) {
+function sampleBackups(base, state, deviceId) {
   // Cada respaldo viejo tiene un poco menos que el anterior.
   const worlds = state.worlds.length;
   const markers = state.markers.length;
   const marks = state.marks.length;
-  const own = { name: state.settings.deviceName, own: true };
-  const laptop = { name: 'Laptop', own: false };
+  const own = { id: deviceId, name: state.settings.deviceName };
+  const laptop = { id: '1a97064e-0000-4000-8000-000000000000', name: 'Laptop' };
+  const damaged = t('El archivo está dañado y no se puede restaurar.');
+  const unavailable = t('Ahora no se puede leer: otro programa lo tiene abierto o la nube todavía no lo baja.');
+  /** @type {Array<[string, string, number, object|string, object|null]>}  tipo, fecha, MB, resumen (o por qué no se lee) y de quién es */
   const rows = [
-    ['auto', at(base, { hours: 2 }), 2.1, { worlds, markers, marks, snapshots: 0 }],
-    ['manual', at(base, { days: 1, clock: [22, 40] }), 2.0, { worlds, markers: markers - 2, marks: marks - 2, snapshots: 0 }],
+    ['auto', at(base, { hours: 2 }), 2.1, { worlds, markers, marks, snapshots: 0 }, own],
+    ['manual', at(base, { days: 1, clock: [22, 40] }), 2.0, { worlds, markers: markers - 2, marks: marks - 2, snapshots: 0 }, own],
     ['auto', at(base, { days: 2, clock: [21, 14] }), 2.0, { worlds, markers: markers - 3, marks: marks - 6, snapshots: 0 }, laptop],
-    ['pre-gen-change', at(base, { days: 4, clock: [19, 2] }), 3.4, { worlds: worlds - 1, markers: markers - 8, marks: marks - 15, snapshots: 1 }],
+    ['auto', at(base, { days: 3, clock: [21, 30] }), 2.0, unavailable, laptop],
+    ['pre-gen-change', at(base, { days: 4, clock: [19, 2] }), 3.4, { worlds: worlds - 1, markers: markers - 8, marks: marks - 15, snapshots: 1 }, own],
+    ['auto', at(base, { days: 5, clock: [20, 5] }), 0.3, damaged, own],
     ['auto', at(base, { days: 7, clock: [20, 30] }), 1.8, { worlds: worlds - 1, markers: markers - 10, marks: marks - 18, snapshots: 0 }, null], // de una versión vieja: no dice de qué PC
   ];
   const out = [];
-  for (const [kind, createdAt, mb, sum, device = own] of rows) {
+  for (const [kind, createdAt, mb, content, device] of rows) {
+    const problem = typeof content === 'string' ? content : null;
     out.push({
-      id: backupFileName(createdAt, kind, out),
-      kind,
-      createdAt,
-      device,
+      ...backupFile(new Date(createdAt), kind, device, out),
+      folder: state.settings.backupFolder,
       sizeBytes: Math.round(mb * MB),
-      summary: sum,
+      summary: problem ? null : content,
+      problem,
       data: structuredClone(state), // al restaurar en memoria vuelve a los datos de ejemplo
     });
   }

@@ -23,8 +23,6 @@ import { t } from '../i18n/index.mjs';
 const COLUMNS =
   'id, name, seed, platform, game_version, gen_version, source_folder, is_custom_map, created_at, updated_at, last_opened_at';
 
-const UPDATABLE = ['name', 'platform', 'gameVersion', 'genVersion', 'isCustomMap', 'lastOpenedAt'];
-
 function emptyStats() {
   return {
     marks: /** @type {Record<import('../api/contract.mjs').StructureStatus, number>} */ (
@@ -50,6 +48,61 @@ function toWorld(row, stats = emptyStats()) {
     lastOpenedAt: row.last_opened_at,
     stats,
   };
+}
+
+/** Un mundo nuevo, con todos sus campos validados. */
+export function parseWorld(input) {
+  requireObject(input, t('Mundo'));
+  checkKeys(input, ['name', 'seed', 'platform', 'gameVersion', 'genVersion', 'sourceFolder', 'isCustomMap'], t('Mundo'));
+  return {
+    name: requiredText(input.name, t('Nombre del mundo'), WORLD_NAME_MAX),
+    seed: seedText(input.seed),
+    platform: oneOf(input.platform, PLATFORMS, t('Plataforma')),
+    gameVersion: gameVersionText(input.gameVersion),
+    genVersion: genVersionText(input.genVersion),
+    sourceFolder: optionalText(input.sourceFolder, t('Carpeta del mundo'), 1024),
+    isCustomMap: input.isCustomMap == null ? false : bool(input.isCustomMap, t('Mapa descargado')),
+  };
+}
+
+/** Lo que se puede cambiar de un mundo y cómo se valida. La seed no: es la identidad del mapa. */
+const PATCH_PARSERS = {
+  name: (v) => requiredText(v, t('Nombre del mundo'), WORLD_NAME_MAX),
+  platform: (v) => oneOf(v, PLATFORMS, t('Plataforma')),
+  gameVersion: (v) => gameVersionText(v),
+  genVersion: (v) => genVersionText(v),
+  isCustomMap: (v) => bool(v, t('Mapa descargado')),
+  lastOpenedAt: (v) => (v === null ? null : isoDate(v, t('Fecha de apertura'))),
+};
+
+/**
+ * Un cambio parcial de un mundo, validado: solo los campos que vienen.
+ * `edited`: ¿es una edición? Abrir el mundo no lo es, y no cambia `updatedAt`.
+ */
+export function parseWorldPatch(patch) {
+  requireObject(patch, t('Cambios del mundo'));
+  checkKeys(patch, Object.keys(PATCH_PARSERS), t('Mundo'));
+  const keys = Object.keys(PATCH_PARSERS).filter((key) => patch[key] !== undefined);
+  return {
+    changes: Object.fromEntries(keys.map((key) => [key, PATCH_PARSERS[key](patch[key])])),
+    edited: keys.some((key) => key !== 'lastOpenedAt'),
+  };
+}
+
+/**
+ * ¿Es el mismo mundo de la PC? Los que llegan de otro dispositivo no traen carpeta, y los de un
+ * respaldo de otra PC (o de antes de que el juego moviera sus mundos) traen una que aquí no está.
+ * @param {{ name: string, seed: string, platform: string, sourceFolder: string|null }} mine  uno que ya está
+ * @param {{ name: string, seed: string, platform: string }} added  el que se agrega con su carpeta
+ * @param {(folder: string) => boolean} isFolderGone
+ */
+export function isSameLocalWorld(mine, added, isFolderGone) {
+  return (
+    mine.seed === added.seed &&
+    mine.platform === added.platform &&
+    normalizeWorldName(mine.name) === normalizeWorldName(added.name) &&
+    (mine.sourceFolder === null || isFolderGone(mine.sourceFolder))
+  );
 }
 
 /**
@@ -111,18 +164,7 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
      *   isFolderGone: ¿esa carpeta del juego ya no está en este dispositivo? Lo sabe la plataforma.
      */
     add(input, { isFolderGone = () => false } = {}) {
-      requireObject(input, t('Mundo'));
-      checkKeys(input, ['name', 'seed', 'platform', 'gameVersion', 'genVersion', 'sourceFolder', 'isCustomMap'], t('Mundo'));
-      const world = {
-        id: newId(),
-        name: requiredText(input.name, t('Nombre del mundo'), WORLD_NAME_MAX),
-        seed: seedText(input.seed),
-        platform: oneOf(input.platform, PLATFORMS, t('Plataforma')),
-        gameVersion: gameVersionText(input.gameVersion),
-        genVersion: genVersionText(input.genVersion),
-        sourceFolder: optionalText(input.sourceFolder, t('Carpeta del mundo'), 1024),
-        isCustomMap: input.isCustomMap == null ? false : bool(input.isCustomMap, t('Mapa descargado')),
-      };
+      const world = { id: newId(), ...parseWorld(input) };
       if (
         world.sourceFolder &&
         q('SELECT 1 AS ok FROM world WHERE source_folder = ? COLLATE NOCASE').get(world.sourceFolder)
@@ -130,13 +172,11 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
         throw new Error(t('Ese mundo de la PC ya está en tus mundos'));
       }
       if (world.sourceFolder) {
-        // Los que llegan de otro dispositivo no traen carpeta, y los de un respaldo de otra PC (o de
-        // antes de que el juego moviera sus mundos) traen una que aquí no está. Si es el mismo, se le
-        // pone esta: con dos aquí, la sincronización ya nunca los juntaría. Lo demás se queda como
-        // está (regla 4).
-        const twin = q('SELECT id, name, source_folder FROM world WHERE seed = ? AND platform = ? ORDER BY created_at, rowid')
+        // Si es el mismo, se le pone esta carpeta: con dos aquí, la sincronización ya nunca los
+        // juntaría. Lo demás se queda como está (regla 4).
+        const twin = q('SELECT id, name, seed, platform, source_folder AS sourceFolder FROM world WHERE seed = ? AND platform = ? ORDER BY created_at, rowid')
           .all(world.seed, world.platform)
-          .find((w) => normalizeWorldName(w.name) === normalizeWorldName(world.name) && (w.source_folder === null || isFolderGone(w.source_folder)));
+          .find((w) => isSameLocalWorld(w, world, isFolderGone));
         if (twin) {
           q('UPDATE world SET source_folder = ? WHERE id = ?').run(world.sourceFolder, twin.id);
           return this.get(twin.id);
@@ -162,11 +202,9 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
 
     /**
      * Cambia nombre, plataforma, versiones, "mapa descargado" o la última vez abierto.
-     * La seed no se cambia: es la identidad del mapa.
      */
     update(id, patch) {
-      requireObject(patch, t('Cambios del mundo'));
-      checkKeys(patch, UPDATABLE, t('Mundo'));
+      const { changes, edited } = parseWorldPatch(patch);
       const current = this.get(id);
       if (!current) throw new Error(t('No existe ese mundo'));
 
@@ -176,22 +214,18 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
         sets.push(`${column} = ?`);
         args.push(value);
       };
-      if (patch.name !== undefined) put('name', requiredText(patch.name, t('Nombre del mundo'), WORLD_NAME_MAX));
-      if (patch.platform !== undefined) {
-        const platform = oneOf(patch.platform, PLATFORMS, t('Plataforma'));
-        put('platform', platform);
+      if ('name' in changes) put('name', changes.name);
+      if ('platform' in changes) {
+        put('platform', changes.platform);
         // Lleva su propia fecha: la versión 0.5.0 no la conoce y repite la plataforma de antes (ADR 0014).
-        if (platform !== current.platform) {
+        if (changes.platform !== current.platform) {
           put('platform_at', now(q('SELECT platform_at FROM world WHERE id = ?').get(id).platform_at));
         }
       }
-      if (patch.gameVersion !== undefined) put('game_version', gameVersionText(patch.gameVersion));
-      if (patch.genVersion !== undefined) put('gen_version', genVersionText(patch.genVersion));
-      if (patch.isCustomMap !== undefined) put('is_custom_map', bool(patch.isCustomMap, t('Mapa descargado')) ? 1 : 0);
-      const edited = sets.length > 0;
-      if (patch.lastOpenedAt !== undefined) {
-        put('last_opened_at', patch.lastOpenedAt === null ? null : isoDate(patch.lastOpenedAt, t('Fecha de apertura')));
-      }
+      if ('gameVersion' in changes) put('game_version', changes.gameVersion);
+      if ('genVersion' in changes) put('gen_version', changes.genVersion);
+      if ('isCustomMap' in changes) put('is_custom_map', changes.isCustomMap ? 1 : 0);
+      if ('lastOpenedAt' in changes) put('last_opened_at', changes.lastOpenedAt);
       if (!sets.length) return current;
       // Abrir el mundo no es una edición: no cambia updated_at.
       if (edited) put('updated_at', now(current.updatedAt));

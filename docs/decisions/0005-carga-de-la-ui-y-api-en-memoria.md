@@ -18,3 +18,5 @@ En producción la UI se carga desde `dist-ui/`. Con `file://` el navegador no da
 
 - Al empaquetar (fase 4) hay que incluir `ui/src/api/mock.js` o quitar el respaldo en memoria del proceso principal.
 - Cualquier método nuevo se agrega primero al contrato, luego a los servicios y a la API en memoria; la UI y el preload lo toman solos.
+
+**Nota (2026-12-24):** la API en memoria se había separado de la de verdad: `marks.set` borraba la nota y la posición real que no venían, y aceptaba datos que las otras rechazan. Ahora valida con las mismas funciones de `core/db` (`mergeMark`, `parseMarker`, `parseWorldPatch`, `parseSettings`…), y `platform/contract.test.mjs` corre las mismas pruebas contra el escritorio, el teléfono y la memoria. Lo que las tres deben cumplir se prueba ahí; lo propio de cada una, junto a ella.

@@ -31,6 +31,20 @@ const PARSERS = {
   contents: (v) => optionalText(v, t('Contenido')),
 };
 
+/** Un marcador nuevo, con todos sus campos validados. */
+export function parseMarker(input) {
+  requireObject(input, t('Marcador'));
+  checkKeys(input, FIELDS, t('Marcador'));
+  return Object.fromEntries(FIELDS.map((f) => [f, PARSERS[f](input[f])]));
+}
+
+/** Un cambio parcial: solo los campos que vienen, validados. `null` borra un campo opcional. */
+export function parseMarkerPatch(patch) {
+  requireObject(patch, t('Cambios del marcador'));
+  checkKeys(patch, FIELDS, t('Marcador'));
+  return Object.fromEntries(FIELDS.filter((f) => patch[f] !== undefined).map((f) => [f, PARSERS[f](patch[f])]));
+}
+
 /** @returns {import('../api/contract.mjs').Marker} */
 function toMarker(row) {
   return {
@@ -74,10 +88,8 @@ export function createMarkerRepository(q, { now, newId, worldExists, tombstones 
     },
 
     create(worldId, input) {
-      requireObject(input, t('Marcador'));
-      checkKeys(input, FIELDS, t('Marcador'));
       if (!worldExists(worldId)) throw new Error(t('No existe ese mundo'));
-      const m = Object.fromEntries(FIELDS.map((f) => [f, PARSERS[f](input[f])]));
+      const m = parseMarker(input);
       const id = newId();
       const at = now();
       q(`INSERT INTO marker (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
@@ -99,19 +111,13 @@ export function createMarkerRepository(q, { now, newId, worldExists, tombstones 
       return this.get(id);
     },
 
-    /** Cambio parcial: solo se tocan los campos que vienen. `null` borra un campo opcional. */
+    /** Cambio parcial (ver parseMarkerPatch). Sin campos no cambia ni la fecha. */
     update(id, patch) {
-      requireObject(patch, t('Cambios del marcador'));
-      checkKeys(patch, FIELDS, t('Marcador'));
       const current = this.get(id);
       if (!current) throw new Error(t('No existe ese marcador'));
-      const sets = [];
-      const args = [];
-      for (const field of FIELDS) {
-        if (patch[field] === undefined) continue;
-        sets.push(`${field} = ?`);
-        args.push(PARSERS[field](patch[field]));
-      }
+      const changes = parseMarkerPatch(patch);
+      const sets = Object.keys(changes).map((field) => `${field} = ?`);
+      const args = Object.values(changes);
       if (sets.length) {
         sets.push('updated_at = ?');
         args.push(now(current.updatedAt));
