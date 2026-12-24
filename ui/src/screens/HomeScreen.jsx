@@ -61,6 +61,7 @@ function WorldHome({ world, startText, syncFolder, dataVersion, onNavigate }) {
       onPick={(feature) => (feature.id === 'guide' ? openGuide() : openFeature(feature, { world, onNavigate }))}
     />
   );
+  const web = platform === 'web' && <WebNotices world={world} notes={notes} />;
   const seguir = <ContinueCard world={world} place={place} notes={notes} onOpen={() => toMap()} />;
   const guides = <GuidesCard onOpen={(id) => onNavigate('guide', { page: id, returnTo: HERE() })} onAll={openGuide} />;
   const activity = notes.ready && !notes.error && (
@@ -77,6 +78,7 @@ function WorldHome({ world, startText, syncFolder, dataVersion, onNavigate }) {
         {phone && !searching && (
           <div className="home-top">
             <WorldSwitch world={world} onOpen={() => onNavigate('worlds')} />
+            {web}
             {seguir}
             {bar}
           </div>
@@ -89,7 +91,7 @@ function WorldHome({ world, startText, syncFolder, dataVersion, onNavigate }) {
             <span>{t('No se pudieron leer tus marcas y marcadores: {error}', { error: notes.error })}</span>
           </div>
         )}
-        {!searching && (platform === 'web' ? <WebNotices world={world} notes={notes} /> : <DataCareNotice notes={notes} syncFolder={syncFolder} onNavigate={onNavigate} />)}
+        {!searching && (platform === 'web' ? !phone && web : <DataCareNotice notes={notes} syncFolder={syncFolder} onNavigate={onNavigate} />)}
         {!searching && (
           <div className="home-columns">
             <div className="home-column">
