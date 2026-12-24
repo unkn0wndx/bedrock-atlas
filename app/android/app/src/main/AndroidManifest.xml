@@ -24,15 +24,11 @@
 
         </activity>
 
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths"></meta-data>
-        </provider>
+        <!-- Sin esto, el WebView puede mandar estadísticas de uso a Google si la persona lo aceptó en su
+             teléfono. La app no se conecta con nadie por su cuenta (site/privacy). -->
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
     </application>
 
     <!-- Permissions -->
