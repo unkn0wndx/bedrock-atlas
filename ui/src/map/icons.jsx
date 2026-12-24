@@ -72,7 +72,8 @@ export const ICONS = {
   lock: 'M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4',
   spawn: 'M12 2v4M12 18v4M2 12h4M18 12h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
   target: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
-  goto: 'M4 12h13M12 6l6 6-6 6',
+  // Los ejes X y Z con un punto: ir a unas coordenadas.
+  goto: 'M5 3v16h16M5 3L3 5.5M5 3l2 2.5M21 19l-2.5-2M21 19l-2.5 2M14 8a2.2 2.2 0 1 0 0 4.4A2.2 2.2 0 0 0 14 8z',
   camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
   close: 'M6 6l12 12M18 6L6 18',
   back: 'M15 5l-7 7 7 7',

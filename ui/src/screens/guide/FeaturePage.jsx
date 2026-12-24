@@ -5,6 +5,7 @@ import { featureAvailable, needsWorld } from '../../../../core/guide/features.mj
 import { useCapabilities } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
 import FeatureIcon, { FeaturePlate, plateOf } from './FeatureIcon.jsx';
+import MapButtonText from './MapButtonText.jsx';
 import PcOnly from './PcOnly.jsx';
 import StepNav from './StepNav.jsx';
 import { openFeature } from './open-feature.js';
@@ -102,8 +103,8 @@ export default function FeaturePage({ feature, world, back, onStep, onNavigate }
               {feature.steps.map(([title, text]) => (
                 <li key={title}>
                   <div>
-                    <strong>{title}</strong>
-                    <p>{text}</p>
+                    <strong>{onMap ? <MapButtonText>{title}</MapButtonText> : title}</strong>
+                    <p>{onMap ? <MapButtonText>{text}</MapButtonText> : text}</p>
                   </div>
                 </li>
               ))}
