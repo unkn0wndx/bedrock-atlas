@@ -6,8 +6,9 @@ import { targetLabel } from '../../../map/nearest-tool.mjs';
 import { t } from '../../../../../core/i18n/index.mjs';
 
 /**
- * @typedef {{ kind: 'structure'|'biome', id: string, dim: 'overworld'|'nether'|'end' }} MapPlace
- *   id: el nombre del motor (STRUCTURE_TYPES o BIOMES), nunca su número
+ * @typedef {{ kind: 'structure'|'biome', id: string, dim: 'overworld'|'nether'|'end', want?: string }} MapPlace
+ *   id: el nombre del motor (STRUCTURE_TYPES o BIOMES), nunca su número. want: lo que tiene que
+ *   haber adentro (WANTS de map/inside.mjs)
  * @param {{ place: MapPlace, world: object|null, onFind: (place: MapPlace) => void }} props
  */
 export default function FindOnMap({ place, world, onFind }) {

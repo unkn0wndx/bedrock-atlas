@@ -29,8 +29,8 @@ const source = read(files.filter((f) => f.endsWith('.jsx')));
 /** Los textos de la app, sin los de la propia Guía. */
 const appTexts = read(files.filter((f) => /\.(jsx|js|mjs)$/.test(f) && !f.includes('.test.') && !/[\\/]guides?[\\/]/.test(f)));
 
-/** Entre «» pero no son textos de la app: una opción del juego y un ejemplo de búsqueda. */
-const NOT_OURS = new Set(['Mostrar coordenadas', 'me morí']);
+/** Entre «» pero no son textos de la app: una opción del juego y ejemplos de búsqueda. */
+const NOT_OURS = new Set(['Mostrar coordenadas', 'me morí', 'elytra']);
 
 /** Todo lo que la app tiene y la Guía debe explicar: llave de `covers` → qué es. */
 const NEEDED = perLanguage(() => new Map([

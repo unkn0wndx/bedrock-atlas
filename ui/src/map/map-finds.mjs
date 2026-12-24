@@ -4,8 +4,9 @@
 
 import { FEATURES } from '../../../core/guide/features.mjs';
 import { BIOMES, biomeLabel, biomesFor } from './biomes.mjs';
+import { WANTS, insideKnown } from './inside.mjs';
 import { findIntent } from './map-intent.mjs';
-import { foldText, matchName } from './map-search.mjs';
+import { dimOfType, foldText, matchName, matchTypes, otherTypeNames } from './map-search.mjs';
 import { MAP_TOOLS, toolMenuItems } from './map-tools.mjs';
 import { perLanguage, t } from '../../../core/i18n/index.mjs';
 
@@ -13,6 +14,7 @@ import { perLanguage, t } from '../../../core/i18n/index.mjs';
 const MIN_LETTERS = 3;
 const MAX_BIOMES = 3;
 const MAX_COMMANDS = 3;
+const MAX_WANTS = 4;
 
 const tooShort = (text) => foldText(text).replace(/[^\p{L}\p{N}]/gu, '').length < MIN_LETTERS;
 
@@ -32,6 +34,24 @@ export function findBiomes(text, { dim, genVersion }) {
     .sort((a, b) => b.score - a.score)
     .slice(0, MAX_BIOMES)
     .map(({ score: _, ...b }) => b);
+}
+
+/**
+ * Estructuras por lo que tienen adentro ("elytra", "herrero", "bastión del tesoro"): primero las que
+ * coinciden por su nombre. Ninguna si con esa generación no se sabe, ni si lo escrito es solo el tipo
+ * ("aldea"): quien lo escribe busca cualquiera.
+ * @param {string} text
+ * @param {string} genVersion
+ * @returns {{ id: string, want: import('./inside.mjs').WantId, dim: 'overworld'|'nether'|'end', label: string, intent: object }[]}
+ */
+export function findInside(text, genVersion) {
+  if (tooShort(text) || !insideKnown(genVersion)) return [];
+  return Object.entries(WANTS())
+    .map(([want, w]) => ({ want, id: w.type, dim: dimOfType(w.type), label: w.label, score: matchName(text, w.label, `${w.words} ${otherTypeNames(w.type)}`) }))
+    .filter((w) => w.score > 0 && !matchTypes(text, [w.id]).length)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, MAX_WANTS)
+    .map(({ score: _, ...w }) => ({ ...w, intent: findIntent({ kind: 'structure', ...w }) }));
 }
 
 /** Lo que se puede abrir por su nombre. `words`: las de su ficha de la Guía. */

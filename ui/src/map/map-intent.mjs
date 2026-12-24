@@ -5,6 +5,7 @@
 import { biomesFor } from './biomes.mjs';
 import { deathName, DEATH_STYLE } from './here-tool.mjs';
 import { setNearest, toolAvailable, toolDef } from './map-tools.mjs';
+import { insideKnown } from './inside.mjs';
 import { targetLabel } from './nearest-tool.mjs';
 import { perLanguage, t } from '../../../core/i18n/index.mjs';
 
@@ -35,8 +36,16 @@ export const INTENT_LAYERS = perLanguage(() => Object.freeze({
   slimes: { dim: 'overworld', notice: t('Los chunks de slimes ya se ven. Se quitan en Filtros.') },
 }));
 
-/** Lo que se avisa al abrir, si no salta a la vista qué cambió o qué sigue. */
-export function intentNotice(intent) {
+/** true si pide una condición que con esa generación no se puede saber: se busca cualquiera. */
+const wantLost = (intent, genVersion) => Boolean(intent.target?.want) && !insideKnown(genVersion);
+
+/**
+ * Lo que se avisa al abrir, si no salta a la vista qué cambió o qué sigue.
+ * @param {MapIntent} intent
+ * @param {string} genVersion  la del mundo
+ */
+export function intentNotice(intent, genVersion) {
+  if (wantLost(intent, genVersion)) return t('Con la generación {genVersion} no se sabe qué hay adentro: se busca cualquiera.', { genVersion });
   if (intent.type === 'layer') return INTENT_LAYERS()[intent.layer]?.notice ?? null;
   if (intent.type === 'unchecked') return t('Solo se ve lo que falta revisar. Para ver lo demás, toca «Mostrar todas» abajo del mapa.');
   if (intent.type === 'zone') return t('Toca una estructura del mapa o de la lista.');
@@ -65,9 +74,9 @@ export function deathDraft(me, dim, now, point = null) {
   };
 }
 
-/** "Buscar en mi mapa": lo más cercano de una estructura o un bioma. */
-export function findIntent({ kind, id, dim }) {
-  return { type: 'tool', tool: 'nearest', dim, target: { kind, id } };
+/** "Buscar en mi mapa": lo más cercano de una estructura (con `want`, una que lo tenga) o un bioma. */
+export function findIntent({ kind, id, dim, want }) {
+  return { type: 'tool', tool: 'nearest', dim, target: { kind, id, ...(want ? { want } : {}) } };
 }
 
 /**
@@ -97,9 +106,12 @@ export function targetProblem(target, { dim, genVersion, types }) {
 /**
  * Cómo abre la herramienta: "Lo más cercano", con lo que se busca ya elegido.
  * @param {ToolIntent} intent
+ * @param {string} genVersion  la del mundo
  * @returns {((tool: import('./map-tools.mjs').MapTool) => import('./map-tools.mjs').MapTool)|undefined}
  */
-export function intentStart(intent) {
+export function intentStart(intent, genVersion) {
   if (intent.tool !== 'nearest' || !intent.target) return undefined;
-  return (tool) => setNearest(tool, { target: intent.target });
+  const { kind, id } = intent.target;
+  const target = wantLost(intent, genVersion) ? { kind, id } : intent.target;
+  return (tool) => setNearest(tool, { target });
 }

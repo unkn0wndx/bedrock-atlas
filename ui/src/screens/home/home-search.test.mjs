@@ -65,3 +65,9 @@ test('a la base de datos van solo las palabras que importan', () => {
   assert.equal(savedQuery('¿dónde guardé mi hierro?'), 'hierro');
   assert.equal(savedQuery('Base'), 'base');
 });
+
+test('lo que hay adentro también se busca en el mapa', () => {
+  const [first] = nearestTargets('elytra', '1.21.60');
+  assert.deepEqual([first.id, first.want], ['end_city', 'ship']);
+  assert.deepEqual(nearestTargets('herrero', '1.21.60').map((r) => r.want), ['weaponsmith']);
+});

@@ -44,7 +44,8 @@ import { perLanguage, t } from '../../../core/i18n/index.mjs';
  * @typedef {{ id: 'nether', from: Point|null, to: Point|null, fromId: string|null, toId: string|null, fromType: string|null, toType: string|null, waiting: 'from'|'to'|null }} NetherTool
  * @typedef {{ markerId?: string|null, type?: string|null }} PlaceInfo  de dónde salió un punto: un marcador o el tipo de una estructura
  * @typedef {{ id: 'slime', origin: Point|null, originId: string|null, waiting: 'origin'|null }} SlimeTool
- * @typedef {{ kind: 'structure'|'biome', id: string }} NearestTarget
+ * @typedef {{ kind: 'structure'|'biome', id: string, want?: import('./inside.mjs').WantId }} NearestTarget
+ *   want: lo que la estructura tiene que tener adentro (inside.mjs)
  * @typedef {{ id: 'nearest', target: NearestTarget|null, origin: Point|null, originId: string|null, onlyUnchecked: boolean, at: number, waiting: 'origin'|null }} NearestTool
  *   originId: 'center' (el centro del mapa al abrirla), 'me' ("Tú") o el id de un marcador; null
  *   si es un punto suelto. at: cuál de los encontrados se ve (0, el más cercano)

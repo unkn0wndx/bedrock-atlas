@@ -19,6 +19,9 @@ function nothingText(text, dim) {
   return t('Nada con “{text}” en la superficie.', { text });
 }
 
+/** Lo que se busca con una opción. */
+const targetOf = ({ kind, id, want }) => ({ kind, id, ...(want ? { want } : {}) });
+
 /** Ícono de una estructura o el color de un bioma en el mapa. */
 export function TargetIcon({ target, colors }) {
   if (target.kind === 'structure') {
@@ -73,7 +76,7 @@ export default function TargetPicker({ options, colors, dim, onPick, onCancel, l
       move(at + (e.key === 'ArrowDown' ? 1 : -1));
     } else if (e.key === 'Enter' && shown[at]) {
       e.preventDefault();
-      onPick({ kind: shown[at].kind, id: shown[at].id });
+      onPick(targetOf(shown[at]));
     } else if (e.key === 'Escape') {
       if (text) setText('');
       else onCancel?.();
@@ -126,14 +129,14 @@ export default function TargetPicker({ options, colors, dim, onPick, onCancel, l
                   const i = start + j;
                   return (
                     <div
-                      key={o.id}
+                      key={`${o.id}|${o.want ?? ''}`}
                       id={`${id}-${i}`}
                       data-index={i}
                       className="map-target-option"
                       role="option"
                       aria-selected={i === at}
                       onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => onPick({ kind: o.kind, id: o.id })}
+                      onClick={() => onPick(targetOf(o))}
                     >
                       <TargetIcon target={o} colors={colors} />
                       {o.label}

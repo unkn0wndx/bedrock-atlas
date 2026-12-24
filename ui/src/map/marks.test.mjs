@@ -159,3 +159,11 @@ test('alternar un estado y leer lo guardado', () => {
   assert.deepEqual([...parseHiddenStatuses(null)], []);
   assert.deepEqual([...onlyUnchecked()].sort(), ['completed', 'found', 'missing', 'moved']);
 });
+
+test('una ciudad con barco conserva la seña, y las demás no la llevan', () => {
+  const items = buildItems({
+    predictions: [{ type: 'end_city', x: 0, z: 0, ship: true }, { type: 'end_city', x: 500, z: 0 }],
+    marks: new Map(), orphanKeys: new Set(), predictedTypes: new Set(['end_city']), markedTypes: new Set(), rect: { x0: -10, z0: -10, x1: 600, z1: 10 },
+  });
+  assert.deepEqual(items.map((i) => i.ship), [true, undefined]);
+});

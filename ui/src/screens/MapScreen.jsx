@@ -42,6 +42,7 @@ import { useEngineValue, useStructurePredictions } from '../map/use-structures.m
 import { inRect } from '../map/view.mjs';
 import { copyText } from '../components/clipboard.js';
 import DetailPanel from './map/DetailPanel.jsx';
+import InsideSection from './map/InsideSection.jsx';
 import { GoToDialog, MarkerDialog } from './map/Dialogs.jsx';
 import { axis } from './map/ItemButton.jsx';
 import { isTouch } from './map/is-touch.js';
@@ -74,6 +75,8 @@ const PLACE_BPP = 2;
 const EMPTY_PROGRESS = { total: 0, checked: 0, counts: {}, pct: 0 };
 /** Lo que se espera antes de decir que no hay estructuras: el motor puede estar calculando. */
 const EMPTY_HINT_DELAY_MS = 900;
+/** Lo de adentro de una estructura está a pocos bloques de su ícono: se ve de más cerca. */
+const INSIDE_BPP = 0.5;
 /** Con los marcadores apagados: siempre el mismo arreglo, para que el mapa no rehaga sus cálculos. */
 const NO_MARKERS = [];
 
@@ -319,6 +322,13 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     camera.centerOn(x, z, zoom);
     setFoundPoint({ dim, x, z });
   };
+  /** Señala algo de adentro de la estructura elegida, que sigue elegida. */
+  const showInside = ({ x, z, label }) => {
+    setFoundPoint({ dim, x, z, label });
+    camera.centerOn(x, z, Math.min(bpp, INSIDE_BPP));
+    showMap();
+    camera.reveal(x, z);
+  };
 
   // --- Herramientas -------------------------------------------------------------------
 
@@ -390,7 +400,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     const point = foundPoint?.dim === dim ? foundPoint : null;
     const me = meShape(here.me, dim);
     if (!point && !me) return toolSession.shapes;
-    const shape = point && { kind: 'point', id: 'found', x: point.x, z: point.z, variant: 'target', label: `${axis('X', point.x)} · ${axis('Z', point.z)}` };
+    const shape = point && { kind: 'point', id: 'found', x: point.x, z: point.z, variant: 'target', label: point.label ?? `${axis('X', point.x)} · ${axis('Z', point.z)}` };
     return [...(me ? [{ ...me, onTap: openHere }] : []), ...(toolSession.shapes ?? []), ...(shape ? [shape] : [])];
   }, [toolSession.shapes, foundPoint, dim, here.me, openHere]);
 
@@ -702,7 +712,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     }
     onIntentDone?.();
     runIntent(intent);
-    const said = intentNotice(intent);
+    const said = intentNotice(intent, world.genVersion);
     if (said) setNotice(said);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intent, intentStuck, placed, data.ready, dim, typesReady]);
@@ -710,7 +720,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
   function runIntent(asked) {
     switch (asked.type) {
       case 'tool':
-        beginTool(asked.tool, intentStart(asked));
+        beginTool(asked.tool, intentStart(asked, world.genVersion));
         break;
       case 'pick':
         onSearchPick(asked.pick);
@@ -792,7 +802,10 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
       showMap();
     },
     onShowMap: showMap,
-    onOpenStructure: (item) => select({ kind: 'structure', key: item.key, item }),
+    onOpenStructure: (item) => {
+      select({ kind: 'structure', key: item.key, item });
+      setTakeFocus(true); // el botón que se tocó ya no existe
+    },
     onNewMarker: (initial, markerDim) => {
       if (markerDim !== dim) switchDim(markerDim, viewAt(initial));
       setMarkerDialog(initial);
@@ -999,6 +1012,11 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
                 ) : null
               }
               item={selectedItem}
+              inside={
+                selectedItem && (
+                  <InsideSection client={client} world={worldArg} dim={dim} item={selectedItem} onShow={showInside} onCopy={copyCoords} />
+                )
+              }
               marker={selectedMarker}
               unsaved={failedEdit && !failedEdit.clear ? failedEdit.patch : null}
               ready={data.ready}

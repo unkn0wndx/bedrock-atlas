@@ -3,8 +3,9 @@
 // notas los da la base de datos (atlas.search.query). Funciones puras (home-search.test.mjs).
 
 import { BIOMES, biomeLabel, biomesFor } from '../../map/biomes.mjs';
-import { foldText, matchName, matchTypes, parseCoords } from '../../map/map-search.mjs';
+import { matchName, matchTypes, parseCoords } from '../../map/map-search.mjs';
 import { STRUCTURE_TYPES, isListedType, typeInfo } from '../../map/structure-types.mjs';
+import { findInside } from '../../map/map-finds.mjs';
 import { matchName as nameMatch, splitWords } from '../../../../core/guides/search-text.mjs';
 import { searchGuide, searchTerms } from '../guide/feature-search.mjs';
 
@@ -25,22 +26,24 @@ export function dimOfType(type) {
 }
 
 /**
- * Estructuras y biomas que se pueden buscar con "Lo más cercano".
+ * Estructuras (también por lo que tienen adentro: "elytra") y biomas que se pueden buscar con "Lo
+ * más cercano".
  * @param {string} text
  * @param {string} genVersion
- * @returns {{ kind: 'structure'|'biome', id: string, dim: 'overworld'|'nether'|'end', label: string }[]}
+ * @returns {{ kind: 'structure'|'biome', id: string, want?: string, dim: 'overworld'|'nether'|'end', label: string }[]}
  */
 export function nearestTargets(text, genVersion) {
   const words = searchTerms(text).join(' ');
   if (words.length < MIN_PLACE_LETTERS) return [];
   const types = matchTypes(words, Object.keys(STRUCTURE_TYPES()).filter(isListedType)).map((id) => ({ kind: 'structure', id, dim: dimOfType(id), label: typeInfo(id).label }));
+  const inside = findInside(words, genVersion).map(({ id, want, dim, label }) => ({ kind: 'structure', id, want, dim, label }));
   const biomes = ['overworld', 'nether', 'end']
     .flatMap((dim) => biomesFor(dim, genVersion).map((id) => ({ kind: 'biome', id, dim, label: biomeLabel(id) })))
     .map((b) => ({ ...b, score: matchName(words, b.label, `${BIOMES()[b.id].other ?? ''} ${b.id.replaceAll('_', ' ')}`) }))
     .filter((b) => b.score > 0)
     .sort((a, b) => b.score - a.score)
     .map(({ score: _, ...b }) => b);
-  return [...types, ...biomes].slice(0, MAX_NEAREST);
+  return [...types, ...inside, ...biomes].slice(0, MAX_NEAREST);
 }
 
 /**
@@ -53,7 +56,7 @@ export function searchHome(text, { world, caps }) {
   if (coords) return { coords: world ? coords : null, features: [], topics: [], nearest: [], nearestFirst: false };
   const nearest = world ? nearestTargets(text, world.genVersion) : [];
   // Quien escribe "aldea" busca una aldea, no lo que la app hace con ellas.
-  const nearestFirst = nearest.length > 0 && foldText(nearest[0].label).startsWith(searchTerms(text).join(' '));
+  const nearestFirst = nearest.length > 0 && searchTerms(nearest[0].label).join(' ').startsWith(searchTerms(text).join(' '));
   const { features, topics } = searchGuide(text, caps, MAX_TOPICS);
   return { coords: null, topics, features: features.slice(0, nearestFirst ? FEW_FEATURES : MAX_FEATURES), nearest, nearestFirst };
 }

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { DIM, loadEngine } from '../../../engine/index.mjs';
 import { distance } from '../../../core/tools/index.mjs';
 import { biomeSearchY } from './biomes.mjs';
+import { WANTS } from './inside.mjs';
 import { SEARCH_LIMIT, advance, requestKey, startSearch } from './nearest-search.mjs';
 import { createMapService } from './tiles.mjs';
 
@@ -108,4 +109,68 @@ test('los colores salen por nombre, y la búsqueda cambia de llave con cada dato
   assert.equal(requestKey(r), requestKey({ ...r, origin: { x: 0, z: 0 } }));
   assert.notEqual(requestKey(r), requestKey({ ...r, origin: { x: 1, z: 0 } }));
   assert.notEqual(requestKey(r), requestKey({ ...r, id: 'plains' }));
+});
+
+test('con una condición: la primera es de verdad la más cercana que la cumple', async () => {
+  const origin = { x: 300, z: -900 };
+  for (const [id, want, dim] of [['end_city', 'ship', 'end'], ['village', 'weaponsmith', 'overworld'], ['igloo', 'basement', 'overworld'], ['bastion_remnant', 'treasure', 'nether'], ['stronghold', 'eyes', 'overworld']]) {
+    const s = await run(startSearch({ kind: 'structure', id, want, world, dim, origin }), (r) => r.structures.some((p) => distance(origin, p) <= r.reach));
+    const first = s.structures.map((p) => ({ ...p, distance: distance(origin, p) })).sort((a, b) => a.distance - b.distance)[0];
+    assert.ok(first, id);
+    const r = Math.ceil(first.distance) + 1;
+    const rect = { x0: origin.x - r, z0: origin.z - r, x1: origin.x + r, z1: origin.z + r };
+    const all = (await call('structures', { world, dim, types: [id], rect }))[id];
+    const details = await call('details', { world, dim, type: id, positions: all });
+    const best = Math.min(...all.filter((_, i) => details[i] && WANTS()[want].matches(details[i])).map((p) => distance(origin, p)));
+    assert.equal(first.distance, best, id);
+  }
+});
+
+/** Un motor de mentira: estructuras en fila y lo que tiene cada una. */
+const fake = (row, inside) => async (op, args) => (op === 'structures'
+  ? { [args.types[0]]: row.filter((p) => p.x >= args.rect.x0 && p.x <= args.rect.x1 && args.rect.z0 <= 0 && args.rect.z1 >= 0) }
+  : args.positions.map((p) => inside(p.x)));
+const wanted = (id, want, extra) => startSearch({ kind: 'structure', id, want, extra, world, dim: 'overworld', origin: { x: 0, z: 0 } });
+const row = Array.from({ length: 200 }, (_, i) => ({ x: (i + 1) * 90, z: 0 }));
+
+test('con una condición: mira solo lo necesario, y cada petición es corta', async () => {
+  let looked = 0;
+  let biggest = 0;
+  const engineCall = fake(row, (x) => ({ zombie: x === 90 * 60 }));
+  const s = await run(wanted('village', 'zombie'), (r) => r.structures.length > 0, async (op, args) => {
+    if (op === 'details') {
+      looked += args.positions.length;
+      biggest = Math.max(biggest, args.positions.length);
+    }
+    return engineCall(op, args);
+  });
+  assert.deepEqual(s.structures, [{ x: 5400, z: 0 }]);
+  assert.ok(looked >= 60 && looked < 70, `vio ${looked}`);
+  assert.equal(biggest, 8);
+  assert.ok(s.reach >= 5400, 'ya se sabe que no hay otra más cerca');
+});
+
+test('con una condición: si ninguna cumple llega al límite, y cuenta las que no se saben', async () => {
+  const s = await run(wanted('stronghold', 'eyes'), () => false, fake(row, (x) => (x === 90 ? null : { eyes: x === 180 ? null : 0 })));
+  assert.deepEqual([s.done, s.reach, s.structures, s.pending, s.unknown], [true, SEARCH_LIMIT.structure, [], [], 2]);
+});
+
+test('con una condición: las que corregiste se ven primero, y una sola vez', async () => {
+  const seenAt = [];
+  const s = await run(wanted('igloo', 'basement', [{ x: 9000, z: 0 }]), () => false, fake(row, (x) => {
+    seenAt.push(x);
+    return { basement: x === 9000 };
+  }));
+  assert.equal(seenAt[0], 9000);
+  assert.equal(new Set(seenAt).size, seenAt.length);
+  assert.deepEqual(s.structures, [{ x: 9000, z: 0 }]);
+});
+
+test('con una condición: si se cancela a la mitad se puede seguir donde iba', async () => {
+  const engineCall = fake(row, () => ({ zombie: false }));
+  const first = await advance(wanted('village', 'zombie'), engineCall);
+  assert.equal(await advance(first, async () => null), null);
+  const next = await advance(first, engineCall);
+  assert.ok(next.reach > first.reach);
+  assert.notEqual(requestKey(first.request), requestKey({ ...first.request, want: 'weaponsmith' }));
 });

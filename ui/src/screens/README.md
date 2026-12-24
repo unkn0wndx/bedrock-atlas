@@ -67,7 +67,7 @@ Lo común está en `guides/kit/` y `core/guides/`:
 - `Slot`, `CheckList`, `FindOnMap` y las clases de `guides.css` (`guide-card`, `guide-columns`, `slot-grid`, `step-list`).
 - `useGuideMemory(worldId, guideId, clean, params, openWith)`: lo que llevas anotado, por mundo y en este equipo. `openWith` aplica los `params` con los que se abrió, una sola vez: al volver manda lo que quedó elegido (`opened-with.mjs`).
 
-Los nombres de estructuras y biomas son los del motor (`"fortress"`, `"cherry_grove"`), con su dimensión, para que "Buscar en mi mapa" abra "Lo más cercano" con eso ya elegido.
+Los nombres de estructuras y biomas son los del motor (`"fortress"`, `"cherry_grove"`), con su dimensión, para que "Buscar en mi mapa" abra "Lo más cercano" con eso ya elegido. Un lugar puede llevar `want`, lo que tiene que haber adentro (`WANTS` en `ui/src/map/inside.mjs`).
 
 ## Partes del mapa
 
@@ -112,7 +112,7 @@ Las partes con props que conviene conocer:
 - `MapSheet` (`map/MapSheet.jsx`): `{ layout, … }`. El envoltorio del panel en `sheet` y `drawer`. En el teléfono, al enfocar un campo de texto sube completo.
 - `ZoneSummary` (`map/ZoneSummary.jsx`): "En esta zona". Cada tipo se despliega con sus estructuras (de la más cercana al centro a la más lejana) y tiene aparte un ojo que lo oculta o lo muestra.
 - Para preguntar antes de borrar: `useConfirm()` (`map/use-confirm.js`) lleva el foco a Cancelar y lo devuelve. Si el botón que se tocó desaparece, `rescueFocus()` (`map/rescue-focus.js`) lo pasa al título del panel. `focusToType(buscar)`, del mismo archivo, deja listo para escribir un campo del panel que se acaba de abrir (con el dedo no hace nada).
-- `DetailPanel`: `before` (opcional) va arriba de todo; el mapa pone ahí "Volver a …" cuando eliges un pin con una herramienta abierta.
+- `DetailPanel`: `before` (opcional) va arriba de todo; el mapa pone ahí "Volver a …" cuando eliges un pin con una herramienta abierta. `inside` (opcional) va antes del estado: es `InsideSection` (`map/InsideSection.jsx`), que le pide los detalles al worker solo de la estructura elegida.
 - Para cerrar algo de encima del mapa tocando afuera sin que el toque llegue al mapa: `pressIsOnMap` y `dismissPress` de `map/outside-press.js` (los usan los filtros y el menú "Herramientas").
 - `StructureFilter` abre sus filtros cuando cambia `openKey`, y `MapSearch` escribe y enfoca con `ask` (`{ text, key }`): así los abre la Guía.
 - `MarkerDialog` (`map/Dialogs.jsx`): con `initial.death` es el de "Morí aquí": pide la dimensión, empieza en X y `onSubmit` recibe también `dim`. `initial` puede traer `color` e `icon`. Al crear manda los dos (`null` = Automático); al editar, solo los que cambiaron.

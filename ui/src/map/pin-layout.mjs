@@ -423,6 +423,7 @@ export function groupSummary(members) {
 /** Nombre completo de un pin: qué es, dónde está y su estado. */
 export function pinName(item) {
   const parts = [typeInfo(item.type).label, `X ${item.x}`, `Z ${item.z}`, statusLabel(item.status)];
+  if (item.ship && item.status !== 'missing') parts.push(t('con barco'));
   if (item.orphan) parts.push(t('marca huérfana'));
   return parts.join(', ');
 }

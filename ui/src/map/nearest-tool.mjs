@@ -10,6 +10,7 @@
 import { compareNear, distance, planTravel } from '../../../core/tools/index.mjs';
 import { markerName, toward } from './tool-text.js';
 import { BIOMES, DEEP_DARK_Y,biomeLabel, biomeSearchY, biomesFor } from './biomes.mjs';
+import { WANTS, insideKnown, wantsOf } from './inside.mjs';
 import { foldText, matchName, otherTypeNames } from './map-search.mjs';
 import { markKey, toItem } from './marks.mjs';
 import { ME_ID } from './map-tools.mjs';
@@ -18,7 +19,7 @@ import { FINE_BLOCKS } from './nearest-search.mjs';
 import { GROUP_MIN_BPP } from './pin-layout.mjs';
 import { groupOf, typeInfo } from './structure-types.mjs';
 import { isUnreliable } from './type-filter.mjs';
-import { compareText, t } from '../../../core/i18n/index.mjs';
+import { compareText, t, tn } from '../../../core/i18n/index.mjs';
 
 /**
  * @typedef {import('./map-tools.mjs').NearestTool} NearestTool
@@ -53,12 +54,15 @@ const AHEAD = 2;
 /** Nombre de lo que se busca. */
 export function targetLabel(target) {
   if (!target) return '';
+  if (target.want) return WANTS()[target.want].label;
   return target.kind === 'biome' ? biomeLabel(target.id) : typeInfo(target.id).label;
 }
 
 /**
  * Todo lo que se puede buscar en la dimensión que se ve: primero las estructuras y después los
- * biomas, cada grupo por nombre. Los tipos poco confiables, solo si están prendidos en los filtros.
+ * biomas, cada grupo por nombre. Un tipo sale también con cada condición que se le puede poner
+ * ("Iglú con sótano"), si en esa generación se sabe qué hay adentro. Los tipos poco confiables,
+ * solo si están prendidos en los filtros.
  * @param {{ dim: 'overworld'|'nether'|'end', genVersion: string, types: string[], enabled: Set<string> }} map
  *   types: los de la dimensión que salen en los filtros (isListedType)
  * @returns {NearestOption[]}
@@ -67,7 +71,10 @@ export function nearestOptions({ dim, genVersion, types, enabled }) {
   const byLabel = (a, b) => compareText(a.label, b.label);
   const structures = types
     .filter((type) => !isUnreliable(type) || enabled.has(type))
-    .map((id) => ({ kind: /** @type {const} */ ('structure'), id, label: typeInfo(id).label, others: otherTypeNames(id) }));
+    .flatMap((id) => [
+      { kind: /** @type {const} */ ('structure'), id, label: typeInfo(id).label, others: otherTypeNames(id) },
+      ...(insideKnown(genVersion) ? wantsOf(id) : []).map((w) => ({ kind: /** @type {const} */ ('structure'), id, want: w.id, label: w.label, others: `${w.words} ${otherTypeNames(id)}` })),
+    ]);
   const biomes = biomesFor(dim, genVersion).map((id) => ({
     kind: /** @type {const} */ ('biome'),
     id,
@@ -114,25 +121,37 @@ export function nearestStart(me, dim, center) {
 /**
  * Lo que hay que pedirle al motor, o null si falta elegir algo.
  * @param {NearestTool} tool
- * @param {{ world: { seed: string, genVersion: string }, dim: 'overworld'|'nether'|'end' }} ctx
+ * @param {{ world: { seed: string, genVersion: string }, dim: 'overworld'|'nether'|'end', marks?: Map<string, any>, orphanKeys?: Set<string> }} ctx
  * @returns {import('./nearest-search.mjs').SearchRequest|null}
  */
-export function nearestRequest(tool, { world, dim }) {
+export function nearestRequest(tool, { world, dim, marks, orphanKeys }) {
   if (!tool.target || !tool.origin || !world) return null;
-  const { kind, id } = tool.target;
-  return { kind, id, world, dim, origin: tool.origin, ...(kind === 'biome' ? { y: biomeSearchY(id) } : {}) };
+  const { kind, id, want } = tool.target;
+  const base = { kind, id, world, dim, origin: tool.origin };
+  if (kind === 'biome') return { ...base, y: biomeSearchY(id) };
+  return want ? { ...base, want, extra: correctedPlaces(id, marks, orphanKeys) } : base;
+}
+
+/** Dónde predijo el motor las que corregiste: con eso se sabe qué tienen adentro. */
+function correctedPlaces(type, marks, orphanKeys) {
+  const out = [];
+  for (const [key, m] of marks ?? []) {
+    if (m.type === type && !orphanKeys?.has(key) && toItem(type, m.predX, m.predZ, m).moved) out.push({ x: m.predX, z: m.predZ });
+  }
+  return out.sort((a, b) => a.x - b.x || a.z - b.z);
 }
 
 /** Las estructuras que cuentan, según tus marcas. Las que están más lejos de lo ya visto esperan. */
 function structureHits(search, { marks, orphanKeys, onlyUnchecked }) {
-  const { id: type, origin } = search.request;
+  const { id: type, origin, want } = search.request;
   const items = new Map();
   for (const p of search.structures) {
     const key = markKey(type, p.x, p.z);
     items.set(key, toItem(type, p.x, p.z, marks.get(key), false));
   }
   for (const [key, m] of marks) {
-    if (m.type !== type || items.has(key)) continue;
+    // Con una condición solo cuentan las que se vieron por dentro.
+    if (want || m.type !== type || items.has(key)) continue;
     const orphan = orphanKeys.has(key);
     // Una huérfana sin revisar es solo una predicción vieja: ahí no se sabe que haya algo.
     const item = toItem(type, m.predX, m.predZ, m, orphan);
@@ -215,6 +234,19 @@ export function biomeNotes(target, hit) {
   return notes;
 }
 
+/**
+ * Lo que conviene saber al buscar con una condición: que sale del cálculo, y de cuántas no se supo.
+ * @param {NearestTarget} target
+ * @param {NearestSearch|null} search
+ * @returns {string[]}
+ */
+export function wantNotes(target, search) {
+  if (!target?.want) return [];
+  const notes = [t('Sale del cálculo, no de tu partida.')];
+  if (search?.unknown) notes.push(tn(search.unknown, 'De {n} no se sabe qué hay adentro: no se cuenta.', 'De {n} no se sabe qué hay adentro: no se cuentan.'));
+  return notes;
+}
+
 /** Texto para "Copiar coordenadas". */
 export function nearestCopyText(hit) {
   return `${hit.x} ~ ${hit.z}`;
@@ -231,7 +263,7 @@ export function nearestShapes(tool, r) {
   if (r?.hit) {
     const to = { x: r.hit.x, z: r.hit.z };
     if (r.travel.distance) shapes.push({ kind: 'line', id: 'way', from: tool.origin, to, variant: 'guide', label: formatBlocks(r.travel.distance) });
-    shapes.push({ kind: 'point', id: 'hit', ...to, variant: 'hit', label: targetLabel(tool.target) });
+    shapes.push({ kind: 'point', id: 'hit', ...to, variant: 'hit', label: targetLabel({ ...tool.target, want: undefined }) });
   }
   if (!r?.hit || r.travel.distance) shapes.push({ kind: 'point', id: 'origin', ...tool.origin, variant: 'origin', label: t('Desde') });
   return shapes;
