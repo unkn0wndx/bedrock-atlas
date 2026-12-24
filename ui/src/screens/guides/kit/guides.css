@@ -90,6 +90,59 @@
   gap: 16px;
 }
 
+/* ---------- elegir y ver el resultado (Picker.jsx) ---------- */
+
+/* Elegir a la izquierda y el resultado a la derecha; en una columna, el selector se recoge. */
+.guide-split {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.guide-result,
+.guide-picker-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.guide-result h2 {
+  scroll-margin-top: 16px;
+}
+
+.guide-result > .btn {
+  align-self: flex-start;
+}
+
+.guide-chosen {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.guide-chosen-name {
+  flex: 1 1 96px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+@media (max-width: 991px) {
+  .guide-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .guide-picker[data-open='false'] .guide-picker-body {
+    display: none;
+  }
+
+  .guide-picker[data-open='false'] .guide-chosen {
+    display: flex;
+  }
+}
+
 /* ---------- espacios ---------- */
 
 .slot {

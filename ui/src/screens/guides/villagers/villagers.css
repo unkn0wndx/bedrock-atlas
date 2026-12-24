@@ -9,16 +9,6 @@
   flex: 1 1 140px;
 }
 
-/* Elegir a la izquierda y el resultado a la derecha; en una columna, el selector se recoge. */
-.villagers-split {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-  align-items: start;
-  gap: 16px;
-}
-
-.villagers-result,
-.villagers-picker-body,
 .villagers-stack {
   display: flex;
   flex-direction: column;
@@ -26,26 +16,8 @@
   min-width: 0;
 }
 
-.villagers-result h2 {
-  scroll-margin-top: 16px;
-}
-
-.villagers-result > .btn,
 .villagers-start {
   align-self: flex-start;
-}
-
-.villagers-chosen {
-  display: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.villagers-chosen-name {
-  flex: 1 1 96px;
-  min-width: 0;
-  font-weight: 600;
 }
 
 /* Lleva al resultado, que en una columna queda abajo. */
@@ -56,18 +28,6 @@
 @media (max-width: 991px) {
   .villagers-narrow {
     display: inline-flex;
-  }
-
-  .villagers-split {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .villagers-picker[data-open='false'] .villagers-picker-body {
-    display: none;
-  }
-
-  .villagers-picker[data-open='false'] .villagers-chosen {
-    display: flex;
   }
 }
 

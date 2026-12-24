@@ -55,6 +55,23 @@ export default {
   "hielo": "ice",
   "Herramientas": "Tools",
 
+  // core/guides/loot/sources.mjs
+  "Fortaleza": "Stronghold",
+  "Templo del desierto": "Desert Temple",
+  "Templo de la selva": "Jungle Temple",
+  "Iglú": "Igloo",
+  "Puesto de saqueadores": "Pillager Outpost",
+  "Aldea": "Village",
+  "Mina abandonada": "Abandoned Mineshaft",
+  "Naufragio": "Shipwreck",
+  "Ruinas oceánicas": "Ocean Ruins",
+  "Tesoro enterrado": "Buried Treasure",
+  "Ruinas de un camino": "Trail Ruins",
+  "Campamento abandonado": "Abandoned Camp",
+  "Portal en ruinas": "Ruined Portal",
+  "Mazmorra": "Dungeon",
+  "Cofre": "Chest",
+
   // core/guides/villagers/items.mjs
   "Trigo": "Wheat",
 
@@ -275,7 +292,6 @@ export default {
 
   // ui/src/map/marker-icons.mjs
   "Casa": "House",
-  "Cofre": "Chest",
   "Puerta": "Door",
   "Portal": "Portal",
   "Árbol": "Tree",
@@ -425,22 +441,8 @@ export default {
   "Chunk de slimes: a unos {n} bloques {toward}": "Slime chunk: about {n} blocks {toward}",
 
   // ui/src/map/structure-types.mjs
-  "Aldea": "Village",
-  "Iglú": "Igloo",
-  "Puesto de saqueadores": "Pillager Outpost",
-  "Ruinas de un camino": "Trail Ruins",
-  "Portal en ruinas": "Ruined Portal",
-  "Naufragio": "Shipwreck",
-  "Ruinas oceánicas": "Ocean Ruins",
-  "Templo del desierto": "Desert Temple",
-  "Templo de la selva": "Jungle Temple",
   "Cabaña de bruja": "Witch Hut",
-  "Fortaleza": "Stronghold",
   "Pozo del desierto": "Desert Well",
-  "Campamento abandonado": "Abandoned Camp",
-  "Tesoro enterrado": "Buried Treasure",
-  "Mina abandonada": "Abandoned Mineshaft",
-  "Mazmorra": "Dungeon",
   "Geoda de amatista": "Amethyst Geode",
   "Lago de lava": "Lava Lake",
   "Barranco": "Ravine",
@@ -537,11 +539,11 @@ export default {
   "No se pudo borrar la marca de {place}: {error}": "Couldn’t delete the mark for {place}: {error}",
   "No se guardó el cambio en {place}: {error}": "The change to {place} wasn’t saved: {error}",
 
+  // ui/src/screens/guides/loot/FindView.jsx
+  "Buscar otra cosa": "Search for something else",
+
   // ui/src/screens/guides/mining/MiningGuide.jsx
   "Biomas": "Biomes",
-
-  // ui/src/screens/guides/villagers/WantView.jsx
-  "Buscar otra cosa": "Search for something else",
 
   // ui/src/screens/map/DetailPanel.jsx
   "a {n} bloque del centro del End": "{n} block from the center of the End",

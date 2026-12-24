@@ -55,6 +55,8 @@ Lo que palomeas en una guía del juego (ingredientes, encantamientos que ya tien
 - En la base habría que migrar el esquema, respaldarlo y decidir cómo se une cuando dos dispositivos palomean cosas distintas (ADR 0014).
 - Es lo mismo que ya se hace con "Tú" (ADR 0018) y con dónde quedó el mapa.
 
+Los logros son la excepción (2026-12-24): van con la cuenta del juego y no con un mundo, así que se anotan una vez por dispositivo, en la misma llave. Solo los océanos de *Navega por los 7 mares* siguen por mundo, porque el logro los pide todos en uno. Ver [`docs/guides/achievements.md`](../guides/achievements.md).
+
 ## Consecuencias
 
 - Agregar una herramienta, una pantalla o un ajuste sin su ficha hace fallar `npm test`.

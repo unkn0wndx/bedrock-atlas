@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { LOOT_ITEMS } from '../../../../core/guides/loot/items.mjs';
 import { ICON_GRID, PALETTE } from '../../map/pixel-icons.mjs';
+import * as achievements from './achievements/icons.mjs';
 import * as adventure from './adventure/icons.mjs';
 import * as enchanting from './enchanting/icons.mjs';
+import * as loot from './loot/icons.mjs';
 import * as mining from './mining/icons.mjs';
 import * as potions from './potions/icons.mjs';
 import * as villagers from './villagers/icons.mjs';
+
+test('cada objeto de "¿Dónde consigo…?" tiene su dibujo', () => {
+  assert.deepEqual(Object.keys(loot.LOOT_ICONS).sort(), LOOT_ITEMS().map((i) => i.id).sort());
+});
 
 const isRows = (v) => Array.isArray(v) && v.every((r) => typeof r === 'string');
 
@@ -15,7 +22,7 @@ function drawings(module) {
 }
 
 test('los íconos de las guías son de 16×16 y usan solo colores de PALETTE', () => {
-  for (const [guide, module] of Object.entries({ adventure, enchanting, mining, potions, villagers })) {
+  for (const [guide, module] of Object.entries({ achievements, adventure, enchanting, loot, mining, potions, villagers })) {
     for (const [name, rows] of drawings(module)) {
       const where = `${guide}: ${name}`;
       assert.ok(isRows(rows), where);

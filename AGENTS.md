@@ -64,6 +64,7 @@ README.md               Presentación en inglés; README.es.md, README.pt-BR.md 
 site/                   Página pública en inglés y español, con la política de privacidad. La publica .github/workflows/pages.yml
 scripts/
   i18n.mjs              Qué texto falta traducir; ordena los diccionarios (`npm run i18n`)
+  loot-tables.mjs       Lee las tablas de botín oficiales y escribe core/guides/loot/tables.mjs (docs/guides/loot.md)
   google-client.mjs     Pone las credenciales de Google al armar el instalador en GitHub Actions (docs/release.md)
   release-check.mjs     Revisa la app armada y los archivos de una versión antes de publicarla
   android-signing-setup.ps1  Crea la llave de firma del APK y sube los secretos (se corre una vez; docs/release.md)

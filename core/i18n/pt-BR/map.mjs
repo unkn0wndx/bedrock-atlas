@@ -55,6 +55,23 @@ export default {
   "hielo": "gelo",
   "Herramientas": "Ferramentas",
 
+  // core/guides/loot/sources.mjs
+  "Fortaleza": "Fortaleza",
+  "Templo del desierto": "Templo do Deserto",
+  "Templo de la selva": "Templo da Selva",
+  "Iglú": "Iglu",
+  "Puesto de saqueadores": "Posto Avançado do Saqueador",
+  "Aldea": "Vila",
+  "Mina abandonada": "Mina Abandonada",
+  "Naufragio": "Naufrágio",
+  "Ruinas oceánicas": "Ruínas do Oceano",
+  "Tesoro enterrado": "Tesouro Enterrado",
+  "Ruinas de un camino": "Ruínas da Trilha",
+  "Campamento abandonado": "Acampamento Abandonado",
+  "Portal en ruinas": "Portal Arruinado",
+  "Mazmorra": "Masmorra",
+  "Cofre": "Baú",
+
   // core/guides/villagers/items.mjs
   "Trigo": "Trigo",
 
@@ -275,7 +292,6 @@ export default {
 
   // ui/src/map/marker-icons.mjs
   "Casa": "Casa",
-  "Cofre": "Baú",
   "Puerta": "Porta",
   "Portal": "Portal",
   "Árbol": "Árvore",
@@ -425,22 +441,8 @@ export default {
   "Chunk de slimes: a unos {n} bloques {toward}": "Chunk de slime: a cerca de {n} blocos {toward}",
 
   // ui/src/map/structure-types.mjs
-  "Aldea": "Vila",
-  "Iglú": "Iglu",
-  "Puesto de saqueadores": "Posto Avançado do Saqueador",
-  "Ruinas de un camino": "Ruínas da Trilha",
-  "Portal en ruinas": "Portal Arruinado",
-  "Naufragio": "Naufrágio",
-  "Ruinas oceánicas": "Ruínas do Oceano",
-  "Templo del desierto": "Templo do Deserto",
-  "Templo de la selva": "Templo da Selva",
   "Cabaña de bruja": "Cabana de Bruxa",
-  "Fortaleza": "Fortaleza",
   "Pozo del desierto": "Poço do Deserto",
-  "Campamento abandonado": "Acampamento Abandonado",
-  "Tesoro enterrado": "Tesouro Enterrado",
-  "Mina abandonada": "Mina Abandonada",
-  "Mazmorra": "Masmorra",
   "Geoda de amatista": "Geodo de Ametista",
   "Lago de lava": "Lago de Lava",
   "Barranco": "Ravina",
@@ -537,11 +539,11 @@ export default {
   "No se pudo borrar la marca de {place}: {error}": "Não foi possível apagar a marcação de {place}: {error}",
   "No se guardó el cambio en {place}: {error}": "A mudança em {place} não foi salva: {error}",
 
+  // ui/src/screens/guides/loot/FindView.jsx
+  "Buscar otra cosa": "Procurar outra coisa",
+
   // ui/src/screens/guides/mining/MiningGuide.jsx
   "Biomas": "Biomas",
-
-  // ui/src/screens/guides/villagers/WantView.jsx
-  "Buscar otra cosa": "Procurar outra coisa",
 
   // ui/src/screens/map/DetailPanel.jsx
   "a {n} bloque del centro del End": "a {n} bloco do centro do End",

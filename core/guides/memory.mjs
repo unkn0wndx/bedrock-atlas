@@ -8,6 +8,8 @@
 export const GUIDES_KEY = 'atlas.guides';
 /** Para usar las guías sin un mundo abierto. */
 export const NO_WORLD = 'sin-mundo';
+/** Para lo que no es de un mundo, como los logros: van con tu cuenta. No cuenta en MAX_WORLDS. */
+export const DEVICE = 'este-dispositivo';
 /** Mundos que se recuerdan; al pasarse, se olvida el que lleva más tiempo sin cambiar. */
 export const MAX_WORLDS = 50;
 
@@ -47,5 +49,6 @@ export function rememberGuide(all, worldId, guideId, data, at) {
   if (!Object.keys(guides).length) return others;
   const entries = [...Object.entries(others), [worldId, { at, guides }]];
   entries.sort((a, b) => b[1].at - a[1].at);
-  return Object.fromEntries(entries.slice(0, MAX_WORLDS));
+  const worlds = entries.filter(([id]) => id !== DEVICE).slice(0, MAX_WORLDS);
+  return Object.fromEntries([...entries.filter(([id]) => id === DEVICE), ...worlds]);
 }

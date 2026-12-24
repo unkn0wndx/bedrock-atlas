@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { cleanChoices, knownItem } from '../../../../core/guides/enchanting/choices.mjs';
 import { tripById } from '../../../../core/guides/adventure/plan.mjs';
+import { goalById } from '../../../../core/guides/achievements/goals.mjs';
+import { lootItem } from '../../../../core/guides/loot/items.mjs';
+import { LOOT_VIEWS } from '../../../../core/guides/loot/memory.mjs';
 import { oreById } from '../../../../core/guides/mining/ores.mjs';
 import { effectById } from '../../../../core/guides/potions/index.mjs';
 import { GAME_GUIDES } from '../../../../core/guides/registry.mjs';
@@ -10,6 +13,8 @@ import { TOPICS, searchTopics } from './topics.mjs';
 
 /** Si la guía entiende esos params. */
 const OPENS = {
+  loot: ({ item, view }) => (view ? LOOT_VIEWS.includes(view) : lootItem(item)),
+  achievements: ({ goal }) => goalById(goal),
   potions: ({ effect }) => effectById(effect),
   mining: ({ ore }) => oreById(ore)?.id === ore,
   adventure: ({ trip }) => tripById(trip),
@@ -53,7 +58,10 @@ test('también por lo que hace, por otro nombre o por el que tiene en inglés', 
     ['veneno', { effect: 'poison' }],
     ['ojo ender', { trip: 'end' }],
     ['warden', { trip: 'ancient_city' }],
-    ['esponja', { trip: 'monument' }],
+    ['esponja', { item: 'sponge' }],
+    ['pigstep', { item: 'disc_pigstep' }],
+    ['adventuring time', { goal: 'adventuring_time' }],
+    ['logro atlantis', { goal: 'atlantis' }],
     ['netherite', { ore: 'ancient_debris' }],
     ['mending', { want: 'enchanted_book' }],
     ['silk touch', { want: 'enchanted_book' }],
@@ -62,6 +70,8 @@ test('también por lo que hace, por otro nombre o por el que tiene en inglés', 
     ['curar aldeano zombi', { view: 'how' }],
   ];
   for (const [words, params] of cases) assert.deepEqual(first(words), params, words);
+  assert.ok(searchTopics('esponja', 4).some((t) => t.params.trip === 'monument'));
+  assert.ok(searchTopics('elytra', 4).some((t) => t.guide === 'loot'), 'también dónde se consigue');
   assert.ok(searchTopics('élitros', 4).some((t) => t.params.item === 'elytra'));
   assert.ok(searchTopics('mending', 4).some((t) => t.guide === 'enchanting'));
   assert.ok(searchTopics('herrero', 4).every((t) => t.params.job));

@@ -97,9 +97,9 @@ const attributeName = (a) => (a.name.type === 'JSXNamespacedName' ? `${a.name.na
 
 export const lineOf = (code, at) => code.slice(0, at).split('\n').length;
 
-/** `// i18n: no se ve` en la misma línea o en la de arriba: el texto es para el código, no para el usuario. */
+/** En la misma línea o en la de arriba: `// i18n: no se ve`, el texto es para el código, o `// i18n: no se traduce`, es un nombre que va igual en todos los idiomas. */
 function ignored(lines, line) {
-  return /i18n: no se ve/.test(lines[line - 1] ?? '') || /^\s*(\/\/|\{?\/\*).*i18n: no se ve/.test(lines[line - 2] ?? '');
+  return /i18n: no se (ve|traduce)/.test(lines[line - 1] ?? '') || /^\s*(\/\/|\{?\/\*).*i18n: no se (ve|traduce)/.test(lines[line - 2] ?? '');
 }
 
 /**
