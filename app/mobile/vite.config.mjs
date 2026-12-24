@@ -31,10 +31,19 @@ export function mobileHtml(html) {
   return out;
 }
 
+/** Los avisos de las licencias de lo que usa la app van dentro del APK (en la PC los pone electron-builder). */
+const notices = {
+  name: 'atlas-notices',
+  apply: 'build',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'THIRD_PARTY_NOTICES.md', source: readFileSync(new URL('../../THIRD_PARTY_NOTICES.md', import.meta.url), 'utf8') });
+  },
+};
+
 export default mergeConfig(
   base,
   defineConfig({
-    plugins: [{ name: 'atlas-mobile-html', transformIndexHtml: { order: 'pre', handler: mobileHtml } }],
+    plugins: [{ name: 'atlas-mobile-html', transformIndexHtml: { order: 'pre', handler: mobileHtml } }, notices],
     define: { __ATLAS_APP_VERSION__: JSON.stringify(pkg.version) },
     // sqlite-wasm busca su .wasm junto a su módulo: no se pre-empaqueta en desarrollo.
     optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },

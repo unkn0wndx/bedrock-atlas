@@ -9,13 +9,15 @@ export default {
   "Cerrar la app": "Fermer l’appli",
   "Origen no permitido.": "Origine non autorisée.",
   "Algo falló en la app.": "Un problème est survenu dans l’appli.",
-  "Las actualizaciones todavía no están listas.": "Les mises à jour ne sont pas encore prêtes.",
   "Esta función todavía no está disponible ({name}).": "Cette fonction n’est pas encore disponible ({name}).",
   "Elige una carpeta": "Choisissez un dossier",
   "Elegir carpeta": "Choisir un dossier",
   "Abrir": "Ouvrir",
   "Falta la ruta del archivo": "Il manque le chemin du fichier",
   "No se pudo abrir Bedrock Atlas": "Impossible d’ouvrir Bedrock Atlas",
+
+  // app/electron/path-guard.mjs
+  "Elige otra vez el archivo o la carpeta: la app solo usa los que tú eliges.": "Choisissez à nouveau le fichier ou le dossier : l’appli n’utilise que ceux que vous choisissez.",
 
   // app/electron/recover-database.mjs
   "Último respaldo sano: {when}, con {worlds} y {markers}.": "Dernière sauvegarde saine : {when}, avec {worlds} et {markers}.",

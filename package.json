@@ -10,7 +10,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --disable-warning=ExperimentalWarning --test \"engine/test/*.test.mjs\" \"core/**/*.test.mjs\" \"platform/**/*.test.mjs\" \"ui/src/**/*.test.mjs\" \"app/**/*.test.mjs\"",
+    "test": "node --disable-warning=ExperimentalWarning --test \"engine/test/*.test.mjs\" \"core/**/*.test.mjs\" \"platform/**/*.test.mjs\" \"ui/src/**/*.test.mjs\" \"app/**/*.test.mjs\" \"scripts/**/*.test.mjs\"",
     "test:engine": "node --test \"engine/test/*.test.mjs\"",
     "build:engine": "node engine/build.mjs",
     "dev:ui": "vite --config ui/vite.config.mjs",

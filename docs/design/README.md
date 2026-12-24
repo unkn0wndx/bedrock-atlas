@@ -18,7 +18,7 @@ El prototipo vive en un lienzo de diseño (privado del dueño del repo). Aquí e
 ## Estilo
 
 - Tema oscuro por defecto, verde como acento. Tipos: **Space Grotesk** para títulos y números grandes, **Inter** para todo lo demás.
-- Barra lateral fija con: Mapa, Mis mundos, Respaldos, Ajustes y el estado del último respaldo.
+- Barra lateral fija con: Inicio, Mapa, Mis mundos, Respaldos, Guía, Ajustes y el estado del último respaldo.
 - Botones y campos de 44 px de alto como mínimo. Foco visible azul (`--info`).
 - Íconos de la interfaz: trazos hechos aquí (SVG en línea). Estructuras: pixel art propio (ver abajo). Nada de emoji ni texturas del juego.
 

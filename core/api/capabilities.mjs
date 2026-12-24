@@ -21,9 +21,10 @@
  *   (dialog.pickFolder) y se guarda como permiso; se muestra con `sync.status().folderLabel`.
  * @property {boolean} googleDrive    Conectar con Google (sync.connectGoogle): en el teléfono hacen falta los
  *   servicios de Google; en el escritorio, que la app se haya compilado con sus credenciales (ADR 0019).
+ * @property {boolean} windowZoom     Agrandar toda la app con Ctrl + y Ctrl - (app/electron/zoom.mjs).
  */
 
-export const CAPABILITY_KEYS = /** @type {const} */ (['localWorlds', 'worldFiles', 'backups', 'fileDialogs', 'showInFolder', 'updates', 'folderPaths', 'googleDrive']);
+export const CAPABILITY_KEYS = /** @type {const} */ (['localWorlds', 'worldFiles', 'backups', 'fileDialogs', 'showInFolder', 'updates', 'folderPaths', 'googleDrive', 'windowZoom']);
 
 /** @type {Readonly<Capabilities>} */
 export const DESKTOP_CAPABILITIES = Object.freeze(

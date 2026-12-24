@@ -78,6 +78,9 @@ export const CONTROL_GROUPS = perLanguage(() => Object.freeze([
       { keys: [t('Enter||tecla')], does: t('Usa el botón que tiene el marco') },
       { keys: [t('Esc')], does: t('Cierra el diálogo o el menú abierto. Si escribiste algo, pregunta antes') },
       { keys: ['↑', '↓'], does: t('Recorren las opciones de un menú; Inicio y Fin van a la primera y la última') },
+      { keys: [t('Ctrl'), '+'], does: t('En la PC, agranda toda la app') },
+      { keys: [t('Ctrl'), '-'], does: t('En la PC, la hace más chica') },
+      { keys: [t('Ctrl'), '0'], does: t('En la PC, regresa al tamaño normal') },
     ],
   },
 ]));

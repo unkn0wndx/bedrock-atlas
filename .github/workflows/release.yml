@@ -4,10 +4,16 @@ name: Publicar versión
 # los sube a GitHub Releases como borrador, con latest.yml para las actualizaciones automáticas
 # de Windows. Ver docs/release.md.
 #
-#   borrador ──┬── windows  (instalador)
-#              └── android  (APK; si faltan los secretos de la firma, se salta con un aviso)
+#   borrador ──┬── windows ── publish-windows ──┬── check
+#              └── android ── publish-android ──┘
 #
-# El APK nunca frena al instalador: los dos trabajos corren a la vez y solo dependen del borrador.
+# - Arma quien no puede publicar: windows y android corren npm, Gradle y las pruebas solo con permiso
+#   de lectura. publish-* tienen permiso de escritura y no corren nada del proyecto: solo suben lo
+#   que ya quedó armado y revisado.
+# - El APK nunca frena al instalador: las dos ramas corren a la vez y solo dependen del borrador.
+# - check baja el borrador y falla si está incompleto: con ese trabajo en rojo no se publica.
+#
+# Las acciones van fijadas por SHA, con su versión al lado (ver ci.yml).
 
 on:
   push:
@@ -15,7 +21,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -31,8 +37,12 @@ jobs:
   draft:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: El tag coincide con la versión de package.json
         run: |
@@ -42,10 +52,8 @@ jobs:
             exit 1
           fi
 
-      # electron-builder sube el .exe, el .blockmap y latest.yml al mismo tiempo. Si el
-      # borrador todavía no existe, cada subida crea el suyo y quedan dos borradores con
-      # los archivos repartidos (pasó en v0.1.0). Creándolo antes, todos van al mismo, y el
-      # APK también.
+      # Va antes que todo para que el instalador y el APK, que se suben a la vez, caigan en el
+      # mismo borrador (en v0.1.0 quedaron dos, con los archivos repartidos).
       - name: Crear el borrador de la versión
         run: |
           if gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -qx "$GITHUB_REF_NAME"; then
@@ -62,9 +70,13 @@ jobs:
     needs: draft
     runs-on: windows-latest
     timeout-minutes: 30
+    outputs:
+      google: ${{ steps.google.outputs.ready }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -76,41 +88,66 @@ jobs:
       # Las credenciales de Google para «Conectar con Google» (ADR 0019) no están en el repositorio.
       # Sin el secreto la app se arma igual, sin ese botón.
       - name: Credenciales de Google
-        run: node scripts/google-client.mjs
+        id: google
+        shell: bash
+        run: |
+          node scripts/google-client.mjs
+          if [ -f platform/desktop/google-client.json ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; fi
         env:
           GOOGLE_DESKTOP_CLIENT: ${{ secrets.GOOGLE_DESKTOP_CLIENT }}
 
-      # Arma el instalador y deja la app sin empaquetar en release/win-unpacked. Sin `--dir`: con
-      # ese destino electron-builder no escribe resources/app-update.yml y la app instalada no puede
-      # buscar actualizaciones (pasó en v0.2.0 y v0.3.0). El paso de publicar empaqueta esta misma
-      # carpeta, con el archivo adentro.
+      # Arma el instalador, el .blockmap y latest.yml, y deja la app sin empaquetar en
+      # release/win-unpacked. Sin `--dir`: con ese destino electron-builder no escribe
+      # resources/app-update.yml y la app instalada no puede buscar actualizaciones (pasó en v0.2.0 y
+      # v0.3.0).
       - name: Armar la app
         run: npx electron-builder --win --publish never
 
-      - name: La app sabe dónde buscar actualizaciones
-        shell: bash
-        run: |
-          config=release/win-unpacked/resources/app-update.yml
-          if ! grep -qx 'repo: bedrock-atlas' "$config" 2>/dev/null || ! grep -qx 'provider: github' "$config"; then
-            echo "::error::Falta $config o no apunta a este repositorio: la app instalada no podría actualizarse."
-            exit 1
-          fi
-          cat "$config"
+      - name: La app sabe dónde buscar actualizaciones y va endurecida
+        run: node scripts/release-check.mjs app release/win-unpacked
 
       - name: Prueba de humo de la app empaquetada
         shell: bash
         timeout-minutes: 3
         run: '"release/win-unpacked/Bedrock Atlas.exe" --smoke'
 
-      - name: Instalador y publicación
-        run: npx electron-builder --win --prepackaged release/win-unpacked --publish always
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows
+          path: |
+            release/Bedrock-Atlas-Setup-*.exe
+            release/Bedrock-Atlas-Setup-*.exe.blockmap
+            release/latest.yml
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  publish-windows:
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows
+          path: release
+      # latest.yml al final: es lo que lee la app instalada, y describe el instalador que ya está arriba.
+      - name: Subir el instalador al borrador
+        run: |
+          gh release upload "$GITHUB_REF_NAME" release/Bedrock-Atlas-Setup-*.exe release/Bedrock-Atlas-Setup-*.exe.blockmap --clobber
+          gh release upload "$GITHUB_REF_NAME" release/latest.yml --clobber
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
 
   android:
     needs: draft
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      ready: ${{ steps.signing.outputs.ready }}
     steps:
       # Los secretos no se pueden usar en un `if:`; se revisan aquí y los pasos siguientes
       # miran el resultado. Sin la llave no se arma nada: un APK sin firmar no se instala y uno
@@ -134,14 +171,16 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.signing.outputs.ready == 'true'
-      - uses: actions/setup-node@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.signing.outputs.ready == 'true'
         with:
           node-version: 24
           cache: npm
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         if: steps.signing.outputs.ready == 'true'
         with:
           distribution: temurin
@@ -217,8 +256,28 @@ jobs:
           mkdir -p release
           cp "$apk" "release/Bedrock-Atlas-${GITHUB_REF_NAME#v}.apk"
 
-      - name: Subir el APK al borrador
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.signing.outputs.ready == 'true'
+        with:
+          name: android
+          path: release/Bedrock-Atlas-*.apk
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  publish-android:
+    needs: android
+    if: needs.android.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android
+          path: release
+      - name: Subir el APK al borrador
         run: |
           version="${GITHUB_REF_NAME#v}"
           gh release upload "$GITHUB_REF_NAME" "release/Bedrock-Atlas-$version.apk" --clobber
@@ -230,3 +289,34 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+
+  check:
+    needs: [draft, windows, publish-windows, android, publish-android]
+    if: always() && needs.draft.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # Un borrador solo se puede leer con permiso de escritura.
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Bajar lo que quedó en el borrador
+        run: gh release download "$GITHUB_REF_NAME" --dir release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+      # Corre aunque no se haya podido bajar nada: dice qué falta.
+      - name: Está todo y latest.yml describe este instalador
+        if: always()
+        run: node scripts/release-check.mjs files release "${GITHUB_REF_NAME#v}"
+      - name: La PC trae «Conectar con Google»
+        if: always()
+        env:
+          READY: ${{ needs.windows.outputs.google }}
+        run: |
+          if [ "$READY" != "true" ]; then
+            echo "::error title=Sin Google::El instalador salió sin «Conectar con Google»: falta el secreto GOOGLE_DESKTOP_CLIENT o no se armó (docs/release.md)."
+            exit 1
+          fi

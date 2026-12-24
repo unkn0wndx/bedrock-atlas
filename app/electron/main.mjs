@@ -8,16 +8,17 @@
 //   en memoria; la app instalada nunca (ADR 0005).
 // - Los diálogos, el Explorador y las actualizaciones (app/electron/updater.mjs) los responde
 //   este proceso: MAIN_HANDLERS.
-// - Al cerrar, llama a services.onQuit() (archivo de sincronización y respaldo automático) con un
-//   tiempo máximo (app/electron/quit.mjs).
-// - Fuera de la prueba de humo, arranca la sincronización en segundo plano (ADR 0009) y la revisión
-//   de respaldos con la app abierta (ADR 0015).
+// - Lo que corre solo está en app/electron/lifecycle.mjs: al cerrar, services.onQuit() (archivo de
+//   sincronización y respaldo automático) con un tiempo máximo; y con la app abierta, la
+//   sincronización (ADR 0009), los respaldos (ADR 0015) y la búsqueda de versiones.
+// - La ventana solo puede usar los archivos y carpetas que se eligieron en un diálogo
+//   (app/electron/path-guard.mjs).
 // - Si atlas.db está dañada, pregunta qué hacer (app/electron/recover-database.mjs, ADR 0015).
 //
 // Modos:
 //   npm run dev     ATLAS_DEV_SERVER_URL=http://localhost:5173/  (lo pone app/electron/dev.mjs)
 //   npm run start   UI compilada
-//   npm run smoke   --smoke: ventana oculta, revisa window.atlas y sale con 0 o 1
+//   npm run smoke   --smoke: ventana oculta, revisa la app (app/electron/smoke.mjs) y sale con 0 o 1
 //   npm run dist    instalador en release/; la app instalada corre desde resources/app.asar
 //   ATLAS_MOCK=1    fuerza los datos de ejemplo en memoria (solo en desarrollo)
 //   ATLAS_GOOGLE_CLIENT=<ruta>  las credenciales de Google para probar «Conectar con Google» en desarrollo (ADR 0019)
@@ -29,9 +30,12 @@ import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { API_METHODS } from '../../core/api/contract.mjs';
-import { createQuitFlow } from './quit.mjs';
+import { CONTENT_SECURITY_POLICY } from './csp.mjs';
+import { createLifecycle } from './lifecycle.mjs';
+import { createPathGuard } from './path-guard.mjs';
 import { openWithRecovery } from './recover-database.mjs';
-import { createUpdater } from './updater.mjs';
+import { runSmokeChecks } from './smoke.mjs';
+import { ZOOM_FILE, nextZoom, readZoom, saveZoom, zoomCommand } from './zoom.mjs';
 import { resolveLanguage, t, useLanguage } from '../../core/i18n/index.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -54,8 +58,7 @@ const APP_ORIGIN = 'app://atlas';
 // Igual que appId en electron-builder.yml: los accesos directos del instalador lo llevan, y así
 // Windows agrupa la ventana abierta con el ícono anclado en la barra de tareas.
 const APP_USER_MODEL_ID = 'io.github.unkn0wndx.bedrockatlas';
-const QUIT_TIMEOUT_MS = 10_000;
-const SMOKE_TIMEOUT_MS = 45_000;
+const SMOKE_TIMEOUT_MS = 120_000;
 /** Si la ventana se cae dos veces en este tiempo, recargarla sola no sirve: se le pregunta al usuario. */
 const CRASH_AGAIN_MS = 60_000;
 
@@ -95,16 +98,11 @@ let services = null;
 let servicesKind = 'none';
 /** @type {BrowserWindow|null} */
 let mainWindow = null;
-/** @type {ReturnType<typeof createUpdater>|null} */
-let updater = null;
 /** Carga la interfaz en la ventana; null mientras la app todavía se está abriendo. */
 let loadUi = /** @type {(() => void)|null} */ (null);
 
-const quitFlow = createQuitFlow({
-  onQuit: () => services?.onQuit?.(),
-  quit: () => app.quit(),
-  timeoutMs: QUIT_TIMEOUT_MS,
-});
+const lifecycle = createLifecycle({ app, smoke: SMOKE, getServices: () => services });
+const paths = createPathGuard();
 
 if (!SMOKE && !app.requestSingleInstanceLock()) {
   // Ya hay una ventana abierta: la otra instancia la trae al frente.
@@ -113,14 +111,14 @@ if (!SMOKE && !app.requestSingleInstanceLock()) {
   app.on('second-instance', () => {
     if (mainWindow) {
       focusMainWindow();
-    } else if (loadUi && quitFlow.reopen()) {
+    } else if (loadUi && lifecycle.quitFlow.reopen()) {
       // La ventana ya se cerró y se está terminando el respaldo: en vez de salir, se abre otra vez.
       openMainWindow();
       loadUi();
     }
   });
   hardenWebContents();
-  setupQuit();
+  lifecycle.wireQuit();
   app.whenReady().then(start).catch((err) => fatal(err));
 }
 
@@ -144,14 +142,6 @@ async function start() {
     return;
   }
   await followLanguage();
-  updater = createUpdater({
-    currentVersion: app.getVersion(),
-    // Solo la app instalada se actualiza; la prueba de humo nunca busca versiones.
-    supported: app.isPackaged && !SMOKE,
-    autoCheckEnabled: async () => (await services?.settings?.get?.())?.checkUpdates !== false,
-    prepareQuit: quitFlow.prepare,
-    cancelQuit: quitFlow.cancel,
-  });
   registerIpc();
   openMainWindow();
 
@@ -159,12 +149,7 @@ async function start() {
     await runSmoke(mainWindow, url);
     return;
   }
-  // La búsqueda de versiones nuevas espera a que la ventana se vea y no la bloquea.
-  mainWindow.once('ready-to-show', () => updater?.scheduleStartupCheck());
-  // Sincronización por carpeta: no hace nada mientras no se elija una carpeta en Ajustes.
-  services?.startBackgroundSync?.();
-  // Respaldos: por si la vez pasada Windows se apagó con la app abierta (ahí no corre onQuit).
-  services?.startBackgroundBackups?.();
+  lifecycle.startBackground(mainWindow);
   loadUi = () => mainWindow?.loadURL(url).catch((err) => console.error('[atlas] No se pudo cargar la interfaz:', err));
   loadUi();
 }
@@ -227,7 +212,7 @@ async function followLanguage() {
 
 async function loadServices(dataDir) {
   if (app.isPackaged) {
-    // La app instalada no trae la API en memoria (ui/src/api/mock.js no se empaqueta):
+    // La app instalada nunca usa aquí la API en memoria (ui/src/api/mock.js no va en el instalador):
     // si los servicios no cargan, falla con un error visible (ADR 0005).
     if (FORCE_MOCK) console.warn('[atlas] ATLAS_MOCK=1 no aplica en la app instalada.');
     return { services: await openDesktopServices(dataDir), kind: 'desktop' };
@@ -307,20 +292,22 @@ const MAIN_HANDLERS = {
   'dialog.saveFile': (event, options) => saveFile(event, options),
   'dialog.openFile': (event, options) => openFile(event, options),
   'app.showInFolder': (_event, filePath) => showInFolder(filePath),
-  'updates.status': () => requireUpdater().status(),
-  'updates.check': () => requireUpdater().check(),
-  'updates.install': () => requireUpdater().install(),
+  'updates.status': () => lifecycle.updater.status(),
+  'updates.check': () => lifecycle.updater.check(),
+  'updates.install': () => lifecycle.updater.install(),
 };
-
-function requireUpdater() {
-  if (!updater) throw new Error(t('Las actualizaciones todavía no están listas.'));
-  return updater;
-}
 
 /** Después de estos, el idioma elegido pudo cambiar. */
 const CHANGES_SETTINGS = new Set(['settings.set', 'backups.restore']);
 
 async function dispatch(name, args, event) {
+  paths.check(name, args);
+  const value = await run(name, args, event);
+  paths.learn(name, value);
+  return value;
+}
+
+async function run(name, args, event) {
   if (MAIN_HANDLERS[name]) return MAIN_HANDLERS[name](event, ...args);
   const [ns, fn] = name.split('.');
   const target = services?.[ns];
@@ -378,6 +365,8 @@ function showInFolder(filePath) {
 // ---------- ventana y seguridad ----------
 
 function createWindow() {
+  const zoomFile = join(app.getPath('userData'), ZOOM_FILE);
+  let zoom = readZoom(zoomFile);
   const win = new BrowserWindow({
     width: 1280,
     height: 840,
@@ -394,8 +383,20 @@ function createWindow() {
       sandbox: true,
       webSecurity: true,
       spellcheck: false,
+      zoomFactor: zoom,
     },
   });
+  const contents = win.webContents;
+  contents.on('before-input-event', (event, input) => {
+    const command = zoomCommand(input);
+    if (!command) return;
+    event.preventDefault(); // el mapa también usa + y -
+    zoom = nextZoom(zoom, command);
+    contents.setZoomFactor(zoom);
+    saveZoom(zoomFile, zoom);
+  });
+  // Chromium recuerda el tamaño por página mientras la app está abierta: al cargar otra vez manda el guardado.
+  contents.on('did-navigate', () => contents.setZoomFactor(zoom));
   if (!SMOKE) win.once('ready-to-show', () => win.show());
   return win;
 }
@@ -460,6 +461,7 @@ function registerAppProtocol() {
       return new Response(body, {
         headers: {
           'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream',
+          'content-security-policy': CONTENT_SECURITY_POLICY,
           'x-content-type-options': 'nosniff',
         },
       });
@@ -467,18 +469,6 @@ function registerAppProtocol() {
       return new Response(null, { status: 404 });
     }
   });
-}
-
-// ---------- cierre ----------
-
-function setupQuit() {
-  if (SMOKE) {
-    // La prueba de humo sale con app.exit() y nunca corre onQuit: no debe escribir respaldos.
-    app.on('window-all-closed', () => {});
-    return;
-  }
-  app.on('before-quit', quitFlow.beforeQuit);
-  app.on('window-all-closed', () => app.quit());
 }
 
 function fatal(err) {
@@ -494,35 +484,11 @@ function fatal(err) {
 // ---------- prueba de humo ----------
 
 async function runSmoke(win, url) {
-  const timer = setTimeout(() => finishSmoke({ ok: false, error: `Tiempo agotado (${SMOKE_TIMEOUT_MS / 1000} s)` }), SMOKE_TIMEOUT_MS); // i18n: no se ve
-  const consoleErrors = [];
-  win.webContents.on('console-message', (details) => {
-    if (details.level === 'error') consoleErrors.push(String(details.message));
-  });
-  win.webContents.on('preload-error', (_e, _path, err) => consoleErrors.push(`preload: ${err?.message ?? err}`));
+  setTimeout(() => finishSmoke({ ok: false, error: `Tiempo agotado (${SMOKE_TIMEOUT_MS / 1000} s)` }), SMOKE_TIMEOUT_MS); // i18n: no se ve
   win.webContents.on('render-process-gone', (_e, details) =>
     finishSmoke({ ok: false, error: `La ventana se cerró sola (${details.reason})` }), // i18n: no se ve
   );
-
-  try {
-    await win.loadURL(url);
-    const options = { wasmUrl: findUiWasmUrl() };
-    const probe = await win.webContents.executeJavaScript(`(${smokeProbe.toString()})(${JSON.stringify(options)})`, true);
-    clearTimeout(timer);
-    const screensOk = probe.screens.length >= 4 && probe.screens.every((s) => s.ok);
-    const ok =
-      probe.hasAtlas &&
-      !!probe.info?.version &&
-      Array.isArray(probe.worlds) &&
-      probe.shell &&
-      screensOk &&
-      probe.engineWasm !== false &&
-      consoleErrors.length === 0;
-    finishSmoke({ ok, services: servicesKind, ...probe, consoleErrors });
-  } catch (err) {
-    clearTimeout(timer);
-    finishSmoke({ ok: false, services: servicesKind, error: err?.message || String(err), consoleErrors });
-  }
+  finishSmoke({ services: servicesKind, ...(await runSmokeChecks(win, url, { wasmUrl: findUiWasmUrl() })) });
 }
 
 let smokeFinished = false;
@@ -581,59 +547,4 @@ function findUiWasmUrl() {
   } catch {
     return null;
   }
-}
-
-/** Corre dentro de la página (se serializa con toString). */
-async function smokeProbe({ wasmUrl } = {}) {
-  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-  const until = async (fn, ms = 10_000) => {
-    const t0 = Date.now();
-    while (Date.now() - t0 < ms) {
-      const v = fn();
-      if (v) return v;
-      await wait(50);
-    }
-    return null;
-  };
-  const atlas = window.atlas;
-  if (!atlas) return { hasAtlas: false, info: null, worlds: null, shell: false, screens: [] };
-  const methods = Object.entries(atlas).flatMap(([ns, group]) => Object.keys(group).map((fn) => `${ns}.${fn}`));
-  const info = await atlas.app.info();
-  const worlds = await atlas.worlds.list();
-
-  // Por sus botones y no por su nombre, que cambia con el idioma del sistema.
-  const nav = await until(() => document.querySelector('nav [data-screen]')?.closest('nav'));
-  const screens = [];
-  if (nav) {
-    for (const button of nav.querySelectorAll('[data-screen]')) {
-      button.click();
-      await until(() => button.getAttribute('aria-current') === 'page', 3000);
-      await wait(300);
-      const main = document.querySelector('main');
-      screens.push({
-        screen: button.dataset.screen,
-        ok: !!main && main.textContent.trim().length > 0 && !main.querySelector('[data-screen-error]'),
-        title: main?.querySelector('h1')?.textContent?.trim() ?? null,
-      });
-    }
-  }
-  // El motor en la ventana: el .wasm llega por app:// con su tipo y compila (null si no hay .wasm).
-  let engineWasm = null;
-  if (wasmUrl) {
-    try {
-      const module = await WebAssembly.compileStreaming(fetch(wasmUrl));
-      engineWasm = WebAssembly.Module.exports(module).length > 0;
-    } catch {
-      engineWasm = false;
-    }
-  }
-  return {
-    hasAtlas: true,
-    methods: methods.length,
-    info,
-    worlds: worlds.map((w) => ({ name: w.name, platform: w.platform, seed: w.seed, genVersion: w.genVersion })),
-    shell: !!nav,
-    screens,
-    engineWasm,
-  };
 }

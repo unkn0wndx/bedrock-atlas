@@ -11,7 +11,10 @@ Cómo se arman el instalador de Windows y el APK de Android, cómo se publica un
 | `build/make-icon.mjs` | Dibuja el ícono (`npm run icon`). Cambia el ícono aquí, no a mano |
 | `build/installer.nsh` | Ajuste del instalador: siempre solo para el usuario actual, sin administrador |
 | `app/electron/updater.mjs` | Busca, descarga e instala versiones nuevas (electron-updater) |
+| `app/electron/lifecycle.mjs` | Arranca la búsqueda de versiones y los respaldos, y espera el respaldo al cerrar |
 | `.github/workflows/release.yml` | Al subir un tag `v*`, arma el instalador y el APK y los sube a GitHub Releases |
+| `scripts/release-check.mjs` | Lo que se revisa de la app armada y de los archivos del borrador |
+| `.github/workflows/ci.yml` | En cada push: pruebas en Linux y Windows, la app empaquetada con su prueba de humo, el APK sin firmar y el motor |
 | `app/android/app/build.gradle` | Firma del APK con la llave que llega por variables de entorno (`signingConfigs.release`) |
 | `scripts/android-signing-setup.ps1` | Crea la llave del APK y sube sus secretos a GitHub. Se corre una sola vez |
 
@@ -31,7 +34,7 @@ Compila la interfaz y deja en `release/` (ignorada por git):
 & "release\win-unpacked\Bedrock Atlas.exe" --smoke
 ```
 
-Debe salir con código 0 y `"services": "desktop"` y `"engineWasm": true` en el JSON. La prueba de humo usa una carpeta temporal: no toca tus datos ni hace respaldos.
+Debe salir con código 0 y `"ok": true` en el JSON. La prueba de humo (`app/electron/smoke.mjs`) recorre las pantallas sin mundos, agrega uno, espera a que el mapa se dibuje con sus estructuras, marca una como encontrada, vuelve a recorrer las pantallas y prueba Ctrl + y Ctrl 0. Usa una carpeta temporal: no toca tus datos ni hace respaldos.
 
 Si `npm run dist` falla con `!include: could not open file`, la carpeta del proyecto está en una ruta muy larga: el NSIS que usa electron-builder no lee rutas de más de 260 caracteres. Clona o copia el proyecto en una ruta corta (por ejemplo `C:\src\bedrock-atlas`).
 
@@ -48,8 +51,28 @@ Si `npm run dist` falla con `!include: could not open file`, la carpeta del proy
 Solo lo que la app usa al correr (lista `files` de `electron-builder.yml`): `app/electron`, `core`, `platform`, `engine/index.mjs` y `engine/dist`, `dist-ui` y `electron-updater` con sus dependencias. No van las pruebas, `engine/vendor`, `engine/src`, ni `ui/src`.
 
 - Lo que solo usa la interfaz (React, las fuentes) va en `devDependencies`: Vite ya lo mete en `dist-ui`. Si agregas una dependencia que el proceso principal importa, va en `dependencies`.
-- La app instalada nunca usa la API en memoria (`ui/src/api/mock.js` no se empaqueta): si los servicios no cargan, se ve el error (ADR 0005).
+- En la app instalada, el proceso principal nunca usa la API en memoria (`ui/src` no va en el instalador): si los servicios no cargan, se ve el error (ADR 0005).
+- `THIRD_PARTY_NOTICES.md` va junto al `.exe`, y dentro del APK. Si la app empieza a llevar otra biblioteca o fuente, se agrega ahí.
 - El WASM del motor carga desde `app.asar` en el proceso principal y por `app://` en la ventana. La prueba de humo revisa los dos.
+
+### Lo que se apaga en Electron
+
+`electronFuses`, en `electron-builder.yml`, cambia lo que Electron trae prendido en el `.exe`: no se puede usar como Node (`ELECTRON_RUN_AS_NODE`), no hace caso de `NODE_OPTIONS` ni de `--inspect`, y no abre si `app.asar` no es el que se empaquetó. Nada de la app ni de electron-updater usa eso. `release-check.mjs` lo revisa en el `.exe` armado. Para verlo a mano:
+
+```powershell
+npx electron-fuses read --app "release\win-unpacked\Bedrock Atlas.exe"
+```
+
+Por eso no se puede editar `app.asar` de una app instalada para probar algo: se arma otra vez.
+
+## Proteger la cuenta y el repositorio
+
+La app instalada confía en lo que haya en las versiones de este repositorio y lo instala sola; el instalador no está firmado (ADR 0007). Quien pueda publicar aquí puede correr código en todas las PC que la tengan. Lo que pone el dueño, en GitHub:
+
+- **Verificación en dos pasos** en la cuenta (**Settings › Password and authentication**), mejor con una llave de acceso (passkey), y los códigos de recuperación guardados fuera de la PC.
+- **Reglas para `main` y los tags `v*`** (en el repositorio, **Settings › Rules › Rulesets**): en `main`, que no se pueda borrar ni forzar un push; en los tags `v*`, que solo el dueño los pueda crear, mover o borrar.
+- **Versiones inmutables** (en el repositorio, **Settings › General › Releases**): una vez publicada, nadie le cambia los archivos ni el tag. El borrador se puede seguir corrigiendo.
+- **Revisar los accesos** de vez en cuando: tokens personales, apps conectadas y llaves SSH de la cuenta.
 
 ## Publicar una versión
 
@@ -62,26 +85,37 @@ Solo lo que la app usa al correr (lista `files` de `electron-builder.yml`): `app
 
    El tag tiene que ser `v` + la versión de `package.json`; si no coinciden, el workflow se detiene.
 
-2. El workflow **Publicar versión** (`release.yml`) tiene tres trabajos:
-   - **draft** (Linux, unos segundos): revisa que el tag coincida con `package.json` y crea el **borrador** en GitHub Releases. Va primero porque electron-builder sube sus tres archivos a la vez y, si el borrador no existe, cada subida crea uno propio (pasó en v0.1.0).
-   - **windows**: `npm ci`, `npm test`, compila la interfaz, arma la app, revisa que traiga `resources/app-update.yml` (sin él la app instalada no puede actualizarse), le pasa la prueba de humo y sube al borrador el instalador, `latest.yml` y el `.blockmap`.
-   - **android** (Linux, al mismo tiempo que el de Windows): `npm ci`, `npm test`, compila la UI del teléfono, arma el APK firmado (`assembleRelease`, con R8), revisa la firma con `apksigner` (y que sea la llave de siempre, si está la variable `ANDROID_CERT_SHA256`) y lo sube al borrador como `Bedrock-Atlas-<versión>.apk` (`gh release upload --clobber`, así volver a correrlo lo reemplaza). También agrega a las notas una línea para Android.
+2. El workflow **Publicar versión** (`release.yml`) tiene seis trabajos. Los que arman no pueden escribir en el repositorio, y los que suben no corren nada del proyecto: así, una dependencia con código malicioso no tiene un permiso con qué cambiar versiones.
+   - **draft** (Linux, unos segundos): revisa que el tag coincida con `package.json` y crea el **borrador** en GitHub Releases. Va primero para que todos los archivos caigan en el mismo (en v0.1.0 quedaron dos).
+   - **windows**: `npm ci`, `npm test`, compila la interfaz, arma el instalador, revisa que la app traiga `resources/app-update.yml` (sin él no puede actualizarse) y vaya con lo de Electron apagado, y le pasa la prueba de humo.
+   - **publish-windows**: sube al borrador ese mismo instalador, el `.blockmap` y `latest.yml`.
+   - **android** (Linux, al mismo tiempo que el de Windows): `npm ci`, `npm test`, compila la UI del teléfono, arma el APK firmado (`assembleRelease`, con R8) y revisa la firma con `apksigner` (y que sea la llave de siempre, si está la variable `ANDROID_CERT_SHA256`).
+   - **publish-android**: sube el APK al borrador como `Bedrock-Atlas-<versión>.apk` y agrega a las notas una línea para Android.
+   - **check**: baja lo que quedó en el borrador y falla si falta el instalador, el `.blockmap`, `latest.yml` o el APK, si `latest.yml` no describe ese instalador (versión, nombre y suma) o si la app salió sin «Conectar con Google». **Con este trabajo en rojo, no publiques.**
 
-   Los dos últimos no dependen uno del otro: si el APK falla, el instalador sale igual. **Si faltan los secretos de la firma**, el trabajo de Android no arma nada, termina en verde con el aviso "Sin APK de Android" y la versión sale solo con el instalador. Después de crear los secretos se puede volver a correr solo ese trabajo (en la página del workflow, «Re-run jobs» → android).
+   Las dos ramas no dependen una de la otra: si el APK falla, el instalador llega igual al borrador. **Si faltan los secretos de la firma**, el trabajo de Android no arma nada y termina en verde con el aviso "Sin APK de Android", pero `check` queda en rojo. Después de crear los secretos se puede volver a correr solo ese trabajo (en la página del workflow, «Re-run jobs» → android; los que dependen de él corren solos).
 
-   Si el trabajo de Windows falla, el borrador queda creado y sin instalador: corrige y vuelve a correr el workflow (reusa el mismo borrador), o bórralo en GitHub.
+   Si algo falla, el borrador se queda como esté: corrige y vuelve a correr lo que falló (los archivos se reemplazan en el mismo borrador), o bórralo en GitHub.
 
    Volver a correr un trabajo usa el workflow y el código **del commit del tag**. Si lo que falló fue el propio workflow o el código, sube el arreglo a `main` y mueve el tag a ese commit (`git tag -f v<versión>` y `git push -f origin v<versión>`): el workflow corre otra vez y reemplaza los archivos del mismo borrador (pasó en v0.3.0). Solo mientras la versión siga en borrador; un tag de una versión publicada no se mueve.
 
-3. En GitHub, en la lista de versiones (Releases), abre el borrador con su botón de editar (el lápiz). Revisa que estén el instalador, `latest.yml`, el `.blockmap` y el APK, escribe qué cambió, deja marcado «Latest» y dale **Publicar**. Hasta ese momento nadie lo ve: la app instalada solo toma versiones publicadas (no borradores ni pre-release).
+3. En GitHub, en la lista de versiones (Releases), abre el borrador con su botón de editar (el lápiz). Revisa que `check` esté en verde, escribe qué cambió, deja marcado «Latest» y dale **Publicar**. Hasta ese momento nadie lo ve: la app instalada solo toma versiones publicadas (no borradores ni pre-release).
 
    No abras el borrador escribiendo la dirección `/releases/edit/v<versión>`: como el borrador todavía no tiene ese nombre, GitHub crea otra versión, vacía y publicada, y las apps instaladas dicen "no se encontraron versiones publicadas" hasta que se borra (pasó en v0.2.0).
 
-Para que el workflow publique directo sin borrador, cambia `releaseType: draft` por `release` en `electron-builder.yml`.
+### Las acciones de GitHub
+
+Los tres workflows usan cada acción por el SHA de su commit, con la versión en un comentario: un tag se puede mover a otro código. `scripts/workflows.test.mjs` lo revisa, junto con los permisos. Para actualizar una, toma el SHA del tag nuevo en el repositorio oficial de la acción y cambia los dos:
+
+```powershell
+git ls-remote https://github.com/actions/checkout "refs/tags/v7*"
+```
+
+Si el tag sale dos veces, el SHA es el de la línea que termina en `^{}`.
 
 ### Las credenciales de Google
 
-«Conectar con Google» en la PC necesita las credenciales del cliente "Desktop app" del proyecto de Google (ADR 0019). No están en el repositorio: el trabajo `windows` las saca del secreto `GOOGLE_DESKTOP_CLIENT` y las deja en `platform/desktop/google-client.json` antes de armar el instalador. Sin el secreto la versión sale igual, sin ese botón y con un aviso en Actions.
+«Conectar con Google» en la PC necesita las credenciales del cliente "Desktop app" del proyecto de Google (ADR 0019). No están en el repositorio: el trabajo `windows` las saca del secreto `GOOGLE_DESKTOP_CLIENT` y las deja en `platform/desktop/google-client.json` antes de armar el instalador. Sin el secreto la app se arma igual, sin ese botón y con un aviso en Actions, y el trabajo `check` queda en rojo.
 
 Para ponerlo, una vez: en GitHub, **Settings › Secrets and variables › Actions › New repository secret**, con el nombre `GOOGLE_DESKTOP_CLIENT` y el contenido completo del .json que dio Google como valor. Lo hace el dueño del proyecto. Para copiarlo entero y sin mostrarlo:
 
@@ -134,7 +168,7 @@ gh variable set ANDROID_CERT_SHA256 --body "<huella>"
 
 (O en la página: **Settings → Secrets and variables → Actions → Variables**.)
 
-**Si se pierde la llave**, las versiones nuevas ya no se pueden instalar encima: quien tenga la app tendría que desinstalarla, y al desinstalar se borran sus datos del teléfono (lo que ya se sincronizó con la PC se recupera). Por eso el script deja la llave fuera del repositorio, con su archivo de claves al lado, y pide hacer un respaldo. `.gitignore` deja fuera `*.jks`, `*.keystore` y `keystore.properties`.
+**Si se pierde la llave**, las versiones nuevas ya no se pueden instalar encima: quien tenga la app tendría que desinstalarla, y al desinstalar se borran sus datos del teléfono (lo que ya se sincronizó con la PC se recupera). Y **quien tenga la llave y su contraseña** puede firmar un APK que Android acepta como actualización. Por eso van en lugares distintos: la contraseña (y lo demás del archivo de claves) en tu administrador de contraseñas, y la llave en tu PC, fuera del repositorio y de carpetas que se suban a una nube, con una copia sin conexión, por ejemplo en una memoria USB. Si hoy están juntas en OneDrive, sácalas de ahí y vacía también su papelera. `.gitignore` deja fuera `*.jks`, `*.keystore` y `keystore.properties`.
 
 ### Crear la llave (una vez)
 
@@ -147,22 +181,22 @@ powershell -ExecutionPolicy Bypass -File .\scripts\android-signing-setup.ps1
 (`-ExecutionPolicy Bypass` solo vale para esa ventana: Windows no deja correr scripts sueltos si no.) El script:
 
 1. Busca el `keytool` de Android Studio (`jbr\bin`) o el de `JAVA_HOME`.
-2. Pregunta dónde guardar la llave; sugiere `OneDrive\Bedrock Atlas\Firma de Android` (o Documentos si no hay OneDrive) y no acepta una carpeta dentro del repositorio.
-3. Crea `bedrock-atlas-release.jks` (RSA de 4096 bits, unos 27 años de validez) con una contraseña de 32 letras y números al azar, y al lado `bedrock-atlas-release-claves.txt` con el alias, la contraseña y la huella SHA-256. **Nunca muestra la contraseña.**
+2. Pregunta dónde guardar la llave; sugiere `Bedrock Atlas\Firma de Android` en tu carpeta de usuario, que OneDrive no sube, y no acepta una carpeta dentro del repositorio.
+3. Crea `bedrock-atlas-release.jks` (RSA de 4096 bits, unos 27 años de validez) con una contraseña de 32 letras y números al azar, y al lado `bedrock-atlas-release-claves.txt` con el alias, la contraseña y la huella SHA-256. **Nunca muestra la contraseña.** Cuando termine, copia ese archivo a tu administrador de contraseñas y bórralo.
 4. Si el repositorio ya tiene los secretos de la firma, avisa, dice si la llave es la misma de las versiones publicadas (según `ANDROID_CERT_SHA256`) y no los reemplaza hasta que escribas `REEMPLAZAR`.
 5. Sube los cuatro secretos y la huella:
    - **Con la herramienta `gh` instalada y con sesión**, solo (`gh secret set` y `gh variable set`).
    - **Sin `gh`** (o sin sesión): explica cómo instalarla (`winget install GitHub.cli`, abrir otra ventana de PowerShell y `gh auth login`) y, mientras tanto, guía para pegarlos a mano en GitHub (el repositorio → **Settings → Secrets and variables → Actions → New repository secret**): abre esa página si quieres y copia cada valor al portapapeles, uno por uno, cuando presionas Enter. Al final limpia el portapapeles.
 
-Si ya hay una llave en la carpeta elegida, la usa y no crea otra: volver a correrlo sirve para subir los secretos otra vez (por ejemplo, después de instalar `gh`).
+Si ya hay una llave en la carpeta elegida, la usa y no crea otra (necesita el archivo de claves al lado: vuelve a ponerlo mientras lo corres): volver a correrlo sirve para subir los secretos otra vez (por ejemplo, después de instalar `gh`).
 
 ### Armar el APK firmado en tu PC
 
 ```powershell
 npm run android:sync
-$env:ANDROID_KEYSTORE_PATH = "$env:OneDrive\Bedrock Atlas\Firma de Android\bedrock-atlas-release.jks"
+$env:ANDROID_KEYSTORE_PATH = "$env:USERPROFILE\Bedrock Atlas\Firma de Android\bedrock-atlas-release.jks"
 $env:ANDROID_KEY_ALIAS = 'bedrock-atlas'
-$env:ANDROID_KEYSTORE_PASSWORD = '<del archivo de claves>'; $env:ANDROID_KEY_PASSWORD = $env:ANDROID_KEYSTORE_PASSWORD
+$env:ANDROID_KEYSTORE_PASSWORD = '<de tu administrador de contraseñas>'; $env:ANDROID_KEY_PASSWORD = $env:ANDROID_KEYSTORE_PASSWORD
 cd app\android; .\gradlew.bat assembleRelease
 ```
 
@@ -198,7 +232,7 @@ Poner un token dentro de la app **no** es opción: cualquiera puede sacarlo de `
 
 - Crea un repositorio público vacío, por ejemplo `unkn0wndx/bedrock-atlas-releases`. El código se queda privado.
 - En `electron-builder.yml` cambia `publish.repo` a ese repositorio. Las apps que se instalen desde entonces buscan ahí (las que ya estaban instaladas siguen buscando en el viejo hasta que se reinstalen a mano).
-- El `GITHUB_TOKEN` del workflow solo puede escribir en su propio repositorio. Crea un token fine-grained con permiso **Contents: Read and write** solo para el repositorio de versiones, guárdalo como secreto del repositorio privado (por ejemplo `RELEASES_TOKEN`) y en `release.yml` cambia `GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}` por `GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}`.
+- El `GITHUB_TOKEN` del workflow solo puede escribir en su propio repositorio. Crea un token fine-grained con permiso **Contents: Read and write** solo para el repositorio de versiones, guárdalo como secreto del repositorio privado (por ejemplo `RELEASES_TOKEN`) y en `release.yml` cambia `GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}` por `GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}` y `GH_REPO` por ese repositorio.
 - El token vive solo en GitHub Actions, nunca dentro de la app.
 
 Con cualquiera de las dos, prueba así: instala una versión, publica una más nueva y en la app instalada ve a Ajustes → "Buscar ahora".

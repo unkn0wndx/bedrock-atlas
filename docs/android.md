@@ -4,13 +4,13 @@ La misma interfaz de React, `core/` y el motor en WebAssembly, empaquetados con 
 
 ## Qué tiene
 
-- **Sí:** el mapa (superficie, Nether y End), los estados y notas de las estructuras, los marcadores con su búsqueda, las herramientas, los mundos de cualquier plataforma, también los de la PC, escritos con su semilla y su versión (agregar, editar y borrar), y la sincronización por carpeta con la PC (ADR 0009).
+- **Sí:** el mapa (superficie, Nether y End), los estados y notas de las estructuras, los marcadores con su búsqueda, las herramientas, los mundos de cualquier plataforma, también los de la PC, escritos con su semilla y su versión (agregar, editar y borrar), Inicio con su buscador, la Guía y las guías del juego (ADR 0020), y la sincronización con la PC por Google Drive (ADR 0019) o por una carpeta (ADR 0009).
 - **No:** buscar mundos de la PC, respaldos en una carpeta, exportar o importar `.atlas.json`, diálogos de archivos (salvo el selector de la carpeta de sincronización) y actualizaciones automáticas. La interfaz los esconde (ver `core/api/capabilities.mjs`) y, si algo los llama, falla con un mensaje en español.
 
 ## Requisitos
 
 - Node y `npm ci`, como para el escritorio. Los paquetes de Capacitor y sqlite-wasm van en `devDependencies` y no corren nada al instalarse: `npm ci` no necesita el SDK de Android.
-- Para compilar el APK: [Android Studio](https://developer.android.com/studio) (trae el JDK 21 en `jbr/`) y el SDK de Android con la plataforma 37 (`compileSdk`/`targetSdk` 37, `minSdk` 26). Gradle 9.8 y el plugin de Android 9.4 se bajan solos con `gradlew`.
+- Para compilar el APK: [Android Studio](https://developer.android.com/studio) (trae el JDK 21 en `jbr/`) y el SDK de Android con la plataforma 37 (`compileSdk`/`targetSdk` 37, `minSdk` 26). Gradle 9.8 y el plugin de Android 9.4 se bajan solos con `gradlew`, que compara Gradle con su suma oficial (`distributionSha256Sum` en `gradle-wrapper.properties`): al subir de versión se cambian la dirección y la suma, que está en https://gradle.org/release-checksums/.
 - `app/mobile/android.mjs` usa `JAVA_HOME` y `ANDROID_HOME` si existen. Si no, busca el JDK de Android Studio y el SDK en `%LOCALAPPDATA%\Android\Sdk`, solo para sus propios comandos: no cambia las variables del sistema.
 
 ## Comandos
@@ -49,7 +49,7 @@ Los dos dedos se probaron con eventos táctiles de Chrome DevTools: el emulador 
 | Archivo | Qué hace |
 | --- | --- |
 | `capacitor.config.json` | Id `io.github.unkn0wndx.bedrockatlas`, nombre, `webDir: dist-android`, proyecto en `app/android`, WebView 110 o más nuevo. |
-| `app/mobile/vite.config.mjs` | La configuración de la UI de escritorio con otra entrada, `viewport-fit=cover` y el puerto 5174 en la CSP. |
+| `app/mobile/vite.config.mjs` | La configuración de la UI de escritorio con otra entrada, `viewport-fit=cover`, el puerto 5174 en la CSP (solo en desarrollo) y los avisos de licencias dentro del APK. |
 | `app/mobile/main.mjs` | Arma `window.atlas`, marca `data-platform="android"`, conecta el botón Atrás, el color de las barras del sistema y el aviso de "la app salió o volvió a la pantalla" para la sincronización, y carga la UI. |
 | `app/mobile/bridge.mjs` | `window.atlas` sobre `postMessage` al Worker de los datos. Atiende lo que el Worker le pide a la carpeta y abre el selector de carpetas. |
 | `app/mobile/folder-access.mjs` | El plugin `FolderAccess` visto desde JS (solo en la app de Android). |
@@ -152,10 +152,11 @@ Para repetirlo: `adb shell 'mkdir -p "/sdcard/Documents/Bedrock Atlas/Sincroniza
 
 ## Versión de producción y APK de GitHub Actions
 
-La versión que se publica se arma con `assembleRelease`: R8 (`minifyEnabled true`) achica el código y el APK pesa unos 2.3 MB (el de depuración, unos 6 MB). La firma, los secretos, el script que crea la llave (`scripts/android-signing-setup.ps1`, que funciona con o sin la herramienta `gh`) y cómo instalar o actualizar el APK en el teléfono están en [`release.md`](release.md#el-apk-de-android).
+La versión que se publica se arma con `assembleRelease`: R8 (`minifyEnabled true`) achica el código y el APK pesa unos 3.1 MB (el de depuración, unos 7 MB). La firma, los secretos, el script que crea la llave (`scripts/android-signing-setup.ps1`, que funciona con o sin la herramienta `gh`) y cómo instalar o actualizar el APK en el teléfono están en [`release.md`](release.md#el-apk-de-android).
 
 - `app/android/app/build.gradle` firma con `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` y `ANDROID_KEY_PASSWORD`. Sin ninguna, sale `app-release-unsigned.apk` con un aviso; con algunas y no todas, Gradle se detiene y dice cuáles faltan. La versión de depuración no las usa.
-- En GitHub Actions, el trabajo `android` de `release.yml` escribe la llave del secreto `ANDROID_KEYSTORE_BASE64` en la carpeta temporal del runner, arma, revisa la firma con `apksigner`, sube `Bedrock-Atlas-<versión>.apk` al borrador y borra la llave. Si faltan secretos, se salta con un aviso y no frena al instalador de Windows.
+- En GitHub Actions, el trabajo `android` de `release.yml` escribe la llave del secreto `ANDROID_KEYSTORE_BASE64` en la carpeta temporal del runner, arma, revisa la firma con `apksigner` y borra la llave; `publish-android` sube `Bedrock-Atlas-<versión>.apk` al borrador. Si faltan secretos, se salta con un aviso y no frena al instalador de Windows, pero el trabajo final `check` queda en rojo.
+- En cada push, el trabajo `android` de `ci.yml` arma la versión de depuración y la de producción sin firmar.
 - Las reglas de R8 de Capacitor conservan los plugins (`@CapacitorPlugin`, `@PluginMethod`, `@ActivityCallback`), así que `FolderAccessPlugin` no necesita reglas propias.
 
 Lo que se revisó el 2026-12-22 con la versión de producción, firmada con una llave de prueba (creada en una carpeta temporal y borrada después) e instalada en el emulador: abre, el mapa se dibuja con sus estructuras y marcadores, la sincronización elige la carpeta con el selector y trae los mundos de la PC, y los datos siguen ahí después de cerrarla a la fuerza. Para instalar una versión firmada con otra llave encima de la de depuración hay que desinstalar primero (`adb uninstall io.github.unkn0wndx.bedrockatlas`), y eso borra los datos de la app en ese dispositivo.

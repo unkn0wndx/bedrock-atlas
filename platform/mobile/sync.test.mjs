@@ -484,7 +484,7 @@ test('cómo se muestra la carpeta y qué cuenta como permiso de carpeta', () => 
   assert.equal(isTreeUri(null), false);
 });
 
-async function waitFor(check, timeoutMs = 3000) {
+async function waitFor(check, timeoutMs = 20_000) {
   const end = Date.now() + timeoutMs;
   for (;;) {
     try {

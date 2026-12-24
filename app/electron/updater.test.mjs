@@ -119,6 +119,18 @@ describe('actualizaciones fuera de la app instalada', () => {
   });
 });
 
+describe('cómo se usa electron-updater', () => {
+  it('descarga sola, instala al cerrar y nunca toma versiones de prueba ni más viejas', async () => {
+    const { updater, fake } = setup();
+    await updater.check();
+    const { autoDownload, autoInstallOnAppQuit, allowPrerelease, allowDowngrade } = fake;
+    assert.deepEqual(
+      { autoDownload, autoInstallOnAppQuit, allowPrerelease, allowDowngrade },
+      { autoDownload: true, autoInstallOnAppQuit: true, allowPrerelease: false, allowDowngrade: false },
+    );
+  });
+});
+
 describe('estado según el ajuste', () => {
   it('es "idle" con checkUpdates prendido y "disabled" apagado', async () => {
     const { updater, setAutoCheck } = setup();

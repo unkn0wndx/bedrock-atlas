@@ -64,7 +64,7 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] La interfaz esconde lo que el teléfono no tiene (mundos de la PC, respaldos en carpeta, archivos, actualizaciones) con `app.info().capabilities`.
 - [ ] Probar los gestos de dos dedos en un teléfono de verdad (en el emulador solo con eventos de DevTools).
 - [x] APK firmado desde GitHub Actions: al subir un tag `v*` sale `Bedrock-Atlas-<versión>.apk` en el mismo borrador que el instalador; sin los secretos de la firma se salta con un aviso (`docs/release.md`).
-- [ ] Crear la llave de firma y subir sus secretos (una vez: `scripts/android-signing-setup.ps1`). Hasta entonces las versiones salen sin APK.
+- [x] Crear la llave de firma y subir sus secretos (una vez: `scripts/android-signing-setup.ps1`). El APK sale con cada versión desde la 0.3.0.
 - [x] Revisar la versión de producción (R8) en el emulador: mapa, datos y sincronización.
 - [x] Sincronización por una carpeta compartida (Google Drive, OneDrive u otra nube): cada dispositivo escribe su archivo y lee los de los demás, sin cuentas ni servidores. En escritorio y en la API en memoria (ADR 0009).
 - [x] Base: el archivo `.atlas.json` se une sin borrar nada y repetir la importación no cambia nada (sirve hoy para pasar datos a mano).

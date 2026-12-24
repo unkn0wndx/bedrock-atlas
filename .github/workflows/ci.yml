@@ -1,8 +1,14 @@
 name: Pruebas
 
+# Las acciones van fijadas por SHA, con su versión al lado: un tag se puede mover a otro código. Para
+# actualizar una se toma el SHA del tag nuevo con `git ls-remote https://github.com/<acción> <tag>`.
+
 on:
   push:
   pull_request:
+
+permissions:
+  contents: read
 
 env:
   # Las pruebas y la compilación de la UI no necesitan el binario de Electron.
@@ -11,9 +17,12 @@ env:
 jobs:
   app:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -21,19 +30,84 @@ jobs:
       - run: npm test
       - run: npm run build:ui
 
-  engine-build:
-    # Comprueba que el motor compila desde el código de vendor/ y que el
-    # resultado pasa las mismas pruebas que el engine/dist del repo.
-    runs-on: ubuntu-latest
+  windows:
+    # La app como la recibe la gente: empaquetada y en Windows. Así un error de empaquetado se ve aquí
+    # y no al publicar.
+    runs-on: windows-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
-      - uses: emscripten-core/setup-emsdk@v16
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:ui
+      # Arma también el instalador: con `--dir` no se escribe resources/app-update.yml.
+      - run: npx electron-builder --win --publish never
+      - run: node scripts/release-check.mjs app release/win-unpacked
+      - name: Prueba de humo de la app empaquetada
+        shell: bash
+        timeout-minutes: 3
+        run: '"release/win-unpacked/Bedrock Atlas.exe" --smoke'
+
+  android:
+    # Las dos versiones: la de producción pasa por R8, que puede quitar código que sí se usa. Sin firmar.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            app/android/**/*.gradle*
+            app/android/gradle/wrapper/gradle-wrapper.properties
+      # (`yes || true` para que el pipefail de bash no falle cuando sdkmanager termina primero.)
+      - name: Plataforma del SDK de Android
+        shell: bash
+        run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;36.0.0" > /dev/null
+      - run: npm ci
+      - run: npm run android:sync
+      - name: Armar el APK
+        working-directory: app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug assembleRelease --console=plain --no-daemon
+
+  engine-build:
+    # Comprueba que el motor compila desde el código de vendor/, que lo compilado pasa las mismas
+    # pruebas y que es lo mismo que está en engine/dist, que es lo que usa la app.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: emscripten-core/setup-emsdk@4528d102f7230f0e7b276855c01ea1159be0e984 # v16
         with:
           version: 7.0.5
       - run: npm ci
       - run: npm run build:engine
       - run: npm test
+      - name: engine/dist sale de este código
+        run: |
+          if ! git diff --exit-code --stat -- engine/dist; then
+            echo "::error::engine/dist no es lo que sale de compilar engine/src y engine/vendor con el Emscripten de este archivo. Corre npm run build:engine y sube el resultado (docs/engine-update.md)."
+            exit 1
+          fi

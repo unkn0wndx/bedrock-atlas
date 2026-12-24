@@ -27,8 +27,20 @@ La fase 4 pide un instalador de Windows y que la app se actualice sola. La app e
 - **Búsqueda al abrir** (si `settings.checkUpdates`), 8 s después de que se ve la ventana, y **descarga automática** en segundo plano. "Buscar ahora" revisa aunque el ajuste esté apagado.
 - **Instalar corre primero el cierre normal** (`prepareQuit`: el respaldo al cerrar, una sola vez) y luego `quitAndInstall` silencioso que vuelve a abrir la app. Si no se instala, `autoInstallOnAppQuit` la instala al cerrar, después del respaldo. Así el instalador de la actualización nunca cierra la app a la fuerza en medio del respaldo.
 - **Los errores no tumban la app**: quedan como una línea en español en `status.error` y el detalle en la consola con `[atlas] Actualizaciones:`.
-- **Publicación**: `.github/workflows/release.yml` corre con cada tag `v*` en Windows: pruebas, interfaz, arma la app, prueba de humo de la app armada y publica un **borrador** en GitHub Releases. El dueño revisa y publica. Las apps instaladas solo ven versiones publicadas.
-- **Sin firma de código** por ahora: Windows SmartScreen avisa al instalar.
+- **Publicación**: `.github/workflows/release.yml` corre con cada tag `v*` en Windows: pruebas, interfaz, arma la app, prueba de humo de la app armada y sube un **borrador** a GitHub Releases, que un último trabajo revisa completo. El dueño revisa y publica. Las apps instaladas solo ven versiones publicadas.
+- **Sin firma de código** por ahora: Windows SmartScreen avisa al instalar. Y hay algo que pesa más: **hoy GitHub es la única barrera de las actualizaciones** (ver abajo).
+
+## GitHub es la única barrera (agregado el 2026-12-24)
+
+La app instalada descarga la versión más nueva del repositorio y la instala sola al cerrar. Comprueba el sha512 del instalador, pero esa suma viene del `latest.yml` de la misma versión: prueba que la descarga llegó completa, no quién la hizo. Sin firma ni `publisherName`, electron-updater no revisa nada más. Quien pueda publicar una versión (con la cuenta del dueño o con un token que escriba en el repositorio) puede correr código en todas las PC que tengan la app.
+
+Lo que se hizo por ahora:
+
+- En `release.yml`, los trabajos que corren código de terceros (npm, Gradle) solo pueden leer; suben los archivos otros trabajos que no corren nada del proyecto. Las acciones van fijadas por SHA.
+- La app se niega a abrir si `app.asar` cambió después de armarla (`electronFuses`). Protege la app ya instalada, no la actualización: una versión falsa traería su propia suma.
+- La cuenta y los tags los protege el dueño en GitHub: los pasos están en `docs/release.md`.
+
+De fondo faltaría firmar el instalador con una llave que no esté en GitHub y revisar la firma en la app antes de instalar, o un certificado de firma de código con `publisherName`. Queda pendiente: protege solo desde la versión que lo incluya.
 
 ## El repositorio privado
 
