@@ -9,6 +9,8 @@ dist-ui/
 # App de Android (docs/android.md): la UI compilada para el teléfono, lo de Android Studio y
 # las llaves para firmar, que nunca se suben.
 dist-android/
+# La versión web (docs/web.md)
+dist-web/
 app/android/.idea/
 *.jks
 *.keystore

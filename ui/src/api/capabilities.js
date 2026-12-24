@@ -15,6 +15,17 @@ export function useCapabilities() {
   return useContext(CapabilitiesContext);
 }
 
+/** @type {import('react').Context<import('../../../core/api/capabilities.mjs').AppPlatform>} */
+export const PlatformContext = createContext(/** @type {any} */ ('desktop'));
+
+/**
+ * En qué plataforma corre, para lo que no es una capacidad: qué decir de dónde viven los datos, por ejemplo.
+ * Para esconder algo que no existe se usa useCapabilities().
+ */
+export function usePlatform() {
+  return useContext(PlatformContext);
+}
+
 /** Pantallas que necesitan algo que no todas las plataformas tienen. */
 const SCREEN_NEEDS = { backups: 'backups' };
 

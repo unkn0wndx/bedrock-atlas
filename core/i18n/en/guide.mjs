@@ -978,7 +978,7 @@ export default {
   "Quieres lo último, o algo que ya se corrigió.": "You want the latest, or something that’s been fixed.",
   "En Actualizaciones, toca «Buscar ahora».": "Under Updates, tap “Check now”.",
   "Reinicia": "Restart",
-  "Cuando termine de descargar, toca «Reiniciar e instalar». Antes guarda un respaldo.": "When the download finishes, tap “Restart and install”. It saves a backup first.",
+  "Cuando termine de descargar, toca «Reiniciar e instalar». En la PC, antes guarda un respaldo.": "When the download finishes, tap “Restart and install”. On PC, it saves a backup first.",
   "O déjala sola": "Or leave it be",
   "Con «Buscar al abrir» prendido, se descarga en segundo plano.": "With “Check on startup” on, it downloads in the background.",
   "instalar nueva reiniciar descargar version": "install new restart download version",
@@ -988,10 +988,15 @@ export default {
   "Aquí puedes agregar tu mundo con su semilla.": "Here you can add your world with its seed.",
   "Aquí, los mundos de la PC llegan con la sincronización.": "Here, PC worlds arrive through sync.",
   "Aquí, lo que anotas se copia a tus otros dispositivos con la sincronización.": "Here, what you note is copied to your other devices through sync.",
+  "Aquí, guarda una copia de cada mundo con «Exportar a un archivo», en Mis mundos.": "Here, save a copy of each world with “Export to a file”, in My worlds.",
+  "Aquí, pasa tus mundos de un dispositivo a otro con «Exportar a un archivo» e «Importar mundo».": "Here, move your worlds between devices with “Export to a file” and “Import world”.",
+  "Aquí, cuando el archivo esté listo, toca «Guardar archivo». También te sirve de copia, por si el navegador borra tus datos.": "Here, when the file is ready, tap “Save file”. It also works as a copy, in case the browser deletes your data.",
+  "Aquí la versión nueva se descarga sola y se pone la próxima vez que abras la app.": "Here the new version downloads by itself and is applied the next time you open the app.",
   "Pones: {needs}. Obtienes: {label}.": "You put in: {needs}. You get: {label}.",
   "Agregar un mundo para probar": "Add a world to try it",
   "Probar en {name}": "Try in {name}",
   "Probar": "Try it",
+  "Esto es de la app de PC y de Android.": "This is from the PC and Android apps.",
   "Esto es de la app de PC.": "This is from the PC app.",
   "Paso por paso": "Step by step",
   "Cuándo sirve": "When it’s useful",
@@ -1011,15 +1016,16 @@ export default {
   // ui/src/screens/guide/KeyboardPage.jsx
   "a||entre dos teclas: del 1 al 9": "to",
 
-  // ui/src/screens/guide/PcOnly.jsx
-  "Solo en la PC": "PC only",
-
   // ui/src/screens/guide/StepNav.jsx
   "Anterior:": "Previous:",
   "Siguiente:": "Next:",
 
   // ui/src/screens/guide/feature-search.mjs
   "a al algo aqui asi busco buscar como con cual cuando de deje del donde el ella ellos en encontrar encuentro es esa ese eso esta estan este esto estoy fue guarde ha hacer hago hay la las le lo los me mi mis mio mucho muy necesito no nos o para pero poder por porque puedo puse que quiero se ser si sin sobre son su sus tengo tu tus un una unas uno unos va voy y ya yo||las palabras que sobran al buscar, como \"quiero\" o \"dónde\"": "a an the to of in on at for with from here there something like search find how what when where which who because why if is are am be was it this that these those i im my me you your he she they them their we our do does did done have has had put saved want need can could go going not no or but so very much too just one some and already",
+
+  // ui/src/screens/guide/only-in.js
+  "Solo en PC y Android": "PC and Android only",
+  "Solo en la PC": "PC only",
 
   // ui/src/screens/guide/situations.mjs
   "Me morí": "I died",

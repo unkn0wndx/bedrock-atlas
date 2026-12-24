@@ -4,7 +4,7 @@
 
 import { useEffect, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
-import { useCapabilities } from '../../api/capabilities.js';
+import { useCapabilities, usePlatform } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
 import Modal from '../../components/Modal.jsx';
 import { reviewProgress } from '../../components/format.js';
@@ -40,6 +40,7 @@ export default function RemoveWorldDialog({ world, onClose, onRemoved }) {
 
 function RemoveWorldBody({ world, onClose, onRemoved, busy, setBusy }) {
   const caps = useCapabilities();
+  const platform = usePlatform();
   const { status } = useSyncStatus();
   const [counts, setCounts] = useState(null); // null mientras cuenta
   const [error, setError] = useState(null);
@@ -91,7 +92,9 @@ function RemoveWorldBody({ world, onClose, onRemoved, busy, setBusy }) {
       <p className="muted">
         {caps.backups
           ? t('Antes de borrarlo guardamos un respaldo de todo. Si te arrepientes, lo encuentras en Respaldos.')
-          : t('En el teléfono todavía no hay forma de deshacerlo.')}
+          : platform === 'web'
+            ? t('No hay forma de deshacerlo. Si quieres conservarlo, antes guarda una copia con «Exportar a un archivo».')
+            : t('En el teléfono todavía no hay forma de deshacerlo.')}
       </p>
 
       {error && (

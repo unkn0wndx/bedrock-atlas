@@ -4,6 +4,7 @@
 
 import { useId, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
+import { useCapabilities } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
 import Modal from '../../components/Modal.jsx';
 import { PLATFORM_LABELS, formatWhen } from '../../components/format.js';
@@ -119,6 +120,7 @@ function FileSummary({ preview }) {
 }
 
 function ChooseBody({ path, preview, worlds, busy, setBusy, onClose, onImported }) {
+  const caps = useCapabilities();
   const groupName = useId();
   const sameSeed = preview.sameSeed ?? [];
   const [choice, setChoice] = useState(sameSeed.length ? `merge:${sameSeed[0].id}` : 'new');
@@ -179,7 +181,11 @@ function ChooseBody({ path, preview, worlds, busy, setBusy, onClose, onImported 
 
       <div className="notice notice-ok">
         <Icon name="check" strokeWidth={2.2} color="var(--accent)" className="notice-icon" />
-        <span>{t('No se borra nada: lo que ya tienes se queda. Antes de importar guardamos un respaldo de todo, por si quieres volver.')}</span>
+        <span>
+          {caps.backups
+            ? t('No se borra nada: lo que ya tienes se queda. Antes de importar guardamos un respaldo de todo, por si quieres volver.')
+            : t('No se borra nada: lo que ya tienes se queda.')}
+        </span>
       </div>
 
       {error && (
@@ -189,7 +195,7 @@ function ChooseBody({ path, preview, worlds, busy, setBusy, onClose, onImported 
       )}
 
       <p className="visually-hidden" aria-live="polite">
-        {busy ? t('Respaldando e importando.') : ''}
+        {busy ? (caps.backups ? t('Respaldando e importando.') : t('Importando…')) : ''}
       </p>
 
       <div className="modal-actions">
@@ -221,6 +227,7 @@ function Choice({ name, value, checked, onChange, title, help }) {
 
 function DoneBody({ result, onClose, onOpenWorld }) {
   const { world, mode, added, updated } = result;
+  const caps = useCapabilities();
   const addedText = countsInWords(added);
   const updatedText = countsInWords(updated);
   return (
@@ -246,7 +253,7 @@ function DoneBody({ result, onClose, onOpenWorld }) {
         </ul>
       )}
 
-      <p className="small muted">{t('Antes de importar guardamos un respaldo de todo. Lo encuentras en Respaldos como «Antes de importar».')}</p>
+      {caps.backups && <p className="small muted">{t('Antes de importar guardamos un respaldo de todo. Lo encuentras en Respaldos como «Antes de importar».')}</p>}
 
       <div className="modal-actions">
         <button type="button" className="btn btn-outline" onClick={onClose}>

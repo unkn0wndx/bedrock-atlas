@@ -5,7 +5,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
-import { useCapabilities } from '../../api/capabilities.js';
+import { useCapabilities, usePlatform } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
 import Modal from '../../components/Modal.jsx';
 import { captureMapPhoto } from '../../components/map-image.js';
@@ -65,6 +65,7 @@ function GenChangeBody({ change, onClose, onChanged, busy, setBusy }) {
   const { world, target } = change;
   const from = world.genVersion;
   const caps = useCapabilities();
+  const platform = usePlatform();
   const orphans = useOrphanCount(world, target);
   const [step, setStep] = useState('idle'); // idle → photo → switch
   const [error, setError] = useState(null);
@@ -108,7 +109,13 @@ function GenChangeBody({ change, onClose, onChanged, busy, setBusy }) {
           )}
           <li>{t('El mapa pasa a calcularse con {target}. Algunas estructuras pueden cambiar de lugar.', { target })}</li>
           <li>{t('Tus marcas no se borran: las que ya no coincidan quedan aparte para que decidas qué hacer con ellas.')}</li>
-          {!caps.backups && <li>{t('En el teléfono todavía no hay forma de volver a la generación {from}.', { from })}</li>}
+          {!caps.backups && (
+            <li>
+              {platform === 'web'
+                ? t('No hay forma de volver a la generación {from}. Si no estás seguro, antes guarda una copia con «Exportar a un archivo».', { from })
+                : t('En el teléfono todavía no hay forma de volver a la generación {from}.', { from })}
+            </li>
+          )}
         </ul>
       </div>
 

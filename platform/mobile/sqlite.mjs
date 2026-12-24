@@ -12,7 +12,7 @@ import { t } from '../../core/i18n/index.mjs';
 export const DB_FILE = '/atlas.db';
 /** Carpeta de OPFS donde el VFS guarda sus archivos. Cambiarla deja huérfanos los datos. */
 export const POOL_DIRECTORY = '.bedrock-atlas';
-/** atlas.db, su diario, las copias de seguridad (hasta 10, más la que se está haciendo) y archivos temporales. */
+/** atlas.db, su diario, las copias de seguridad (hasta 13, más la que se está haciendo) y archivos temporales. */
 const POOL_CAPACITY = 20;
 /** Lugares libres que se dejan para el diario y los temporales al guardar una copia. */
 const POOL_SPARE = 6;
@@ -28,8 +28,9 @@ const RETRY_DELAYS = Object.freeze([200, 400, 800, 1600]);
  * - pre-gen-change: antes de cambiar la generación de un mundo (a mano o porque llegó de otro dispositivo).
  * - pre-sync: antes de aplicar el borrado de un mundo que llegó de otro dispositivo (ADR 0009).
  * - pre-delete: antes de borrar un mundo desde este teléfono (ADR 0015).
+ * - pre-import: antes de importar un archivo .atlas.json (solo la web, ADR 0028).
  */
-export const SAFETY_KEEP = Object.freeze({ 'pre-migration': 1, 'pre-gen-change': 3, 'pre-sync': 3, 'pre-delete': 3 });
+export const SAFETY_KEEP = Object.freeze({ 'pre-migration': 1, 'pre-gen-change': 3, 'pre-sync': 3, 'pre-delete': 3, 'pre-import': 3 });
 export const SAFETY_KINDS = /** @type {Array<keyof typeof SAFETY_KEEP>} */ (Object.keys(SAFETY_KEEP));
 
 /**
@@ -255,7 +256,7 @@ export async function openPersistentDatabase(
       await pool.reserveMinimumCapacity(names.size + POOL_SPARE); // las de fecha futura no se borran y ocupan archivos
       await pool.importDb(made, bytes);
     } catch (error) {
-      throw new Error(t('No se pudo hacer la copia de seguridad interna: {message}', { message: error?.message ?? error }));
+      throw new Error(t('No se pudo hacer la copia de seguridad interna: {message}', { message: error?.message ?? error }), { cause: error });
     }
     for (const name of safetyCopiesToRemove(pool.getFileNames(), kind, SAFETY_KEEP[kind], made)) {
       try {

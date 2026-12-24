@@ -58,3 +58,15 @@ test('al publicar no se pierde ninguna revisión', () => {
   assert.match(check, /if: always\(\) && needs\.draft\.result == 'success'/);
   assert.match(check, /release-check\.mjs files/);
 });
+
+test('la versión web está apagada sin su variable, y publica una versión y no una rama', () => {
+  const pages = workflows.find((w) => w.file === 'pages.yml').text;
+  const { 'web-app': app, pages: publish } = jobsOf(pages);
+  assert.match(app, /^ {4}if: vars\.WEB_APP_VERSION != ''$/m);
+  assert.match(app, /ref: refs\/tags\/\$\{\{ vars\.WEB_APP_VERSION \}\}/);
+  assert.match(app, /npm test[\s\S]*npm run build:web/);
+  assert.doesNotMatch(app, /permissions:|secrets\./, 'corre dependencias: solo lectura y sin secretos');
+  assert.doesNotMatch(publish, /\bnpm\b|\bnpx\b/, 'quien publica no corre dependencias');
+  assert.match(publish, /needs\.web-app\.result == 'success' \|\| needs\.web-app\.result == 'skipped'/);
+  assert.match(publish, /download-artifact@.*\n {8}if: needs\.web-app\.result == 'success'\n/);
+});

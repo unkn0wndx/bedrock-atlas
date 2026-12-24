@@ -8,9 +8,9 @@ import { parseSync } from 'vite';
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
-const FOLDERS = ['core', 'platform', 'ui/src', 'app/electron', 'app/mobile'];
+const FOLDERS = ['core', 'platform', 'ui/src', 'app/electron', 'app/mobile', 'app/web'];
 /** Lo que no ve quien usa la app: pruebas, desarrollo, compilación y los datos de ejemplo. */
-const SKIP = [/\.test\.mjs$/, /\.test-helper\.mjs$/, /^core\/i18n\//, /^ui\/src\/map\/dev\//, /^ui\/src\/api\/mock\.js$/, /render-preview\.mjs$/, /^app\/mobile\/(android|vite\.config)\.mjs$/, /^app\/electron\/dev\.mjs$/];
+const SKIP = [/\.test\.mjs$/, /\.test-helper\.mjs$/, /^core\/i18n\//, /^ui\/src\/map\/dev\//, /^ui\/src\/api\/mock\.js$/, /render-preview\.mjs$/, /^app\/mobile\/(android|vite\.config)\.mjs$/, /^app\/web\/(serve|sw|vite\.config)\.m?js$/, /^app\/electron\/dev\.mjs$/];
 
 /** Las funciones que reciben un texto, y en qué argumentos: desde, hasta. */
 const TEXT_CALLS = { t: [0, 1], tRich: [0, 1], tn: [1, 3], tnRich: [1, 3] };

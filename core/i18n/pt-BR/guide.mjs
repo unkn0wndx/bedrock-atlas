@@ -978,7 +978,7 @@ export default {
   "Quieres lo último, o algo que ya se corrigió.": "Você quer o que há de mais recente, ou algo que já foi corrigido.",
   "En Actualizaciones, toca «Buscar ahora».": "Em Atualizações, toque em “Procurar agora”.",
   "Reinicia": "Reinicie",
-  "Cuando termine de descargar, toca «Reiniciar e instalar». Antes guarda un respaldo.": "Quando terminar de baixar, toque em “Reiniciar e instalar”. Antes ele salva um backup.",
+  "Cuando termine de descargar, toca «Reiniciar e instalar». En la PC, antes guarda un respaldo.": "Quando terminar de baixar, toque em “Reiniciar e instalar”. No PC, antes ele salva um backup.",
   "O déjala sola": "Ou deixe por conta dele",
   "Con «Buscar al abrir» prendido, se descarga en segundo plano.": "Com “Procurar ao abrir” ligado, baixa em segundo plano.",
   "instalar nueva reiniciar descargar version": "instalar nova reiniciar baixar versao",
@@ -988,10 +988,15 @@ export default {
   "Aquí puedes agregar tu mundo con su semilla.": "Aqui você pode adicionar seu mundo pela seed.",
   "Aquí, los mundos de la PC llegan con la sincronización.": "Aqui, os mundos do PC chegam pela sincronização.",
   "Aquí, lo que anotas se copia a tus otros dispositivos con la sincronización.": "Aqui, o que você anota é copiado para seus outros dispositivos pela sincronização.",
+  "Aquí, guarda una copia de cada mundo con «Exportar a un archivo», en Mis mundos.": "Aqui, salve uma cópia de cada mundo com “Exportar para um arquivo”, em Meus mundos.",
+  "Aquí, pasa tus mundos de un dispositivo a otro con «Exportar a un archivo» e «Importar mundo».": "Aqui, passe seus mundos de um dispositivo a outro com “Exportar para um arquivo” e “Importar mundo”.",
+  "Aquí, cuando el archivo esté listo, toca «Guardar archivo». También te sirve de copia, por si el navegador borra tus datos.": "Aqui, quando o arquivo estiver pronto, toque em “Salvar arquivo”. Ele também serve de cópia, caso o navegador apague seus dados.",
+  "Aquí la versión nueva se descarga sola y se pone la próxima vez que abras la app.": "Aqui a versão nova é baixada sozinha e instalada na próxima vez que você abrir o app.",
   "Pones: {needs}. Obtienes: {label}.": "Você coloca: {needs}. Você recebe: {label}.",
   "Agregar un mundo para probar": "Adicionar um mundo para testar",
   "Probar en {name}": "Testar em {name}",
   "Probar": "Testar",
+  "Esto es de la app de PC y de Android.": "Isto é do app para PC e para Android.",
   "Esto es de la app de PC.": "Isto é do app para PC.",
   "Paso por paso": "Passo a passo",
   "Cuándo sirve": "Quando serve",
@@ -1011,15 +1016,16 @@ export default {
   // ui/src/screens/guide/KeyboardPage.jsx
   "a||entre dos teclas: del 1 al 9": "a",
 
-  // ui/src/screens/guide/PcOnly.jsx
-  "Solo en la PC": "Só no PC",
-
   // ui/src/screens/guide/StepNav.jsx
   "Anterior:": "Anterior:",
   "Siguiente:": "Próximo:",
 
   // ui/src/screens/guide/feature-search.mjs
   "a al algo aqui asi busco buscar como con cual cuando de deje del donde el ella ellos en encontrar encuentro es esa ese eso esta estan este esto estoy fue guarde ha hacer hago hay la las le lo los me mi mis mio mucho muy necesito no nos o para pero poder por porque puedo puse que quiero se ser si sin sobre son su sus tengo tu tus un una unas uno unos va voy y ya yo||las palabras que sobran al buscar, como \"quiero\" o \"dónde\"": "a o ao aos algo aqui assim busco buscar como com qual quando de deixei do da dos das onde ele ela eles em no na encontrar encontro acho achar e essa esse isso esta estao este isto estou foi guardei salvei fazer faco ha tem a as o os me meu meus minha muito preciso nao nos ou para pra mas poder por porque posso pus coloquei que quero se ser sim sem sobre sao seu sua seus suas tenho um uma umas uns vou ja eu",
+
+  // ui/src/screens/guide/only-in.js
+  "Solo en PC y Android": "Só no PC e no Android",
+  "Solo en la PC": "Só no PC",
 
   // ui/src/screens/guide/situations.mjs
   "Me morí": "Eu morri",

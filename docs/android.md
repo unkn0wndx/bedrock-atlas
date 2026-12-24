@@ -55,7 +55,8 @@ Los dos dedos se probaron con eventos táctiles de Chrome DevTools: el emulador 
 | `app/mobile/folder-access.mjs` | El plugin `FolderAccess` visto desde JS (solo en la app de Android). |
 | `app/android/.../FolderAccessPlugin.kt` | El plugin nativo: id del dispositivo, selector de carpetas con permiso guardado, listar, leer y escribir (ver [Sincronización](#sincronización)). |
 | `app/mobile/android.mjs` | Los comandos `android:*`. |
-| `platform/mobile/db-worker.mjs` | El Worker: abre la base, arranca la sincronización y responde cada método. |
+| `platform/mobile/db-worker.mjs` | La entrada del Worker en Android, con sus plugins. |
+| `platform/mobile/data-worker.mjs` | Lo que hace el Worker: abre la base, arranca la sincronización y responde cada método. Lo usa también la web. |
 | `platform/mobile/services.mjs` | El contrato sobre `core/db` y el motor, con los mensajes de lo que no está. |
 | `platform/mobile/methods.mjs` | Qué métodos tiene `window.atlas` en el teléfono (todos los del contrato; `dialog.pickFolder` lo atiende la ventana). |
 | `core/sync/port-sync.mjs` | Cuándo y cómo se sincroniza, sobre `core/sync` y `core/db/sync.mjs`. Lo usa también la PC con Google Drive. |

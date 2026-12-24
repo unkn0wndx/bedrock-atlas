@@ -21,6 +21,7 @@ files:
   - platform/**/*
   # Lo del teléfono no va en el instalador (app/mobile y app/android ya quedan fuera).
   - "!platform/mobile/**/*"
+  - "!platform/web/**/*"
   - engine/index.mjs
   - engine/dist/**/*
   - dist-ui/**/*

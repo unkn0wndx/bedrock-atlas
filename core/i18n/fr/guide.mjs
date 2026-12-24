@@ -978,7 +978,7 @@ export default {
   "Quieres lo último, o algo que ya se corrigió.": "Vous voulez les nouveautés, ou une correction.",
   "En Actualizaciones, toca «Buscar ahora».": "Sous Mises à jour, touchez « Rechercher maintenant ».",
   "Reinicia": "Redémarrez",
-  "Cuando termine de descargar, toca «Reiniciar e instalar». Antes guarda un respaldo.": "Une fois le téléchargement fini, touchez « Redémarrer et installer ». Une sauvegarde est faite avant.",
+  "Cuando termine de descargar, toca «Reiniciar e instalar». En la PC, antes guarda un respaldo.": "Une fois le téléchargement fini, touchez « Redémarrer et installer ». Sur PC, une sauvegarde est faite avant.",
   "O déjala sola": "Ou laissez faire",
   "Con «Buscar al abrir» prendido, se descarga en segundo plano.": "Avec « Rechercher à l’ouverture » activé, elle se télécharge en arrière-plan.",
   "instalar nueva reiniciar descargar version": "installer nouvelle redémarrer télécharger version",
@@ -988,10 +988,15 @@ export default {
   "Aquí puedes agregar tu mundo con su semilla.": "Ici, vous pouvez ajouter votre monde avec sa graine.",
   "Aquí, los mundos de la PC llegan con la sincronización.": "Ici, les mondes du PC arrivent avec la synchronisation.",
   "Aquí, lo que anotas se copia a tus otros dispositivos con la sincronización.": "Ici, ce que vous notez est copié sur vos autres appareils avec la synchronisation.",
+  "Aquí, guarda una copia de cada mundo con «Exportar a un archivo», en Mis mundos.": "Ici, enregistrez une copie de chaque monde avec « Exporter vers un fichier », dans Mes mondes.",
+  "Aquí, pasa tus mundos de un dispositivo a otro con «Exportar a un archivo» e «Importar mundo».": "Ici, passez vos mondes d’un appareil à l’autre avec « Exporter vers un fichier » et « Importer un monde ».",
+  "Aquí, cuando el archivo esté listo, toca «Guardar archivo». También te sirve de copia, por si el navegador borra tus datos.": "Ici, quand le fichier est prêt, touchez « Enregistrer le fichier ». Il vous sert aussi de copie, au cas où le navigateur effacerait vos données.",
+  "Aquí la versión nueva se descarga sola y se pone la próxima vez que abras la app.": "Ici, la nouvelle version se télécharge toute seule et s’installe à la prochaine ouverture de l’appli.",
   "Pones: {needs}. Obtienes: {label}.": "Vous mettez : {needs}. Vous obtenez : {label}.",
   "Agregar un mundo para probar": "Ajouter un monde pour essayer",
   "Probar en {name}": "Essayer dans {name}",
   "Probar": "Essayer",
+  "Esto es de la app de PC y de Android.": "Ceci est dans l’appli PC et l’appli Android.",
   "Esto es de la app de PC.": "Ceci est dans l’appli PC.",
   "Paso por paso": "Étape par étape",
   "Cuándo sirve": "Quand c’est utile",
@@ -1011,15 +1016,16 @@ export default {
   // ui/src/screens/guide/KeyboardPage.jsx
   "a||entre dos teclas: del 1 al 9": "à",
 
-  // ui/src/screens/guide/PcOnly.jsx
-  "Solo en la PC": "Sur PC uniquement",
-
   // ui/src/screens/guide/StepNav.jsx
   "Anterior:": "Précédent :",
   "Siguiente:": "Suivant :",
 
   // ui/src/screens/guide/feature-search.mjs
   "a al algo aqui asi busco buscar como con cual cuando de deje del donde el ella ellos en encontrar encuentro es esa ese eso esta estan este esto estoy fue guarde ha hacer hago hay la las le lo los me mi mis mio mucho muy necesito no nos o para pero poder por porque puedo puse que quiero se ser si sin sobre son su sus tengo tu tus un una unas uno unos va voy y ya yo||las palabras que sobran al buscar, como \"quiero\" o \"dónde\"": "a au aux avec ca ce ces cet cette chercher cherche comme comment dans de des deja du elle elles en endroit ensuite est et etre faire fais fait il ils j je jusqu l la laisser le les leur lui m ma mais me mes mettre mis mon moi ne nous on ou par pas peux pour pourquoi quand que quel quelle qui sa se ses si son sont sur suis ta te tes ton tres trouver trouve tu un une unes uns va vais veux voir vous y",
+
+  // ui/src/screens/guide/only-in.js
+  "Solo en PC y Android": "Sur PC et Android uniquement",
+  "Solo en la PC": "Sur PC uniquement",
 
   // ui/src/screens/guide/situations.mjs
   "Me morí": "Je suis mort",

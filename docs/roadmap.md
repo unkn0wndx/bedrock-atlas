@@ -78,6 +78,8 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] Sacar la versión con el botón (0.7.0) y publicar la app en la consola de Google (ADR 0019).
 - [ ] Probar la sincronización por carpeta en un teléfono de verdad. El plan A no sirvió (2026-12-22: OneDrive no apareció en el selector); falta el plan C (Google Drive en la PC y en el teléfono) o, si Drive no deja, el plan B con FolderSync o Autosync. Ver docs/android.md.
 - [ ] Pantalla para volver a una copia interna del teléfono (`atlas-pre-sync-…`). Hoy se vuelve atrás desde un respaldo de la PC.
+- [x] Versión web instalable, para el iPhone: compila, funciona sin internet y pasa mundos con archivos. Apagada. (ADR 0028)
+- [ ] Probarla en un iPhone y decidir si se publica (`docs/web.md`).
 
 ## Fase 6: Inicio, Guía y guías del juego
 

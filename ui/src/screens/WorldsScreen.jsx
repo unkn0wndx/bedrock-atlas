@@ -2,12 +2,12 @@
 // aviso de generación más nueva y mundos encontrados en esta PC. También exportar e importar
 // un mundo como archivo .atlas.json, editarlo y borrarlo.
 // Un mundo de cualquier plataforma se agrega con su semilla. En el teléfono no hay mundos de la
-// PC ni archivos: los de la PC llegan con la sincronización.
+// PC ni archivos: los de la PC llegan con la sincronización. En la web, con un archivo.
 // Agregar un mundo, de la lista o a mano, hace siempre lo mismo: se queda aquí y ofrece abrir su mapa.
 
 import { useEffect, useRef, useState } from 'react';
 import { atlas } from '../api/atlas.js';
-import { useCapabilities } from '../api/capabilities.js';
+import { useCapabilities, usePlatform } from '../api/capabilities.js';
 import { compareVersions, loadGenVersions, newerGenFor } from '../api/generations.js';
 import { calmBehavior } from '../components/calm-scroll.js';
 import { copyText } from '../components/clipboard.js';
@@ -42,6 +42,7 @@ const sameFolder = (a, b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCas
  */
 export default function WorldsScreen({ worlds, currentWorldId, params = null, onOpenWorld, onNavigate, onWorldsChanged }) {
   const caps = useCapabilities();
+  const platform = usePlatform();
   const [genVersions, setGenVersions] = useState(null);
   const [newestGen, setNewestGen] = useState(null);
   const [detected, setDetected] = useState(null);
@@ -209,7 +210,9 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
               {count
                 ? caps.localWorlds
                   ? tn(count, '{n} mundo. Los mapas se calculan en esta PC, sin internet.', '{n} mundos. Los mapas se calculan en esta PC, sin internet.')
-                  : tn(count, '{n} mundo. Los mapas se calculan en este teléfono, sin internet.', '{n} mundos. Los mapas se calculan en este teléfono, sin internet.')
+                  : platform === 'web'
+                    ? tn(count, '{n} mundo. Los mapas se calculan en este dispositivo, sin internet.', '{n} mundos. Los mapas se calculan en este dispositivo, sin internet.')
+                    : tn(count, '{n} mundo. Los mapas se calculan en este teléfono, sin internet.', '{n} mundos. Los mapas se calculan en este teléfono, sin internet.')
                 : caps.localWorlds
                   ? t('Todavía no tienes mundos. Agrega uno de los de esta PC, aquí abajo, o escribe la semilla de uno de consola o teléfono.')
                   : t('Todavía no tienes mundos. Elige cómo empezar.')}
@@ -244,10 +247,15 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
         {firstSteps && (
           <FirstSteps
             onAdd={() => setAddForm({ from: null })}
-            onSync={() => {
-              onNavigate('settings');
-              showSyncSection();
-            }}
+            onSync={
+              caps.sync
+                ? () => {
+                    onNavigate('settings');
+                    showSyncSection();
+                  }
+                : null
+            }
+            onImport={caps.worldFiles ? importer.importWorld : null}
           />
         )}
 
@@ -343,8 +351,8 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
   );
 }
 
-/** La primera vez en el teléfono: escribir un mundo o traer los de la PC. */
-function FirstSteps({ onAdd, onSync }) {
+/** La primera vez en el teléfono o en la web: escribir un mundo, o traer los que ya se tienen. */
+function FirstSteps({ onAdd, onSync, onImport }) {
   return (
     <div className="first-steps">
       <button type="button" className="first-step" onClick={onAdd}>
@@ -356,15 +364,28 @@ function FirstSteps({ onAdd, onSync }) {
           <span className="small muted">{t('Juegues donde juegues: PC, Xbox, PlayStation, Nintendo Switch o teléfono.')}</span>
         </span>
       </button>
-      <button type="button" className="first-step" onClick={onSync}>
-        <span className="first-step-icon">
-          <Icon name="monitor" size={22} strokeWidth={2} />
-        </span>
-        <span className="first-step-text">
-          <span className="strong">{t('Traer mis mundos de la PC')}</span>
-          <span className="small muted">{t('Si ya usas Bedrock Atlas en la PC: llegan con sus marcas y marcadores. Se configura en Ajustes, en Sincronización.')}</span>
-        </span>
-      </button>
+      {onSync && (
+        <button type="button" className="first-step" onClick={onSync}>
+          <span className="first-step-icon">
+            <Icon name="monitor" size={22} strokeWidth={2} />
+          </span>
+          <span className="first-step-text">
+            <span className="strong">{t('Traer mis mundos de la PC')}</span>
+            <span className="small muted">{t('Si ya usas Bedrock Atlas en la PC: llegan con sus marcas y marcadores. Se configura en Ajustes, en Sincronización.')}</span>
+          </span>
+        </button>
+      )}
+      {onImport && (
+        <button type="button" className="first-step" data-spot="import-world" onClick={onImport}>
+          <span className="first-step-icon">
+            <WorldFileIcon name="import" size={22} strokeWidth={2} />
+          </span>
+          <span className="first-step-text">
+            <span className="strong">{t('Importar mundo')}</span>
+            <span className="small muted">{t('Con el archivo .atlas.json que exportaste en la PC o guardaste como copia. Llega con sus marcas y marcadores.')}</span>
+          </span>
+        </button>
+      )}
     </div>
   );
 }

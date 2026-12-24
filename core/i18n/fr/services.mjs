@@ -70,6 +70,17 @@ export default {
   "Google no dio el permiso ({message}).": "Google n’a pas donné l’autorisation ({message}).",
   "No se pudo conectar con Google.": "Impossible de se connecter à Google.",
 
+  // app/web/files.mjs
+  "Ese archivo ya no está listo. Vuelve a exportar el mundo.": "Ce fichier n’est plus prêt. Exportez de nouveau le monde.",
+  "No se encontró el archivo. Elígelo otra vez.": "Fichier introuvable. Choisissez-le de nouveau.",
+  "No se pudo leer el archivo: {message}": "Impossible de lire le fichier : {message}",
+
+  // app/web/updates.mjs
+  "No se pudo guardar la app para usarla sin internet. Ábrela otra vez con conexión.": "Impossible d’enregistrer l’appli pour l’utiliser sans internet. Rouvrez-la avec une connexion.",
+  "No se pudo buscar una versión nueva. Revisa tu conexión a internet.": "Impossible de rechercher une nouvelle version. Vérifiez votre connexion internet.",
+  "No se pudo descargar completa la versión nueva. Se vuelve a intentar más tarde; mientras, sigues con la que tienes.": "La nouvelle version n’a pas pu être téléchargée en entier. L’appli réessaiera plus tard ; en attendant, vous gardez la vôtre.",
+  "No se pudo abrir la versión nueva. Cierra la app por completo y ábrela otra vez.": "Impossible d’ouvrir la nouvelle version. Fermez complètement l’appli et rouvrez-la.",
+
   // core/backup/naming.mjs
   "Id de dispositivo no válido": "Identifiant d’appareil non valide",
   "Tipo de respaldo no válido: \"{kind}\"": "Type de sauvegarde non valide : \"{kind}\"",
@@ -139,6 +150,10 @@ export default {
   "Falta la versión de generación": "Il manque la version de génération",
   "Versión de generación no válida: \"{value}\"": "Version de génération non valide : \"{value}\"",
   "{label}: debe ser una fecha ISO 8601": "{label} : doit être une date ISO 8601",
+
+  // core/db/world-files.mjs
+  "Lo hizo una versión más nueva de la app: usa la generación {unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas para importarlo.": "Il a été créé par une version plus récente de l’appli : il utilise la génération {unknown}, que cette version ne connaît pas encore. Mettez à jour Bedrock Atlas pour l’importer.",
+  "No se pudo importar el archivo ({message}). Tus datos quedaron como estaban.": "Impossible d’importer le fichier ({message}). Vos données sont restées telles quelles.",
 
   // core/db/worlds.mjs
   "Plataforma": "Plateforme",
@@ -305,11 +320,9 @@ export default {
   "No se pudo restaurar el respaldo.": "Impossible de restaurer la sauvegarde.",
   "No está el archivo de tus datos (atlas.db).": "Le fichier de vos données (atlas.db) est introuvable.",
   "La generación \"{name}\" no existe. Elige una de la lista.": "La génération \"{name}\" n’existe pas. Choisissez-en une dans la liste.",
-  "Lo hizo una versión más nueva de la app: usa la generación {unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas para importarlo.": "Il a été créé par une version plus récente de l’appli : il utilise la génération {unknown}, que cette version ne connaît pas encore. Mettez à jour Bedrock Atlas pour l’importer.",
   "Mundo: faltan los datos": "Monde : données manquantes",
   "Falta la semilla": "Il manque la graine",
   "No se borró «{name}»: antes de borrar un mundo se guarda un respaldo y no se pudo. {message}": "« {name} » n’a pas été supprimé : une sauvegarde est faite avant de supprimer un monde et elle a échoué. {message}",
-  "No se pudo importar el archivo ({message}). Tus datos quedaron como estaban.": "Impossible d’importer le fichier ({message}). Vos données sont restées telles quelles.",
   "Esta versión de la app no se puede conectar con Google. Usa una carpeta compartida.": "Cette version de l’appli ne peut pas se connecter à Google. Utilisez un dossier partagé.",
   "Elige una carpeta completa para los respaldos": "Choisissez un dossier complet pour les sauvegardes",
   "No se pudo usar esa carpeta: {message}": "Impossible d’utiliser ce dossier : {message}",
@@ -322,7 +335,6 @@ export default {
   "Falta el archivo": "Il manque le fichier",
   "No se encontró el archivo. Puede que se haya movido o borrado.": "Fichier introuvable. Il a peut-être été déplacé ou supprimé.",
   "Eso no es un archivo": "Ce n’est pas un fichier",
-  "No se pudo leer el archivo: {message}": "Impossible de lire le fichier : {message}",
 
   // platform/desktop/sync-folder.mjs
   "No se encuentra la carpeta de sincronización. Si la moviste o le cambiaste el nombre, elígela otra vez. Si está en la nube o en otro disco, revisa que esté conectada.": "Le dossier de synchronisation est introuvable. Si vous l’avez déplacé ou renommé, choisissez-le de nouveau. S’il est dans le cloud ou sur un autre disque, vérifiez qu’il est connecté.",
@@ -356,6 +368,7 @@ export default {
   "La app del teléfono se actualiza instalando la versión nueva.": "L’appli du téléphone se met à jour en installant la nouvelle version.",
   "Almacenamiento privado de la app": "Stockage privé de l’appli",
   "Falta la base de datos": "Il manque la base de données",
+  "Esto no está en la versión web de la app.": "Ceci n’est pas dans la version web de l’appli.",
   "Teléfono": "Téléphone",
   "Tus datos son de una versión más nueva de la app. Actualízala para abrirlos.": "Vos données viennent d’une version plus récente de l’appli. Mettez-la à jour pour les ouvrir.",
   "No se borró «{name}»: antes de borrar un mundo se guarda una copia y no se pudo. {message}": "« {name} » n’a pas été supprimé : une copie est enregistrée avant de supprimer un monde et elle a échoué. {message}",
@@ -372,4 +385,14 @@ export default {
   // platform/mobile/sync-folder.mjs
   "Tarjeta SD": "Carte SD",
   "La sincronización solo funciona en la app del teléfono (aquí no está el selector de carpetas).": "La synchronisation ne fonctionne que dans l’appli du téléphone (le sélecteur de dossiers n’existe pas ici).",
+
+  // platform/web/db-worker.mjs
+  "Dentro del navegador, en este dispositivo": "Dans le navigateur, sur cet appareil",
+
+  // platform/web/storage.mjs
+  "Bedrock Atlas ya está abierta en otra pestaña o ventana. Para no mezclar tus datos, solo se usa en una a la vez: cierra la otra y toca «Reintentar».": "Bedrock Atlas est déjà ouverte dans un autre onglet ou une autre fenêtre. Pour ne pas mélanger vos données, elle ne s’utilise que dans un seul à la fois : fermez l’autre et touchez « Réessayer ».",
+  "Este navegador no deja guardar tus datos aquí. Si es una ventana privada, abre la página en una normal. Si no, actualiza el navegador: en el iPhone hace falta iOS 16.4 o más nuevo.": "Ce navigateur ne permet pas d’enregistrer vos données ici. Si c’est une fenêtre privée, ouvrez la page dans une fenêtre normale. Sinon, mettez le navigateur à jour : sur iPhone, il faut iOS 16.4 ou plus récent.",
+  "No queda espacio para guardar, así que esto no se guardó. Libera espacio en el dispositivo y vuelve a intentarlo: lo que ya tenías sigue igual.": "Il n’y a plus d’espace, donc ceci n’a pas été enregistré. Libérez de l’espace sur l’appareil et réessayez : ce que vous aviez déjà n’a pas changé.",
+  "El navegador cerró el acceso a tus datos y no se pudieron volver a abrir. No se borró nada: cierra Bedrock Atlas por completo y ábrela otra vez.": "Le navigateur a fermé l’accès à vos données et elles n’ont pas pu être rouvertes. Rien n’a été supprimé : fermez complètement Bedrock Atlas et rouvrez-la.",
+  "El navegador cerró un momento el acceso a tus datos y esto quizá no se guardó. Ya se abrieron otra vez: revisa y vuelve a intentarlo.": "Le navigateur a fermé un instant l’accès à vos données et ceci n’a peut-être pas été enregistré. Elles sont de nouveau ouvertes : vérifiez et réessayez.",
 };

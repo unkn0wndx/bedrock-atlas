@@ -4,6 +4,11 @@ name: Página
 # del README: se copian aquí para no tenerlas dos veces en el repo.
 #
 # Antes de la primera vez: Settings › Pages › Source › GitHub Actions.
+#
+# La versión web de la app (docs/web.md) está apagada. Se enciende con la variable del repositorio
+# WEB_APP_VERSION, que dice qué versión publicada se pone en /app/ (por ejemplo v0.9.0). Sin ella, el
+# trabajo `web-app` no corre y se publica solo la página, como siempre. Con ella, si la app no compila
+# no se publica nada: en línea queda todo como estaba.
 
 on:
   push:
@@ -24,7 +29,41 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  web-app:
+    # Aparte y con permiso de solo lectura: aquí corren las dependencias de npm.
+    if: vars.WEB_APP_VERSION != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ vars.WEB_APP_VERSION }}
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+    steps:
+      - name: Tiene que ser una versión, no una rama
+        run: |
+          if ! [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::WEB_APP_VERSION tiene que ser el tag de una versión, como v0.9.0."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: refs/tags/${{ vars.WEB_APP_VERSION }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-app
+          path: dist-web
+          if-no-files-found: error
+
   pages:
+    needs: web-app
+    # Sin la app (apagada) se publica igual; si falló, no.
+    if: ${{ !cancelled() && (needs.web-app.result == 'success' || needs.web-app.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -44,6 +83,12 @@ jobs:
           cp -r site _site
           mkdir _site/img
           cp docs/screenshots/*.png build/icon.png _site/img/
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.web-app.result == 'success'
+        with:
+          name: web-app
+          path: _site/app
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

@@ -3,13 +3,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
-import { useCapabilities } from '../../api/capabilities.js';
+import { useCapabilities, usePlatform } from '../../api/capabilities.js';
 import { genForGame, loadGenVersions } from '../../api/generations.js';
 import { calmBehavior } from '../../components/calm-scroll.js';
 import Icon from '../../components/Icon.jsx';
 import WorldThumbnail from '../../components/WorldThumbnail.jsx';
 import { AddWorldForm } from '../dialogs/AddWorldDialog.jsx';
 import FeatureIcon from '../guide/FeatureIcon.jsx';
+import { FirstInstallNotice } from './WebNotices.jsx';
 import { perLanguage, t } from '../../../../core/i18n/index.mjs';
 
 /** Lo escrito en el formulario, mientras la app siga abierta: desde aquí se puede ir a la Guía y volver. */
@@ -120,6 +121,7 @@ function FoundWorlds({ headingRef, genVersions, busy, setBusy, onAdded }) {
  */
 export default function FirstWorld({ onNavigate, onOpenWorld, onWorldsChanged }) {
   const caps = useCapabilities();
+  const platform = usePlatform();
   const [genVersions, setGenVersions] = useState(null);
   const [busy, setBusy] = useState(false);
   const foundRef = useRef(null);
@@ -140,6 +142,7 @@ export default function FirstWorld({ onNavigate, onOpenWorld, onWorldsChanged })
     <div className="screen home-first">
       <div className="home-sheet">
         <div className="home-sheet-main">
+          {platform === 'web' && <FirstInstallNotice />}
           <h1 className="page-title">{t('Aquí va tu mundo')}</h1>
           <p className="page-lead">{t('El mapa está en blanco hasta que le des una semilla.')}</p>
           <AddWorldForm
@@ -160,13 +163,27 @@ export default function FirstWorld({ onNavigate, onOpenWorld, onWorldsChanged })
           {caps.localWorlds ? (
             <FoundWorlds headingRef={foundRef} genVersions={genVersions} busy={busy} setBusy={setBusy} onAdded={onAdded} />
           ) : (
-            <button type="button" className="home-row home-first-link" onClick={() => onNavigate('settings', { spot: 'syncFolder', returnTo: HERE() })}>
+            caps.sync && (
+              <button type="button" className="home-row home-first-link" onClick={() => onNavigate('settings', { spot: 'syncFolder', returnTo: HERE() })}>
+                <span className="home-row-icon" aria-hidden="true">
+                  <FeatureIcon icon="devices" />
+                </span>
+                <span className="home-row-text">
+                  <span className="strong">{t('¿Ya la usas en la PC?')}</span>
+                  <span className="home-row-meta">{t('Une este teléfono con tu PC y llegan tus mundos.')}</span>
+                </span>
+                <Icon name="arrowRight" size={16} color="var(--muted)" />
+              </button>
+            )
+          )}
+          {!caps.localWorlds && caps.worldFiles && (
+            <button type="button" className="home-row home-first-link" onClick={() => onNavigate('worlds', { spot: 'import-world', returnTo: HERE() })}>
               <span className="home-row-icon" aria-hidden="true">
-                <FeatureIcon icon="devices" />
+                <FeatureIcon icon="file_down" />
               </span>
               <span className="home-row-text">
-                <span className="strong">{t('¿Ya la usas en la PC?')}</span>
-                <span className="home-row-meta">{t('Une este teléfono con tu PC y llegan tus mundos.')}</span>
+                <span className="strong">{t('¿Ya tienes un mundo guardado?')}</span>
+                <span className="home-row-meta">{t('Tráelo con su archivo .atlas.json, de la PC o de una copia.')}</span>
               </span>
               <Icon name="arrowRight" size={16} color="var(--muted)" />
             </button>

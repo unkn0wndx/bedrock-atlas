@@ -29,6 +29,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build:ui
+      - run: npm run build:web
 
   windows:
     # La app como la recibe la gente: empaquetada y en Windows. Así un error de empaquetado se ve aquí

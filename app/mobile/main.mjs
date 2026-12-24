@@ -13,12 +13,16 @@
 
 import { App } from '@capacitor/app';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
-import { installMobileAtlas, notifyWorker } from './bridge.mjs';
+import { createWorkerAtlas, notifyWorker } from './bridge.mjs';
 import { nativeFolderHost } from './folder-access.mjs';
 import { nativeGoogleHost } from './google-access.mjs';
+import { createStorageCare } from './storage-care.mjs';
 
 const folderHost = nativeFolderHost();
-const { worker } = installMobileAtlas({ host: folderHost && { ...folderHost, ...nativeGoogleHost() } });
+const worker = new Worker(new URL('../../platform/mobile/db-worker.mjs', import.meta.url), { type: 'module', name: 'atlas-datos' });
+const storageCare = createStorageCare(navigator.storage);
+storageCare.ask();
+window.atlas = createWorkerAtlas(worker, { host: folderHost && { ...folderHost, ...nativeGoogleHost() }, storageCare });
 document.documentElement.dataset.platform = 'android';
 
 if (Capacitor.isNativePlatform()) {

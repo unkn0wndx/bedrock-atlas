@@ -1295,8 +1295,8 @@ export const FEATURES = perLanguage(() => Object.freeze([
     words: t('telefono celular google cuenta drive onedrive compartida pc unir conectar nube sincronizacion'),
     asks: [t('quiero verlo en mi teléfono'), t('uso dos computadoras')],
     open: { screen: 'settings', spot: 'syncFolder' },
-    requires: null,
-    covers: ['setting:syncFolder', 'cap:googleDrive'],
+    requires: 'sync',
+    covers: ['setting:syncFolder', 'cap:googleDrive', 'cap:sync'],
   },
   {
     id: 'sync-now',
@@ -1317,7 +1317,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     words: t('actualizar cambios traer mandar'),
     asks: [t('no me aparecen los cambios')],
     open: { screen: 'settings', spot: 'sync-now' },
-    requires: null,
+    requires: 'sync',
     covers: [],
   },
   {
@@ -1339,7 +1339,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     words: t('nombre apagar desconectar google error lista conectados equipo'),
     asks: [t('quiero apagar la sincronización')],
     open: { screen: 'settings', spot: 'deviceName' },
-    requires: null,
+    requires: 'sync',
     covers: ['setting:deviceName'],
   },
 
@@ -1550,7 +1550,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     when: [t('Quieres lo último, o algo que ya se corrigió.')],
     steps: [
       [t('Ve a Ajustes'), t('En Actualizaciones, toca «Buscar ahora».')],
-      [t('Reinicia'), t('Cuando termine de descargar, toca «Reiniciar e instalar». Antes guarda un respaldo.')],
+      [t('Reinicia'), t('Cuando termine de descargar, toca «Reiniciar e instalar». En la PC, antes guarda un respaldo.')],
       [t('O déjala sola'), t('Con «Buscar al abrir» prendido, se descarga en segundo plano.')],
     ],
     words: t('instalar nueva reiniciar descargar version'),

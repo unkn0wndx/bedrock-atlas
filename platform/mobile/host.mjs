@@ -24,9 +24,11 @@ import { t } from '../../core/i18n/index.mjs';
  * - write(uri, name, text)        → { size, mode }: escribe (o reemplaza) el archivo y borra sus copias.
  * - forget(uri)                   → suelta el permiso de una carpeta que ya no se usa.
  * - googleAvailable()             → boolean: ¿el teléfono tiene los servicios de Google?
+ * - readFile(file)                → en la web: los bytes del archivo que se eligió con dialog.openFile (Uint8Array).
+ * - saveFile(file, text)          → en la web: guarda el archivo en la ventana, listo para dialog.deliverFile.
  * - googleToken(rejected)         → el acceso a la carpeta oculta de Google Drive, sin mostrar nada.
  */
-export const HOST_OPS = Object.freeze(['device', 'access', 'describe', 'list', 'read', 'write', 'forget', 'googleAvailable', 'googleToken']);
+export const HOST_OPS = Object.freeze(['device', 'access', 'describe', 'list', 'read', 'write', 'forget', 'googleAvailable', 'googleToken', 'readFile', 'saveFile']);
 
 /** Eventos de la ventana: la app volvió al frente o se fue al fondo. */
 export const HOST_EVENTS = Object.freeze(['foreground', 'background']);
@@ -98,6 +100,18 @@ export function createFolderPort(call) {
     forget: async (uri) => {
       await call('forget', uri);
     },
+  };
+}
+
+/**
+ * Los archivos .atlas.json en la web: el Worker no puede abrir ni guardar archivos de la persona, así que
+ * se los pide a la ventana por su nombre (app/web/files.mjs).
+ * @param {(op: string, ...args: any[]) => Promise<any>} call
+ */
+export function createFilePort(call) {
+  return {
+    read: (file) => call('readFile', file),
+    save: async (file, text) => Number(await call('saveFile', file, text)),
   };
 }
 

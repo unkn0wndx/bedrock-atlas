@@ -49,13 +49,11 @@ import {
   withConflicts,
 } from '../../core/sync/index.mjs';
 import { createPortSync } from '../../core/sync/port-sync.mjs';
+import { assertKnownGenVersions, checkImportOptions, importWorldFile, previewWorldFile, worldFileText } from '../../core/db/world-files.mjs';
 import {
   WORLD_FILE_MAX_BYTES,
-  buildWorldFile,
   parseWorldFile,
-  serializeWorldFile,
   withWorldFileExtension,
-  worldFileCounts,
 } from '../../core/worlds/atlas-file.mjs';
 import { compareVersions, loadEngine, toSeed } from '../../engine/index.mjs';
 import { backupFilePath, defaultBackupFolder, listBackupFiles, removeStaleTemps, writeBackup } from './backups.mjs';
@@ -824,16 +822,7 @@ export async function createServices({
   }
 
   /** Un archivo con una generación que este motor no conoce viene de una versión más nueva de la app. */
-  async function assertKnownGenVersions(file) {
-    const known = await knownGenVersions();
-    const used = [file.world.genVersion, ...file.marks.map((m) => m.genVersion), ...file.snapshots.map((s) => s.genVersion)];
-    const unknown = used.find((v) => !known.has(v));
-    if (unknown) {
-      throw new Error(
-        t('Lo hizo una versión más nueva de la app: usa la generación {unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas para importarlo.', { unknown }),
-      );
-    }
-  }
+  const checkGenVersions = async (file) => assertKnownGenVersions(file, await knownGenVersions());
 
   // ---------------------------------------------------------------- contrato
 
@@ -909,61 +898,26 @@ export async function createServices({
         exclusive(async () => {
           const rep = r();
           const target = exportTarget(filePath, env);
-          const data = rep.transfer.exportData(id);
-          const file = buildWorldFile({ appVersion, exportedAt: now().toISOString(), ...data });
-          const sizeBytes = writeTextAtomic(target, serializeWorldFile(file));
-          return { file: target, sizeBytes, counts: worldFileCounts(file) };
+          const { text, counts } = worldFileText(rep, id, { appVersion, exportedAt: now().toISOString() });
+          const sizeBytes = writeTextAtomic(target, text);
+          return { file: target, sizeBytes, counts };
         }),
 
       previewImport: (filePath) =>
         exclusive(async () => {
-          const rep = r();
           const file = readWorldFileAt(filePath);
-          await assertKnownGenVersions(file);
-          const { name, seed, platform, gameVersion, genVersion } = file.world;
-          return {
-            format: file.format,
-            exportedAt: file.exportedAt,
-            world: { name, seed, platform, gameVersion, genVersion },
-            counts: worldFileCounts(file),
-            sameSeed: rep.worlds
-              .list()
-              .filter((w) => w.seed === seed)
-              .map((w) => ({ id: w.id, name: w.name })),
-          };
+          await checkGenVersions(file);
+          return previewWorldFile(r(), file);
         }),
 
       import: (filePath, options) =>
         afterChange(exclusive(async () => {
-          const rep = r();
-          if (!isObject(options) || !['new', 'merge'].includes(options.mode)) {
-            throw new Error(t('Elige si el archivo se agrega como mundo nuevo o se une con uno tuyo'));
-          }
+          checkImportOptions(options);
           // Primero todo lo que puede fallar sin tocar nada: el archivo y el mundo destino.
           const file = readWorldFileAt(filePath);
-          await assertKnownGenVersions(file);
-          if (options.mode === 'merge') {
-            const target = rep.worlds.get(options.targetWorldId);
-            if (!target) throw new Error(t('No existe el mundo con el que quieres unir el archivo'));
-            if (target.seed !== file.world.seed) {
-              throw new Error(t('No se puede unir con «{name}»: tiene otra semilla. Solo se unen mundos con la misma semilla.', { name: target.name }));
-            }
-          }
+          await checkGenVersions(file);
           // Respaldo de todo antes de cambiar nada; nunca se borra solo (no rota).
-          const safety = await makeBackup('pre-import');
-          let result;
-          try {
-            result = rep.transfer.importFile(file, { mode: options.mode, targetWorldId: options.targetWorldId ?? null });
-          } catch (error) {
-            throw new Error(t('No se pudo importar el archivo ({message}). Tus datos quedaron como estaban.', { message: error.message }));
-          }
-          return {
-            world: rep.worlds.get(result.worldId),
-            mode: options.mode,
-            added: result.added,
-            updated: result.updated,
-            safetyBackupId: safety.id,
-          };
+          return importWorldFile(r(), file, options, async () => (await makeBackup('pre-import')).id);
         })),
     },
 

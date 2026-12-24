@@ -167,6 +167,12 @@ export default {
   "{n} foto": "{n} foto",
   "{n} fotos": "{n} fotos",
 
+  // ui/src/components/install-hint.js
+  "En Safari, abre el menú Compartir y elige «Agregar a pantalla de inicio». Después, ábrela siempre desde su ícono.": "No Safari, abra o menu Compartilhar e escolha “Adicionar à Tela de Início”. Depois, abra sempre pelo ícone.",
+  "En el menú del navegador, elige «Instalar» o «Agregar a pantalla de inicio».": "No menu do navegador, escolha “Instalar” ou “Adicionar à tela inicial”.",
+  "Safari puede borrar lo que guardan las páginas que no abres en varios días; una app en tu pantalla de inicio está más segura. Empieza vacía: lo que ya anotaste aquí, pásalo con un archivo.": "O Safari pode apagar o que as páginas salvam quando você passa vários dias sem abri-las; um app na sua Tela de Início fica mais seguro. Ele começa vazio: o que você já anotou aqui, passe com um arquivo.",
+  "Abre como una app, también sin internet, y es más difícil que el navegador borre lo que guardas.": "Abre como um app, também sem internet, e é mais difícil o navegador apagar o que você salva.",
+
   // ui/src/components/map-image.js
   "No se pudo crear la imagen": "Não foi possível criar a imagem",
 
@@ -304,8 +310,14 @@ export default {
   "Se guardan dentro de la app, en este teléfono. Si desinstalas la app o borras sus datos desde los ajustes del teléfono, se pierden, salvo lo que ya se pasó a tus otros dispositivos con la sincronización.": "Ficam salvos dentro do app, neste celular. Se você desinstalar o app ou apagar os dados dele nas configurações do celular, eles se perdem, menos o que já foi para seus outros dispositivos pela sincronização.",
   "El sistema también podría borrarlos si al teléfono le falta espacio. Enciende la sincronización y queda una copia fuera.": "O sistema também pode apagá-los se faltar espaço no celular. Ligue a sincronização e fica uma cópia fora dele.",
   "Bedrock Atlas {version}": "Bedrock Atlas {version}",
+  "Se guardan solo en este navegador, en este dispositivo. Si borras los datos del sitio o quitas la app, se pierden. Guarda de vez en cuando una copia de cada mundo con «Exportar a un archivo», en Mis mundos.": "Ficam só neste navegador, neste dispositivo. Se você apagar os dados do site ou remover o app, eles se perdem. De vez em quando, salve uma cópia de cada mundo com “Exportar para um arquivo”, em Meus mundos.",
+  "El navegador no prometió conservarlos: podría borrarlos si falta espacio o si pasas mucho tiempo sin abrir la app.": "O navegador não prometeu conservá-los: pode apagá-los se faltar espaço ou se você passar muito tempo sem abrir o app.",
+  "Ir a Mis mundos": "Ir para Meus mundos",
+  "Instalarla": "Instalar",
   "Actualizaciones": "Atualizações",
   "Versión": "Versão",
+  "Abriendo la versión nueva…": "Abrindo a versão nova…",
+  "Se pone sola la próxima vez que abras la app, o ahora si quieres. Lo que anotaste no cambia.": "Ela é instalada sozinha na próxima vez que você abrir o app, ou agora se quiser. O que você anotou não muda.",
   "La app se cierra, guarda su respaldo y se abre ya actualizada. Si no reinicias ahora, se instala sola al cerrarla.": "O app fecha, faz o backup e abre já atualizado. Se não reiniciar agora, ele se instala sozinho quando você fechar.",
   "Buscando…": "Procurando…",
   "Buscar ahora": "Procurar agora",
@@ -322,6 +334,8 @@ export default {
   "Listo: {name} ahora usa la generación {target}.": "Pronto: {name} agora usa a geração {target}.",
   "{n} mundo. Los mapas se calculan en esta PC, sin internet.": "{n} mundo. Os mapas são calculados neste PC, sem internet.",
   "{n} mundos. Los mapas se calculan en esta PC, sin internet.": "{n} mundos. Os mapas são calculados neste PC, sem internet.",
+  "{n} mundo. Los mapas se calculan en este dispositivo, sin internet.": "{n} mundo. Os mapas são calculados neste dispositivo, sem internet.",
+  "{n} mundos. Los mapas se calculan en este dispositivo, sin internet.": "{n} mundos. Os mapas são calculados neste dispositivo, sem internet.",
   "{n} mundo. Los mapas se calculan en este teléfono, sin internet.": "{n} mundo. Os mapas são calculados neste celular, sem internet.",
   "{n} mundos. Los mapas se calculan en este teléfono, sin internet.": "{n} mundos. Os mapas são calculados neste celular, sem internet.",
   "Todavía no tienes mundos. Agrega uno de los de esta PC, aquí abajo, o escribe la semilla de uno de consola o teléfono.": "Você ainda não tem mundos. Adicione um deste PC, aqui embaixo, ou digite a seed de um de console ou celular.",
@@ -338,6 +352,7 @@ export default {
   "Juegues donde juegues: PC, Xbox, PlayStation, Nintendo Switch o teléfono.": "Onde quer que você jogue: PC, Xbox, PlayStation, Nintendo Switch ou celular.",
   "Traer mis mundos de la PC": "Trazer meus mundos do PC",
   "Si ya usas Bedrock Atlas en la PC: llegan con sus marcas y marcadores. Se configura en Ajustes, en Sincronización.": "Se você já usa o Bedrock Atlas no PC: eles chegam com as marcações e marcadores. Configure em Configurações, em Sincronização.",
+  "Con el archivo .atlas.json que exportaste en la PC o guardaste como copia. Llega con sus marcas y marcadores.": "Com o arquivo .atlas.json que você exportou no PC ou salvou como cópia. Ele chega com suas marcas e marcadores.",
   "abierto {when}": "aberto {when}",
   "todavía sin abrir": "ainda não aberto",
   "Editar": "Editar",
@@ -403,15 +418,24 @@ export default {
 
   // ui/src/screens/dialogs/ExportWorldDialog.jsx
   "Exportar mundo": "Exportar mundo",
+  "Tu archivo está listo": "Seu arquivo está pronto",
   "Mundo exportado": "Mundo exportado",
   "No se pudo exportar": "Não foi possível exportar",
+  "Lleva {name} con todo lo que anotaste en él.": "Ele leva {name} com tudo o que você anotou nele.",
   "Guardamos {name} con todo lo que anotaste en él.": "Salvamos {name} com tudo o que você anotou nele.",
   "No pudimos guardar el archivo de {name}.": "Não conseguimos salvar o arquivo de {name}.",
+  "Se descargó: lo encuentras en las descargas de tu navegador.": "Baixado: você o encontra nos downloads do seu navegador.",
+  "Listo. Está en la app o la carpeta que elegiste.": "Pronto. Está no app ou na pasta que você escolheu.",
+  "Todavía no está guardado. Toca «Guardar archivo» y elige dónde: en Archivos, en tu nube o en un mensaje para ti.": "Ainda não está salvo. Toque em “Salvar arquivo” e escolha onde: em Arquivos, na sua nuvem ou em uma mensagem para você.",
+  "Para traerlo de vuelta, o abrirlo en la PC, usa «Importar mundo» en Mis mundos.": "Para trazê-lo de volta, ou abri-lo no PC, use “Importar mundo” em Meus mundos.",
+  "Guardar otra vez": "Salvar de novo",
+  "Guardar archivo": "Salvar arquivo",
   "Dónde quedó": "Onde ficou",
   "Para pasarlo a otra PC, copia el archivo allá y usa «Importar mundo» en Mis mundos. Lo puedes agregar como mundo nuevo o unirlo con el mismo mundo sin borrar nada.": "Para levar a outro PC, copie o arquivo para lá e use “Importar mundo” em Meus mundos. Você pode adicionar como mundo novo ou juntar com o mesmo mundo sem apagar nada.",
   "No se pudo abrir la carpeta: {error}": "Não foi possível abrir a pasta: {error}",
   "Mostrar en la carpeta": "Mostrar na pasta",
   "Tus datos no cambiaron. Prueba en otra carpeta, por ejemplo Documentos o una memoria USB.": "Seus dados não mudaram. Tente em outra pasta, por exemplo Documentos ou um pen drive.",
+  "Tus datos no cambiaron.": "Seus dados não mudaram.",
   "Elegir otro lugar": "Escolher outro lugar",
 
   // ui/src/screens/dialogs/GenChangeDialog.jsx
@@ -427,6 +451,7 @@ export default {
   "Hacemos un respaldo de todo antes del cambio, por si quieres volver.": "Fazemos um backup de tudo antes da mudança, caso você queira voltar.",
   "El mapa pasa a calcularse con {target}. Algunas estructuras pueden cambiar de lugar.": "O mapa passa a ser calculado com {target}. Algumas estruturas podem mudar de lugar.",
   "Tus marcas no se borran: las que ya no coincidan quedan aparte para que decidas qué hacer con ellas.": "Suas marcações não são apagadas: as que não baterem mais ficam separadas para você decidir o que fazer.",
+  "No hay forma de volver a la generación {from}. Si no estás seguro, antes guarda una copia con «Exportar a un archivo».": "Não há como voltar à geração {from}. Se não tiver certeza, antes salve uma cópia com “Exportar para um arquivo”.",
   "En el teléfono todavía no hay forma de volver a la generación {from}.": "No celular ainda não dá para voltar à geração {from}.",
   "Lo que ya exploraste en el juego no cambia: esos terrenos se quedan como se generaron. El mapa nuevo acierta en las zonas que todavía no visitas.": "O que você já explorou no jogo não muda: esses terrenos ficam como foram gerados. O mapa novo acerta nas áreas que você ainda não visitou.",
   "No se pudo cambiar la generación: {error} Tu mapa sigue en {from}.": "Não foi possível mudar a geração: {error} Seu mapa continua na {from}.",
@@ -449,6 +474,7 @@ export default {
   "Crea otro mundo con todo lo del archivo, aparte de los que ya tienes.": "Cria outro mundo com tudo do arquivo, separado dos que você já tem.",
   "Se agregará como un mundo nuevo, con todo lo que trae el archivo.": "Será adicionado como um mundo novo, com tudo o que o arquivo traz.",
   "No se borra nada: lo que ya tienes se queda. Antes de importar guardamos un respaldo de todo, por si quieres volver.": "Nada é apagado: o que você já tem continua. Antes de importar salvamos um backup de tudo, caso você queira voltar.",
+  "No se borra nada: lo que ya tienes se queda.": "Nada é apagado: o que você já tem continua.",
   "Respaldando e importando.": "Fazendo backup e importando.",
   "Importando…": "Importando…",
   "Unir mundos": "Juntar mundos",
@@ -471,6 +497,7 @@ export default {
   "No anotaste nada en este mundo todavía.": "Você ainda não anotou nada neste mundo.",
   "Tienes la sincronización encendida: también se borra en tus otros dispositivos.": "A sincronização está ligada: ele também é excluído nos seus outros dispositivos.",
   "Antes de borrarlo guardamos un respaldo de todo. Si te arrepientes, lo encuentras en Respaldos.": "Antes de excluir salvamos um backup de tudo. Se você se arrepender, ele está em Backups.",
+  "No hay forma de deshacerlo. Si quieres conservarlo, antes guarda una copia con «Exportar a un archivo».": "Não dá para desfazer. Se quiser guardá-lo, antes salve uma cópia com “Exportar para um arquivo”.",
   "En el teléfono todavía no hay forma de deshacerlo.": "No celular ainda não dá para desfazer.",
   "No se pudo borrar: {error}": "Não foi possível excluir: {error}",
   "Borrando…": "Excluindo…",
@@ -572,6 +599,8 @@ export default {
   "Dibujar mi mapa": "Desenhar meu mapa",
   "¿Ya la usas en la PC?": "Já usa no PC?",
   "Une este teléfono con tu PC y llegan tus mundos.": "Ligue este celular ao seu PC e seus mundos chegam.",
+  "¿Ya tienes un mundo guardado?": "Já tem um mundo salvo?",
+  "Tráelo con su archivo .atlas.json, de la PC o de una copia.": "Traga-o com o arquivo .atlas.json, do PC ou de uma cópia.",
   "Primero quiero ver qué hace la app": "Primeiro quero ver o que o app faz",
   "La Guía, con todo paso por paso.": "O Guia, com tudo passo a passo.",
 
@@ -606,6 +635,7 @@ export default {
   "Coordenadas": "Coordenadas",
   "Ir a X {x}, Z {z}": "Ir para X {x}, Z {z}",
   "En el mapa de {name}, {dimension}": "No mapa de {name}, {dimension}",
+  "Solo en PC y Android. {summary}": "Só no PC e no Android. {summary}",
   "Solo en la PC. {summary}": "Só no PC. {summary}",
   "Cómo se usa: {title}": "Como se usa: {title}",
   "Lo que anotaste en {name}": "O que você anotou em {name}",
@@ -616,6 +646,14 @@ export default {
   "Seguir": "Continuar",
   "Vuelve al mapa, justo donde lo dejaste.": "Volte ao mapa, bem onde você parou.",
   "Barra rápida": "Barra rápida",
+
+  // ui/src/screens/home/WebNotices.jsx
+  "Agrégala a tu pantalla de inicio": "Adicione à sua Tela de Início",
+  "Entendido": "Entendi",
+  "Hay cambios sin copia": "Há mudanças sem cópia",
+  "Guarda una copia de este mundo": "Salve uma cópia deste mundo",
+  "Lo que anotas solo está en este navegador. Guarda un archivo en otro lado, como Archivos o tu correo: si algo se borra, lo traes con «Importar mundo».": "O que você anota só está neste navegador. Salve um arquivo em outro lugar, como Arquivos ou seu e-mail: se algo for apagado, traga de volta com “Importar mundo”.",
+  "Guardar una copia": "Salvar uma cópia",
 
   // ui/src/screens/home/home-data.mjs
   "una aldea": "uma vila",
