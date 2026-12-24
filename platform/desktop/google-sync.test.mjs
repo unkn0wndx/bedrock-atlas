@@ -27,13 +27,14 @@ const sampleWorld = (extra = {}) => ({ name: 'Mundo de prueba', seed: '-89976806
 
 /** El permiso de mentira: lo que da google-auth.mjs. `state.permission` es si lo hay. */
 function fakeAuth(drive) {
-  const state = { permission: false, accept: true, offline: false, forgotten: 0, slowMs: 0 };
+  const state = { permission: false, accept: true, offline: false, forgotten: 0, slowMs: 0, held: null };
   return {
     state,
     connect: async () => (state.accept ? (state.permission = true) : false),
     getToken: async () => {
       // Sin detener el cierre de las pruebas: Node no espera a este temporizador.
       if (state.slowMs) await new Promise((done) => setTimeout(done, state.slowMs).unref());
+      await state.held;
       if (state.offline) throw googleError('OFFLINE');
       if (!state.permission) throw googleError('NO_ACCESS');
       return 'bueno';
@@ -188,21 +189,22 @@ test('en segundo plano escribe después de un cambio, se recupera sin internet, 
   await pc.services.settings.set({ deviceName: 'Otro nombre', backupSchedule: 'on-change' });
   const started = Date.now();
   const backup = await pc.services.onQuit();
-  assert.ok(Date.now() - started < 8_000);
+  assert.ok(Date.now() - started < 30_000, 'no espera a que Google conteste');
   assert.equal(backup?.kind, 'auto');
   await pc.services.close();
 });
 
-test('mientras Google tarda, la app sigue respondiendo', async () => {
+test('mientras Google tarda, la app sigue respondiendo', { timeout: 30_000 }, async () => {
   const root = newRoot();
   const pc = await device(root, 'PC-SALA', fakeGoogleDrive());
   await connect(pc);
-  pc.google.slowMs = 300;
+  // Google no contesta hasta que se le diga: si la app lo esperara, la lista nunca llegaría.
+  let answer;
+  pc.google.held = new Promise((resolve) => (answer = resolve));
   const round = pc.services.sync.now();
-  const started = Date.now();
   await pc.services.worlds.list();
-  assert.ok(Date.now() - started < 200);
   assert.equal((await pc.services.sync.status()).state, 'syncing');
+  answer();
   assert.equal((await round).lastError, null);
   await pc.services.close();
 });

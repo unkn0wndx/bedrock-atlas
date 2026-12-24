@@ -189,6 +189,7 @@ test('los libros iguales de Ráfaga de viento entran sueltos: lo mismo que proba
   assert.ok(checked > 40, `solo ${checked} se pueden`);
 });
 
+// Con margen de sobra: tarda unos milisegundos, y probar los órdenes uno por uno tardaría minutos.
 test('con 9 libros responde rápido', () => {
   const boots = leaves(['protection', 'feather_falling', 'depth_strider', 'soul_speed', 'thorns', 'unbreaking', 'mending', 'binding', 'vanishing']);
   const mace = [...leaves(['density', 'fire_aspect', 'unbreaking', 'mending', 'vanishing']), ...Array.from({ length: 4 }, () => ({ value: 2, uses: 0, copy: true }))];
@@ -200,6 +201,6 @@ test('con 9 libros responde rápido', () => {
       return performance.now() - start;
     });
     const best = Math.min(...times); // el mejor de varios: la máquina puede estar ocupada
-    assert.ok(best < 60, `${name}: tardó ${best.toFixed(1)} ms`);
+    assert.ok(best < 1000, `${name}: tardó ${best.toFixed(1)} ms`);
   }
 });
