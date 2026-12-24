@@ -763,6 +763,7 @@
   pointer-events: none;
 }
 .map-toast {
+  width: max-content;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -788,6 +789,8 @@
    panel lo taparía. Queda arriba de lo que se ve del panel y, con el panel completo, sobre él. */
 .map-body > .map-toast {
   z-index: 3;
+  /* Entre los controles de la derecha y su espejo a la izquierda. */
+  max-width: calc(100% - 132px);
   bottom: calc(var(--sheet-peek, 0px) + var(--map-info-h, 44px) + 18px);
 }
 .map-body[data-sheet='half'] > .map-toast {
