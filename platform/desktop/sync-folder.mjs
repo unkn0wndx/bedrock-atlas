@@ -18,6 +18,7 @@ import {
   syncFileName,
 } from '../../core/sync/index.mjs';
 import { perLanguage, t } from '../../core/i18n/index.mjs';
+import { flushToDisk } from './flush.mjs';
 
 /** Archivo con el id de este dispositivo, junto a atlas.db (fuera de la base: un respaldo no lo copia). */
 export const DEVICE_FILE = 'device.json';
@@ -88,6 +89,7 @@ function replaceFile(target, text) {
   const tmp = `${target}.tmp`;
   try {
     writeFileSync(tmp, text, 'utf8');
+    flushToDisk(tmp);
     renameSync(tmp, target);
   } catch (error) {
     try {

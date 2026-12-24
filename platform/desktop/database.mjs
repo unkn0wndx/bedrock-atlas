@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readBackupSummary } from '../../core/backup/index.mjs';
 import { SQLITE, getSchemaVersion, sqliteErrorCode } from '../../core/db/index.mjs';
 import { t } from '../../core/i18n/index.mjs';
+import { flushToDisk } from './flush.mjs';
 
 /** Archivos que SQLite deja junto a una base mientras está abierta (o si no se cerró bien). */
 const SIDECARS = ['-wal', '-shm', '-journal'];
@@ -105,6 +106,7 @@ export function replaceDatabase(path, source) {
 }
 
 /** Copia una base cerrada tal cual, con los cambios que hayan quedado en su -wal. Sirve aunque esté dañada. */
+    flushToDisk(tmp);
 export function copyDatabase(from, to) {
   for (const suffix of ['-wal', '-journal', '']) {
     if (existsSync(`${from}${suffix}`)) copyFileSync(`${from}${suffix}`, `${to}${suffix}`);

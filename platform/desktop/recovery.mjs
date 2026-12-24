@@ -14,6 +14,7 @@ import { LATEST_SCHEMA_VERSION, createRepositories, migrate } from '../../core/d
 import { SYNC_RECOVERED_KEY } from '../../core/db/sync.mjs';
 import { BACKUPS_DIR, defaultBackupFolder, listBackupFiles } from './backups.mjs';
 import { hasDatabaseFiles, inspectDatabaseFile, isFileBusy, moveDatabase, removeSidecarFiles } from './database.mjs';
+import { flushToDisk } from './flush.mjs';
 import { loadDeviceId, writeTextAtomic } from './sync-folder.mjs';
 import { t } from '../../core/i18n/index.mjs';
 
@@ -132,6 +133,7 @@ export function createRecovery({ dataDir, env = process.env, now = () => new Dat
     discard();
     try {
       buildReplacement(tmp, backup);
+      flushToDisk(tmp);
       if (hasDatabaseFiles(dbPath)) mkdirSync(aside, { recursive: true });
       moveDatabase(dbPath, join(aside, DB_FILE));
       try {
