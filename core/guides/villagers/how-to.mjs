@@ -14,7 +14,7 @@ import { perLanguage, t } from '../../i18n/index.mjs';
 /** @type {MapPlace} */
 export const VILLAGE = Object.freeze({ kind: 'structure', id: 'village', dim: 'overworld' });
 /** @type {MapPlace} */
-export const IGLOO = Object.freeze({ kind: 'structure', id: 'igloo', dim: 'overworld' });
+export const IGLOO = Object.freeze({ kind: 'structure', id: 'igloo', dim: 'overworld', want: 'basement' });
 
 /**
  * @typedef {{ title: string, text: string, place?: MapPlace }} Step  place: dónde buscarlo en el mapa

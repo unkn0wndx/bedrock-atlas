@@ -38,7 +38,7 @@ export const BIOMES = perLanguage(() => ({
   old_growth_birch_forest: { label: t('Bosque de abedules altos'), dim: 'overworld', since: '1.18', other: t('antiguo') },
   dark_forest: { label: t('Bosque oscuro'), dim: 'overworld', other: t('roble oscuro') },
   pale_garden: { label: t('Jardín pálido'), dim: 'overworld', since: '1.21.50', other: t('creaking roble palido') },
-  dappled_forest: { label: t('Bosque moteado'), dim: 'overworld', since: '26.40' },
+  dappled_forest: { label: t('Bosque moteado'), dim: 'overworld', since: '26.40', note: t('En el juego sale desde la versión 26.50: en un mundo de una versión anterior todavía no está.') },
   cherry_grove: { label: t('Arboleda de cerezos'), dim: 'overworld', since: '1.20', other: t('cerezo rosa sakura') },
   taiga: { label: t('Taiga'), dim: 'overworld', other: t('abetos pinos') },
   snowy_taiga: { label: t('Taiga nevada'), dim: 'overworld', other: t('nieve') },
@@ -86,7 +86,7 @@ export const BIOMES = perLanguage(() => ({
   lush_caves: { label: t('Cuevas frondosas'), dim: 'overworld', since: '1.18', caveY: CAVE_Y, other: t('exuberantes ajolotes azalea') },
   dripstone_caves: { label: t('Cuevas de espeleotemas'), dim: 'overworld', since: '1.18', caveY: CAVE_Y, other: t('estalactitas estalagmitas') },
   deep_dark: { label: t('Oscuridad profunda'), dim: 'overworld', since: '1.19', caveY: DEEP_DARK_Y, other: t('sculk warden cueva ciudad antigua') },
-  sulfur_caves: { label: t('Cuevas de azufre'), dim: 'overworld', since: '26.20', caveY: CAVE_Y },
+  sulfur_caves: { label: t('Cuevas de azufre'), dim: 'overworld', since: '26.20', caveY: CAVE_Y, note: t('En el juego salen desde la versión 26.30: en un mundo de una versión anterior todavía no están.') },
   ice_caves: {
     label: t('Cuevas de hielo'),
     dim: 'overworld',
