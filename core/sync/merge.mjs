@@ -12,6 +12,8 @@
 //   nunca se unen por el nombre. Si aun así los alias dicen que dos de aquí son el mismo (se
 //   renombraron mientras no había conexión), se juntan en uno (`worlds.join`).
 // - Nombre, versiones y "mapa descargado" se toman del registro con el `updatedAt` más nuevo.
+//   Entre registros con la misma fecha (la misma edición) se queda la versión del juego más alta:
+//   la PC la anota sola al leer el level.dat, sin contar como edición (ADR 0023).
 //   La plataforma lleva su propia fecha (`platformAt`): la versión 0.5.0 no la conoce, y sin
 //   ella regresaría la de antes cada vez que edita el mundo.
 // - Marcas: (mundo, dimensión, tipo, X y Z predichas), como la regla 5. Marcadores: su mundo y
@@ -37,6 +39,7 @@ import { deriveMarkerId } from '../worlds/atlas-file.mjs';
 
 /** Orden de textos que no depende del idioma del sistema (igual en todos los dispositivos). */
 const cmpText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+import { compareVersions, normalizeGameVersion } from '../worlds/game-version.mjs';
 
 /** Orden y comparación de fechas ISO. */
 const time = (iso) => (iso == null ? -Infinity : Date.parse(iso));
@@ -92,6 +95,12 @@ function pickWinner(items, contentOf, recOf = (x) => x) {
 
 const markKeyText = (m) => `${m.dim}|${m.type}|${m.predX}|${m.predZ}`;
 const worldOrder = (a, b) => cmpText(a.createdAt, b.createdAt) || cmpText(a.id, b.id);
+
+/** La versión del juego más alta de estos registros; null si ninguno la dice. */
+function newestGameVersion(records) {
+  const versions = records.map((r) => normalizeGameVersion(r.gameVersion)).filter((v) => v !== null);
+  return versions.reduce((best, v) => (best === null || compareVersions(v, best) > 0 ? v : best), /** @type {string|null} */ (null));
+}
 
 function maxBy(list, keyOf) {
   const out = new Map();
@@ -397,10 +406,11 @@ export function planSync({ local, remotes = [], now, revive = null }) {
       name: winner.name,
       platform,
       platformAt,
-      gameVersion: winner.gameVersion ?? null,
+      gameVersion: newestGameVersion(sameEdit),
       genVersion: winner.genVersion,
       isCustomMap: !!winner.isCustomMap,
       updatedAt,
+    const sameEdit = g.members.map((m) => m.rec).filter((rec) => time(rec.updatedAt) === time(winner.updatedAt));
     };
     const [own, ...extra] = here;
     if (own) {

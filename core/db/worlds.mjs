@@ -199,6 +199,15 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
       return this.get(id);
     },
 
+    /**
+     * Anota la versión del juego que se leyó del level.dat. No es una edición del usuario: conserva
+     * `updatedAt`, para que no le gane a un cambio hecho en otro dispositivo ni reviva un mundo que
+     * allá se borró (ADR 0023).
+     */
+    noteGameVersion(id, gameVersion) {
+      q('UPDATE world SET game_version = ? WHERE id = ?').run(gameVersionText(gameVersion), id);
+    },
+
     /** Otros ids con los que otros dispositivos conocen a este mundo (sincronización). */
     aliases(id) {
       return q('SELECT alias FROM world_alias WHERE world_id = ? ORDER BY alias')

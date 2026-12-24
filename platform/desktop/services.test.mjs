@@ -526,7 +526,7 @@ test('al detectar, anota la versión nueva del juego en los mundos ya agregados 
   const updated = await services.worlds.get(pc.id);
   assert.equal(updated.gameVersion, '26.60');
   assert.equal(updated.genVersion, '1.21.60', 'el mapa no cambia solo');
-  assert.notEqual(updated.updatedAt, pc.updatedAt);
+  assert.equal(updated.updatedAt, pc.updatedAt, 'no es una edición');
   assert.deepEqual(await services.worlds.get(byHand.id), byHand);
 
   // La otra numeración es la misma versión.
@@ -582,13 +582,14 @@ test('anotar la versión nueva al abrir no pisa un nombre que se cambió en otro
   pc = await openPc();
   t.after(() => pc.close());
   pc.startBackgroundSync();
-  // Mientras no se pueda sincronizar no se anota: dejaría a este mundo como el editado al último.
+  // Aunque no se pueda sincronizar se anota: no cuenta como edición y no le gana a la del teléfono.
   renameSync(shared, `${shared}-lejos`);
   writeFileSync(shared, 'aquí no se puede abrir una carpeta');
   await pc.worlds.detectLocal({ sizes: false });
-  assert.equal((await pc.worlds.get(world.id)).gameVersion, '1.21.132');
+  assert.equal((await pc.worlds.get(world.id)).gameVersion, '26.60');
   rmSync(shared);
   renameSync(`${shared}-lejos`, shared);
+  await pc.sync.now();
   await pc.worlds.detectLocal({ sizes: false });
   const after = await pc.worlds.get(world.id);
   assert.deepEqual([after.name, after.gameVersion, after.genVersion], ['Casa nueva', '26.60', '1.21.60']);

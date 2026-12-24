@@ -793,6 +793,7 @@ export async function createServices({
    * juego no vuelve atrás, y dos PC con el mismo mundo no se la cambian una a la otra.
    * El mapa no cambia (regla 4): con la versión nueva, la app puede avisar que hay otra generación.
    */
+   * No cuenta como edición: conserva `updatedAt` y no le gana a nada de otro dispositivo (ADR 0023).
   async function noteGameVersions(found) {
     const seen = new Map(found.filter((d) => d.gameVersion && !d.error).map((d) => [d.sourceFolder.toLowerCase(), d.gameVersion]));
     const read = (w) => (w.sourceFolder ? seen.get(w.sourceFolder.toLowerCase()) : undefined);
@@ -806,8 +807,7 @@ export async function createServices({
       // Anotarla deja a este mundo como el editado más recientemente. Si todavía no llega lo de
       // los otros dispositivos, un nombre cambiado allá se perdería: primero se sincroniza.
       if (!onGoogle() && unsynced()) await syncOnce();
-      if (unsynced()) return; // no se pudo (sin internet, por ejemplo): se anota la próxima vez que se busquen
-      for (const w of outdated()) r().worlds.update(w.id, { gameVersion: read(w) });
+      for (const w of outdated()) r().worlds.noteGameVersion(w.id, read(w));
       writeSoon();
     });
   }
