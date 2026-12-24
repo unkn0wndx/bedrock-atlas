@@ -5,7 +5,7 @@
 
 import { t } from '../i18n/index.mjs';
 
-export { DIMENSIONS, MARKER_CATEGORIES, PLATFORMS, STRUCTURE_STATUS } from '../api/contract.mjs';
+export { DIMENSIONS, MARKER_BATCH_MAX, MARKER_CATEGORIES, PLATFORMS, STRUCTURE_STATUS } from '../api/contract.mjs';
 
 /** Largo máximo del nombre de un mundo. */
 export const WORLD_NAME_MAX = 100;

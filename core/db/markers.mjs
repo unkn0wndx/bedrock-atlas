@@ -2,6 +2,7 @@
 
 import {
   DIMENSIONS,
+  MARKER_BATCH_MAX,
   MARKER_CATEGORIES,
   checkKeys,
   int,
@@ -11,7 +12,8 @@ import {
   requireObject,
   requiredText,
 } from './validate.mjs';
-import { t } from '../i18n/index.mjs';
+import { transaction } from './sql.mjs';
+import { formatNumber, t } from '../i18n/index.mjs';
 
 const COLUMNS = 'id, world_id, dim, category, name, x, y, z, color, icon, note, contents, created_at, updated_at';
 // Cada campo del contrato se llama igual que su columna.
@@ -36,6 +38,25 @@ export function parseMarker(input) {
   requireObject(input, t('Marcador'));
   checkKeys(input, FIELDS, t('Marcador'));
   return Object.fromEntries(FIELDS.map((f) => [f, PARSERS[f](input[f])]));
+}
+
+/** Lo que se guarda o se borra de una vez: una lista que no pasa del límite. */
+function requireBatch(list) {
+  if (!Array.isArray(list)) throw new Error(t('Marcadores: falta la lista'));
+  if (list.length > MARKER_BATCH_MAX) throw new Error(t('Son demasiados marcadores juntos: se pueden {max} a la vez', { max: formatNumber(MARKER_BATCH_MAX) }));
+}
+
+/** Varios marcadores nuevos, validados. */
+export function parseMarkers(inputs) {
+  requireBatch(inputs);
+  return inputs.map(parseMarker);
+}
+
+/** Los marcadores que se borran juntos. */
+export function parseMarkerIds(ids) {
+  requireBatch(ids);
+  if (!ids.every((id) => typeof id === 'string')) throw new Error(t('Marcadores: falta la lista'));
+  return ids;
 }
 
 /** Un cambio parcial: solo los campos que vienen, validados. `null` borra un campo opcional. */
@@ -67,10 +88,11 @@ function toMarker(row) {
 
 /**
  * @param {(sql: string) => any} q
+ * @param {any} db
  * @param {{ now: (...seen: Array<string|null|undefined>) => string, newId: () => string, worldExists: (id: string) => boolean,
  *   tombstones: ReturnType<typeof import('./tombstones.mjs').createTombstones> }} ctx
  */
-export function createMarkerRepository(q, { now, newId, worldExists, tombstones }) {
+export function createMarkerRepository(q, db, { now, newId, worldExists, tombstones }) {
   return {
     list(worldId, dim) {
       if (dim == null) {
@@ -111,6 +133,12 @@ export function createMarkerRepository(q, { now, newId, worldExists, tombstones 
       return this.get(id);
     },
 
+    /** Varios de una vez: si uno no se puede guardar, no queda ninguno. */
+    createMany(worldId, inputs) {
+      const markers = parseMarkers(inputs);
+      return transaction(db, () => markers.map((m) => this.create(worldId, m)));
+    },
+
     /** Cambio parcial (ver parseMarkerPatch). Sin campos no cambia ni la fecha. */
     update(id, patch) {
       const current = this.get(id);
@@ -132,6 +160,12 @@ export function createMarkerRepository(q, { now, newId, worldExists, tombstones 
       if (!current) return;
       tombstones.putMarker(id, now(current.updatedAt), current.worldId);
       q('DELETE FROM marker WHERE id = ?').run(id);
+    },
+
+    /** Borra varios de una vez: todos o ninguno. */
+    removeMany(ids) {
+      const list = parseMarkerIds(ids);
+      transaction(db, () => list.forEach((id) => this.remove(id)));
     },
   };
 }

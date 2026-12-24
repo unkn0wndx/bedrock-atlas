@@ -39,7 +39,7 @@ export function createRepositories(db, { now = () => new Date(), newId = () => g
   return {
     worlds,
     marks: createMarkRepository(q, withWorld),
-    markers: createMarkerRepository(q, withWorld),
+    markers: createMarkerRepository(q, db, withWorld),
     search: createSearchRepository(q),
     snapshots: createSnapshotRepository(q, withWorld),
     settings: createSettingsRepository(q, db, settingsDefaults),

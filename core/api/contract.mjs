@@ -39,6 +39,8 @@ export function platformFileFormat(platforms) {
 }
 
 export const MARKER_CATEGORIES = /** @type {const} */ (['base', 'storage', 'portal', 'farm', 'other']);
+/** Cuántos marcadores se guardan o se borran juntos, como mucho (markers.createMany). */
+export const MARKER_BATCH_MAX = 200;
 export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restore', 'pre-migration', 'pre-gen-change', 'pre-import', 'pre-sync', 'pre-delete']);
 
 /** Versión más nueva del formato `.atlas.json` (exportar e importar un mundo) que se sabe leer. */
@@ -256,8 +258,10 @@ export const API = {
 
   'markers.list': '(worldId, dim?) => Marker[]',
   'markers.create': '(worldId, { dim, category, name, x, y?, z, color?, icon?, note?, contents? }) => Marker',
+  'markers.createMany': '(worldId, input[]) => Marker[]  // todos o ninguno, en ese orden; hasta MARKER_BATCH_MAX',
   'markers.update': '(id, patch) => Marker',
   'markers.remove': '(id) => void',
+  'markers.removeMany': '(id[]) => void  // todos o ninguno; el que ya no está se ignora',
 
   'search.query': '(worldId, text) => SearchResult[]  // marcadores (nombre, nota, contenido) y notas de estructuras',
 

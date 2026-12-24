@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { createWorkerAtlas } from '../app/mobile/bridge.mjs';
-import { API_METHODS, MAIN_PROCESS_METHODS } from '../core/api/contract.mjs';
+import { API_METHODS, MAIN_PROCESS_METHODS, MARKER_BATCH_MAX } from '../core/api/contract.mjs';
 import { capabilitiesOf } from '../core/api/capabilities.mjs';
 import { formatBackupName } from '../core/backup/index.mjs';
 import { DEFAULT_SETTINGS } from '../core/db/settings.mjs';
@@ -326,6 +326,31 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       await atlas.markers.remove(m.id);
       await atlas.markers.remove(m.id);
       assert.equal((await atlas.markers.list(world.id)).length, 1);
+    });
+
+    test('markers.createMany y removeMany: todos o ninguno', async () => {
+      const { atlas, world } = await setup();
+      const place = (name, data) => ({ dim: 'overworld', category: 'other', name, x: 1, z: 2, ...data });
+      const list = [place('Uno'), place('Dos', { dim: 'nether', y: 70 }), place(' Tres ')];
+      const created = await atlas.markers.createMany(world.id, list);
+      created.forEach((m) => assertFields(m, 'marker'));
+      assert.deepEqual(created.map((m) => m.name), ['Uno', 'Dos', 'Tres']);
+      assert.deepEqual(await atlas.markers.list(world.id), created, 'en el orden de la lista');
+      assert.deepEqual(await atlas.markers.createMany(world.id, []), []);
+
+      const many = (n) => Array.from({ length: n }, (_, i) => place(`Lugar ${i}`));
+      for (const bad of [undefined, 'Uno', [place('Bien'), place('')], [place('Bien'), place('Mal', { x: 0.5 })], [place('Bien'), null], many(MARKER_BATCH_MAX + 1)]) {
+        await assert.rejects(atlas.markers.createMany(world.id, bad), Error);
+      }
+      await assert.rejects(atlas.markers.createMany('nada', [place('Uno')]), /No existe ese mundo/);
+      assert.equal((await atlas.markers.list(world.id)).length, 3, 'si uno está mal no se guarda ninguno');
+
+      await assert.rejects(atlas.markers.removeMany([created[0].id, 7]), Error);
+      await assert.rejects(atlas.markers.removeMany(), Error);
+      assert.equal((await atlas.markers.list(world.id)).length, 3);
+      await atlas.markers.removeMany([created[0].id, 'nada', created[2].id]);
+      assert.deepEqual((await atlas.markers.list(world.id)).map((m) => m.id), [created[1].id]);
+      assert.equal((await atlas.markers.createMany(world.id, many(MARKER_BATCH_MAX))).length, MARKER_BATCH_MAX);
     });
 
     test('search.query: todas las palabras, en cualquier campo y desde su principio', async () => {
