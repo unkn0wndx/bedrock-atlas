@@ -107,8 +107,10 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
      * @param {{ name: string, seed: string, platform: string, gameVersion?: string|null, genVersion: string,
      *   sourceFolder?: string|null, isCustomMap?: boolean }} input
      *   `genVersion` es obligatoria aquí: la plataforma la calcula con el motor si el usuario no la eligió.
+     * @param {{ isFolderGone?: (folder: string) => boolean }} [options]
+     *   isFolderGone: ¿esa carpeta del juego ya no está en este dispositivo? Lo sabe la plataforma.
      */
-    add(input) {
+    add(input, { isFolderGone = () => false } = {}) {
       requireObject(input, t('Mundo'));
       checkKeys(input, ['name', 'seed', 'platform', 'gameVersion', 'genVersion', 'sourceFolder', 'isCustomMap'], t('Mundo'));
       const world = {
@@ -128,11 +130,13 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
         throw new Error(t('Ese mundo de la PC ya está en tus mundos'));
       }
       if (world.sourceFolder) {
-        // Los que llegan de otro dispositivo no traen carpeta. Si es el mismo, se le pone esta: con dos
-        // aquí, la sincronización ya nunca los juntaría. Lo demás se queda como está (regla 4).
-        const twin = q('SELECT id, name FROM world WHERE source_folder IS NULL AND seed = ? AND platform = ? ORDER BY created_at, rowid')
+        // Los que llegan de otro dispositivo no traen carpeta, y los de un respaldo de otra PC (o de
+        // antes de que el juego moviera sus mundos) traen una que aquí no está. Si es el mismo, se le
+        // pone esta: con dos aquí, la sincronización ya nunca los juntaría. Lo demás se queda como
+        // está (regla 4).
+        const twin = q('SELECT id, name, source_folder FROM world WHERE seed = ? AND platform = ? ORDER BY created_at, rowid')
           .all(world.seed, world.platform)
-          .find((w) => normalizeWorldName(w.name) === normalizeWorldName(world.name));
+          .find((w) => normalizeWorldName(w.name) === normalizeWorldName(world.name) && (w.source_folder === null || isFolderGone(w.source_folder)));
         if (twin) {
           q('UPDATE world SET source_folder = ? WHERE id = ?').run(world.sourceFolder, twin.id);
           return this.get(twin.id);

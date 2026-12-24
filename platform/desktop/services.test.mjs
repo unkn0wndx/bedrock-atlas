@@ -645,3 +645,18 @@ test('encuentra los mundos de la PC sin escribir en la carpeta del juego', async
   );
   assert.deepEqual(snapshotTree(worldsDir), before);
 });
+
+test('un mundo de un respaldo de otra PC no se duplica al agregar el de esta', async (t) => {
+  const { services, root } = await setup();
+  t.after(() => services.close());
+  const here = join(root, 'mundos', 'aqui');
+  mkdirSync(here, { recursive: true });
+  const old = await services.worlds.add(sampleWorld({ sourceFolder: join(root, 'otra-pc', 'mundo') }));
+  const same = await services.worlds.add(sampleWorld({ name: ' mundo DE prueba', sourceFolder: here }));
+  assert.equal(same.id, old.id);
+  assert.equal(same.sourceFolder, here);
+  // Si su carpeta sí está, son dos mundos distintos (una copia, por ejemplo).
+  const copy = join(root, 'mundos', 'copia');
+  mkdirSync(copy, { recursive: true });
+  assert.notEqual((await services.worlds.add(sampleWorld({ sourceFolder: copy }))).id, old.id);
+});

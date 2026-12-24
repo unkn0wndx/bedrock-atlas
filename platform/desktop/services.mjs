@@ -837,7 +837,7 @@ export async function createServices({
           } else {
             await assertGenVersion(genVersion);
           }
-          return r().worlds.add({ ...input, seed, genVersion });
+          return r().worlds.add({ ...input, seed, genVersion }, { isFolderGone: (folder) => !existsSync(folder) });
         })),
 
       update: (id, patch) =>
