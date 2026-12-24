@@ -22,7 +22,7 @@ export default {
   "Es de esta PC.": "Elle vient de ce PC.",
   "Es de otra PC («{name}»).": "Elle vient d’un autre PC (« {name} »).",
   "Es de una versión anterior de la app, que no anotaba de qué PC era.": "Elle vient d’une ancienne version de l’appli, qui ne notait pas de quel PC elle venait.",
-  "Hay otro respaldo, del {when}, que ahora no se puede leer: otro programa lo tiene abierto o la nube todavía no lo baja. Si prefieres ese, cierra la app, espera a que se pueda abrir y vuelve a entrar.": "Il existe une autre sauvegarde, du {when}, illisible pour le moment : un autre programme l’a ouverte ou le cloud ne l’a pas encore téléchargée. Si vous préférez celle-là, fermez l’appli, attendez qu’elle puisse s’ouvrir et revenez.",
+  "Hay otro respaldo, del {when}, que ahora no se puede leer: otro programa lo tiene abierto o la nube todavía no lo baja. Si prefieres ese, cierra la app, espera a que se pueda abrir y vuelve a entrar.": "Il existe une autre sauvegarde, du {when}, illisible pour le moment : un autre programme l’a ouverte ou le cloud ne l’a pas encore téléchargée. Si vous préférez celle-là, fermez l’appli, attendez qu’elle puisse s’ouvrir et revenez.",
   "No está el archivo donde se guardan tus mundos y marcadores:\n{dbPath}": "Le fichier qui contient vos mondes et vos repères est introuvable :\n{dbPath}",
   "Puede pasar si un antivirus lo apartó, si alguien lo borró o si la PC se apagó de golpe. Si lo encuentras, cierra la app y vuelve a ponerlo ahí.": "Cela peut arriver si un antivirus l’a mis à l’écart, si quelqu’un l’a supprimé ou si le PC s’est éteint brusquement. Si vous le retrouvez, fermez l’appli et remettez-le là.",
   "Una parte del archivo donde se guardan tus mundos y marcadores está dañada:\n{dbPath}": "Une partie du fichier qui contient vos mondes et vos repères est endommagée :\n{dbPath}",
@@ -263,7 +263,7 @@ export default {
   "No se pudo abrir el respaldo: {message}": "Impossible d’ouvrir la sauvegarde : {message}",
   "El archivo no es un respaldo de Bedrock Atlas o está dañado": "Ce fichier n’est pas une sauvegarde de Bedrock Atlas ou il est endommagé",
   "El respaldo está dañado": "La sauvegarde est endommagée",
-  "Ahora no se puede leer ese respaldo: otro programa lo tiene abierto o la nube todavía no lo baja. Inténtalo en un rato.": "Cette sauvegarde est illisible pour le moment : un autre programme l’a ouverte ou le cloud ne l’a pas encore téléchargée. Réessayez dans un moment.",
+  "Ahora no se puede leer ese respaldo: otro programa lo tiene abierto o la nube todavía no lo baja. Inténtalo en un rato.": "Cette sauvegarde est illisible pour le moment : un autre programme l’a ouverte ou le cloud ne l’a pas encore téléchargée. Réessayez dans un moment.",
 
   // platform/desktop/folders.mjs
   "No guardamos archivos en la carpeta de mundos del juego. Elige otra, por ejemplo una de OneDrive o Documentos.": "Nous n’enregistrons pas de fichiers dans le dossier des mondes du jeu. Choisissez-en un autre, par exemple dans OneDrive ou Documents.",
@@ -288,7 +288,7 @@ export default {
   "No se encuentra la carpeta de respaldos. Si la moviste o le cambiaste el nombre, elígela otra vez. Si está en la nube o en otro disco, revisa que esté conectada.": "Le dossier des sauvegardes est introuvable. Si vous l’avez déplacé ou renommé, choisissez-le de nouveau. S’il est dans le cloud ou sur un autre disque, vérifiez qu’il est connecté.",
   "Una parte de tus datos está dañada y ya no se pueden respaldar. Cierra Bedrock Atlas y vuelve a abrirlo: te va a ofrecer restaurar el último respaldo sano.": "Une partie de vos données est endommagée et elles ne peuvent plus être sauvegardées. Fermez Bedrock Atlas et rouvrez-le : il vous proposera de restaurer la dernière sauvegarde saine.",
   "No se pudo hacer el respaldo en {target}: {why}": "Impossible de faire la sauvegarde dans {target} : {why}",
-  "Ahora no se puede leer: otro programa lo tiene abierto o la nube todavía no lo baja.": "Illisible pour le moment : un autre programme l’a ouverte ou le cloud ne l’a pas encore téléchargée.",
+  "Ahora no se puede leer: otro programa lo tiene abierto o la nube todavía no lo baja.": "Illisible pour le moment : un autre programme l’a ouverte ou le cloud ne l’a pas encore téléchargée.",
   "El archivo está dañado y no se puede restaurar.": "Le fichier est endommagé et ne peut pas être restauré.",
   "Cierra Bedrock Atlas y vuelve a abrirlo. Hay una copia de todo como estaba en {path}.": "Fermez Bedrock Atlas et rouvrez-le. Une copie de tout tel que c’était se trouve dans {path}.",
   "Cierra Bedrock Atlas y vuelve a abrirlo.": "Fermez Bedrock Atlas et rouvrez-le.",
