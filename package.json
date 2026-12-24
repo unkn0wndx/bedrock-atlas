@@ -1,6 +1,6 @@
 {
   "name": "bedrock-atlas",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "description": "Mapa de seeds de Minecraft Bedrock con marcadores, verificación de estructuras y respaldos locales.",
   "author": "unkn0wndx",
