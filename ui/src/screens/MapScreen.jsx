@@ -141,11 +141,19 @@ export default function MapScreen({ world, settings, onNavigate, onSettingsChang
   );
 }
 
-function WorldMap({ world, settings, onSettingsChanged, client, tileStore, structures, engineError, dataVersion, intent, onIntentDone, returnTo }) {
+function WorldMap({ world, settings, onSettingsChanged, client, tileStore, structures, engineError, dataVersion, intent: asked, onIntentDone: onAskedDone, returnTo }) {
   const caps = useCapabilities();
   const mapRef = useRef(null);
   const bodyRef = useRef(null);
   const worldArg = useMemo(() => ({ seed: world.seed, genVersion: world.genVersion }), [world.seed, world.genVersion]);
+
+  /** Lo que hay que abrir: lo que pidió otra pantalla o la búsqueda de este mapa. */
+  const [found, setFound] = useState(null);
+  const intent = asked ?? found;
+  const onIntentDone = () => {
+    setFound(null);
+    onAskedDone?.();
+  };
 
   const memory = useViewMemory(world.id, worldKeyOf(world));
   const [dim, setDim] = useState(memory.dim);
@@ -637,7 +645,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     setPendingPick({ ...r, dim: r.dim ?? dim });
   };
 
-  // Lo que pidió otra pantalla al abrir el mapa (map-intent.mjs). Se hace una vez, cuando ya se
+  // Lo que pidió otra pantalla al abrir el mapa, o la búsqueda (map-intent.mjs). Se hace una vez, cuando ya se
   // sabe dónde está la vista y, para buscar una estructura, cuáles calcula el motor aquí.
   const placed = Boolean(viewInfo) && Boolean(memory.view || spawnOverworld || spawnState.error);
   const typesReady = typesState.value?.dim === dim;
@@ -690,6 +698,9 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
         break;
       case 'goto':
         setGoTo(centerOfView());
+        break;
+      case 'spawn':
+        if (spawn) camera.centerOn(spawn.x, spawn.z);
         break;
       case 'search':
         setSearchAsk({ text: asked.text ?? '', key: Date.now() });
@@ -817,10 +828,12 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
         search={
           <MapSearch
             worldId={world.id}
+            genVersion={world.genVersion}
             dim={dim}
             scope={{ types: typesHere, enabled, farTypes: active.farTypes, items: zoneItems, center }}
             onPick={onSearchPick}
             onShowType={showType}
+            onDo={setFound}
             ask={searchAsk}
           />
         }

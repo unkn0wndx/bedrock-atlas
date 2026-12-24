@@ -1,16 +1,17 @@
 // Búsqueda del mapa: coordenadas ("184 -96"), marcadores y notas (la base de datos) y tipos
 // de estructura ("naufragio": las que ya se ven, de la más cercana al centro a la más lejana).
 // Qué entiende está en ui/src/map/map-search.mjs; aquí se dibuja y se maneja con el teclado.
-//
-// Para agregar "la más cercana en todo el mundo": va en la sección de su tipo, como otro
-// resultado o como otra acción (ver TypeSection y map-search.mjs).
+// También ofrece buscar lo más cercano de un tipo o un bioma, y abrir una herramienta por su
+// nombre (map-finds.mjs).
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
 import { useBackHandler } from '../../components/back-button.js';
 import { usePhoneLayout } from '../../components/phone.js';
-import { Icon, StructureIcon } from '../../map/icons.jsx';
+import { Icon, StructureIcon, ToolIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
+import { findBiomes, findCommands } from '../../map/map-finds.mjs';
+import { findIntent } from '../../map/map-intent.mjs';
 import { parseCoords, resultTitle, typeSections, withoutListed } from '../../map/map-search.mjs';
 import { DIM_LABELS, statusLabel } from '../../map/structure-types.mjs';
 import { isTouch } from './is-touch.js';
@@ -26,6 +27,9 @@ const HERE = perLanguage(() => ({
   end: t('En el End, la dimensión que estás viendo'),
 }));
 
+/** El botón para buscar un tipo de otra dimensión. */
+const FIND_IN = perLanguage(() => ({ overworld: t('Buscar en la superficie'), nether: t('Buscar en el Nether'), end: t('Buscar en el End') }));
+
 const SEARCH_DELAY_MS = 250;
 /** Lo que se recorre con las flechas. */
 const CHOICES = '.map-search-result, .map-search-action';
@@ -36,7 +40,7 @@ function Result({ icon, title, meta, note, onClick }) {
       {icon}
       <span className="map-search-text">
         <span className="map-search-title">{title}</span>
-        <span className="map-search-meta">{meta}</span>
+        {meta && <span className="map-search-meta">{meta}</span>}
         {note && <span className="map-search-snippet">{note}</span>}
       </span>
     </button>
@@ -49,8 +53,8 @@ const TypeIcon = ({ type }) => (
   </span>
 );
 
-function TypeSection({ section, onPick, onShowType }) {
-  const { type, label, results, note, action } = section;
+function TypeSection({ section, onPick, onShowType, onDo }) {
+  const { type, dim, label, state, results, note, action } = section;
   return (
     <section className="map-search-section" aria-label={label}>
       <h3>{label}</h3>
@@ -75,6 +79,11 @@ function TypeSection({ section, onPick, onShowType }) {
           {action === 'show-type' && (
             <button type="button" className="map-btn-secondary map-search-action" onClick={() => onShowType(type)}>
               {t('Mostrar')}
+            </button>
+          )}
+          {action === 'find' && (
+            <button type="button" className="map-btn-secondary map-search-action" onClick={() => onDo(findIntent({ kind: 'structure', id: type, dim }))}>
+              {state === 'elsewhere' ? FIND_IN()[dim] : t('Buscar lo más cercano')}
             </button>
           )}
         </p>
@@ -106,13 +115,16 @@ const savedKey = (r, i) => `${r.kind}-${r.markerId ?? r.type}-${r.x}-${r.z}-${i}
  *   scope: Parameters<typeof typeSections>[1],
  *   onPick: (result: object) => void,
  *   onShowType: (type: string) => void,
+ *   onDo: (intent: import('../../map/map-intent.mjs').MapIntent) => void,
+ *   genVersion: string,
  *   ask?: { text: string, key: number }|null,
  * }} props
  *   scope: lo que hay en el mapa (typeSections). onPick recibe uno de los resultados que
- *   describe map-search.mjs. onShowType: muestra en el mapa un tipo oculto. ask: otra pantalla
+ *   describe map-search.mjs. onShowType: muestra en el mapa un tipo oculto. onDo: lo que hay que abrir (una
+ *   herramienta, buscar lo más cercano). ask: otra pantalla
  *   pidió buscar: con `key` nueva, pone ese texto y deja el campo listo para escribir.
  */
-export default function MapSearch({ worldId, dim, scope, onPick, onShowType, ask = null }) {
+export default function MapSearch({ worldId, genVersion, dim, scope, onPick, onShowType, onDo, ask = null }) {
   const id = useId();
   const [text, setText] = useState('');
   /** Marcadores y notas que encontró la base de datos, y con qué texto (null: todavía no se busca). */
@@ -171,11 +183,16 @@ export default function MapSearch({ worldId, dim, scope, onPick, onShowType, ask
   // Mientras llega lo nuevo se ven los resultados de antes, ordenados con lo que los encontró.
   const { blocks, notes, first: firstFound } = orderResults(found?.query ?? query, saved, sections);
   const error = found?.error ?? null;
-  const total = (coords ? 1 : 0) + saved.length + sections.reduce((sum, s) => sum + s.results.length, 0);
-  const showList = open && query.length >= 2 && (found !== null || Boolean(coords) || sections.length > 0);
+  const searching = open && !coords;
+  const biomes = searching ? findBiomes(query, { dim, genVersion }) : [];
+  const nothing = !saved.length && !sections.length && !biomes.length;
+  const commands = searching ? findCommands(query, { byWords: nothing && found !== null }) : [];
+  const total = (coords ? 1 : 0) + saved.length + sections.reduce((sum, s) => sum + s.results.length, 0) + biomes.length + commands.length;
+  const showList = open && query.length >= 2 && (found !== null || Boolean(coords) || sections.length > 0 || biomes.length > 0 || commands.length > 0);
   useBackHandler(showList, () => setOpen(false));
 
-  function pick(r) {
+  /** Cierra la lista y hace lo que se eligió. */
+  function finish(job) {
     setOpen(false);
     // Con el dedo se quita el teclado para ver el mapa, y el foco pasa al panel; si no, se
     // queda en el campo.
@@ -186,8 +203,10 @@ export default function MapSearch({ worldId, dim, scope, onPick, onShowType, ask
       quietFocusRef.current = true;
       inputRef.current?.focus();
     }
-    onPick(r);
+    job();
   }
+  const pick = (r) => finish(() => onPick(r));
+  const doIt = (intent) => finish(() => onDo(intent));
 
   // Enter abre lo primero, pero solo de lo que ya se buscó con este texto: si no, espera.
   const upToDate = found?.query === query && found.worldId === worldId;
@@ -195,6 +214,7 @@ export default function MapSearch({ worldId, dim, scope, onPick, onShowType, ask
     if (coords) pick({ kind: 'coords', ...coords });
     else if (!upToDate) enterRef.current = query;
     else if (firstFound) pick(firstFound);
+    else if (!sections.length && (biomes[0] ?? commands[0])) doIt((biomes[0] ?? commands[0]).intent);
   }
   useEffect(() => {
     if (!upToDate || enterRef.current !== query) return;
@@ -288,7 +308,7 @@ export default function MapSearch({ worldId, dim, scope, onPick, onShowType, ask
           {error && <p className="map-search-empty">{t('No se pudieron buscar tus marcadores y notas: {error}', { error })}</p>}
           {blocks.map((b) =>
             b.kind === 'type' ? (
-              <TypeSection key={b.section.type} section={b.section} onPick={pick} onShowType={onShowType} />
+              <TypeSection key={b.section.type} section={b.section} onPick={pick} onShowType={onShowType} onDo={doIt} />
             ) : (
               <ul key={savedKey(b.results[0], 0)} aria-label={t('Tus marcadores y notas')}>
                 {b.results.map((r, i) => (
@@ -310,6 +330,37 @@ export default function MapSearch({ worldId, dim, scope, onPick, onShowType, ask
                 ))}
               </ul>
             </section>
+          )}
+          {(biomes.length > 0 || commands.length > 0) && (
+            <ul aria-label={t('También puedes')}>
+              {biomes.map((b) => (
+                <li key={b.id}>
+                  <Result
+                    icon={
+                      <span className="map-search-icon" aria-hidden="true">
+                        <ToolIcon name="search" />
+                      </span>
+                    }
+                    title={t('Buscar lo más cercano: {place}', { place: b.label })}
+                    meta={DIM_LABELS()[b.dim]}
+                    onClick={() => doIt(b.intent)}
+                  />
+                </li>
+              ))}
+              {commands.map((c) => (
+                <li key={c.id}>
+                  <Result
+                    icon={
+                      <span className="map-search-icon" aria-hidden="true">
+                        <ToolIcon name={c.icon} />
+                      </span>
+                    }
+                    title={c.label}
+                    onClick={() => doIt(c.intent)}
+                  />
+                </li>
+              ))}
+            </ul>
           )}
           {!error && !total && !sections.length && (
             <p className="map-search-empty">{t('Nada con “{query}”. Prueba con el nombre de un marcador, algo de tus notas, un tipo de estructura o unas coordenadas.', { query })}</p>

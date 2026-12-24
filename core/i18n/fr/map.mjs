@@ -25,6 +25,7 @@ export default {
   "Filtros": "Filtres",
   "Relieve": "Relief",
   "Cuadrícula": "Grille",
+  "Ver los chunks de slimes": "Voir les chunks à slimes",
   "Sin revisar": "À vérifier",
   "Notas": "Notes",
   "Copiar coordenadas": "Copier les coordonnées",
@@ -241,6 +242,9 @@ export default {
   "El mapa de este mundo es de la generación {genVersion} y ahí no hay “{target}”.": "La carte de ce monde est en génération {genVersion} et il n’y a pas de « {target} » dans celle-ci.",
 
   // ui/src/map/map-search.mjs
+  "Está en la superficie.": "Se trouve à la surface.",
+  "Está en el Nether.": "Se trouve dans le Nether.",
+  "Está en el End.": "Se trouve dans l’End.",
   "pirámide": "pyramide",
   "pirámide jungla": "pyramide jungle",
   "torre": "tour",
@@ -257,7 +261,6 @@ export default {
   "Está oculto en el mapa.": "Masqué sur la carte.",
   "Acércate para ver dónde hay.": "Zoomez pour voir où il y en a.",
   "No hay en esta parte del mapa: aléjate o muévete.": "Aucun dans cette partie de la carte : dézoomez ou déplacez-vous.",
-  "No hay en esta dimensión.": "Aucun dans cette dimension.",
 
   // ui/src/map/map-tools.mjs
   "Desde": "Depuis",
@@ -635,9 +638,13 @@ export default {
   "En la superficie, la dimensión que estás viendo": "À la Surface, la dimension affichée",
   "En el Nether, la dimensión que estás viendo": "Dans le Nether, la dimension affichée",
   "En el End, la dimensión que estás viendo": "Dans l’End, la dimension affichée",
+  "Buscar en la superficie": "Chercher à la surface",
+  "Buscar en el Nether": "Chercher dans le Nether",
+  "Buscar en el End": "Chercher dans l’End",
   "a {n} bloque del centro": "à {n} bloc du centre",
   "a {n} bloques del centro": "à {n} blocs du centre",
   "Mostrar": "Afficher",
+  "Buscar lo más cercano": "Chercher le plus proche",
   "Buscar marcadores, estructuras o coordenadas": "Chercher des repères, des structures ou des coordonnées",
   "Marcador, estructura o X Z": "Repère, structure ou X Z",
   "No se pudo buscar": "Recherche impossible",
@@ -645,6 +652,8 @@ export default {
   "No se pudieron buscar tus marcadores y notas: {error}": "Impossible de chercher dans vos repères et notes : {error}",
   "Tus marcadores y notas": "Vos repères et notes",
   "En tus notas": "Dans vos notes",
+  "También puedes": "Vous pouvez aussi",
+  "Buscar lo más cercano: {place}": "Chercher le plus proche : {place}",
   "Nada con “{query}”. Prueba con el nombre de un marcador, algo de tus notas, un tipo de estructura o unas coordenadas.": "Rien pour « {query} ». Essayez le nom d’un repère, un mot de vos notes, un type de structure ou des coordonnées.",
 
   // ui/src/screens/map/MarkerStylePicker.jsx

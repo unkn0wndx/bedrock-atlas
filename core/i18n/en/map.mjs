@@ -25,6 +25,7 @@ export default {
   "Filtros": "Filters",
   "Relieve": "Terrain",
   "Cuadrícula": "Grid",
+  "Ver los chunks de slimes": "View slime chunks",
   "Sin revisar": "Unchecked",
   "Notas": "Notes",
   "Copiar coordenadas": "Copy coordinates",
@@ -241,6 +242,9 @@ export default {
   "El mapa de este mundo es de la generación {genVersion} y ahí no hay “{target}”.": "This world’s map uses generation {genVersion}, and there’s no “{target}” in it.",
 
   // ui/src/map/map-search.mjs
+  "Está en la superficie.": "It’s in the Overworld.",
+  "Está en el Nether.": "It’s in the Nether.",
+  "Está en el End.": "It’s in the End.",
   "pirámide": "pyramid",
   "pirámide jungla": "jungle pyramid",
   "torre": "tower",
@@ -257,7 +261,6 @@ export default {
   "Está oculto en el mapa.": "It’s hidden on the map.",
   "Acércate para ver dónde hay.": "Zoom in to see where they are.",
   "No hay en esta parte del mapa: aléjate o muévete.": "None in this part of the map: zoom out or move.",
-  "No hay en esta dimensión.": "None in this dimension.",
 
   // ui/src/map/map-tools.mjs
   "Desde": "From",
@@ -635,9 +638,13 @@ export default {
   "En la superficie, la dimensión que estás viendo": "In the Overworld, the dimension you’re viewing",
   "En el Nether, la dimensión que estás viendo": "In the Nether, the dimension you’re viewing",
   "En el End, la dimensión que estás viendo": "In the End, the dimension you’re viewing",
+  "Buscar en la superficie": "Search the Overworld",
+  "Buscar en el Nether": "Search the Nether",
+  "Buscar en el End": "Search the End",
   "a {n} bloque del centro": "{n} block from the center",
   "a {n} bloques del centro": "{n} blocks from the center",
   "Mostrar": "Show",
+  "Buscar lo más cercano": "Find the nearest",
   "Buscar marcadores, estructuras o coordenadas": "Search markers, structures or coordinates",
   "Marcador, estructura o X Z": "Marker, structure or X Z",
   "No se pudo buscar": "Couldn’t search",
@@ -645,6 +652,8 @@ export default {
   "No se pudieron buscar tus marcadores y notas: {error}": "Couldn’t search your markers and notes: {error}",
   "Tus marcadores y notas": "Your markers and notes",
   "En tus notas": "In your notes",
+  "También puedes": "You can also",
+  "Buscar lo más cercano: {place}": "Find the nearest: {place}",
   "Nada con “{query}”. Prueba con el nombre de un marcador, algo de tus notas, un tipo de estructura o unas coordenadas.": "Nothing for “{query}”. Try a marker’s name, something from your notes, a structure type or coordinates.",
 
   // ui/src/screens/map/MarkerStylePicker.jsx

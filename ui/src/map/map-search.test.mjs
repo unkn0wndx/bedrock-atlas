@@ -55,12 +55,21 @@ test('cada tipo dice qué hay, o por qué no se ve', () => {
   const [v] = typeSections('aldea', map);
   assert.deepEqual([v.type, v.label, v.state, v.total, v.note], ['village', 'Aldea', 'visible', 3, null]);
   const state = (text) => typeSections(text, map).map((s) => [s.type, s.state, s.action]);
-  assert.deepEqual(state('monumento'), [['monument', 'none', null]]);
-  assert.deepEqual(state('mina'), [['mineshaft', 'far', null]]);
+  assert.deepEqual(state('monumento'), [['monument', 'none', 'find']]);
+  assert.deepEqual(state('mina'), [['mineshaft', 'far', 'find']]);
   assert.deepEqual(state('naufragio'), [['shipwreck', 'hidden', 'show-type']]);
-  assert.deepEqual(state('bastion'), [['bastion_remnant', 'elsewhere', null]]);
+  assert.deepEqual(state('bastion'), [['bastion_remnant', 'elsewhere', 'find']]);
+  const [bastion] = typeSections('bastion', map);
+  assert.deepEqual([bastion.dim, bastion.note], ['nether', 'Está en el Nether.']);
   assert.deepEqual(state('mazmorra'), [], 'el motor no las calcula');
   assert.deepEqual(typeSections('aldea', { ...map, types: [] }), [], 'mientras carga el motor no dice nada');
+});
+
+test('un tipo que se llama igual en dos dimensiones se dice con el de aquí', () => {
+  // "nether" solo coincide con el nombre del motor del portal en ruinas del Nether.
+  const here = { ...map, types: [...map.types, 'ruined_portal'], enabled: new Set([...map.enabled, 'ruined_portal']), items: [toItem('ruined_portal', 30, 40)] };
+  const sections = typeSections('nether', here);
+  assert.deepEqual(sections.map((s) => [s.type, s.state]), [['ruined_portal', 'visible'], ['fortress', 'elsewhere']]);
 });
 
 test('muchas de un tipo: se listan las más cercanas y se dice cuántas faltan', () => {

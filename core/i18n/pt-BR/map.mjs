@@ -25,6 +25,7 @@ export default {
   "Filtros": "Filtros",
   "Relieve": "Relevo",
   "Cuadrícula": "Grade",
+  "Ver los chunks de slimes": "Ver os chunks de slime",
   "Sin revisar": "Não conferida",
   "Notas": "Notas",
   "Copiar coordenadas": "Copiar coordenadas",
@@ -241,6 +242,9 @@ export default {
   "El mapa de este mundo es de la generación {genVersion} y ahí no hay “{target}”.": "O mapa deste mundo é da geração {genVersion} e nela não existe “{target}”.",
 
   // ui/src/map/map-search.mjs
+  "Está en la superficie.": "Fica na superfície.",
+  "Está en el Nether.": "Fica no Nether.",
+  "Está en el End.": "Fica no End.",
   "pirámide": "pirâmide",
   "pirámide jungla": "pirâmide selva",
   "torre": "torre",
@@ -257,7 +261,6 @@ export default {
   "Está oculto en el mapa.": "Está oculto no mapa.",
   "Acércate para ver dónde hay.": "Aproxime para ver onde tem.",
   "No hay en esta parte del mapa: aléjate o muévete.": "Não há nesta parte do mapa: afaste ou mova o mapa.",
-  "No hay en esta dimensión.": "Não há nesta dimensão.",
 
   // ui/src/map/map-tools.mjs
   "Desde": "De",
@@ -635,9 +638,13 @@ export default {
   "En la superficie, la dimensión que estás viendo": "Na Superfície, a dimensão que você está vendo",
   "En el Nether, la dimensión que estás viendo": "No Nether, a dimensão que você está vendo",
   "En el End, la dimensión que estás viendo": "No End, a dimensão que você está vendo",
+  "Buscar en la superficie": "Buscar na superfície",
+  "Buscar en el Nether": "Buscar no Nether",
+  "Buscar en el End": "Buscar no End",
   "a {n} bloque del centro": "a {n} bloco do centro",
   "a {n} bloques del centro": "a {n} blocos do centro",
   "Mostrar": "Mostrar",
+  "Buscar lo más cercano": "Buscar o mais próximo",
   "Buscar marcadores, estructuras o coordenadas": "Procurar marcadores, estruturas ou coordenadas",
   "Marcador, estructura o X Z": "Marcador, estrutura ou X Z",
   "No se pudo buscar": "Não foi possível procurar",
@@ -645,6 +652,8 @@ export default {
   "No se pudieron buscar tus marcadores y notas: {error}": "Não foi possível procurar nos seus marcadores e notas: {error}",
   "Tus marcadores y notas": "Seus marcadores e notas",
   "En tus notas": "Nas suas notas",
+  "También puedes": "Você também pode",
+  "Buscar lo más cercano: {place}": "Buscar o mais próximo: {place}",
   "Nada con “{query}”. Prueba con el nombre de un marcador, algo de tus notas, un tipo de estructura o unas coordenadas.": "Nada com “{query}”. Tente o nome de um marcador, algo das suas notas, um tipo de estrutura ou coordenadas.",
 
   // ui/src/screens/map/MarkerStylePicker.jsx
