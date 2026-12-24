@@ -28,8 +28,11 @@ files:
   - "!**/*.test.mjs"
   - "!**/*.test-helper.mjs"
 
-# Los avisos de las licencias de lo que usa la app, junto a los de Electron y Chromium.
+# La licencia de la app y los avisos de lo que usa, junto a los de Electron y Chromium.
 extraFiles:
+  - from: LICENSE
+    to: LICENSE.txt
+  - GPL-ADDITIONAL-PERMISSION.md
   - THIRD_PARTY_NOTICES.md
 
 # Sin módulos nativos: SQLite es node:sqlite, que viene con Electron.

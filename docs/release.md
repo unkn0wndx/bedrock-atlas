@@ -52,7 +52,7 @@ Solo lo que la app usa al correr (lista `files` de `electron-builder.yml`): `app
 
 - Lo que solo usa la interfaz (React, las fuentes) va en `devDependencies`: Vite ya lo mete en `dist-ui`. Si agregas una dependencia que el proceso principal importa, va en `dependencies`.
 - En la app instalada, el proceso principal nunca usa la API en memoria (`ui/src` no va en el instalador): si los servicios no cargan, se ve el error (ADR 0005).
-- `THIRD_PARTY_NOTICES.md` va junto al `.exe`, y dentro del APK. Si la app empieza a llevar otra biblioteca o fuente, se agrega ahí.
+- `LICENSE.txt`, `GPL-ADDITIONAL-PERMISSION.md` (ADR 0029) y `THIRD_PARTY_NOTICES.md` van junto al `.exe`, y dentro del APK. Si la app empieza a llevar otra biblioteca o fuente, se agrega ahí.
 - El WASM del motor carga desde `app.asar` en el proceso principal y por `app://` en la ventana. La prueba de humo revisa los dos.
 
 ### Lo que se apaga en Electron
@@ -228,7 +228,7 @@ Poner un token dentro de la app **no** es opción: cualquiera puede sacarlo de `
 
 - En GitHub: Settings → General → Danger Zone → Change visibility → Public.
 - No hay que cambiar nada más: `electron-builder.yml` ya apunta a `unkn0wndx/bedrock-atlas` y el workflow usa el `GITHUB_TOKEN` de siempre.
-- El código queda a la vista de todos (la licencia de cubiomes-bedrock es MIT y ya está en `THIRD_PARTY_NOTICES.md`).
+- El código queda a la vista de todos con licencia GPL-3.0 (ADR 0029); la de cubiomes-bedrock es MIT y está en `THIRD_PARTY_NOTICES.md`.
 
 ### Opción B: publicar en otro repositorio, público, solo con las versiones
 

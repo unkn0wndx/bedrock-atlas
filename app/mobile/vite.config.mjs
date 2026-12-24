@@ -32,12 +32,14 @@ export function mobileHtml(html) {
   return out;
 }
 
-/** Los avisos de las licencias de lo que usa la app van dentro del APK (en la PC los pone electron-builder). */
+/** La licencia de la app y los avisos de lo que usa van dentro del APK (en la PC los pone electron-builder). */
 const notices = {
   name: 'atlas-notices',
   apply: 'build',
   generateBundle() {
-    this.emitFile({ type: 'asset', fileName: 'THIRD_PARTY_NOTICES.md', source: readFileSync(new URL('../../THIRD_PARTY_NOTICES.md', import.meta.url), 'utf8') });
+    for (const [file, fileName] of [['LICENSE', 'LICENSE.txt'], ['GPL-ADDITIONAL-PERMISSION.md'], ['THIRD_PARTY_NOTICES.md']]) {
+      this.emitFile({ type: 'asset', fileName: fileName ?? file, source: readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8') });
+    }
   },
 };
 

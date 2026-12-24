@@ -147,3 +147,7 @@ La documentación y los comentarios del código están en español:
 El mapa usa [cubiomes-bedrock](https://github.com/FragrantResult186/cubiomes-bedrock), un fork para Bedrock de [cubiomes](https://github.com/Cubitect/cubiomes) (licencia MIT). Ver [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Las guías se apoyan en los [archivos oficiales de Bedrock](https://github.com/Mojang/bedrock-samples) y en la [wiki de Minecraft](https://minecraft.wiki). Los íconos se dibujaron para este proyecto; no son texturas del juego.
 
 Este proyecto no es un producto oficial de Minecraft, ni está aprobado por Mojang o Microsoft, ni afiliado a ellos. Minecraft es una marca de Mojang AB.
+
+## Licencia
+
+Bedrock Atlas es software libre con la GNU GPL, versión 3 ([`LICENSE`](LICENSE)): puedes usarlo, cambiarlo y compartirlo, pero si lo distribuyes, con cambios o sin ellos, tienes que dar también su código con la misma licencia. Un permiso adicional deja distribuirlo junto con los servicios de Google Play ([`GPL-ADDITIONAL-PERMISSION.md`](GPL-ADDITIONAL-PERMISSION.md)). Los componentes de terceros conservan sus licencias.

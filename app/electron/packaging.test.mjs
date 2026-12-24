@@ -113,3 +113,10 @@ test('la app compilada no se puede conectar al servidor de desarrollo', () => {
   assert.ok(html.includes(CONTENT_SECURITY_POLICY));
   assert.throws(() => withoutDevServer('<html></html>'), /cambió/, 'si la página cambia, compilar falla');
 });
+
+test('la licencia va en el paquete y junto a la app (ADR 0029)', () => {
+  assert.equal(pkg.license, 'GPL-3.0-only');
+  assert.match(read('../../LICENSE'), /GNU GENERAL PUBLIC LICENSE\s+Version 3, 29 June 2007/);
+  assert.match(builderConfig, /- from: LICENSE\n\s+to: LICENSE\.txt\n/);
+  assert.match(builderConfig, /- GPL-ADDITIONAL-PERMISSION\.md\n/);
+});

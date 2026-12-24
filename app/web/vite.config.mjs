@@ -65,7 +65,9 @@ const web = {
   name: 'atlas-web',
   transformIndexHtml: { order: /** @type {const} */ ('pre'), handler: webHtml },
   generateBundle() {
-    this.emitFile({ type: 'asset', fileName: 'THIRD_PARTY_NOTICES.md', source: readFileSync(new URL('../../THIRD_PARTY_NOTICES.md', import.meta.url), 'utf8') });
+    for (const [file, fileName] of [['LICENSE', 'LICENSE.txt'], ['GPL-ADDITIONAL-PERMISSION.md'], ['THIRD_PARTY_NOTICES.md']]) {
+      this.emitFile({ type: 'asset', fileName: fileName ?? file, source: readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8') });
+    }
   },
   // Con todo ya escrito: el hash es el de los archivos que se publican.
   writeBundle: { order: /** @type {const} */ ('post'), sequential: true, handler: ({ dir }) => writeServiceWorker(dir) },
