@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readBackupSummary } from '../../core/backup/index.mjs';
 import { SQLITE, getSchemaVersion, sqliteErrorCode } from '../../core/db/index.mjs';
 import { t } from '../../core/i18n/index.mjs';
+import { flushToDisk } from './flush.mjs';
 
 /** Archivos que SQLite deja junto a una base mientras está abierta (o si no se cerró bien). */
 const SIDECARS = ['-wal', '-shm', '-journal'];
@@ -30,6 +31,18 @@ export function isDamagedError(error) {
   for (let e = error; e; e = e.cause) {
     if (e.code === 'ATLAS_DB_DAMAGED' || [SQLITE.CORRUPT, SQLITE.NOTADB].includes(sqliteErrorCode(e))) return true;
   }
+  return false;
+}
+
+/** Con estos códigos el archivo puede estar bien: es el sistema el que no lo deja leer. */
+const UNAVAILABLE = [SQLITE.PERM, SQLITE.BUSY, SQLITE.LOCKED, SQLITE.IOERR, SQLITE.CANTOPEN];
+
+/**
+ * ¿No se pudo leer *ahora*? Otro programa tiene abierto el archivo o la nube no lo ha bajado. No dice
+ * nada de si está dañado.
+ */
+export function isUnavailableError(error) {
+  for (let e = error; e; e = e.cause) if (UNAVAILABLE.includes(sqliteErrorCode(e))) return true;
   return false;
 }
 
@@ -93,6 +106,7 @@ export function replaceDatabase(path, source) {
   rmSync(tmp, { force: true });
   try {
     copyFileSync(source, tmp);
+    flushToDisk(tmp);
     // Al cerrarse, SQLite pasa el -wal a la base y lo borra. Si sigue ahí con algo, otro programa
     // la tiene abierta y ese -wal todavía tiene cambios.
     if (existsSync(`${path}-wal`) && statSync(`${path}-wal`).size > 0) throw Object.assign(new Error('atlas.db sigue abierta'), { code: 'EBUSY' });
@@ -143,20 +157,35 @@ export function inspectDatabaseFile(path, { check = false } = {}) {
   try {
     db = new DatabaseSync(path, { readOnly: true });
   } catch (error) {
-    throw new Error(t('No se pudo abrir el respaldo: {message}', { message: error.message }));
+    throw unreadableBackup(error, t('No se pudo abrir el respaldo: {message}', { message: error.message }));
   }
   try {
     let schemaVersion;
     try {
       schemaVersion = getSchemaVersion(db);
-    } catch {
-      throw new Error(t('El archivo no es un respaldo de Bedrock Atlas o está dañado'));
+    } catch (error) {
+      throw unreadableBackup(error, t('El archivo no es un respaldo de Bedrock Atlas o está dañado'));
     }
     if (check) {
       const result = db.prepare('PRAGMA quick_check').get();
       if (!result || Object.values(result)[0] !== 'ok') throw new Error(t('El respaldo está dañado'));
     }
     return { schemaVersion, summary: readBackupSummary(db) };
+  } finally {
+    db.close();
+  }
+}
+
+/** El error de un respaldo que no se pudo leer: `message`, o que por ahora no se puede. */
+function unreadableBackup(error, message) {
+  return new Error(isUnavailableError(error) ? t('Ahora no se puede leer ese respaldo: otro programa lo tiene abierto o la nube todavía no lo baja. Inténtalo en un rato.') : message, { cause: error });
+}
+
+/** Las generaciones que usa un respaldo, para saber si este motor las conoce todas. */
+export function backupGenVersions(path) {
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    return ['world', 'structure_mark', 'snapshot'].flatMap((table) => db.prepare(`SELECT DISTINCT gen_version AS v FROM ${table}`).all().map((r) => r.v));
   } finally {
     db.close();
   }

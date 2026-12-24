@@ -6,6 +6,7 @@ import { transaction } from './sql.mjs';
 import {
   PLATFORMS,
   STRUCTURE_STATUS,
+  WORLD_NAME_MAX,
   bool,
   checkKeys,
   gameVersionText,
@@ -106,13 +107,15 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
      * @param {{ name: string, seed: string, platform: string, gameVersion?: string|null, genVersion: string,
      *   sourceFolder?: string|null, isCustomMap?: boolean }} input
      *   `genVersion` es obligatoria aquí: la plataforma la calcula con el motor si el usuario no la eligió.
+     * @param {{ isFolderGone?: (folder: string) => boolean }} [options]
+     *   isFolderGone: ¿esa carpeta del juego ya no está en este dispositivo? Lo sabe la plataforma.
      */
-    add(input) {
+    add(input, { isFolderGone = () => false } = {}) {
       requireObject(input, t('Mundo'));
       checkKeys(input, ['name', 'seed', 'platform', 'gameVersion', 'genVersion', 'sourceFolder', 'isCustomMap'], t('Mundo'));
       const world = {
         id: newId(),
-        name: requiredText(input.name, t('Nombre del mundo'), 100),
+        name: requiredText(input.name, t('Nombre del mundo'), WORLD_NAME_MAX),
         seed: seedText(input.seed),
         platform: oneOf(input.platform, PLATFORMS, t('Plataforma')),
         gameVersion: gameVersionText(input.gameVersion),
@@ -127,11 +130,13 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
         throw new Error(t('Ese mundo de la PC ya está en tus mundos'));
       }
       if (world.sourceFolder) {
-        // Los que llegan de otro dispositivo no traen carpeta. Si es el mismo, se le pone esta: con dos
-        // aquí, la sincronización ya nunca los juntaría. Lo demás se queda como está (regla 4).
-        const twin = q('SELECT id, name FROM world WHERE source_folder IS NULL AND seed = ? AND platform = ? ORDER BY created_at, rowid')
+        // Los que llegan de otro dispositivo no traen carpeta, y los de un respaldo de otra PC (o de
+        // antes de que el juego moviera sus mundos) traen una que aquí no está. Si es el mismo, se le
+        // pone esta: con dos aquí, la sincronización ya nunca los juntaría. Lo demás se queda como
+        // está (regla 4).
+        const twin = q('SELECT id, name, source_folder FROM world WHERE seed = ? AND platform = ? ORDER BY created_at, rowid')
           .all(world.seed, world.platform)
-          .find((w) => normalizeWorldName(w.name) === normalizeWorldName(world.name));
+          .find((w) => normalizeWorldName(w.name) === normalizeWorldName(world.name) && (w.source_folder === null || isFolderGone(w.source_folder)));
         if (twin) {
           q('UPDATE world SET source_folder = ? WHERE id = ?').run(world.sourceFolder, twin.id);
           return this.get(twin.id);
@@ -171,7 +176,7 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
         sets.push(`${column} = ?`);
         args.push(value);
       };
-      if (patch.name !== undefined) put('name', requiredText(patch.name, t('Nombre del mundo'), 100));
+      if (patch.name !== undefined) put('name', requiredText(patch.name, t('Nombre del mundo'), WORLD_NAME_MAX));
       if (patch.platform !== undefined) {
         const platform = oneOf(patch.platform, PLATFORMS, t('Plataforma'));
         put('platform', platform);
@@ -192,6 +197,15 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
       if (edited) put('updated_at', now(current.updatedAt));
       q(`UPDATE world SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
       return this.get(id);
+    },
+
+    /**
+     * Anota la versión del juego que se leyó del level.dat. No es una edición del usuario: conserva
+     * `updatedAt`, para que no le gane a un cambio hecho en otro dispositivo ni reviva un mundo que
+     * allá se borró (ADR 0023).
+     */
+    noteGameVersion(id, gameVersion) {
+      q('UPDATE world SET game_version = ? WHERE id = ?').run(gameVersionText(gameVersion), id);
     },
 
     /** Otros ids con los que otros dispositivos conocen a este mundo (sincronización). */

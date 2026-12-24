@@ -84,7 +84,11 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {number} predX              (dim, type, predX, predZ) es la llave dentro del mundo.
  * @property {number} predZ
  * @property {StructureStatus} status
- * @property {number|null} realX         Solo si está movida (o para guardar la Y exacta).
+ * @property {number|null} realX         Dónde está de verdad. Obligatoria (con Z) si está movida; se puede anotar con
+ *   cualquier estado. **Si hay X y Z reales, la estructura está ahí, diga lo que diga `status`**: el ícono, copiar
+ *   coordenadas, la búsqueda y las distancias usan esa posición, y la predicha es solo la llave. Cambiar el estado no
+ *   las borra (marks.set conserva lo que no viene): una estructura puede estar movida y ya completada. La Y sola no
+ *   mueve nada: guarda la altura exacta.
  * @property {number|null} realY
  * @property {number|null} realZ
  * @property {string|null} note
@@ -112,7 +116,7 @@ export const SYNC_FILE_FORMAT = 2;
  * @typedef {object} SearchResult
  * @property {'marker'|'mark'} kind
  * @property {Dimension} dim
- * @property {number} x
+ * @property {number} x                  En una estructura, la posición real si se anotó (ver StructureMark.realX).
  * @property {number} z
  * @property {string} title
  * @property {string|null} snippet
@@ -143,12 +147,13 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {{ name: string, own: boolean }|null} device   De qué dispositivo es (ADR 0015). own: de este.
  *   Null en los respaldos de la 0.5.0 y anteriores, que no lo decían.
  * @property {number} sizeBytes
- * @property {{ worlds: number, markers: number, marks: number, snapshots: number }} summary
+ * @property {{ worlds: number, markers: number, marks: number, snapshots: number }|null} summary   Null si no se pudo leer.
+ * @property {string|null} [problem]      Por qué no se puede restaurar (dañado, o por ahora no se puede leer), para mostrarlo; null si está bien.
  *
  * @typedef {object} BackupStatus
  * @property {string|null} lastBackupAt
  * @property {'ok'|'error'|null} lastResult
- * @property {string|null} lastError
+ * @property {string|null} lastError      También si la carpeta que ya se usaba no está: la app no crea otra vacía.
  * @property {string} folder
  *
  * @typedef {object} Settings
@@ -235,8 +240,8 @@ export const API = {
 
   'worlds.list': '() => World[]',
   'worlds.get': '(id) => World|null',
-  'worlds.detectLocal': '({ sizes? }) => DetectedWorld[]  // anota la versión del juego en los ya agregados si cambió; sizes: false no mide las carpetas (más rápido)',
-  'worlds.add': '({ name, seed, platform, gameVersion, genVersion?, sourceFolder?, isCustomMap? }) => World  // sin genVersion, se calcula con el motor',
+  'worlds.detectLocal': '({ sizes? }) => DetectedWorld[]  // anota la versión del juego en los ya agregados si subió, sin contar como edición (conserva updatedAt); sizes: false no mide las carpetas (más rápido)',
+  'worlds.add': '({ name, seed, platform, gameVersion, genVersion?, sourceFolder?, isCustomMap? }) => World  // sin genVersion, se calcula con el motor. Con sourceFolder, si ya está el mismo mundo sin carpeta (o con una que ya no existe en esta PC), le pone esta y devuelve ese',
   'worlds.update': '(id, { name?, platform?, gameVersion?, genVersion?, isCustomMap?, lastOpenedAt? }) => World  // cambiar genVersion hace antes un respaldo pre-gen-change',
   'worlds.remove': '(id) => void  // antes respalda (pre-delete; en el teléfono, una copia interna); si no se puede, no borra y falla',
   'worlds.export': '(id, filePath) => WorldExport  // escribe un .atlas.json con el mundo, sus marcas, marcadores y fotos',
@@ -259,7 +264,7 @@ export const API = {
   'snapshots.read': '(id) => Uint8Array  // el PNG',
 
   'backups.status': '() => BackupStatus',
-  'backups.list': '() => Backup[]',
+  'backups.list': '() => Backup[]  // también los que no se pueden leer, con problem',
   'backups.create': '(kind = "manual") => Backup',
   'backups.restore': '(id) => { safetyBackupId }  // antes de restaurar respalda el estado actual (pre-restore)',
 

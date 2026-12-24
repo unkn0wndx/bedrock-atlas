@@ -6,7 +6,7 @@
 // Qué se hace con lo leído lo decide el resto de core/sync. Sin Node ni DOM.
 
 import { SYNC_FILE_MAX_BYTES, deviceIdFromFileName, parseSyncFile, syncFileName } from './format.mjs';
-import { newestPerDevice } from './round.mjs';
+import { onePerDevice } from './round.mjs';
 import { perLanguage, t } from '../i18n/index.mjs';
 
 /**
@@ -62,7 +62,7 @@ const FILE_MESSAGES = perLanguage(() => Object.freeze({
 }));
 
 /**
- * Lee la carpeta: los archivos de los otros dispositivos, uno por dispositivo, y la lista de los
+ * Lee la carpeta: los archivos de los otros dispositivos, juntos los de cada uno, y la lista de los
  * propios (más de uno si la nube hizo copias). Nunca falla por un archivo: el que no se puede usar
  * vuelve con `problem` y se vuelve a intentar la próxima vez. Solo falla si no se puede leer la
  * carpeta completa o se perdió el permiso.
@@ -87,7 +87,7 @@ export async function readFolder(folder, uri, ownDeviceId) {
     }
     entries.push((await readEntry(folder, uri, f, deviceId)).entry);
   }
-  return { entries: newestPerDevice(entries), own };
+  return { entries: onePerDevice(entries), own };
 }
 
 /**
@@ -121,8 +121,8 @@ export async function readOwnDevice(folder, uri, deviceId, own) {
     if (unknown) throw new Error(t('Todavía no se pudo leer lo que este dispositivo había guardado. {problem}', { problem: entry.problem }));
     entries.push(entry);
   }
-  const [newest] = newestPerDevice(entries);
-  return newest?.file ? newest : null;
+  const [all] = onePerDevice(entries);
+  return all?.file ? all : null;
 }
 
 /** El archivo propio tal como está en la carpeta (o null si no está o no se puede leer). */

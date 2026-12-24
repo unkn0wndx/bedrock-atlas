@@ -8,7 +8,7 @@ import { perLanguage, t } from '../i18n/index.mjs';
 let savepointCounter = 0;
 
 /** Códigos de SQLite que la app distingue (https://sqlite.org/rescode.html). */
-export const SQLITE = Object.freeze({ BUSY: 5, CORRUPT: 11, FULL: 13, NOTADB: 26 });
+export const SQLITE = Object.freeze({ PERM: 3, BUSY: 5, LOCKED: 6, IOERR: 10, CORRUPT: 11, FULL: 13, CANTOPEN: 14, NOTADB: 26 });
 
 /** Mensajes para lo que el usuario puede entender y resolver. */
 const MESSAGES = perLanguage(() => Object.freeze({

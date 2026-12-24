@@ -28,7 +28,7 @@ import {
   deviceIdFromFileName,
   isDeviceId,
   isGooglePlace,
-  newestPerDevice,
+  onePerDevice,
   parseSyncFile,
   planSync,
   reviveRecord,
@@ -245,7 +245,7 @@ export function createMockAtlas(options = {}) {
       }
       entries.push(entry);
     }
-    return newestPerDevice(entries);
+    return onePerDevice(entries);
   }
 
   async function syncNow() {
@@ -350,7 +350,7 @@ export function createMockAtlas(options = {}) {
       async detectLocal() {
         for (const d of state.detected) {
           const w = state.worlds.find((x) => x.sourceFolder === d.sourceFolder);
-          if (w && d.gameVersion && normalizeGameVersion(w.gameVersion) !== d.gameVersion) Object.assign(w, { gameVersion: d.gameVersion, updatedAt: nowIso(w.updatedAt) });
+          if (w && d.gameVersion && normalizeGameVersion(w.gameVersion) !== d.gameVersion) w.gameVersion = d.gameVersion; // no es una edición: conserva updatedAt
         }
         return clone(
           state.detected.map((d) => ({

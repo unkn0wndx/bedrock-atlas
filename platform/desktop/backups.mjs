@@ -33,7 +33,7 @@ export function defaultBackupFolder(env = process.env) {
 /**
  * Copia la base abierta `db` a un respaldo nuevo en `folder`.
  * Escribe primero `<nombre>.tmp` y lo renombra al final: un respaldo a medias nunca
- * aparece en la lista.
+ * aparece en la lista. Crea la carpeta si no está: quien llama ya revisó que no sea una que se movió.
  * @param {DatabaseSync} db
  * @param {string} folder
  * @param {import('../../core/api/contract.mjs').Backup['kind']} kind

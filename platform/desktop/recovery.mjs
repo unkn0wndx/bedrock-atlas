@@ -13,7 +13,8 @@ import { compareNewestFirst, isOwnBackup } from '../../core/backup/index.mjs';
 import { LATEST_SCHEMA_VERSION, createRepositories, migrate } from '../../core/db/index.mjs';
 import { SYNC_RECOVERED_KEY } from '../../core/db/sync.mjs';
 import { BACKUPS_DIR, defaultBackupFolder, listBackupFiles } from './backups.mjs';
-import { hasDatabaseFiles, inspectDatabaseFile, isFileBusy, moveDatabase, removeSidecarFiles } from './database.mjs';
+import { hasDatabaseFiles, inspectDatabaseFile, isFileBusy, isUnavailableError, moveDatabase, removeSidecarFiles } from './database.mjs';
+import { flushToDisk } from './flush.mjs';
 import { loadDeviceId, writeTextAtomic } from './sync-folder.mjs';
 import { t } from '../../core/i18n/index.mjs';
 
@@ -25,6 +26,11 @@ const DEVICE_SETTINGS_FILE = 'device-settings.json';
 
 /** Estado de los respaldos en esta PC (tabla meta). Tampoco se toma del respaldo que se restaura. */
 export const STATUS_KEYS = Object.freeze(['backup.last_at', 'backup.last_result', 'backup.last_error']);
+/**
+ * La carpeta de respaldos que esta PC ya usó. Si después falta es porque se movió o no está conectada:
+ * no se crea otra vacía en su lugar (ADR 0023). Tampoco se toma del respaldo que se restaura.
+ */
+export const USED_FOLDER_KEY = 'backup.used_folder';
 /** Valor de meta.change_seq en el último respaldo: si cambió, hubo cambios desde entonces. */
 export const LAST_SEQ_KEY = 'backup.last_seq';
 
@@ -88,9 +94,13 @@ export function createRecovery({ dataDir, env = process.env, now = () => new Dat
   /**
    * El respaldo más nuevo que se puede leer completo. Primero los de esta PC; si no hay, los de
    * otra o los de versiones viejas, que no dicen de quién son.
-   * @returns {HealthyBackup|null}
+   *
+   * `unavailable`: uno que iba antes y ahora no se puede leer (otro programa lo tiene abierto o la
+   * nube no lo ha bajado). Puede estar sano y ser más nuevo: hay que decirlo.
+   * @returns {{ backup: HealthyBackup|null, unavailable: { path: string, createdAt: string }|null }}
    */
-  function findHealthyBackup() {
+  function findBackups() {
+    let unavailable = null;
     const deviceId = loadDeviceId(dir);
     const files = folders.flatMap((folder) => listBackupFiles(folder).map((file) => ({ ...file, folder, own: isOwnBackup(file, deviceId) })));
     files.sort((a, b) => Number(b.own) - Number(a.own) || compareNewestFirst(a, b));
@@ -99,13 +109,16 @@ export function createRecovery({ dataDir, env = process.env, now = () => new Dat
         const info = inspectDatabaseFile(file.path, { check: true });
         if (info.schemaVersion < 1 || info.schemaVersion > LATEST_SCHEMA_VERSION) continue;
         const { path, folder, createdAt, own } = file;
-        return { path, folder, createdAt, own, deviceName: file.device?.name ?? null, summary: info.summary };
-      } catch {
-        // dañado, a medio bajar de la nube...: el que sigue
+        return { backup: { path, folder, createdAt, own, deviceName: file.device?.name ?? null, summary: info.summary }, unavailable };
+      } catch (error) {
+        if (isUnavailableError(error)) unavailable ??= { path: file.path, createdAt: file.createdAt };
       }
     }
-    return null;
+    return { backup: null, unavailable };
   }
+
+  /** Solo el respaldo sano de `findBackups()`. */
+  const findHealthyBackup = () => findBackups().backup;
 
   const asideFolder = () => damagedFolder(dir, now());
 
@@ -132,6 +145,7 @@ export function createRecovery({ dataDir, env = process.env, now = () => new Dat
     discard();
     try {
       buildReplacement(tmp, backup);
+      flushToDisk(tmp);
       if (hasDatabaseFiles(dbPath)) mkdirSync(aside, { recursive: true });
       moveDatabase(dbPath, join(aside, DB_FILE));
       try {
@@ -163,6 +177,7 @@ export function createRecovery({ dataDir, env = process.env, now = () => new Dat
         'backup.last_at': backup?.own ? backup.createdAt : null,
         'backup.last_result': backup?.own ? 'ok' : null,
         'backup.last_error': null,
+        [USED_FOLDER_KEY]: existsSync(chosenFolder) ? chosenFolder : null,
         [LAST_SEQ_KEY]: repos.meta.changeSeq(), // lo que hay ya está en un respaldo
         // Lo que se cambió después del respaldo puede seguir en el archivo de sincronización (ADR 0014).
         [SYNC_RECOVERED_KEY]: '1',
@@ -175,5 +190,5 @@ export function createRecovery({ dataDir, env = process.env, now = () => new Dat
   /** ¿Al restaurar `backup` se pierde qué carpeta de sincronización usaba esta PC? */
   const forgetsSync = (backup) => !known && !backup.own;
 
-  return { dbPath, folders, findHealthyBackup, forgetsSync, asideFolder, recover };
+  return { dbPath, folders, findBackups, findHealthyBackup, forgetsSync, asideFolder, recover };
 }

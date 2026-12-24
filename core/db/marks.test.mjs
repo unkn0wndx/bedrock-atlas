@@ -90,3 +90,15 @@ test('rechaza estados, dimensiones y mundos que no existen', () => {
   assert.throws(() => repos.marks.set(world.id, { ...key, status: 'found' }), /versión de generación/);
   assert.throws(() => repos.marks.set('no-existe', { ...key, status: 'found', genVersion: '1.21.60' }), /No existe ese mundo/);
 });
+
+test('la posición real se conserva al cambiar el estado, y la búsqueda lleva ahí con cualquier estado', () => {
+  const { repos, world } = setup();
+  repos.marks.set(world.id, { ...key, status: 'moved', realX: 120, realZ: -190, note: 'herrería', genVersion: '1.21.60' });
+  const m = repos.marks.set(world.id, { ...key, status: 'completed', genVersion: '1.21.60' });
+  assert.deepEqual([m.realX, m.realZ, m.note], [120, -190, 'herrería']);
+  const [found] = repos.search.query(world.id, 'herrería');
+  assert.deepEqual([found.x, found.z], [120, -190]);
+  // La Y sola no mueve nada.
+  repos.marks.set(world.id, { ...key, predX: 500, status: 'found', realY: 70, note: 'faro', genVersion: '1.21.60' });
+  assert.deepEqual(repos.search.query(world.id, 'faro').map((r) => [r.x, r.z]), [[500, -208]]);
+});

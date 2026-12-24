@@ -12,6 +12,8 @@
 //   nunca se unen por el nombre. Si aun así los alias dicen que dos de aquí son el mismo (se
 //   renombraron mientras no había conexión), se juntan en uno (`worlds.join`).
 // - Nombre, versiones y "mapa descargado" se toman del registro con el `updatedAt` más nuevo.
+//   Entre registros con la misma fecha (la misma edición) se queda la versión del juego más alta:
+//   la PC la anota sola al leer el level.dat, sin contar como edición (ADR 0023).
 //   La plataforma lleva su propia fecha (`platformAt`): la versión 0.5.0 no la conoce, y sin
 //   ella regresaría la de antes cada vez que edita el mundo.
 // - Marcas: (mundo, dimensión, tipo, X y Z predichas), como la regla 5. Marcadores: su mundo y
@@ -32,8 +34,12 @@
 //   No depende de los relojes: se recuerdan las lápidas que se conocían al restaurar, para
 //   siempre, porque un dispositivo apagado puede traerlas mucho después. Borrarlo otra vez sí
 //   se respeta: esa lápida es más nueva que la que se recuerda.
+// - Lo que tenía un mundo que se quitó porque otro dispositivo lo borró se guarda aparte
+//   (`removed`). Es una fuente más: si el mundo vuelve, se une con lo que traigan los demás; si no,
+//   su lápida le gana siempre (ADR 0023).
 
 import { deriveMarkerId } from '../worlds/atlas-file.mjs';
+import { compareVersions, normalizeGameVersion } from '../worlds/game-version.mjs';
 
 /** Orden de textos que no depende del idioma del sistema (igual en todos los dispositivos). */
 const cmpText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -88,6 +94,12 @@ function pickWinner(items, contentOf, recOf = (x) => x) {
     }
   }
   return best;
+}
+
+/** La versión del juego más alta de estos registros; null si ninguno la dice. */
+function newestGameVersion(records) {
+  const versions = records.map((r) => normalizeGameVersion(r.gameVersion)).filter((v) => v !== null);
+  return versions.reduce((best, v) => (best === null || compareVersions(v, best) > 0 ? v : best), /** @type {string|null} */ (null));
 }
 
 const markKeyText = (m) => `${m.dim}|${m.type}|${m.predX}|${m.predZ}`;
@@ -243,11 +255,12 @@ function emptyPlan() {
  *   remotes?: Array<{ deviceId: string, state: import('./format.mjs').SyncState }>,
  *   now: string,                 fecha de ahora (ISO), solo para lo que vuelve después de restaurar
  *   revive?: ReviveRecord|null,  lápidas que se conocían al restaurar un respaldo, si alguna vez se restauró
+ *   removed?: import('./format.mjs').SyncState|null,  lo que tenían los mundos que otro dispositivo borró (keepRemoved)
  * }} input
  */
-export function planSync({ local, remotes = [], now, revive = null }) {
+export function planSync({ local, remotes = [], now, revive = null, removed = null }) {
   const sortedRemotes = [...remotes].sort((a, b) => cmpText(a.deviceId, b.deviceId));
-  const docs = [local, ...sortedRemotes.map((r) => r.state)];
+  const docs = [local, ...sortedRemotes.map((r) => r.state), ...(removed ? [removed] : [])];
   const plan = emptyPlan();
   /** ¿Esta lápida ya se conocía al restaurar? Entonces no borra lo que el respaldo trajo. */
   const knownAtRestore = (map, key, deletedAt) => revive != null && map?.[key] != null && !isAfter(deletedAt, map[key]);
@@ -284,6 +297,7 @@ export function planSync({ local, remotes = [], now, revive = null }) {
       local: null,
       localId: /** @type {string|null} */ (null),
       dead: false,
+      revivedFrom: /** @type {string|null} */ (null),
       markers: new Map(),
       markerTombs: new Map(),
       localTombIds: new Set(),
@@ -327,6 +341,11 @@ export function planSync({ local, remotes = [], now, revive = null }) {
     revive != null &&
     g.members.some((m) => m.d === 0) &&
     [...g.ids].every((id) => !worldTomb.has(id) || knownAtRestore(revive.worlds, id, worldTomb.get(id)));
+  /**
+   * Lo que se quitó de un mundo antes de borrarlo entero: si al restaurar vuelve el mundo, vuelve
+   * también. De eso puede no haber lápida aquí, porque de un mundo que ya no está no se guardan.
+   */
+  const goneBeforeRevival = (g, deletedAt) => g.revivedFrom != null && !isAfter(deletedAt, g.revivedFrom);
   const isBeaten = (g) => {
     const tomb = tombOf(g);
     return tomb != null && isAfter(tomb, activityOf(g));
@@ -338,7 +357,7 @@ export function planSync({ local, remotes = [], now, revive = null }) {
     for (const rec of [...doc.worlds].sort(worldOrder)) {
       const ids = idsOf(rec);
       if (ids.some((id) => seedOf.has(id) && seedOf.get(id) !== rec.seed)) {
-        plan.conflicts.push({ deviceId: d === 0 ? null : sortedRemotes[d - 1].deviceId, worldId: rec.id, name: rec.name });
+        plan.conflicts.push({ deviceId: sortedRemotes[d - 1]?.deviceId ?? null, worldId: rec.id, name: rec.name });
         continue;
       }
       for (const id of ids) seedOf.set(id, rec.seed);
@@ -380,6 +399,7 @@ export function planSync({ local, remotes = [], now, revive = null }) {
     const beaten = isBeaten(g);
     const revived = beaten && revivesWorld(g);
     g.dead = beaten && !revived;
+    if (revived) g.revivedFrom = tombOf(g);
     if (g.dead) {
       const tomb = tombOf(g);
       for (const w of here) plan.worlds.remove.push({ id: w.id, name: w.name, deletedAt: tomb });
@@ -390,6 +410,7 @@ export function planSync({ local, remotes = [], now, revive = null }) {
     const tomb = allTombs(g);
     const winner = pickWinner(g.members, worldContent, (m) => m.rec).rec;
     const { platform, platformAt } = pickPlatform(g.members.map((m) => m.rec));
+    const sameEdit = g.members.map((m) => m.rec).filter((rec) => time(rec.updatedAt) === time(winner.updatedAt));
     let updatedAt = winner.updatedAt;
     if (revived) updatedAt = laterThan(now, latest([tomb, updatedAt]));
     else if (tomb != null) updatedAt = laterThan(updatedAt, tomb);
@@ -397,7 +418,7 @@ export function planSync({ local, remotes = [], now, revive = null }) {
       name: winner.name,
       platform,
       platformAt,
-      gameVersion: winner.gameVersion ?? null,
+      gameVersion: newestGameVersion(sameEdit),
       genVersion: winner.genVersion,
       isCustomMap: !!winner.isCustomMap,
       updatedAt,
@@ -492,7 +513,7 @@ export function planSync({ local, remotes = [], now, revive = null }) {
       }
       const winner = pickWinner(entries, markerContent, (e) => e.rec).rec;
       const beaten = tomb != null && isAfter(tomb, winner.updatedAt);
-      const revived = beaten && row != null && names.some((n) => knownAtRestore(revive?.markers, n, tomb));
+      const revived = beaten && row != null && (goneBeforeRevival(g, tomb) || names.some((n) => knownAtRestore(revive?.markers, n, tomb)));
       for (const m of own) if (m !== row) plan.markers.drop.push(m.id);
       if (beaten && !revived) {
         if (row) plan.markers.remove.push({ id: row.id, name: row.name });
@@ -567,7 +588,7 @@ export function planSync({ local, remotes = [], now, revive = null }) {
     }
     const winner = pickWinner(entries, markContent, (e) => e.rec).rec;
     if (tomb && isAfter(tomb, winner.updatedAt)) {
-      if (own && [...g.ids].some((id) => knownAtRestore(revive?.marks, `${id}|${markKeyText(k)}`, tomb))) {
+      if (own && (goneBeforeRevival(g, tomb) || [...g.ids].some((id) => knownAtRestore(revive?.marks, `${id}|${markKeyText(k)}`, tomb)))) {
         plan.marks.update.push({ ...markFields(winner), worldId: g.localId, ...ref, updatedAt: laterThan(now, tomb) });
         plan.revived++;
         dropLocalTombs();
@@ -630,6 +651,53 @@ function markFields(m) {
   };
 }
 
+const noTombs = () => ({ worlds: [], markers: [], marks: [] });
+
+/**
+ * Lo que hay que guardar aparte al aplicar un plan que quita mundos: lo que tenían aquí, junto con
+ * lo de otras veces. Puede traer algo que este dispositivo todavía no había enviado (ADR 0023).
+ * @param {import('./format.mjs').SyncState} state   lo de aquí, antes de aplicar el plan
+ * @param {ReturnType<typeof planSync>} plan
+ * @param {import('./format.mjs').SyncState|null} [previous]
+ * @returns {import('./format.mjs').SyncState}
+ */
+export function keepRemoved(state, plan, previous = null) {
+  const ids = new Set(plan.worlds.remove.map((w) => w.id));
+  const inside = (x) => ids.has(x.worldId);
+  const outside = (x) => !inside(x);
+  return {
+    worlds: [...(previous?.worlds ?? []).filter((w) => !ids.has(w.id)), ...state.worlds.filter((w) => ids.has(w.id))],
+    marks: [...(previous?.marks ?? []).filter(outside), ...state.marks.filter(inside)],
+    markers: [...(previous?.markers ?? []).filter(outside), ...state.markers.filter(inside)],
+    deleted: noTombs(),
+  };
+}
+
+/**
+ * Lo guardado aparte sin los mundos que ya volvieron: lo suyo ya se unió. Null si no queda nada.
+ * @param {import('./format.mjs').SyncState} removed
+ * @param {(id: string) => boolean} isHere  ¿hay aquí un mundo con ese id o ese alias?
+ * @returns {import('./format.mjs').SyncState|null}
+ */
+export function dropReturned(removed, isHere) {
+  const worlds = removed.worlds.filter((w) => ![w.id, ...(w.aliases ?? [])].some(isHere));
+  if (!worlds.length) return null;
+  const ids = new Set(worlds.map((w) => w.id));
+  const inside = (x) => ids.has(x.worldId);
+  return { worlds, marks: removed.marks.filter(inside), markers: removed.markers.filter(inside), deleted: noTombs() };
+}
+
+/** Lee lo que se guardó con keepRemoved; null si no hay o no sirve. */
+export function parseRemoved(text) {
+  if (typeof text !== 'string' || !text) return null;
+  try {
+    const raw = JSON.parse(text);
+    return [raw?.worlds, raw?.marks, raw?.markers].every(Array.isArray) ? { worlds: raw.worlds, marks: raw.marks, markers: raw.markers, deleted: noTombs() } : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * @typedef {{ worlds: Record<string, string>, markers: Record<string, string>, marks: Record<string, string> }} ReviveRecord
  *   Lápidas conocidas al restaurar un respaldo: id (o "mundo|dim|tipo|x|z") → fecha de borrado.
@@ -638,11 +706,16 @@ function markFields(m) {
 /**
  * Lo que hay que recordar al restaurar un respaldo: las lápidas de la base que se va a
  * reemplazar y las de las restauraciones anteriores.
+ *
+ * Con los dos estados, también la fecha de lo que el respaldo trae en una versión más vieja que la que
+ * había: la base que se reemplaza le ganó a cualquier borrado anterior a esa fecha y ya no tiene su
+ * lápida, pero otro dispositivo sí puede tenerla (ADR 0023).
  * @param {import('./format.mjs').SyncState['deleted']} deleted
  * @param {ReviveRecord|null} [previous]
+ * @param {{ replaced: import('./format.mjs').SyncState, restored: import('./format.mjs').SyncState }|null} [states]
  * @returns {ReviveRecord}
  */
-export function reviveRecord(deleted, previous = null) {
+export function reviveRecord(deleted, previous = null, states = null) {
   const out = { worlds: { ...(previous?.worlds ?? {}) }, markers: { ...(previous?.markers ?? {}) }, marks: { ...(previous?.marks ?? {}) } };
   const put = (map, key, at) => {
     if (map[key] == null || isAfter(at, map[key])) map[key] = at;
@@ -650,6 +723,39 @@ export function reviveRecord(deleted, previous = null) {
   for (const t of deleted.worlds) put(out.worlds, t.id, t.deletedAt);
   for (const t of deleted.markers) put(out.markers, t.id, t.deletedAt);
   for (const t of deleted.marks) put(out.marks, `${t.worldId}|${markKeyText(t)}`, t.deletedAt);
+  if (states) putReplaced(states, (kind, key, at) => put(out[kind], key, at));
+  return out;
+}
+
+/** Llama a `put(tipo, llave, fecha)` con lo que está en los dos estados y era más nuevo en el que se reemplaza. */
+function putReplaced({ replaced, restored }, put) {
+  const idsOf = (w) => [w.id, ...(w.aliases ?? [])];
+  const owner = new Map(replaced.worlds.flatMap((w) => idsOf(w).map((id) => [id, w.id])));
+  // Un mundo del respaldo pudo juntarse después con otro: se compara con el que quedó.
+  const nowIs = new Map(restored.worlds.map((w) => [w.id, idsOf(w).map((id) => owner.get(id)).find(Boolean) ?? w.id]));
+  const inNow = (x) => ({ ...x, worldId: nowIs.get(x.worldId) ?? x.worldId });
+  const newerNow = (before, after, keyOf) => {
+    const old = latestBy(before, keyOf);
+    return [...latestBy(after, keyOf)].filter(([key, at]) => old.has(key) && isAfter(at, old.get(key)));
+  };
+
+  for (const [key, at] of newerNow(restored.marks.map(inNow), replaced.marks, (m) => `${m.worldId}|${markKeyText(m)}`)) put('marks', key, at);
+  for (const [id, at] of newerNow(restored.markers, replaced.markers, (m) => m.id)) put('markers', id, at);
+  // Un mundo cuenta como editado también por lo de adentro, y se recuerda con todos sus ids.
+  const activity = (state) => [
+    ...state.worlds.flatMap((w) => [w.updatedAt, w.platformAt].map((updatedAt) => ({ worldId: w.id, updatedAt }))),
+    ...state.marks,
+    ...state.markers,
+    ...[...state.deleted.marks, ...state.deleted.markers].map((t) => ({ worldId: t.worldId, updatedAt: t.deletedAt })),
+  ];
+  const worlds = new Map(newerNow(activity(restored).map(inNow), activity(replaced), (x) => x.worldId));
+  for (const w of replaced.worlds) if (worlds.has(w.id)) for (const id of idsOf(w)) put('worlds', id, worlds.get(w.id));
+}
+
+/** La fecha más nueva (`updatedAt`) de cada llave. */
+function latestBy(list, keyOf) {
+  const out = new Map();
+  for (const x of list) if (!out.has(keyOf(x)) || isAfter(x.updatedAt, out.get(keyOf(x)))) out.set(keyOf(x), x.updatedAt);
   return out;
 }
 

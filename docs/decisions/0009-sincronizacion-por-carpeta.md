@@ -68,3 +68,5 @@ En el teléfono hace falta el adaptador: guardar el id, leer y escribir la carpe
 - Los archivos de dispositivos que ya no se usan se quedan en la carpeta y siguen aportando sus datos (nunca borran nada nuevo). Se pueden borrar a mano: lo que tenían ya está en los demás.
 - Importar un `.atlas.json` con algo que otro dispositivo borró después de exportarlo: en la próxima sincronización se vuelve a borrar, porque el borrado es más nuevo.
 - Un mundo con el mismo id pero otra seed o plataforma en otro dispositivo (solo con copias a mano) no se une: se salta.
+
+**Nota (2026-12-24):** al restaurar se recuerda también la fecha de lo que el respaldo trae más viejo que como estaba, no solo las lápidas ([ADR 0023](0023-datos-que-no-se-pierden-en-silencio.md)).

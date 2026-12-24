@@ -5,6 +5,8 @@
 // deciden qué versión gana y las que hacen que sincronizar dos veces no cambie nada. Por
 // eso no se usan marks.set ni markers.update, que ponen la fecha de ahora.
 
+import { dropReturned, keepRemoved, parseRemoved } from '../sync/merge.mjs';
+import { createMetaRepository } from './meta.mjs';
 import { transaction } from './sql.mjs';
 
 /**
@@ -15,11 +17,18 @@ import { transaction } from './sql.mjs';
 export const SYNC_REVIVE_KEY = 'sync.revive';
 
 /**
- * Llave de meta: la base se dañó y se recuperó (platform/desktop/recovery.mjs). El archivo propio
- * que quedó en la carpeta puede tener cambios más nuevos que el respaldo: la primera sincronización
- * lo une como si fuera de otro dispositivo antes de volver a escribirlo, y borra esta llave.
+ * Llave de meta: la base se dañó y se recuperó (platform/desktop/recovery.mjs), o es nueva en un
+ * teléfono (platform/mobile/services.mjs), que pudo perder la suya. El archivo propio que quedó en la
+ * carpeta puede tener cambios que aquí no están: la primera sincronización lo une como si fuera de otro dispositivo antes de volver a escribirlo, y borra esta llave.
  */
 export const SYNC_RECOVERED_KEY = 'sync.recovered';
+
+/**
+ * Llave de meta: lo que tenían los mundos que se quitaron porque otro dispositivo los borró (JSON, ver
+ * keepRemoved en core/sync/merge.mjs). Si el mundo vuelve, vuelve con lo de aquí que no se había
+ * enviado (ADR 0023).
+ */
+export const SYNC_REMOVED_KEY = 'sync.removed';
 
 /**
  * @param {(sql: string) => any} q
@@ -27,7 +36,14 @@ export const SYNC_RECOVERED_KEY = 'sync.recovered';
  * @param {{ tombstones: ReturnType<typeof import('./tombstones.mjs').createTombstones> }} ctx
  */
 export function createSyncRepository(q, db, { tombstones }) {
+  const meta = createMetaRepository(q);
+  /** ¿Hay aquí un mundo con ese id, o con ese alias? */
+  const isHere = (id) => !!q('SELECT 1 AS ok FROM world WHERE id = ? UNION ALL SELECT 1 FROM world_alias WHERE alias = ?').get(id, id);
+
   return {
+    /** Lo que tenían los mundos que otro dispositivo borró, para `planSync`; null si no hay nada. */
+    removedState: () => parseRemoved(meta.get(SYNC_REMOVED_KEY)),
+
     /**
      * Todo lo que se sincroniza: mundos (con sus alias), marcas, marcadores y lápidas.
      * @returns {import('../sync/format.mjs').SyncState}
@@ -107,6 +123,8 @@ export function createSyncRepository(q, db, { tombstones }) {
       if (!plan.hasWork) return;
       const markWhere = 'world_id = ? AND dim = ? AND type = ? AND pred_x = ? AND pred_z = ?';
       transaction(db, () => {
+        const before = this.removedState();
+        const removed = plan.worlds.remove.length ? keepRemoved(this.exportState(), plan, before) : before;
         for (const j of plan.worlds.join) {
           for (const m of j.dropMarks) q(`DELETE FROM structure_mark WHERE ${markWhere}`).run(m.worldId, m.dim, m.type, m.predX, m.predZ);
           for (const table of ['structure_mark', 'marker', 'snapshot', 'world_alias']) {
@@ -180,6 +198,11 @@ export function createSyncRepository(q, db, { tombstones }) {
         for (const id of plan.deleted.markers.remove) tombstones.removeMarker(id);
         for (const t of plan.deleted.marks.put) tombstones.putMark(t.worldId, t, t.deletedAt);
         for (const t of plan.deleted.marks.remove) tombstones.removeMark(t.worldId, t);
+
+        if (removed) {
+          const rest = dropReturned(removed, isHere);
+          meta.set(SYNC_REMOVED_KEY, rest && JSON.stringify(rest));
+        }
       });
     },
   };

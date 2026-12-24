@@ -2,6 +2,7 @@
 
 import { readdir, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
+import { WORLD_NAME_MAX } from '../../core/db/validate.mjs';
 import { listBedrockWorlds } from './bedrock-worlds.mjs';
 
 /** Tamaño total de una carpeta en bytes (recorre subcarpetas). */
@@ -35,7 +36,7 @@ export async function detectLocalWorlds(env, isAdded, { sizes = true } = {}) {
   return Promise.all(
     found.map(async (w) => ({
       sourceFolder: w.folder,
-      name: w.name || basename(w.folder),
+      name: w.name || basename(w.folder).slice(0, WORLD_NAME_MAX),
       seed: w.seed ?? null,
       gameVersion: w.gameVersion ?? null,
       sizeBytes: sizes ? await folderSize(w.folder).catch(() => 0) : 0,

@@ -259,3 +259,10 @@ test('safetyCopy guarda la base en el almacenamiento y borra las copias que sobr
   copy.close();
   store.conn.close();
 });
+
+test('la base del teléfono espera a que el disco confirme cada cambio', () => {
+  const db = openMemoryDatabase(sqlite3);
+  configureConnection(db);
+  assert.equal(Object.values(db.prepare('PRAGMA synchronous').get())[0], 2);
+  db.close();
+});

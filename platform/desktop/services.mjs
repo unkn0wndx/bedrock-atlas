@@ -62,18 +62,20 @@ import { backupFilePath, defaultBackupFolder, listBackupFiles, removeStaleTemps,
 import {
   DamagedDatabaseError,
   assertDatabaseHeader,
+  backupGenVersions,
   copyDatabase,
   inspectDatabaseFile,
   isDamagedError,
   isFileBusy,
   isIntact,
+  isUnavailableError,
   openDatabase,
   removeSidecarFiles,
   replaceDatabase,
 } from './database.mjs';
 import { assertOutsideGameFolder, isInside } from './folders.mjs';
 import { detectLocalWorlds } from './local-worlds.mjs';
-import { DB_FILE, DEVICE_SETTINGS, LAST_SEQ_KEY, STATUS_KEYS, damagedFolder, hasDeviceSettings, localBackupFolder, saveDeviceSettings } from './recovery.mjs';
+import { DB_FILE, DEVICE_SETTINGS, LAST_SEQ_KEY, STATUS_KEYS, USED_FOLDER_KEY, damagedFolder, hasDeviceSettings, localBackupFolder, saveDeviceSettings } from './recovery.mjs';
 import {
   WRITE_RETRIES,
   loadDeviceId,
@@ -183,6 +185,7 @@ export async function createServices({
 
   let enginePromise = null;
   const getEngine = () => (enginePromise ??= loadEngine());
+  const knownGenVersions = async () => new Set((await getEngine()).versions.map((v) => v.name));
 
   let tail = Promise.resolve();
   /** Corre `fn` cuando terminen las llamadas anteriores. */
@@ -227,14 +230,29 @@ export async function createServices({
 
   // ---------------------------------------------------------------- respaldos
 
-  const toBackup = (file, summary) => ({
+  const toBackup = (file, summary, problem = null) => ({
     id: file.id,
     kind: file.kind,
     createdAt: file.createdAt,
     device: file.device && { name: file.device.name, own: isOwnBackup(file, deviceId) },
     sizeBytes: file.sizeBytes,
     summary,
+    problem,
   });
+
+  /**
+   * Por qué no se puede usar la carpeta de respaldos, o null. Se crea la primera vez (o al elegirla);
+   * si esta PC ya la usó y falta, crear otra vacía haría parecer que todo está bien (ADR 0023).
+   */
+  function missingBackupFolder(rep) {
+    const folder = rep.settings.get().backupFolder;
+    if (existsSync(folder)) return null;
+    const used = rep.meta.get(USED_FOLDER_KEY);
+    // Las versiones de antes no anotaban la carpeta: si ya había respaldos, era esta.
+    const wasUsed = used === null ? rep.meta.get('backup.last_at') !== null : used.toLowerCase() === folder.toLowerCase();
+    if (!wasUsed) return null;
+    return t('No se encuentra la carpeta de respaldos. Si la moviste o le cambiaste el nombre, elígela otra vez. Si está en la nube o en otro disco, revisa que esté conectada.');
+  }
 
   /** Hace un respaldo de `conn` (por defecto la base abierta). Supone que ya se tiene la cola. */
   async function makeBackup(kind, { conn = db, rep = repos, folder = undefined } = {}) {
@@ -245,6 +263,8 @@ export async function createServices({
     let file;
     try {
       assertOutsideGameFolder(target, env);
+      const missing = folder ? null : missingBackupFolder(rep);
+      if (missing) throw new Error(missing);
       file = await writeBackup(conn, target, kind, now(), { id: deviceId, name: settings.deviceName });
     } catch (error) {
       const damaged = isDamagedError(error);
@@ -264,6 +284,7 @@ export async function createServices({
       'backup.last_at': file.createdAt,
       'backup.last_result': 'ok',
       'backup.last_error': null,
+      ...(folder ? {} : { [USED_FOLDER_KEY]: target }),
       [LAST_SEQ_KEY]: seq,
     });
     if (kind === 'auto') rotate(target, settings.backupKeep, file.id);
@@ -319,6 +340,7 @@ export async function createServices({
     }
   }
 
+  /** Los respaldos de la carpeta. El que no se puede leer también sale, con `problem` y sin resumen. */
   function listBackups(folder) {
     const out = [];
     for (const file of listBackupFiles(folder)) {
@@ -326,16 +348,20 @@ export async function createServices({
       if (!cached || cached.sizeBytes !== file.sizeBytes || cached.mtimeMs !== file.mtimeMs) {
         try {
           const info = inspectDatabaseFile(file.path);
-          if (info.schemaVersion < 1) continue; // no es un respaldo de la app
+          if (info.schemaVersion < 1) throw new Error('sin datos de la app'); // i18n: no se ve
           cached = { sizeBytes: file.sizeBytes, mtimeMs: file.mtimeMs, summary: info.summary };
           summaryCache.set(file.path, cached);
-        } catch {
-          continue; // ilegible: no se ofrece para restaurar
+        } catch (error) {
+          const problem = isUnavailableError(error)
+            ? t('Ahora no se puede leer: otro programa lo tiene abierto o la nube todavía no lo baja.')
+            : t('El archivo está dañado y no se puede restaurar.');
+          out.push({ ...file, summary: null, problem });
+          continue;
         }
       }
-      out.push({ ...file, summary: cached.summary });
+      out.push({ ...file, summary: cached.summary, problem: null });
     }
-    return out.sort(compareNewestFirst).map((f) => toBackup(f, f.summary));
+    return out.sort(compareNewestFirst).map((f) => toBackup(f, f.summary, f.problem));
   }
 
   /** Abre atlas.db después de reemplazarla. No hace respaldo pre-migration: lo que se abre ya es un respaldo. */
@@ -382,14 +408,21 @@ export async function createServices({
     if (info.schemaVersion > latestSchema) {
       throw new Error(t('Ese respaldo es de una versión más nueva de la app. Actualízala para poder restaurarlo.'));
     }
+    const known = await knownGenVersions();
+    const unknown = backupGenVersions(source).find((v) => !known.has(v));
+    if (unknown) {
+      throw new Error(
+        t('Ese respaldo usa la generación {unknown}, que esta versión de la app todavía no conoce. Actualiza Bedrock Atlas para poder restaurarlo.', { unknown }),
+      );
+    }
 
     const safety = await makeBackup('pre-restore');
     const safetyPath = join(folder, safety.id);
     const device = {
       settings: Object.fromEntries(DEVICE_SETTINGS.map((key) => [key, rep.settings.getStored(key)])),
-      status: rep.meta.getMany(STATUS_KEYS),
-      // Lo que ya estaba borrado aquí: no vuelve a borrar lo que trae el respaldo (ADR 0009).
-      revive: reviveRecord(rep.sync.exportState().deleted, parseReviveRecord(rep.meta.get(SYNC_REVIVE_KEY))),
+      status: rep.meta.getMany([...STATUS_KEYS, USED_FOLDER_KEY]),
+      state: rep.sync.exportState(),
+      revive: parseReviveRecord(rep.meta.get(SYNC_REVIVE_KEY)),
     };
 
     closeDb();
@@ -409,9 +442,10 @@ export async function createServices({
     const restored = r();
     for (const [key, value] of Object.entries(device.settings)) restored.settings.setStored(key, value);
     restored.meta.setMany(device.status);
-    // Lo que el respaldo trae y ya estaba borrado vuelve en la próxima sincronización, en vez
+    // Lo que el respaldo trae y ya estaba borrado aquí vuelve en la próxima sincronización, en vez
     // de volver a borrarse (planSync, ADR 0009).
-    restored.meta.set(SYNC_REVIVE_KEY, JSON.stringify(device.revive));
+    const revive = reviveRecord(device.state.deleted, device.revive, { replaced: device.state, restored: restored.sync.exportState() });
+    restored.meta.set(SYNC_REVIVE_KEY, JSON.stringify(revive));
     // Quien restaura quiere lo del respaldo, no lo que quedó en su archivo de sincronización.
     restored.meta.set(SYNC_RECOVERED_KEY, null);
     // Lo restaurado ya está en un respaldo: no cuenta como cambio pendiente.
@@ -473,6 +507,12 @@ export async function createServices({
     }
   }
 
+  /** Si la carpeta de respaldos está, se anota como usada: si después falta, es que se movió. */
+  function noteBackupFolder() {
+    const folder = r().settings.get().backupFolder;
+    if (existsSync(folder) && r().meta.get(USED_FOLDER_KEY) !== folder) r().meta.set(USED_FOLDER_KEY, folder);
+  }
+
   async function open() {
     rmSync(`${dbPath}.restore`, { force: true }); // de una restauración que se cortó a la mitad
     discardTrial();
@@ -512,6 +552,7 @@ export async function createServices({
       throw isDamagedError(error) ? new DamagedDatabaseError(undefined, { cause: error }) : readableDbError(error);
     }
     attach(conn);
+    noteBackupFolder();
     try {
       saveDeviceSettings(dir, r().settings);
     } catch (error) {
@@ -616,19 +657,19 @@ export async function createServices({
     try {
       const rep = r();
       const entries = readOtherDevices(folder, deviceId);
-      const engine = await getEngine();
-      const knownGenVersions = new Set(engine.versions.map((v) => v.name));
-      const { remotes, devices } = collectRemotes(entries, { knownGenVersions, previous: sync.devices });
+      const known = await knownGenVersions();
+      const { remotes, devices } = collectRemotes(entries, { knownGenVersions: known, previous: sync.devices });
       if (rep.meta.get(SYNC_RECOVERED_KEY)) {
         // La base se dañó y se recuperó: lo que este dispositivo había escrito es una fuente más.
         const before = readOwnDevice(folder, deviceId);
-        const own = collectRemotes(before ? [before] : [], { knownGenVersions });
-        if (before && !own.remotes.length) throw new Error(own.devices[0].problem);
+        const own = collectRemotes(before ? [before] : [], { knownGenVersions: known });
+        // Lo que no se entiende tampoco se pisa.
+        if (before && own.remotes.length < before.files.length) throw new Error(own.devices[0].problem);
         remotes.push(...own.remotes);
       }
 
       const revive = parseReviveRecord(rep.meta.get(SYNC_REVIVE_KEY));
-      const plan = planSync({ local: rep.sync.exportState(), remotes, now: now().toISOString(), revive });
+      const plan = planSync({ local: rep.sync.exportState(), remotes, now: now().toISOString(), revive, removed: rep.sync.removedState() });
       let blocked = null;
       if (plan.hasWork) {
         // Antes de borrar un mundo o cambiarle la generación, un respaldo (no rota).
@@ -752,6 +793,7 @@ export async function createServices({
    * Anota la versión del juego en los mundos de esta PC que ya están agregados, solo si subió: el
    * juego no vuelve atrás, y dos PC con el mismo mundo no se la cambian una a la otra.
    * El mapa no cambia (regla 4): con la versión nueva, la app puede avisar que hay otra generación.
+   * No cuenta como edición: conserva `updatedAt` y no le gana a nada de otro dispositivo (ADR 0023).
    */
   async function noteGameVersions(found) {
     const seen = new Map(found.filter((d) => d.gameVersion && !d.error).map((d) => [d.sourceFolder.toLowerCase(), d.gameVersion]));
@@ -763,11 +805,10 @@ export async function createServices({
     if (waitsForGoogle) await cloud.now(); // fuera de la cola: la toma para unir
     return exclusive(async () => {
       if (!outdated().length) return;
-      // Anotarla deja a este mundo como el editado más recientemente. Si todavía no llega lo de
-      // los otros dispositivos, un nombre cambiado allá se perdería: primero se sincroniza.
+      // Una edición de otro dispositivo trae la versión que se sabía allá: si se une primero, la que
+      // se anota aquí queda puesta. Si no se pudo (sin internet, por ejemplo), se anota igual.
       if (!onGoogle() && unsynced()) await syncOnce();
-      if (unsynced()) return; // no se pudo (sin internet, por ejemplo): se anota la próxima vez que se busquen
-      for (const w of outdated()) r().worlds.update(w.id, { gameVersion: read(w) });
+      for (const w of outdated()) r().worlds.noteGameVersion(w.id, read(w));
       writeSoon();
     });
   }
@@ -784,8 +825,7 @@ export async function createServices({
 
   /** Un archivo con una generación que este motor no conoce viene de una versión más nueva de la app. */
   async function assertKnownGenVersions(file) {
-    const engine = await getEngine();
-    const known = new Set(engine.versions.map((v) => v.name));
+    const known = await knownGenVersions();
     const used = [file.world.genVersion, ...file.marks.map((m) => m.genVersion), ...file.snapshots.map((s) => s.genVersion)];
     const unknown = used.find((v) => !known.has(v));
     if (unknown) {
@@ -837,7 +877,7 @@ export async function createServices({
           } else {
             await assertGenVersion(genVersion);
           }
-          return r().worlds.add({ ...input, seed, genVersion });
+          return r().worlds.add({ ...input, seed, genVersion }, { isFolderGone: (folder) => !existsSync(folder) });
         })),
 
       update: (id, patch) =>
@@ -969,10 +1009,11 @@ export async function createServices({
         exclusive(async () => {
           const rep = r();
           const s = rep.meta.getMany(STATUS_KEYS);
+          const missing = missingBackupFolder(rep); // sin esperar a que falle el próximo respaldo
           return {
             lastBackupAt: s['backup.last_at'],
-            lastResult: /** @type {'ok'|'error'|null} */ (s['backup.last_result']),
-            lastError: s['backup.last_error'],
+            lastResult: /** @type {'ok'|'error'|null} */ (missing ? 'error' : s['backup.last_result']),
+            lastError: missing ?? s['backup.last_error'],
             folder: rep.settings.get().backupFolder,
           };
         }),
@@ -1031,6 +1072,7 @@ export async function createServices({
           }
           const settings = r().settings.set(patch);
           saveDeviceSettings(dir, r().settings);
+          noteBackupFolder();
           const before = syncConf.deviceName;
           if (readSyncConf()) {
             rewatch();

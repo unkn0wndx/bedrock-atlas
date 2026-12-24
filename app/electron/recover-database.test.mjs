@@ -345,3 +345,28 @@ test('otros errores al abrir no pasan por la recuperación', async () => {
     (error) => error === boom,
   );
 });
+
+test('si hay un respaldo más nuevo que ahora no se puede leer, lo dice y Enter no restaura el viejo', async () => {
+  const s = await setup({ folder: 'Mis copias' });
+  await s.services.worlds.add(world('Isla del norte'));
+  await s.services.backups.create();
+  s.advance(60_000);
+  const newer = await s.services.backups.create();
+  await s.services.close();
+  damage(s.dbPath);
+  const path = join(s.root, 'Mis copias', newer.id);
+  const other = new DatabaseSync(path);
+  other.exec('PRAGMA journal_mode = DELETE; BEGIN EXCLUSIVE');
+  assert.equal(await s.reopen('Cerrar'), null);
+  other.exec('ROLLBACK');
+  other.close();
+  const [busy] = s.asked;
+  assert.match(busy.detail, /Hay otro respaldo.*ahora no se puede leer/);
+  assert.ok(busy.detail.includes(path));
+  assert.equal(busy.defaultId, busy.cancelId);
+  // Cuando ya se puede leer, se ofrece ese y no se dice nada más.
+  assert.equal(await s.reopen('Cerrar'), null);
+  assert.doesNotMatch(s.asked[1].detail, /ahora no se puede leer/);
+  assert.ok(s.asked[1].detail.includes(path));
+  assert.notEqual(s.asked[1].defaultId, s.asked[1].cancelId);
+});

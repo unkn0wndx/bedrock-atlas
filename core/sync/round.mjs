@@ -8,19 +8,23 @@ import { listAnd, t } from '../i18n/index.mjs';
 /**
  * @typedef {object} FolderEntry          Lo que se leyó del archivo de otro dispositivo.
  * @property {string} deviceId
- * @property {import('./format.mjs').SyncFile|null} file   null si no se pudo usar.
+ * @property {import('./format.mjs').SyncFile|null} file   null si no se pudo usar. Con copias, la que se escribió al último.
+ * @property {import('./format.mjs').SyncFile[]} [files]    Todas las copias que sirven, si ya se juntaron (onePerDevice).
  * @property {string|null} problem        Por qué no se pudo usar (en palabras simples).
  * @property {boolean} [copy]             El nombre es de una copia: "atlas-sync-… (1).json".
  */
 
 /**
- * Deja un solo archivo por dispositivo. Google Drive puede guardar dos con el mismo nombre y
- * mostrar uno como "atlas-sync-… (1).json"; no siempre es el viejo, así que se usa el que se
- * escribió al último. Si el de nombre exacto no se pudo leer se dice, aunque sirva una copia.
+ * Junta los archivos de cada dispositivo. Google Drive puede guardar dos con el mismo nombre y
+ * mostrar uno como "atlas-sync-… (1).json"; no siempre es el viejo. Se unen todos los que sirven
+ * (`files`): elegir uno por su fecha deja fuera al bueno si el reloj de ese dispositivo estuvo
+ * adelantado (ADR 0023), y uno viejo no estorba, porque cada dato lleva su fecha. `file`, el que se
+ * escribió al último, dice el nombre y la fecha. Si el de nombre exacto no se pudo leer se dice,
+ * aunque sirva una copia.
  * @param {FolderEntry[]} entries
  * @returns {FolderEntry[]}
  */
-export function newestPerDevice(entries) {
+export function onePerDevice(entries) {
   const out = new Map();
   for (const entry of entries) {
     const list = out.get(entry.deviceId);
@@ -28,11 +32,11 @@ export function newestPerDevice(entries) {
     else out.set(entry.deviceId, [entry]);
   }
   return [...out].map(([deviceId, list]) => {
-    let file = null;
-    for (const e of list) if (e.file && (!file || Date.parse(e.file.writtenAt) > Date.parse(file.writtenAt))) file = e.file;
+    const files = list.flatMap((e) => e.file ?? []).sort((a, b) => Date.parse(b.writtenAt) - Date.parse(a.writtenAt));
+    const file = files[0] ?? null;
     const main = list.find((e) => !e.copy);
     const problem = main ? main.problem : file ? null : (list.find((e) => e.problem)?.problem ?? null);
-    return { deviceId, file, problem };
+    return { deviceId, file, files, problem };
   });
 }
 
@@ -52,12 +56,12 @@ export function collectRemotes(entries, { knownGenVersions, previous = [] }) {
   const devices = [];
   for (const entry of entries) {
     let problem = entry.problem;
-    if (entry.file) {
-      const unknown = genVersionsIn(entry.file.state).find((v) => !knownGenVersions.has(v));
+    for (const file of entry.files ?? (entry.file ? [entry.file] : [])) {
+      const unknown = genVersionsIn(file.state).find((v) => !knownGenVersions.has(v));
       if (unknown) {
         problem = t('Usa la generación {unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas en este dispositivo.', { unknown });
       } else {
-        remotes.push({ deviceId: entry.deviceId, state: entry.file.state });
+        remotes.push({ deviceId: entry.deviceId, state: file.state });
       }
     }
     devices.push({

@@ -621,3 +621,47 @@ test('restaurar un respaldo a propósito no toma lo que había en el archivo pro
   assert.deepEqual(await names(pc, world.id), []);
   await close(pc, phone);
 });
+
+test('si otro dispositivo borra un mundo y luego vuelve, vuelve con lo que aquí no se había enviado', async () => {
+  const { pc, phone } = await pair();
+  const world = await pc.services.worlds.add(sampleWorld());
+  await pc.services.sync.now();
+  await phone.services.sync.now();
+  await pc.services.backups.create();
+  tick(pc, phone);
+  await phone.services.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Base secreta', x: 1, z: 2 });
+  tick(pc, phone);
+  tick(pc, phone);
+  await pc.services.worlds.remove(world.id);
+  await pc.services.sync.now();
+  await phone.services.sync.now();
+  assert.deepEqual(await phone.services.worlds.list(), []);
+  tick(pc, phone);
+  const [backup] = (await pc.services.backups.list()).filter((b) => b.kind === 'manual');
+  await pc.services.backups.restore(backup.id);
+  await pc.services.sync.now();
+  await phone.services.sync.now();
+  assert.deepEqual((await phone.services.markers.list(world.id)).map((m) => m.name), ['Base secreta']);
+  await pc.services.sync.now();
+  assert.deepEqual((await pc.services.markers.list(world.id)).map((m) => m.name), ['Base secreta']);
+  await close(pc, phone);
+});
+
+test('una copia con la fecha adelantada no tapa el archivo bueno de ese dispositivo', async () => {
+  const { shared, pc, phone } = await pair();
+  const world = await pc.services.worlds.add(sampleWorld());
+  await pc.services.sync.now();
+  const pcId = (await pc.services.sync.status()).deviceId;
+  const file = join(shared, syncFileName(pcId));
+  const old = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file.replace('.json', ' (1).json'), JSON.stringify({ ...old, writtenAt: '2031-01-01T00:00:00.000Z' }));
+  tick(pc, phone);
+  await pc.services.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Nueva', x: 1, z: 2 });
+  const text = JSON.parse(readFileSync(file, 'utf8'));
+  const markers = (await pc.services.markers.list(world.id));
+  // La PC reescribe solo el de nombre exacto (limpiar copias es aparte): se deja como quedaría.
+  writeFileSync(file, JSON.stringify({ ...text, markers }));
+  await phone.services.sync.now();
+  assert.deepEqual((await phone.services.markers.list(world.id)).map((m) => m.name), ['Nueva']);
+  await close(pc, phone);
+});

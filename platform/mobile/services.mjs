@@ -15,6 +15,7 @@
 
 import { MOBILE_CAPABILITIES } from '../../core/api/capabilities.mjs';
 import { MIGRATIONS, createRepositories, getSchemaVersion, migrate, readableDbError } from '../../core/db/index.mjs';
+import { SYNC_RECOVERED_KEY } from '../../core/db/sync.mjs';
 import { gameVersionText } from '../../core/db/validate.mjs';
 import { cleanDeviceName, isDeviceId } from '../../core/sync/index.mjs';
 import { createPortSync } from '../../core/sync/port-sync.mjs';
@@ -60,7 +61,8 @@ const unavailable = (what) => async () => {
  *   - dataDir: dónde viven los datos, solo para mostrarlo.
  *   - getEngine: carga el motor (para elegir y validar generaciones); por defecto `loadEngine()`.
  *   - safetyCopy: copia interna de la base antes de migrar, de cambiar la generación de un mundo,
- *     de borrar un mundo o de aplicar el borrado de un mundo que llegó de otro dispositivo.
+ *     de borrar un mundo o de aplicar el borrado de un mundo que llegó de otro dispositivo. Sin ella
+ *     no se borra ningún mundo ni se cambia su generación.
  *   - folder: el plugin de la carpeta de sincronización (null: sin sincronización, como en el navegador).
  *   - google: la carpeta oculta de Google Drive (null: el teléfono no tiene los servicios de Google).
  *   - device: id de este dispositivo (guardado fuera de la base) y su nombre, del plugin. Sin un
@@ -124,6 +126,9 @@ export async function createMobileServices({
 
   /** @type {import('../../core/db/repositories.mjs').Repositories|null} */
   let repos = createRepositories(db, { now, settingsDefaults });
+  // Una base nueva puede ser la de un teléfono que perdió la suya: el id se guarda aparte. Lo que este
+  // dispositivo ya había escrito se une antes de escribir encima; en uno nuevo no hay nada que unir.
+  if (version === 0) repos.meta.set(SYNC_RECOVERED_KEY, '1');
   const r = () => {
     if (!repos) throw new Error(t('La base de datos está cerrada'));
     return repos;
@@ -143,6 +148,12 @@ export async function createMobileServices({
     timing: syncTiming,
   });
   sync.init(repos.settings.get());
+
+  /** Copia antes de un cambio que no se puede deshacer. Si no se puede hacer, lanza y no se sigue. */
+  async function copyFirst(kind) {
+    if (!safetyCopy) throw new Error(t('No se pudo hacer la copia de seguridad interna.'));
+    await safetyCopy(kind);
+  }
 
   /** Después de un cambio del usuario: el archivo de sincronización se escribe dentro de un rato. */
   const afterChange = (promise) =>
@@ -220,7 +231,7 @@ export async function createMobileServices({
           if (!world) throw new Error(t('No existe ese mundo'));
           if (isObject(patch) && patch.genVersion !== undefined && patch.genVersion !== world.genVersion) {
             await assertGenVersion(patch.genVersion);
-            if (safetyCopy) await safetyCopy('pre-gen-change');
+            await copyFirst('pre-gen-change');
           }
           return r().worlds.update(id, patch);
         })),
@@ -230,7 +241,7 @@ export async function createMobileServices({
           const world = r().worlds.get(id);
           if (!world) return; // ya no está
           try {
-            if (safetyCopy) await safetyCopy('pre-delete');
+            await copyFirst('pre-delete');
           } catch (error) {
             throw new Error(t('No se borró «{name}»: antes de borrar un mundo se guarda una copia y no se pudo. {message}', { name: world.name, message: error.message }), { cause: error });
           }

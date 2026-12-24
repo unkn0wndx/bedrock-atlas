@@ -64,7 +64,7 @@ export function createSearchRepository(q) {
         }));
 
       const marks = q(
-        `SELECT s.dim, s.type, s.pred_x, s.pred_z, s.status, s.real_x, s.real_z,
+        `SELECT s.dim, s.type, s.pred_x, s.pred_z, s.real_x, s.real_z,
                 snippet(mark_fts, 0, '', '', '…', 12) AS snip,
                 bm25(mark_fts) AS rank
          FROM mark_fts JOIN structure_mark s ON s.seq = mark_fts.rowid
@@ -73,15 +73,15 @@ export function createSearchRepository(q) {
       )
         .all(match, worldId, limit)
         .map((r) => {
-          const moved = r.status === 'moved' && r.real_x != null && r.real_z != null;
+          const known = r.real_x != null && r.real_z != null;
           return {
             rank: r.rank,
             result: {
               kind: /** @type {const} */ ('mark'),
               dim: r.dim,
-              // Donde está de verdad: la posición real si está movida.
-              x: moved ? r.real_x : r.pred_x,
-              z: moved ? r.real_z : r.pred_z,
+              // Donde está de verdad: la posición real si se anotó, con cualquier estado.
+              x: known ? r.real_x : r.pred_x,
+              z: known ? r.real_z : r.pred_z,
               title: r.type, // la interfaz lo traduce ("village" → "Aldea")
               snippet: r.snip || null,
               type: r.type,

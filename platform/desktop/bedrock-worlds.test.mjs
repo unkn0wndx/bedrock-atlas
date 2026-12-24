@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
@@ -45,4 +45,24 @@ test('si no hay ningún mundo porque no se pudo leer la carpeta, lo dice', async
   assert.deepEqual(await listBedrockWorlds(env), [], 'sin mundos y sin problemas: lista vacía');
   writeFileSync(join(comMojang('111'), 'minecraftWorlds'), 'no soy una carpeta');
   await assert.rejects(listBedrockWorlds(env), /No se pudo leer la carpeta de mundos/);
+});
+
+test('un mundo descargado con archivos enormes o un nombre larguísimo no tumba la búsqueda', async () => {
+  const { env, comMojang } = game();
+  const world = (name) => {
+    const dir = join(comMojang('111'), 'minecraftWorlds', name);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'level.dat'), Uint8Array.of(1, 2, 3));
+    return dir;
+  };
+  const huge = world('enorme');
+  truncateSync(join(huge, 'level.dat'), 9 * 1024 * 1024);
+  writeFileSync(join(huge, 'levelname.txt'), 'x'.repeat(5000));
+  const long = world('largo');
+  writeFileSync(join(long, 'levelname.txt'), `${'a'.repeat(99)}\u{1F600}${'b'.repeat(40)}`);
+  const worlds = await listBedrockWorlds(env);
+  const found = (dir) => worlds.find((w) => w.folder === dir);
+  assert.match(found(huge).error, /demasiado grande/);
+  assert.equal(found(huge).name, null);
+  assert.equal(found(long).name, 'a'.repeat(99), 'cabe en la app y no parte el emoji');
 });

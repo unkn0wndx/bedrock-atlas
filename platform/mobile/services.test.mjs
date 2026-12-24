@@ -251,3 +251,12 @@ test('los datos siguen ahí al cerrar y volver a abrir la base', async () => {
   await second.services.close();
   await assert.rejects(second.services.worlds.list(), /cerrada/);
 });
+
+test('sin copia interna no se borra un mundo ni se cambia su generación', async () => {
+  const { services } = await setup({ safetyCopy: undefined });
+  const w = await services.worlds.add(xboxWorld());
+  await assert.rejects(services.worlds.remove(w.id), /copia de seguridad interna/);
+  await assert.rejects(services.worlds.update(w.id, { genVersion: '1.21.50' }), /copia de seguridad interna/);
+  assert.equal((await services.worlds.get(w.id)).genVersion, w.genVersion);
+  assert.equal((await services.worlds.update(w.id, { name: 'Otro nombre' })).name, 'Otro nombre');
+});
