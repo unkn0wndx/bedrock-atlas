@@ -7,6 +7,7 @@ import { atlas } from '../api/atlas.js';
 import { useCapabilities, usePlatform } from '../api/capabilities.js';
 import { gameUpTo } from '../api/generations.js';
 import Icon from '../components/Icon.jsx';
+import Select from '../components/Select.jsx';
 import Switch from '../components/Switch.jsx';
 import { SCHEDULE_LABELS, friendlyFolder } from '../components/format.js';
 import { installReason, installSteps } from '../components/install-hint.js';
@@ -117,171 +118,167 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
 
   return (
     <div className="screen">
-      <div className="page page-narrow">
+      <div className="page settings-page">
         <h1 className="page-title">{t('Ajustes')}</h1>
 
         <p className="visually-hidden" role="status">
           {saved && t('Cambios guardados.')}
         </p>
-        <section aria-labelledby="s-apariencia" className="settings-section">
-          <h2 id="s-apariencia" className="eyebrow settings-title">
-            {t('Apariencia')}
-          </h2>
-          <div className="setting-row" data-spot="theme">
-            <span className="setting-label strong" id="tema-label">
-              {t('Tema')}
-            </span>
-            <div role="group" aria-labelledby="tema-label" className="segmented">
-              {THEMES().map(([value, label]) => (
-                <button key={value} type="button" aria-pressed={current.theme === value} onClick={() => current.theme !== value && save({ theme: value })}>
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section aria-labelledby="s-idioma" className="settings-section">
-          <h2 id="s-idioma" className="eyebrow settings-title">
-            {t('Idioma')}
-          </h2>
-          <div className="setting-row" data-spot="language">
-            <label htmlFor={ids.language} className="setting-label">
-              <span className="strong">{t('Idioma de la app')}</span>
-              <span className="setting-help">{t('«Del sistema» usa el de tu PC o teléfono. Si la app no lo tiene, sale en inglés.')}</span>
-            </label>
-            <select id={ids.language} className="select" value={current.language} onChange={(e) => save({ language: e.target.value })}>
-              <option value="system">{t('Del sistema')}</option>
-              {LANGUAGES.map(({ id, name }) => (
-                <option key={id} value={id} lang={id}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </section>
-
-        <section aria-labelledby="s-mapa" className="settings-section">
-          <h2 id="s-mapa" className="eyebrow settings-title">
-            {t('Mapa')}
-          </h2>
-          {MAP_SWITCHES().map((s) => (
-            <div className="setting-row" key={s.key} data-spot={s.key}>
-              <div className="setting-label">
-                <span id={`${s.key}-label`} className="strong">
-                  {s.label}
+        <div className="page-group settings-groups">
+          <div className="page-group settings-group">
+            <section aria-labelledby="s-apariencia" className="settings-section">
+              <h2 id="s-apariencia" className="eyebrow settings-title">
+                {t('Apariencia')}
+              </h2>
+              <div className="setting-row" data-spot="theme">
+                <span className="setting-label strong" id="tema-label">
+                  {t('Tema')}
                 </span>
-                <span id={`${s.key}-help`} className="setting-help">
-                  {s.help}
+                <div role="group" aria-labelledby="tema-label" className="segmented">
+                  {THEMES().map(([value, label]) => (
+                    <button key={value} type="button" aria-pressed={current.theme === value} onClick={() => current.theme !== value && save({ theme: value })}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section aria-labelledby="s-idioma" className="settings-section">
+              <h2 id="s-idioma" className="eyebrow settings-title">
+                {t('Idioma')}
+              </h2>
+              <div className="setting-row" data-spot="language">
+                <label htmlFor={ids.language} className="setting-label">
+                  <span className="strong">{t('Idioma de la app')}</span>
+                  <span className="setting-help">{t('«Del sistema» usa el de tu PC o teléfono. Si la app no lo tiene, sale en inglés.')}</span>
+                </label>
+                <Select
+                  id={ids.language}
+                  options={[{ value: 'system', label: t('Del sistema') }, ...LANGUAGES.map(({ id, name }) => ({ value: id, label: name, lang: id }))]}
+                  value={current.language}
+                  onChange={(language) => save({ language })}
+                />
+              </div>
+            </section>
+
+            <section aria-labelledby="s-mapa" className="settings-section">
+              <h2 id="s-mapa" className="eyebrow settings-title">
+                {t('Mapa')}
+              </h2>
+              {MAP_SWITCHES().map((s) => (
+                <div className="setting-row" key={s.key} data-spot={s.key}>
+                  <div className="setting-label">
+                    <span id={`${s.key}-label`} className="strong">
+                      {s.label}
+                    </span>
+                    <span id={`${s.key}-help`} className="setting-help">
+                      {s.help}
+                    </span>
+                  </div>
+                  <Switch checked={!!current[s.key]} labelledBy={`${s.key}-label`} describedBy={`${s.key}-help`} onChange={(value) => save({ [s.key]: value })} />
+                </div>
+              ))}
+            </section>
+          </div>
+          <div className="page-group settings-group">
+            <section aria-labelledby="s-respaldos" className="settings-section" hidden={!caps.backups}>
+              <h2 id="s-respaldos" className="eyebrow settings-title">
+                {t('Respaldos')}
+              </h2>
+              <div className="setting-row" data-spot="backupFolder">
+                <div className="setting-label">
+                  <span className="strong" id={ids.folder}>
+                    {t('Carpeta')}
+                  </span>
+                  <span className="setting-help" title={current.backupFolder}>
+                    {friendlyFolder(current.backupFolder)}
+                  </span>
+                </div>
+                <button type="button" className="btn" onClick={pickFolder} aria-describedby={ids.folder} aria-label={t('Cambiar la carpeta de respaldos')}>
+                  {t('Cambiar…')}
+                </button>
+              </div>
+              <div className="setting-row" data-spot="backupSchedule">
+                <label htmlFor={ids.schedule} className="setting-label strong">
+                  {t('Respaldo automático')}
+                </label>
+                <Select
+                  id={ids.schedule}
+                  options={Object.entries(SCHEDULE_LABELS()).map(([value, label]) => ({ value, label }))}
+                  value={current.backupSchedule}
+                  onChange={(backupSchedule) => save({ backupSchedule })}
+                />
+              </div>
+              <div className="setting-row">
+                <label htmlFor={ids.keep} className="setting-label">
+                  <span className="strong">{t('Copias que se guardan')}</span>
+                  <span className="setting-help">{t('Las más viejas se borran solas. Las de antes de cambiar una generación no.')}</span>
+                </label>
+                <Select id={ids.keep} options={keepChoices.map((n) => ({ value: n, label: String(n) }))} value={current.backupKeep} onChange={(backupKeep) => save({ backupKeep })} />
+              </div>
+            </section>
+
+            <SyncSection settings={current} save={save} onError={(message) => {
+              setRetry(null);
+              setError(message);
+            }} />
+          </div>
+          <div className="page-group settings-group">
+            <section aria-labelledby="s-motor" className="settings-section">
+              <h2 id="s-motor" className="eyebrow settings-title">
+                {t('Generación de mapas')}
+              </h2>
+              <div className="setting-row setting-row-stack" data-spot="engine-version">
+                <div className="setting-split">
+                  <span className="strong">{t('Versión más nueva que sabe calcular')}</span>
+                  <span className="display-value">{newest ? `Bedrock ${upTo}` : '…'}</span>
+                </div>
+                {upTo !== newest && (
+                  <span className="setting-help">{t('Los mundos de la {version} usan la generación {gen}, que ya trae las cuevas de hielo.', { version: upTo, gen: newest })}</span>
+                )}
+                <span className="setting-help">
+                  {t('Cada mundo guarda la versión con la que se calcula su mapa. Actualizar la app o el juego no cambia tus mapas sin preguntarte.')}
                 </span>
               </div>
-              <Switch checked={!!current[s.key]} labelledBy={`${s.key}-label`} describedBy={`${s.key}-help`} onChange={(value) => save({ [s.key]: value })} />
-            </div>
-          ))}
-        </section>
-
-        <section aria-labelledby="s-respaldos" className="settings-section" hidden={!caps.backups}>
-          <h2 id="s-respaldos" className="eyebrow settings-title">
-            {t('Respaldos')}
-          </h2>
-          <div className="setting-row" data-spot="backupFolder">
-            <div className="setting-label">
-              <span className="strong" id={ids.folder}>
-                {t('Carpeta')}
-              </span>
-              <span className="setting-help" title={current.backupFolder}>
-                {friendlyFolder(current.backupFolder)}
-              </span>
-            </div>
-            <button type="button" className="btn" onClick={pickFolder} aria-describedby={ids.folder} aria-label={t('Cambiar la carpeta de respaldos')}>
-              {t('Cambiar…')}
-            </button>
-          </div>
-          <div className="setting-row" data-spot="backupSchedule">
-            <label htmlFor={ids.schedule} className="setting-label strong">
-              {t('Respaldo automático')}
-            </label>
-            <select id={ids.schedule} className="select" value={current.backupSchedule} onChange={(e) => save({ backupSchedule: e.target.value })}>
-              {Object.entries(SCHEDULE_LABELS()).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="setting-row">
-            <label htmlFor={ids.keep} className="setting-label">
-              <span className="strong">{t('Copias que se guardan')}</span>
-              <span className="setting-help">{t('Las más viejas se borran solas. Las de antes de cambiar una generación no.')}</span>
-            </label>
-            <select id={ids.keep} className="select" value={current.backupKeep} onChange={(e) => save({ backupKeep: Number(e.target.value) })}>
-              {keepChoices.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </div>
-        </section>
-
-        <SyncSection settings={current} save={save} onError={(message) => {
-          setRetry(null);
-          setError(message);
-        }} />
-
-        <section aria-labelledby="s-motor" className="settings-section">
-          <h2 id="s-motor" className="eyebrow settings-title">
-            {t('Generación de mapas')}
-          </h2>
-          <div className="setting-row setting-row-stack" data-spot="engine-version">
-            <div className="setting-split">
-              <span className="strong">{t('Versión más nueva que sabe calcular')}</span>
-              <span className="display-value">{newest ? `Bedrock ${upTo}` : '…'}</span>
-            </div>
-            {upTo !== newest && (
-              <span className="setting-help">{t('Los mundos de la {version} usan la generación {gen}, que ya trae las cuevas de hielo.', { version: upTo, gen: newest })}</span>
-            )}
-            <span className="setting-help">
-              {t('Cada mundo guarda la versión con la que se calcula su mapa. Actualizar la app o el juego no cambia tus mapas sin preguntarte.')}
-            </span>
-          </div>
-          {newest && (
-            <div className="notice notice-warn settings-notice">
-              <Icon name="warning" color="var(--warn)" className="notice-icon" />
-              <span>
-                {t('Las versiones del juego más nuevas que {version} todavía no están soportadas. Esos mundos usan la generación {gen} y pueden no mostrar lo que agregó el juego después.', { version: upTo, gen: newest })}
-              </span>
-            </div>
-          )}
-        </section>
-
-        {caps.updates && <UpdatesSection checkUpdates={!!current.checkUpdates} onCheckUpdatesChange={(value) => save({ checkUpdates: value })} />}
-
-        <section aria-labelledby="s-app" className="settings-section">
-          <h2 id="s-app" className="eyebrow settings-title">
-            {t('App')}
-          </h2>
-          {platform === 'web' && <WebDataRow info={info} onOpenWorlds={() => onNavigate?.('worlds', { spot: 'world-more' })} />}
-          {platform === 'android' && <PhoneDataRow version={info?.version} atRisk={info?.dataProtected === false && !current.syncFolder} />}
-          <div className="setting-row" data-spot="copy-all" hidden={!caps.backups}>
-            <div className="setting-label">
-              <span className="strong">{t('Tus datos')}</span>
-              <span className="setting-help">
-                {t('Guarda una copia de todos tus mundos (marcadores, estructuras revisadas y fotos del mapa) en tu carpeta de respaldos. Para pasar un solo mundo a otra PC, usa Exportar en Mis mundos.')}
-              </span>
-              {info?.dataDir && <span className="setting-help small">{t('La app guarda sus datos en {folder}', { folder: info.dataDir })}</span>}
-              {exported && (
-                <span className="setting-help ok-text" role="status">
-                  {t('Listo: la copia quedó en {folder}.', { folder: friendlyFolder(current.backupFolder) })}
-                </span>
+              {newest && (
+                <div className="notice notice-warn settings-notice">
+                  <Icon name="warning" color="var(--warn)" className="notice-icon" />
+                  <span>
+                    {t('Las versiones del juego más nuevas que {version} todavía no están soportadas. Esos mundos usan la generación {gen} y pueden no mostrar lo que agregó el juego después.', { version: upTo, gen: newest })}
+                  </span>
+                </div>
               )}
-            </div>
-            <button type="button" className="btn" onClick={exportAll} disabled={exporting}>
-              {exporting ? t('Guardando…') : t('Guardar copia de todo')}
-            </button>
-          </div>
-        </section>
+            </section>
 
+            {caps.updates && <UpdatesSection checkUpdates={!!current.checkUpdates} onCheckUpdatesChange={(value) => save({ checkUpdates: value })} />}
+
+            <section aria-labelledby="s-app" className="settings-section">
+              <h2 id="s-app" className="eyebrow settings-title">
+                {t('App')}
+              </h2>
+              {platform === 'web' && <WebDataRow info={info} onOpenWorlds={() => onNavigate?.('worlds', { spot: 'world-more' })} />}
+              {platform === 'android' && <PhoneDataRow version={info?.version} atRisk={info?.dataProtected === false && !current.syncFolder} />}
+              <div className="setting-row" data-spot="copy-all" hidden={!caps.backups}>
+                <div className="setting-label">
+                  <span className="strong">{t('Tus datos')}</span>
+                  <span className="setting-help">
+                    {t('Guarda una copia de todos tus mundos (marcadores, estructuras revisadas y fotos del mapa) en tu carpeta de respaldos. Para pasar un solo mundo a otra PC, usa Exportar en Mis mundos.')}
+                  </span>
+                  {info?.dataDir && <span className="setting-help small">{t('La app guarda sus datos en {folder}', { folder: info.dataDir })}</span>}
+                  {exported && (
+                    <span className="setting-help ok-text" role="status">
+                      {t('Listo: la copia quedó en {folder}.', { folder: friendlyFolder(current.backupFolder) })}
+                    </span>
+                  )}
+                </div>
+                <button type="button" className="btn" onClick={exportAll} disabled={exporting}>
+                  {exporting ? t('Guardando…') : t('Guardar copia de todo')}
+                </button>
+              </div>
+            </section>
+          </div>
+        </div>
         {/* Abajo y siempre a la vista: el ajuste que falló puede estar en cualquier parte de la pantalla. */}
         {error && (
           <div className="world-notice settings-error" role="alert">

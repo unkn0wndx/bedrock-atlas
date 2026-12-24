@@ -3,6 +3,7 @@
 
 import { Fragment, useId, useState } from 'react';
 import Icon from '../../../components/Icon.jsx';
+import Select from '../../../components/Select.jsx';
 import { keepFocus } from '../../../components/keep-focus.js';
 import { PixelIcon } from '../../../map/icons.jsx';
 import { ANVIL_LIMIT } from '../../../../../core/guides/enchanting/anvil.mjs';
@@ -38,13 +39,7 @@ export default function AnvilCard({ headRef, item, plan, picks, uses, made, onUs
       </h2>
       <label className="field enchanting-uses">
         <span className="field-label">{t('Veces que el objeto ya pasó por el yunque')}</span>
-        <select className="select" value={uses} aria-describedby={usesHelp} onChange={(e) => onUses(Number(e.target.value))}>
-          {USES().map((u) => (
-            <option key={u.value} value={u.value}>
-              {u.label}
-            </option>
-          ))}
-        </select>
+        <Select options={USES()} value={uses} aria-describedby={usesHelp} onChange={onUses} />
       </label>
       <p id={usesHelp} className="enchanting-foot muted">
         {t('¿Ya trae encantamientos? Lo que choque con ellos no se le pone, y si va en un libro con varios se pierde sin aviso.')}
@@ -96,14 +91,14 @@ function MadeBooks({ books, made, onMade }) {
           <li key={id}>
             <label>
               <span>{enchantLabel(id, level)}</span>
-              <select className="select" value={made[id] ?? 0} onChange={(e) => onMade(id, Number(e.target.value))}>
-                <option value={0}>{t('Ya venía así')}</option>
-                {Array.from({ length: maxMade(id, level) }, (_, i) => i + 1).map((times) => (
-                  <option key={times} value={times}>
-                    {t('De nivel {levelLabel}', { levelLabel: levelLabel(level - times) })}
-                  </option>
-                ))}
-              </select>
+              <Select
+                options={[
+                  { value: 0, label: t('Ya venía así') },
+                  ...Array.from({ length: maxMade(id, level) }, (_, i) => ({ value: i + 1, label: t('De nivel {levelLabel}', { levelLabel: levelLabel(level - i - 1) }) })),
+                ]}
+                value={made[id] ?? 0}
+                onChange={(times) => onMade(id, times)}
+              />
             </label>
           </li>
         ))}

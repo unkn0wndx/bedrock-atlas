@@ -75,6 +75,11 @@
     grid-area: add;
   }
 }
+@media (min-width: 1600px) {
+  .map-header .map-search {
+    max-width: 380px;
+  }
+}
 .map-title {
   flex: 1 1 200px;
   min-width: 0;
@@ -796,6 +801,12 @@
   border-left: 1px solid var(--line);
   overflow-y: auto;
 }
+/* En un monitor grande el mapa tiene ancho de sobra: el detalle se lee más cómodo. */
+@media (min-width: 2200px) {
+  .map-panel {
+    flex-basis: 420px;
+  }
+}
 .map-panel h2:focus {
   outline: none; /* recibe el foco solo desde el código, para no perderlo */
 }
@@ -1197,7 +1208,6 @@
   color: var(--danger);
 }
 .map-dialog-field input,
-.map-dialog-field select,
 .map-dialog-field textarea {
   min-height: var(--control-h);
   box-sizing: border-box;

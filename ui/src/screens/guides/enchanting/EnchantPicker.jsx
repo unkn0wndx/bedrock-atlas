@@ -3,6 +3,7 @@
 
 import { useState } from 'react';
 import Icon from '../../../components/Icon.jsx';
+import Select from '../../../components/Select.jsx';
 import { keepFocus } from '../../../components/keep-focus.js';
 import { PixelIcon } from '../../../map/icons.jsx';
 import { isCombo } from '../../../../../core/guides/enchanting/choices.mjs';
@@ -108,13 +109,13 @@ function Option({ option, onToggle, onLevel }) {
         </span>
       </button>
       {on && max > 1 && (
-        <select className="select enchanting-level" value={level} aria-label={t('Nivel de {name}', { name })} onChange={(e) => onLevel(Number(e.target.value))}>
-          {Array.from({ length: max }, (_, i) => i + 1).map((l) => (
-            <option key={l} value={l}>
-              {levelLabel(l)}
-            </option>
-          ))}
-        </select>
+        <Select
+          className="enchanting-level"
+          options={Array.from({ length: max }, (_, i) => ({ value: i + 1, label: levelLabel(i + 1) }))}
+          value={level}
+          aria-label={t('Nivel de {name}', { name })}
+          onChange={onLevel}
+        />
       )}
     </li>
   );

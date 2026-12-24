@@ -232,49 +232,51 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
           </div>
         )}
 
-        <div className="info-row">
-          <div className="info-box">
-            <span className="strong">{t('Qué se guarda')}</span>
-            <ul className="bullets">
-              <li>{t('Tus mundos con su semilla y su versión de generación')}</li>
-              <li>{t('Marcadores, notas y lo que hay en cada cofre')}</li>
-              <li>{t('Estados y correcciones de cada estructura')}</li>
-              <li>{t('Fotos del mapa de cada versión que usaste')}</li>
-            </ul>
+        <div className="page-group backups-body">
+          <div className="info-row">
+            <div className="info-box">
+              <span className="strong">{t('Qué se guarda')}</span>
+              <ul className="bullets">
+                <li>{t('Tus mundos con su semilla y su versión de generación')}</li>
+                <li>{t('Marcadores, notas y lo que hay en cada cofre')}</li>
+                <li>{t('Estados y correcciones de cada estructura')}</li>
+                <li>{t('Fotos del mapa de cada versión que usaste')}</li>
+              </ul>
+            </div>
+            <div className="info-box">
+              <span className="strong">{t('Qué no se guarda')}</span>
+              <p>{t('Los archivos de tus mundos del juego. Pesan varios GB y el juego los maneja; aquí solo vive lo que tú anotas sobre ellos.')}</p>
+            </div>
           </div>
-          <div className="info-box">
-            <span className="strong">{t('Qué no se guarda')}</span>
-            <p>{t('Los archivos de tus mundos del juego. Pesan varios GB y el juego los maneja; aquí solo vive lo que tú anotas sobre ellos.')}</p>
-          </div>
+
+          <section aria-labelledby="historial" className="section backups-history">
+            <div className="section-head">
+              <h2 id="historial" className="section-title" data-spot="history">
+                {t('Historial')}
+              </h2>
+              {list?.length > 0 && <span className="section-note">{historyNote(list, keep)}</span>}
+            </div>
+            <History list={list} folderMissing={folderMissing} onRestore={setRestoreTarget} />
+            {list?.some((b) => b.problem) && (
+              <p className="small muted">
+                {t('Los que no se pueden leer no se pueden restaurar: elige otro. La lista se revisa sola cada minuto, por si el archivo vuelve a estar disponible.')}
+              </p>
+            )}
+            {list?.some((b) => !b.device) && (
+              <p className="small muted">
+                {t('Los que dicen «No se sabe» los hizo una versión anterior de la app, que no anotaba de qué PC eran. No se borran solos: cuando ya no los necesites, bórralos desde la carpeta.')}
+              </p>
+            )}
+          </section>
+
+          {world && <Photos world={world} revision={`${dataVersion}-${restores}`} />}
+
+          <p className="footnote">
+            {cloud
+              ? tRich('<b>En otra PC:</b> instala la app, elige la misma carpeta de {cloud} y restaura el último respaldo.', { cloud })
+              : tRich('<b>En otra PC:</b> copia allá la carpeta de respaldos, instala la app, elige esa carpeta en Ajustes y restaura el último respaldo.')}
+          </p>
         </div>
-
-        <section aria-labelledby="historial" className="section">
-          <div className="section-head">
-            <h2 id="historial" className="section-title" data-spot="history">
-              {t('Historial')}
-            </h2>
-            {list?.length > 0 && <span className="section-note">{historyNote(list, keep)}</span>}
-          </div>
-          <History list={list} folderMissing={folderMissing} onRestore={setRestoreTarget} />
-          {list?.some((b) => b.problem) && (
-            <p className="small muted">
-              {t('Los que no se pueden leer no se pueden restaurar: elige otro. La lista se revisa sola cada minuto, por si el archivo vuelve a estar disponible.')}
-            </p>
-          )}
-          {list?.some((b) => !b.device) && (
-            <p className="small muted">
-              {t('Los que dicen «No se sabe» los hizo una versión anterior de la app, que no anotaba de qué PC eran. No se borran solos: cuando ya no los necesites, bórralos desde la carpeta.')}
-            </p>
-          )}
-        </section>
-
-        {world && <Photos world={world} revision={`${dataVersion}-${restores}`} />}
-
-        <p className="footnote">
-          {cloud
-            ? tRich('<b>En otra PC:</b> instala la app, elige la misma carpeta de {cloud} y restaura el último respaldo.', { cloud })
-            : tRich('<b>En otra PC:</b> copia allá la carpeta de respaldos, instala la app, elige esa carpeta en Ajustes y restaura el último respaldo.')}
-        </p>
       </div>
 
       <RestoreBackupDialog backup={restoreTarget && (list?.find((b) => b.id === restoreTarget.id) ?? restoreTarget)} syncOn={syncOn} onClose={() => setRestoreTarget(null)} onRestored={onRestored} />
@@ -394,7 +396,7 @@ function Photos({ world, revision }) {
   }, [world.id, revision]);
 
   return (
-    <section aria-labelledby="fotos" className="section">
+    <section aria-labelledby="fotos" className="section backups-photos">
       <div className="section-head">
         <h2 id="fotos" className="section-title">
           {t('Fotos del mapa')}

@@ -104,7 +104,7 @@ export function matchOptions(options, text) {
  * @param {'overworld'|'nether'|'end'} dim
  */
 export function originPlaces(me, worldMarkers, dim) {
-  const markers = worldMarkers.filter((m) => m.dim === dim).map((m) => ({ id: m.id, label: markerName(m), x: m.x, z: m.z }));
+  const markers = worldMarkers.filter((m) => m.dim === dim).map((m) => ({ id: m.id, label: markerName(m), x: m.x, z: m.z, marker: m }));
   return me?.dim === dim ? [{ id: ME_ID, label: t('Tú'), x: me.x, z: me.z }, ...markers] : markers;
 }
 

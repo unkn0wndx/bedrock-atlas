@@ -41,6 +41,20 @@
   gap: 24px;
 }
 
+/* En una pantalla grande, las guías del juego a la izquierda y cómo usar la app a la derecha. */
+@media (min-width: 2200px) {
+  .fguide-body {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 48px;
+  }
+
+  .fguide-body > :only-child {
+    grid-column: 1 / -1;
+  }
+}
+
 .fguide-top {
   display: flex;
   align-items: center;
@@ -138,6 +152,12 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
+}
+
+@media (min-width: 1600px) and (max-width: 2199.98px), (min-width: 2900px) {
+  .fguide-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .fguide-cards > li,
@@ -395,6 +415,23 @@
 .ficha-steps p {
   margin-top: 2px;
   color: var(--text-2);
+}
+
+/* Con mucho ancho, los pasos van en fila y no hace falta la línea que los une. */
+@media (min-width: 2200px) {
+  .ficha-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    gap: 28px 32px;
+  }
+
+  .ficha-steps > li {
+    padding-bottom: 0;
+  }
+
+  .ficha-steps > li:not(:last-child)::after {
+    content: none;
+  }
 }
 
 .ficha-when {

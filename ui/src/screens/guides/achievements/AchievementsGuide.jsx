@@ -55,60 +55,64 @@ export default function AchievementsGuide({ world, params, back, onFind, onOpenG
   return (
     <GuideFrame title={title} lead={summary} rows={GUIDE_ICON} version={{ version, ...picker }} back={back}>
       <div className="goals" ref={page}>
-        <section className="guide-card" aria-labelledby="goals-next">
-          <div className="goals-head">
-            <h2 id="goals-next" className="guide-subtitle">
-              {t('Lo que sigue')}
+        <div className="goals-half">
+          <section className="guide-card" aria-labelledby="goals-next">
+            <div className="goals-head">
+              <h2 id="goals-next" className="guide-subtitle">
+                {t('Lo que sigue')}
+              </h2>
+              <span role="status" className="strong">
+                {t('Llevas {done} de {total}', { done: total - missing.length, total })}
+              </span>
+            </div>
+            {missing.length ? <Next goals={missing} {...common} /> : <p>{t('Ya tienes todos los de esta lista.')}</p>}
+          </section>
+
+          <section className="goals-section" aria-labelledby="goals-many">
+            <h2 id="goals-many" className="guide-subtitle">
+              {t('Los que piden varios')}
             </h2>
-            <span role="status" className="strong">
-              {t('Llevas {done} de {total}', { done: total - missing.length, total })}
-            </span>
-          </div>
-          {missing.length ? <Next goals={missing} {...common} /> : <p>{t('Ya tienes todos los de esta lista.')}</p>}
-        </section>
+            {collections.map((g) => (
+              <Collection
+                key={g.id}
+                goal={g}
+                have={(g.oneWorld ? here : device).stops[g.id]}
+                done={done.has(g.id)}
+                version={version}
+                start={g.id === opened}
+                onDone={() => setDevice((d) => toggleDone(d, g.id))}
+                onStop={(stop) => tickStop(g, stop)}
+                {...common}
+              />
+            ))}
+          </section>
+        </div>
 
-        <section className="goals-section" aria-labelledby="goals-many">
-          <h2 id="goals-many" className="guide-subtitle">
-            {t('Los que piden varios')}
-          </h2>
-          {collections.map((g) => (
-            <Collection
-              key={g.id}
-              goal={g}
-              have={(g.oneWorld ? here : device).stops[g.id]}
-              done={done.has(g.id)}
-              version={version}
-              start={g.id === opened}
-              onDone={() => setDevice((d) => toggleDone(d, g.id))}
-              onStop={(stop) => tickStop(g, stop)}
-              {...common}
-            />
-          ))}
-        </section>
+        <div className="goals-half">
+          {DIMS.map((dim) => {
+            const goals = singles.filter((g) => g.dim === dim);
+            return (
+              goals.length > 0 && (
+                <section key={dim} className="guide-card" aria-labelledby={`goals-${dim}`}>
+                  <h2 id={`goals-${dim}`}>{DIM_LABELS()[dim]}</h2>
+                  <ul className="check-list">
+                    {goals.map((g) => (
+                      <GoalRow key={g.id} goal={g} done={done.has(g.id)} onDone={() => setDevice((d) => toggleDone(d, g.id))} {...common} />
+                    ))}
+                  </ul>
+                </section>
+              )
+            );
+          })}
 
-        {DIMS.map((dim) => {
-          const goals = singles.filter((g) => g.dim === dim);
-          return (
-            goals.length > 0 && (
-              <section key={dim} className="guide-card" aria-labelledby={`goals-${dim}`}>
-                <h2 id={`goals-${dim}`}>{DIM_LABELS()[dim]}</h2>
-                <ul className="check-list">
-                  {goals.map((g) => (
-                    <GoalRow key={g.id} goal={g} done={done.has(g.id)} onDone={() => setDevice((d) => toggleDone(d, g.id))} {...common} />
-                  ))}
-                </ul>
-              </section>
-            )
-          );
-        })}
-
-        {later > 0 && <p className="muted">{tn(later, 'Hay {n} logro más que llega en una versión más nueva.', 'Hay {n} logros más que llegan en versiones más nuevas.')}</p>}
-        <section className="guide-card" aria-labelledby="goals-saved">
-          <h2 id="goals-saved">{t('Qué conviene saber')}</h2>
-          <p>{t('Los logros van con tu cuenta, no con un mundo. Por eso lo que palomeas aquí es lo mismo en todos tus mundos y se guarda solo en este dispositivo. Los siete mares son la excepción: tienen que ser de un mismo mundo, así que se guardan en cada uno.')}</p>
-          <p>{t('La app no ve tu cuenta: palomea tú lo que ya tienes.')}</p>
-          <p>{t('El juego no da logros en Creativo, con trucos, con experimentos ni en mundos planos.')}</p>
-        </section>
+          {later > 0 && <p className="muted">{tn(later, 'Hay {n} logro más que llega en una versión más nueva.', 'Hay {n} logros más que llegan en versiones más nuevas.')}</p>}
+          <section className="guide-card" aria-labelledby="goals-saved">
+            <h2 id="goals-saved">{t('Qué conviene saber')}</h2>
+            <p>{t('Los logros van con tu cuenta, no con un mundo. Por eso lo que palomeas aquí es lo mismo en todos tus mundos y se guarda solo en este dispositivo. Los siete mares son la excepción: tienen que ser de un mismo mundo, así que se guardan en cada uno.')}</p>
+            <p>{t('La app no ve tu cuenta: palomea tú lo que ya tienes.')}</p>
+            <p>{t('El juego no da logros en Creativo, con trucos, con experimentos ni en mundos planos.')}</p>
+          </section>
+        </div>
       </div>
     </GuideFrame>
   );

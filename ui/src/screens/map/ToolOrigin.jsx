@@ -1,4 +1,6 @@
+import Select from '../../components/Select.jsx';
 import { Icon } from '../../map/icons.jsx';
+import { placeOptions } from './select-options.jsx';
 import ToolPointFields from './ToolPointFields.jsx';
 import { t } from '../../../../core/i18n/index.mjs';
 
@@ -15,21 +17,18 @@ import { t } from '../../../../core/i18n/index.mjs';
  */
 export default function ToolOrigin({ tool, places, onPlace, onTypePoint, onWait }) {
   const waiting = Boolean(tool.waiting);
-  const inList = places.some((p) => p.id === tool.originId);
   return (
     <fieldset className="tools-point">
       <legend>{t('Desde')}</legend>
       {places.length > 0 && (
-        <select className="tools-select" aria-label={t('Lugar de partida')} value={inList ? tool.originId : ''} onChange={(e) => e.target.value && onPlace(e.target.value)}>
-          <option value="" disabled>
-            {tool.originId === 'center' ? t('El centro del mapa') : tool.origin ? t('Un punto del mapa') : t('Elige un lugar…')}
-          </option>
-          {places.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
+        <Select
+          className="tools-select"
+          aria-label={t('Lugar de partida')}
+          options={placeOptions(places)}
+          value={tool.originId ?? ''}
+          placeholder={tool.originId === 'center' ? t('El centro del mapa') : tool.origin ? t('Un punto del mapa') : t('Elige un lugar…')}
+          onChange={onPlace}
+        />
       )}
       <ToolPointFields point={tool.origin} onType={onTypePoint} />
       <div className="map-btn-row">

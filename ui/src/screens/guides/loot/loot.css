@@ -8,6 +8,12 @@
   flex: 1 1 140px;
 }
 
+@media (min-width: 1200px) {
+  .loot-tabs {
+    max-width: 720px;
+  }
+}
+
 .loot-group {
   display: flex;
   flex-direction: column;

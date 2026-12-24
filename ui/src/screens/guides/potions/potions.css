@@ -48,6 +48,45 @@
   }
 }
 
+/* La poción y lo que necesitas; los pasos y el caldero (BrewPlan.jsx). En una columna van seguidos. */
+.potions-half {
+  display: contents;
+}
+
+@media (min-width: 1600px) {
+  .potions-layout {
+    grid-template-columns: minmax(340px, 1fr) minmax(0, 3fr);
+  }
+
+  .potions-plan {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .potions-plan > :only-child {
+    grid-column: 1 / -1;
+  }
+
+  .potions-half {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+}
+
+/* La poción, lo que necesitas y los pasos, cada uno en su columna. */
+@media (min-width: 2900px) {
+  .potions-plan:has(> .potions-half) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .potions-half:first-child {
+    display: contents;
+  }
+}
+
 /* "Congelamiento" cabe entero en tres columnas. */
 .potions-layout .slot-item {
   padding-inline: 0;

@@ -4,9 +4,11 @@ import { CHEAPER, CURE_NEEDS, cureSteps, jobNeeds, jobSteps } from '../../../../
 import { ITEMS } from '../../../../../core/guides/villagers/items.mjs';
 import { JOBS, jobInfo } from '../../../../../core/guides/villagers/jobs.mjs';
 import { needId, toggled } from '../../../../../core/guides/villagers/memory.mjs';
+import Select from '../../../components/Select.jsx';
+import { PixelIcon } from '../../../map/icons.jsx';
 import CheckList from '../kit/CheckList.jsx';
 import FindOnMap from '../kit/FindOnMap.jsx';
-import { itemRows } from './parts.jsx';
+import { itemRows, jobRows } from './parts.jsx';
 import { t } from '../../../../../core/i18n/index.mjs';
 
 export default function HowView({ state, change, version, world, onFind, onOpenGuide }) {
@@ -17,19 +19,13 @@ export default function HowView({ state, change, version, world, onFind, onOpenG
   const items = (list, needs) => needs.map((n) => ({ id: needId(list, n.item), label: n.label ?? ITEMS()[n.item].name, amount: n.n > 1 ? n.n : undefined, rows: itemRows(n.item), note: n.note }));
 
   return (
-    <>
+    <div className="page-group villagers-how">
       <section className="guide-card">
         <div className="villagers-list-head">
           <h2>{t('Tener al aldeano que quieres')}</h2>
           <label className="field villagers-job-select">
             <span className="visually-hidden">{t('Oficio')}</span>
-            <select className="select" value={job} onChange={(e) => change({ job: e.target.value })}>
-              {JOBS().map((j) => (
-                <option key={j.id} value={j.id}>
-                  {j.name}
-                </option>
-              ))}
-            </select>
+            <Select options={JOBS().map((j) => ({ value: j.id, label: j.name, icon: <PixelIcon rows={jobRows(j.id)} size={16} /> }))} value={job} onChange={(id) => change({ job: id })} />
           </label>
         </div>
         <div className="guide-columns">
@@ -71,7 +67,7 @@ export default function HowView({ state, change, version, world, onFind, onOpenG
           ))}
         </div>
       </section>
-    </>
+    </div>
   );
 }
 

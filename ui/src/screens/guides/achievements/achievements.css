@@ -1,6 +1,7 @@
 /* "Logros de lugares". Lo común de las guías está en ../kit/guides.css. */
 
 .goals,
+.goals-half,
 .goals-section,
 .goal-many-body {
   display: flex;
@@ -8,13 +9,41 @@
   min-width: 0;
 }
 
-.goals {
+.goals,
+.goals-half {
   gap: 20px;
 }
 
 .goals-section,
 .goal-many-body {
   gap: 12px;
+}
+
+/* Lo que sigue y los que piden varios a la izquierda; los demás, a la derecha. */
+@media (min-width: 1800px) {
+  .goals {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+@media (min-width: 2900px) {
+  .goals {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  /* La Superficie es la más larga: las demás van una bajo otra a su lado. */
+  .goals-half:last-child {
+    display: block;
+    columns: 2;
+    column-gap: 20px;
+  }
+
+  .goals-half:last-child > * {
+    margin-bottom: 20px;
+    break-inside: avoid;
+  }
 }
 
 .goals-head {

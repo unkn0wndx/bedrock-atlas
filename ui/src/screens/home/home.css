@@ -545,6 +545,33 @@ button.home-row:hover {
   margin-top: auto;
 }
 
+/* ---------- pantallas grandes ---------- */
+
+@media (min-width: 1600px) {
+  .home-map {
+    height: clamp(250px, 38vh, 560px);
+  }
+
+  .home-results {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr));
+    align-items: start;
+  }
+}
+
+/* Tres columnas: seguir y las guías, lo que falta y lo último. */
+@media (min-width: 2200px) {
+  .home-columns {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .home-column:last-child {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
 /* ---------- ventanas angostas y teléfono ---------- */
 
 /* Con la barra lateral, abajo de esto ya no caben dos columnas: los nombres de los mundos se cortan. */

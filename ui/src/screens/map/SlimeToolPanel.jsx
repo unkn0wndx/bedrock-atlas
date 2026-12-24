@@ -5,11 +5,13 @@
 
 import { SLIME_MAX_Y } from '../../../../core/tools/index.mjs';
 import { tRich } from '../../components/rich-text.js';
+import Select from '../../components/Select.jsx';
 import { Icon } from '../../map/icons.jsx';
 import { toolDef } from '../../map/map-tools.mjs';
 import { slimeDistanceText } from '../../map/slime-tool.mjs';
 import '../tools/tools.css';
 import { isTouch } from './is-touch.js';
+import { placeOptions } from './select-options.jsx';
 import ToolPointFields from './ToolPointFields.jsx';
 import { t } from '../../../../core/i18n/index.mjs';
 
@@ -50,21 +52,14 @@ export default function SlimeToolPanel({ tool, result, places, onPlace, onTypePo
       <fieldset className="tools-point">
         <legend>{t('Desde')}</legend>
         {places.length > 0 && (
-          <select
+          <Select
             className="tools-select"
             aria-label={t('Lugar de partida')}
-            value={places.some((p) => p.id === tool.originId) ? tool.originId : ''}
-            onChange={(e) => e.target.value && onPlace(e.target.value)}
-          >
-            <option value="" disabled>
-              {tool.origin ? t('Un punto del mapa') : t('Elige un lugar…')}
-            </option>
-            {places.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
+            options={placeOptions(places)}
+            value={tool.originId ?? ''}
+            placeholder={tool.origin ? t('Un punto del mapa') : t('Elige un lugar…')}
+            onChange={onPlace}
+          />
         )}
         <ToolPointFields point={tool.origin} onType={onTypePoint} />
         <button type="button" className="map-btn-secondary map-tool-pick" aria-pressed={waiting} onClick={onWait}>

@@ -2,7 +2,6 @@
    palomear y pasos. Lo propio de cada guía va en su carpeta. */
 
 .guide-page {
-  max-width: 1080px;
   gap: 20px;
 }
 
@@ -114,6 +113,30 @@
 
 .guide-result > .btn {
   align-self: flex-start;
+}
+
+/* Con lugar de sobra, las tarjetas del resultado van lado a lado; lo demás, en su propio renglón. */
+@media (min-width: 1600px) {
+  .guide-split {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  .guide-result {
+    flex-flow: row wrap;
+    gap: 16px;
+  }
+
+  .guide-result > * {
+    flex: 1 0 100%;
+  }
+
+  .guide-result > .guide-card {
+    flex: 1 1 400px;
+  }
+
+  .guide-result > .btn {
+    flex: none;
+  }
 }
 
 .guide-chosen {

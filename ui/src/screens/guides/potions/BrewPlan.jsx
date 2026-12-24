@@ -118,35 +118,39 @@ export default function BrewPlan({ memory, version, world, headingRef, picking, 
   const ticked = new Set(plan.items.filter((i) => hasEnough(have, i)).map((i) => i.id));
   return (
     <div className="potions-plan">
-      <section className="guide-card">
-        {head}
-        {plan.experiment && (
-          <p className="notice notice-warn">
-            <Icon name="warning" className="notice-icon" />
-            {t('En la {version} solo sale con el experimento «Drop 4 of 2026», que se prende al crear o editar el mundo. Prenderlo quita los logros y ya no se apaga. Desde la {since} viene en el juego.', { version, since: info.since })}
-          </p>
-        )}
-        <Options memory={memory} strength={strength} plan={plan} version={version} onChange={onChange} />
-      </section>
+      <div className="potions-half">
+        <section className="guide-card">
+          {head}
+          {plan.experiment && (
+            <p className="notice notice-warn">
+              <Icon name="warning" className="notice-icon" />
+              {t('En la {version} solo sale con el experimento «Drop 4 of 2026», que se prende al crear o editar el mundo. Prenderlo quita los logros y ya no se apaga. Desde la {since} viene en el juego.', { version, since: info.since })}
+            </p>
+          )}
+          <Options memory={memory} strength={strength} plan={plan} version={version} onChange={onChange} />
+        </section>
 
-      <section className="guide-card potions-needs" aria-labelledby="potions-needs">
-        <div className="potions-card-head">
-          <h2 id="potions-needs">{t('Lo que necesitas')}</h2>
-          <span className="potions-count" role="status">
-            {ticked.size === plan.items.length ? t('Ya tienes todo') : t('Tienes {done} de {total}', { done: ticked.size, total: plan.items.length })}
-          </span>
-        </div>
-        <CheckList
-          items={plan.items.map((i) => ({ ...i, amount: i.amount ?? undefined, rows: ITEM_ICONS[i.id] }))}
-          have={ticked}
-          onToggle={(id) => onHave((prev) => toggleNeed(prev, plan.items.find((i) => i.id === id)))}
-          world={world}
-          onFind={onFind}
-        />
-      </section>
+        <section className="guide-card potions-needs" aria-labelledby="potions-needs">
+          <div className="potions-card-head">
+            <h2 id="potions-needs">{t('Lo que necesitas')}</h2>
+            <span className="potions-count" role="status">
+              {ticked.size === plan.items.length ? t('Ya tienes todo') : t('Tienes {done} de {total}', { done: ticked.size, total: plan.items.length })}
+            </span>
+          </div>
+          <CheckList
+            items={plan.items.map((i) => ({ ...i, amount: i.amount ?? undefined, rows: ITEM_ICONS[i.id] }))}
+            have={ticked}
+            onToggle={(id) => onHave((prev) => toggleNeed(prev, plan.items.find((i) => i.id === id)))}
+            world={world}
+            onFind={onFind}
+          />
+        </section>
+      </div>
 
-      <Steps plan={plan} version={version} />
-      <CauldronTip effect={effect} strength={strength} />
+      <div className="potions-half">
+        <Steps plan={plan} version={version} />
+        <CauldronTip effect={effect} strength={strength} />
+      </div>
     </div>
   );
 }

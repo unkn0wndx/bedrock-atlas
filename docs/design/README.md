@@ -105,6 +105,20 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un f
 - Con el panel a media pantalla, el centro es el de la parte que se ve: ahí va la mira, y de ahí salen las coordenadas de "Agregar marcador" y lo que muestra Inicio. Los botones de acercar también lo dejan fijo.
 - El mapa recuerda dónde estabas en cada mundo y dimensión, también al cerrar la app.
 
+## Pantallas grandes
+
+- Las páginas ocupan todo el ancho de la ventana (el tope de `.page`, 3600 px, solo cuenta en monitores más anchos que eso). Lo que crece es el número de columnas, no el largo de los renglones: una pantalla nueva no lleva `max-width` propio.
+- Los cortes van por el ancho de la ventana, y son los mismos en todas: **1600 px** (dos columnas, márgenes más amplios), **2200 px** (tres) y **2900 px** (cuatro). Minar y Logros cambian desde 1800 px, y las fotos de Respaldos toman su columna desde 2600 px. Por debajo de 1600 px todo va como en una ventana normal.
+- Las partes que se vuelven columnas van dentro de un `.page-group` (`styles/app.css`), que en angosto las separa igual que la página. Cada una tiene su lugar fijo: al abrir una ayuda, nada salta a otra columna. Las columnas de texto corrido (`columns`) solo se usan donde nada se abre ni se cierra (los logros por dimensión y Lo nuevo).
+- Para revisarlo: 1280, 1920, 2560 y 3440 px de ancho.
+
+## Listas para elegir
+
+- Todas usan `Select` (`ui/src/components/Select.jsx`), nunca un `<select>` suelto. Por dentro es el del navegador: teclado, lector de pantalla y formularios funcionan como siempre.
+- En la PC la lista es de la app: el mismo fondo y borde de los menús, renglones de 40 px y la elegida con fondo, negritas y palomita. Lleva dibujos cuando ayudan a reconocer la opción (marcadores, categorías, dimensiones, oficios).
+- Con el dedo se abre la lista del sistema, que ahí es más cómoda y se cierra con Atrás; solo cambia el campo.
+- Escape cierra la lista y no el diálogo donde está.
+
 ## Cuadrícula
 
 - **Cuadrícula** (en Filtros) dibuja líneas con coordenadas: cada 16 · 2ⁿ bloques (16, 32, 64, …, siempre bordes de chunk), con el espacio que deje entre 60 y 120 px entre líneas. Arriba va la X de cada línea y a la izquierda la Z, en pastillas que cambian con el tema. Los ejes X = 0 y Z = 0 van más marcados. Sale también en la foto del mapa. Con la cuadrícula prendida, el botón Filtros se corre para no tapar las etiquetas.

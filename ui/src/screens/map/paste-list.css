@@ -73,7 +73,8 @@ textarea.paste-text {
   flex: 1;
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) repeat(2, minmax(0, 1.2fr));
+  /* 156 px: el dibujo y "Superficie" o "Overworld" enteros. */
+  grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 0.9fr)) repeat(2, minmax(156px, 1.2fr));
   gap: 4px 8px;
 }
 
@@ -141,7 +142,7 @@ textarea.paste-text {
   margin-right: auto;
 }
 
-@media (max-width: 859px) {
+@media (max-width: 959px) {
   .paste-fields {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }

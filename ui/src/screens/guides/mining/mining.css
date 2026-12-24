@@ -36,6 +36,18 @@
   }
 }
 
+/* La respuesta, el dibujo y cómo minar, cada uno en su columna. */
+@media (min-width: 1800px) {
+  .mining-layout {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+
+  .mining-heights {
+    grid-area: auto;
+  }
+}
+
 /* ---------- la respuesta ---------- */
 
 .mining-answer {
@@ -232,6 +244,13 @@
 .mining-axis strong {
   color: var(--text);
   font-size: 13px;
+}
+
+@media (min-width: 2200px) {
+  .mining-column {
+    max-width: 380px;
+    height: 600px;
+  }
 }
 
 /* touch-action: aquí el dedo mueve la línea, no la página. */

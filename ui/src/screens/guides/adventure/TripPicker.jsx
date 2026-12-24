@@ -27,16 +27,18 @@ export default function TripPicker({ headRef, version, notes, onPick }) {
       <h2 className="guide-subtitle" ref={headRef} tabIndex={-1}>
         {t('¿A dónde vas?')}
       </h2>
-      {DIMS().map((dim) => (
-        <section key={dim.id} className="adventure-dim" aria-label={dim.title}>
-          <h3 className="adventure-dim-title">{dim.title}</h3>
-          <div className="adventure-trips">
-            {TRIPS().filter((trip) => trip.dim === dim.id).map((trip) => (
-              <TripCard key={trip.id} trip={trip} plan={tripPlan(trip.id, version, notes.party)} have={notes.have} onPick={onPick} />
-            ))}
-          </div>
-        </section>
-      ))}
+      <div className="page-group adventure-dims">
+        {DIMS().map((dim) => (
+          <section key={dim.id} className="adventure-dim" aria-label={dim.title}>
+            <h3 className="adventure-dim-title">{dim.title}</h3>
+            <div className="adventure-trips">
+              {TRIPS().filter((trip) => trip.dim === dim.id).map((trip) => (
+                <TripCard key={trip.id} trip={trip} plan={tripPlan(trip.id, version, notes.party)} have={notes.have} onPick={onPick} />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
     </>
   );
 }

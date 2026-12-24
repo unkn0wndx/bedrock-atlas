@@ -2,26 +2,18 @@
 // todas juntas. Los datos de cada renglón y lo que se avisa están en ui/src/map/paste-list.mjs.
 
 import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { MARKER_BATCH_MAX, MARKER_CATEGORIES } from '../../../../core/api/contract.mjs';
+import { MARKER_BATCH_MAX } from '../../../../core/api/contract.mjs';
 import Modal, { useRequestClose } from '../../components/Modal.jsx';
+import Select from '../../components/Select.jsx';
 import { Icon } from '../../map/icons.jsx';
 import { correctedText, PASTE_MAX, pendingReason, pendingSummary, pendingText, readRows, reviewRows } from '../../map/paste-list.mjs';
-import { DIM_LABELS, MARKER_CATEGORY_LABELS } from '../../map/structure-types.mjs';
 import { NAME_MAX, limitHint } from '../../map/text-limits.mjs';
+import { categoryOptions, dimOptions } from './select-options.jsx';
 import SignedNumberInput from './SignedNumberInput.jsx';
 import './paste-list.css';
 import { formatNumber, perLanguage, t, tn } from '../../../../core/i18n/index.mjs';
 
 const EXAMPLE = perLanguage(() => [t('Base 120 64 -340'), 'Nether', t('Portal: 15, 64, -42')].join('\n'));
-
-const Options = ({ of }) =>
-  Object.entries(of).map(([value, label]) => (
-    <option key={value} value={value}>
-      {label}
-    </option>
-  ));
-
-const categoryOptions = () => Object.fromEntries(MARKER_CATEGORIES.map((c) => [c, MARKER_CATEGORY_LABELS()[c]]));
 
 function CancelButton({ children, ...rest }) {
   const requestClose = useRequestClose();
@@ -68,15 +60,11 @@ const Row = memo(function Row({ row, position, included, fallbackName, errorX, e
         <Coord axis="Z" id={`${id}-z`} value={row.z} error={included && errorZ} onChange={(z) => set({ z })} />
         <label className="field paste-dim">
           <span className="paste-label">{t('Dimensión')}</span>
-          <select className="select" value={row.dim} onChange={(e) => set({ dim: e.target.value })}>
-            <Options of={DIM_LABELS()} />
-          </select>
+          <Select options={dimOptions()} value={row.dim} onChange={(dim) => set({ dim })} />
         </label>
         <label className="field paste-category">
           <span className="paste-label">{t('Categoría')}</span>
-          <select className="select" value={row.category} onChange={(e) => set({ category: e.target.value })}>
-            <Options of={categoryOptions()} />
-          </select>
+          <Select options={categoryOptions()} value={row.category} onChange={(category) => set({ category })} />
         </label>
         <p className="paste-source">{row.source}</p>
         {warning && (
@@ -219,9 +207,7 @@ export default function PasteListDialog({ text: startText, dim: startDim, marker
           </div>
           <label className="field paste-default-dim">
             <span className="field-label">{t('Dimensión de los que no dicen otra')}</span>
-            <select className="select" value={dim} onChange={(e) => setDim(e.target.value)}>
-              <Options of={DIM_LABELS()} />
-            </select>
+            <Select options={dimOptions()} value={dim} onChange={setDim} />
           </label>
           <div className="modal-actions">
             <CancelButton>{t('Cancelar')}</CancelButton>
@@ -240,19 +226,7 @@ export default function PasteListDialog({ text: startText, dim: startDim, marker
             </p>
             <label className="paste-all">
               <span>{t('Categoría para todos')}</span>
-              <select
-                className="select"
-                value=""
-                onChange={(e) => {
-                  const category = e.target.value;
-                  setRows((list) => list.map((r) => ({ ...r, category })));
-                }}
-              >
-                <option value="" disabled>
-                  {t('Elegir…')}
-                </option>
-                <Options of={categoryOptions()} />
-              </select>
+              <Select options={categoryOptions()} value="" placeholder={t('Elegir…')} onChange={(category) => setRows((list) => list.map((r) => ({ ...r, category })))} />
             </label>
           </div>
           <ul className="paste-rows">

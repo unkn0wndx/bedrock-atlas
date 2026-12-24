@@ -11,8 +11,12 @@ import { DIM_LABELS } from '../../map/structure-types.mjs';
 import { markPlace, placeText } from './home-data.mjs';
 import { t } from '../../../../core/i18n/index.mjs';
 
-/** Más grande que la tarjeta: lo que sobra queda recortado, y no hay que calcularlo al cambiar de tamaño. */
-const SIZE = { width: 860, height: 420 };
+/**
+ * Más grande que la tarjeta: lo que sobra queda recortado, y no hay que calcularlo al cambiar de
+ * tamaño. En una pantalla grande la tarjeta crece (home.css); lo que cuenta es la pantalla y no la
+ * ventana, que se puede maximizar después.
+ */
+const SIZE = Math.max(window.screen.width, window.innerWidth) >= 1600 ? { width: 1880, height: 560 } : { width: 860, height: 420 };
 
 /**
  * La última imagen: calcularla tarda un momento, y la tarjeta se quita y se pone al buscar y al ir

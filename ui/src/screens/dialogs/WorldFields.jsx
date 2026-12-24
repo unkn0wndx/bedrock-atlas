@@ -2,6 +2,7 @@
 // versión del juego (de la lista o escrita).
 
 import { useId } from 'react';
+import Select from '../../components/Select.jsx';
 import { OTHER_VERSION, PLATFORM_CHOICES } from './world-form.js';
 import { t } from '../../../../core/i18n/index.mjs';
 
@@ -99,21 +100,14 @@ export function VersionField({ options, value, onChange, error, inputRef, disabl
         <label htmlFor={id} className="field-label">
           {t('Versión del juego')}
         </label>
-        <select
+        <Select
           id={id}
-          className="select"
+          options={[...options.map((v) => ({ value: v, label: v })), { value: OTHER_VERSION, label: t('Mi versión no está en la lista') }]}
           value={value.choice}
           disabled={disabled}
           aria-describedby={help ? `${id}-help` : undefined}
-          onChange={(e) => onChange({ ...value, choice: e.target.value })}
-        >
-          {options.map((v) => (
-            <option key={v} value={v}>
-              {v}
-            </option>
-          ))}
-          <option value={OTHER_VERSION}>{t('Mi versión no está en la lista')}</option>
-        </select>
+          onChange={(choice) => onChange({ ...value, choice })}
+        />
         {help && (
           <span id={`${id}-help`} className="field-help">
             {help}

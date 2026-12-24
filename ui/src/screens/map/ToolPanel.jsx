@@ -55,7 +55,7 @@ function NetherTool({ session, data }) {
   const places = useMemo(
     () => [
       ...(me && me.dim !== 'end' ? [{ ...me, id: ME_ID, label: t('Tú') }] : []),
-      ...['overworld', 'nether'].flatMap((dim) => worldMarkers.filter((m) => m.dim === dim).map((m) => ({ id: m.id, dim, x: m.x, z: m.z, label: markerName(m) }))),
+      ...['overworld', 'nether'].flatMap((dim) => worldMarkers.filter((m) => m.dim === dim).map((m) => ({ id: m.id, dim, x: m.x, z: m.z, label: markerName(m), marker: m }))),
     ],
     [me, worldMarkers],
   );

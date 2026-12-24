@@ -4,6 +4,7 @@
 
 import { useEffect, useId, useState } from 'react';
 import Icon from '../../../components/Icon.jsx';
+import Select from '../../../components/Select.jsx';
 import { StructureIcon } from '../../../map/icons.jsx';
 import { targetLabel } from '../../../map/nearest-tool.mjs';
 import { withImageEngine } from '../../../map/shared-engines.js';
@@ -98,18 +99,13 @@ export default function WhatsNewGuide({ world, params, back, onFind, onReviewGen
           <span className="field-label" id={`${id}-from`}>
             {t('¿Con qué versión se hizo tu mundo?')}
           </span>
-          <select className="select" value={from} aria-describedby={`${id}-help`} onChange={(e) => change((prev) => ({ ...prev, from: e.target.value }))}>
-            {!from && (
-              <option value="" disabled>
-                {t('Elige una versión')}
-              </option>
-            )}
-            {eras.map((e) => (
-              <option key={e.from} value={e.from}>
-                {e.label}
-              </option>
-            ))}
-          </select>
+          <Select
+            options={eras.map((e) => ({ value: e.from, label: e.label }))}
+            value={from}
+            placeholder={t('Elige una versión')}
+            aria-describedby={`${id}-help`}
+            onChange={(next) => change((prev) => ({ ...prev, from: next }))}
+          />
           <span id={`${id}-help`} className="field-help">
             {!saved.from && from ? t('Se tomó de la generación de tu mapa. Si el mundo es más viejo, cámbiala.') : t('La app no lo sabe. Elige la que recuerdes.')}
           </span>
@@ -146,20 +142,22 @@ export default function WhatsNewGuide({ world, params, back, onFind, onReviewGen
         </div>
       )}
 
-      {news?.groups.map((g) => (
-        <section key={g.since} className="guide-card" aria-labelledby={`${id}-${g.since}`}>
-          <h2 id={`${id}-${g.since}`}>{t('Desde la {version}', { version: g.since })}</h2>
-          {list(g.items)}
-        </section>
-      ))}
+      <div className="page-group new-groups">
+        {news?.groups.map((g) => (
+          <section key={g.since} className="guide-card" aria-labelledby={`${id}-${g.since}`}>
+            <h2 id={`${id}-${g.since}`}>{t('Desde la {version}', { version: g.since })}</h2>
+            {list(g.items)}
+          </section>
+        ))}
 
-      {news?.experiments.length > 0 && (
-        <section className="guide-card" aria-labelledby={`${id}-experiments`}>
-          <h2 id={`${id}-experiments`}>{t('Solo con un experimento')}</h2>
-          <p>{t('En la {version} salen únicamente si tu mundo tiene prendido su experimento. Sin él no están en el juego, aunque el mapa los dibuje.', { version })}</p>
-          {list(news.experiments)}
-        </section>
-      )}
+        {news?.experiments.length > 0 && (
+          <section className="guide-card" aria-labelledby={`${id}-experiments`}>
+            <h2 id={`${id}-experiments`}>{t('Solo con un experimento')}</h2>
+            <p>{t('En la {version} salen únicamente si tu mundo tiene prendido su experimento. Sin él no están en el juego, aunque el mapa los dibuje.', { version })}</p>
+            {list(news.experiments)}
+          </section>
+        )}
+      </div>
     </GuideFrame>
   );
 }

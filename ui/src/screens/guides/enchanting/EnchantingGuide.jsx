@@ -93,37 +93,39 @@ export default function EnchantingGuide({ world, params, back, onFind, onOpenGui
 
       {!open && plan && <SummaryBar text={planSummary(plan)} button={plan.possible ? t('Ver el orden') : t('Ver qué hacer')} target={anvilRef} />}
 
-      {!open && plan && (
-        <div className="guide-columns">
-          <AnvilCard
-            key={item}
-            headRef={anvilRef}
-            item={item}
-            plan={plan}
-            picks={picks}
-            uses={choice.uses}
-            made={choice.made}
-            onUses={(uses) => change((c) => setUses(c, item, uses))}
-            onMade={(id, times) => change((c) => setMade(c, item, id, times))}
-            onRemove={(ids) => change((c) => setPicks(c, item, Object.fromEntries(Object.entries(choiceFor(c, item).picks).filter(([id]) => !ids.includes(id)))))}
-          />
-          <section className="guide-card enchanting-needs" aria-labelledby="enchanting-needs">
-            <div className="enchanting-card-head">
-              <h2 id="enchanting-needs" className="guide-subtitle">
-                {t('Lo que necesitas')}
-              </h2>
-              <span className="muted">
-                {t('{done} de {total}||lo que ya tienes de una lista', { done: got, total: needs.length })}
-              </span>
-            </div>
-            <CheckList items={needs} have={have} onToggle={(id) => change((c) => toggleHave(c, item, id))} world={world} onFind={onFind} />
-          </section>
-        </div>
-      )}
+      <div className="page-group enchanting-below">
+        {!open && plan && (
+          <div className="guide-columns">
+            <AnvilCard
+              key={item}
+              headRef={anvilRef}
+              item={item}
+              plan={plan}
+              picks={picks}
+              uses={choice.uses}
+              made={choice.made}
+              onUses={(uses) => change((c) => setUses(c, item, uses))}
+              onMade={(id, times) => change((c) => setMade(c, item, id, times))}
+              onRemove={(ids) => change((c) => setPicks(c, item, Object.fromEntries(Object.entries(choiceFor(c, item).picks).filter(([id]) => !ids.includes(id)))))}
+            />
+            <section className="guide-card enchanting-needs" aria-labelledby="enchanting-needs">
+              <div className="enchanting-card-head">
+                <h2 id="enchanting-needs" className="guide-subtitle">
+                  {t('Lo que necesitas')}
+                </h2>
+                <span className="muted">
+                  {t('{done} de {total}||lo que ya tienes de una lista', { done: got, total: needs.length })}
+                </span>
+              </div>
+              <CheckList items={needs} have={have} onToggle={(id) => change((c) => toggleHave(c, item, id))} world={world} onFind={onFind} />
+            </section>
+          </div>
+        )}
 
-      <div className="guide-columns">
-        <BooksCard version={version} world={world} onFind={onFind} onVillagers={() => onOpenGuide('villagers', { want: 'enchanted_book' })} />
-        <TableCard />
+        <div className="guide-columns">
+          <BooksCard version={version} world={world} onFind={onFind} onVillagers={() => onOpenGuide('villagers', { want: 'enchanted_book' })} />
+          <TableCard />
+        </div>
       </div>
     </GuideFrame>
   );

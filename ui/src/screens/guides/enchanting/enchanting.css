@@ -12,6 +12,16 @@
   font-size: 13px;
 }
 
+/* El yunque, lo que necesitas, los libros y la mesa: los cuatro en un renglón. */
+@media (min-width: 2200px) {
+  .enchanting-below {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(640px, 1fr));
+    align-items: start;
+    gap: 16px;
+  }
+}
+
 /* ---------- elegir el objeto ---------- */
 
 .enchanting-groups {
@@ -78,6 +88,12 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+@media (min-width: 1600px) {
+  .guide-card > .enchanting-options {
+    grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  }
 }
 
 .enchanting-option {

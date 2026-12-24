@@ -4,6 +4,26 @@
   max-width: 420px;
 }
 
+/* Cada versión es una tarjeta de distinto alto: en columnas van una bajo otra, sin huecos. */
+@media (min-width: 1600px) {
+  .new-groups {
+    display: block;
+    columns: 2;
+    column-gap: 20px;
+  }
+
+  .new-groups > * {
+    margin-bottom: 20px;
+    break-inside: avoid;
+  }
+}
+
+@media (min-width: 2900px) {
+  .new-groups {
+    columns: 3;
+  }
+}
+
 .new-things {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));

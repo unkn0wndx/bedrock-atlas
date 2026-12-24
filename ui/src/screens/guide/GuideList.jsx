@@ -213,25 +213,27 @@ export default function GuideList({ world, start, returnTo, onOpen }) {
           {searching ? tn(total, '{n} resultado', '{n} resultados') : ''}
         </p>
 
-        {searching ? (
-          <>
-            {cardsFirst ? [cardResults, topicResults] : [topicResults, cardResults]}
-            {total === 0 && (
-              <Section title={t('Nada con esas palabras')}>
-                <p className="muted">{t('Prueba con otra palabra, como «portal», «copia» o «semilla», o borra la búsqueda para ver todo.')}</p>
+        <div className="page-group fguide-body">
+          {searching ? (
+            <>
+              {cardsFirst ? [cardResults, topicResults] : [topicResults, cardResults]}
+              {total === 0 && (
+                <Section title={t('Nada con esas palabras')}>
+                  <p className="muted">{t('Prueba con otra palabra, como «portal», «copia» o «semilla», o borra la búsqueda para ver todo.')}</p>
+                </Section>
+              )}
+            </>
+          ) : (
+            <>
+              <Section title={t('Para jugar')}>
+                <GameGuides onOpen={open} />
               </Section>
-            )}
-          </>
-        ) : (
-          <>
-            <Section title={t('Para jugar')}>
-              <GameGuides onOpen={open} />
-            </Section>
-            <Section title={t('Cómo usar la app')}>
-              <Themes theme={theme} onTheme={setTheme} onOpen={open} />
-            </Section>
-          </>
-        )}
+              <Section title={t('Cómo usar la app')}>
+                <Themes theme={theme} onTheme={setTheme} onOpen={open} />
+              </Section>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

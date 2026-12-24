@@ -4,16 +4,16 @@
 // Si ya escribiste algo, Esc, "atrás", la X y «Cancelar» preguntan antes, igual que en components/Modal.jsx.
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { MARKER_CATEGORIES } from '../../../../core/api/contract.mjs';
 import { useBackHandler } from '../../components/back-button.js';
+import Select from '../../components/Select.jsx';
 import { Icon } from '../../map/icons.jsx';
 import { MarkerPinShape } from '../../map/MarkerBadge.jsx';
 import { initialChoice, stylePatch } from '../../map/marker-style.mjs';
-import { DIM_LABELS, MARKER_CATEGORY_LABELS } from '../../map/structure-types.mjs';
 import { coordinateProblem } from '../../map/tool-text.js';
 import { NAME_MAX, NOTE_MAX, limitHint } from '../../map/text-limits.mjs';
 import { ColorPicker, IconPicker } from './MarkerStylePicker.jsx';
 import { rescueFocus } from './rescue-focus.js';
+import { categoryOptions, dimOptions } from './select-options.jsx';
 import SignedNumberInput from './SignedNumberInput.jsx';
 import { useConfirm } from './use-confirm.js';
 import { readCoordinate } from '../../../../core/tools/coords.mjs';
@@ -187,13 +187,7 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onPasteList, onClose
     <>
       {death && (
         <Field label={t('Dimensión')}>
-          <select value={dim} onChange={(e) => setDim(e.target.value)}>
-            {Object.entries(DIM_LABELS()).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
+          <Select options={dimOptions()} value={dim} onChange={setDim} />
         </Field>
       )}
       <div className="map-dialog-row">
@@ -231,13 +225,7 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onPasteList, onClose
           <input type="text" value={name} maxLength={NAME_MAX} data-autofocus={death ? undefined : ''} aria-invalid={(tried && badName) || undefined} onChange={(e) => setName(e.target.value)} placeholder={t('Base principal')} />
         </Field>
         <Field label={t('Categoría')}>
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
-            {MARKER_CATEGORIES.map((c) => (
-              <option key={c} value={c}>
-                {MARKER_CATEGORY_LABELS()[c] ?? c}
-              </option>
-            ))}
-          </select>
+          <Select options={categoryOptions()} value={category} onChange={setCategory} />
         </Field>
         {!death && place}
         <ColorPicker value={style.color} category={category} onChange={(color) => setStyle((s) => ({ ...s, color }))} />

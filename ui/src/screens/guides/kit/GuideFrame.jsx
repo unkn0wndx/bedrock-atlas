@@ -3,6 +3,7 @@
 
 import { useMemo, useState } from 'react';
 import Icon from '../../../components/Icon.jsx';
+import Select from '../../../components/Select.jsx';
 import { PixelIcon } from '../../../map/icons.jsx';
 import { NEWEST_GUIDE_VERSION, guideVersion } from '../../../../../core/guides/version.mjs';
 import { compareVersions } from '../../../../../core/worlds/game-version.mjs';
@@ -71,13 +72,14 @@ function VersionPicker({ version, own, options, setVersion, worldName }) {
   return (
     <label className="field guide-version">
       <span className="field-label">{t('Versión del juego')}</span>
-      <select className="select" value={version} onChange={(e) => setVersion(e.target.value)}>
-        {options.map((v) => (
-          <option key={v} value={v}>
-            {v === own && worldName ? t('Bedrock {version} · {world}', { version: v, world: worldName }) : t('Bedrock {version}', { version: v })}
-          </option>
-        ))}
-      </select>
+      <Select
+        options={options.map((v) => ({
+          value: v,
+          label: v === own && worldName ? t('Bedrock {version} · {world}', { version: v, world: worldName }) : t('Bedrock {version}', { version: v }),
+        }))}
+        value={version}
+        onChange={setVersion}
+      />
       {!own && worldName && <span className="field-help">{t('«{worldName}» no tiene versión anotada.', { worldName })}</span>}
     </label>
   );

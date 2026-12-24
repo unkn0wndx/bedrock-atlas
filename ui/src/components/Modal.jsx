@@ -12,7 +12,7 @@ const CloseContext = createContext(/** @type {(() => void)|null} */ (null));
 /** Para el botón «Cancelar» de adentro: cierra como la X, y con algo escrito pregunta antes. */
 export const useRequestClose = () => useContext(CloseContext);
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUSABLE = 'a[href], button:not([disabled], select *), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * @param {{

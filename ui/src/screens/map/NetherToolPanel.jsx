@@ -6,6 +6,7 @@
 // Los cálculos están en ui/src/map/nether-tool.mjs.
 
 import { useId } from 'react';
+import Select from '../../components/Select.jsx';
 import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { toolDef } from '../../map/map-tools.mjs';
@@ -13,6 +14,7 @@ import { portalSaveHint } from '../../map/nether-tool.mjs';
 import { ShortcutStats, ShortcutSteps } from '../tools/ShortcutResult.jsx';
 import '../tools/tools.css';
 import { isTouch } from './is-touch.js';
+import { placeOptions } from './select-options.jsx';
 import ToolPointFields from './ToolPointFields.jsx';
 import { perLanguage, t } from '../../../../core/i18n/index.mjs';
 
@@ -39,26 +41,20 @@ function PointRow({ label, pointKey, point, placeId, marker, structureType, name
         <span className="map-tool-point-name" aria-hidden="true">
           {label}
         </span>
-        {marker && <MarkerChip marker={marker} size={28} />}
+        {marker && (
+          <span className={inList ? 'select-outside' : undefined}>
+            <MarkerChip marker={marker} size={28} />
+          </span>
+        )}
         {structureType && <StructureIcon type={structureType} size={28} />}
-        <select
+        <Select
           className="tools-select"
           aria-label={SELECT_LABELS()[pointKey]}
+          options={placeOptions(places, (p) => (p.dim === 'nether' ? `${p.label} (Nether)` : p.label))}
           value={inList ? placeId : ''}
-          onChange={(e) => {
-            const m = places.find((p) => p.id === e.target.value);
-            if (m) onSetPoint(pointKey, m);
-          }}
-        >
-          <option value="" disabled>
-            {name ?? (point ? t('Un punto del mapa') : t('Elige un lugar…'))}
-          </option>
-          {places.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.dim === 'nether' ? `${m.label} (Nether)` : m.label}
-            </option>
-          ))}
-        </select>
+          placeholder={name ?? (point ? t('Un punto del mapa') : t('Elige un lugar…'))}
+          onChange={(id) => onSetPoint(pointKey, places.find((p) => p.id === id))}
+        />
         <button
           type="button"
           className="map-btn-secondary map-tool-pick map-tool-pick-icon"

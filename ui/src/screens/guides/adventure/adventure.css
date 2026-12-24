@@ -20,6 +20,27 @@
   gap: 12px;
 }
 
+/* La Superficie, que tiene más destinos, en su renglón; el Nether y el End comparten el otro. */
+@media (min-width: 1600px) {
+  .adventure-dims {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 24px;
+  }
+
+  .adventure-dims > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .adventure-trips {
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  }
+
+  .adventure-trip {
+    padding: 16px;
+  }
+}
+
 .adventure-trip {
   display: flex;
   align-items: center;
@@ -253,6 +274,22 @@
   flex-direction: column;
   gap: 16px;
   min-width: 0;
+}
+
+/* Cómo llegar y qué te espera, lado a lado. */
+@media (min-width: 1600px) {
+  .adventure-columns {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  }
+
+  .adventure-side {
+    flex-flow: row wrap;
+    align-items: flex-start;
+  }
+
+  .adventure-side > .guide-card {
+    flex: 1 1 360px;
+  }
 }
 
 .adventure-pack-head {

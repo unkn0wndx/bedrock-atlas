@@ -258,48 +258,50 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
           />
         )}
 
-        {count > 0 && (
-          <div className="world-grid">
-            {worlds.map((w) => (
-              <WorldCard
-                key={w.id}
-                world={w}
-                current={w.id === currentWorldId}
-                pending={changed[w.id] === w.genVersion ? null : pendingGen(w)}
-                justChanged={changed[w.id] === w.genVersion ? w.genVersion : null}
-                photos={caps.backups}
-                onOpen={() => onOpenWorld(w.id)}
-                onReview={(target) => setGenChange({ world: w, target })}
-                onExport={caps.worldFiles ? () => exporter.exportWorld(w) : null}
-                exporting={exporter.exportingId === w.id}
-                exportBusy={!!exporter.exportingId}
-                onEdit={() => setEditing(w)}
-                onRemove={() => setRemoving(w)}
-                onCopied={(ok) => setMessage(ok ? t('Copiamos la semilla de {name}.', { name: w.name }) : t('No se pudo copiar la semilla.'))}
-              />
-            ))}
-          </div>
-        )}
-
-        {caps.localWorlds && (
-          <section aria-labelledby="pc-titulo" className="section">
-            <div className="section-head">
-              <h2 id="pc-titulo" className="section-title" data-spot="local-worlds" ref={pcHeadingRef} tabIndex={-1}>
-                {t('Encontrados en esta PC')}
-              </h2>
-              <span className="section-note">{t('Solo se leen el nombre, la semilla y la versión. La app nunca modifica la carpeta del juego.')}</span>
+        <div className="page-group worlds-body" style={{ '--worlds': count }}>
+          {count > 0 && (
+            <div className="world-grid">
+              {worlds.map((w) => (
+                <WorldCard
+                  key={w.id}
+                  world={w}
+                  current={w.id === currentWorldId}
+                  pending={changed[w.id] === w.genVersion ? null : pendingGen(w)}
+                  justChanged={changed[w.id] === w.genVersion ? w.genVersion : null}
+                  photos={caps.backups}
+                  onOpen={() => onOpenWorld(w.id)}
+                  onReview={(target) => setGenChange({ world: w, target })}
+                  onExport={caps.worldFiles ? () => exporter.exportWorld(w) : null}
+                  exporting={exporter.exportingId === w.id}
+                  exportBusy={!!exporter.exportingId}
+                  onEdit={() => setEditing(w)}
+                  onRemove={() => setRemoving(w)}
+                  onCopied={(ok) => setMessage(ok ? t('Copiamos la semilla de {name}.', { name: w.name }) : t('No se pudo copiar la semilla.'))}
+                />
+              ))}
             </div>
-            <DetectedTable
-              detected={detected}
-              error={detectError}
-              scanning={scanning}
-              adding={adding}
-              worldOf={(d) => worlds.find((w) => sameFolder(w.sourceFolder, d.sourceFolder)) ?? null}
-              onAdd={addDetected}
-              onOpenWorld={onOpenWorld}
-            />
-          </section>
-        )}
+          )}
+
+          {caps.localWorlds && (
+            <section aria-labelledby="pc-titulo" className="section">
+              <div className="section-head">
+                <h2 id="pc-titulo" className="section-title" data-spot="local-worlds" ref={pcHeadingRef} tabIndex={-1}>
+                  {t('Encontrados en esta PC')}
+                </h2>
+                <span className="section-note">{t('Solo se leen el nombre, la semilla y la versión. La app nunca modifica la carpeta del juego.')}</span>
+              </div>
+              <DetectedTable
+                detected={detected}
+                error={detectError}
+                scanning={scanning}
+                adding={adding}
+                worldOf={(d) => worlds.find((w) => sameFolder(w.sourceFolder, d.sourceFolder)) ?? null}
+                onAdd={addDetected}
+                onOpenWorld={onOpenWorld}
+              />
+            </section>
+          )}
+        </div>
 
         {notice && (
           <div className="world-notice">

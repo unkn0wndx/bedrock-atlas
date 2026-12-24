@@ -4,6 +4,7 @@
 // ui/src/map/here-tool.mjs.
 
 import { useEffect, useId, useRef, useState } from 'react';
+import Select from '../../components/Select.jsx';
 import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { DEATH_NOTE, DEATH_STYLE, destName, hereConvertedText, hereDistanceText, hereFromText, hereStepsText, hereTimeText } from '../../map/here-tool.mjs';
@@ -16,6 +17,7 @@ import { axis } from './ItemButton.jsx';
 import HereCompass from './HereCompass.jsx';
 import { isTouch } from './is-touch.js';
 import { focusToType } from './rescue-focus.js';
+import { dimOptions, placeOptions } from './select-options.jsx';
 import ToolPanelHead from './ToolPanelHead.jsx';
 import { t } from '../../../../core/i18n/index.mjs';
 
@@ -77,13 +79,7 @@ function HereForm({ me, dim, onHere }) {
         describedBy={failed ? errorId : undefined}
       />
       <div className="map-tool-place">
-        <select className="tools-select" aria-label={t('Dimensión donde estás')} value={where} onChange={(e) => setWhere(e.target.value)}>
-          {Object.entries(DIM_LABELS()).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <Select className="tools-select" aria-label={t('Dimensión donde estás')} options={dimOptions()} value={where} onChange={setWhere} />
         <button type="submit" className="map-btn-primary">
           {me ? t('Actualizar') : t('Ponerme aquí')}
         </button>
@@ -155,24 +151,17 @@ export default function HereToolPanel({ tool, result, dim, markers, saving, onHe
         <legend>{t('Voy a')}</legend>
         <div className="map-tool-place">
           {dest?.type && <StructureIcon type={dest.type} size={28} />}
-          <select
+          <Select
             className="tools-select"
             aria-label={t('A dónde vas')}
+            options={placeOptions(
+              markers.map((m) => ({ id: m.id, marker: m })),
+              ({ marker: m }) => (m.dim === 'overworld' ? markerName(m) : `${markerName(m)} (${DIM_LABELS()[m.dim]})`),
+            )}
             value={marker ? marker.id : ''}
-            onChange={(e) => {
-              const m = markers.find((p) => p.id === e.target.value);
-              if (m) onDest(m);
-            }}
-          >
-            <option value="" disabled>
-              {dest ? destName(dest, null) : markers.length ? t('Elige un marcador…') : t('Elige en el mapa')}
-            </option>
-            {markers.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.dim === 'overworld' ? markerName(m) : `${markerName(m)} (${DIM_LABELS()[m.dim]})`}
-              </option>
-            ))}
-          </select>
+            placeholder={dest ? destName(dest, null) : markers.length ? t('Elige un marcador…') : t('Elige en el mapa')}
+            onChange={(id) => onDest(markers.find((m) => m.id === id))}
+          />
           {dest && (
             <button type="button" className="map-icon-btn" aria-label={t('Quitar el destino')} title={t('Quitar el destino')} onClick={() => onDest(null)}>
               <Icon name="close" size={18} />

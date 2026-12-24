@@ -834,6 +834,16 @@
 .map-here-form .map-field-error {
   margin: 0;
 }
+/* La dimensión se lee entera: si no cabe junto al botón, el botón baja. */
+.map-here-form .map-tool-place {
+  flex-wrap: wrap;
+}
+.map-here-form .tools-select {
+  flex-basis: 160px;
+}
+.map-here-form .map-btn-primary {
+  flex: 1 0 auto;
+}
 
 /* --- "Revisar mis portales" ------------------------------------------------------------- */
 
