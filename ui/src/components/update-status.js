@@ -139,7 +139,7 @@ export function createUpdateStore(api, { setTimer = setTimeout, clearTimer = cle
   };
 }
 
-const store = createUpdateStore(atlas.updates);
+const store = createUpdateStore(atlas?.updates);
 
 /** @returns {{ status: UiUpdateStatus|null, check: () => Promise<void>, install: () => Promise<void> }} */
 export function useUpdateStatus() {

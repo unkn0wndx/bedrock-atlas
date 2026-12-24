@@ -182,6 +182,9 @@ export default {
   "No se pudo saber si hay versiones nuevas.": "Couldn’t tell if there are new versions.",
   "No se pudo instalar la versión nueva.": "Couldn’t install the new version.",
 
+  // ui/src/main.jsx
+  "A la app le falta la parte que los lee. No se borró nada. Cierra Bedrock Atlas y ábrelo otra vez; si sigue igual, instálalo de nuevo sin quitar el que tienes.": "The app is missing the part that reads it. Nothing was deleted. Close Bedrock Atlas and open it again; if nothing changes, reinstall it without removing the one you have.",
+
   // ui/src/map/measure.mjs
   "En la superficie": "In the Overworld",
 

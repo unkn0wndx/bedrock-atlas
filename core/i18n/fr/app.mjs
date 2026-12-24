@@ -182,6 +182,9 @@ export default {
   "No se pudo saber si hay versiones nuevas.": "Impossible de savoir s’il y a de nouvelles versions.",
   "No se pudo instalar la versión nueva.": "Impossible d’installer la nouvelle version.",
 
+  // ui/src/main.jsx
+  "A la app le falta la parte que los lee. No se borró nada. Cierra Bedrock Atlas y ábrelo otra vez; si sigue igual, instálalo de nuevo sin quitar el que tienes.": "Il manque à l’appli la partie qui les lit. Rien n’a été supprimé. Fermez Bedrock Atlas et rouvrez-le ; si rien ne change, réinstallez-le sans retirer celui que vous avez.",
+
   // ui/src/map/measure.mjs
   "En la superficie": "À la surface",
 

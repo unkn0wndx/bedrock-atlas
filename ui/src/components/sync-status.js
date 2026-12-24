@@ -157,7 +157,7 @@ export function createSyncStore(api, { setTimer = setTimeout, clearTimer = clear
   };
 }
 
-const store = createSyncStore(atlas.sync);
+const store = createSyncStore(atlas?.sync);
 
 /** @returns {{ status: SyncStatus|null, available: boolean, refresh: () => Promise<void>, syncNow: () => Promise<void> }} */
 export function useSyncStatus() {
