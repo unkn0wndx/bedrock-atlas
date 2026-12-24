@@ -924,15 +924,15 @@ export default {
   "Solo en la PC": "Sur PC uniquement",
 
   // ui/src/screens/guide/StepNav.jsx
-  "Anterior:": "Précédent :",
-  "Siguiente:": "Suivant :",
+  "Anterior:": "Précédent :",
+  "Siguiente:": "Suivant :",
 
   // ui/src/screens/guide/feature-search.mjs
   "a al algo aqui asi busco buscar como con cual cuando de deje del donde el ella ellos en encontrar encuentro es esa ese eso esta estan este esto estoy fue guarde ha hacer hago hay la las le lo los me mi mis mio mucho muy necesito no nos o para pero poder por porque puedo puse que quiero se ser si sin sobre son su sus tengo tu tus un una unas uno unos va voy y ya yo||las palabras que sobran al buscar, como \"quiero\" o \"dónde\"": "a au aux avec ca ce ces cet cette chercher cherche comme comment dans de des deja du elle elles en endroit ensuite est et etre faire fais fait il ils j je jusqu l la laisser le les leur lui m ma mais me mes mettre mis mon moi ne nous on ou par pas peux pour pourquoi quand que quel quelle qui sa se ses si son sont sur suis ta te tes ton tres trouver trouve tu un une unes uns va vais veux voir vous y",
 
   // ui/src/screens/guide/situations.mjs
   "Me morí": "Je suis mort",
-  "¿Dónde hay diamantes?": "Où sont les diamants ?",
+  "¿Dónde hay diamantes?": "Où sont les diamants ?",
   "Mi granja queda muy lejos": "Ma ferme est trop loin",
   "Mi aldeano no trabaja": "Mon villageois ne travaille pas",
   "Quiero verlo en otro dispositivo": "Je veux le voir sur un autre appareil",

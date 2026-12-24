@@ -16,6 +16,12 @@ test('todo texto visible pasa por t()', () => {
   assert.deepEqual(loose, [], `Envuélvelos con t(), o pon "// i18n: no se ve" si no se muestran:${list(loose)}`);
 });
 
+// En francés, ? ! ; : y » llevan antes un espacio que no se parte; si no, quedan solos en otro renglón.
+test('fr: los signos no se separan de su palabra', async () => {
+  const split = Object.values(await readDictionary('fr')).filter((text) => / [?!;:»]|« /.test(text));
+  assert.equal(split.length, 0, `Cambia el espacio normal por uno que no se parte (U+00A0):${list(split)}`);
+});
+
 for (const lang of TARGETS) {
   test(`${lang}: no falta ni sobra nada, y los {datos} son los mismos`, async () => {
     const { missing, unused, broken } = dictionaryProblems(keys, await readDictionary(lang));
