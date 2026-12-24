@@ -79,9 +79,10 @@
   color-scheme: light;
 }
 
-/* Estados de estructura: color + forma del borde, para no depender solo del color. */
-[data-status='unchecked'] { --st-ring: #A3B1AA; --st-bg: #151B18; --st-fg: #E6ECE8; --st-border: dashed; }
-[data-status='found']     { --st-ring: #6EA8FE; --st-bg: #1B3A66; --st-fg: #DCE9FF; --st-border: solid; }
-[data-status='completed'] { --st-ring: #57D38C; --st-bg: #57D38C; --st-fg: #0B120E; --st-border: solid; }
-[data-status='missing']   { --st-ring: #F27B6B; --st-bg: #2A1715; --st-fg: #F7B4AA; --st-border: solid; }
-[data-status='moved']     { --st-ring: #F4B740; --st-bg: #F4B740; --st-fg: #2A1F08; --st-border: solid; }
+/* Estados de estructura. En el mapa cada estado revisado lleva además su insignia (map.css), para
+   no depender solo del color. */
+[data-status='unchecked'] { --st-ring: #DDE5E0; --st-bg: #151B18; --st-fg: #E6ECE8; }
+[data-status='found']     { --st-ring: #6EA8FE; --st-bg: #1B3A66; --st-fg: #DCE9FF; }
+[data-status='completed'] { --st-ring: #57D38C; --st-bg: #57D38C; --st-fg: #0B120E; }
+[data-status='missing']   { --st-ring: #F27B6B; --st-bg: #2A1715; --st-fg: #F7B4AA; }
+[data-status='moved']     { --st-ring: #F4B740; --st-bg: #F4B740; --st-fg: #2A1F08; }

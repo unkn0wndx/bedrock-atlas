@@ -8,6 +8,7 @@ import { keepFocus } from '../../components/keep-focus.js';
 import { StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { findIntent } from '../../map/map-intent.mjs';
+import { PIN_ICON_PX } from '../../map/pin-sprites.mjs';
 import FeatureIcon, { FeatureSlot } from '../guide/FeatureIcon.jsx';
 import { byDay, pendingStructures, recentActivity } from './home-data.mjs';
 import { perLanguage, t } from '../../../../core/i18n/index.mjs';
@@ -17,7 +18,7 @@ const MAX_PENDING = 3;
 function StatusIcon({ type, status }) {
   return (
     <span className="home-chip" data-status={status}>
-      <StructureIcon type={type} size={16} />
+      <StructureIcon type={type} size={PIN_ICON_PX} tight />
     </span>
   );
 }

@@ -2,17 +2,20 @@
 // (PinCanvas.jsx) y en la foto del mapa. Tiene que verse igual que los botones: los estilos de
 // los pines están en screens/map/map.css (.map-pin) y los de los grupos en pins.css.
 
-import { ICON_GRID, PALETTE, iconRuns, pixelIconFor } from './pixel-icons.mjs';
+import { FIGURE_GRID, PALETTE, SHADE_OPACITY, iconRuns, plateIcon } from './pixel-icons.mjs';
 import { STATUS_INFO } from './structure-types.mjs';
 
-/** Tamaño del ícono dentro de la cara de 28 px del pin (map.css, .map-pin-face). */
-export const PIN_ICON_PX = 20;
-const PIN_FACE_BASE = 0x0b0f0d; // mismo fondo que color-mix() en .map-pin-face
+/** Lado de la cara del pin, con su aro de 2 px (map.css, .map-pin-face). */
+export const PIN_PX = 32;
+/** Tamaño del ícono dentro del aro: cada pixel del dibujo mide 2 px exactos. */
+export const PIN_ICON_PX = 28;
+const PIN_BASE = '#0B0F0D'; // el fondo de .map-pin-face: se nota en las que no existen
 const HALO = 'rgba(5, 8, 7, 0.85)';
 const ORPHAN = '#F4B740'; // el mismo de map.css y pins.css, en los dos temas
 
 /** Insignias de la esquina del pin (las mismas de map.css), en una caja de 8×8. */
 const STATUS_MARKS = {
+  found: { dot: 1.7, color: '#0b120e' },
   completed: { d: 'M1.4 4.3l1.7 1.7 3.5-3.9', color: '#0b120e' },
   missing: { d: 'M2 2l4 4M6 2L2 6', color: '#2a0d0a' },
   moved: { d: 'M1.3 4h5M4.3 1.8L6.5 4 4.3 6.2', color: '#2a1f08' },
@@ -25,23 +28,10 @@ export function readStatusColors(host) {
     const el = document.createElement('span');
     el.dataset.status = key;
     host.appendChild(el);
-    const cs = getComputedStyle(el);
-    out[key] = {
-      ring: cs.getPropertyValue('--st-ring').trim(),
-      dashed: cs.getPropertyValue('--st-border').trim() === 'dashed',
-    };
+    out[key] = { ring: getComputedStyle(el).getPropertyValue('--st-ring').trim() };
     el.remove();
   }
   return out;
-}
-
-/** Fondo de la cara del pin: 20 % del color del aro sobre el fondo oscuro. */
-function pinFaceColor(ring) {
-  const m = /^#([0-9a-f]{6})$/i.exec(ring);
-  if (!m) return '#0b0f0d';
-  const a = parseInt(m[1], 16);
-  const ch = (shift) => Math.round(((a >> shift) & 255) * 0.2 + ((PIN_FACE_BASE >> shift) & 255) * 0.8);
-  return `rgb(${ch(16)}, ${ch(8)}, ${ch(0)})`;
 }
 
 /** Sombra y halo oscuro de afuera: separan el aro de los biomas claros. */
@@ -55,57 +45,65 @@ function drawHalo(ctx, path) {
   ctx.restore();
 }
 
+/** La placa y la figura dentro del aro. Una que no existe queda gris y tenue. */
+function drawPlate(ctx, type, missing) {
+  const { plate, shade, figure } = plateIcon(type);
+  const off = (PIN_PX - PIN_ICON_PX) / 2;
+  // Cada pixel del dibujo se redondea a pixeles enteros para que no se vea borroso. El dibujo
+  // trae 1 de margen (16×16): lo que queda fuera de la cara se recorta.
+  const scale = ctx.getTransform().a || 1;
+  const at = (v) => off + Math.round(((v - 1) * PIN_ICON_PX * scale) / FIGURE_GRID) / scale;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(off, off, PIN_ICON_PX, PIN_ICON_PX, 5);
+  ctx.fillStyle = PIN_BASE;
+  ctx.fill();
+  ctx.clip();
+  const alpha = ctx.globalAlpha * (missing ? 0.55 : 1);
+  if (missing) ctx.filter = 'grayscale(1)';
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = plate;
+  ctx.fillRect(off, off, PIN_ICON_PX, PIN_ICON_PX);
+  const paint = (rows, opacity) => {
+    ctx.globalAlpha = alpha * opacity;
+    for (const r of iconRuns(rows)) {
+      ctx.fillStyle = PALETTE[r.key];
+      ctx.fillRect(at(r.x), at(r.y), at(r.x + r.w) - at(r.x), at(r.y + 1) - at(r.y));
+    }
+  };
+  paint(shade, SHADE_OPACITY);
+  paint(figure, 1);
+  ctx.restore();
+}
+
 /**
- * Pin de una estructura con el centro en (x, y): aro, ícono, insignia y, si es huérfana, el
+ * Pin de una estructura con el centro en (x, y): aro, placa, figura, insignia y, si es huérfana, el
  * contorno punteado.
  * @param {CanvasRenderingContext2D} ctx
- * @param {Record<string, {ring: string, dashed: boolean}>} colors  de readStatusColors
+ * @param {Record<string, {ring: string}>} colors  de readStatusColors
  * @param {{ status: string, type: string, orphan?: boolean }} item
  */
 export function drawPin(ctx, x, y, colors, item) {
   const status = colors[item.status] ? item.status : 'unchecked';
   const c = colors[status];
   ctx.save();
-  ctx.translate(x - 14, y - 14);
+  ctx.translate(x - PIN_PX / 2, y - PIN_PX / 2);
   if (item.orphan) ctx.globalAlpha = 0.85;
 
+  // Una que ya revisaste lleva el aro 1 px más ancho hacia afuera.
+  const extra = status === 'unchecked' ? 0 : 1;
   const halo = new Path2D();
-  halo.roundRect(-1, -1, 30, 30, 9);
+  halo.roundRect(-1 - extra, -1 - extra, PIN_PX + 2 + 2 * extra, PIN_PX + 2 + 2 * extra, 8 + extra);
   drawHalo(ctx, halo);
   ctx.beginPath();
-  ctx.roundRect(0, 0, 28, 28, 8);
-  ctx.fillStyle = pinFaceColor(c.ring);
+  ctx.roundRect(-extra, -extra, PIN_PX + 2 * extra, PIN_PX + 2 * extra, 7 + extra);
+  ctx.fillStyle = c.ring;
   ctx.fill();
-  ctx.beginPath();
-  ctx.roundRect(1, 1, 26, 26, 7);
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = c.ring;
-  if (c.dashed) {
-    ctx.setLineDash([4, 2.6]);
-    ctx.lineDashOffset = 2;
-  }
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Cada pixel del dibujo se redondea a pixeles enteros para que no se vea borroso.
-  const scale = ctx.getTransform().a || 1;
-  const off = (28 - PIN_ICON_PX) / 2;
-  const at = (v) => off + Math.round((v * PIN_ICON_PX * scale) / ICON_GRID) / scale;
-  const alpha = ctx.globalAlpha;
-  if (status === 'missing') {
-    ctx.filter = 'grayscale(1)';
-    ctx.globalAlpha = alpha * 0.55;
-  }
-  for (const r of iconRuns(pixelIconFor(item.type))) {
-    ctx.fillStyle = PALETTE[r.key];
-    ctx.fillRect(at(r.x), at(r.y), at(r.x + r.w) - at(r.x), at(r.y + 1) - at(r.y));
-  }
-  ctx.filter = 'none';
-  ctx.globalAlpha = alpha;
+  drawPlate(ctx, item.type, status === 'missing');
 
   if (item.orphan) {
     ctx.beginPath();
-    ctx.roundRect(-3, -3, 34, 34, 11);
+    ctx.roundRect(-3, -3, PIN_PX + 6, PIN_PX + 6, 10);
     ctx.lineWidth = 2;
     ctx.lineCap = 'round';
     ctx.strokeStyle = ORPHAN;
@@ -117,19 +115,26 @@ export function drawPin(ctx, x, y, colors, item) {
   const mark = STATUS_MARKS[status];
   if (mark) {
     ctx.beginPath();
-    ctx.arc(25.5, 2.5, 5.75, 0, Math.PI * 2);
+    ctx.arc(PIN_PX - 2.5, 2.5, 5.75, 0, Math.PI * 2);
     ctx.fillStyle = c.ring;
     ctx.fill();
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = '#0b0f0d';
     ctx.stroke();
-    ctx.translate(21, -2);
+    ctx.translate(PIN_PX - 7, -2);
     ctx.scale(9 / 8, 9 / 8);
-    ctx.strokeStyle = mark.color;
-    ctx.lineWidth = 1.6;
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.stroke(new Path2D(mark.d));
+    if (mark.dot) {
+      ctx.beginPath();
+      ctx.arc(4, 4, mark.dot, 0, Math.PI * 2);
+      ctx.fillStyle = mark.color;
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = mark.color;
+      ctx.lineWidth = 1.6;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.stroke(new Path2D(mark.d));
+    }
   }
   ctx.restore();
 }

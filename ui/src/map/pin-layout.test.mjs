@@ -59,7 +59,7 @@ test('de cerca no hay grupos: cada estructura es un pin y las encimadas van en f
   const objects = layoutPins(items, { bpp: GROUP_MIN_BPP });
   assert.deepEqual(objects.map((o) => o.kind), ['pin', 'pin', 'pin']);
   assert.deepEqual(objects.map((o) => o.id), items.map((it) => it.key), 'en el mismo orden en que se dibujan');
-  assert.equal(objects[1].x - objects[0].x, 26);
+  assert.equal(objects[1].x - objects[0].x, 30);
   assert.equal(objects[2].x, worldPx(900, GROUP_MIN_BPP), 'la que no choca queda en su lugar');
 });
 
@@ -121,7 +121,7 @@ test('la elegida siempre se ve sola y en su lugar, y lo de junto no queda detrá
   assert.equal(selected.x, worldPx(40, 8));
   const others = objects.slice(0, -1);
   assert.deepEqual(others.flatMap((o) => o.members.map((m) => m.key)).sort(), ['igloo|0|40', 'village|0|0']);
-  for (const o of others) assert.ok(dist(o, selected) >= 28, `${o.id} a ${dist(o, selected)} px`);
+  for (const o of others) assert.ok(dist(o, selected) >= 32, `${o.id} a ${dist(o, selected)} px`);
 });
 
 test('un marcador del usuario no deja una estructura escondida detrás', () => {

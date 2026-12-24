@@ -36,7 +36,7 @@
    un pin. El aro se reparte por estado (el mismo dibujo está en pin-sprites.mjs, drawGroup). */
 .map-group {
   /* Los mismos de tokens.css ([data-status]); un aro lleva varios a la vez. */
-  --ring-unchecked: #a3b1aa;
+  --ring-unchecked: #dde5e0;
   --ring-found: #6ea8fe;
   --ring-completed: #57d38c;
   --ring-missing: #f27b6b;

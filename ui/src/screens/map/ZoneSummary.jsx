@@ -237,7 +237,7 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
                   title={show}
                   onClick={() => showHidden(type)}
                 >
-                  <StructureIcon type={type} size={16} />
+                  <StructureIcon type={type} size={28} tight />
                 </button>
               );
             })}

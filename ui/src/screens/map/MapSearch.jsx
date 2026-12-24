@@ -45,7 +45,7 @@ function Result({ icon, title, meta, note, onClick }) {
 
 const TypeIcon = ({ type }) => (
   <span className="map-search-icon" aria-hidden="true">
-    <StructureIcon type={type} size={16} />
+    <StructureIcon type={type} size={28} tight />
   </span>
 );
 

@@ -41,7 +41,7 @@ function PointRow({ label, pointKey, point, marker, structureType, name, places,
           {label}
         </span>
         {marker && <MarkerChip marker={marker} size={28} />}
-        {structureType && <StructureIcon type={structureType} size={16} />}
+        {structureType && <StructureIcon type={structureType} size={28} tight />}
         <select
           className="tools-select"
           aria-label={SELECT_LABELS()[pointKey]}

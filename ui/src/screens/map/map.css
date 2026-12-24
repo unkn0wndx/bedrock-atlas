@@ -389,23 +389,27 @@
   place-items: center;
   cursor: pointer;
 }
-/* El ícono de la estructura trae sus propios colores, así que el estado va en el
-   aro (color + sólido o punteado), en un fondo oscuro teñido de ese color y, para
-   Completada, No existe y Movida, en una insignia en la esquina (✓, ✕, →).
-   El halo oscuro de afuera separa el aro de los biomas claros (nieve, desierto). */
+/* El color de la placa y la figura dicen qué estructura es; el aro, su estado: claro y delgado
+   si falta revisarla, y de color, más ancho y con insignia en la esquina (•, ✓, ✕, →) si ya la
+   revisaste. El halo oscuro de afuera separa el aro de los biomas claros (nieve, desierto).
+   El mismo dibujo está en pin-sprites.mjs (drawPin). */
 .map-pin-face {
   position: relative;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
+  flex: none;
   box-sizing: border-box;
   display: grid;
   place-items: center;
-  border-radius: 8px;
-  border: 2px var(--st-border, solid) var(--st-ring, var(--muted));
-  background: color-mix(in srgb, var(--st-ring, var(--muted)) 20%, #0b0f0d);
+  border-radius: 7px;
+  border: 2px solid var(--st-ring, var(--muted));
+  background: #0b0f0d;
   color: var(--st-fg, var(--text));
   box-shadow: 0 0 0 1px rgba(5, 8, 7, 0.85), 0 1px 4px rgba(0, 0, 0, 0.6);
   transition: transform 0.12s;
+}
+.map-pin-face:not([data-status='unchecked']) {
+  box-shadow: 0 0 0 1px var(--st-ring, var(--muted)), 0 0 0 2px rgba(5, 8, 7, 0.85), 0 1px 4px rgba(0, 0, 0, 0.6);
 }
 .map-pin-face::after {
   content: '';
@@ -419,6 +423,10 @@
   border: 1.5px solid #0b0f0d;
   background: var(--st-ring) center / 9px 9px no-repeat;
   display: none;
+}
+.map-pin-face[data-status='found']::after {
+  display: block;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Ccircle cx='4' cy='4' r='1.7' fill='%230b120e'/%3E%3C/svg%3E");
 }
 .map-pin-face[data-status='completed']::after {
   display: block;
@@ -435,7 +443,7 @@
 .map-pin-face .structure-icon {
   display: block;
 }
-/* No existe: el ícono queda gris y tenue; el aro y la insignia roja siguen claros. */
+/* No existe: la placa y la figura quedan grises y tenues; el aro y la insignia roja siguen claros. */
 .map-pin-face[data-status='missing'] .structure-icon {
   filter: grayscale(1);
   opacity: 0.55;
@@ -462,23 +470,10 @@
   outline: 2px dotted #f4b740; /* igual en los dos temas: los biomas de abajo no cambian */
   outline-offset: 2px;
 }
-.map-pin-face-sm {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
-  box-shadow: none;
-}
-.map-pin-face-sm::after {
-  top: -4px;
-  right: -4px;
-  width: 11px;
-  height: 11px;
-  background-size: 7px 7px;
-}
 
 .map-pin-label {
   position: absolute;
-  transform: translate(-50%, -46px);
+  transform: translate(-50%, -48px);
   padding: 4px 10px;
   border-radius: var(--radius-sm);
   background: var(--bg);
@@ -653,8 +648,9 @@
   flex: none;
   border-radius: 3px;
   box-sizing: border-box;
-  border: 2px var(--st-border, solid) var(--st-ring);
+  border: 2px solid var(--st-ring);
   background: var(--st-bg);
+  box-shadow: 0 0 0 1px rgba(5, 8, 7, 0.55); /* el halo del pin: sin él, el aro claro no se ve en el tema claro */
 }
 .map-swatch-lg {
   width: 12px;
@@ -1071,7 +1067,7 @@
   background: var(--raised);
 }
 .map-zone-marker {
-  width: 24px;
+  width: 32px;
   display: grid;
   place-items: center;
   flex: none;

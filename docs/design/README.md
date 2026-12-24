@@ -26,25 +26,27 @@ El prototipo vive en un lienzo de diseño (privado del dueño del repo). Aquí e
 
 | Llave | Texto | Cómo se ve en el mapa |
 |---|---|---|
-| `unchecked` | Sin revisar | Aro gris punteado |
-| `found` | Encontrada | Aro azul |
+| `unchecked` | Sin revisar | Aro claro y delgado, sin insignia |
+| `found` | Encontrada | Aro azul con insignia • |
 | `completed` | Completada | Aro verde con insignia ✓ |
-| `missing` | No existe | Aro rojo con insignia ✕; el ícono queda gris y tenue |
+| `missing` | No existe | Aro rojo con insignia ✕; la placa y la figura quedan grises y tenues |
 | `moved` | Movida | Aro ámbar con insignia →; se dibuja en la posición real y se guarda la predicha |
 
-El color nunca es la única pista: cada estado cambia también el aro (sólido o punteado) o lleva una insignia, y el texto aparece en el panel y en la leyenda.
+El color nunca es la única pista: todo estado revisado lleva su insignia y un aro más ancho, y el texto aparece en el panel y en la leyenda.
 
 ## Íconos de estructuras
 
 ![Hoja de referencia de los íconos](structure-icons.png)
 
-- Cada tipo tiene un ícono en pixel art de 16×16 dibujado aquí ([`ui/src/map/pixel-icons.mjs`](../../ui/src/map/pixel-icons.mjs)). No son texturas ni sprites del juego ni de otros mapas: solo toman lo que hace reconocible a cada estructura (su silueta y su material: arenisca, prismarina, purpur, piedra negra con oro, obsidiana llorona…).
-- Cada fila es un texto de 16 letras; cada letra es un color de la paleta común (`PALETTE`) y el punto es transparente. Contorno con `k` y luz desde arriba a la izquierda.
-- Tamaños: nítidos en múltiplos de 16 px. En el pin del mapa van a 20 px dentro de la cara de 28 px; 32 px en el panel de detalle, en los filtros y en los tipos de "En esta zona"; 16 px en la lista de la zona.
+- Cada tipo es **una sola figura grande sobre una placa de su color**, dibujada aquí ([`ui/src/map/pixel-icons.mjs`](../../ui/src/map/pixel-icons.mjs)). No son texturas ni sprites del juego ni de otros mapas. De lejos se reconoce por el color y de cerca por la silueta: ancla para el naufragio, rieles para la mina, sombrero para la cabaña de bruja.
+- Antes eran escenas de 16×16 con mucho detalle, a 20 px y todas sobre el mismo fondo oscuro: en el mapa no se distinguía una de otra. Se compararon tres estilos sobre un mapa real (placa de color, figura suelta con contorno blanco y placa oscura) y ganó la placa de color.
+- Cada figura es de 14×14 (`FIGURES`): una fila de texto por renglón, cada letra es un color de la paleta común (`PALETTE`) y el punto es transparente. Luz desde arriba a la izquierda. El contorno se agrega solo y da el ícono de 16×16. Ningún tipo repite el color de placa de otro.
+- Tamaños: en el pin del mapa, 28 px dentro de una cara de 32 px, así que cada pixel del dibujo mide 2 px exactos; igual en las listas y en Inicio. 32 px, con un margen de la placa, en el panel de detalle, en los filtros y en los tipos de "En esta zona". Nítidos en múltiplos de 16 px, o de 14 sin el margen (`tight`).
+- Las guías usan la figura sin placa (`PIXEL_ICONS`), porque tienen su propio cuadro.
 - Las capas que no son estructuras usan el pin ámbar (mis marcadores), trazos (spawn, cuadrícula) y un slime en pixel art (`LAYER_PIXEL_ICONS` en el mismo archivo). Los íconos de los marcadores están aparte (ver "Mis marcadores").
-- Como el ícono trae sus colores, el estado va en el pin: aro de color (sólido o punteado), fondo oscuro teñido de ese color e insignia en la esquina. Un halo oscuro alrededor del aro lo separa de los biomas claros (nieve, desierto).
+- La placa dice qué es y el aro, su estado, con la insignia en la esquina. Un halo oscuro alrededor del aro lo separa de los biomas claros (nieve, desierto).
 - Son decorativos (`aria-hidden`): el nombre lo dice el texto de al lado o el `aria-label` del pin.
-- Para un tipo nuevo: agrega sus 16 filas en `PIXEL_ICONS` con el nombre del motor como llave. `pixel-icons.test.mjs` revisa que todos los tipos tengan ícono, el tamaño y las letras. Mientras no tenga dibujo, sale con el genérico (bloque de piedra con "?").
+- Para un tipo nuevo: agrega su placa y sus 14 filas en `FIGURES` con el nombre del motor como llave. `pixel-icons.test.mjs` revisa que todos los tipos tengan ícono, el tamaño, las letras y que la placa no se repita. Mientras no tenga dibujo, sale con el genérico (un "?" sobre gris).
 
 ## Íconos sobre el mapa
 

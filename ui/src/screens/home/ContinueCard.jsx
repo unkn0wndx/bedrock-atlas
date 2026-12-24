@@ -7,6 +7,7 @@ import { formatTimeAgo } from '../../components/format.js';
 import { mapPreview } from '../../components/map-image.js';
 import { StructureIcon } from '../../map/icons.jsx';
 import { MarkerPinShape } from '../../map/MarkerBadge.jsx';
+import { PIN_ICON_PX } from '../../map/pin-sprites.mjs';
 import { DIM_LABELS } from '../../map/structure-types.mjs';
 import { markPlace, placeText } from './home-data.mjs';
 import { t } from '../../../../core/i18n/index.mjs';
@@ -79,7 +80,7 @@ export default function ContinueCard({ world, place, notes, onOpen }) {
           {image && <img src={image.url} alt="" draggable={false} style={{ left: `calc(50% + ${image.left}px)`, top: `calc(50% + ${image.top}px)`, width: image.width, height: image.height }} />}
           {structures.map((p) => (
             <span key={p.key} className="home-pin" data-status={p.status} style={{ left: `calc(50% + ${p.left}px)`, top: `calc(50% + ${p.top}px)` }}>
-              <StructureIcon type={p.type} size={16} />
+              <StructureIcon type={p.type} size={PIN_ICON_PX} tight />
             </span>
           ))}
           {markers.map((p) => (

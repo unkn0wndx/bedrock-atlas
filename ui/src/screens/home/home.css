@@ -321,11 +321,12 @@ button.home-row:hover {
 .home-chip {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 2px var(--st-border, solid) var(--st-ring, var(--line-strong));
+  width: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  border: 2px solid var(--st-ring, var(--line-strong));
   border-radius: 7px;
-  background: #151b18;
+  background: #0b0f0d;
 }
 
 .home-pin {

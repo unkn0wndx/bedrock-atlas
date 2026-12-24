@@ -1,4 +1,5 @@
 import { StructureIcon } from '../../map/icons.jsx';
+import { PIN_ICON_PX } from '../../map/pin-sprites.mjs';
 import { statusLabel, typeInfo } from '../../map/structure-types.mjs';
 import { distance } from '../../map/view.mjs';
 import { formatNumber, t, tn } from '../../../../core/i18n/index.mjs';
@@ -28,8 +29,8 @@ export default function ItemButton({ item, selected, onPick, center = null, inTy
   const away = center ? ` · ${blocksText(distance(item.x, item.z, center.x, center.z))}` : '';
   return (
     <button type="button" className="map-zone-item" aria-pressed={selected} onClick={() => onPick(item)}>
-      <span className="map-pin-face map-pin-face-sm" data-status={item.status} aria-hidden="true">
-        <StructureIcon type={item.type} size={16} />
+      <span className="map-pin-face" data-status={item.status} aria-hidden="true">
+        <StructureIcon type={item.type} size={PIN_ICON_PX} tight />
       </span>
       <span className="map-zone-text">
         <span className="map-zone-name">{inType ? coords : label}</span>

@@ -15,7 +15,7 @@ import { compareText, t, tn } from '../../../core/i18n/index.mjs';
 
 /** Más alejado que esto (bloques por pixel), los íconos que se encimarían se juntan en grupos. */
 export const GROUP_MIN_BPP = 2;
-/** Dos íconos más cerca que esto se juntan: la cara de un pin mide 28 px, más su insignia y su halo. */
+/** Dos íconos más cerca que esto se juntan: la cara de un pin mide 32 px, más su halo. */
 export const GROUP_RADIUS_PX = 36;
 /** Mitad del cuadro que se toca alrededor de un pin (map.css, .map-pin: 44×44). */
 export const HIT_HALF_PX = 22;
@@ -140,7 +140,7 @@ const MARKER_TOP_PX = 40;
 /** Alrededor de un marcador inclinado (de su punta al centro de su cara). */
 const MARKER_TILTED_PX = 22;
 /** Al correr un ícono se prefiere un lugar que no quede encima de otro. */
-const CLEAR_PX = 28;
+const CLEAR_PX = 32;
 
 /** Ocho puntos alrededor de otro. */
 function around(p, radius) {

@@ -1,5 +1,5 @@
 // Íconos de los marcadores en pixel art, dibujados aquí (no son texturas del juego
-// ni de otros mapas). Mismas reglas que pixel-icons.mjs: 16 filas de 16 letras, cada
+// ni de otros mapas). Mismo formato que pixel-icons.mjs: 16 filas de 16 letras, cada
 // letra un color de PALETTE y el punto transparente, contorno con "k" y luz desde
 // arriba a la izquierda.
 //

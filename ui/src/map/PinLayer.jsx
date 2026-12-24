@@ -45,7 +45,7 @@ const StructurePin = memo(
         onClick={(e) => onPick(item, e)}
       >
         <span className="map-pin-face" data-status={item.status}>
-          <StructureIcon type={item.type} size={PIN_ICON_PX} />
+          <StructureIcon type={item.type} size={PIN_ICON_PX} tight />
         </span>
       </button>
     );

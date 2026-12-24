@@ -2,14 +2,36 @@
 // pixel art propio para las estructuras (pixel-icons.mjs).
 // Siempre decorativos: el texto o el aria-label del botón dice qué hacen.
 
-import { ICON_GRID, LAYER_PIXEL_ICONS, iconLayers, rowLayers } from './pixel-icons.mjs';
+import { FIGURE_GRID, ICON_GRID, LAYER_PIXEL_ICONS, SHADE_OPACITY, plateIcon, rowLayers } from './pixel-icons.mjs';
 
 /**
- * Ícono en pixel art de un tipo de estructura. Se ve nítido en múltiplos de 16 px
- * (16, 32); en otros tamaños los pixeles quedan un poco desparejos.
+ * Ícono de un tipo de estructura: su figura en pixel art sobre la placa de su color, igual que
+ * en el mapa. Nítido en múltiplos de 16 px (16, 32); en otros tamaños los pixeles quedan
+ * desparejos. Con `tight` la figura llega a la orilla, sin el margen de la placa: es la cara del
+ * pin y se ve nítido en múltiplos de 14 (28).
  */
-export function StructureIcon({ type, size = 16 }) {
-  return <PixelSvg layers={iconLayers(type)} size={size} />;
+export function StructureIcon({ type, size = 16, tight = false }) {
+  const { plate, shade, figure } = plateIcon(type);
+  return (
+    <svg
+      className="structure-icon"
+      width={size}
+      height={size}
+      viewBox={tight ? `1 1 ${FIGURE_GRID} ${FIGURE_GRID}` : `0 0 ${ICON_GRID} ${ICON_GRID}`}
+      shapeRendering="crispEdges"
+      style={{ borderRadius: tight ? 5 : Math.round(size * 0.22) }}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path fill={plate} d={`M0 0h${ICON_GRID}v${ICON_GRID}H0z`} />
+      {rowLayers(shade).map((l) => (
+        <path key="shade" fill={l.color} fillOpacity={SHADE_OPACITY} d={l.d} />
+      ))}
+      {rowLayers(figure).map((l) => (
+        <path key={l.key} fill={l.color} d={l.d} />
+      ))}
+    </svg>
+  );
 }
 
 /** Un dibujo de pixel-icons.mjs que no es estructura (por ejemplo, LAYER_PIXEL_ICONS.slime_chunks). */

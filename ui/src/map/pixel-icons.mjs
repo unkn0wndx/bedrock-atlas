@@ -1,15 +1,20 @@
 // Íconos de estructuras en pixel art, dibujados aquí (no son texturas del juego
-// ni de otros mapas). Cada ícono es una cuadrícula de 16×16: una fila de texto por
-// renglón, una letra por pixel. Cada letra es un color de PALETTE y el punto (.)
-// es transparente.
+// ni de otros mapas). Cada estructura es una sola figura grande sobre una placa de su
+// color: de lejos se reconoce por el color y de cerca por la silueta.
 //
-// Reglas para dibujar uno nuevo:
-// - Contorno con "k" y luz desde arriba a la izquierda (lado derecho más oscuro).
-// - Que se reconozca por la silueta y los colores de su material (arenisca,
-//   prismarina, purpur, piedra negra con oro...), no por detalles de 1 pixel.
+// Cada dibujo es una fila de texto por renglón, una letra por pixel. Cada letra es un
+// color de PALETTE y el punto (.) es transparente.
+//
+// Reglas para dibujar una estructura nueva (FIGURES):
+// - 14×14, sin contorno: se agrega solo y queda un ícono de 16×16.
+// - Un solo objeto que llene el cuadro, con luz desde arriba a la izquierda. Nada de
+//   escenas ni de detalles de 1 pixel: en el mapa mide 28 px.
+// - La placa no repite el color de otra estructura y contrasta con la figura.
 // - Usa solo letras de PALETTE; la prueba pixel-icons.test.mjs lo revisa.
 
 export const ICON_GRID = 16;
+/** Lado del dibujo de una estructura, sin su contorno. */
+export const FIGURE_GRID = 14;
 
 /** Paleta común de todos los íconos. Se lee bien sobre el mapa oscuro y dentro de los pines. */
 export const PALETTE = {
@@ -46,545 +51,635 @@ export const PALETTE = {
   X: '#D6ADFF', // morado claro
   z: '#B88CD4', // purpur
   Z: '#7F5B9C', // purpur en sombra
+  f: '#F0A894', // piel de piglin
+  F: '#C6705F', // piel de piglin en sombra
 };
 
-/** @type {Record<string, string[]>} */
-export const PIXEL_ICONS = {
-  // Casa de tablones con techo de madera, ventanas y base de piedra.
-  village: [
-    '................',
-    '.......kk.......',
-    '......kobk......',
-    '.....kobbbk.....',
-    '....kobnbbnk....',
-    '...kobbbbbbbk...',
-    '..kobnbbnbbnbk..',
-    '.kobbbbbbbbbbbk.',
-    'knnnnnnnnnnnnnnk',
-    '.knttttttttttnk.',
-    '.kntiitbbtiitnk.',
-    '.kntiitbbtiitnk.',
-    '.knttttbbttttnk.',
-    '.knttttbGttttnk.',
-    '.kgsgssbbssgsgk.',
-    '.kkkkkkkkkkkkkk.',
-  ],
-  // Pirámide escalonada de arenisca con franjas de terracota.
-  desert_pyramid: [
-    '................',
-    '.......kk.......',
-    '......kyYk......',
-    '......kyYk......',
-    '.....kyyYYk.....',
-    '.....kOOOOk.....',
-    '....kyyyYYYk....',
-    '....kyyyYYYk....',
-    '...kyyyyYYYYk...',
-    '...kOOAOOAOOk...',
-    '..kyyyyyYYYYYk..',
-    '..kyyyyyYYYYYk..',
-    '.kyyyyykkYYYYYk.',
-    '.kyyyyykkYYYYYk.',
-    'kyyyyyykkYYYYYYk',
-    'kkkkkkkkkkkkkkkk',
-  ],
-  // Templo escalonado de piedra con musgo y enredaderas.
-  jungle_pyramid: [
-    '................',
-    '................',
-    '.....kkkkkk.....',
-    '.....kVVvVk.....',
-    '.....kskksk.....',
-    '...kkkskkskkk...',
-    '...kVvVvVVvVk...',
-    '...ksgsvssgsk...',
-    '.kkkssvsssgskkk.',
-    '.kVvVVvVvVVvVvk.',
-    '.ksgsvskksgsvsk.',
-    '.ksgssskksssgsk.',
-    '.kssgsskkssgssk.',
-    '.kgsssskkssssgk.',
-    '.ksssgskksgsssk.',
-    '.kkkkkkkkkkkkkk.',
-  ],
-  // Cabaña oscura sobre pilotes en agua de pantano, con ventana morada.
-  swamp_hut: [
-    '................',
-    '................',
-    '...kkkkkkkkkk...',
-    '..knnnnnnnnnnk..',
-    '.knbnbnbnbnbnbk.',
-    'kkkkkkkkkkkkkkkk',
-    '.kbbbbkXXkbbbbk.',
-    '.kbnbbkxxkbbnbk.',
-    '.kbbbbkkkkbbbbk.',
-    '.knnnnnnnnnnnnk.',
-    '.kkkkkkkkkkkkkk.',
-    '...kb......kb...',
-    '...kb......kb...',
-    'pPpkbpPppPpkbpPp',
-    'ppPppvVppPppPppp',
-    'pppppppppppppppp',
-  ],
-  // Domo de nieve con la entrada oscura.
-  igloo: [
-    '................',
-    '................',
-    '................',
-    '................',
-    '......kkkk......',
-    '....kkwwwwkk....',
-    '...kwwwwwwwik...',
-    '...kiwwwiwwik...',
-    '..kwwwwwwwwiik..',
-    '..kwwwwwwwwwik..',
-    '.kwiwwwkkwwiwik.',
-    '.kwwwwkkkkwwwik.',
-    '.kwwwwkkkkwwiik.',
-    '.kiwwwkkkkwwwik.',
-    '.kkkkkkkkkkkkkk.',
-    '................',
-  ],
-  // Templo de prismarina con torres a los lados y faroles marinos.
-  monument: [
-    '..i.............',
-    '.i.i............',
-    '..i.............',
-    '......kkkk......',
-    '......kwwk......',
-    'kkk.kkkPpkkk.kkk',
-    'kwk.kPPPPPpk.kwk',
-    'kPk.kPPPPPpk.kPk',
-    'kPk.kppppppk.kPk',
-    'kPkkPPPPPPppkkPk',
-    'kPPPPPPPPPPPPPpk',
-    'kPPPPPPppPPPPPpk',
-    'kPwPPPPppPPPPwpk',
-    'kpPPPPPppPPPPppk',
-    'kkkkkkkkkkkkkkkk',
-    '................',
-  ],
-  // Arco roto de ladrillos de piedra con algas, arena y burbujas.
-  ocean_ruin: [
-    '................',
-    '...........i....',
-    '..kkkk....i.i...',
-    '..kslskk...i....',
-    '..ksgslsk..kkk..',
-    '.kslsgslskkslsk.',
-    '.kggggggggggggk.',
-    '.kslsk....kslsk.',
-    '.ksgk......kgsk.',
-    '.kslk......ksgk.',
-    '.ksgk......kslk.',
-    '.kslk..v...ksgk.',
-    '.ksgkv.Vv..kslkv',
-    'YkslkVvYVYYksgkV',
-    'yYYYYYYYYYYYYYYy',
-    '................',
-  ],
-  // Casco de madera hundido a medias, con el mástil y una vela rota.
-  shipwreck: [
-    '................',
-    '.......k........',
-    '......kbk.......',
-    '......kbkk......',
-    '......kbkwk.....',
-    '......kbklwk....',
-    '......kbkwwlk...',
-    '......kbkwlwk...',
-    '......kbkkwk....',
-    'kk....kbk.kk....',
-    'kokkkkkkkkkkkkkk',
-    '.kotototototook.',
-    'AAkbbbbbbbbbbkAA',
-    'aAAknnnnnnnnkAAa',
-    'aaAAkkkkkkkkAAaa',
-    'aaaaaAAaaaaAaaaa',
-  ],
-  // Marco de bloques de obsidiana con la esquina rota y obsidiana llorona, sobre piedra y pasto.
-  ruined_portal: [
-    '..kkkkkkkk......',
-    '.kQQXxQQQQk.....',
-    '.kQqxqQqQqk.kk..',
-    '.kQQkkkkkk.kQQk.',
-    '.kQqk......kQqk.',
-    '.kQQk......kQQk.',
-    '.kQqk......kQqk.',
-    '.kXxk......kQQk.',
-    '.kxqk......kQqk.',
-    '.kQQk......kXxk.',
-    '.kQqkkkkkkkkxqk.',
-    '.kQQQQXxQQQQQQk.',
-    '.kQqQqxqQqQqQqk.',
-    '.kvVvsrGGsvVvsk.',
-    '.ksbsgsrssbsgsk.',
-    '..kkkkkkkkkkkk..',
-  ],
-  // El mismo marco, pero sobre netherrack y lava.
-  ruined_portal_nether: [
-    '..kkkkkkkk......',
-    '.kQQXxQQQQk.....',
-    '.kQqxqQqQqk.kk..',
-    '.kQQkkkkkk.kQQk.',
-    '.kQqk......kQqk.',
-    '.kQQk......kQQk.',
-    '.kQqk......kQqk.',
-    '.kXxk......kQQk.',
-    '.kxqk......kQqk.',
-    '.kQQk......kXxk.',
-    '.kQqkkkkkkkkxqk.',
-    '.kQQQQXxQQQQQQk.',
-    '.kQqQqxqQqQqQqk.',
-    '.krRrOGrRrrOrRk.',
-    '.kRrRrOrRrRrRrk.',
-    '..kkkkkkkkkkkk..',
-  ],
-  // Torre de madera oscura con techo y un estandarte blanco.
-  pillager_outpost: [
-    '................',
-    '..kkkkkkkkkkkk..',
-    '.knnnnnnnnnnnnk.',
-    'kkkkkkkkkkkkkkkk',
-    '.kbbbkbbbbkbbbk.',
-    '.kbbbkddddkbbbk.',
-    '.kbbbkbbbbkbbbk.',
-    'kkkkkkkkkkkkkkkk',
-    '...kbnbnbk.kwwk.',
-    '...kbnbnbk.kggk.',
-    '...kbnbnbk.kwwk.',
-    '...kbnbnbk.kddk.',
-    '...kbnbnbk.kwwk.',
-    '...kbnbnbk..kk..',
-    '..ksgssgssk.....',
-    '..kkkkkkkkk.....',
-  ],
-  // Mansión ancha de madera oscura con muchas ventanas.
-  mansion: [
-    '................',
-    '......kkkk......',
-    '.....knnnnk.....',
-    '..kkknnnnnnkkk..',
-    '.knnnnnnnnnnnnk.',
-    'kkkkkkkkkkkkkkkk',
-    'kbilbilbbilbilbk',
-    'kbilbilbbilbilbk',
-    'kllllllllllllllk',
-    'kbilbbbnnbbbilbk',
-    'kbilbbbnnbbbilbk',
-    'kbbbbbbnnbbbbbbk',
-    'kssgssgnnsgssgsk',
-    'kkkkkkkkkkkkkkkk',
-    '................',
-    '................',
-  ],
-  // Generador de desafío: bloque de toba con esquinas de cobre y el centro encendido tras las rejas.
-  trial_chambers: [
-    '................',
-    '.kkkkkkkkkkkkkk.',
-    '.ktOssssssssOOk.',
-    '.kOOggggggggOPk.',
-    '.ksgdgddddgdggk.',
-    '.ksgdgdOOdgdggk.',
-    '.ksgdgOGGOgdggk.',
-    '.ksgdgGGGGgdggk.',
-    '.ksgdgGGGGgdggk.',
-    '.ksgdgOGGOgdggk.',
-    '.ksgdgdOOdgdggk.',
-    '.ksgdgddddgdggk.',
-    '.kOOggggggggOOk.',
-    '.kPOddddddddOPk.',
-    '.kkkkkkkkkkkkkk.',
-    '................',
-  ],
-  // Marco de pizarra profunda con cuernos y sculk que brilla en cian.
-  ancient_city: [
-    '................',
-    'kk............kk',
-    'ksk..........ksk',
-    'kgsk........ksgk',
-    '.kgskkkkkkkksgk.',
-    '.kggsgsggsgsggk.',
-    '.kgsggggggggsgk.',
-    '.kgskkkkkkkkgsk.',
-    '.kgsk......kgsk.',
-    '.ksgk...c..ksgk.',
-    '.kgsk......kgsk.',
-    '.kgsk.c....kgsk.',
-    'kkgskk....kkgskk',
-    'kppcppppcppppcpk',
-    'kpcppppcpppcpppk',
-    'kkkkkkkkkkkkkkkk',
-  ],
-  // Vasija de terracota medio enterrada en grava.
-  trail_ruins: [
-    '................',
-    '................',
-    '.....kkkkkk.....',
-    '.....kOOObk.....',
-    '......kbbk......',
-    '...kkkOOOOkkk...',
-    '..kOOOOOOOOObk..',
-    '..kOnnnnnnnnbk..',
-    '..kOnttOOttnbk..',
-    '..kOnOOttOOnbk..',
-    '..kOnnnnnnnnbk..',
-    '..kOOOOOOOOObk..',
-    'sgskbOOOOObbksgs',
-    'gsgskkkkkkkksgsg',
-    'sgsbsgsgsbsgsgsb',
-    '................',
-  ],
-  // Cofre con cerrojo de oro, medio enterrado en arena.
-  buried_treasure: [
-    '................',
-    '................',
-    '................',
-    '.kkkkkkkkkkkkkk.',
-    '.kttttttttttttk.',
-    '.kooooooooooobk.',
-    '.kbbbbbkkbbbbbk.',
-    '.kbbbbkGGkbbbbk.',
-    '.kooookGGkooobk.',
-    '.kooooooooooobk.',
-    '.kooooooooooobk.',
-    'YYkoooooooooobkY',
-    'yYYYYYYYYYYYYYYy',
-    'yyYYyYYYYyYYYyYY',
-    '................',
-    '................',
-  ],
-  // Entrada de mina con vigas de madera, una vagoneta y rieles.
-  mineshaft: [
-    '................',
-    '.kkkkkkkkkkkkkk.',
-    '.ktttttttttttok.',
-    '.kooooooooooobk.',
-    '.kkkkkkkkkkkkkk.',
-    '..kok......kok..',
-    '..kokddddddkok..',
-    '..kokddddddkok..',
-    '..kokkkkkkkkok..',
-    '..kokslllllkok..',
-    '..koksssssskok..',
-    '..kokgsssssgkok.',
-    '..kokkkkkkkkok..',
-    '..kokkddddkkok..',
-    '.kbsbbsbbsbbsbk.',
-    '.kkkkkkkkkkkkkk.',
-  ],
+/**
+ * La figura de cada tipo y el color de su placa.
+ * @type {Record<string, { plate: string, rows: string[] }>}
+ */
+export const FIGURES = {
+  // Casa de paredes claras con techo de madera, ventana y puerta.
+  village: {
+    plate: '#4F8A3C',
+    rows: [
+      '......oo......',
+      '.....obbn.....',
+      '....obbbbn....',
+      '...obbbbbbn...',
+      '..obbbbbbbbn..',
+      '.obbbbbbbbbbn.',
+      'obbbbbbbbbbbbn',
+      'nnyyyyyyyyyynn',
+      '..yyyyyyyyyY..',
+      '..yAAyyynnnY..',
+      '..yAAyyynbnY..',
+      '..yyyyyynbnY..',
+      '..yyyyyynbnY..',
+      '..YYYYYYnbnY..',
+    ],
+  },
+  // Pirámide de arenisca: un lado al sol y otro en sombra.
+  desert_pyramid: {
+    plate: '#A8521F',
+    rows: [
+      '......yu......',
+      '......yu......',
+      '.....yyuu.....',
+      '.....yyuu.....',
+      '....yyyuuu....',
+      '....yyyuuu....',
+      '...yyyyuuuu...',
+      '...yyyyuuuu...',
+      '..yyyyyuuuuu..',
+      '..yyyyyuuuuu..',
+      '.yyyykkkkuuuu.',
+      '.yyyykkkkuuuu.',
+      'yyyyykkkkuuuuu',
+      'yyyyykkkkuuuuu',
+    ],
+  },
+  // Templo escalonado de piedra con musgo en cada piso.
+  jungle_pyramid: {
+    plate: '#1F4A20',
+    rows: [
+      '.....VVVV.....',
+      '.....slsg.....',
+      '.....skkg.....',
+      '...VVVkkVVV...',
+      '...slskkslg...',
+      '...lsslsssg...',
+      '.VVVVVVVVVVVV.',
+      '.slsslsvslssg.',
+      '.sslsvvsslssg.',
+      '.lssskkkksslg.',
+      'VVVVVkkkkVVVVV',
+      'slssskkkkslssg',
+      'sslsskkkksslsg',
+      'gsssgkkkkgsssg',
+    ],
+  },
+  // Sombrero de bruja con hebilla de oro.
+  swamp_hut: {
+    plate: '#7C8F3A',
+    rows: [
+      '........xx....',
+      '.......xQQQ...',
+      '......xQQq....',
+      '.....xQQQq....',
+      '.....xQQQQq...',
+      '....xQQQQQq...',
+      '....xQQQQQq...',
+      '...xQQQQQQQq..',
+      '...eeGGGeeee..',
+      '...eeGeGeeee..',
+      '...eeGGGeeee..',
+      '.xQQQQQQQQQQq.',
+      'xQQQQQQQQQQQQq',
+      '.qqqqqqqqqqqq.',
+    ],
+  },
+  // Domo de bloques de nieve con la entrada oscura.
+  igloo: {
+    plate: '#3A7CC6',
+    rows: [
+      '..............',
+      '....wwwwww....',
+      '..wwwwwwwwwi..',
+      '.wwwwiwwwwiwi.',
+      '.wwwwiwwwwiwi.',
+      'wiiiiiiiiiiiii',
+      'wwwiwwwwwiwwwi',
+      'wwwiwwwwwiwwwi',
+      'iiiiikkkkiiiii',
+      'wwwwkkkkkkwwwi',
+      'wwwwkkkkkkwwwi',
+      'iiiikkkkkkiiii',
+      'wwwwkkkkkkwwwi',
+      'wwwwkkkkkkwwwi',
+    ],
+  },
+  // Un ojo rojo con espinas naranjas, sobre prismarina.
+  monument: {
+    plate: '#123E54',
+    rows: [
+      'O.....OO.....O',
+      '.O....OO....O.',
+      '..PPPPPPPPPP..',
+      '..PPPPPPPPPp..',
+      '..PPwwwwwwPp..',
+      '..PwwwrrwwwP..',
+      'OOPwwrkkrwwpOO',
+      'OOPwwrkkrwwpOO',
+      '..PwwwrrwwwP..',
+      '..PPwwwwwwPp..',
+      '..PPPPPPPPpp..',
+      '..Pppppppppp..',
+      '.O....OO....O.',
+      'O.....OO.....O',
+    ],
+  },
+  // Dos columnas de piedra, una rota, sobre arena.
+  ocean_ruin: {
+    plate: '#17868A',
+    rows: [
+      '.wwwwl........',
+      '.wllls........',
+      '..wls.........',
+      '..wls.........',
+      '..wls.........',
+      '..wls.........',
+      '..wls....w....',
+      '..wls....w.s..',
+      '..wls....wls..',
+      '..wls....wls..',
+      '..wls....wls..',
+      '.wwwwl..wwwwl.',
+      '.wllls..wllls.',
+      'YYyyYYYYyyYYYY',
+    ],
+  },
+  // Ancla.
+  shipwreck: {
+    plate: '#2A5FB4',
+    rows: [
+      '.....wwww.....',
+      '.....w..l.....',
+      '.....wlll.....',
+      '......wl......',
+      '..wwwwwlllll..',
+      '..llllwlssss..',
+      '......wl......',
+      '......wl......',
+      'w.....wl.....l',
+      'ww....wl....ll',
+      'wwl...wl...lll',
+      '.wwll.wl.llls.',
+      '..wwwwwlllss..',
+      '....wwllss....',
+    ],
+  },
+  // Marco de obsidiana con la esquina rota y el portal encendido.
+  ruined_portal: {
+    plate: '#2B1D47',
+    rows: [
+      'QQQQQQQQQQ....',
+      'QqqXqqqqqQ.QQ.',
+      'QqqqqqqqqQ.QqQ',
+      'QqqxxXXxxx..qQ',
+      'QqqxXXxxxXxqqQ',
+      'QqXxXxxXxxxqqQ',
+      'QqqxxxXXxxxqXQ',
+      'QqqXxxXxxXxqqQ',
+      'QqqxXxxxXXxqqQ',
+      'QXqxxXXXXxxqqQ',
+      'QqqxxxxxxxxqqQ',
+      'QqqqqqqqqqqqqQ',
+      'QqqXqqqqqXqqqQ',
+      'QQQQQQQQQQQQQQ',
+    ],
+  },
+  // El mismo portal, sobre lava.
+  ruined_portal_nether: {
+    plate: '#6A1D24',
+    rows: [
+      'QQQQQQQQQQ....',
+      'QqqXqqqqqQ.QQ.',
+      'QqqqqqqqqQ.QqQ',
+      'QqqxxXXxxx..qQ',
+      'QqqxXXxxxXxqqQ',
+      'QqXxXxxXxxxqqQ',
+      'QqqxxxXXxxxqXQ',
+      'QqqXxxXxxXxqqQ',
+      'QqqxXxxxXXxqqQ',
+      'QXqxxXXXXxxqqQ',
+      'QqqxxxxxxxxqqQ',
+      'QqqqqqqqqqqqqQ',
+      'rOrrOGOrrOrrOr',
+      'OGOOGGOOGOOGOO',
+    ],
+  },
+  // Cara gris de ceño fruncido.
+  pillager_outpost: {
+    plate: '#B23A30',
+    rows: [
+      '..ssssssssss..',
+      '..ssssssssss..',
+      '..ssssssssss..',
+      '..kkksssskkk..',
+      '..sskkkkkkss..',
+      '..swesllsews..',
+      '..swesllsews..',
+      '..sssllllsss..',
+      '..sssllllsss..',
+      '..sssllllssg..',
+      '..gsslllgssg..',
+      '..skkkkkkksg..',
+      '..sssssssssg..',
+      '..gggggggggg..',
+    ],
+  },
+  // Casa grande de madera oscura con las ventanas encendidas.
+  mansion: {
+    plate: '#9A7B52',
+    rows: [
+      '....nnnnnn....',
+      '...nnnnnnnn...',
+      '.nnnnnnnnnnnn.',
+      'nnnnnnnnnnnnnn',
+      'dddddddddddddd',
+      '.bbbbbbbbbbbb.',
+      '.bGGbbGGbbGGb.',
+      '.bGGbbGGbbGGb.',
+      '.bbbbbbbbbbbb.',
+      '.llllllllllll.',
+      '.bGGbbnnbbGGb.',
+      '.bGGbnnnnbGGb.',
+      '.bbbbnnnnbbbb.',
+      '.ssssnnnnssss.',
+    ],
+  },
+  // Generador de desafío: esquinas de cobre y una llama al centro.
+  trial_chambers: {
+    plate: '#23262E',
+    rows: [
+      'OOOggggggggOOO',
+      'OtOddddddddOtO',
+      'OOOddddddddOOO',
+      'gddddddGdddddg',
+      'gdddddGGdddddg',
+      'gddddOGGOddddg',
+      'gdddOGGGGOdddg',
+      'gdddOGyyGOdddg',
+      'gdddOGyyGOdddg',
+      'gddddOGGOddddg',
+      'gddddddddddddg',
+      'OOOddddddddOOO',
+      'OtOddddddddOtO',
+      'OOOggggggggOOO',
+    ],
+  },
+  // Farol de almas, con su luz cian.
+  ancient_city: {
+    plate: '#0A2730',
+    rows: [
+      '.....ssss.....',
+      '.....s..s.....',
+      '.....ssss.....',
+      '...ssssssss...',
+      '..ssssssssss..',
+      '..gccccccccg..',
+      '..gcwwccccPg..',
+      '..gcwcccccPg..',
+      '..gccccccccg..',
+      '..gcccccccPg..',
+      '..gcccccPPPg..',
+      '..ssssssssss..',
+      '...gggggggg...',
+      '..............',
+    ],
+  },
+  // Vasija de terracota con una franja pintada.
+  trail_ruins: {
+    plate: '#5B6069',
+    rows: [
+      '....OOOOOO....',
+      '....ObbbbO....',
+      '.....OOOb.....',
+      '....OOOOOb....',
+      '..OOOOOOOOOb..',
+      '.OOOOOOOOOOOb.',
+      '.yOOyyOOyyOOb.',
+      '.OyyOOyyOOyyb.',
+      '.OOOOOOOOOOOb.',
+      '.OOOOOOOOOOOb.',
+      '..OOOOOOOOOb..',
+      '...OOOOOOOb...',
+      '....OOOOOb....',
+      '....bbbbbb....',
+    ],
+  },
+  // Cofre con cerrojo de oro.
+  buried_treasure: {
+    plate: '#EBD07A',
+    rows: [
+      '..............',
+      '..............',
+      '..tttttttttt..',
+      '.toooooooooob.',
+      '.toooooooooob.',
+      '.tooookkoooob.',
+      '.nnnnkGGknnnn.',
+      '.tooookGoooob.',
+      '.toooooooooob.',
+      '.toooooooooob.',
+      '.toooooooooob.',
+      '.nnnnnnnnnnnn.',
+      '..............',
+      '..............',
+    ],
+  },
+  // Rieles con sus durmientes.
+  mineshaft: {
+    plate: '#3A302A',
+    rows: [
+      '...wl....wl...',
+      'tttwlttttwlttt',
+      'bbblsbbbblsbbb',
+      '...wl....wl...',
+      'tttwlttttwlttt',
+      'bbblsbbbblsbbb',
+      '...wl....wl...',
+      '...wl....wl...',
+      'tttwlttttwlttt',
+      'bbblsbbbblsbbb',
+      '...wl....wl...',
+      'tttwlttttwlttt',
+      'bbblsbbbblsbbb',
+      '...wl....wl...',
+    ],
+  },
   // Jaula de un generador de monstruos con una llama, sobre piedra con musgo.
-  dungeon: [
-    '................',
-    '..kkkkkkkkkkkk..',
-    '..kslsslsslslk..',
-    '..ksdsdsdsdsdk..',
-    '..klkkkkkkkksk..',
-    '..ksdkdOGdkdsk..',
-    '..ksdkOGGOkdsk..',
-    '..klkkGGGGkksk..',
-    '..ksdkOGGOkdsk..',
-    '..ksdkdOOdkdsk..',
-    '..kskkkkkkkksk..',
-    '..kslsslsslslk..',
-    '..kkkkkkkkkkkk..',
-    '.kvsgsvgsvsgsvk.',
-    '.ksgvsgsgvsgsgk.',
-    '.kkkkkkkkkkkkkk.',
-  ],
-  // Pozo de arenisca con techo, pilares y agua.
-  desert_well: [
-    '................',
-    '................',
-    '..kkkkkkkkkkkk..',
-    '..kyyyyyyyyyYk..',
-    '..kYYYYYYYYYuk..',
-    '..kkkkkkkkkkkk..',
-    '...kyk....kYk...',
-    '...kyk....kYk...',
-    '...kyk....kYk...',
-    '...kyk....kYk...',
-    '.kkkykkkkkkYkkk.',
-    '.kyyyAAAAAAAYYk.',
-    '.kyyyyyyyyyYYYk.',
-    '.kYYYYYYYYYYuuk.',
-    '.kkkkkkkkkkkkkk.',
-    '................',
-  ],
-  // Tienda de campaña y una fogata.
-  abandoned_camp: [
-    '................',
-    '................',
-    '.....kkk........',
-    '.....ktk........',
-    '....kttok.......',
-    '....kttok.......',
-    '...ktttook......',
-    '...kttkook......',
-    '..ktttkoook.....',
-    '..kttkkkook...G.',
-    '.ktttkkkoook.OG.',
-    '.kttkkkkkook.OGO',
-    'ktttkkkkkoookbnb',
-    'kkkkkkkkkkkkkkkk',
-    '................',
-    '................',
-  ],
-  // Corte de una geoda: basalto, calcita, amatista y el hueco con cristales.
-  amethyst_geode: [
-    '................',
-    '.....kkkkkk.....',
-    '...kkgggggskk...',
-    '..kggwwwwwwsgk..',
-    '..kgwxxxxxxwgk..',
-    '.kgwxxXqqXxxwgk.',
-    '.kgwxXqqqqXxwgk.',
-    '.kgwxqqXqqqxwgk.',
-    '.kgwxqqqqXqxwgk.',
-    '.kgwxXqqqqXxwgk.',
-    '.kgwxxXqqXxxwgk.',
-    '..kgwxxxxxxwgk..',
-    '..kggwwwwwwggk..',
-    '...kkggggggkk...',
-    '.....kkkkkk.....',
-    '................',
-  ],
+  dungeon: {
+    plate: '#3F5A36',
+    rows: [
+      'gggggggggggggg',
+      'gkkgkkggkkgkkg',
+      'gkkgkkggkkgkkg',
+      'gggggggggggggg',
+      'gkkgkkOOkkgkkg',
+      'gkkgkOGGOkgkkg',
+      'ggggkOGGOkgggg',
+      'gkkgkOGGOkgkkg',
+      'gkkgkkOOkkgkkg',
+      'gggggggggggggg',
+      'gkkgkkggkkgkkg',
+      'gkkgkkggkkgkkg',
+      'gggggggggggggg',
+      'vsvvsvssvvsvsv',
+    ],
+  },
+  // Pozo de arenisca con techo y agua.
+  desert_well: {
+    plate: '#7A4A2C',
+    rows: [
+      'yyyyyyyyyyyyyy',
+      'yYYYYYYYYYYYYu',
+      'uuuuuuuuuuuuuu',
+      '..yY......Yu..',
+      '..yY......Yu..',
+      '..yY......Yu..',
+      '..yY......Yu..',
+      'yyyyyyyyyyyyyy',
+      'yYYAiAAAAAAYYu',
+      'yYYAAAAAAAAYYu',
+      'yYYaaaaaaaaYYu',
+      'yYYYYYYYYYYYYu',
+      'yYYYYYYYYYYYYu',
+      'uuuuuuuuuuuuuu',
+    ],
+  },
+  // Tienda de campaña con una fogata.
+  abandoned_camp: {
+    plate: '#2F6A4A',
+    rows: [
+      '......nn......',
+      '.....OOOO.....',
+      '.....OOOO.....',
+      '....OOOOOO....',
+      '....OOkkOO....',
+      '...OOOkkOOO...',
+      '...OOOkkOOO...',
+      '..OOOkkkkOOO..',
+      '..OOOkkkkOOO..',
+      '.OOOkkkkkkOOO.',
+      '.OOOkkkkkkOOO.',
+      'OOOkkkGGkkkOOO',
+      'OOOkkOGGOkkOOO',
+      'bbbbbbbbbbbbbb',
+    ],
+  },
+  // Cristales de amatista sobre calcita.
+  amethyst_geode: {
+    plate: '#2A2036',
+    rows: [
+      '......XX......',
+      '.....XXxx.....',
+      '.....XXxx...X.',
+      '..X..XXxx..XXx',
+      '.XXx.XXxx..XXx',
+      '.XXx.XXxx.XXxx',
+      '.XXxxXXxx.XXx.',
+      '..XXxXXxxXXxx.',
+      'X.XXxXXxxXXx.X',
+      'XXXXxXXxxXXxXx',
+      '.XXxxXXxxXxXxx',
+      '..xxxxxxxxxxx.',
+      'wwwwwwwwwwwwww',
+      'ggggggggggggss',
+    ],
+  },
   // Charco de lava visto desde arriba, con borde de piedra.
-  lavalake: [
-    '................',
-    '................',
-    '................',
-    '....kkkkkkkk....',
-    '..kkssggsssskk..',
-    '.ksssOOOOOOsssk.',
-    'ksgOOOGGGOOOOsgk',
-    'ksOOGGGOOOOrOOsk',
-    'ksOOOOOOrrOOGOsk',
-    'ksgOOrOOOOOGGOgk',
-    '.kssOOOOOOOOssk.',
-    '..kksssgsssskk..',
-    '....kkkkkkkk....',
-    '................',
-    '................',
-    '................',
-  ],
+  lavalake: {
+    plate: '#3A3A42',
+    rows: [
+      '...ssssssss...',
+      '.ssOOOOOOOOss.',
+      '.sOOOGGGOOOOs.',
+      'sOOGGGyGGOOOOs',
+      'sOOOGGGOOOOOOs',
+      'sOOOOOOOOrrOOs',
+      'sOrrOOOOOOrrOs',
+      'sOOrrrOOOOOOOs',
+      'sOOOOOOOGGGOOs',
+      'sOOOOOOGGyGGOs',
+      'sOOGOOOOGGGOOs',
+      '.sOGGOOOOOOOs.',
+      '.ssOOOOOOOOss.',
+      '...ssssssss...',
+    ],
+  },
   // Corte del terreno: pasto, tierra y piedra con una grieta y lava al fondo.
-  ravine: [
-    '................',
-    'kkkkkkk..kkkkkkk',
-    'VVVVVVk..kVVVVVV',
-    'vvvvvvk..kvvvvvv',
-    'bbbbbbbk.kbbbbbb',
-    'bnbbbbbk.kbbbnbb',
-    'ssssssgk.kgsssss',
-    'sgsssssk.ksgssss',
-    'ssssgsgk.kgsssgs',
-    'sgssssskkksssgss',
-    'ssgssssk.ksssgss',
-    'sssgssgk.kgssssg',
-    'sgssssskOksgssss',
-    'ssssgsskOkssgsss',
-    'sgsssssskssssgss',
-    'kkkkkkkkkkkkkkkk',
-  ],
-  // Muralla de ladrillo del Nether con almenas y un arco.
-  fortress: [
-    '................',
-    'kkkk..kkkk..kkkk',
-    'kmmk..kmmk..kmmk',
-    'kRRkkkkRRkkkkRRk',
-    'kmmRmmmRmmmRmmmk',
-    'kRRRRRRRRRRRRRRk',
-    'kmRmmmRmmmRmmmRk',
-    'kRRRRkkkkkkRRRRk',
-    'kmmRk......kRmmk',
-    'kRRRk......kRRRk',
-    'kmRmk......kmRmk',
-    'kRRRk......kRRRk',
-    'kmmRk......kRmmk',
-    'kRRRk......kRRRk',
-    'kmRmk......kmRmk',
-    'kkkkk......kkkkk',
-  ],
-  // Bastión de piedra negra con bloques de oro.
-  bastion_remnant: [
-    '................',
-    '.kkk..kkkk..kkk.',
-    '.ksk..ksgk..ksk.',
-    '.kgkkkkggkkkkgk.',
-    '.ksggsggggsggsk.',
-    '.kggggkkkkggggk.',
-    '.kgsgkGyGGkgsgk.',
-    '.kggdkGGGGkdggk.',
-    '.ksggkkkkkkggsk.',
-    'kgggdggGgggdgggk',
-    'ksggggkkkkggggsk',
-    'kggGgk....kgGggk',
-    'kgdggk....kggdgk',
-    'kggggk....kggggk',
-    'kGggdk....kdggGk',
-    'kkkkkk....kkkkkk',
-  ],
-  // Torre de purpur con pisos anchos sobre piedra del End.
-  end_city: [
-    '.......w........',
-    '.......w........',
-    '..kkkkkkkkkkkk..',
-    '..kzzzzzzzzzZk..',
-    '..kzqqzzzzqqZk..',
-    '..kZZZZZZZZZZk..',
-    '..kkkkzzzZkkkk..',
-    '.....kzzzZk.....',
-    '.kkkkkzzzZkkkkk.',
-    '.kzzzzzzzzzzzZk.',
-    '.kzqqzzzzzzqqZk.',
-    '.kzzzzzzzzzzzZk.',
-    '.kZZZZZZZZZZZZk.',
-    '.kkkkkzzzZkkkkk.',
-    '..kyyyyyyyyyYk..',
-    '..kkkkkkkkkkkk..',
-  ],
-  // Bloque de roca madre con el vacío y estrellas, y su rayo.
-  end_gateway: [
-    '.......XX.......',
-    '.......xx.......',
-    '.......XX.......',
-    '..kkkkkkkkkkkk..',
-    '..kgsdgsdgdsgk..',
-    '..ksdkkkkkkgsk..',
-    '..kdgkckkkksdk..',
-    '..kgskkkxkkdgk..',
-    '..ksdkwkkkkgsk..',
-    '..kdgkkkkcksdk..',
-    '..kgskxkkkkdgk..',
-    '..ksdkkkkkkgsk..',
-    '..kdgsdgsdgsdk..',
-    '..kgsdgsdgsdgk..',
-    '..kkkkkkkkkkkk..',
-    '................',
-  ],
-  // Ojo verde con la pupila oscura, como el que lleva a la fortaleza.
-  stronghold: [
-    '................',
-    '................',
-    '.....kkkkkk.....',
-    '...kkvVVVvvkk...',
-    '..kvVVwVvvvvek..',
-    '..kvVwVvvvvvek..',
-    '.kvVVvvppvvvvek.',
-    '.kvVvvpkkpvvvek.',
-    '.kvvvvpkkpvvvek.',
-    '.kvvvvvppvvvvek.',
-    '..kvvvvvvvvvek..',
-    '..kevvvvvvveek..',
-    '...kkeeeeeekk...',
-    '.....kkkkkk.....',
-    '................',
-    '................',
+  ravine: {
+    plate: '#5C5C66',
+    rows: [
+      'VVVVVkkkkVVVVV',
+      'vvvvvkkkkvvvvv',
+      'bbbbbkkkkbbbbb',
+      'bbbbbbkkkkbbbb',
+      'sssssskkkkssss',
+      'ssssssskkkssss',
+      'sssssskkksssss',
+      'ssssskkkssssss',
+      'ssssskkkssssss',
+      'sssssskkksssss',
+      'gssssskkkssssg',
+      'gggggggOOggggg',
+      'ggggggOGOggggg',
+      'ggggggOOOggggg',
+    ],
+  },
+  // Muralla de ladrillo del Nether con almenas y fuego en el arco.
+  fortress: {
+    plate: '#E5832F',
+    rows: [
+      'mmm..mmmm..mmm',
+      'mmm..mmmm..mmm',
+      'mmmmmmmmmmmmmm',
+      'RRRRRRRRRRRRRR',
+      'mmRmmmmRmmmmRm',
+      'RRRRRRRRRRRRRR',
+      'mmmmRkkkkRmmmm',
+      'RRRRkkkkkkRRRR',
+      'mmRmkkkkkkmRmm',
+      'RRRRkkkkkkRRRR',
+      'mmmmkkOOkkmmmm',
+      'RRRRkOGGOkRRRR',
+      'mmRmkOGGOkmRmm',
+      'RRRROOGGOORRRR',
+    ],
+  },
+  // Cara de piglin con casco de oro.
+  bastion_remnant: {
+    plate: '#2F2A38',
+    rows: [
+      '..............',
+      '..GGGGGGGGGu..',
+      '..GGGGGGGGGu..',
+      'ffffffffffffff',
+      'fFfffffffffFFf',
+      'FFfwkffffkwfFF',
+      'FFfwkffffkwfFF',
+      'FFfffFFFFfffFF',
+      'F.ffFnFFnFff.F',
+      '..fwFFFFFFwf..',
+      '..fwffffffwf..',
+      '..ffnnnnnnff..',
+      '..FFFFFFFFFF..',
+      '..............',
+    ],
+  },
+  // Torre de purpur sobre piedra del End.
+  end_city: {
+    plate: '#1E1530',
+    rows: [
+      '.......w......',
+      'zzzzzzzzzzzzzz',
+      'zXzzXXzzXXzzXZ',
+      'zqqzzqqqqzzqqZ',
+      'ZZZZZZZZZZZZZZ',
+      '...zzzzzzzZ...',
+      '...zzzqqzzZ...',
+      '...zzzzzzzZ...',
+      '.zzzzzzzzzzzZ.',
+      '.zqqzzqqzzqqZ.',
+      '.ZZZZZZZZZZZZ.',
+      '...zzzzzzzZ...',
+      '...zzzqqzzZ...',
+      'yyyyyyyyyyyyyy',
+    ],
+  },
+  // Bloque de roca madre con el vacío y estrellas.
+  end_gateway: {
+    plate: '#3A2A5C',
+    rows: [
+      'gdggdgdggdggdg',
+      'dggdggdgdggdgd',
+      'gdkkkkkkkkkkgd',
+      'dgkckkkkkkxkdg',
+      'ggkkkkwkkkkkgd',
+      'dgkkxkkkkkckdg',
+      'gdkkkkkcckkkgd',
+      'dgkckkkcckkkdg',
+      'ggkkkkkkkkwkgd',
+      'gdkkkxkkkkkkdg',
+      'dgkwkkkkxkkkgd',
+      'gdkkkkkkkkkkdg',
+      'dggdggdgdggdgd',
+      'gdggdgdggdggdg',
+    ],
+  },
+  // Ojo de ender.
+  stronghold: {
+    plate: '#3B2A66',
+    rows: [
+      '....eevvvv....',
+      '..evVVVVVvve..',
+      '.evVVVVVVVvve.',
+      '.vVVwVVVVVVvv.',
+      'evVVVVkkVVVVve',
+      'vVVVVkppkVVVVv',
+      'vVVVVkcpkVVVvv',
+      'vVVVVkcpkVVVvv',
+      'vVVVVkppkVVVve',
+      'evVVVVkkVVVvve',
+      '.vvVVVVVVVvve.',
+      '.evvVVVVVvvve.',
+      '..evvvvvvvee..',
+      '....eeeeee....',
+    ],
+  },
+};
+
+/** Para un tipo nuevo del motor que todavía no tiene dibujo: un "?" sobre gris. */
+export const GENERIC_FIGURE = {
+  plate: '#565C61',
+  rows: [
+    '..............',
+    '....wwwwww....',
+    '...wwwwwwww...',
+    '...www..www...',
+    '...www..www...',
+    '........www...',
+    '.......www....',
+    '......www.....',
+    '.....www......',
+    '.....www......',
+    '..............',
+    '.....www......',
+    '.....www......',
+    '..............',
   ],
 };
 
-/** Íconos de capas que no son estructuras (filtros del mapa), con las mismas reglas. */
+/** Figura y placa de un tipo; uno sin dibujo usa la genérica. */
+export function figureFor(type) {
+  return FIGURES[type] ?? GENERIC_FIGURE;
+}
+
+/** ¿La figura pinta este pixel? Fuera del dibujo, no. */
+const inked = (rows, x, y) => (rows[y]?.[x] ?? '.') !== '.';
+
+/** Los pixeles vacíos que tocan la figura por un lado, en la cuadrícula de 16×16. */
+function outlineRows(rows) {
+  return Array.from({ length: ICON_GRID }, (_, j) =>
+    Array.from({ length: ICON_GRID }, (_, i) => {
+      const x = i - 1;
+      const y = j - 1;
+      if (inked(rows, x, y)) return '.';
+      return inked(rows, x - 1, y) || inked(rows, x + 1, y) || inked(rows, x, y - 1) || inked(rows, x, y + 1) ? 'k' : '.';
+    }).join(''),
+  );
+}
+
+/** La figura centrada en la cuadrícula de 16×16. */
+const centered = (rows) => ['.'.repeat(ICON_GRID), ...rows.map((r) => `.${r}.`), '.'.repeat(ICON_GRID)];
+
+/** La figura con su contorno, sin placa. */
+function outlined(rows) {
+  const line = outlineRows(rows);
+  return centered(rows).map((r, y) => [...r].map((ch, x) => (ch === '.' ? line[y][x] : ch)).join(''));
+}
+
+/**
+ * Íconos sueltos de 16×16, sin placa: los usan las guías, que tienen su propio cuadro.
+ * @type {Record<string, string[]>}
+ */
+export const PIXEL_ICONS = Object.fromEntries(Object.entries(FIGURES).map(([type, f]) => [type, outlined(f.rows)]));
+export const GENERIC_PIXEL_ICON = outlined(GENERIC_FIGURE.rows);
+
+/** Íconos de capas que no son estructuras (filtros del mapa): 16×16 y con su contorno en "k", sin placa. */
 export const LAYER_PIXEL_ICONS = {
   // Relieve: montaña nevada con una ladera al sol, otra en sombra y agua al pie.
   terrain: [
@@ -626,31 +721,6 @@ export const LAYER_PIXEL_ICONS = {
   ],
 };
 
-/** Para un tipo nuevo del motor que todavía no tiene dibujo: bloque de piedra con "?". */
-export const GENERIC_PIXEL_ICON = [
-  '................',
-  '.kkkkkkkkkkkkkk.',
-  '.klllllllllllsk.',
-  '.klsssskksssssgk',
-  '.klsskkllkksssgk',
-  '.klssklsssklssgk',
-  '.klsssssskksssgk',
-  '.klssssskksssgk.',
-  '.klsssskksssssgk',
-  '.klsssskssssssgk',
-  '.klssssssssssgk.',
-  '.klsssskksssssgk',
-  '.klsssskksssssgk',
-  '.ksggggggggggggk',
-  '.kkkkkkkkkkkkkk.',
-  '................',
-];
-
-/** Filas del ícono de un tipo; uno sin dibujo usa el genérico. */
-export function pixelIconFor(type) {
-  return PIXEL_ICONS[type] ?? GENERIC_PIXEL_ICON;
-}
-
 /**
  * Corridas horizontales de pixeles del mismo color.
  * @param {string[]} rows
@@ -672,19 +742,32 @@ export function iconRuns(rows) {
 }
 
 const layerCache = new Map();
+const plateCache = new Map();
+
+/** Qué tanto se nota el contorno sobre la placa. */
+export const SHADE_OPACITY = 0.55;
 
 /**
- * Un trazo SVG por color (así cada pin tiene pocos nodos en el DOM).
+ * El ícono de una estructura con su placa: el color del fondo, el contorno (translúcido, para
+ * que se tiña de la placa) y la figura, los dos en filas de 16×16. Lo usan el mapa, las listas y
+ * el lienzo, así que en todos lados se ve igual.
  * @param {string} type
- * @returns {{ key: string, color: string, d: string }[]}
+ * @returns {{ plate: string, shade: string[], figure: string[] }}
  */
-export function iconLayers(type) {
-  return rowLayers(pixelIconFor(type));
+export function plateIcon(type) {
+  const figure = figureFor(type);
+  let icon = plateCache.get(figure);
+  if (!icon) {
+    icon = { plate: figure.plate, shade: outlineRows(figure.rows), figure: centered(figure.rows) };
+    plateCache.set(figure, icon);
+  }
+  return icon;
 }
 
 /**
- * Lo mismo para un dibujo cualquiera (por ejemplo, de LAYER_PIXEL_ICONS o de marker-icons.mjs).
+ * Un trazo SVG por color (así cada ícono tiene pocos nodos en el DOM).
  * @param {string[]} rows
+ * @returns {{ key: string, color: string, d: string }[]}
  */
 export function rowLayers(rows) {
   let layers = layerCache.get(rows);

@@ -225,7 +225,7 @@ export function distance(ax, az, bx, bz) {
  * @param {{x: number, y: number}[]} points posiciones en pixeles, en el orden en que se dibujan
  * @returns {number[]} cuánto mover cada punto en x (pixeles); 0 si no choca con nadie
  */
-export function spreadOverlaps(points, minPx = 16, stepPx = 26) {
+export function spreadOverlaps(points, minPx = 16, stepPx = 30) {
   const dx = points.map(() => 0);
   /** @type {{x: number, y: number, members: number[], n: number}[]} */
   const groups = [];

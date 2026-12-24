@@ -2,7 +2,20 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadEngine } from '../../../engine/index.mjs';
 import { STRUCTURE_TYPES } from './structure-types.mjs';
-import { GENERIC_PIXEL_ICON, ICON_GRID, LAYER_PIXEL_ICONS, PALETTE, PIXEL_ICONS, iconLayers, iconRuns, pixelIconFor, rowLayers } from './pixel-icons.mjs';
+import {
+  FIGURES,
+  FIGURE_GRID,
+  GENERIC_FIGURE,
+  GENERIC_PIXEL_ICON,
+  ICON_GRID,
+  LAYER_PIXEL_ICONS,
+  PALETTE,
+  PIXEL_ICONS,
+  figureFor,
+  iconRuns,
+  plateIcon,
+  rowLayers,
+} from './pixel-icons.mjs';
 
 const engine = await loadEngine();
 const allIcons = { ...PIXEL_ICONS, ...LAYER_PIXEL_ICONS, genérico: GENERIC_PIXEL_ICON };
@@ -55,8 +68,43 @@ test('la paleta son colores hexadecimales de 6 dígitos y no se repiten', () => 
 });
 
 test('un tipo nuevo del motor usa el ícono genérico', () => {
-  assert.equal(pixelIconFor('cueva_de_hielo'), GENERIC_PIXEL_ICON);
-  assert.equal(pixelIconFor('village'), PIXEL_ICONS.village);
+  assert.equal(figureFor('cueva_de_hielo'), GENERIC_FIGURE);
+  assert.equal(figureFor('village'), FIGURES.village);
+});
+
+test('cada figura es de 14×14 y su placa es de un color que no repite ninguna otra', () => {
+  const plates = new Map();
+  for (const [type, { plate, rows }] of Object.entries({ ...FIGURES, genérico: GENERIC_FIGURE })) {
+    assert.equal(rows.length, FIGURE_GRID, `"${type}" debe tener ${FIGURE_GRID} filas`);
+    for (const row of rows) assert.equal(row.length, FIGURE_GRID, `"${type}": "${row}"`);
+    assert.match(plate, /^#[0-9A-F]{6}$/i, `placa de "${type}"`);
+    assert.ok(!plates.has(plate), `"${type}" y "${plates.get(plate)}" tienen la misma placa`);
+    plates.set(plate, type);
+  }
+});
+
+test('el contorno rodea la figura sin taparla y no se sale de la cuadrícula', () => {
+  for (const [type, { rows }] of Object.entries(FIGURES)) {
+    const icon = PIXEL_ICONS[type];
+    rows.forEach((row, y) => {
+      [...row].forEach((ch, x) => {
+        if (ch === '.') return;
+        assert.equal(icon[y + 1][x + 1], ch, `"${type}": el contorno tapa ${x},${y}`);
+        for (const [i, j] of [[0, 1], [2, 1], [1, 0], [1, 2]]) assert.notEqual(icon[y + j][x + i], '.', `"${type}": falta contorno junto a ${x},${y}`);
+      });
+    });
+  }
+});
+
+test('la placa lleva el mismo dibujo que el ícono suelto y se guarda para la siguiente vez', () => {
+  for (const type of Object.keys(FIGURES)) {
+    const { plate, shade, figure } = plateIcon(type);
+    assert.equal(plate, FIGURES[type].plate);
+    const both = figure.map((row, y) => [...row].map((ch, x) => (ch === '.' ? shade[y][x] : ch)).join(''));
+    assert.deepEqual(both, PIXEL_ICONS[type], type);
+    assert.equal(rowLayers(shade).length, 1, `"${type}": el contorno es de un solo color`);
+  }
+  assert.equal(plateIcon('village'), plateIcon('village'));
 });
 
 test('las corridas cubren exactamente los pixeles pintados', () => {
@@ -72,15 +120,14 @@ test('las corridas cubren exactamente los pixeles pintados', () => {
   }
 });
 
-test('iconLayers da un trazo por color y lo guarda para la siguiente vez', () => {
-  const layers = iconLayers('village');
+test('rowLayers da un trazo por color y lo guarda para la siguiente vez', () => {
+  const layers = rowLayers(PIXEL_ICONS.village);
   const colors = new Set(PIXEL_ICONS.village.join('').replaceAll('.', ''));
   assert.equal(layers.length, colors.size);
   for (const l of layers) {
     assert.equal(l.color, PALETTE[l.key]);
     assert.match(l.d, /^(M\d+ \d+h\d+v1h-\d+z)+$/);
   }
-  assert.equal(iconLayers('village'), layers);
   assert.equal(rowLayers(PIXEL_ICONS.village), layers);
   assert.equal(rowLayers(LAYER_PIXEL_ICONS.slime_chunks).length, new Set(LAYER_PIXEL_ICONS.slime_chunks.join('').replaceAll('.', '')).size);
 });

@@ -165,20 +165,20 @@ test('la barra de escala usa largos redondos y no pasa del máximo', () => {
 test('spreadOverlaps separa los pines que caen en el mismo lugar y deja los demás quietos', () => {
   const shift = spreadOverlaps([{ x: 100, y: 100 }, { x: 300, y: 50 }, { x: 102, y: 101 }]);
   assert.equal(shift[1], 0);
-  // Los dos que chocan quedan en fila, centrados en el primero, a 26 px uno del otro.
-  close(100 + shift[0], 87);
-  close(102 + shift[2], 113);
+  // Los dos que chocan quedan en fila, centrados en el primero, a 30 px uno del otro.
+  close(100 + shift[0], 85);
+  close(102 + shift[2], 115);
 });
 
 test('spreadOverlaps acomoda tres pines juntos sin que se encimen', () => {
   const pts = [{ x: 10, y: 10 }, { x: 10, y: 10 }, { x: 11, y: 9 }];
   const xs = spreadOverlaps(pts).map((d, i) => pts[i].x + d);
-  assert.deepEqual(xs, [-16, 10, 36]);
+  assert.deepEqual(xs, [-20, 10, 40]);
   assert.deepEqual(spreadOverlaps([]), []);
 });
 
 /** spreadOverlaps como era antes de la rejilla: compara cada punto con todos los grupos. */
-function spreadOneByOne(points, minPx = 16, stepPx = 26) {
+function spreadOneByOne(points, minPx = 16, stepPx = 30) {
   const dx = points.map(() => 0);
   const groups = [];
   points.forEach((p, i) => {
