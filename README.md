@@ -57,6 +57,7 @@ Your base, storage, portals and farms, with notes and a list of what you keep in
 The tools are on the map, under the wrench button, and some also with a right click or a long press.
 
 - **Nearest**: the closest village, cherry grove or anything else you look for, with its distance and direction.
+- **Where to build my base**: ask for what you want nearby, such as a village by the sea, and get the best spots, with the distance to each thing.
 - **I'm here**: type your X and Z, choose where you are going, and it tells you how far and which way. **I died here** saves the spot so you can go back for your things.
 - **Nether shortcut**: where to build each portal, where you come out and how many blocks you save.
 - **Check my portals**: where each portal you marked leads, which ones are crossed and where to put a missing one.

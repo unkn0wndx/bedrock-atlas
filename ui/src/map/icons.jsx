@@ -87,9 +87,10 @@ export const ICONS = {
   check: 'M5 12.5l4.5 4.5L19 7.5',
   next: 'M9 5l7 7-7 7',
   help: 'M8.5 9a3.5 3.5 0 1 1 5.2 3.1c-1.2.7-1.7 1.4-1.7 2.9M12 19v.5',
-  // Herramientas del mapa (map-tools.mjs): una lupa, una flecha de "tú", una regla, el marco de
+  // Herramientas del mapa (map-tools.mjs): una lupa, una casa, una flecha de "tú", una regla, el marco de
   // un portal, dos portales unidos y una llave.
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.3 15.3L20.5 20.5',
+  base: 'M3.5 11.5L12 4l8.5 7.5M6 9.5V20h12V9.5M10 20v-5.5h4V20',
   here: 'M12 3l7.5 17.5L12 16.5l-7.5 4z',
   skull: 'M12 3a8 8 0 0 0-8 8c0 2.8 1.2 4.5 3 5.6V20h10v-3.4c1.8-1.1 3-2.8 3-5.6a8 8 0 0 0-8-8zM9 10.5v2M15 10.5v2M10.5 20v-2.5M13.5 20v-2.5',
   measure: 'M3 16.5L16.5 3l4.5 4.5L7.5 21zM7 12.5l2 2M10 9.5l2 2M13 6.5l2 2',

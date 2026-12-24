@@ -40,7 +40,7 @@ test('cada herramienta declara lo que necesita el mapa', () => {
 });
 
 test('en qué dimensiones sirve cada una: el atajo no va en el End y los slimes solo en la superficie', () => {
-  assert.deepEqual(ids(toolsForDim('overworld')), ['nearest', 'here', 'measure', 'nether', 'portals', 'slime']);
+  assert.deepEqual(ids(toolsForDim('overworld')), ['nearest', 'base', 'here', 'measure', 'nether', 'portals', 'slime']);
   assert.deepEqual(ids(toolsForDim('nether')), ['nearest', 'here', 'measure', 'nether', 'portals']);
   assert.deepEqual(ids(toolsForDim('end')), ['nearest', 'here', 'measure']);
   assert.equal(toolAvailable('portals', 'end'), false);
@@ -169,7 +169,7 @@ test('"Morí aquí" sale en Herramientas y en el menú del punto, en las tres di
     assert.ok(ids(toolMenuItems(dim)).includes('death'), dim);
     assert.ok(ids(pointMenuItems(dim)).includes('death'), dim);
   }
-  assert.deepEqual(ids(toolMenuItems('overworld')), ['nearest', 'here', 'death', 'measure', 'nether', 'portals', 'slime']);
+  assert.deepEqual(ids(toolMenuItems('overworld')), ['nearest', 'base', 'here', 'death', 'measure', 'nether', 'portals', 'slime']);
 });
 
 test('con "Tú" puesto, el atajo y los slimes empiezan ahí', () => {

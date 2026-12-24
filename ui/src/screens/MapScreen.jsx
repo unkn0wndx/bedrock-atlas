@@ -24,6 +24,7 @@ import { atlas } from '../api/atlas.js';
 import { screenAvailable, useCapabilities } from '../api/capabilities.js';
 import { useBackHandler } from '../components/back-button.js';
 import { Icon, MarkerShape, PixelIcon } from '../map/icons.jsx';
+import { baseStart } from '../map/base-tool.mjs';
 import { deathDraft, findIntent, intentDim, intentNotice, intentStart, targetProblem } from '../map/map-intent.mjs';
 import { netherStart, pointMenuItems, setDestination, slimeStart, toolDef } from '../map/map-tools.mjs';
 import MapView, { SLIME_MAX_BPP } from '../map/MapView.jsx';
@@ -363,7 +364,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     dim,
     client,
     world: toolWorld,
-    saved: () => ({ nearest: nearestStart(here.me, dim, centerOfView()), here, nether: netherStart(here.me), slime: slimeStart(here.me) }),
+    saved: () => ({ nearest: nearestStart(here.me, dim, centerOfView()), base: baseStart(here.me, spawnOverworld, centerOfView()), here, nether: netherStart(here.me), slime: slimeStart(here.me) }),
     camera,
     viewRect,
     covered: layout === 'sheet',
@@ -428,16 +429,16 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     });
   }
 
-  /** Guarda un marcador sin pasar por el diálogo ("Morí aquí"). Da null si no se pudo. */
-  async function createMarker(marker) {
+  /** Guarda un marcador sin pasar por el diálogo ("Morí aquí"). Da null si no se pudo. `undo`: el aviso lo puede quitar. */
+  async function createMarker(marker, undo = false) {
     const { created, error } = await data.createMarkers([marker]);
     if (error) {
-      fail('new-marker', t('No se pudo guardar el marcador “{name}”', { name: marker.name }), error, () => createMarker(marker));
+      fail('new-marker', t('No se pudo guardar el marcador “{name}”', { name: marker.name }), error, () => createMarker(marker, undo));
       return null;
     }
     closeAlert('new-marker');
     setLayer('markers', true);
-    setNotice(t('Marcador “{name}” guardado', { name: marker.name }));
+    setNotice(t('Marcador “{name}” guardado', { name: marker.name }), undo ? () => removeMarker(created[0]) : null);
     return created[0];
   }
 
@@ -780,6 +781,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     enabled,
     worldMarkers,
     me: here.me,
+    spawn: spawnOverworld,
     centerOfView,
     onDim: (next, p) => switchDim(next, p && viewAt(p)),
     onShowPoints: (next, points) => {
@@ -795,7 +797,8 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
       if (markerDim !== dim) switchDim(markerDim, viewAt(initial));
       setMarkerDialog(initial);
     },
-    onCreateMarker: createMarker,
+    onCreateMarker: (marker) => createMarker(marker),
+    onSaveSpot: (marker) => createMarker(marker, true),
     onSavePortals: savePortals,
     onCopy: copyToClipboard,
   };

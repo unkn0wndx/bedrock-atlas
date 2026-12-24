@@ -1,6 +1,6 @@
 # Herramientas
 
-Las cuentas detrás de las herramientas del mapa: coordenadas, listas pegadas, viajes, atajo por el Nether, conexiones de portales, chunks de slimes y la búsqueda de lo más cercano. No dependen del motor; la búsqueda le pregunta desde `ui/src/map/`.
+Las cuentas detrás de las herramientas del mapa: coordenadas, listas pegadas, viajes, atajo por el Nether, conexiones de portales, chunks de slimes, la búsqueda de lo más cercano y dónde hacer la base. No dependen del motor; las búsquedas le preguntan desde `ui/src/map/`.
 
 - Código: [`core/tools/`](../core/tools/) (funciones puras, sin DOM ni Node; se importan desde `core/tools/index.mjs`).
 - Pruebas: `core/tools/*.test.mjs` (corren con `npm test`).
@@ -132,6 +132,31 @@ Quién llena los anillos con el motor es [`ui/src/map/nearest-search.mjs`](../ui
 
 La altura a la que se lee cada bioma está en [`ui/src/map/biomes.mjs`](../ui/src/map/biomes.mjs): Y 256 los de la superficie, Y 0 los de cueva y Y −51 la Oscuridad profunda. El porqué y las mediciones, en el [ADR 0018](decisions/0018-lo-mas-cercano-estoy-aqui-y-portales.md).
 
+## Dónde hacer mi base (`base-spots.mjs`)
+
+Se piden hasta 5 cosas (estructuras, biomas y "Mar") y a cuántos bloques debe quedar cada una (250, 500 o 1,000). Da hasta 5 lugares, a 10,000 bloques o menos del punto de partida.
+
+| Función | Qué hace |
+|---|---|
+| `findBaseSpots({ origin, near, reach, grid, wishes, max, done })` | Los lugares. `grid` es una cuadrícula de cuadros de 32 bloques que dice cuáles son tierra y qué biomas pedidos tienen; las estructuras llegan como puntos. |
+| `distanceToBit(grid, bit)` | Por cuadro, a cuánto queda el bioma más cercano. Exacta y en tiempo lineal. |
+| `keepWide(grid, bit, side)` | Quita las manchas angostas de un bioma. |
+| `nearestPointFinder(puntos)` | El punto más cercano de una lista, sin compararlos todos. |
+
+**Cómo se ordenan.** Un lugar cumple si **todo** queda a esa distancia o menos. Se toma la zona que cumple más cerca del punto de partida y, dentro de ella, el cuadro más céntrico: el que tiene más cerca la cosa que le queda más lejos. El siguiente lugar está a más del doble de esa distancia, así que no comparte ninguna aldea con el anterior. Salen del más cercano al más lejano.
+
+**Si nada cumple todo**, salen los que menos se pasan, sumando los bloques de más de cada cosa. Una cosa que queda a más de 5 veces lo pedido ya no suma más: si no, algo que está lejísimos alejaría la base de lo demás. Lo que no hay en todo lo que se buscó se dice, y se buscan lugares para lo otro.
+
+**Qué cuenta como mar.** Cualquier océano donde quepa un cuadrado de 160 bloques. El juego también pone bioma de océano en lagunas de 50 bloques, y ahí "Aldea junto al mar" no se cumple. Si pides "Océano" en la lista, cuenta cualquiera.
+
+**Lo que no promete.** Tierra es "no es océano ni río": no dice si es plano ni a qué altura está (el relieve solo se dibuja, ADR 0022). Las pirámides, los templos de selva y las mansiones sin revisar dicen "Puede no existir". Lo marcado "No existe" no cuenta y lo que corregiste cuenta donde está de verdad.
+
+**Cómo busca** ([`ui/src/map/base-search.mjs`](../ui/src/map/base-search.mjs)). Por anillos (1,000, 2,000, 3,500, 5,000, 7,500 y 10,000 bloques), en el worker, y se para al juntar 5. Un lugar solo se enseña cuando ya es definitivo: al ver más lejos se agregan otros después, nunca antes. Los biomas se leen en pedazos de 16,000 cuadros, para no estorbarle al mapa y poder cancelar. Hasta la 1.17 el motor no da los biomas cada 32 bloques: se leen cada 16.
+
+**Detalle.** Con cuadros de 32 bloques, un lugar o un bioma pueden quedar hasta unos 30 bloques más lejos de lo pedido, y una mancha más chica que un cuadro puede no verse. Al final se afina: la base queda en tierra y cada bioma en su bloque más cercano.
+
+**Pruebas.** `base-spots.test.mjs` la compara con revisar todos los cuadros en cuadrículas al azar, y `base-search.test.mjs`, con revisar todo el mapa en semillas fijas.
+
 ## Chunks de slimes (`slime.mjs`)
 
 | Función | Qué hace |
@@ -168,11 +193,12 @@ Las herramientas están en el mapa: todas en el botón de la llave y algunas tam
 
 | Archivo | Qué tiene |
 |---|---|
-| [`ui/src/map/map-tools.mjs`](../ui/src/map/map-tools.mjs) | Las seis herramientas del mapa (`MAP_TOOLS`): en qué dimensión sirven, los puntos que piden, lo que agregan al menú del punto y cómo cambia la herramienta abierta con cada clic. |
+| [`ui/src/map/map-tools.mjs`](../ui/src/map/map-tools.mjs) | Las siete herramientas del mapa (`MAP_TOOLS`): en qué dimensión sirven, los puntos que piden, lo que agregan al menú del punto y cómo cambia la herramienta abierta con cada clic. |
 | [`ui/src/map/nether-tool.mjs`](../ui/src/map/nether-tool.mjs) | `planShortcut` (el mismo portal, arriba), los portales para guardar, el texto para copiar y lo que se dibuja en la superficie y en el Nether. |
 | [`ui/src/map/tool-views.mjs`](../ui/src/map/tool-views.mjs) | Lo que cada herramienta calcula, dibuja, resume y muestra en el mapa, con la misma forma para todas (`TOOL_VIEWS`). |
 | [`ui/src/map/slime-tool.mjs`](../ui/src/map/slime-tool.mjs) | `slimeResult(origen)`: el chunk de `nearestSlimeChunk`, sus bloques (de `x0` a `x1`, bordes incluidos), el bloque más cercano, la distancia redondeada y el rumbo hasta él. |
 | [`ui/src/map/nearest-tool.mjs`](../ui/src/map/nearest-tool.mjs) | "Lo más cercano": qué se puede buscar, qué cuenta según tus marcas ("no existe" nunca, las que corregiste en su lugar real, las huérfanas que sí revisaste), lo que se dibuja y los textos. |
+| [`ui/src/map/base-tool.mjs`](../ui/src/map/base-tool.mjs) | "Dónde hacer mi base": las ideas para empezar, qué se puede pedir, tus marcas (igual que en "Lo más cercano"), lo que se dibuja, el marcador y los textos. La búsqueda está en `base-search.mjs` y lo que corre en el worker, en `base-scan.mjs`. |
 | [`ui/src/map/nearest-search.mjs`](../ui/src/map/nearest-search.mjs) y [`biome-scan.mjs`](../ui/src/map/biome-scan.mjs) | La búsqueda por anillos y lo que el worker lee de los biomas. |
 | [`ui/src/map/here-tool.mjs`](../ui/src/map/here-tool.mjs) y [`here-memory.mjs`](../ui/src/map/here-memory.mjs) | "Estoy aquí": el camino al destino, el marcador de "Morí aquí" y lo que se recuerda de cada mundo en este equipo. |
 | [`ui/src/screens/map/HereCompass.jsx`](../ui/src/screens/map/HereCompass.jsx) | La brújula de "Estoy aquí": una rosa de los vientos con el norte arriba y la aguja hacia el destino. Solo es un apoyo: el rumbo también está escrito. |
@@ -181,7 +207,7 @@ Las herramientas están en el mapa: todas en el botón de la llave y algunas tam
 
 **Puntos del Nether.** El atajo guarda sus dos puntos en bloques de la superficie. Si eliges un punto en la vista del Nether, el bloque del Nether `(x, z)` se toma como `(x × 8 + 4, z × 8 + 4)` de la superficie, el centro de los 8 × 8 bloques que le tocan: así `toNether` devuelve el mismo bloque del Nether, y el resultado y el dibujo no se corren. Elegir un marcador del Nether hace lo mismo.
 
-**Desde dónde empiezan.** Si dijiste dónde estás ("Estoy aquí"), "Lo más cercano", el atajo y los slimes empiezan en "Tú", que también sale primero en sus listas de lugares. El atajo sirve igual con "Tú" en el Nether (con la conversión de arriba); "Lo más cercano" solo si estás en la dimensión que se ve, y los slimes solo si estás en la superficie. Los portales que se guardan no llevan "Tú" en el nombre: ese lugar cambia.
+**Desde dónde empiezan.** Si dijiste dónde estás ("Estoy aquí"), "Lo más cercano", "Dónde hacer mi base", el atajo y los slimes empiezan en "Tú", que también sale primero en sus listas de lugares. El atajo sirve igual con "Tú" en el Nether (con la conversión de arriba); "Lo más cercano" solo si estás en la dimensión que se ve, y la base y los slimes solo si estás en la superficie. La base, si no, empieza en el spawn. Los portales que se guardan no llevan "Tú" en el nombre: ese lugar cambia.
 
 **"Morí aquí"** sale en Herramientas y en el menú del punto (`toolMenuItems` y `pointMenuItems`), pero no es una herramienta: abre el diálogo del marcador.
 
