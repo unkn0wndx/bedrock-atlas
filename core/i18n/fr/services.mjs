@@ -17,6 +17,7 @@ export default {
   "No se pudo abrir Bedrock Atlas": "Impossible d’ouvrir Bedrock Atlas",
 
   // app/electron/path-guard.mjs
+  "Elige otra vez el archivo o la carpeta: la app solo usa los que tú eliges.": "Choisissez à nouveau le fichier ou le dossier : l’appli n’utilise que ceux que vous choisissez.",
 
   // app/electron/recover-database.mjs
   "Último respaldo sano: {when}, con {worlds} y {markers}.": "Dernière sauvegarde saine : {when}, avec {worlds} et {markers}.",

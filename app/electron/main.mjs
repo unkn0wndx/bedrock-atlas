@@ -11,6 +11,8 @@
 // - Lo que corre solo está en app/electron/lifecycle.mjs: al cerrar, services.onQuit() (archivo de
 //   sincronización y respaldo automático) con un tiempo máximo; y con la app abierta, la
 //   sincronización (ADR 0009), los respaldos (ADR 0015) y la búsqueda de versiones.
+// - La ventana solo puede usar los archivos y carpetas que se eligieron en un diálogo
+//   (app/electron/path-guard.mjs).
 // - Si atlas.db está dañada, pregunta qué hacer (app/electron/recover-database.mjs, ADR 0015).
 //
 // Modos:
@@ -29,6 +31,7 @@ import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { API_METHODS } from '../../core/api/contract.mjs';
 import { createLifecycle } from './lifecycle.mjs';
+import { createPathGuard } from './path-guard.mjs';
 import { openWithRecovery } from './recover-database.mjs';
 import { runSmokeChecks } from './smoke.mjs';
 import { resolveLanguage, t, useLanguage } from '../../core/i18n/index.mjs';
@@ -97,6 +100,7 @@ let mainWindow = null;
 let loadUi = /** @type {(() => void)|null} */ (null);
 
 const lifecycle = createLifecycle({ app, smoke: SMOKE, getServices: () => services });
+const paths = createPathGuard();
 
 if (!SMOKE && !app.requestSingleInstanceLock()) {
   // Ya hay una ventana abierta: la otra instancia la trae al frente.
@@ -295,6 +299,13 @@ const MAIN_HANDLERS = {
 const CHANGES_SETTINGS = new Set(['settings.set', 'backups.restore']);
 
 async function dispatch(name, args, event) {
+  paths.check(name, args);
+  const value = await run(name, args, event);
+  paths.learn(name, value);
+  return value;
+}
+
+async function run(name, args, event) {
   if (MAIN_HANDLERS[name]) return MAIN_HANDLERS[name](event, ...args);
   const [ns, fn] = name.split('.');
   const target = services?.[ns];

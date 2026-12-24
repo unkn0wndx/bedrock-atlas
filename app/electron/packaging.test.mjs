@@ -91,3 +91,7 @@ test('main.mjs usa lifecycle.mjs: respaldo al cerrar, sincronización, respaldos
   // Y no lo hace por su cuenta, donde no hay pruebas.
   assert.doesNotMatch(mainSource, /startBackgroundSync|startBackgroundBackups|scheduleStartupCheck|'before-quit'/);
 });
+
+test('todo lo que pide la ventana pasa por path-guard.mjs', () => {
+  assert.match(mainSource, /async function dispatch\(name, args, event\) \{\n {2}paths\.check\(name, args\);\n {2}const value = await run\(name, args, event\);\n {2}paths\.learn\(name, value\);/);
+});
