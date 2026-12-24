@@ -22,6 +22,7 @@ export default {
   "Es de esta PC.": "Elle vient de ce PC.",
   "Es de otra PC («{name}»).": "Elle vient d’un autre PC (« {name} »).",
   "Es de una versión anterior de la app, que no anotaba de qué PC era.": "Elle vient d’une ancienne version de l’appli, qui ne notait pas de quel PC elle venait.",
+  "Hay otro respaldo, del {when}, que ahora no se puede leer: otro programa lo tiene abierto o la nube todavía no lo baja. Si prefieres ese, cierra la app, espera a que se pueda abrir y vuelve a entrar.": "Il existe une autre sauvegarde, du {when}, illisible pour le moment : un autre programme l’a ouverte ou le cloud ne l’a pas encore téléchargée. Si vous préférez celle-là, fermez l’appli, attendez qu’elle puisse s’ouvrir et revenez.",
   "No está el archivo donde se guardan tus mundos y marcadores:\n{dbPath}": "Le fichier qui contient vos mondes et vos repères est introuvable :\n{dbPath}",
   "Puede pasar si un antivirus lo apartó, si alguien lo borró o si la PC se apagó de golpe. Si lo encuentras, cierra la app y vuelve a ponerlo ahí.": "Cela peut arriver si un antivirus l’a mis à l’écart, si quelqu’un l’a supprimé ou si le PC s’est éteint brusquement. Si vous le retrouvez, fermez l’appli et remettez-le là.",
   "Una parte del archivo donde se guardan tus mundos y marcadores está dañada:\n{dbPath}": "Une partie du fichier qui contient vos mondes et vos repères est endommagée :\n{dbPath}",
@@ -243,8 +244,8 @@ export default {
   // core/worlds/leveldat.mjs
   "level.dat truncado o dañado": "level.dat tronqué ou endommagé",
   "level.dat con un largo negativo": "level.dat avec une longueur négative",
-  "Tipo NBT desconocido: {type}": "Type NBT inconnu : {type}",
   "level.dat tiene demasiados datos para ser de un mundo": "level.dat contient trop de données pour être celui d’un monde",
+  "Tipo NBT desconocido: {type}": "Type NBT inconnu : {type}",
   "level.dat no empieza con un compound NBT": "level.dat ne commence pas par un compound NBT",
   "level.dat sin RandomSeed": "level.dat sans RandomSeed",
 
@@ -254,14 +255,15 @@ export default {
   "Ese respaldo ya no está en la carpeta": "Cette sauvegarde n’est plus dans le dossier",
 
   // platform/desktop/bedrock-worlds.mjs
-  "No se pudo leer la carpeta de mundos del juego ({unreadable}). Revisa que tengas permiso para abrirla.": "Impossible de lire le dossier des mondes du jeu ({unreadable}). Vérifiez que vous avez le droit de l’ouvrir.",
   "El level.dat es demasiado grande para ser de un mundo.": "Le level.dat est trop volumineux pour être celui d’un monde.",
+  "No se pudo leer la carpeta de mundos del juego ({unreadable}). Revisa que tengas permiso para abrirla.": "Impossible de lire le dossier des mondes du jeu ({unreadable}). Vérifiez que vous avez le droit de l’ouvrir.",
 
   // platform/desktop/database.mjs
   "El archivo de tus datos (atlas.db) está dañado.": "Le fichier de vos données (atlas.db) est endommagé.",
   "No se pudo abrir el respaldo: {message}": "Impossible d’ouvrir la sauvegarde : {message}",
   "El archivo no es un respaldo de Bedrock Atlas o está dañado": "Ce fichier n’est pas une sauvegarde de Bedrock Atlas ou il est endommagé",
   "El respaldo está dañado": "La sauvegarde est endommagée",
+  "Ahora no se puede leer ese respaldo: otro programa lo tiene abierto o la nube todavía no lo baja. Inténtalo en un rato.": "Cette sauvegarde est illisible pour le moment : un autre programme l’a ouverte ou le cloud ne l’a pas encore téléchargée. Réessayez dans un moment.",
 
   // platform/desktop/folders.mjs
   "No guardamos archivos en la carpeta de mundos del juego. Elige otra, por ejemplo una de OneDrive o Documentos.": "Nous n’enregistrons pas de fichiers dans le dossier des mondes du jeu. Choisissez-en un autre, par exemple dans OneDrive ou Documents.",
@@ -283,14 +285,18 @@ export default {
   // platform/desktop/services.mjs
   "Falta la carpeta de datos de la app": "Il manque le dossier de données de l’appli",
   "La base de datos está cerrada": "La base de données est fermée",
+  "No se encuentra la carpeta de respaldos. Si la moviste o le cambiaste el nombre, elígela otra vez. Si está en la nube o en otro disco, revisa que esté conectada.": "Le dossier des sauvegardes est introuvable. Si vous l’avez déplacé ou renommé, choisissez-le de nouveau. S’il est dans le cloud ou sur un autre disque, vérifiez qu’il est connecté.",
   "Una parte de tus datos está dañada y ya no se pueden respaldar. Cierra Bedrock Atlas y vuelve a abrirlo: te va a ofrecer restaurar el último respaldo sano.": "Une partie de vos données est endommagée et elles ne peuvent plus être sauvegardées. Fermez Bedrock Atlas et rouvrez-le : il vous proposera de restaurer la dernière sauvegarde saine.",
   "No se pudo hacer el respaldo en {target}: {why}": "Impossible de faire la sauvegarde dans {target} : {why}",
+  "Ahora no se puede leer: otro programa lo tiene abierto o la nube todavía no lo baja.": "Illisible pour le moment : un autre programme l’a ouverte ou le cloud ne l’a pas encore téléchargée.",
+  "El archivo está dañado y no se puede restaurar.": "Le fichier est endommagé et ne peut pas être restauré.",
   "Cierra Bedrock Atlas y vuelve a abrirlo. Hay una copia de todo como estaba en {path}.": "Fermez Bedrock Atlas et rouvrez-le. Une copie de tout tel que c’était se trouve dans {path}.",
   "Cierra Bedrock Atlas y vuelve a abrirlo.": "Fermez Bedrock Atlas et rouvrez-le.",
   "Tus datos quedaron como estaban.": "Vos données sont restées telles quelles.",
   "Lo que tenías antes está en el respaldo «Antes de restaurar».": "Ce que vous aviez avant est dans la sauvegarde « Avant restauration ».",
   "Ese archivo no es un respaldo de Bedrock Atlas": "Ce fichier n’est pas une sauvegarde de Bedrock Atlas",
   "Ese respaldo es de una versión más nueva de la app. Actualízala para poder restaurarlo.": "Cette sauvegarde vient d’une version plus récente de l’appli. Mettez-la à jour pour pouvoir la restaurer.",
+  "Ese respaldo usa la generación {unknown}, que esta versión de la app todavía no conoce. Actualiza Bedrock Atlas para poder restaurarlo.": "Cette sauvegarde utilise la génération {unknown}, que cette version de l’appli ne connaît pas encore. Mettez Bedrock Atlas à jour pour pouvoir la restaurer.",
   "Otro programa tiene abierto el archivo de tus datos (atlas.db). Ciérralo y vuelve a intentarlo.": "Un autre programme a ouvert le fichier de vos données (atlas.db). Fermez-le et réessayez.",
   "No se pudo restaurar el respaldo.": "Impossible de restaurer la sauvegarde.",
   "No está el archivo de tus datos (atlas.db).": "Le fichier de vos données (atlas.db) est introuvable.",

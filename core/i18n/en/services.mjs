@@ -22,6 +22,7 @@ export default {
   "Es de esta PC.": "It’s from this PC.",
   "Es de otra PC («{name}»).": "It’s from another PC (“{name}”).",
   "Es de una versión anterior de la app, que no anotaba de qué PC era.": "It’s from an older version of the app, which didn’t record which PC it came from.",
+  "Hay otro respaldo, del {when}, que ahora no se puede leer: otro programa lo tiene abierto o la nube todavía no lo baja. Si prefieres ese, cierra la app, espera a que se pueda abrir y vuelve a entrar.": "There’s another backup, from {when}, that can’t be read right now: another program has it open or the cloud hasn’t downloaded it yet. If you’d rather use that one, close the app, wait until it can be opened and come back.",
   "No está el archivo donde se guardan tus mundos y marcadores:\n{dbPath}": "The file that stores your worlds and markers is missing:\n{dbPath}",
   "Puede pasar si un antivirus lo apartó, si alguien lo borró o si la PC se apagó de golpe. Si lo encuentras, cierra la app y vuelve a ponerlo ahí.": "This can happen if an antivirus set it aside, if someone deleted it or if the PC shut off suddenly. If you find it, close the app and put it back there.",
   "Una parte del archivo donde se guardan tus mundos y marcadores está dañada:\n{dbPath}": "Part of the file that stores your worlds and markers is damaged:\n{dbPath}",
@@ -243,8 +244,8 @@ export default {
   // core/worlds/leveldat.mjs
   "level.dat truncado o dañado": "level.dat truncated or damaged",
   "level.dat con un largo negativo": "level.dat with a negative length",
-  "Tipo NBT desconocido: {type}": "Unknown NBT type: {type}",
   "level.dat tiene demasiados datos para ser de un mundo": "level.dat has too much data to belong to a world",
+  "Tipo NBT desconocido: {type}": "Unknown NBT type: {type}",
   "level.dat no empieza con un compound NBT": "level.dat doesn’t start with an NBT compound",
   "level.dat sin RandomSeed": "level.dat has no RandomSeed",
 
@@ -254,14 +255,15 @@ export default {
   "Ese respaldo ya no está en la carpeta": "That backup is no longer in the folder",
 
   // platform/desktop/bedrock-worlds.mjs
-  "No se pudo leer la carpeta de mundos del juego ({unreadable}). Revisa que tengas permiso para abrirla.": "Couldn’t read the game’s worlds folder ({unreadable}). Check that you have permission to open it.",
   "El level.dat es demasiado grande para ser de un mundo.": "The level.dat is too large to belong to a world.",
+  "No se pudo leer la carpeta de mundos del juego ({unreadable}). Revisa que tengas permiso para abrirla.": "Couldn’t read the game’s worlds folder ({unreadable}). Check that you have permission to open it.",
 
   // platform/desktop/database.mjs
   "El archivo de tus datos (atlas.db) está dañado.": "Your data file (atlas.db) is damaged.",
   "No se pudo abrir el respaldo: {message}": "Couldn’t open the backup: {message}",
   "El archivo no es un respaldo de Bedrock Atlas o está dañado": "The file isn’t a Bedrock Atlas backup or it’s damaged",
   "El respaldo está dañado": "The backup is damaged",
+  "Ahora no se puede leer ese respaldo: otro programa lo tiene abierto o la nube todavía no lo baja. Inténtalo en un rato.": "That backup can’t be read right now: another program has it open or the cloud hasn’t downloaded it yet. Try again in a while.",
 
   // platform/desktop/folders.mjs
   "No guardamos archivos en la carpeta de mundos del juego. Elige otra, por ejemplo una de OneDrive o Documentos.": "We don’t save files in the game’s worlds folder. Choose another one, for example one in OneDrive or Documents.",
@@ -283,14 +285,18 @@ export default {
   // platform/desktop/services.mjs
   "Falta la carpeta de datos de la app": "The app’s data folder is missing",
   "La base de datos está cerrada": "The database is closed",
+  "No se encuentra la carpeta de respaldos. Si la moviste o le cambiaste el nombre, elígela otra vez. Si está en la nube o en otro disco, revisa que esté conectada.": "The backup folder can’t be found. If you moved or renamed it, choose it again. If it’s in the cloud or on another drive, check that it’s connected.",
   "Una parte de tus datos está dañada y ya no se pueden respaldar. Cierra Bedrock Atlas y vuelve a abrirlo: te va a ofrecer restaurar el último respaldo sano.": "Part of your data is damaged and can no longer be backed up. Close Bedrock Atlas and open it again: it will offer to restore the latest healthy backup.",
   "No se pudo hacer el respaldo en {target}: {why}": "Couldn’t save the backup to {target}: {why}",
+  "Ahora no se puede leer: otro programa lo tiene abierto o la nube todavía no lo baja.": "It can’t be read right now: another program has it open or the cloud hasn’t downloaded it yet.",
+  "El archivo está dañado y no se puede restaurar.": "The file is damaged and can’t be restored.",
   "Cierra Bedrock Atlas y vuelve a abrirlo. Hay una copia de todo como estaba en {path}.": "Close Bedrock Atlas and open it again. There’s a copy of everything as it was at {path}.",
   "Cierra Bedrock Atlas y vuelve a abrirlo.": "Close Bedrock Atlas and open it again.",
   "Tus datos quedaron como estaban.": "Your data stayed as it was.",
   "Lo que tenías antes está en el respaldo «Antes de restaurar».": "What you had before is in the “Before restoring” backup.",
   "Ese archivo no es un respaldo de Bedrock Atlas": "That file isn’t a Bedrock Atlas backup",
   "Ese respaldo es de una versión más nueva de la app. Actualízala para poder restaurarlo.": "That backup is from a newer version of the app. Update it to restore it.",
+  "Ese respaldo usa la generación {unknown}, que esta versión de la app todavía no conoce. Actualiza Bedrock Atlas para poder restaurarlo.": "That backup uses generation {unknown}, which this version of the app doesn’t know yet. Update Bedrock Atlas to restore it.",
   "Otro programa tiene abierto el archivo de tus datos (atlas.db). Ciérralo y vuelve a intentarlo.": "Another program has your data file (atlas.db) open. Close it and try again.",
   "No se pudo restaurar el respaldo.": "Couldn’t restore the backup.",
   "No está el archivo de tus datos (atlas.db).": "Your data file (atlas.db) is missing.",

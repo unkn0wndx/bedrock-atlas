@@ -147,12 +147,13 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {{ name: string, own: boolean }|null} device   De qué dispositivo es (ADR 0015). own: de este.
  *   Null en los respaldos de la 0.5.0 y anteriores, que no lo decían.
  * @property {number} sizeBytes
- * @property {{ worlds: number, markers: number, marks: number, snapshots: number }} summary
+ * @property {{ worlds: number, markers: number, marks: number, snapshots: number }|null} summary   Null si no se pudo leer.
+ * @property {string|null} [problem]      Por qué no se puede restaurar (dañado, o por ahora no se puede leer), para mostrarlo; null si está bien.
  *
  * @typedef {object} BackupStatus
  * @property {string|null} lastBackupAt
  * @property {'ok'|'error'|null} lastResult
- * @property {string|null} lastError
+ * @property {string|null} lastError      También si la carpeta que ya se usaba no está: la app no crea otra vacía.
  * @property {string} folder
  *
  * @typedef {object} Settings
@@ -263,7 +264,7 @@ export const API = {
   'snapshots.read': '(id) => Uint8Array  // el PNG',
 
   'backups.status': '() => BackupStatus',
-  'backups.list': '() => Backup[]',
+  'backups.list': '() => Backup[]  // también los que no se pueden leer, con problem',
   'backups.create': '(kind = "manual") => Backup',
   'backups.restore': '(id) => { safetyBackupId }  // antes de restaurar respalda el estado actual (pre-restore)',
 

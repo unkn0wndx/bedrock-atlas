@@ -1,7 +1,7 @@
 // Pruebas de punta a punta de los servicios: base real de SQLite en una carpeta temporal.
 
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -659,4 +659,65 @@ test('un mundo de un respaldo de otra PC no se duplica al agregar el de esta', a
   const copy = join(root, 'mundos', 'copia');
   mkdirSync(copy, { recursive: true });
   assert.notEqual((await services.worlds.add(sampleWorld({ sourceFolder: copy }))).id, old.id);
+});
+
+test('si la carpeta de respaldos se movió, no crea otra vacía y lo dice sin esperar al próximo respaldo', async (t) => {
+  const { services, backupDir } = await setup();
+  t.after(() => services.close());
+  await services.worlds.add(sampleWorld());
+  await services.backups.create();
+  renameSync(backupDir, `${backupDir}-movida`);
+  const status = await services.backups.status();
+  assert.equal(status.lastResult, 'error');
+  assert.match(status.lastError, /No se encuentra la carpeta de respaldos/);
+  await assert.rejects(services.backups.create(), /No se encuentra la carpeta de respaldos/);
+  assert.equal(existsSync(backupDir), false);
+  // De vuelta en su lugar, todo sigue; y elegir la misma otra vez la crea.
+  renameSync(`${backupDir}-movida`, backupDir);
+  await services.backups.create();
+  assert.equal((await services.backups.list()).length, 2);
+  renameSync(backupDir, `${backupDir}-movida`);
+  await services.settings.set({ backupFolder: backupDir });
+  assert.equal((await services.backups.create()).kind, 'manual');
+});
+
+test('los respaldos que no se pueden leer salen en la lista y dicen por qué', async (t) => {
+  const { services, backupDir, clock } = await setup();
+  t.after(() => services.close());
+  await services.worlds.add(sampleWorld());
+  const made = [];
+  for (let i = 0; i < 3; i++) {
+    made.push(await services.backups.create());
+    clock.advance(HOUR);
+  }
+  const [good, damaged, busy] = made;
+  writeFileSync(join(backupDir, damaged.id), 'esto no es una base');
+  const later = new Date(2026, 11, 24);
+  utimesSync(join(backupDir, busy.id), later, later); // que no use el resumen que ya tenía
+  const other = new DatabaseSync(join(backupDir, busy.id));
+  other.exec('PRAGMA journal_mode = DELETE; BEGIN EXCLUSIVE');
+  const list = await services.backups.list();
+  const by = (b) => list.find((x) => x.id === b.id);
+  assert.equal(by(good).problem, null);
+  assert.equal(by(damaged).summary, null);
+  assert.match(by(damaged).problem, /dañado/);
+  assert.match(by(busy).problem, /Ahora no se puede leer/);
+  await assert.rejects(services.backups.restore(busy.id), /Ahora no se puede leer/);
+  other.exec('ROLLBACK');
+  other.close();
+  assert.equal((await services.backups.list()).find((x) => x.id === busy.id).problem, null);
+});
+
+test('un respaldo con una generación que este motor no conoce no se restaura', async (t) => {
+  const { services, backupDir } = await setup();
+  t.after(() => services.close());
+  const w = await services.worlds.add(sampleWorld());
+  const backup = await services.backups.create();
+  const db = new DatabaseSync(join(backupDir, backup.id));
+  db.exec("UPDATE world SET gen_version = '99.10'");
+  db.close();
+  const before = (await services.backups.list()).length;
+  await assert.rejects(services.backups.restore(backup.id), /generación 99\.10.*Actualiza/);
+  assert.equal((await services.worlds.get(w.id)).genVersion, '1.21.60');
+  assert.equal((await services.backups.list()).length, before, 'ni siquiera hace la copia de antes');
 });

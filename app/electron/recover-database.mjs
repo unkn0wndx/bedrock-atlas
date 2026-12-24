@@ -21,6 +21,13 @@ function describeBackup(backup) {
   return `${found} ${owner}\n${backup.path}`;
 }
 
+/** Un respaldo que tal vez es mejor que el que se ofrece, pero que ahora no se puede abrir. */
+function describeUnavailable({ createdAt, path }) {
+  const when = new Date(createdAt).toLocaleString(currentLocale(), { dateStyle: 'long', timeStyle: 'short' });
+  const text = t('Hay otro respaldo, del {when}, que ahora no se puede leer: otro programa lo tiene abierto o la nube todavía no lo baja. Si prefieres ese, cierra la app, espera a que se pueda abrir y vuelve a entrar.', { when });
+  return `${text}\n${path}`;
+}
+
 /** Qué pasó con el archivo, por qué puede pasar y qué se hizo. */
 function describeProblem({ dbPath, openable, missing }) {
   if (missing) {
@@ -51,9 +58,10 @@ function headline({ openable, missing }) {
 
 /**
  * Qué se le pregunta al usuario. `actions` va en el mismo orden que los botones.
- * @param {{ dbPath: string, folders: string[], backup: any, aside: string, openable: boolean, missing?: boolean, forgetsSync?: boolean }} info
+ * @param {{ dbPath: string, folders: string[], backup: any, aside: string, openable: boolean, missing?: boolean, forgetsSync?: boolean,
+ *   unavailable?: { path: string, createdAt: string }|null }} info  unavailable: findBackups() de recovery.mjs
  */
-export function recoveryDialog({ dbPath, folders, backup, aside, openable, missing = false, forgetsSync = false }) {
+export function recoveryDialog({ dbPath, folders, backup, aside, openable, missing = false, forgetsSync = false, unavailable = null }) {
   const choices = [
     ...(backup ? [['restore', t('Restaurar ese respaldo')]] : []),
     ...(openable ? [['open', t('Abrir así por ahora')]] : []),
@@ -64,6 +72,7 @@ export function recoveryDialog({ dbPath, folders, backup, aside, openable, missi
   const detail = [
     describeProblem({ dbPath, openable, missing }),
     backup ? describeBackup(backup) : t('No encontramos ningún respaldo que se pueda abrir. Buscamos en:\n{folders}', { folders: folders.join('\n') }),
+    ...(unavailable ? [describeUnavailable(unavailable)] : []),
     describeRestore({ backup, forgetsSync }),
     ...(missing ? [] : [t('Si restauras o empiezas sin datos, el archivo dañado no se borra: se guarda aparte en\n{aside}', { aside })]),
   ].join('\n\n');
@@ -75,7 +84,8 @@ export function recoveryDialog({ dbPath, folders, backup, aside, openable, missi
       message: headline({ openable, missing }),
       detail,
       buttons: choices.map(([, label]) => label),
-      defaultId: actions.indexOf(backup ? 'restore' : 'close'),
+      // Con otro que tal vez sirve mejor, Enter no restaura este.
+      defaultId: actions.indexOf(backup && !unavailable ? 'restore' : 'close'),
       cancelId: actions.indexOf('close'),
       noLink: true,
     },
@@ -99,7 +109,7 @@ export async function openWithRecovery({ create, createRecovery, ask, log = cons
     if (error?.code !== 'ATLAS_DB_DAMAGED') throw error;
     log.error(error.missing ? '[atlas] La base de datos no está:' : '[atlas] La base de datos está dañada:', error.cause ?? error);
     const recovery = createRecovery();
-    const backup = recovery.findHealthyBackup();
+    const { backup, unavailable } = recovery.findBackups();
     const aside = recovery.asideFolder();
     const { actions, options } = recoveryDialog({
       dbPath: recovery.dbPath,
@@ -109,6 +119,7 @@ export async function openWithRecovery({ create, createRecovery, ask, log = cons
       openable: !!error.openable,
       missing: !!error.missing,
       forgetsSync: !!backup && recovery.forgetsSync(backup),
+      unavailable,
     });
     const { response } = await ask(options);
     const action = actions[response] ?? 'close';
