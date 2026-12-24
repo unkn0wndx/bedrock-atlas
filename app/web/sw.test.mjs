@@ -36,7 +36,7 @@ function load({ version, files, site, caches }) {
     skipWaiting: () => calls.push('skipWaiting'),
     clients: {
       claim: async () => void calls.push('claim'),
-      matchAll: async () => [{ url: BASE, postMessage: (m) => calls.push(m.type) }],
+      matchAll: async () => [{ url: BASE, postMessage: (m, [port]) => setTimeout(() => (calls.push(m.type), port.postMessage(true)), 20) }],
     },
   };
   const fetch = async (request) => {
@@ -46,7 +46,7 @@ function load({ version, files, site, caches }) {
     return new Response(body ?? '404', { status: body === undefined ? 404 : 200, headers: { 'content-type': 'text/plain' } });
   };
   const code = fillServiceWorker(SOURCE, Object.fromEntries(Object.entries(files).map(([name, text]) => [name, hash(text)])), version);
-  vm.runInNewContext(code, { self, caches, fetch, crypto, URL, Response, Uint8Array, Array, Object, Promise, Error });
+  vm.runInNewContext(code, { self, caches, fetch, crypto, URL, Response, Uint8Array, Array, Object, Promise, Error, MessageChannel, setTimeout, clearTimeout });
   const run = async (name, event = {}) => {
     let done;
     listeners[name]({ waitUntil: (p) => (done = p), respondWith: (p) => (done = p), ...event });

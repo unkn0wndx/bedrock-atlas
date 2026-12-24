@@ -60,7 +60,9 @@ export function createWebUpdates({ serviceWorker, currentVersion, entry, settle 
   });
 
   serviceWorker?.addEventListener('message', (event) => {
-    if (event.data?.type === 'older') older = true;
+    if (event.data?.type !== 'older') return;
+    older = true;
+    event.ports?.[0]?.postMessage(true); // sw.js lo espera
   });
 
   /** Le pregunta algo a un service worker. null si no contesta a tiempo. */

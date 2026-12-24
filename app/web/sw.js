@@ -73,10 +73,35 @@ async function newerInUse(others) {
   return false;
 }
 
+/**
+ * Le dice a cada página abierta que esta versión no se instala por ser anterior. Espera a que lo reciba: si no,
+ * la página podría enterarse antes de que se descartó y creer que falló la descarga.
+ */
+async function tellOlder() {
+  const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  const told = pages
+    .filter((page) => page.url.startsWith(BASE.href))
+    .map(
+      (page) =>
+        new Promise((resolve) => {
+          const { port1, port2 } = new MessageChannel();
+          const done = () => {
+            clearTimeout(timer);
+            port1.close();
+            resolve();
+          };
+          const timer = setTimeout(done, 1_000); // una página dormida no contesta
+          port1.onmessage = done;
+          page.postMessage({ type: 'older' }, [port2]);
+        }),
+    );
+  await Promise.all(told);
+}
+
 async function install() {
   const others = await otherCaches();
   if (await newerInUse(others)) {
-    for (const page of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) if (page.url.startsWith(BASE.href)) page.postMessage({ type: 'older' });
+    await tellOlder();
     throw new Error(`Es una versión anterior: ${BUILD.version}`);
   }
   const cache = await caches.open(CACHE);
