@@ -145,6 +145,7 @@ function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect })
   const [correcting, setCorrecting] = useState(Boolean(unsaved && 'realX' in unsaved));
   const corrected = item.status === 'moved' || item.moved;
   const correctRef = useRef(null);
+  const focusCorrectRef = useRef(false);
   const noteId = useId();
   const noteUnsaved = Boolean(unsaved && 'note' in unsaved);
   const noteHint = noteUnsaved
@@ -160,9 +161,15 @@ function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect })
   function uncorrect() {
     flush();
     setCorrecting(false);
+    focusCorrectRef.current = true;
     onUncorrect(item);
-    correctRef.current?.focus();
   }
+  // El botón que se tocó ya no existe: el foco pasa a "Corregir la posición", que toma su lugar.
+  useEffect(() => {
+    if (corrected || !focusCorrectRef.current) return;
+    focusCorrectRef.current = false;
+    correctRef.current?.focus();
+  }, [corrected]);
 
   return (
     <>
