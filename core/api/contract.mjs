@@ -174,7 +174,7 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {string} deviceName          Cómo ven a este dispositivo los demás. Por defecto, el nombre de la PC.
  *
  * @typedef {object} WorldExport          Resultado de exportar un mundo.
- * @property {string} file                Ruta completa del `.atlas.json` escrito.
+ * @property {string} file                Ruta completa del `.atlas.json` escrito; en la web, su nombre.
  * @property {number} sizeBytes
  * @property {{ marks: number, markers: number, snapshots: number }} counts
  *
@@ -190,7 +190,7 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {'new'|'merge'} mode
  * @property {{ marks: number, markers: number, snapshots: number }} added
  * @property {{ marks: number, markers: number }} updated   Solo al unir: se queda la versión más reciente.
- * @property {string|null} safetyBackupId                    Respaldo pre-import hecho antes de tocar nada.
+ * @property {string|null} safetyBackupId                    Respaldo pre-import hecho antes de tocar nada. En la web, null: es una copia interna.
  *
  * @typedef {object} SyncDevice          Otro dispositivo que escribe en la carpeta de sincronización.
  * @property {string} deviceId
@@ -233,7 +233,7 @@ export const SYNC_FILE_FORMAT = 2;
  * @type {Record<string, string>}  nombre → firma (documentación)
  */
 export const API = {
-  'app.info': '() => { version, newestGenVersion, dataDir, platform?, capabilities?, dataProtected? }  // platform y capabilities: core/api/capabilities.mjs (sin ellos, es el escritorio). dataProtected, solo en el teléfono: ¿el sistema prometió no borrar los datos si falta espacio? (null: no se sabe)',
+  'app.info': '() => { version, newestGenVersion, dataDir, platform?, capabilities?, dataProtected?, installed? }  // platform y capabilities: core/api/capabilities.mjs (sin ellos, es el escritorio). dataProtected, en el teléfono y en la web: ¿el sistema prometió no borrar los datos si falta espacio? (null: no se sabe). installed, solo en la web: ¿se abrió desde su ícono y no en una pestaña?',
   'app.showInFolder': '(filePath) => void  // abre el Explorador con el archivo seleccionado; solo escritorio',
 
   'updates.status': '() => UpdateStatus',
@@ -246,7 +246,7 @@ export const API = {
   'worlds.add': '({ name, seed, platform, gameVersion, genVersion?, sourceFolder?, isCustomMap? }) => World  // sin genVersion, se calcula con el motor. Con sourceFolder, si ya está el mismo mundo sin carpeta (o con una que ya no existe en esta PC), le pone esta y devuelve ese',
   'worlds.update': '(id, { name?, platform?, gameVersion?, genVersion?, isCustomMap?, lastOpenedAt? }) => World  // cambiar genVersion hace antes un respaldo pre-gen-change',
   'worlds.remove': '(id) => void  // antes respalda (pre-delete; en el teléfono, una copia interna); si no se puede, no borra y falla',
-  'worlds.export': '(id, filePath) => WorldExport  // escribe un .atlas.json con el mundo, sus marcas, marcadores y fotos',
+  'worlds.export': '(id, filePath) => WorldExport  // escribe un .atlas.json con el mundo, sus marcas, marcadores y fotos. En la web no hay rutas: filePath es lo que dio dialog.saveFile, y el archivo queda listo para dialog.deliverFile',
   'worlds.previewImport': '(filePath) => WorldFilePreview  // lee y valida el archivo sin cambiar nada',
   'worlds.import': '(filePath, { mode: "new"|"merge", targetWorldId? }) => WorldImport  // nunca borra marcas ni marcadores; antes respalda (pre-import)',
 
@@ -278,8 +278,9 @@ export const API = {
   'settings.set': '(patch) => Settings',
 
   'dialog.pickFolder': '() => string|null  // en el teléfono abre el selector de carpetas de Android y devuelve el permiso (content://…); solo sirve para la sincronización',
-  'dialog.saveFile': '({ title?, defaultName?, filters? }) => string|null  // solo escritorio',
-  'dialog.openFile': '({ title?, filters? }) => string|null  // solo escritorio',
+  'dialog.saveFile': '({ title?, defaultName?, filters? }) => string|null  // en la web no pregunta nada: devuelve el nombre del archivo',
+  'dialog.openFile': '({ title?, filters? }) => string|null  // en la web, un nombre que solo sirve para worlds.previewImport e import',
+  'dialog.deliverFile': '(file) => "shared"|"downloaded"|null  // solo en la web: le da a la persona el archivo que armó worlds.export, con el menú de compartir o como descarga (null si lo canceló). Se llama al tocar un botón',
 };
 
 export const API_METHODS = Object.keys(API);
@@ -292,6 +293,7 @@ export const MAIN_PROCESS_METHODS = /** @type {const} */ ([
   'dialog.pickFolder',
   'dialog.saveFile',
   'dialog.openFile',
+  'dialog.deliverFile',
   'app.showInFolder',
   'updates.status',
   'updates.check',

@@ -5,6 +5,8 @@
 // y la interfaz lo detecta por su ausencia (como SyncSection con `atlas.sync`), se agrega a
 // MOBILE_HIDDEN_GROUPS para que no se exponga mientras tanto.
 //
+// La web usa los mismos servicios (ADR 0028) y esconde la sincronización entera (WEB_METHODS).
+//
 // Este módulo solo importa el contrato: lo usa la ventana (app/mobile/bridge.mjs) sin
 // cargar la base ni el motor.
 
@@ -17,8 +19,7 @@ export const MOBILE_HIDDEN_GROUPS = Object.freeze(/** @type {string[]} */ ([]));
 export const MOBILE_METHODS = Object.freeze(API_METHODS.filter((name) => !MOBILE_HIDDEN_GROUPS.includes(name.split('.')[0])));
 
 /**
- * Métodos que atiende la ventana en lugar del Worker, porque usan un plugin nativo:
- * `dialog.pickFolder` abre el selector de carpetas de Android (solo para la sincronización) y
- * `sync.connectGoogle`, la ventana de Google para dar el permiso.
+ * Los de la web: sin el grupo `sync`, para que nada en la interfaz pregunte por una sincronización
+ * que ahí no existe.
  */
-export const WINDOW_METHODS = Object.freeze(['dialog.pickFolder', 'sync.connectGoogle']);
+export const WEB_METHODS = Object.freeze(MOBILE_METHODS.filter((name) => !name.startsWith('sync.')));

@@ -1,0 +1,21 @@
+/* Lo que solo hace falta en un navegador (ADR 0028). La interfaz es la misma que en el teléfono. */
+
+/* Sin esto, jalar hacia abajo recarga la página en algunos navegadores, con lo que se esté escribiendo. */
+html,
+body {
+  overscroll-behavior: none;
+}
+
+@media (pointer: coarse) {
+  /* Safari acerca la pantalla al tocar un campo con letra de menos de 16 px, y no la regresa. */
+  :root[data-platform='web'] :is(input, select, textarea) {
+    font-size: 16px !important;
+  }
+
+  /* Dejar el dedo sobre el mapa abre el menú del punto, no la lupa ni el menú de Safari. */
+  :root[data-platform='web'] .map-screen :is(canvas, button) {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}

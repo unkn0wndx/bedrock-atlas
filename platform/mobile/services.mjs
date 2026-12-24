@@ -11,14 +11,19 @@
 // segundo plano solo corre si se llama a `startBackgroundSync()`; `lifecycle` dice cuándo la
 // app se va al fondo o vuelve. Ninguno de los dos es parte de window.atlas.
 //
+// La web usa estos mismos servicios (platform/web/db-worker.mjs, ADR 0028): sin sincronización, y con
+// archivos .atlas.json que la ventana le pasa (`files`).
+//
 // Sin Node ni DOM: corre en el Worker del teléfono y en las pruebas con Node.
 
-import { MOBILE_CAPABILITIES } from '../../core/api/capabilities.mjs';
+import { MOBILE_CAPABILITIES, WEB_CAPABILITIES } from '../../core/api/capabilities.mjs';
 import { MIGRATIONS, createRepositories, getSchemaVersion, migrate, readableDbError } from '../../core/db/index.mjs';
 import { SYNC_RECOVERED_KEY } from '../../core/db/sync.mjs';
 import { gameVersionText } from '../../core/db/validate.mjs';
+import { assertKnownGenVersions, checkImportOptions, importWorldFile, previewWorldFile, worldFileText } from '../../core/db/world-files.mjs';
 import { cleanDeviceName, isDeviceId } from '../../core/sync/index.mjs';
 import { createPortSync } from '../../core/sync/port-sync.mjs';
+import { parseWorldFile } from '../../core/worlds/atlas-file.mjs';
 import { loadEngine, toSeed } from '../../engine/index.mjs';
 import { MOBILE_METHODS } from './methods.mjs';
 import { PHONE_FOLDER } from './sync-folder.mjs';
@@ -37,20 +42,16 @@ export const UNAVAILABLE = perLanguage(() => Object.freeze({
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-/** @param {keyof ReturnType<typeof UNAVAILABLE>} what  el mensaje se busca al fallar: el idioma puede cambiar */
-const unavailable = (what) => async () => {
-  throw new Error(UNAVAILABLE()[what]);
-};
-
 /**
  * @param {{
  *   db: any,
  *   now?: () => Date,
  *   appVersion?: string,
- *   platform?: 'android',
+ *   platform?: 'android'|'web',
  *   dataDir?: () => string,
  *   getEngine?: () => Promise<any>,
- *   safetyCopy?: ((kind: 'pre-migration'|'pre-gen-change'|'pre-sync'|'pre-delete') => Promise<void>)|null,
+ *   safetyCopy?: ((kind: 'pre-migration'|'pre-gen-change'|'pre-sync'|'pre-delete'|'pre-import') => Promise<void>)|null,
+ *   files?: { read: (file: string) => Promise<Uint8Array>, save: (file: string, text: string) => Promise<number> }|null,
  *   migrations?: readonly import('../../core/db/migrations.mjs').Migration[],
  *   folder?: import('../../core/sync/folder-port.mjs').FolderPort|null,
  *   google?: import('../../core/sync/folder-port.mjs').FolderPort|null,
@@ -63,6 +64,7 @@ const unavailable = (what) => async () => {
  *   - safetyCopy: copia interna de la base antes de migrar, de cambiar la generación de un mundo,
  *     de borrar un mundo o de aplicar el borrado de un mundo que llegó de otro dispositivo. Sin ella
  *     no se borra ningún mundo ni se cambia su generación.
+ *   - files: los archivos .atlas.json (createFilePort de host.mjs). null: la plataforma no los tiene, como Android.
  *   - folder: el plugin de la carpeta de sincronización (null: sin sincronización, como en el navegador).
  *   - google: la carpeta oculta de Google Drive (null: el teléfono no tiene los servicios de Google).
  *   - device: id de este dispositivo (guardado fuera de la base) y su nombre, del plugin. Sin un
@@ -77,6 +79,7 @@ export async function createMobileServices({
   dataDir = () => t('Almacenamiento privado de la app'),
   getEngine: loadEngineFn = loadEngine,
   safetyCopy = null,
+  files = null,
   migrations = MIGRATIONS,
   folder = null,
   google = null,
@@ -84,6 +87,11 @@ export async function createMobileServices({
   syncTiming = {},
 } = /** @type {any} */ ({})) {
   if (!db) throw new Error(t('Falta la base de datos'));
+  const web = platform === 'web';
+  /** @param {keyof ReturnType<typeof UNAVAILABLE>} what  el mensaje se busca al fallar: el idioma puede cambiar */
+  const unavailable = (what) => async () => {
+    throw new Error(web ? t('Esto no está en la versión web de la app.') : UNAVAILABLE()[what]);
+  };
   const latestSchema = migrations[migrations.length - 1].version;
   // Sin un id guardado fuera de la base no se sincroniza: dos dispositivos con el mismo id se pisarían.
   const deviceId = isDeviceId(device?.id) ? device.id : null;
@@ -170,6 +178,14 @@ export async function createMobileServices({
     }
   }
 
+  /** Lee y valida el archivo que eligió el usuario, sin cambiar nada. */
+  async function readWorldFile(file) {
+    if (typeof file !== 'string' || !file) throw new Error(t('Falta el archivo'));
+    const parsed = parseWorldFile(await files.read(file));
+    assertKnownGenVersions(parsed, new Set((await getEngine()).versions.map((v) => v.name)));
+    return parsed;
+  }
+
   const unsupportedUpdates = async () => ({
     state: /** @type {const} */ ('unsupported'),
     currentVersion: appVersion,
@@ -191,7 +207,7 @@ export async function createMobileServices({
             newestGenVersion: engine.versions[engine.versions.length - 1].name,
             dataDir: dataDir(),
             platform,
-            capabilities: { ...MOBILE_CAPABILITIES, googleDrive: Boolean(deviceId && google) },
+            capabilities: web ? WEB_CAPABILITIES : { ...MOBILE_CAPABILITIES, googleDrive: Boolean(deviceId && google) },
           };
         }),
       showInFolder: unavailable('showInFolder'),
@@ -248,9 +264,25 @@ export async function createMobileServices({
           r().worlds.remove(id);
         })),
 
-      export: unavailable('worldFiles'),
-      previewImport: unavailable('worldFiles'),
-      import: unavailable('worldFiles'),
+      export: files
+        ? (id, file) =>
+            exclusive(async () => {
+              if (typeof file !== 'string' || !file) throw new Error(t('Falta el archivo'));
+              const { text, counts } = worldFileText(r(), id, { appVersion, exportedAt: now().toISOString() });
+              return { file, sizeBytes: await files.save(file, text), counts };
+            })
+        : unavailable('worldFiles'),
+      previewImport: files ? (file) => exclusive(async () => previewWorldFile(r(), await readWorldFile(file))) : unavailable('worldFiles'),
+      import: files
+        ? (file, options) =>
+            afterChange(exclusive(async () => {
+              checkImportOptions(options);
+              return importWorldFile(r(), await readWorldFile(file), options, async () => {
+                await copyFirst('pre-import');
+                return null;
+              });
+            }))
+        : unavailable('worldFiles'),
     },
 
     marks: {
@@ -321,6 +353,7 @@ export async function createMobileServices({
       pickFolder: unavailable('dialogs'),
       saveFile: unavailable('dialogs'),
       openFile: unavailable('dialogs'),
+      deliverFile: unavailable('dialogs'),
     },
 
     /**

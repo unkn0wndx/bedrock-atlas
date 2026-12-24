@@ -7,7 +7,7 @@
 // en `window.atlas`, pero falla con un mensaje en español: la interfaz nunca se rompe.
 
 /**
- * @typedef {'desktop'|'android'} AppPlatform
+ * @typedef {'desktop'|'android'|'web'} AppPlatform  web: en el navegador o instalada desde él (ADR 0028)
  *
  * @typedef {object} Capabilities
  * @property {boolean} localWorlds    Buscar mundos del juego en esta PC (worlds.detectLocal).
@@ -21,10 +21,12 @@
  *   (dialog.pickFolder) y se guarda como permiso; se muestra con `sync.status().folderLabel`.
  * @property {boolean} googleDrive    Conectar con Google (sync.connectGoogle): en el teléfono hacen falta los
  *   servicios de Google; en el escritorio, que la app se haya compilado con sus credenciales (ADR 0019).
+ * @property {boolean} sync          Sincronizar con otros dispositivos (sync.*). La web no puede: no tiene carpetas ni,
+ *   por ahora, su propio permiso de Google (docs/web.md).
  * @property {boolean} windowZoom     Agrandar toda la app con Ctrl + y Ctrl - (app/electron/zoom.mjs).
  */
 
-export const CAPABILITY_KEYS = /** @type {const} */ (['localWorlds', 'worldFiles', 'backups', 'fileDialogs', 'showInFolder', 'updates', 'folderPaths', 'googleDrive', 'windowZoom']);
+export const CAPABILITY_KEYS = /** @type {const} */ (['localWorlds', 'worldFiles', 'backups', 'fileDialogs', 'showInFolder', 'updates', 'folderPaths', 'googleDrive', 'sync', 'windowZoom']);
 
 /** @type {Readonly<Capabilities>} */
 export const DESKTOP_CAPABILITIES = Object.freeze(
@@ -34,7 +36,13 @@ export const DESKTOP_CAPABILITIES = Object.freeze(
 /** El teléfono: el mapa, las estructuras, los marcadores, los mundos escritos a mano y la sincronización por carpeta. */
 /** @type {Readonly<Capabilities>} */
 export const MOBILE_CAPABILITIES = Object.freeze(
-  /** @type {Capabilities} */ (Object.fromEntries(CAPABILITY_KEYS.map((key) => [key, false]))),
+  /** @type {Capabilities} */ ({ ...Object.fromEntries(CAPABILITY_KEYS.map((key) => [key, false])), sync: true }),
+);
+
+/** La web: lo del teléfono, sin sincronización, con archivos .atlas.json y sus propias actualizaciones. */
+/** @type {Readonly<Capabilities>} */
+export const WEB_CAPABILITIES = Object.freeze(
+  /** @type {Capabilities} */ ({ ...MOBILE_CAPABILITIES, sync: false, worldFiles: true, updates: true }),
 );
 
 /**
@@ -53,5 +61,5 @@ export function capabilitiesOf(info) {
  * @returns {AppPlatform}
  */
 export function platformOf(info) {
-  return info?.platform === 'android' ? 'android' : 'desktop';
+  return info?.platform === 'android' || info?.platform === 'web' ? info.platform : 'desktop';
 }

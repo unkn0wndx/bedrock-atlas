@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CAPABILITY_KEYS, DESKTOP_CAPABILITIES, MOBILE_CAPABILITIES, capabilitiesOf, platformOf } from './capabilities.mjs';
+import { CAPABILITY_KEYS, DESKTOP_CAPABILITIES, MOBILE_CAPABILITIES, WEB_CAPABILITIES, capabilitiesOf, platformOf } from './capabilities.mjs';
 
 test('sin capacidades en app.info es el escritorio y puede todo', () => {
   for (const info of [undefined, null, {}, { version: '0.1.0' }]) {
@@ -16,7 +16,14 @@ test('el teléfono no tiene lo de la PC', () => {
   const info = { platform: 'android', capabilities: MOBILE_CAPABILITIES };
   assert.equal(platformOf(info), 'android');
   assert.deepEqual(capabilitiesOf(info), MOBILE_CAPABILITIES);
-  assert.ok(CAPABILITY_KEYS.every((key) => MOBILE_CAPABILITIES[key] === false));
+  assert.deepEqual(CAPABILITY_KEYS.filter((key) => MOBILE_CAPABILITIES[key]), ['sync']);
+});
+
+test('la web solo tiene archivos y actualizaciones', () => {
+  const info = { platform: 'web', capabilities: WEB_CAPABILITIES };
+  assert.equal(platformOf(info), 'web');
+  assert.deepEqual(capabilitiesOf(info), WEB_CAPABILITIES);
+  assert.deepEqual(CAPABILITY_KEYS.filter((key) => WEB_CAPABILITIES[key]).sort(), ['updates', 'worldFiles']);
 });
 
 test('una llave que falta o no es true cuenta como false, y las desconocidas se ignoran', () => {

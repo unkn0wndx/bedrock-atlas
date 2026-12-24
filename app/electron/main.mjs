@@ -291,6 +291,10 @@ const MAIN_HANDLERS = {
   'dialog.pickFolder': (event) => pickFolder(event),
   'dialog.saveFile': (event, options) => saveFile(event, options),
   'dialog.openFile': (event, options) => openFile(event, options),
+  // Solo la web entrega archivos así: aquí worlds.export ya lo dejó donde el usuario eligió.
+  'dialog.deliverFile': () => {
+    throw new Error(t('Esta función todavía no está disponible ({name}).', { name: 'dialog.deliverFile' }));
+  },
   'app.showInFolder': (_event, filePath) => showInFolder(filePath),
   'updates.status': () => lifecycle.updater.status(),
   'updates.check': () => lifecycle.updater.check(),

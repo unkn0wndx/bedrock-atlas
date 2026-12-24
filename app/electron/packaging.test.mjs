@@ -37,13 +37,14 @@ test('el instalador lleva la UI compilada y el motor, y deja fuera las pruebas',
   }
 });
 
-test('lo de la app de Android no entra en el instalador', () => {
+test('lo de la app de Android y lo de la web no entran en el instalador', () => {
   assert.ok(builderConfig.includes('- "!platform/mobile/**/*"'), 'falta excluir platform/mobile');
+  assert.ok(builderConfig.includes('- "!platform/web/**/*"'), 'falta excluir platform/web');
   const block = builderConfig.match(/^files:\n((?:\s+-.*\n|\s*#.*\n)+)/m)?.[1] ?? '';
   // Solo las entradas, sin los comentarios.
   const files = block.split('\n').filter((line) => line.trim().startsWith('-')).join('\n');
   assert.ok(files, 'no encontré la lista files');
-  for (const path of ['app/mobile', 'app/android', 'capacitor.config.json', 'dist-android']) {
+  for (const path of ['app/mobile', 'app/android', 'app/web', 'capacitor.config.json', 'dist-android', 'dist-web']) {
     assert.equal(files.includes(path), false, `${path} no debería estar en files`);
   }
   assert.equal(files.includes('- app/**'), false, 'app/ entero metería lo de Android');

@@ -3,12 +3,13 @@
 //
 // Uso: npm run icon
 // Escribe build/icon.png (256 px) y build/icon.ico (16 a 256 px), que usa electron-builder
-// para el .exe, el instalador y los accesos directos.
+// para el .exe, el instalador y los accesos directos, y los de la versión web en
+// app/web/public/icons/ (cuadrados completos: cada sistema les recorta las esquinas).
 //
 // No usa dependencias: cada tamaño se dibuja aparte con funciones de distancia (así los
 // tamaños chicos salen nítidos y con el trazo más grueso, en vez de achicar el de 256).
 
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
@@ -80,16 +81,20 @@ function convexPolygonDistance(px, py, points) {
   return inside ? -min : min;
 }
 
-/** Dibuja el ícono a `size` píxeles. Devuelve RGBA sin premultiplicar. */
-export function renderIcon(size) {
+/**
+ * Dibuja el ícono a `size` píxeles. Devuelve RGBA sin premultiplicar.
+ * full: el fondo llega hasta los bordes, sin esquinas redondas ni transparencia, y el cubo mide `cube`
+ * veces el ícono.
+ */
+export function renderIcon(size, { full = false, cube = 0.62 } = {}) {
   // 0 en 16 px, 1 en 256 px: los tamaños chicos llevan menos margen y trazo más grueso.
   const t = clamp01((Math.log2(size) - 4) / 4);
-  const margin = size * lerp(0, 0.04, t);
+  const margin = full ? 0 : size * lerp(0, 0.04, t);
   const half = size / 2 - margin;
-  const radius = size * lerp(0.19, 0.22, t);
-  const border = size >= 32 ? Math.max(1, size / 128) : 0;
+  const radius = full ? 0 : size * lerp(0.19, 0.22, t);
+  const border = !full && size >= 32 ? Math.max(1, size / 128) : 0;
   const strokeUnits = lerp(2.2, 1.8, t);
-  const cubeHeight = size * lerp(0.8, 0.62, t);
+  const cubeHeight = size * lerp(0.8, cube, t);
   let scale = cubeHeight / (20 + strokeUnits); // píxeles por unidad del logo
   let strokePx = strokeUnits * scale;
   let cx = size / 2;
@@ -126,7 +131,7 @@ export function renderIcon(size) {
       };
 
       const tileDist = roundedRectDistance(px, py, c, c, half, radius);
-      const tile = coverage(tileDist);
+      const tile = full ? 1 : coverage(tileDist);
       if (tile > 0) {
         const v = clamp01((py - margin) / (2 * half));
         over(BG_TOP.map((ch, i) => lerp(ch, BG_BOTTOM[i], v)), tile);
@@ -254,5 +259,16 @@ if (runDirectly) {
   const big = images.find((x) => x.size === 256);
   writeFileSync(new URL('icon.png', import.meta.url), encodePng(256, big.rgba));
   writeFileSync(new URL('icon.ico', import.meta.url), encodeIco(images));
+  const web = new URL('../app/web/public/icons/', import.meta.url);
+  mkdirSync(web, { recursive: true });
+  // En el "maskable", Android puede recortar un círculo del 80 %: el cubo va más chico para que quepa.
+  for (const [name, size, options] of [
+    ['apple-touch-icon', 180, { full: true }],
+    ['icon-192', 192, {}],
+    ['icon-512', 512, {}],
+    ['maskable-512', 512, { full: true, cube: 0.5 }],
+  ]) {
+    writeFileSync(new URL(`${name}.png`, web), encodePng(size, renderIcon(size, options)));
+  }
   console.log(`Listo: ${OUT_DIR}icon.png y icon.ico (${ICO_SIZES.join(', ')} px)`);
 }

@@ -17,6 +17,8 @@
     "build:ui": "vite build --config ui/vite.config.mjs",
     "dev:android-ui": "vite --config app/mobile/vite.config.mjs",
     "build:android-ui": "vite build --config app/mobile/vite.config.mjs",
+    "build:web": "vite build --config app/web/vite.config.mjs",
+    "serve:web": "node app/web/serve.mjs",
     "probe": "node engine/test/probe.mjs",
     "dev": "node app/electron/dev.mjs",
     "start": "npm run build:ui && electron .",

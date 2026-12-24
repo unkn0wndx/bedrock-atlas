@@ -1,5 +1,5 @@
 // window.atlas del teléfono: cada método viaja por postMessage al Worker de los datos
-// (platform/mobile/db-worker.mjs). Es lo mismo que hace el preload de Electron con el IPC:
+// (platform/mobile/db-worker.mjs; en la web, platform/web/db-worker.mjs). Es lo mismo que hace el preload de Electron con el IPC:
 // la lista de métodos sale del contrato (MOBILE_METHODS) y los errores llegan como texto.
 //
 // Además, la ventana hace lo que el Worker no puede: llamar al plugin nativo de la carpeta de
@@ -8,8 +8,7 @@
 // directamente: abren el selector de carpetas de Android y la ventana de Google.
 
 import { serveHostRequest } from '../../platform/mobile/host.mjs';
-import { MOBILE_METHODS, WINDOW_METHODS } from '../../platform/mobile/methods.mjs';
-import { createStorageCare } from './storage-care.mjs';
+import { MOBILE_METHODS } from '../../platform/mobile/methods.mjs';
 import { perLanguage, t } from '../../core/i18n/index.mjs';
 
 const WORKER_FAILED = perLanguage(() => t('No se pudo iniciar la parte de la app que guarda tus datos.'));
@@ -21,11 +20,18 @@ const SAVES = ['worlds.add', 'markers.create', 'marks.set'];
  * Arma un objeto con la forma de window.atlas que habla con `port` (un Worker o algo con
  * `postMessage` y `onmessage`/`onerror`). Sin DOM: se prueba con Node.
  * @param {{ postMessage: (msg: any) => void, onmessage: any, onerror?: any }} port
- * @param {{ host?: Record<string, (...args: any[]) => Promise<any>>|null, storageCare?: ReturnType<typeof createStorageCare>|null }} [options]
+ * @param {{
+ *   host?: Record<string, (...args: any[]) => Promise<any>>|null,
+ *   storageCare?: ReturnType<typeof import('./storage-care.mjs').createStorageCare>|null,
+ *   methods?: readonly string[],
+ *   own?: Record<string, (...args: any[]) => Promise<any>>,
+ * }} [options]
  *   host: las operaciones del plugin de la carpeta (app/mobile/folder-access.mjs), o null si no hay.
+ *   methods: los del contrato que tiene la plataforma; own: los que atiende la ventana sin pasar por el
+ *   Worker (la web: archivos y actualizaciones).
  *   storageCare: si el sistema cuida los datos. Solo la ventana lo puede pedir; se agrega a `app.info()`.
  */
-export function createWorkerAtlas(port, { host = null, storageCare = null } = {}) {
+export function createWorkerAtlas(port, { host = null, storageCare = null, methods = MOBILE_METHODS, own = {} } = {}) {
   let nextId = 1;
   /** @type {Map<number, { resolve: (v: any) => void, reject: (e: Error) => void }>} */
   const pending = new Map();
@@ -58,21 +64,22 @@ export function createWorkerAtlas(port, { host = null, storageCare = null } = {}
     pending.clear();
   };
 
-  /** Métodos que atiende la ventana (con el plugin), si lo hay. */
+  /** Métodos que atiende la ventana en lugar del Worker: usan un plugin nativo o algo del navegador. */
   const local = {
-    'dialog.pickFolder': host?.pickFolder ? () => host.pickFolder() : null,
-    'sync.connectGoogle': host?.connectGoogle ? () => host.connectGoogle() : null,
+    ...own,
+    ...(host?.pickFolder && { 'dialog.pickFolder': () => host.pickFolder() }),
+    ...(host?.connectGoogle && { 'sync.connectGoogle': () => host.connectGoogle() }),
   };
 
   const api = {};
-  for (const name of MOBILE_METHODS) {
+  for (const name of methods) {
     const [ns, fn] = name.split('.');
     api[ns] ??= {};
-    const own = WINDOW_METHODS.includes(name) ? local[name] : null;
-    if (own) {
+    const inWindow = local[name];
+    if (inWindow) {
       api[ns][fn] = async (...args) => {
         try {
-          return await own(...args);
+          return await inWindow(...args);
         } catch (error) {
           throw new Error(error?.message || t('Algo falló en el teléfono.'));
         }
@@ -122,17 +129,4 @@ export function notifyWorker(port, name) {
   } catch {
     // el Worker ya no está
   }
-}
-
-/**
- * Crea el Worker de los datos y deja window.atlas listo antes de cargar la interfaz.
- * @param {{ host?: Record<string, (...args: any[]) => Promise<any>>|null }} [options]
- * @returns {{ atlas: any, worker: Worker }}
- */
-export function installMobileAtlas({ host = null } = {}) {
-  const worker = new Worker(new URL('../../platform/mobile/db-worker.mjs', import.meta.url), { type: 'module', name: 'atlas-datos' });
-  const storageCare = createStorageCare(navigator.storage);
-  storageCare.ask();
-  window.atlas = createWorkerAtlas(worker, { host, storageCare });
-  return { atlas: window.atlas, worker };
 }

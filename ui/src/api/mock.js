@@ -754,6 +754,9 @@ export function createMockAtlas(options = {}) {
         // En el navegador no hay selector de archivos: se ofrece el último que se exportó.
         return lastFile;
       },
+      async deliverFile() {
+        return 'downloaded'; // solo la web lo usa
+      },
     },
   };
 }

@@ -1,7 +1,7 @@
-// El contrato (core/api/contract.mjs), probado igual contra las tres implementaciones: el
-// escritorio, el teléfono y la API en memoria con la que se desarrolla la interfaz (ADR 0005).
+// El contrato (core/api/contract.mjs), probado igual contra cada implementación: el
+// escritorio, el teléfono, la web y la API en memoria con la que se desarrolla la interfaz (ADR 0005).
 //
-// Aquí va lo que las tres deben cumplir. Lo propio de cada una se prueba junto a ella. Cada una
+// Aquí va lo que todas deben cumplir. Lo propio de cada una se prueba junto a ella. Cada una
 // abre sin datos, con un reloj que avanza un segundo cada vez que se lee.
 
 import assert from 'node:assert/strict';
@@ -11,6 +11,8 @@ import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { createWorkerAtlas } from '../app/mobile/bridge.mjs';
+import { fakeDocument } from '../app/web/fake-document.test-helper.mjs';
+import { createWebFiles } from '../app/web/files.mjs';
 import { API_METHODS, MAIN_PROCESS_METHODS } from '../core/api/contract.mjs';
 import { capabilitiesOf } from '../core/api/capabilities.mjs';
 import { formatBackupName } from '../core/backup/index.mjs';
@@ -19,6 +21,8 @@ import { loadEngine } from '../engine/index.mjs';
 import { createMockAtlas } from '../ui/src/api/mock.js';
 import { createServices } from './desktop/services.mjs';
 import { createMobileServices, dispatch } from './mobile/services.mjs';
+import { createFilePort, serveHostRequest } from './mobile/host.mjs';
+import { WEB_METHODS } from './mobile/methods.mjs';
 import { openMemoryDatabase } from './mobile/sqlite.mjs';
 
 const PNG = Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82, 7, 7, 7);
@@ -49,6 +53,26 @@ async function openDesktop() {
   return { atlas: services, folder: join(root, 'OneDrive', 'Bedrock Atlas', 'Respaldos') };
 }
 
+/**
+ * La ventana y el Worker se pasan copias, igual que en la app (app/mobile/bridge.mjs).
+ * @param {object} options  lo propio de la plataforma para los servicios
+ * @param {object} [windowSide]  lo que atiende la ventana (createWorkerAtlas)
+ */
+async function openWorker(options, windowSide) {
+  const services = await createMobileServices({ db: openMemoryDatabase(sqlite3), now: clock(), getEngine: async () => engine, safetyCopy: async () => {}, ...options });
+  const port = {
+    onmessage: null,
+    postMessage(msg) {
+      const { id, method, args } = structuredClone(msg);
+      dispatch(services, method, args).then(
+        (value) => port.onmessage({ data: structuredClone({ id, ok: true, value }) }),
+        (error) => port.onmessage({ data: { id, ok: false, error: { message: error.message } } }),
+      );
+    },
+  };
+  return createWorkerAtlas(port, windowSide);
+}
+
 const IMPLEMENTATIONS = {
   escritorio: {
     skip: MAIN_PROCESS_METHODS,
@@ -66,29 +90,34 @@ const IMPLEMENTATIONS = {
       return { atlas, other: `${folder} nueva`, untouched: () => !existsSync(folder) };
     },
   },
-  // Por el mismo camino que en la app: la ventana y el Worker se pasan copias (app/mobile/bridge.mjs).
   teléfono: {
     skip: [],
-    async open() {
-      const services = await createMobileServices({
-        db: openMemoryDatabase(sqlite3),
-        now: clock(),
-        getEngine: async () => engine,
-        safetyCopy: async () => {},
+    missing: { methods: ['worlds.export', 'worlds.previewImport', 'worlds.import'], message: /teléfono/ },
+    open: () =>
+      openWorker({
         device: { id: DEVICE, name: 'Teléfono de prueba' },
         folder: /** @type {any} */ ({ access: async () => false }),
-      });
-      const port = {
-        onmessage: null,
-        postMessage(msg) {
-          const { id, method, args } = structuredClone(msg);
-          dispatch(services, method, args).then(
-            (value) => port.onmessage({ data: structuredClone({ id, ok: true, value }) }),
-            (error) => port.onmessage({ data: { id, ok: false, error: { message: error.message } } }),
-          );
-        },
+      }),
+  },
+  web: {
+    skip: API_METHODS.filter((m) => m.startsWith('sync.')),
+    missing: { methods: ['dialog.pickFolder', 'app.showInFolder'], message: /versión web/ },
+    async open() {
+      const page = fakeDocument();
+      const files = createWebFiles({ document: page.document, navigator: {}, links: page.links, setTimer: () => 0 });
+      const call = async (op, ...args) => {
+        const reply = structuredClone(await serveHostRequest(files.host, structuredClone({ kind: 'host', id: 1, op, args })));
+        if (!reply.ok) throw new Error(reply.error.message);
+        return reply.value;
       };
-      return createWorkerAtlas(port);
+      return Object.assign(await openWorker({ platform: 'web', files: createFilePort(call) }, { methods: WEB_METHODS, own: files.own }), { page });
+    },
+    exportTo: (atlas) => atlas.dialog.saveFile({ defaultName: 'mundo.atlas.json' }),
+    /** Se descarga, y después se elige ese mismo archivo. */
+    async carry(atlas, file) {
+      assert.equal(await atlas.dialog.deliverFile(file), 'downloaded');
+      atlas.page.choose(atlas.page.downloads.at(-1).file);
+      return atlas.dialog.openFile();
     },
   },
   memoria: {
@@ -390,6 +419,10 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
 
     test('la sincronización empieza apagada', async () => {
       const atlas = await impl.open();
+      if (impl.skip.includes('sync.status')) {
+        assert.equal(atlas.sync, undefined, 'la interfaz la esconde por su ausencia');
+        return;
+      }
       const status = await atlas.sync.status();
       assert.deepEqual([status.state, status.folder, status.lastSyncAt, status.lastError, status.revision, status.devices, status.joined], ['off', null, null, null, 0, [], []]);
       await assert.rejects(atlas.sync.now(), /apagada/);
@@ -406,14 +439,37 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       structuredClone(again);
     });
 
+    if (!impl.missing?.methods.includes('worlds.export')) {
+      const exportTo = impl.exportTo ?? (async () => join(tmpRoot(), 'mundo'));
+      test('exportar un mundo y traerlo de vuelta', async () => {
+        const { atlas, world } = await setup();
+        await atlas.marks.set(world.id, { ...VILLAGE, status: 'found', note: 'Con herrero', genVersion: GEN });
+        await atlas.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 0, z: 0 });
+        const { file: exported, counts } = await atlas.worlds.export(world.id, await exportTo(atlas));
+        assert.match(exported, /mundo\.atlas\.json$/);
+        const file = impl.carry ? await impl.carry(atlas, exported) : exported;
+        assert.deepEqual(counts, { marks: 1, markers: 1, snapshots: 0 });
+        const preview = await atlas.worlds.previewImport(file);
+        assert.deepEqual([preview.world.name, preview.counts, preview.sameSeed], [world.name, counts, [{ id: world.id, name: world.name }]]);
+        const made = await atlas.worlds.import(file, { mode: 'new' });
+        assert.notEqual(made.world.id, world.id);
+        assert.deepEqual([made.mode, made.added, made.updated], ['new', counts, { marks: 0, markers: 0 }]);
+        const merged = await atlas.worlds.import(file, { mode: 'merge', targetWorldId: world.id });
+        assert.deepEqual([merged.added, merged.updated], [{ marks: 0, markers: 0, snapshots: 0 }, { marks: 0, markers: 0 }]);
+        if (impl.withUnreadableBackup) assert.deepEqual((await atlas.backups.list()).map((b) => b.kind), ['pre-import', 'pre-import']);
+        await assert.rejects(atlas.worlds.import(file, { mode: 'otro' }), /Elige/);
+        await assert.rejects(atlas.worlds.export('nada', await exportTo(atlas)), /No existe ese mundo/);
+      });
+    }
+
     if (!impl.withUnreadableBackup) {
       test('lo que esta plataforma no tiene falla con un mensaje', async () => {
         const atlas = await impl.open();
         const caps = capabilitiesOf(await atlas.app.info());
-        assert.deepEqual([caps.backups, caps.worldFiles, caps.localWorlds], [false, false, false]);
-        for (const method of ['backups.status', 'backups.list', 'backups.create', 'backups.restore', 'worlds.detectLocal', 'worlds.export', 'worlds.previewImport', 'worlds.import']) {
+        assert.deepEqual([caps.backups, caps.worldFiles, caps.localWorlds], [false, !impl.missing.methods.includes('worlds.export'), false]);
+        for (const method of ['backups.status', 'backups.list', 'backups.create', 'backups.restore', 'worlds.detectLocal', ...impl.missing.methods]) {
           const [group, fn] = method.split('.');
-          await assert.rejects(atlas[group][fn]('x', 'y'), /teléfono/, method);
+          await assert.rejects(atlas[group][fn]('x', 'y'), impl.missing.message, method);
         }
       });
       return;
@@ -484,25 +540,6 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       const made = await atlas.backups.create();
       assert.deepEqual(await atlas.backups.list(), [made]);
       assert.equal((await atlas.backups.status()).lastResult, 'ok');
-    });
-
-    test('exportar un mundo y traerlo de vuelta', async () => {
-      const { atlas, world } = await setup();
-      await atlas.marks.set(world.id, { ...VILLAGE, status: 'found', note: 'Con herrero', genVersion: GEN });
-      await atlas.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 0, z: 0 });
-      const { file, counts } = await atlas.worlds.export(world.id, join(tmpRoot(), 'mundo'));
-      assert.match(file, /mundo\.atlas\.json$/);
-      assert.deepEqual(counts, { marks: 1, markers: 1, snapshots: 0 });
-      const preview = await atlas.worlds.previewImport(file);
-      assert.deepEqual([preview.world.name, preview.counts, preview.sameSeed], [world.name, counts, [{ id: world.id, name: world.name }]]);
-      const made = await atlas.worlds.import(file, { mode: 'new' });
-      assert.notEqual(made.world.id, world.id);
-      assert.deepEqual([made.mode, made.added, made.updated], ['new', counts, { marks: 0, markers: 0 }]);
-      const merged = await atlas.worlds.import(file, { mode: 'merge', targetWorldId: world.id });
-      assert.deepEqual([merged.added, merged.updated], [{ marks: 0, markers: 0, snapshots: 0 }, { marks: 0, markers: 0 }]);
-      assert.deepEqual((await atlas.backups.list()).map((b) => b.kind), ['pre-import', 'pre-import']);
-      await assert.rejects(atlas.worlds.import(file, { mode: 'otro' }), /Elige/);
-      await assert.rejects(atlas.worlds.export('nada', join(tmpRoot(), 'x')), /No existe ese mundo/);
     });
   });
 }
