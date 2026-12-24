@@ -371,7 +371,7 @@
 }
 .map-tool-point-label {
   position: absolute;
-  left: 18px;
+  left: var(--from-point);
   top: -11px;
   padding: 2px 7px;
   border-radius: 6px;
@@ -381,6 +381,20 @@
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+}
+.map-tool-point-label[data-side='left'] {
+  left: auto;
+  right: var(--from-point);
+}
+.map-tool-point-label[data-side='below'],
+.map-tool-point-label[data-side='above'] {
+  left: 0;
+  top: var(--from-point);
+  transform: translateX(-50%);
+}
+.map-tool-point-label[data-side='above'] {
+  top: auto;
+  bottom: var(--from-point);
 }
 
 /* Lo más cercano: un aro, para que el pin de la estructura se siga viendo adentro. */
@@ -401,9 +415,6 @@
   background: #8fe388;
   box-shadow: 0 0 0 2px #0b0f0d;
 }
-.map-tool-point[data-variant='hit'] .map-tool-point-label {
-  left: 32px;
-}
 /* Dónde hacer mi base: el lugar que se ve, con una casa, y los demás con su número. */
 .map-tool-point[data-variant='base'] .map-tool-point-mark {
   left: -17px;
@@ -414,9 +425,6 @@
   background: #2f9e44;
   color: #ffffff;
   box-shadow: 0 0 0 2px #0b0f0d;
-}
-.map-tool-point[data-variant='base'] .map-tool-point-label {
-  left: 24px;
 }
 .map-tool-point[data-variant='place'] .map-tool-point-mark {
   background: #8fe388;
@@ -441,9 +449,6 @@
   background: #ffffff;
   clip-path: polygon(50% 0, 96% 100%, 50% 76%, 4% 100%);
 }
-.map-tool-point[data-variant='me'] .map-tool-point-label {
-  left: 24px;
-}
 /* Un portal de la otra dimensión, en el punto que le toca en esta. */
 .map-tool-point[data-variant='far-portal'] .map-tool-point-mark {
   width: 18px;
@@ -453,12 +458,6 @@
   border-radius: 4px;
   border-color: #b48cff;
   background: #0b0f0d;
-}
-/* Su nombre va abajo: a un lado taparía la línea al portal que está cerca. */
-.map-tool-point[data-variant='far-portal'] .map-tool-point-label {
-  left: 0;
-  top: 13px;
-  transform: translateX(-50%);
 }
 
 /* El chunk de slimes: borde verde y un poco de relleno, aunque la capa de slimes esté apagada. */

@@ -14,11 +14,10 @@
 // Estilos en screens/map/map-tools.css.
 
 import { Glyph, ICONS } from './icons.jsx';
+import { LABEL_GAP, markRadius, placeLabels } from './tool-labels.mjs';
 
 /** Una línea más corta que esto en pantalla no lleva etiqueta (no cabría). */
 const MIN_LABEL_PX = 72;
-/** Dos etiquetas de punto más cerca que esto se encimarían: se deja la primera. */
-const LABEL_GAP_PX = 30;
 /** Un área más chica que esto en pantalla se dibuja como un aro (no se vería). */
 const MIN_AREA_PX = 14;
 
@@ -30,22 +29,25 @@ const POINT_GLYPH = { portal: ICONS.portal, 'nether-portal': ICONS.portal, base:
  *   px: (x: number) => number,
  *   pz: (z: number) => number,
  *   bpp: number,
+ *   area: import('./tool-labels.mjs').Box,
+ *   taken: import('./tool-labels.mjs').Box[],
  * }} props
+ *   area: lo que se ve del mapa; taken: los botones y la leyenda que lo tapan. En los pixeles de px y pz.
  */
-export default function ToolLayer({ shapes, px, pz, bpp }) {
+export default function ToolLayer({ shapes, px, pz, bpp, area, taken }) {
   if (!shapes?.length) return null;
   const lines = shapes.filter((s) => s.kind === 'line');
   const areas = shapes.filter((s) => s.kind === 'area');
   const points = shapes.filter((s) => s.kind === 'point');
 
-  // Las etiquetas de los puntos no se enciman: si dos quedan juntas, se ve la primera.
-  const labeled = [];
-  const showLabel = points.map((p) => {
-    if (!p.label) return false;
-    const at = { x: px(p.x), y: pz(p.z) };
-    if (labeled.some((q) => Math.abs(q.x - at.x) < LABEL_GAP_PX * 2 && Math.abs(q.y - at.y) < LABEL_GAP_PX)) return false;
-    labeled.push(at);
-    return true;
+  const at = (p) => ({ x: px(p.x), y: pz(p.z) });
+  const { sides, spots } = placeLabels({
+    points: points.map((p) => ({ id: p.id, ...at(p), variant: p.variant, label: p.label })),
+    lines: lines
+      .map((l) => ({ id: l.id, from: at(l.from), to: at(l.to), label: l.label }))
+      .filter((l) => Math.hypot(l.to.x - l.from.x, l.to.y - l.from.y) >= MIN_LABEL_PX),
+    area,
+    taken,
   });
 
   return (
@@ -75,21 +77,22 @@ export default function ToolLayer({ shapes, px, pz, bpp }) {
         </svg>
       )}
       {lines.map((l) => {
-        if (!l.label) return null;
-        const a = { x: px(l.from.x), y: pz(l.from.z) };
-        const b = { x: px(l.to.x), y: pz(l.to.z) };
-        if (Math.hypot(b.x - a.x, b.y - a.y) < MIN_LABEL_PX) return null;
-        return (
-          <span key={`label-${l.id}`} className="map-tool-line-label" data-variant={l.variant} style={{ left: (a.x + b.x) / 2, top: (a.y + b.y) / 2 }} aria-hidden="true">
+        const spot = spots.get(l.id);
+        return spot ? (
+          <span key={`label-${l.id}`} className="map-tool-line-label" data-variant={l.variant} style={{ left: spot.x, top: spot.y }} aria-hidden="true">
             {l.label}
           </span>
-        );
+        ) : null;
       })}
 
-      {points.map((p, i) => (
+      {points.map((p) => (
         <span key={p.id} className="map-tool-point" data-variant={p.variant} data-id={p.id} style={{ left: px(p.x), top: pz(p.z) }} aria-hidden="true">
           <span className="map-tool-point-mark">{POINT_GLYPH[p.variant] && <Glyph d={POINT_GLYPH[p.variant]} size={14} strokeWidth={2.4} />}{p.text}</span>
-          {showLabel[i] && <span className="map-tool-point-label">{p.label}</span>}
+          {sides.has(p.id) && (
+            <span className="map-tool-point-label" data-side={sides.get(p.id)} style={{ '--from-point': `${markRadius(p.variant) + LABEL_GAP}px` }}>
+              {p.label}
+            </span>
+          )}
         </span>
       ))}
     </>
