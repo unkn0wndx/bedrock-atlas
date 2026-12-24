@@ -65,7 +65,7 @@ Las alturas (`heights()`, la capa Relieve) se comparan con la casilla Terrain de
 
 Las fortalezas salen en el probe separadas en "aldea" y "cuadrícula" (ver "Lo que sabemos del motor" en AGENTS.md). Las de la cuadrícula quedan a más de 1100 bloques del origen: usa `--radius=3000` o más para verlas.
 
-Si coincide, agrega una fixture nueva en `engine/test/fixtures/` para esa versión (mismo formato que las existentes). Cualquier tipo que acepte `structures()` sirve como clave de `expect`, incluido `stronghold`.
+Si coincide, agrega una fixture nueva en `engine/test/fixtures/` para esa versión (mismo formato que las existentes) y su nombre a la lista de `engine/test/published-versions.test.mjs`: las generaciones y los tipos de estructura que ya salieron no se pueden quitar, porque hay mundos y marcas guardados con ellos. Cualquier tipo que acepte `structures()` sirve como clave de `expect`, incluido `stronghold`.
 
 ## 6. Versiones en la app
 

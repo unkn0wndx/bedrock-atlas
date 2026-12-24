@@ -31,6 +31,11 @@ core/                   Dominio sin dependencias de plataforma (corre igual en e
 app/electron/           Proceso principal, preload (expone window.atlas) y lanzador de desarrollo
   quit.mjs              Cierre: espera el respaldo y deja volver a abrir la app mientras tanto
   recover-database.mjs  Pregunta qué hacer si atlas.db está dañada (ADR 0015)
+  lifecycle.mjs         Lo que corre solo: respaldo al cerrar, sincronización, respaldos y búsqueda de versiones
+  updater.mjs           Actualizaciones con electron-updater (ADR 0007)
+  path-guard.mjs        La ventana solo puede usar archivos y carpetas que se eligieron en un diálogo
+  csp.mjs, zoom.mjs     Qué puede cargar la ventana; Ctrl +, Ctrl - y Ctrl 0
+  smoke.mjs             La prueba de humo: pantallas, mapa, una marca y el tamaño de la app
 app/mobile/             Entrada del teléfono: window.atlas sobre un Worker, botón Atrás, Vite y comandos android:*
 app/android/            Proyecto nativo de Android (Capacitor). Sus carpetas build/ no se suben
 capacitor.config.json   Id, nombre y carpeta de la UI del teléfono (dist-android/)
@@ -59,10 +64,13 @@ site/                   Página pública en inglés y español, con la política
 scripts/
   i18n.mjs              Qué texto falta traducir; ordena los diccionarios (`npm run i18n`)
   google-client.mjs     Pone las credenciales de Google al armar el instalador en GitHub Actions (docs/release.md)
+  release-check.mjs     Revisa la app armada y los archivos de una versión antes de publicarla
   android-signing-setup.ps1  Crea la llave de firma del APK y sube los secretos (se corre una vez; docs/release.md)
 docs/
   architecture.md       Capas, modelo de datos, respaldos, sincronización
   engine-update.md      Procedimiento para actualizar el motor
+  tools.md              Las herramientas del mapa: qué calculan y de dónde salen los datos
+  guides/               De dónde salió cada dato de las guías del juego, una por guía
   roadmap.md            Fases y criterios de "terminado"
   release.md            Instalador, actualizaciones y cómo publicar una versión
   android.md            App de Android: compilar, probar, datos y lo que falta (sincronización, APK en CI)

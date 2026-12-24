@@ -19,7 +19,7 @@
 ```
 
 - **engine** solo calcula: biomas, estructuras, spawn. No guarda nada.
-- **core** define las interfaces que cada plataforma implementa (`Storage`, `BackupTarget`, `WorldSource`) y toda la lógica que no depende de dónde corre.
+- **core** define el contrato que cada plataforma implementa (`core/api/contract.mjs`) y toda la lógica que no depende de dónde corre. `core/layers.test.mjs` revisa que ni él ni el motor importen algo de fuera.
 - **platform/desktop** (Electron): el proceso principal abre la base SQLite, lee mundos de la carpeta del juego y escribe respaldos. El renderer (UI) le habla por IPC con una API tipada y limitada (`contextIsolation`, sin `nodeIntegration`).
 - **platform/mobile** (Android con Capacitor): la base es sqlite-wasm en OPFS, dentro de un Web Worker. La ventana le habla por `postMessage` con el mismo contrato. Lo que el teléfono no tiene (mundos de la PC, respaldos en carpeta, archivos, actualizaciones) lo dice `app.info().capabilities` y la interfaz lo esconde. La sincronización usa un plugin propio para la carpeta compartida. Detalles: [ADR 0010](decisions/0010-app-de-android.md), [ADR 0011](decisions/0011-sincronizacion-en-el-telefono.md) y [`android.md`](android.md).
 - El motor corre en un **Web Worker** del renderer para generar los cuadros del mapa sin trabar la interfaz.
@@ -52,7 +52,7 @@ Dónde va cada ícono, qué se junta en un grupo, qué hay bajo el cursor y a d�
 
 Una sola base, `atlas.db`, en la carpeta de datos de la app (`app.getPath('userData')`). La abre `platform/desktop/database.mjs` con el `node:sqlite` integrado, en modo WAL y con llaves foráneas activas; `core/db/` recibe la conexión ya abierta y no importa nada de Node (ADR 0003). Seeds y versiones son texto, nunca ids del motor (AGENTS.md, reglas 2 y 3). Decisiones y porqués: [ADR 0004](decisions/0004-datos-y-respaldos.md).
 
-El esquema vive en `core/db/migrations.mjs` (versión 3). Resumido:
+El esquema vive en `core/db/migrations.mjs` (versión 4). Una migración que ya salió no se edita: `core/db/published-migrations.test.mjs` guarda la huella de cada una. Resumido:
 
 ```sql
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -174,9 +174,9 @@ Lo que se respalda es lo que no se puede recalcular: `atlas.db`, que ya incluye 
 
 Un mundo con todo lo que el usuario anotó, en un archivo que se puede copiar, mandar o guardar en una memoria USB. Decisión y alternativas: [ADR 0006](decisions/0006-exportar-e-importar-mundos.md). El formato vive en `core/worlds/atlas-file.mjs` (sin Node ni DOM, para que el teléfono use lo mismo); la escritura en `core/db/transfer.mjs` y `platform/desktop/services.mjs`.
 
-### Formato 1
+### Formatos 1 y 2
 
-JSON en UTF-8, con sangría de dos espacios:
+Son iguales. Se escribe `2` si el mundo es de una plataforma que las apps 0.5.0 y anteriores no conocen (PlayStation, Switch o teléfono) y `1` si no, para que esas apps lean lo que entienden y con lo demás pidan actualizar (`platformFileFormat`, [ADR 0016](decisions/0016-mundos-de-cualquier-plataforma.md)). JSON en UTF-8, con sangría de dos espacios:
 
 ```json
 {
@@ -243,7 +243,7 @@ Se sincronizan los mundos (nombre, seed, plataforma, versión del juego, generac
 - El archivo se reescribe si cambió su contenido o si alguien lo tocó desde afuera (vacío, dañado o viejo). Si está ocupado se intenta de nuevo, también al cerrar. Apagar la sincronización no borra nada de la carpeta.
 - La carpeta se crea solo al elegirla. Si después falta, el estado es un error: nunca se crea otra vacía.
 
-Formato 1 (`SYNC_FILE_FORMAT`), JSON en UTF-8 con las listas ordenadas:
+Formatos 1 y 2, con la misma regla que el [archivo de un mundo](#formatos-1-y-2): `2` si algún mundo es de una plataforma nueva (`SYNC_FILE_FORMAT` es el más nuevo que se sabe leer). JSON en UTF-8 con las listas ordenadas:
 
 ```json
 {
