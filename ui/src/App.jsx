@@ -7,6 +7,7 @@ import { CapabilitiesContext, PlatformContext, capabilitiesOf, platformOf, scree
 import { useBackHandler } from './components/back-button.js';
 import ScreenErrorBoundary from './components/ScreenErrorBoundary.jsx';
 import Icon from './components/Icon.jsx';
+import LoadError from './components/LoadError.jsx';
 import Sidebar from './components/Sidebar.jsx';
 import { applyLanguage, rememberLanguage } from './components/language.js';
 import { NAV_ITEMS } from './components/nav-items.js';
@@ -107,7 +108,7 @@ export default function App() {
         setWorlds(list);
         setScreen((prev) => prev ?? (list.length ? 'map' : 'home'));
       })
-      .catch((err) => alive && setLoadError(err.message));
+      .catch((err) => alive && setLoadError(err));
     return () => {
       alive = false;
     };
@@ -259,17 +260,7 @@ export default function App() {
   spotAt.current = spot;
   useEffect(() => (spotAt.current ? spotlight(spotAt.current) : undefined), [screen, spot, returnTo]);
 
-  if (loadError) {
-    return (
-      <div className="app-message" role="alert">
-        <p className="strong">{t('No se pudieron abrir tus datos.')}</p>
-        <p className="muted">{loadError}</p>
-        <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>
-          {t('Reintentar')}
-        </button>
-      </div>
-    );
-  }
+  if (loadError) return <LoadError error={loadError} onRetry={() => setAttempt((n) => n + 1)} />;
 
   if (!settings || !screen || !caps) {
     return (

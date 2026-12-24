@@ -61,8 +61,6 @@ export default {
   "Carpeta elegida": "Chosen folder",
 
   // ui/src/App.jsx
-  "No se pudieron abrir tus datos.": "Couldn’t open your data.",
-  "Reintentar": "Retry",
   "Abriendo Bedrock Atlas…": "Opening Bedrock Atlas…",
   "Volver a «{label}»": "Back to “{label}”",
 
@@ -73,6 +71,13 @@ export default {
   "Escribe la versión como sale en el juego, por ejemplo 26.60 o 1.21.132.": "Enter the version as the game shows it, for example 26.60 or 1.21.132.",
   "Escribe un nombre para el mundo.": "Enter a name for the world.",
   "El nombre es muy largo (máximo 80 letras).": "The name is too long (80 characters max).",
+
+  // ui/src/components/LoadError.jsx
+  "Hay una versión nueva lista, y quizá con ella abran. Instalarla no borra nada.": "A new version is ready, and your data might open with it. Installing it doesn’t delete anything.",
+  "Abriendo…": "Opening…",
+  "Reiniciar e instalar": "Restart and install",
+  "No se pudieron abrir tus datos.": "Couldn’t open your data.",
+  "Reintentar": "Retry",
 
   // ui/src/components/Modal.jsx
   "¿Descartar lo que escribiste?": "Discard what you typed?",
@@ -91,7 +96,6 @@ export default {
   "Actualización lista": "Update ready",
   "Versión {version}": "Version {version}",
   "Cerrando…": "Closing…",
-  "Reiniciar e instalar": "Restart and install",
   "Ver en Ajustes": "See in Settings",
   "Revisando respaldos…": "Checking backups…",
   "No está la carpeta de respaldos": "The backup folder is missing",
@@ -341,7 +345,6 @@ export default {
   "Todavía no tienes mundos. Agrega uno de los de esta PC, aquí abajo, o escribe la semilla de uno de consola o teléfono.": "You don’t have any worlds yet. Add one of the ones on this PC, below, or enter the seed of a console or phone one.",
   "Todavía no tienes mundos. Elige cómo empezar.": "You don’t have any worlds yet. Choose how to start.",
   "Buscar mundos en esta PC": "Find worlds on this PC",
-  "Abriendo…": "Opening…",
   "Importar mundo": "Import world",
   "Copiamos la semilla de {name}.": "We copied the seed of {name}.",
   "No se pudo copiar la semilla.": "Couldn’t copy the seed.",

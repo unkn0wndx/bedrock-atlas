@@ -3,7 +3,7 @@
 // su entrada, que llama a serveData() con lo suyo: platform/mobile/db-worker.mjs y platform/web/db-worker.mjs.
 //
 // Mensaje de entrada: { id, method: 'worlds.list', args: [...] }.
-// Respuesta: { id, ok: true, value } o { id, ok: false, error: { message } }.
+// Respuesta: { id, ok: true, value } o { id, ok: false, error: { message, code } }.
 // La ventana lo usa con app/mobile/bridge.mjs, que arma window.atlas.
 //
 // Lo que solo puede hacer la ventana (los plugins de Android, los archivos en la web) se lo pide el
@@ -144,7 +144,7 @@ export function serveData({ beforeOpen, options, onError }) {
       const value = await (onError ? run().catch((error) => onError(error, { method, reopen, retry: run })) : run());
       self.postMessage({ id, ok: true, value });
     } catch (error) {
-      self.postMessage({ id, ok: false, error: { message: String(error?.message ?? error) } });
+      self.postMessage({ id, ok: false, error: { message: String(error?.message ?? error), code: typeof error?.code === 'string' ? error.code : null } });
     }
   };
 }
