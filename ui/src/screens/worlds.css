@@ -153,7 +153,8 @@
 
 .platform-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* Tres, o menos si no caben: el formulario también va en una columna angosta de Inicio. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(132px, (100% - 17px) / 3)), 1fr));
   gap: 8px;
 }
 
@@ -183,10 +184,6 @@
 }
 
 @media (max-width: 599px), (pointer: coarse) and (max-height: 499px) {
-  .platform-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
   /* El mensaje arriba y el botón abajo, a todo lo ancho. */
   .world-notice {
     bottom: 12px;

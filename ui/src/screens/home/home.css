@@ -548,7 +548,8 @@ button.home-row:hover {
 
 /* ---------- ventanas angostas y teléfono ---------- */
 
-@media (max-width: 900px) {
+/* Con la barra lateral, abajo de esto ya no caben dos columnas: los nombres de los mundos se cortan. */
+@media (max-width: 980px) {
   .home-sheet {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
