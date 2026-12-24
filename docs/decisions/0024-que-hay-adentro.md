@@ -47,6 +47,14 @@ De paso apareció que el motor predice algunas estructuras que Chunkbase no tien
 - **Ojos en `null`**: antes de la generación 26.50, si una aldea toca el chunk del portal, los ojos dependen de qué se generó primero. No se adivina. En las pruebas le pasa a 5 de 44.
 - **Fortalezas sin portal**: en las generaciones 1.18 a 1.20 el motor arma algunas sin cuarto del portal (6 de 44 en las pruebas). Dan `null` completo, no `eyes: null`. No se comparó.
 
+## En la app
+
+- **Panel de la estructura.** Se calcula al elegirla, en el worker y después de los cuadros del mapa.
+- **"Lo más cercano" con una condición.** Barco, herrero de armas con cofre, aldea de zombis, sótano, tipo de bastión y fortaleza con 3 ojos o más. Son 3 porque con menos no se comparó y con más casi no hay. Las que dan `null` no cuentan, y el panel dice cuántas fueron.
+- **El velero del mapa.** Solo para el barco: es barato (0.6 ms por ciudad) y es lo que decide el viaje. Un herrero en cada aldea costaría 10 veces más por ícono y llenaría el mapa.
+- **Generaciones viejas.** Antes de la 1.18 no se ofrecen condiciones. Si una guía abre una, se busca cualquiera y se avisa.
+- Armeros y herreros de herramientas se muestran como lugares, sin prometer cofre.
+
 ## Lo que quedó fuera
 
 - **Cofre secreto de los campamentos.** De 99 en Chunkbase, 11 dan otro resultado, 2 no tienen campamento del motor cerca y 46 del motor no salen allá. No es confiable.

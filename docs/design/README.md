@@ -44,9 +44,11 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un a
 - Tamaños: en el pin del mapa, 28 px dentro de una cara de 32 px, así que cada pixel del dibujo mide 2 px exactos; igual en las listas y en Inicio. 32 px, con un margen de la placa, en el panel de detalle, en los filtros y en los tipos de "En esta zona". Nítidos en múltiplos de 16 px, o de 14 sin el margen (`tight`).
 - Las guías usan la figura sin placa (`PIXEL_ICONS`), porque tienen su propio cuadro.
 - Las capas que no son estructuras usan el pin ámbar (mis marcadores), trazos (spawn, cuadrícula) y un slime en pixel art (`LAYER_PIXEL_ICONS` en el mismo archivo). Los íconos de los marcadores están aparte (ver "Mis marcadores").
-- La placa dice qué es y el aro, su estado, con la insignia en la esquina. Un halo oscuro alrededor del aro lo separa de los biomas claros (nieve, desierto).
+- La placa dice qué es y el aro, su estado, con la insignia en la esquina de arriba. Un halo oscuro alrededor del aro lo separa de los biomas claros (nieve, desierto).
 - Son decorativos (`aria-hidden`): el nombre lo dice el texto de al lado o el `aria-label` del pin.
 - Para un tipo nuevo: agrega su placa y sus 14 filas en `FIGURES` con el nombre del motor como llave. `pixel-icons.test.mjs` revisa que todos los tipos tengan ícono, el tamaño, las letras y que la placa no se repita. Mientras no tenga dibujo, sale con el genérico (un "?" sobre gris).
+
+- **Ciudad del End con barco:** un velero chico en la esquina de abajo a la derecha (`SHIP_MARK` en `pin-sprites.mjs`, `.map-ship-mark` en `pins.css`). Es la única seña de lo que hay adentro que va en el mapa, porque decide si vale el viaje. No sale en las marcadas como "No existe", y en un grupo no se ve. El nombre del pin también lo dice: "con barco".
 
 ## Íconos sobre el mapa
 
@@ -76,10 +78,16 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un a
 - Los marcadores van en pastillas ámbar por categoría, con el ícono de la categoría (Base 1, Granja 2). Los tipos que están muy lejos salen en "Acércate para ver" y los demás tipos ocultos en "Ocultos en el mapa", como botones chicos de 44 px que los vuelven a mostrar.
 - La lista de una por una sigue en "Ver la lista". El filtro por estado de la leyenda también cuenta aquí ("con filtro").
 
+## Qué hay adentro
+
+- Va en el panel de aldeas, iglús, fortalezas, bastiones y ciudades del End, antes del estado: ayuda a decidir si vale el viaje. Primero lo que se sabe, en frases ("Tiene barco: ahí está la Elytra"), y después los lugares, cada uno con **Ver en el mapa** y **Copiar coordenadas**. Se ven tres; los demás, con "Ver más".
+- Una sola línea al final dice que sale del cálculo y no de la partida. No se repite en cada dato. En la fortaleza del Nether dice "Sin comprobar".
+- Lo que no se sabe se dice así, nunca como "no tiene". Con generaciones anteriores a la 1.18, en una huérfana o si marcaste "No existe", la sección no sale.
+
 ## Buscar
 
 - El campo de arriba encuentra tres cosas: **coordenadas** ("184 -96", "184, 70, -96" o "X 184 Z -96"; Enter va a ese punto), **tipos de estructura** por su nombre ("aldea", "naufragios": las que ya se ven en el mapa, de la más cercana al centro a la más lejana) y tus **marcadores y notas** de todo el mundo.
-- Si el tipo está oculto, ofrece **Mostrar**; si está muy lejos o no es de esa dimensión, lo dice; lo de otra dimensión se busca allá con un botón (**Buscar en el Nether**). También encuentra **biomas**, el **spawn** y las **herramientas** por su nombre. Enter abre el primer resultado; las flechas se mueven entre ellos.
+- Si el tipo está oculto, ofrece **Mostrar**; si está muy lejos o no es de esa dimensión, lo dice; lo de otra dimensión se busca allá con un botón (**Buscar en el Nether**). También encuentra estructuras **por lo que tienen adentro** ("elytra", "herrero", "bastión del tesoro"), **biomas**, el **spawn** y las **herramientas** por su nombre. Enter abre el primer resultado; las flechas se mueven entre ellos.
 
 ## Cuando algo no se guarda
 
@@ -128,7 +136,7 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un a
 - Hay **una herramienta abierta a la vez**. Su panel va en lugar del detalle (abajo en el teléfono, a media pantalla cuando ya tiene resultado) y lo que dibuja va sobre el mapa sin tapar los pines: se siguen tocando.
 - Mientras una herramienta **espera un punto** (el botón de la mira, o **Elegir en el mapa**, se ve apretado y el cursor es una mira), un clic o toque en el mapa da ese punto; sobre un pin, su lugar exacto. Si no espera nada, un clic elige como siempre: el detalle del pin sale con **Volver a «…»** arriba y la herramienta sigue dibujada.
 - **Esc**, **Atrás** en el teléfono, la **X** del panel o **Terminar** cierran la herramienta. Si encima se ve el detalle de un pin, primero se vuelve a ella.
-- **Lo más cercano.** Primero se elige qué buscar en una lista con buscador (estructuras y biomas juntos) y el resultado aparece arriba: nombre, X y Z, distancia, rumbo, **Anterior** y **Siguiente**. Mientras busca, dice hasta dónde va y se puede **Cancelar**. En el mapa, un aro verde alrededor de lo encontrado, sin tapar su ícono, y una línea punteada desde el punto de partida. De una estructura se abre el detalle; de un bioma se guarda un marcador.
+- **Lo más cercano.** Primero se elige qué buscar en una lista con buscador (estructuras, estructuras con una condición como "Iglú con sótano", y biomas) y el resultado aparece arriba: nombre, X y Z, distancia, rumbo, **Anterior** y **Siguiente**. Mientras busca, dice hasta dónde va y se puede **Cancelar**. En el mapa, un aro verde alrededor de lo encontrado, sin tapar su ícono, y una línea punteada desde el punto de partida. De una estructura se abre el detalle; de un bioma se guarda un marcador.
 - **Estoy aquí.** X, Z, dimensión y Enter. **"Tú"** es un círculo azul con una flecha blanca, sigue en el mapa al cerrar la herramienta y tocarlo la vuelve a abrir. Con un destino, el panel dice bloques, rumbo y tiempo, y el mapa lleva una línea punteada. **Morí aquí** deja un marcador rojo con una calavera, que se dibuja encima de "Tú".
 - **Revisar mis portales** (superficie y Nether). Un renglón por par o por portal con un problema, los problemas primero, con ícono y palabra (Bien, Probable, Por arreglar). En el mapa, una línea por conexión con el mismo significado; los portales de la otra dimensión se dibujan donde les toca en la que ves, y el que falta, con "Falta uno: …".
 - **Atajo por el Nether** (superficie y Nether; en el End no está). En el menú del punto: **Ir por el Nether desde aquí** e **Ir por el Nether hasta aquí**. El panel tiene arriba el resultado y **Guardar los portales** (solo los que faltan, categoría Portal; el aviso trae **Deshacer**); después Desde y Hasta (un marcador de la lista, **X y Z escritas** o la mira para elegir en el mapa, con el nombre del marcador o la estructura elegida), los pasos y **Copiar coordenadas**. El lugar del resultado mide lo mismo antes de tenerlo, para que los campos no se muevan. En la superficie se ven el punto de salida (portal), el destino (punto azul), por dónde sales (portal, "Sales aquí") y la ruta directa punteada con sus bloques. En el Nether, dónde apareces y dónde construyes (portales naranjas) y el camino entre ellos, en línea continua.

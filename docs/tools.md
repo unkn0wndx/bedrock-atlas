@@ -116,6 +116,8 @@ Cada portal queda en uno de estos estados:
 
 Quién llena los anillos con el motor es [`ui/src/map/nearest-search.mjs`](../ui/src/map/nearest-search.mjs): hasta 20,000 bloques para estructuras y 10,000 para biomas (`SEARCH_LIMIT`). Los biomas se leen por celdas de 64 bloques, con 16 puntos cada una hasta 2,048 bloques y con uno más lejos, y después se afina el punto a cuadros de 4 bloques.
 
+**Con una condición** ("Ciudad del End con barco") se ven por dentro de la más cercana a la más lejana, en tandas de 8 aldeas o de 24 de las demás, y se para en cuanto una cumple. Así la primera es de verdad la más cercana y el mapa no espera más de una tanda. Las que corregiste se ven primero, porque pueden estar más cerca de lo que dice el mapa. Las condiciones están en `WANTS` de [`ui/src/map/inside.mjs`](../ui/src/map/inside.mjs); qué tan confiable es cada una, en el [ADR 0024](decisions/0024-que-hay-adentro.md).
+
 La altura a la que se lee cada bioma está en [`ui/src/map/biomes.mjs`](../ui/src/map/biomes.mjs): Y 256 los de la superficie, Y 0 los de cueva y Y −51 la Oscuridad profunda. El porqué y las mediciones, en el [ADR 0018](decisions/0018-lo-mas-cercano-estoy-aqui-y-portales.md).
 
 ## Chunks de slimes (`slime.mjs`)
@@ -160,6 +162,7 @@ Las herramientas están en el mapa: todas en el botón de la llave y algunas tam
 | [`ui/src/map/slime-tool.mjs`](../ui/src/map/slime-tool.mjs) | `slimeResult(origen)`: el chunk de `nearestSlimeChunk`, sus bloques (de `x0` a `x1`, bordes incluidos), el bloque más cercano, la distancia redondeada y el rumbo hasta él. |
 | [`ui/src/map/nearest-tool.mjs`](../ui/src/map/nearest-tool.mjs) | "Lo más cercano": qué se puede buscar, qué cuenta según tus marcas ("no existe" nunca, las que corregiste en su lugar real, las huérfanas que sí revisaste), lo que se dibuja y los textos. |
 | [`ui/src/map/nearest-search.mjs`](../ui/src/map/nearest-search.mjs) y [`biome-scan.mjs`](../ui/src/map/biome-scan.mjs) | La búsqueda por anillos y lo que el worker lee de los biomas. |
+| [`ui/src/map/inside.mjs`](../ui/src/map/inside.mjs) | Qué hay adentro de una estructura: lo que se dice de cada dato del motor, sus lugares y las condiciones con las que se puede buscar (`WANTS`). |
 | [`ui/src/map/here-tool.mjs`](../ui/src/map/here-tool.mjs) y [`here-memory.mjs`](../ui/src/map/here-memory.mjs) | "Estoy aquí": el camino al destino, el marcador de "Morí aquí" y lo que se recuerda de cada mundo en este equipo. |
 | [`ui/src/screens/map/HereCompass.jsx`](../ui/src/screens/map/HereCompass.jsx) | La brújula de "Estoy aquí": una rosa de los vientos con el norte arriba y la aguja hacia el destino. Solo es un apoyo: el rumbo también está escrito. |
 | [`ui/src/map/portals-tool.mjs`](../ui/src/map/portals-tool.mjs) | "Revisar mis portales": los renglones del panel, las líneas del mapa y el marcador del portal que falta. |
