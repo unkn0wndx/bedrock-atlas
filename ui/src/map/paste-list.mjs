@@ -62,6 +62,20 @@ export function pendingText(pending, dim) {
     .join('\n');
 }
 
+/**
+ * La lista original con lo que ya se corrigió: sin los renglones que no se entendían y con lo
+ * corregido al final. Así, volver al texto y leerlo otra vez no pierde esos lugares.
+ */
+export function correctedText(text, pending, leftover, dim) {
+  const lines = text.split(/\r\n|\r|\n/);
+  for (const p of pending) {
+    const at = lines.findIndex((line) => line.trim() === p.text.trim());
+    if (at >= 0) lines.splice(at, 1);
+  }
+  if (!leftover.trim()) return lines.join('\n');
+  return [...lines, DIM_LABELS()[dim], leftover].join('\n'); // con su título: antes puede haber quedado otra dimensión
+}
+
 /** Por qué quedaron renglones fuera. */
 export function pendingReason(pending) {
   const over = pending.filter((p) => p.why === 'limit').length;

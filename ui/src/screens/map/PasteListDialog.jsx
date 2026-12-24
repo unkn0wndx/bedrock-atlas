@@ -5,7 +5,7 @@ import { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { MARKER_BATCH_MAX, MARKER_CATEGORIES } from '../../../../core/api/contract.mjs';
 import Modal, { useRequestClose } from '../../components/Modal.jsx';
 import { Icon } from '../../map/icons.jsx';
-import { PASTE_MAX, pendingReason, pendingText, readRows, reviewRows } from '../../map/paste-list.mjs';
+import { correctedText, PASTE_MAX, pendingReason, pendingText, readRows, reviewRows } from '../../map/paste-list.mjs';
 import { DIM_LABELS, MARKER_CATEGORY_LABELS } from '../../map/structure-types.mjs';
 import { NAME_MAX, limitHint } from '../../map/text-limits.mjs';
 import SignedNumberInput from './SignedNumberInput.jsx';
@@ -146,6 +146,7 @@ export default function PasteListDialog({ text: startText, dim: startDim, marker
   /** Lo que no se entendió, ya corregido: lo que ahora sí se entiende pasa a la lista. */
   function readAgain() {
     const next = readRows(leftover, { dim, keep: rows });
+    setText(correctedText(text, pending, leftover, dim));
     const added = next.rows.length - rows.length;
     setRows(next.rows);
     setPending(next.pending);

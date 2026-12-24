@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { MARKER_BATCH_MAX } from '../../../core/api/contract.mjs';
 import { parseMarkers } from '../../../core/db/markers.mjs';
-import { isPlaceList, leftoverOf, pasteListHandler, pendingReason, pendingText, readRows, rememberLeftover, reviewRows } from './paste-list.mjs';
+import { correctedText, isPlaceList, leftoverOf, pasteListHandler, pendingReason, pendingText, readRows, rememberLeftover, reviewRows } from './paste-list.mjs';
 
 const dim = 'overworld';
 const edit = (rows, i, patch) => rows.map((r, n) => (n === i ? { ...r, ...patch } : r));
@@ -96,4 +96,17 @@ test('el ejemplo del campo se entiende en los cuatro idiomas', async () => {
     assert.deepEqual([rows.map((r) => [r.dim, r.category]), pending], [[['overworld', 'base'], ['nether', 'portal']], []], lang);
   }
   await useLanguage('es');
+});
+
+test('correctedText: volver al texto conserva lo que ya se corrigió, en su dimensión', () => {
+  const text = 'Faro 15 sesenta\nBase 1 2\nNether\nFortaleza 70\nPortal 3 4';
+  const first = readRows(text, { dim });
+  const leftover = pendingText(first.pending, dim).replace('sesenta', '60').replace('70', '70 80');
+  const fixed = readRows(leftover, { dim, keep: first.rows });
+  assert.equal(fixed.pending.length, 0);
+  const again = readRows(correctedText(text, first.pending, leftover, dim), { dim, before: fixed.rows });
+  assert.deepEqual(again.pending, []);
+  const view = (rows) => rows.map((r) => `${r.name} ${r.dim} ${r.x} ${r.z}`).sort();
+  assert.deepEqual(view(again.rows), view(fixed.rows));
+  assert.equal(again.rows.length, 4);
 });
