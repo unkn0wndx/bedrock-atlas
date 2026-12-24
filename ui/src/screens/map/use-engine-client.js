@@ -1,23 +1,28 @@
 import { useEffect, useState } from 'react';
-import { createEngineClient } from '../../map/engine-client.mjs';
-import { createTileStore } from '../../map/MapView.jsx';
+import { mapEngine } from '../../map/shared-engines.js';
 
-/** Motor en workers y caché de cuadros, compartidos entre mundos mientras la pantalla esté abierta. */
+const NONE = { client: null, tileStore: null, structures: null, error: null };
+
+/**
+ * El motor del mapa en workers y sus cachés, compartidos entre mundos. Se guardan un rato después
+ * de salir del mapa (shared-engines.js): al volver, lo ya calculado se ve de inmediato.
+ */
 export function useEngineClient(enabled) {
-  const [state, setState] = useState({ client: null, tileStore: null, error: null });
+  const [state, setState] = useState(NONE);
   useEffect(() => {
     if (!enabled) return undefined;
-    const client = createEngineClient();
-    const tileStore = createTileStore();
-    setState({ client, tileStore, error: null });
-    const off = client.onFailure((error) => setState((s) => (s.client === client ? { ...s, error } : s)));
-    client
-      .call('info', {}, { priority: -1000 })
-      .catch((error) => setState((s) => (s.client === client ? { ...s, error } : s)));
+    const { value, release } = mapEngine.acquire();
+    const { client } = value;
+    const onError = (error) => setState((s) => (s.client === client ? { ...s, error } : s));
+    setState({ ...value, error: null });
+    const off = client.onFailure(onError);
+    client.call('info', {}, { priority: -1000 }).catch(onError);
     return () => {
       off();
-      client.dispose();
-      tileStore.clear();
+      // Lo que esperaba turno era para una pantalla que ya no está.
+      client.retain('t|', new Set());
+      client.retain('s|', new Set());
+      release();
     };
   }, [enabled]);
   return state;

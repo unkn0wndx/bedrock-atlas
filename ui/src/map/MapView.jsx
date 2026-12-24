@@ -23,7 +23,6 @@ import { drawGroup, drawPin, readStatusColors } from './pin-sprites.mjs';
 import PinLayer from './PinLayer.jsx';
 import { createSlimeChunks } from './slime-chunks.mjs';
 import { STATUS_INFO } from './structure-types.mjs';
-import { LruCache } from './tile-cache.mjs';
 import {
   SCALES,
   TILE_CELLS,
@@ -45,8 +44,6 @@ import {
 } from './view.mjs';
 import { t } from '../../../core/i18n/index.mjs';
 
-/** Cuadros que se guardan en memoria (128×128 px cada uno, ~64 KB). */
-export const TILE_CACHE_SIZE = 768;
 const MAX_SCALE = SCALES[SCALES.length - 1];
 const MAP_BG = '#0B0F0D'; // --map-bg
 const KEY_PAN_PX = 80;
@@ -73,10 +70,6 @@ function heightAt({ world, dim, tileStore, showTerrain }, bpp, { x, z }) {
   const tz = Math.floor(z / span);
   const heights = tileHeights.get(tileStore.peek(tileKey(tileWorldKey(world, true), dim, scale, tx, tz)));
   return heights ? heights[Math.floor((z - tz * span) / scale) * TILE_CELLS + Math.floor((x - tx * span) / scale)] : null;
-}
-
-export function createTileStore() {
-  return new LruCache(TILE_CACHE_SIZE, (bmp) => bmp?.close?.());
 }
 
 export function worldKeyOf(world) {
@@ -271,11 +264,8 @@ export default function MapView({
         })
         .then((bmp) => {
           if (!bmp) return;
-          if (disposedRef.current) {
-            bmp.close?.();
-            return;
-          }
-          store.set(key, bmp);
+          store.set(key, bmp); // aunque ya se haya salido del mapa: sirve al volver
+          if (disposedRef.current) return;
           requestDrawRef.current();
           if (terrain) showCoordsRef.current(); // ya se sabe la altura bajo el cursor
         })

@@ -130,6 +130,7 @@ export default function MapScreen({ world, settings, onNavigate, onSettingsChang
       onSettingsChanged={onSettingsChanged}
       client={engine.client}
       tileStore={engine.tileStore}
+      structures={engine.structures}
       engineError={engine.error}
       dataVersion={dataVersion}
       intent={intent}
@@ -139,7 +140,7 @@ export default function MapScreen({ world, settings, onNavigate, onSettingsChang
   );
 }
 
-function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engineError, dataVersion, intent, onIntentDone, returnTo }) {
+function WorldMap({ world, settings, onSettingsChanged, client, tileStore, structures, engineError, dataVersion, intent, onIntentDone, returnTo }) {
   const caps = useCapabilities();
   const mapRef = useRef(null);
   const bodyRef = useRef(null);
@@ -222,7 +223,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
 
   const bpp = viewInfo?.bpp ?? DEFAULT_BPP;
   const active = useMemo(() => activeTypesFor(typesHere, enabled, bpp), [typesHere, enabled, bpp]);
-  const predictions = useStructurePredictions(client, worldArg, dim, active.predicted, viewInfo?.rect ?? null);
+  const predictions = useStructurePredictions(client, worldArg, dim, active.predicted, viewInfo?.rect ?? null, structures);
   const items = useMemo(
     () =>
       viewInfo
