@@ -111,7 +111,7 @@ El mapa se calcula con [cubiomes-bedrock](https://github.com/FragrantResult186/c
 
 - Los templos del desierto y de la selva y las mansiones a veces se marcan donde no existen, porque dependen de la altura del terreno. Para eso está el estado **no existe**.
 - Geodas, lagos de lava y barrancos son poco confiables y vienen apagados.
-- La versión más nueva que calcula es Bedrock 26.70, con sus cuevas de hielo. Comparada con Chunkbase el 24 de diciembre de 2026, coinciden las cuevas de hielo, las aldeas, los iglús y las cámaras de desafío; alguna ciudad antigua o campamento puede faltar.
+- La versión más nueva que calcula es Bedrock 26.70, con sus cuevas de hielo. Comparada con Chunkbase el 24 de diciembre de 2026, coinciden las cuevas de hielo, las aldeas, los iglús y las cámaras de desafío; en ciudades antiguas y campamentos abandonados puede faltar o sobrar alguno.
 
 ## Estado del proyecto
 

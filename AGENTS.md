@@ -59,6 +59,7 @@ platform/
   mobile/               Adaptadores del teléfono (ADR 0010)
     services.mjs        Implementa el contrato sobre core/db; lo que no hay falla con un mensaje en español
     sqlite.mjs          sqlite-wasm en OPFS con la forma de node:sqlite
+    sqlite-patch.mjs    Corrige sqlite-wasm al compilar: si el sistema cierra el archivo, da un error que se entiende
     data-worker.mjs     Lo que hace el Worker de los datos: abre la base y responde cada método
     db-worker.mjs       La entrada de ese Worker en Android
     host.mjs            El Worker le pide a la ventana leer y escribir en la carpeta y el acceso a Google (plugins de Android)
@@ -116,7 +117,7 @@ npm run android:run          # compila la UI del teléfono, arma el APK y lo abr
 ## Lo que sabemos del motor
 
 - Coincide con Chunkbase (Bedrock 1.21.120 - 1.21.132) en biomas, aldeas, monumentos, trial chambers, spawn, fortalezas y bastiones (revisado el 2026-12-22).
-- Su generación más nueva es la 26.60 y sirve también para Bedrock 26.70 (las cuevas de hielo ya vienen en ella; en el juego eran un experimento en la 26.60 y son normales desde la 26.70). Comparada con Chunkbase 26.70 el 2026-12-24: cuevas de hielo, aldeas, iglús y cámaras de desafío coinciden; en ciudades antiguas y campamentos falla alrededor de 1 de cada 28 (números en `engine/UPSTREAM.md`). Hasta qué versión del juego sirve cada generación está en `gameUpTo()` (`ui/src/api/generations.js`).
+- Su generación más nueva es la 26.60 y sirve también para Bedrock 26.70 (las cuevas de hielo ya vienen en ella; en el juego eran un experimento en la 26.60 y son normales desde la 26.70). Comparada con Chunkbase 26.70 el 2026-12-24: cuevas de hielo, aldeas, iglús y cámaras de desafío coinciden; en ciudades antiguas y campamentos faltan alrededor de 1 de cada 28, y el motor marca además unas pocas que Chunkbase no da, sin explicar (números en `engine/UPSTREAM.md`). Hasta qué versión del juego sirve cada generación está en `gameUpTo()` (`ui/src/api/generations.js`).
 - Algunas estructuras pueden marcarse donde no existen (pirámides, templos de selva, mansiones dependen de la altura del terreno, que el motor solo aproxima). Por eso existe la verificación manual.
 - Geodas, lagos de lava y barrancos se pueden calcular, pero son poco confiables: la app no debe mostrarlos por defecto.
 - Fortalezas del Overworld (strongholds): Bedrock pone 3 junto a aldeas (en espiral desde unos 640-880 bloques del origen) y además una por celda de 200×200 chunks con 25 % de probabilidad, en los 100×100 chunks del centro de la celda (nunca a menos de 800 bloques de los ejes). `structures('stronghold', área)` y `strongholds(área)` dan las dos; `source` dice cuál es. Las dos clases coinciden con Chunkbase en posición (seeds -899768065723880815 y 4242, revisado el 2026-12-22; están en las fixtures como lista exacta). Antes el motor daba una cuarta fortaleza "de aldea" que no existe; ya no.
