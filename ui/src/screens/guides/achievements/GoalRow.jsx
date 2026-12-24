@@ -53,9 +53,7 @@ export default function GoalRow({ goal, done, onDone, world, onFind, onOpenGuide
       </label>
       {!done && (world || goal.guide) && (
         <div className="goals-actions goal-row-actions">
-          {goal.places.map((p) => (
-            <FindOnMap key={`${p.kind}|${p.id}`} place={p} world={world} onFind={onFind} />
-          ))}
+          <FindOnMap places={goal.places} world={world} onFind={onFind} />
           <GuideButton goal={goal} onOpenGuide={onOpenGuide} />
         </div>
       )}

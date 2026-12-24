@@ -46,14 +46,26 @@ export function whereToGet(id, version) {
     if (!groups.has(key)) groups.set(key, { id: key, ...GROUPS()[key], rows: [], extra: [] });
     return groups.get(key);
   };
+  const wants = new Map(); // de cada grupo, lo que pide cada cosa que lo pone ahí
+  const ask = (key, want) => wants.set(key, new Set(wants.get(key)).add(want));
   for (const [source, steps] of Object.entries(TABLES[id] ?? {})) {
     const draws = drawsAt(steps, version);
     if (!draws) continue;
-    const { group: key, label, kind } = SOURCES()[source];
+    const { group: key, label, kind, want } = SOURCES()[source];
+    ask(key, want);
     group(key).rows.push({ id: source, label, kind, chance: lootChance(draws) });
   }
   const others = (lootItem(id)?.other ?? []).filter((o) => inVersion(o, version));
-  for (const o of others) if (o.group) group(o.group).extra.push(o.text);
+  for (const o of others) {
+    if (!o.group) continue;
+    ask(o.group, o.want);
+    group(o.group).extra.push(o.text);
+  }
+  // Se busca uno que lo tenga solo si ahí no sale de ninguna otra parte.
+  for (const g of groups.values()) {
+    const [want, ...more] = wants.get(g.id);
+    if (want && !more.length) g.places = g.places.map((p) => ({ ...p, want }));
+  }
   for (const g of groups.values()) g.rows.sort((a, b) => b.chance - a.chance);
   const best = (g) => g.rows[0]?.chance ?? 1; // lo que no tiene tabla es seguro si lo encuentras
   return { groups: [...groups.values()].sort((a, b) => best(b) - best(a)), others: others.filter((o) => !o.group) };

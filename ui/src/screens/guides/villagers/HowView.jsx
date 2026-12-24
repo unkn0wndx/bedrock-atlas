@@ -84,7 +84,7 @@ function Steps({ steps, world, onFind }) {
             <p>
               <strong>{s.title}</strong> {s.text}
             </p>
-            {s.place && <FindOnMap place={s.place} world={world} onFind={onFind} />}
+            {s.place && <FindOnMap places={[s.place]} world={world} onFind={onFind} />}
           </div>
         </li>
       ))}

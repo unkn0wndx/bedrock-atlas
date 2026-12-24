@@ -165,9 +165,7 @@ export default function TripDetail({ headRef, id, version, world, notes, onParty
                     (world ? (
                       <div className="adventure-find">
                         <span className="adventure-find-label">{t('El más cercano en tu mapa')}</span>
-                        {stage.places.map((p) => (
-                          <FindOnMap key={`${p.kind}|${p.id}`} place={p} world={world} onFind={onFind} />
-                        ))}
+                        <FindOnMap places={stage.places} world={world} onFind={onFind} />
                       </div>
                     ) : (
                       <p className="muted">{t('Agrega un mundo y te lo busco en su mapa.')}</p>

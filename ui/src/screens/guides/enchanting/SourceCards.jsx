@@ -34,7 +34,7 @@ export function BooksCard({ version, world, onFind, onVillagers }) {
             <button type="button" className="btn btn-sm" onClick={onVillagers}>
               {t('Guía de aldeanos')}
             </button>
-            <FindOnMap place={VILLAGE} world={world} onFind={onFind} />
+            <FindOnMap places={[VILLAGE]} world={world} onFind={onFind} />
           </div>
         </li>
         <li>
@@ -53,9 +53,7 @@ export function BooksCard({ version, world, onFind, onVillagers }) {
           </p>
           {world && (
             <div className="enchanting-source-actions">
-              {chests.map((p) => (
-                <FindOnMap key={p.id} place={p} world={world} onFind={onFind} />
-              ))}
+              <FindOnMap places={chests} world={world} onFind={onFind} />
             </div>
           )}
         </li>

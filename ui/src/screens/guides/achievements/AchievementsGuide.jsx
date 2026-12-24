@@ -126,9 +126,7 @@ function Next({ goals, world, onFind, onOpenGuide }) {
         {goal.note && <p className="muted">{goal.note}</p>}
       </div>
       <div className="goals-actions">
-        {goal.places?.map((p) => (
-          <FindOnMap key={`${p.kind}|${p.id}`} place={p} world={world} onFind={onFind} />
-        ))}
+        {goal.places && <FindOnMap places={goal.places} world={world} onFind={onFind} />}
         <GuideButton goal={goal} onOpenGuide={onOpenGuide} />
         {goals.length > 1 && (
           <button type="button" className="btn btn-sm" onClick={() => setSkip((n) => n + 1)}>

@@ -134,7 +134,7 @@ export default function HaveView({ have, version, world, onHave, onOpen, onFind 
                       <span className="check-label">{listOr(g.missing.map((id) => INGREDIENTS()[id].label))}</span>
                       {g.missing.length === 1 && <span className="check-note">{ingredientNote(g.missing[0])}</span>}
                     </span>
-                    {g.missing.length === 1 && placesIn(INGREDIENTS()[g.missing[0]].places, version).map((p) => <FindOnMap key={p.id} place={p} world={world} onFind={onFind} />)}
+                    {g.missing.length === 1 && <FindOnMap places={placesIn(INGREDIENTS()[g.missing[0]].places, version)} world={world} onFind={onFind} />}
                   </div>
                   <div className="potions-unlocks">
                     <span className="slot-note">{t('Con eso:')}</span>

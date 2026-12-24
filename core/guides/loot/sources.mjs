@@ -8,7 +8,7 @@ import { perLanguage, t } from '../../i18n/index.mjs';
 /**
  * @typedef {'chest'|'vault'|'dig'|'pot'|'mob'|'barter'|'fish'} SourceKind
  *   vault: se abre con llave. dig: arena o grava sospechosa, con el cepillo
- * @typedef {{ kind: 'structure'|'biome', id: string, dim: 'overworld'|'nether'|'end' }} Place  como FindOnMap
+ * @typedef {{ kind: 'structure'|'biome', id: string, dim: 'overworld'|'nether'|'end', want?: string }} Place  como FindOnMap
  *
  * @typedef {object} Source
  * @property {SourceKind} kind
@@ -17,6 +17,7 @@ import { perLanguage, t } from '../../i18n/index.mjs';
  * @property {string} label    cuál de los de ahí
  * @property {string} [biome]  la tabla cambia dentro de ese bioma: así se calcula
  * @property {string[]} [only] solo se mira para estos objetos
+ * @property {string} [want]   lo que tiene que haber adentro para que esté (WANTS de ui/src/map/inside.mjs)
  */
 
 /** Todos los tipos, en el orden en que se muestran. */
@@ -73,7 +74,7 @@ export const SOURCES = perLanguage(() => Object.freeze({
   mansion: { kind: 'chest', file: 'chests/woodland_mansion.json', group: 'mansion', label: t('Cofre') },
   desert_pyramid: { kind: 'chest', file: 'chests/desert_pyramid.json', group: 'desert_pyramid', label: t('Cofre') },
   jungle_pyramid: { kind: 'chest', file: 'chests/jungle_temple.json', group: 'jungle_pyramid', label: t('Cofre') },
-  igloo: { kind: 'chest', file: 'chests/igloo_chest.json', group: 'igloo', label: t('Cofre del sótano') },
+  igloo: { kind: 'chest', file: 'chests/igloo_chest.json', group: 'igloo', label: t('Cofre del sótano'), want: 'basement' },
   pillager_outpost: { kind: 'chest', file: 'chests/pillager_outpost.json', group: 'pillager_outpost', label: t('Cofre') },
   mineshaft: { kind: 'chest', file: 'chests/abandoned_mineshaft.json', group: 'mineshaft', label: t('Vagón con cofre') },
   mineshaft_sulfur: { kind: 'chest', file: 'chests/abandoned_mineshaft.json', group: 'mineshaft', label: t('Vagón con cofre, en las cuevas de azufre'), biome: 'sulfur_caves', only: ['disc_bounce'] },
@@ -87,7 +88,7 @@ export const SOURCES = perLanguage(() => Object.freeze({
   dungeon: { kind: 'chest', file: 'chests/simple_dungeon.json', group: 'dungeon', label: t('Cofre') },
   camp_common: { kind: 'chest', file: 'chests/abandoned_camp_common_chest.json', group: 'abandoned_camp', label: t('Cofre') },
   camp_barrel: { kind: 'chest', file: 'barrels/abandoned_camp_barrel.json', group: 'abandoned_camp', label: t('Barril') },
-  village_weaponsmith: { kind: 'chest', file: `${VILLAGE}weaponsmith.json`, group: 'village', label: t('Cofre del herrero de armas') },
+  village_weaponsmith: { kind: 'chest', file: `${VILLAGE}weaponsmith.json`, group: 'village', label: t('Cofre del herrero de armas'), want: 'weaponsmith' },
   village_tannery: { kind: 'chest', file: `${VILLAGE}tannery.json`, group: 'village', label: t('Cofre del curtidor') },
   village_cartographer: { kind: 'chest', file: `${VILLAGE}cartographer.json`, group: 'village', label: t('Cofre del cartógrafo') },
   village_plains: { kind: 'chest', file: `${VILLAGE}plains_house.json`, group: 'village', label: t('Casa de las llanuras') },
@@ -95,9 +96,9 @@ export const SOURCES = perLanguage(() => Object.freeze({
   village_savanna: { kind: 'chest', file: `${VILLAGE}savanna_house.json`, group: 'village', label: t('Casa de la sabana') },
   village_taiga: { kind: 'chest', file: `${VILLAGE}taiga_house.json`, group: 'village', label: t('Casa de la taiga') },
   village_snowy: { kind: 'chest', file: `${VILLAGE}snowy_house.json`, group: 'village', label: t('Casa de la nieve') },
-  bastion_treasure: { kind: 'chest', file: 'chests/bastion_treasure.json', group: 'bastion_remnant', label: t('Cofre de la sala del tesoro') },
-  bastion_bridge: { kind: 'chest', file: 'chests/bastion_bridge.json', group: 'bastion_remnant', label: t('Cofre del puente') },
-  bastion_stable: { kind: 'chest', file: 'chests/bastion_hoglin_stable.json', group: 'bastion_remnant', label: t('Cofre de los establos de hoglins') },
+  bastion_treasure: { kind: 'chest', file: 'chests/bastion_treasure.json', group: 'bastion_remnant', label: t('Cofre de la sala del tesoro'), want: 'treasure' },
+  bastion_bridge: { kind: 'chest', file: 'chests/bastion_bridge.json', group: 'bastion_remnant', label: t('Cofre del puente'), want: 'bridge' },
+  bastion_stable: { kind: 'chest', file: 'chests/bastion_hoglin_stable.json', group: 'bastion_remnant', label: t('Cofre de los establos de hoglins'), want: 'hoglin_stable' },
   bastion_other: { kind: 'chest', file: 'chests/bastion_other.json', group: 'bastion_remnant', label: t('Los demás cofres') },
   fortress: { kind: 'chest', file: 'chests/nether_bridge.json', group: 'fortress', label: t('Cofre') },
   end_city: { kind: 'chest', file: 'chests/end_city_treasure.json', group: 'end_city', label: t('Cofre') },

@@ -78,6 +78,20 @@ test('de más a menos probable, y lo que no es de un lugar va aparte', () => {
   assert.equal(whereToGet('saddle', '1.21.90').others.length, 2);
 });
 
+test('el botón busca el lugar que de verdad lo tiene', () => {
+  const want = (item, group, version = null) => whereToGet(item, version).groups.find((g) => g.id === group).places[0].want;
+  assert.equal(want('elytra', 'end_city'), 'ship');
+  assert.equal(want('disc_flurry', 'igloo'), 'basement', 'el cofre del iglú está en el sótano');
+  assert.equal(want('spire_trim', 'end_city'), undefined, 'también sale en ciudades sin barco');
+  assert.equal(want('shulker_shell', 'end_city'), undefined);
+  for (const item of LOOT_ITEMS()) {
+    for (const g of whereToGet(item.id, null).groups) {
+      const asked = new Set(g.rows.map((r) => SOURCES()[r.id].want));
+      if (g.rows.length && !g.extra.length) assert.equal(g.places[0]?.want, asked.size === 1 && g.places.length ? [...asked][0] : undefined, `${item.id} ${g.id}`);
+    }
+  }
+});
+
 test('cómo se dice la probabilidad', () => {
   assert.equal(chanceText(1 / 7), '14 %');
   assert.equal(chanceText(0.0208), '2.1 %');

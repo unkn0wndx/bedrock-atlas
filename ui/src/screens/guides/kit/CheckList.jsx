@@ -12,6 +12,7 @@ import FindOnMap from './FindOnMap.jsx';
  * @property {string[]} [rows]          ícono
  * @property {string} [note]            de dónde sale, o algo que conviene saber
  * @property {import('./FindOnMap.jsx').MapPlace[]} [places]  dónde buscarlo en el mapa
+ * @property {boolean} [isPlace]        el renglón es el lugar mismo: su botón no repite el nombre
  */
 
 /**
@@ -40,7 +41,7 @@ export default function CheckList({ items, have, onToggle, world, onFind }) {
               {it.note && <span className="check-note">{it.note}</span>}
             </span>
           </label>
-          {!have.has(it.id) && it.places?.map((p) => <FindOnMap key={`${p.kind}|${p.id}`} place={p} world={world} onFind={onFind} />)}
+          {!have.has(it.id) && it.places && <FindOnMap places={it.places} world={world} onFind={onFind} short={it.isPlace} />}
         </li>
       ))}
     </ul>

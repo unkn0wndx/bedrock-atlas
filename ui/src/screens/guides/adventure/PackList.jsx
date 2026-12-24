@@ -52,9 +52,7 @@ export default function PackList({ rows, have, onToggle, labelledBy, world, onFi
             {!done && (r.trip || r.places.length > 0) && (
               <span className="adventure-row-more">
                 {r.trip && <TripLink id={r.trip} onOpenTrip={onOpenTrip} />}
-                {r.places.map((p) => (
-                  <FindOnMap key={`${p.kind}|${p.id}`} place={p} world={world} onFind={onFind} />
-                ))}
+                <FindOnMap places={r.places} world={world} onFind={onFind} />
               </span>
             )}
           </li>

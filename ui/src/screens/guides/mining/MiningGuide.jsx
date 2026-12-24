@@ -227,9 +227,7 @@ function Best({ ref, ore, version, biome, world, inBiome, onBiome, onShow, onFin
           {places.length > 0 && (
             <div className="mining-find">
               <span className="mining-small">{t('Buscar en mi mapa:')}</span>
-              {places.map((id) => (
-                <FindOnMap key={id} place={{ kind: 'biome', id, dim: ore.dim }} world={world} onFind={onFind} />
-              ))}
+              <FindOnMap places={places.map((id) => ({ kind: 'biome', id, dim: ore.dim }))} world={world} onFind={onFind} />
             </div>
           )}
         </div>

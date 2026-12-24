@@ -102,9 +102,7 @@ function Places({ item, state, change, version, world, onFind, onOpenGuide }) {
           {g.note && <p className="muted">{g.note}</p>}
           {world && g.places.length > 0 && (
             <div className="loot-actions">
-              {g.places.map((p) => (
-                <FindOnMap key={`${p.kind}|${p.id}`} place={p} world={world} onFind={onFind} />
-              ))}
+              <FindOnMap places={g.places} world={world} onFind={onFind} />
             </div>
           )}
         </section>

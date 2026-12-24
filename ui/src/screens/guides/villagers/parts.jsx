@@ -114,9 +114,7 @@ export function ExperimentNote({ job, version, world, onFind }) {
             <p>{t('En pantanos y selvas no hay aldeas: lleva dos aldeanos y que críen ahí, o cura a un aldeano zombi que haya aparecido ahí. Uno de otro lugar sigue siendo de donde era.')}</p>
             {world && (
               <div className="villagers-actions">
-                {EXPERIMENT_BIOMES.map((p) => (
-                  <FindOnMap key={p.id} place={p} world={world} onFind={onFind} />
-                ))}
+                <FindOnMap places={EXPERIMENT_BIOMES} world={world} onFind={onFind} />
               </div>
             )}
           </>

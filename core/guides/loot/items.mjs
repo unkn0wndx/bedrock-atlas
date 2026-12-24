@@ -18,6 +18,7 @@ import { perLanguage, t } from '../../i18n/index.mjs';
  * @typedef {import('../version.mjs').InVersions & {
  *   text: string,
  *   group?: string,                          GROUPS: con su dibujo y su botón
+ *   want?: string,                           como en Source: solo donde haya eso adentro
  *   guide?: { id: string, params: object },  la guía que lo explica
  * }} OtherWay
  *
@@ -75,7 +76,7 @@ export const LOOT_ITEMS = perLanguage(() => Object.freeze([
     words: t('elitros alas volar planear'),
     group: 'treasure',
     match: { ids: ['elytra'] },
-    other: [{ group: 'end_city', text: t('En un marco, dentro del barco del End: una por barco. No todas las ciudades tienen barco.') }],
+    other: [{ group: 'end_city', want: 'ship', text: t('En un marco, dentro del barco del End: una por barco. No todas las ciudades tienen barco.') }],
   },
   {
     id: 'netherite_ingot',

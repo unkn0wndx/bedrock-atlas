@@ -16,7 +16,7 @@ const unfolded = new Set();
 
 /** Una parada como renglón de CheckList: un bioma, o la plantilla y dónde sale. */
 function rowOf(stop, version) {
-  if (stop.place) return { id: stop.id, label: targetLabel(stop.place), places: [stop.place] };
+  if (stop.place) return { id: stop.id, label: targetLabel(stop.place), places: [stop.place], isPlace: true };
   return { id: stop.id, label: lootItem(stop.loot).name, rows: LOOT_ICONS[stop.loot], note: bestText(stop.loot, version), places: whereToGet(stop.loot, version).groups[0]?.places ?? [] };
 }
 
@@ -53,9 +53,7 @@ export default function Collection({ goal, have, done, version, start, onDone, o
         {next && (
           <div className="goal-following">
             <p aria-live="polite">{t('Sigue: {place}', { place: next.label })}</p>
-            {next.places.map((p) => (
-              <FindOnMap key={p.id} place={p} world={world} onFind={onFind} />
-            ))}
+            <FindOnMap places={next.places} world={world} onFind={onFind} short={next.isPlace} />
           </div>
         )}
         <GuideButton goal={goal} onOpenGuide={onOpenGuide} />

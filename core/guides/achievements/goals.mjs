@@ -139,7 +139,7 @@ export const SINGLES = perLanguage(() => Object.freeze([
   { id: 'the_beginning', dim: 'nether', title: t('¿El comienzo?'), en: 'The Beginning?', how: t('Invoca al Wither.'), note: t('Necesitas tres calaveras de esqueleto Wither, que salen en la fortaleza.'), places: [structure('fortress', 'nether')], guide: { id: 'adventure', params: { trip: 'wither' }, label: t('Prepararte para el Wither') } }, // i18n: no se traduce
 
   { id: 'great_view', dim: 'end', title: t('Qué buenas vistas hay aquí arriba'), en: 'Great View From Up Here', how: t('Sube 50 bloques flotando por los disparos de un Shulker.'), places: [structure('end_city', 'end')], guide: { id: 'adventure', params: { trip: 'end_city' }, label: t('Prepararte para la ciudad del End') } }, // i18n: no se traduce
-  { id: 'super_sonic', dim: 'end', title: t('Supersónico'), en: 'Super Sonic', how: t('Con una elytra, cruza volando un hueco de un bloque a más de 40 metros por segundo.'), note: t('La elytra está en el barco de algunas ciudades del End. El hueco lo puedes hacer tú.'), places: [structure('end_city', 'end')] }, // i18n: no se traduce
+  { id: 'super_sonic', dim: 'end', title: t('Supersónico'), en: 'Super Sonic', how: t('Con una elytra, cruza volando un hueco de un bloque a más de 40 metros por segundo.'), note: t('La elytra está en el barco de algunas ciudades del End. El hueco lo puedes hacer tú.'), places: [{ ...structure('end_city', 'end'), want: 'ship' }] }, // i18n: no se traduce
 ]));
 
 /** @returns {Goal|null} */
