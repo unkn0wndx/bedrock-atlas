@@ -18,7 +18,7 @@
 └──────────────────────────────┴────────────────────────────────┘
 ```
 
-- **engine** solo calcula: biomas, estructuras, spawn. No guarda nada.
+- **engine** solo calcula: biomas, estructuras y qué hay adentro de ellas (`structureDetails()`, [ADR 0024](decisions/0024-que-hay-adentro.md)), spawn. No guarda nada.
 - **core** define el contrato que cada plataforma implementa (`core/api/contract.mjs`) y toda la lógica que no depende de dónde corre. `core/layers.test.mjs` revisa que ni él ni el motor importen algo de fuera.
 - **platform/desktop** (Electron): el proceso principal abre la base SQLite, lee mundos de la carpeta del juego y escribe respaldos. El renderer (UI) le habla por IPC con una API tipada y limitada (`contextIsolation`, sin `nodeIntegration`).
 - **platform/mobile** (Android con Capacitor): la base es sqlite-wasm en OPFS, dentro de un Web Worker. La ventana le habla por `postMessage` con el mismo contrato. Lo que el teléfono no tiene (mundos de la PC, respaldos en carpeta, archivos, actualizaciones) lo dice `app.info().capabilities` y la interfaz lo esconde. La sincronización usa un plugin propio para la carpeta compartida. Detalles: [ADR 0010](decisions/0010-app-de-android.md), [ADR 0011](decisions/0011-sincronizacion-en-el-telefono.md) y [`android.md`](android.md).

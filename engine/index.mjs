@@ -139,6 +139,28 @@ function blockHeights(gen, { x, z, w, h }) {
   return out;
 }
 
+/** Tipos de bastión, por el número que da el motor. */
+const BASTION_KINDS = ['housing', 'hoglin_stable', 'treasure', 'bridge'];
+
+/** Cómo se lee lo que escribe eng_structure_details para cada tipo (ver bridge.c). */
+const DETAIL_READERS = {
+  end_city: (d) => ({ ship: d.at(1) ? { x: d.at(2), z: d.at(3) } : null }),
+  village: (d) => ({
+    zombie: d.at(1) === 1,
+    buildings: d.at(2),
+    weaponsmiths: d.list(3, ['x', 'z', 'chest']).map((h) => ({ ...h, chest: h.chest === 1 })),
+    armorers: d.list(3 + d.listSize(3), ['x', 'z']),
+    toolsmiths: d.list(3 + d.listSize(3) + d.listSize(2), ['x', 'z']),
+  }),
+  igloo: (d) => ({ basement: d.at(1) === 1 }),
+  stronghold: (d) => ({ eyes: d.at(1) < 0 ? null : d.at(1) }),
+  fortress: (d) => ({
+    blazeSpawners: d.list(1, ['x', 'y', 'z']),
+    wartRooms: d.list(1 + d.listSize(3), ['x', 'z']),
+  }),
+  bastion_remnant: (d) => ({ kind: BASTION_KINDS[d.at(1)] }),
+};
+
 class WorldGen {
   constructor(engine, version, seed, dim) {
     this.engine = engine;
@@ -255,7 +277,8 @@ class WorldGen {
    * del terreno: 'trial_chambers' (pieza inicial) y 'stronghold' (portal del End).
    * `x` y `z` del resultado son el punto al que se refiere la altura: en las fortalezas,
    * el centro del portal, que puede quedar a decenas de bloques de la marca del mapa.
-   * Aún no se comparó contra el juego: tómala como aproximada.
+   * El portal coincide con Chunkbase en las seis fortalezas revisadas (ADR 0024); la de
+   * trial_chambers no se ha comparado. Ninguna se comparó dentro del juego.
    * @returns {{x: number, y: number, z: number, ref: 'start_piece'|'end_portal'} | null}
    *   null si el tipo no se sabe calcular o (x, z) no es una predicción del motor.
    */
@@ -269,6 +292,57 @@ class WorldGen {
       if (!kind) return null;
       const k = buf >> 2;
       return { x: M.HEAP32[k], y: M.HEAP32[k + 1], z: M.HEAP32[k + 2], ref: kind === 2 ? 'end_portal' : 'start_piece' };
+    } finally {
+      M._free(buf);
+    }
+  }
+
+  /**
+   * Qué hay adentro de varias estructuras de un tipo, ya predichas por structures().
+   * Pídelas juntas: una sola llamada sirve para cientos.
+   *
+   * Cada resultado, según el tipo (todas las coordenadas son bloques del mundo):
+   *  - 'end_city':        { ship: {x, z} | null }  centro del barco, o null si no tiene
+   *  - 'village':         { zombie: boolean, buildings: number, weaponsmiths: {x, z, chest: boolean}[],
+   *                         armorers: {x, z}[], toolsmiths: {x, z}[] }  centro de cada casa;
+   *                         buildings no cuenta granjas ni corrales
+   *  - 'igloo':           { basement: boolean }
+   *  - 'stronghold':      { eyes: number | null }  ojos ya puestos en el portal (0 a 12);
+   *                         null si depende del orden en que se generó el terreno
+   *  - 'fortress':        { blazeSpawners: {x, y, z}[], wartRooms: {x, z}[] }
+   *  - 'bastion_remnant': { kind: 'housing' | 'hoglin_stable' | 'treasure' | 'bridge' }
+   *
+   * Son predicciones, no lo que hay en la partida. Qué tan confiable es cada dato:
+   * docs/decisions/0024-que-hay-adentro.md.
+   * @param {string} typeName
+   * @param {{x: number, z: number}[]} positions
+   * @returns {(object|null)[]} En el mismo orden. null si no se sabe: otro tipo, otra dimensión,
+   *   una generación anterior a la 1.18, una posición que el motor no predice o una
+   *   fortaleza sin cuarto del portal (pasa en generaciones anteriores a la 1.21).
+   */
+  structureDetails(typeName, positions) {
+    const M = this.engine.M;
+    const read = Object.hasOwn(DETAIL_READERS, typeName) ? DETAIL_READERS[typeName] : null;
+    const id = this.engine.structureId(typeName);
+    const n = positions.length;
+    if (!read || id < 0 || n === 0) return positions.map(() => null);
+    const stride = M._eng_detail_stride();
+    const max = M._eng_detail_list_max();
+    const buf = M._malloc(4 * n * (2 + stride));
+    if (!buf) throw new Error('No hay memoria para ver qué hay adentro de las estructuras');
+    try {
+      const res = buf + 8 * n;
+      positions.forEach((p, i) => M.HEAP32.set([p.x, p.z], (buf >> 2) + 2 * i));
+      if (!M._eng_structure_details(this.ptr, id, buf, n, res)) return positions.map(() => null);
+      const heap = M.HEAP32; // después de la llamada: la memoria pudo crecer
+      return positions.map((_, i) => {
+        const base = (res >> 2) + i * stride;
+        const at = (k) => heap[base + k];
+        const listSize = (fields) => 1 + fields * max;
+        const list = (from, keys) => Array.from({ length: Math.min(at(from), max) }, (__, j) =>
+          Object.fromEntries(keys.map((key, k) => [key, at(from + 1 + j * keys.length + k)])));
+        return at(0) ? read({ at, list, listSize }) : null;
+      });
     } finally {
       M._free(buf);
     }

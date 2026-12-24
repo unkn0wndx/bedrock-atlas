@@ -63,6 +63,8 @@ Abre `https://www.chunkbase.com/apps/seed-map#seed=<seed>&platform=bedrock_<vers
 
 Las alturas (`heights()`, la capa Relieve) se comparan con la casilla Terrain de Chunkbase, que dice la Y al pasar el cursor: pueden diferir unos bloques, pero montañas y costas deben quedar en el mismo lugar.
 
+Lo que hay adentro (`structureDetails()`) se compara con la búsqueda de Chunkbase, que lista hasta 99 lugares por filtro: ciudades del End con barco, iglús con sótano, aldeas por cofres de herrero o por edificios, fortalezas por ojos y bastiones por tipo. Algunas dan la posición en otro punto de la misma estructura: empareja la más cercana, a menos de 48 bloques. El [ADR 0024](decisions/0024-que-hay-adentro.md) dice qué se comparó y con qué resultado.
+
 Las fortalezas salen en el probe separadas en "aldea" y "cuadrícula" (ver "Lo que sabemos del motor" en AGENTS.md). Las de la cuadrícula quedan a más de 1100 bloques del origen: usa `--radius=3000` o más para verlas.
 
 Si coincide, agrega una fixture nueva en `engine/test/fixtures/` para esa versión (mismo formato que las existentes) y su nombre a la lista de `engine/test/published-versions.test.mjs`: las generaciones y los tipos de estructura que ya salieron no se pueden quitar, porque hay mundos y marcas guardados con ellos. Cualquier tipo que acepte `structures()` sirve como clave de `expect`, incluido `stronghold`.
