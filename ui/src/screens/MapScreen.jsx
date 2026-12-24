@@ -24,7 +24,7 @@ import { atlas } from '../api/atlas.js';
 import { screenAvailable, useCapabilities } from '../api/capabilities.js';
 import { useBackHandler } from '../components/back-button.js';
 import { Icon, MarkerShape, PixelIcon } from '../map/icons.jsx';
-import { deathDraft, intentDim, intentNotice, intentStart, targetProblem } from '../map/map-intent.mjs';
+import { deathDraft, findIntent, intentDim, intentNotice, intentStart, targetProblem } from '../map/map-intent.mjs';
 import { netherStart, pointMenuItems, setDestination, slimeStart, toolDef } from '../map/map-tools.mjs';
 import MapView, { SLIME_MAX_BPP } from '../map/MapView.jsx';
 import { buildItems, coordsText, filterByStatus, markKey, progressOf, toItem } from '../map/marks.mjs';
@@ -110,8 +110,8 @@ function EmptyState({ onNavigate }) {
             ? t('Agrega un mundo de esta PC, o escribe la semilla de uno de consola o teléfono, para ver su mapa.')
             : t('Agrega un mundo escribiendo su semilla para ver su mapa.')}
         </p>
-        <button type="button" className="map-btn-primary" onClick={() => onNavigate?.('worlds')}>
-          {t('Ir a Mis mundos')}
+        <button type="button" className="map-btn-primary" onClick={() => onNavigate?.('worlds', { params: { open: 'add' } })}>
+          {t('Agregar mundo')}
         </button>
       </div>
     </div>
@@ -905,6 +905,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
               gridOn={layers.grid}
               openKey={filterKey}
               emptyHint={nothingInView && center ? emptyViewHint({ dim, bpp, center }) : null}
+              onFind={(type) => setFound(findIntent({ kind: 'structure', id: type, dim }))}
             />
             {(engineError || data.error) && (
               <div className="map-error" role="alert" data-map-overlay>

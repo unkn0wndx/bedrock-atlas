@@ -134,17 +134,19 @@ const END_EMPTY_RADIUS = 1000;
 /**
  * Qué hacer cuando no hay ninguna estructura a la vista (en el End pasa siempre al entrar).
  * @param {{ dim: string, bpp: number, center: { x: number, z: number } }} view
+ * @returns {{ text: string, find: string|null }}  find: el tipo del que conviene buscar el más cercano
  */
 export function emptyViewHint({ dim, bpp, center }) {
   // Al alejarse mucho más que esto, las estructuras se dejan de pedir (maxBpp de su capa).
   const near = bpp <= 4;
   if (dim === 'end' && Math.hypot(center.x, center.z) < END_EMPTY_RADIUS) {
     const blocks = formatNumber(END_EMPTY_RADIUS);
-    return near
+    const text = near
       ? t('Las ciudades del End están a más de {blocks} bloques del centro: aléjate o muévete', { blocks })
       : t('Las ciudades del End están a más de {blocks} bloques del centro: muévete', { blocks });
+    return { text, find: 'end_city' };
   }
-  return near ? t('No hay estructuras a la vista: aléjate o muévete') : t('No hay estructuras a la vista: muévete');
+  return { text: near ? t('No hay estructuras a la vista: aléjate o muévete') : t('No hay estructuras a la vista: muévete'), find: null };
 }
 
 /**

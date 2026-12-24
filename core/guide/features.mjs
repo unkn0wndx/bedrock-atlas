@@ -391,7 +391,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     when: [t('Buscas una fortaleza del Nether o una ciudad del End.'), t('Quieres ver tus portales de los dos lados.')],
     steps: [
       [t('Toca la dimensión'), t('Arriba del mapa: Superficie, Nether o End.')],
-      [t('Mira dónde caes'), t('La primera vez que pasas al Nether, el mapa se centra en el punto que le toca al que veías.')],
+      [t('Mira dónde caes'), t('La primera vez que pasas al Nether, el mapa se centra en el punto que le toca al que veías. En el centro del End, un botón te lleva a la ciudad más cercana.')],
     ],
     words: t('infierno fin cambiar overworld'),
     asks: [t('cómo veo el Nether'), t('quiero ver el End')],
@@ -433,7 +433,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     gives: { icon: 'pin', label: t('Ese punto en el mapa') },
     when: [t('Alguien te pasó unas coordenadas.'), t('Quieres ver qué hay en un punto.')],
     steps: [
-      [t('Toca «Ir a coordenadas»'), t('Es el botón de la flecha.')],
+      [t('Toca «Ir a coordenadas»'), t('Es el botón de los dos ejes con un punto.')],
       [t('Escribe X y Z'), t('Son de la dimensión que estás viendo. En el teléfono, el botón ± cambia el signo.')],
       [t('Toca «Ir»'), t('El punto queda señalado hasta que elijas otra cosa.')],
     ],

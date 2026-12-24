@@ -160,7 +160,9 @@ test('la zona cuenta por tipo (de más a menos) y los marcadores por categoría'
 });
 
 test('sin estructuras a la vista dice hacia dónde ir', () => {
-  assert.match(emptyViewHint({ dim: 'end', bpp: 2, center: { x: 0, z: 0 } }), /ciudades del End.*1,000 bloques.*aléjate o muévete/);
-  assert.equal(emptyViewHint({ dim: 'end', bpp: 2, center: { x: 5000, z: 0 } }), 'No hay estructuras a la vista: aléjate o muévete');
-  assert.equal(emptyViewHint({ dim: 'overworld', bpp: 8, center: { x: 0, z: 0 } }), 'No hay estructuras a la vista: muévete', 'más lejos se dejan de ver');
+  const end = emptyViewHint({ dim: 'end', bpp: 2, center: { x: 0, z: 0 } });
+  assert.equal(end.find, 'end_city', 'el siguiente paso: ir a la más cercana');
+  assert.match(end.text, /ciudades del End.*1,000 bloques.*aléjate o muévete/);
+  assert.deepEqual(emptyViewHint({ dim: 'end', bpp: 2, center: { x: 5000, z: 0 } }), { text: 'No hay estructuras a la vista: aléjate o muévete', find: null });
+  assert.equal(emptyViewHint({ dim: 'overworld', bpp: 8, center: { x: 0, z: 0 } }).text, 'No hay estructuras a la vista: muévete', 'más lejos se dejan de ver');
 });
