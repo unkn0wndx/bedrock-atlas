@@ -38,6 +38,10 @@ export function resultText(step) {
   return raised(step).map((id) => t('{name} sube a nivel {level}.', { name: ENCHANTMENTS()[id].name, level: levelLabel(level[id]) })).join(' ') || null;
 }
 
+/** Lo que sale en el yunque, en un renglón. */
+export const planSummary = ({ possible, steps, total }) =>
+  possible ? tn(steps.length, 'En el yunque: {n} paso, {total}', 'En el yunque: {n} pasos, {total}', { total: levels(total) }) : t('Es demasiado caro para el yunque');
+
 /** Qué hacer si sale demasiado caro. Con ":" si abajo van los botones de lo que se puede quitar. */
 export function waysText({ used, made, drop }) {
   if (used && made) return drop ? t('Empieza con un objeto nuevo, usa libros que no hayas juntado o quita algo:') : t('Empieza con un objeto nuevo o usa libros que no hayas juntado.');

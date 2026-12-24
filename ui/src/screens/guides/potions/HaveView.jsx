@@ -8,6 +8,7 @@ import Icon from '../../../components/Icon.jsx';
 import { PixelIcon } from '../../../map/icons.jsx';
 import FindOnMap from '../kit/FindOnMap.jsx';
 import Slot from '../kit/Slot.jsx';
+import SummaryBar from '../kit/SummaryBar.jsx';
 import { versionNote } from './EffectPicker.jsx';
 import { ITEM_ICONS, bottleIcon } from './icons.mjs';
 import { slotLabel } from './slot-label.mjs';
@@ -151,23 +152,15 @@ export default function HaveView({ have, version, world, onHave, onOpen, onFind 
         )}
       </div>
 
-      <div className="potions-summary">
-        <span role="status">
-          {almost.length
+      <SummaryBar
+        text={
+          almost.length
             ? tn(almost.length, 'Puedes preparar {ready} · a {n} le falta una cosa', 'Puedes preparar {ready} · a {n} les falta una cosa', { ready: ready.length })
-            : t('Puedes preparar {ready}', { ready: ready.length })}
-        </span>
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={() => {
-            results.current?.closest('.guide-card')?.scrollIntoView({ block: 'start' });
-            results.current?.focus({ preventScroll: true });
-          }}
-        >
-          {t('Ver cuáles')}
-        </button>
-      </div>
+            : t('Puedes preparar {ready}', { ready: ready.length })
+        }
+        button={t('Ver cuáles')}
+        target={results}
+      />
     </div>
   );
 }

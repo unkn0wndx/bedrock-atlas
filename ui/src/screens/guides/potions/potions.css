@@ -43,7 +43,7 @@
   }
 
   .btn.potions-repick,
-  .potions-have > .potions-summary {
+  .potions-have > .guide-summary {
     display: none;
   }
 }
@@ -330,23 +330,12 @@
   margin-left: 56px;
 }
 
-/* En una ventana angosta los resultados quedan debajo de los ingredientes: este resumen sigue a
-   la vista mientras marcas. */
-.potions-summary {
-  position: sticky;
-  bottom: 12px;
-  order: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 8px 8px 14px;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-lg);
-  background: var(--raised);
-}
-
+/* En una ventana angosta los resultados quedan debajo de los ingredientes, y el resumen, en medio. */
 @media (max-width: 1079px) {
+  .potions-have > .guide-summary {
+    order: 1;
+  }
+
   .potions-have > .potions-plan {
     order: 2;
   }

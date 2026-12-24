@@ -19,20 +19,21 @@ const USES = perLanguage(() => Array.from({ length: MAX_ITEM_USES + 1 }, (_, n) 
 
 /**
  * @param {{
+ *   headRef: import('react').Ref<HTMLHeadingElement>,
  *   item: string, plan: import('../../../../../core/guides/enchanting/plan.mjs').AnvilPlan,
  *   picks: Record<string, number>, uses: number, made: Record<string, number>,
  *   onUses: (uses: number) => void, onMade: (id: string, times: number) => void,
  *   onRemove: (ids: string[]) => void,
  * }} props
  */
-export default function AnvilCard({ item, plan, picks, uses, made, onUses, onMade, onRemove }) {
+export default function AnvilCard({ headRef, item, plan, picks, uses, made, onUses, onMade, onRemove }) {
   const { steps, total, maxStep, possible } = plan;
   const usesHelp = useId();
   const books = Object.entries(picks).filter(([id, level]) => maxMade(id, level) > 0);
   const anyMade = books.some(([id]) => made[id]);
   return (
     <section className="guide-card" aria-labelledby="enchanting-anvil">
-      <h2 id="enchanting-anvil" className="guide-subtitle">
+      <h2 id="enchanting-anvil" ref={headRef} tabIndex={-1} className="guide-subtitle">
         {possible ? t('En el yunque, en este orden') : t('En el yunque')}
       </h2>
       <label className="field enchanting-uses">

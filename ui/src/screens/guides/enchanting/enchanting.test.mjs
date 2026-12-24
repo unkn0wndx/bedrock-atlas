@@ -5,7 +5,7 @@ import { BOOK_CHESTS, BOOK_SOURCES, ITEMS } from '../../../../../core/guides/enc
 import { STRUCTURE_TYPES } from '../../../map/structure-types.mjs';
 import { anvilPlan } from '../../../../../core/guides/enchanting/plan.mjs';
 import { ITEM_ICONS } from './icons.mjs';
-import { enchantNames, levels, resultText, stepText, waysText } from './text.js';
+import { enchantNames, levels, planSummary, resultText, stepText, waysText } from './text.js';
 
 test('cada objeto tiene su ícono', () => {
   assert.deepEqual(Object.keys(ITEM_ICONS()).sort(), Object.keys(ITEMS()).sort());
@@ -58,4 +58,10 @@ test('si sale demasiado caro, solo se ofrece lo que aplica', () => {
   assert.equal(waysText({ used: true, made: false, drop: false }), 'Empieza con un objeto nuevo.');
   assert.equal(waysText({ used: false, made: false, drop: true }), 'Quita algo:');
   assert.equal(waysText({ used: false, made: false, drop: false }), '');
+});
+
+test('el resumen que sigue a la vista dice cuánto cuesta, o que no se puede', () => {
+  assert.equal(planSummary({ possible: true, steps: [{}], total: 1 }), 'En el yunque: 1 paso, 1 nivel');
+  assert.equal(planSummary({ possible: true, steps: [{}, {}], total: 12 }), 'En el yunque: 2 pasos, 12 niveles');
+  assert.equal(planSummary({ possible: false, steps: [], total: 0 }), 'Es demasiado caro para el yunque');
 });

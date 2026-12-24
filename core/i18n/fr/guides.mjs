@@ -1337,6 +1337,8 @@ export default {
   "3 bloques de hierro y 4 lingotes: 31 lingotes en total. Se va gastando con el uso.": "3 blocs de fer et 4 lingots : 31 lingots au total. Elle s’use à l’usage.",
   "No los necesitas todos juntos: el paso más caro pide {maxStep}.": "Pas besoin de tout avoir d’un coup : l’étape la plus chère demande {maxStep}.",
   "Los del único paso.": "Ceux de la seule étape.",
+  "Ver el orden": "Voir l’ordre",
+  "Ver qué hacer": "Voir que faire",
   "Lo que necesitas": "Ce qu’il vous faut",
   "{done} de {total}||lo que ya tienes de una lista": "{done} sur {total}",
 
@@ -1378,6 +1380,9 @@ export default {
   "otro libro de {enchants}": "un autre livre de {enchants}",
   "Queda un libro con {enchants}.": "Vous obtenez un livre avec {enchants}.",
   "{name} sube a nivel {level}.": "{name} passe au niveau {level}.",
+  "En el yunque: {n} paso, {total}": "À l’enclume : {n} étape, {total}",
+  "En el yunque: {n} pasos, {total}": "À l’enclume : {n} étapes, {total}",
+  "Es demasiado caro para el yunque": "C’est trop cher pour l’enclume",
   "Empieza con un objeto nuevo, usa libros que no hayas juntado o quita algo:": "Commencez avec un objet neuf, utilisez des livres non combinés ou retirez quelque chose :",
   "Empieza con un objeto nuevo o usa libros que no hayas juntado.": "Commencez avec un objet neuf ou utilisez des livres non combinés.",
   "Empieza con un objeto nuevo o quita algo:": "Commencez avec un objet neuf ou retirez quelque chose :",

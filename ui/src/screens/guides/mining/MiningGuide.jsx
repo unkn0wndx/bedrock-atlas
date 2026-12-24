@@ -2,6 +2,7 @@
 // cuánto hay a cada altura. Las cuentas están en core/guides/mining/; aquí solo se dibujan.
 
 import { useEffect, useRef, useState } from 'react';
+import { calmBehavior } from '../../../components/calm-scroll.js';
 import Icon from '../../../components/Icon.jsx';
 import { keepFocus } from '../../../components/keep-focus.js';
 import { tRich } from '../../../components/rich-text.js';
@@ -14,6 +15,7 @@ import { gameGuide } from '../../../../../core/guides/registry.mjs';
 import { inVersion } from '../../../../../core/guides/version.mjs';
 import FindOnMap from '../kit/FindOnMap.jsx';
 import GuideFrame, { useGuideVersion } from '../kit/GuideFrame.jsx';
+import { isFresh } from '../kit/opened-with.mjs';
 import Slot from '../kit/Slot.jsx';
 import { useGuideMemory } from '../kit/use-guide-memory.js';
 import HeightColumn from './HeightColumn.jsx';
@@ -40,7 +42,8 @@ export default function MiningGuide({ world, params, back, onFind, onOpenGuide }
   const [moved, setMoved] = useState({ key: null, y: 0 });
   const columnRef = useRef(null);
   const answerRef = useRef(null);
-  const chosen = useRef(false);
+  // También al llegar del buscador con un mineral: lo que se busca es su altura.
+  const chosen = useRef(isFresh(params) && Boolean(oreById(params.ore)));
 
   const special = ORE_BIOMES[ore.id];
   const biome = special?.changesHeights && inBiome ? special.biome : ore.home ?? null;
@@ -65,8 +68,7 @@ export default function MiningGuide({ world, params, back, onFind, onOpenGuide }
 
   function show(next) {
     setY(next);
-    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    columnRef.current?.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+    columnRef.current?.scrollIntoView({ block: 'nearest', behavior: calmBehavior() });
   }
 
   return (
@@ -130,7 +132,7 @@ export default function MiningGuide({ world, params, back, onFind, onOpenGuide }
           </section>
         </div>
       ) : (
-        <p className="guide-card" role="status">
+        <p ref={answerRef} className="guide-card" role="status">
           {t('{label}: sale desde la versión {since}. Elige otro mineral u otra versión arriba.', { label: ore.label, since: ore.since })}
         </p>
       )}

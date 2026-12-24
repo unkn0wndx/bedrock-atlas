@@ -1337,6 +1337,8 @@ export default {
   "3 bloques de hierro y 4 lingotes: 31 lingotes en total. Se va gastando con el uso.": "3 blocos de ferro e 4 barras: 31 barras no total. Vai se desgastando com o uso.",
   "No los necesitas todos juntos: el paso más caro pide {maxStep}.": "Você não precisa de todos de uma vez: o passo mais caro pede {maxStep}.",
   "Los del único paso.": "Os do único passo.",
+  "Ver el orden": "Ver a ordem",
+  "Ver qué hacer": "Ver o que fazer",
   "Lo que necesitas": "Do que você precisa",
   "{done} de {total}||lo que ya tienes de una lista": "{done} de {total}",
 
@@ -1378,6 +1380,9 @@ export default {
   "otro libro de {enchants}": "outro livro de {enchants}",
   "Queda un libro con {enchants}.": "Fica um livro com {enchants}.",
   "{name} sube a nivel {level}.": "{name} sobe para o nível {level}.",
+  "En el yunque: {n} paso, {total}": "Na bigorna: {n} passo, {total}",
+  "En el yunque: {n} pasos, {total}": "Na bigorna: {n} passos, {total}",
+  "Es demasiado caro para el yunque": "É caro demais para a bigorna",
   "Empieza con un objeto nuevo, usa libros que no hayas juntado o quita algo:": "Comece com um item novo, use livros que você não juntou ou tire algo:",
   "Empieza con un objeto nuevo o usa libros que no hayas juntado.": "Comece com um item novo ou use livros que você não juntou.",
   "Empieza con un objeto nuevo o quita algo:": "Comece com um item novo ou tire algo:",

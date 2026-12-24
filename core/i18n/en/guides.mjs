@@ -1337,6 +1337,8 @@ export default {
   "3 bloques de hierro y 4 lingotes: 31 lingotes en total. Se va gastando con el uso.": "3 blocks of iron and 4 ingots: 31 ingots in total. It wears out with use.",
   "No los necesitas todos juntos: el paso más caro pide {maxStep}.": "You don't need them all at once: the most expensive step needs {maxStep}.",
   "Los del único paso.": "For the only step.",
+  "Ver el orden": "See the order",
+  "Ver qué hacer": "See what to do",
   "Lo que necesitas": "What you need",
   "{done} de {total}||lo que ya tienes de una lista": "{done} of {total}",
 
@@ -1378,6 +1380,9 @@ export default {
   "otro libro de {enchants}": "another {enchants} book",
   "Queda un libro con {enchants}.": "You get a book with {enchants}.",
   "{name} sube a nivel {level}.": "{name} goes up to level {level}.",
+  "En el yunque: {n} paso, {total}": "On the anvil: {n} step, {total}",
+  "En el yunque: {n} pasos, {total}": "On the anvil: {n} steps, {total}",
+  "Es demasiado caro para el yunque": "Too expensive for the anvil",
   "Empieza con un objeto nuevo, usa libros que no hayas juntado o quita algo:": "Start with a new item, use books you haven't combined or remove something:",
   "Empieza con un objeto nuevo o usa libros que no hayas juntado.": "Start with a new item or use books you haven't combined.",
   "Empieza con un objeto nuevo o quita algo:": "Start with a new item or remove something:",

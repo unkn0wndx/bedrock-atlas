@@ -10,13 +10,14 @@ import { gameGuide } from '../../../../../core/guides/registry.mjs';
 import { inVersion } from '../../../../../core/guides/version.mjs';
 import CheckList from '../kit/CheckList.jsx';
 import GuideFrame, { useGuideVersion } from '../kit/GuideFrame.jsx';
+import SummaryBar from '../kit/SummaryBar.jsx';
 import { useGuideMemory } from '../kit/use-guide-memory.js';
 import AnvilCard from './AnvilCard.jsx';
 import EnchantPicker from './EnchantPicker.jsx';
 import ItemPicker from './ItemPicker.jsx';
 import { BooksCard, TableCard } from './SourceCards.jsx';
 import { ANVIL_ICON, BOOK_ICON, GUIDE_ICON, LEVELS_ICON } from './icons.mjs';
-import { levels } from './text.js';
+import { levels, planSummary } from './text.js';
 import './enchanting.css';
 import { perLanguage, t } from '../../../../../core/i18n/index.mjs';
 
@@ -36,6 +37,7 @@ export default function EnchantingGuide({ world, params, back, onFind, onOpenGui
   const [picking, setPicking] = useState(false);
   const headRef = useRef(null);
   const pickerRef = useRef(null);
+  const anvilRef = useRef(null);
   const focusNext = useRef(null);
 
   const item = choices.item && inVersion(ITEMS()[choices.item], version) ? choices.item : null;
@@ -89,10 +91,13 @@ export default function EnchantingGuide({ world, params, back, onFind, onOpenGui
         />
       )}
 
+      {!open && plan && <SummaryBar text={planSummary(plan)} button={plan.possible ? t('Ver el orden') : t('Ver qué hacer')} target={anvilRef} />}
+
       {!open && plan && (
         <div className="guide-columns">
           <AnvilCard
             key={item}
+            headRef={anvilRef}
             item={item}
             plan={plan}
             picks={picks}
