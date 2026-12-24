@@ -84,7 +84,11 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {number} predX              (dim, type, predX, predZ) es la llave dentro del mundo.
  * @property {number} predZ
  * @property {StructureStatus} status
- * @property {number|null} realX         Solo si está movida (o para guardar la Y exacta).
+ * @property {number|null} realX         Dónde está de verdad. Obligatoria (con Z) si está movida; se puede anotar con
+ *   cualquier estado. **Si hay X y Z reales, la estructura está ahí, diga lo que diga `status`**: el ícono, copiar
+ *   coordenadas, la búsqueda y las distancias usan esa posición, y la predicha es solo la llave. Cambiar el estado no
+ *   las borra (marks.set conserva lo que no viene): una estructura puede estar movida y ya completada. La Y sola no
+ *   mueve nada: guarda la altura exacta.
  * @property {number|null} realY
  * @property {number|null} realZ
  * @property {string|null} note
@@ -112,7 +116,7 @@ export const SYNC_FILE_FORMAT = 2;
  * @typedef {object} SearchResult
  * @property {'marker'|'mark'} kind
  * @property {Dimension} dim
- * @property {number} x
+ * @property {number} x                  En una estructura, la posición real si se anotó (ver StructureMark.realX).
  * @property {number} z
  * @property {string} title
  * @property {string|null} snippet
