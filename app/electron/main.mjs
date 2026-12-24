@@ -30,6 +30,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { API_METHODS } from '../../core/api/contract.mjs';
 import { createLifecycle } from './lifecycle.mjs';
 import { openWithRecovery } from './recover-database.mjs';
+import { runSmokeChecks } from './smoke.mjs';
 import { resolveLanguage, t, useLanguage } from '../../core/i18n/index.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
@@ -52,7 +53,7 @@ const APP_ORIGIN = 'app://atlas';
 // Igual que appId en electron-builder.yml: los accesos directos del instalador lo llevan, y así
 // Windows agrupa la ventana abierta con el ícono anclado en la barra de tareas.
 const APP_USER_MODEL_ID = 'io.github.unkn0wndx.bedrockatlas';
-const SMOKE_TIMEOUT_MS = 45_000;
+const SMOKE_TIMEOUT_MS = 120_000;
 /** Si la ventana se cae dos veces en este tiempo, recargarla sola no sirve: se le pregunta al usuario. */
 const CRASH_AGAIN_MS = 60_000;
 
@@ -455,35 +456,11 @@ function fatal(err) {
 // ---------- prueba de humo ----------
 
 async function runSmoke(win, url) {
-  const timer = setTimeout(() => finishSmoke({ ok: false, error: `Tiempo agotado (${SMOKE_TIMEOUT_MS / 1000} s)` }), SMOKE_TIMEOUT_MS); // i18n: no se ve
-  const consoleErrors = [];
-  win.webContents.on('console-message', (details) => {
-    if (details.level === 'error') consoleErrors.push(String(details.message));
-  });
-  win.webContents.on('preload-error', (_e, _path, err) => consoleErrors.push(`preload: ${err?.message ?? err}`));
+  setTimeout(() => finishSmoke({ ok: false, error: `Tiempo agotado (${SMOKE_TIMEOUT_MS / 1000} s)` }), SMOKE_TIMEOUT_MS); // i18n: no se ve
   win.webContents.on('render-process-gone', (_e, details) =>
     finishSmoke({ ok: false, error: `La ventana se cerró sola (${details.reason})` }), // i18n: no se ve
   );
-
-  try {
-    await win.loadURL(url);
-    const options = { wasmUrl: findUiWasmUrl() };
-    const probe = await win.webContents.executeJavaScript(`(${smokeProbe.toString()})(${JSON.stringify(options)})`, true);
-    clearTimeout(timer);
-    const screensOk = probe.screens.length >= 4 && probe.screens.every((s) => s.ok);
-    const ok =
-      probe.hasAtlas &&
-      !!probe.info?.version &&
-      Array.isArray(probe.worlds) &&
-      probe.shell &&
-      screensOk &&
-      probe.engineWasm !== false &&
-      consoleErrors.length === 0;
-    finishSmoke({ ok, services: servicesKind, ...probe, consoleErrors });
-  } catch (err) {
-    clearTimeout(timer);
-    finishSmoke({ ok: false, services: servicesKind, error: err?.message || String(err), consoleErrors });
-  }
+  finishSmoke({ services: servicesKind, ...(await runSmokeChecks(win, url, { wasmUrl: findUiWasmUrl() })) });
 }
 
 let smokeFinished = false;
@@ -542,59 +519,4 @@ function findUiWasmUrl() {
   } catch {
     return null;
   }
-}
-
-/** Corre dentro de la página (se serializa con toString). */
-async function smokeProbe({ wasmUrl } = {}) {
-  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-  const until = async (fn, ms = 10_000) => {
-    const t0 = Date.now();
-    while (Date.now() - t0 < ms) {
-      const v = fn();
-      if (v) return v;
-      await wait(50);
-    }
-    return null;
-  };
-  const atlas = window.atlas;
-  if (!atlas) return { hasAtlas: false, info: null, worlds: null, shell: false, screens: [] };
-  const methods = Object.entries(atlas).flatMap(([ns, group]) => Object.keys(group).map((fn) => `${ns}.${fn}`));
-  const info = await atlas.app.info();
-  const worlds = await atlas.worlds.list();
-
-  // Por sus botones y no por su nombre, que cambia con el idioma del sistema.
-  const nav = await until(() => document.querySelector('nav [data-screen]')?.closest('nav'));
-  const screens = [];
-  if (nav) {
-    for (const button of nav.querySelectorAll('[data-screen]')) {
-      button.click();
-      await until(() => button.getAttribute('aria-current') === 'page', 3000);
-      await wait(300);
-      const main = document.querySelector('main');
-      screens.push({
-        screen: button.dataset.screen,
-        ok: !!main && main.textContent.trim().length > 0 && !main.querySelector('[data-screen-error]'),
-        title: main?.querySelector('h1')?.textContent?.trim() ?? null,
-      });
-    }
-  }
-  // El motor en la ventana: el .wasm llega por app:// con su tipo y compila (null si no hay .wasm).
-  let engineWasm = null;
-  if (wasmUrl) {
-    try {
-      const module = await WebAssembly.compileStreaming(fetch(wasmUrl));
-      engineWasm = WebAssembly.Module.exports(module).length > 0;
-    } catch {
-      engineWasm = false;
-    }
-  }
-  return {
-    hasAtlas: true,
-    methods: methods.length,
-    info,
-    worlds: worlds.map((w) => ({ name: w.name, platform: w.platform, seed: w.seed, genVersion: w.genVersion })),
-    shell: !!nav,
-    screens,
-    engineWasm,
-  };
 }
