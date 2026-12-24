@@ -45,44 +45,20 @@ export function renderTerrainTile(gen, palette, kinds, { scale, tx, tz, cells = 
   return { ids, pixels, heights: inner, width: cells, height: cells };
 }
 
-const villageStrongholdCache = new WeakMap();
-
-/** Fortalezas que Bedrock pone junto a aldeas (se calculan una vez por generador). */
-function villageStrongholds(gen) {
-  let list = villageStrongholdCache.get(gen);
-  if (!list) {
-    list = gen.dim === DIM.overworld ? gen.villageStrongholds().map(({ x, z }) => ({ x, z })) : [];
-    villageStrongholdCache.set(gen, list);
-  }
-  return list;
-}
-
 /**
  * Estructuras de varios tipos dentro de un rectángulo de bloques (bordes incluidos).
  * @returns {Record<string, {x: number, z: number}[]>}
  */
 export function computeStructures(gen, types, rect) {
   const out = {};
-  for (const type of types) {
-    const list = gen.structures(type, rect).map(({ x, z }) => ({ x, z }));
-    if (type === 'stronghold') {
-      const seen = new Set(list.map((p) => `${p.x},${p.z}`));
-      for (const p of villageStrongholds(gen)) {
-        if (p.x < rect.x0 || p.x > rect.x1 || p.z < rect.z0 || p.z > rect.z1 || seen.has(`${p.x},${p.z}`)) continue;
-        list.push(p);
-      }
-    }
-    out[type] = list;
-  }
+  for (const type of types) out[type] = gen.structures(type, rect).map(({ x, z }) => ({ x, z }));
   return out;
 }
 
 /** ¿El motor predice una estructura de este tipo justo en (x, z)? */
 export function isPredicted(gen, type, x, z) {
   if (!Number.isInteger(x) || !Number.isInteger(z)) return false;
-  const hit = gen.structures(type, { x0: x, z0: z, x1: x, z1: z }).some((p) => p.x === x && p.z === z);
-  if (hit) return true;
-  return type === 'stronghold' && villageStrongholds(gen).some((p) => p.x === x && p.z === z);
+  return gen.structures(type, { x0: x, z0: z, x1: x, z1: z }).some((p) => p.x === x && p.z === z);
 }
 
 const DIM_IDS = { overworld: DIM.overworld, nether: DIM.nether, end: DIM.end };
