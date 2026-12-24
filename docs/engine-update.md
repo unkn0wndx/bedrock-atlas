@@ -17,7 +17,7 @@ En cada terminal nueva, antes de compilar:
 & "$env:USERPROFILE\emsdk\emsdk_env.ps1"
 ```
 
-Probado con Emscripten 7.0.5.
+Probado con Emscripten 7.0.5. `engine/dist` se compila siempre en Windows: en Linux, la misma versión da un archivo que funciona pero no es idéntico, y `ci.yml` compara byte por byte.
 
 ## 2. Revisar si upstream ya soporta la versión
 

@@ -89,8 +89,9 @@ jobs:
 
   engine-build:
     # Comprueba que el motor compila desde el código de vendor/, que lo compilado pasa las mismas
-    # pruebas y que es lo mismo que está en engine/dist, que es lo que usa la app.
-    runs-on: ubuntu-latest
+    # pruebas y que es lo mismo que está en engine/dist, que es lo que usa la app. Va en Windows, donde
+    # se compila engine/dist: con la misma versión de Emscripten, en Linux sale un archivo distinto.
+    runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -107,6 +108,7 @@ jobs:
       - run: npm run build:engine
       - run: npm test
       - name: engine/dist sale de este código
+        shell: bash
         run: |
           if ! git diff --exit-code --stat -- engine/dist; then
             echo "::error::engine/dist no es lo que sale de compilar engine/src y engine/vendor con el Emscripten de este archivo. Corre npm run build:engine y sube el resultado (docs/engine-update.md)."
