@@ -22,11 +22,18 @@ La misma interfaz y los mismos servicios que en Android (`platform/mobile/servic
 
 Exportar e importar `.atlas.json` usa el formato y la unión de siempre (`core/db/world-files.mjs`, que ahora comparten la PC y la web). El navegador no da rutas: la ventana guarda el archivo en memoria y le da al Worker un nombre. El contrato no cambia de forma; se agrega `dialog.deliverFile`, porque el menú de compartir del iPhone solo se abre al tocar un botón y no después de esperar a que se arme el archivo.
 
-Inicio ofrece guardar una copia cuando hay cinco cambios o más desde la última, y antes de eso pide instalarla. Primero la instalación, porque la app instalada empieza vacía.
+Inicio ofrece guardar una copia cuando hay cinco cambios o más desde la última. Al entregar el archivo se guarda una huella de lo que llevaba (un número corto por cada marca y marcador) y se compara con lo que hay: así cuenta también lo borrado y lo que llegó al unir otro archivo, y no depende de fechas, que pueden venir del futuro.
+
+Los avisos de Inicio salen de a uno: primero la copia, después la versión lista y al final instalarla. En el teléfono van arriba, para verse sin bajar. Sin mundos se pide instalarla, porque la app instalada empieza vacía.
 
 ### Versiones completas
 
-`app/web/sw.js` lleva la lista de archivos de su compilación con el hash de cada uno. Se instala todo o nada, en una caché propia: si Pages sirve una mezcla de dos publicaciones, se queda la versión de antes. La nueva entra al cerrar la app o al tocar «Reiniciar e instalar», nunca sola con la app abierta. Se escribió a mano: son unas 130 líneas y evita una dependencia.
+`app/web/sw.js` lleva la lista de archivos de su compilación con el hash de cada uno. Se instala todo o nada, en una caché propia: si Pages sirve una mezcla de dos publicaciones, se queda la versión de antes. La nueva entra al cerrar la app o al tocar «Reiniciar e instalar», nunca sola con la app abierta. Se escribió a mano y evita una dependencia.
+
+- **Caché borrada.** El navegador puede borrar la caché y dejar el service worker, que no se instala otra vez hasta la versión siguiente. Al abrir y al buscar versiones se revisa la lista y se descarga lo que falte, con su hash: si la página ya sirve otra versión, no se guarda nada y se dice.
+- **Recarga forzada.** Abre la versión nueva desde la red aunque la de antes siga en uso, y la recarga siguiente regresaría a la de antes. Si la página abierta ya es de la versión que espera y tiene los datos, esa versión toma su lugar sin recargar.
+- **Versión anterior.** Cada caché anota qué versión está en uso, y una anterior no se instala: podría no abrir unos datos que la nueva ya cambió.
+- **Si los datos no abren**, la pantalla del error ofrece la versión lista, que puede traer el arreglo. No la ofrece si los tiene otra pestaña: instalarla la recargaría a medio anotar.
 
 Las cachés llevan prefijo y solo se borran las propias: el origen `github.io` lo comparten todos los sitios de la misma cuenta.
 
@@ -37,6 +44,12 @@ Las cachés llevan prefijo y solo se borran las propias: el origen `github.io` l
 ### El motor se compila en la ventana
 
 En el WebKit de Playwright, con varios Workers del mismo archivo, el service worker solo atiende los pedidos del primero. Los demás salen a la red y, sin internet, el mapa no se dibuja. La ventana compila el motor una vez y lo reparte. No se sabe si le pasa a Safari en el iPhone; así no importa.
+
+### Archivos cerrados por el sistema
+
+En segundo plano, el sistema puede cerrar los archivos de la base. `platform/web/storage.mjs` los vuelve a abrir, repite lo que solo lee y avisa de lo que quizá no se guardó. Para eso SQLite tiene que enterarse, y sqlite-wasm tiene un hueco: en `opfs-sahpool`, `xFileSize` es la única función que toca un archivo sin atrapar el error. La excepción corta a SQLite a la mitad y ya no se puede volver a abrir sin recargar.
+
+`platform/mobile/sqlite-patch.mjs` lo corrige al compilar, sin tocar `node_modules`: contesta `SQLITE_IOERR`, como las demás. Si no encuentra una sola vez el texto exacto que espera, la compilación falla. Se aplica también a Android, que usa la misma biblioteca: ahí no se vuelve a abrir sola, pero la llamada falla con un error de SQLite y no deja la conexión a la mitad. Si upstream lo corrige, se quita.
 
 ### Falta de espacio
 
