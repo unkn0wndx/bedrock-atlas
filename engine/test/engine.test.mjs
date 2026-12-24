@@ -189,10 +189,34 @@ test('heights: altura aproximada del terreno, con las mismas celdas que biomes()
   g.dispose();
 });
 
+test('heights: bloque por bloque pasa por las alturas del motor y casa entre pedidos', () => {
+  const g = engine.world({ version: '26.60', seed: '4242' });
+  const cells = g.heights({ scale: 4, x: -6, z: -6, w: 12, h: 12 });
+  const blocks = g.heights({ scale: 1, x: -24, z: -24, w: 48, h: 48 });
+  for (let j = 0; j < 12; j++) {
+    for (let i = 0; i < 12; i++) {
+      // La muestra del motor está en la esquina donde se juntan los 4 bloques del centro.
+      const at = (j * 4 + 1) * 48 + i * 4 + 1;
+      const middle = (blocks[at] + blocks[at + 1] + blocks[at + 48] + blocks[at + 49]) / 4;
+      assert.ok(Math.abs(middle - cells[j * 12 + i]) < 1, `celda ${i}, ${j}: ${middle} y el motor da ${cells[j * 12 + i]}`);
+    }
+  }
+  for (const [x, z] of [[-24, -24], [-1, 0], [5, -7], [23, 23]]) {
+    assert.equal(g.heights({ scale: 1, x, z, w: 1, h: 1 })[0], blocks[(z + 24) * 48 + x + 24], `bloque ${x}, ${z}`);
+  }
+  g.dispose();
+});
+
+test('heights: una escala que el motor no sabe es un error, no un mapa sin alturas', () => {
+  const g = engine.world({ version: '26.60', seed: '4242' });
+  assert.throws(() => g.heights({ scale: 2, x: 0, z: 0, w: 2, h: 2 }), /escala 2/);
+  g.dispose();
+});
+
 test('heights: solo hay en el Overworld', () => {
   for (const dim of [DIM.nether, DIM.end]) {
     const g = engine.world({ version: '26.60', seed: '4242', dim });
-    assert.equal(g.heights({ scale: 4, x: 0, z: 0, w: 2, h: 2 }), null);
+    for (const scale of [1, 4]) assert.equal(g.heights({ scale, x: 0, z: 0, w: 2, h: 2 }), null);
     g.dispose();
   }
 });

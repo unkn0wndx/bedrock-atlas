@@ -12,8 +12,9 @@ El motor ya aproxima la altura del terreno (`mapApproxHeight`, de upstream). La 
 
 - **Una capa opcional, "Relieve", apagada por defecto** (`showTerrain`). Se prende en Filtros o en Ajustes. Apagada, el mapa es el de siempre.
 - **Sombras con el sol al noroeste**, sobre los mismos colores de los biomas. La pendiente se exagera más mientras más lejos se ve: cada celda junta más bloques y sin eso saldría plano. Bajo el agua se marca menos.
-- **Costas según la altura.** Lo que queda por debajo de Y 62 se pinta como el agua más cercana, y un océano o río en seco, como la tierra más cercana, buscando hasta 6 celdas. Solo cambia el dibujo: buscar un bioma o ver su nombre sigue usando el bioma del juego.
+- **Costas según la altura.** Lo que queda por debajo de Y 62 se pinta como el agua más cercana, y un océano o río en seco, como la tierra más cercana, buscando hasta 6 celdas (24 bloques en el acercamiento más fino, igual que en el anterior, para que la costa no cambie al acercarse). Solo cambia el dibujo: buscar un bioma o ver su nombre sigue usando el bioma del juego.
 - **La Y aproximada va junto a X y Z**, con "~".
+- **De cerca, bloque por bloque.** El motor da una altura cada 4 bloques. En el acercamiento más fino, `heights()` saca la de cada bloque con una curva entre las de alrededor; así hay relieve en todos los niveles y no se ven escalones. La 0.8.0 no lo hacía: el motor rechazaba esa escala y el mapa salía plano sin avisar. Ahora una escala que no se puede calcular es un error.
 - **Solo en la superficie.** El Nether no tiene una altura única. En el End se podría, pero tarda 1.8 s por cuadro de lejos.
 - **Lo calcula el mismo worker que los biomas**, en el mismo cuadro (`ui/src/map/terrain.mjs`). Los cuadros con relieve se guardan aparte, y mientras llegan se ven los normales.
 

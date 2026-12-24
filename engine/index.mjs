@@ -99,6 +99,46 @@ class BedrockEngine {
   }
 }
 
+/**
+ * Cuánto pesa cada una de las 4 alturas vecinas para un bloque, según su lugar entre dos muestras.
+ * Es una curva de Catmull-Rom: pasa por las alturas del motor y no deja escalones cada 4 bloques.
+ */
+const BLOCK_WEIGHTS = [0.125, 0.375, 0.625, 0.875].map((t) => [
+  (-t + 2 * t * t - t * t * t) / 2,
+  (2 - 5 * t * t + 3 * t * t * t) / 2,
+  (t + 4 * t * t - 3 * t * t * t) / 2,
+  (t * t * t - t * t) / 2,
+]);
+
+/** Las alturas bloque por bloque. Cada muestra del motor está en el centro de su celda de 4. */
+function blockHeights(gen, { x, z, w, h }) {
+  const before = (b) => Math.floor((b - 2) / 4); // la muestra anterior al centro del bloque
+  const x0 = before(x) - 1;
+  const z0 = before(z) - 1;
+  const cw = before(x + w - 1) + 3 - x0;
+  const ch = before(z + h - 1) + 3 - z0;
+  const cells = gen.heights({ scale: 4, x: x0, z: z0, w: cw, h: ch });
+  const rows = new Float64Array(w * ch); // ya por bloque a lo ancho, todavía por celda a lo alto
+  for (let i = 0; i < w; i++) {
+    const cell = before(x + i);
+    const k = BLOCK_WEIGHTS[x + i - 2 - cell * 4];
+    for (let j = 0; j < ch; j++) {
+      const at = j * cw + cell - 1 - x0;
+      rows[j * w + i] = k[0] * cells[at] + k[1] * cells[at + 1] + k[2] * cells[at + 2] + k[3] * cells[at + 3];
+    }
+  }
+  const out = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) {
+    const cell = before(z + j);
+    const k = BLOCK_WEIGHTS[z + j - 2 - cell * 4];
+    for (let i = 0; i < w; i++) {
+      const at = (cell - 1 - z0) * w + i;
+      out[j * w + i] = k[0] * rows[at] + k[1] * rows[at + w] + k[2] * rows[at + 2 * w] + k[3] * rows[at + 3 * w];
+    }
+  }
+  return out;
+}
+
 class WorldGen {
   constructor(engine, version, seed, dim) {
     this.engine = engine;
@@ -132,15 +172,19 @@ class WorldGen {
 
   /**
    * Altura aproximada del terreno en un área: Float32Array de w*h, fila por fila, con las mismas
-   * celdas que biomes() en esa escala (4 o más). Es la altura base del juego: no cuenta cuevas ni
-   * picos, y cerca del nivel del mar (63) puede errar unos bloques.
+   * celdas que biomes() en esa escala. Es la altura base del juego: no cuenta cuevas ni picos, y
+   * cerca del nivel del mar (63) puede errar unos bloques. El motor la da cada 4 bloques: a escala
+   * 1, la de cada bloque sale de las de alrededor.
    * @returns {Float32Array|null} null fuera del Overworld.
    */
   heights({ scale = 4, x, z, w, h }) {
+    if (this.dim !== DIM.overworld) return null;
+    if (scale === 1) return blockHeights(this, { x, z, w, h });
     const M = this.engine.M;
     const buf = M._malloc(4 * w * h);
     try {
-      if (M._eng_heights(this.ptr, buf, scale, x, z, w, h)) return null;
+      const err = M._eng_heights(this.ptr, buf, scale, x, z, w, h);
+      if (err) throw new Error(`No se pudo calcular la altura a escala ${scale} (${err})`);
       return M.HEAPF32.slice(buf >> 2, (buf >> 2) + w * h);
     } finally {
       M._free(buf);

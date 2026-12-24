@@ -7,7 +7,7 @@
 import { DIM } from '../../../engine/index.mjs';
 import { biomeCells, biomeSpot } from './biome-scan.mjs';
 import { buildPalette, paintIds } from './palette.mjs';
-import { COAST_REACH, coastKinds, fixCoasts, innerHeights, shade } from './terrain.mjs';
+import { coastBorder, coastKinds, fixCoasts, innerHeights, shade } from './terrain.mjs';
 import { TILE_CELLS, tileCellOrigin } from './view.mjs';
 
 /** Altura a la que se leen los biomas (nivel del mar, como el mapa del diseño). */
@@ -36,9 +36,10 @@ export function renderTerrainTile(gen, palette, kinds, { scale, tx, tz, cells = 
   const heights = gen.heights({ scale, x: o.x - 1, z: o.z - 1, w: cells + 2, h: cells + 2 });
   if (!heights) return { ...renderBiomeTile(gen, palette, { scale, tx, tz, cells }), heights: null };
   const inner = innerHeights(heights, cells, cells);
-  const wide = cells + 2 * COAST_REACH;
-  const around = gen.biomes({ scale, x: o.x - COAST_REACH, z: o.z - COAST_REACH, w: wide, h: wide, y: BIOME_Y });
-  const ids = fixCoasts(around, inner, { w: cells, h: cells }, kinds);
+  const border = coastBorder(scale);
+  const wide = cells + 2 * border;
+  const around = gen.biomes({ scale, x: o.x - border, z: o.z - border, w: wide, h: wide, y: BIOME_Y });
+  const ids = fixCoasts(around, inner, { w: cells, h: cells, scale }, kinds);
   const pixels = paintIds(ids, palette);
   shade(pixels, heights, { w: cells, h: cells, scale });
   return { ids, pixels, heights: inner, width: cells, height: cells };

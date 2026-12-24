@@ -11,7 +11,7 @@ export const WATER_Y = 62;
  * Cuánto se exagera la pendiente en cada escala. De lejos cada celda junta muchos bloques, las
  * pendientes salen suaves y sin esto el mapa se vería plano.
  */
-const EXAGGERATION = { 4: 1.4, 16: 2.2, 64: 5, 256: 12 };
+const EXAGGERATION = { 1: 1.4, 4: 1.4, 16: 2.2, 64: 5, 256: 12 };
 /** El fondo del mar se marca menos que las montañas. */
 const UNDERWATER = 0.35;
 const DARKEST = 0.5;
@@ -20,8 +20,12 @@ const LIGHTEST = 1.3;
 const isWaterBiome = (name) => /(^|_)(ocean|river)$/.test(name ?? '');
 const isCold = (name) => /frozen|snowy|ice|grove|jagged/.test(name ?? '');
 
-/** Hasta cuántas celdas se busca de qué color pintar una costa. Los biomas se piden con este borde de más. */
+/** Hasta cuántas celdas se busca de qué color pintar una costa. */
 export const COAST_REACH = 6;
+/** Bloque por bloque se busca igual de lejos que a escala 4, de 4 en 4: si no, las costas cambiarían al acercarse. */
+const coastStep = (scale) => (scale === 1 ? 4 : 1);
+/** El borde de más, en celdas, con el que se piden los biomas para fixCoasts(). */
+export const coastBorder = (scale) => COAST_REACH * coastStep(scale);
 /** Las celdas de alrededor, de la más cercana a la más lejana: el mismo orden siempre, para que los cuadros casen. */
 const AROUND = [];
 for (let z = -COAST_REACH; z <= COAST_REACH; z++) {
@@ -47,24 +51,26 @@ export function coastKinds(nameOf) {
 /**
  * Los ids con las costas corregidas: la tierra inundada toma el agua más cercana, y el océano o el
  * río en seco, la tierra más cercana.
- * @param {Int32Array} ids       de (w + 2 × COAST_REACH) × (h + 2 × COAST_REACH)
+ * @param {Int32Array} ids       de (w + 2 × borde) × (h + 2 × borde), con el borde de coastBorder()
  * @param {ArrayLike<number>} heights  de w × h
  * @param {ReturnType<typeof coastKinds>} kinds
  * @returns {Int32Array} de w × h
  */
-export function fixCoasts(ids, heights, { w, h }, { water, other }) {
-  const row = w + 2 * COAST_REACH;
-  const near = AROUND.map((c) => c.z * row + c.x);
+export function fixCoasts(ids, heights, { w, h, scale }, { water, other }) {
+  const border = coastBorder(scale);
+  const step = coastStep(scale);
+  const row = w + 2 * border;
+  const near = AROUND.map((c) => (c.z * row + c.x) * step);
   const out = new Int32Array(w * h);
   for (let j = 0; j < h; j++) {
     for (let i = 0; i < w; i++) {
-      const from = (j + COAST_REACH) * row + i + COAST_REACH;
+      const from = (j + border) * row + i + border;
       const id = ids[from];
       const wet = heights[j * w + i] < WATER_Y ? 1 : 0;
       let to = id;
       if (id >= 0 && id < 256 && water[id] !== wet) {
-        const step = near.find((n) => water[ids[from + n]] === wet);
-        to = step === undefined ? other[id] : ids[from + step];
+        const found = near.find((n) => water[ids[from + n]] === wet);
+        to = found === undefined ? other[id] : ids[from + found];
       }
       out[j * w + i] = to;
     }
