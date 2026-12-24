@@ -686,7 +686,7 @@ export default {
   "Ve a Ajustes": "Vá em Configurações",
   "Baja a Respaldos.": "Desça até Backups.",
   "Elige cada cuándo": "Escolha a frequência",
-  "En «Respaldo automático»: cada día, cada vez que cambie algo, cada semana o nunca.": "Em “Backup automático”: todo dia, a cada mudança, toda semana ou nunca.",
+  "En «Respaldo automático»: cada día, cada vez que cambie algo, cada semana o nunca. En la pantalla Respaldos, «Cambiar cada cuándo» te trae aquí.": "Em “Backup automático”: todo dia, a cada mudança, toda semana ou nunca. Na tela Backups, “Mudar a frequência” traz você aqui.",
   "Revisa que funcione": "Veja se funciona",
   "En Respaldos ves cuándo fue el último y si salió bien.": "Em Backups você vê quando foi o último e se deu certo.",
   "Guarda lo que anotaste en la app, no tu mundo del juego.": "Salva o que você anotou no app, não seu mundo do jogo.",

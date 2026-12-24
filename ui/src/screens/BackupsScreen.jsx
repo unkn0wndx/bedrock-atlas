@@ -180,6 +180,9 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
             <span className="stat-note">
               {settings?.backupSchedule === 'manual' ? t('Solo se respalda cuando tú lo pides') : capitalize(keepText(keep))}
             </span>
+            <button type="button" className="btn-link" onClick={() => onNavigate('settings', { spot: 'backupSchedule' })}>
+              {t('Cambiar cada cuándo')}
+            </button>
           </div>
         </div>
 

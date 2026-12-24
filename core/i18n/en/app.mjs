@@ -206,6 +206,7 @@ export default {
   "Dónde se guarda": "Where it’s saved",
   "Cambiar carpeta": "Change folder",
   "Solo se respalda cuando tú lo pides": "Backs up only when you ask",
+  "Cambiar cada cuándo": "Change how often",
   "Tus respaldos parecen estar solo en esta PC, en la carpeta «{folder}». Si la PC falla, se pierden con ella. Con «Cambiar carpeta» puedes elegir una de OneDrive o Google Drive.": "Your backups seem to be only on this PC, in the “{folder}” folder. If the PC fails, they’re lost with it. With “Change folder” you can choose one in OneDrive or Google Drive.",
   "Qué se guarda": "What’s saved",
   "Tus mundos con su semilla y su versión de generación": "Your worlds with their seed and generation version",

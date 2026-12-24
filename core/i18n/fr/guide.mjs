@@ -686,7 +686,7 @@ export default {
   "Ve a Ajustes": "Allez dans Paramètres",
   "Baja a Respaldos.": "Descendez à Sauvegardes.",
   "Elige cada cuándo": "Choisissez la fréquence",
-  "En «Respaldo automático»: cada día, cada vez que cambie algo, cada semana o nunca.": "Dans « Sauvegarde automatique » : chaque jour, à chaque changement, chaque semaine ou jamais.",
+  "En «Respaldo automático»: cada día, cada vez que cambie algo, cada semana o nunca. En la pantalla Respaldos, «Cambiar cada cuándo» te trae aquí.": "Dans « Sauvegarde automatique » : chaque jour, à chaque changement, chaque semaine ou jamais. Dans l’écran Sauvegardes, « Changer la fréquence » vous amène ici.",
   "Revisa que funcione": "Vérifiez que ça marche",
   "En Respaldos ves cuándo fue el último y si salió bien.": "Dans Sauvegardes, vous voyez la date de la dernière et si elle a réussi.",
   "Guarda lo que anotaste en la app, no tu mundo del juego.": "Sauvegarde ce que vous notez dans l’appli, pas votre monde du jeu.",

@@ -686,7 +686,7 @@ export default {
   "Ve a Ajustes": "Go to Settings",
   "Baja a Respaldos.": "Scroll to Backups.",
   "Elige cada cuándo": "Choose how often",
-  "En «Respaldo automático»: cada día, cada vez que cambie algo, cada semana o nunca.": "In “Automatic backup”: daily, on every change, weekly or never.",
+  "En «Respaldo automático»: cada día, cada vez que cambie algo, cada semana o nunca. En la pantalla Respaldos, «Cambiar cada cuándo» te trae aquí.": "In “Automatic backup”: daily, on every change, weekly or never. On the Backups screen, “Change how often” brings you here.",
   "Revisa que funcione": "Check that it works",
   "En Respaldos ves cuándo fue el último y si salió bien.": "In Backups you see when the last one was and whether it worked.",
   "Guarda lo que anotaste en la app, no tu mundo del juego.": "It saves what you noted in the app, not your game world.",

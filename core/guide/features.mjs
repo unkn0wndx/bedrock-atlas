@@ -1078,7 +1078,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     when: [t('No quieres perder lo que anotaste si falla la PC.')],
     steps: [
       [t('Ve a Ajustes'), t('Baja a Respaldos.')],
-      [t('Elige cada cuándo'), t('En «Respaldo automático»: cada día, cada vez que cambie algo, cada semana o nunca.')],
+      [t('Elige cada cuándo'), t('En «Respaldo automático»: cada día, cada vez que cambie algo, cada semana o nunca. En la pantalla Respaldos, «Cambiar cada cuándo» te trae aquí.')],
       [t('Revisa que funcione'), t('En Respaldos ves cuándo fue el último y si salió bien.')],
     ],
     note: t('Guarda lo que anotaste en la app, no tu mundo del juego.'),

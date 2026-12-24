@@ -206,6 +206,7 @@ export default {
   "Dónde se guarda": "Emplacement",
   "Cambiar carpeta": "Changer de dossier",
   "Solo se respalda cuando tú lo pides": "Sauvegarde uniquement à votre demande",
+  "Cambiar cada cuándo": "Changer la fréquence",
   "Tus respaldos parecen estar solo en esta PC, en la carpeta «{folder}». Si la PC falla, se pierden con ella. Con «Cambiar carpeta» puedes elegir una de OneDrive o Google Drive.": "Vos sauvegardes semblent n’être que sur ce PC, dans le dossier « {folder} ». Si le PC tombe en panne, elles sont perdues avec lui. Avec « Changer de dossier », vous pouvez en choisir un dans OneDrive ou Google Drive.",
   "Qué se guarda": "Ce qui est enregistré",
   "Tus mundos con su semilla y su versión de generación": "Vos mondes avec leur graine et leur version de génération",

@@ -206,6 +206,7 @@ export default {
   "Dónde se guarda": "Onde fica salvo",
   "Cambiar carpeta": "Trocar pasta",
   "Solo se respalda cuando tú lo pides": "O backup só é feito quando você pede",
+  "Cambiar cada cuándo": "Mudar a frequência",
   "Tus respaldos parecen estar solo en esta PC, en la carpeta «{folder}». Si la PC falla, se pierden con ella. Con «Cambiar carpeta» puedes elegir una de OneDrive o Google Drive.": "Parece que seus backups estão só neste PC, na pasta “{folder}”. Se o PC der problema, eles se perdem junto. Em “Trocar pasta” você pode escolher uma do OneDrive ou do Google Drive.",
   "Qué se guarda": "O que é salvo",
   "Tus mundos con su semilla y su versión de generación": "Seus mundos com a seed e a versão de geração",
