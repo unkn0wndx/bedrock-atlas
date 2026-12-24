@@ -22,6 +22,7 @@ test('elegir un archivo da un nombre con el que se lee; cancelar da null', async
   assert.notEqual(second, first);
   await assert.rejects(host.readFile(first), /Elígelo otra vez/);
   assert.equal(new TextDecoder().decode(await host.readFile(second)), 'dos');
+  assert.equal(page.inPage.size, 0, 'no quedan selectores en la página');
 });
 
 test('en una computadora se descarga, y el enlace se suelta después', async () => {
