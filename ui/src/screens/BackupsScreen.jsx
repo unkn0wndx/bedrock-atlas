@@ -139,22 +139,24 @@ export default function BackupsScreen({ onNavigate, world = null, settings: sett
               {cloud && t('Si pierdes la PC, restauras todo desde {cloud}.', { cloud })}
             </p>
           </div>
-          {world && (
-            <button
-              type="button"
-              className="btn"
-              onClick={() => exporter.exportWorld(world)}
-              disabled={!!exporter.exportingId}
-              title={t('Guarda {name} en un archivo .atlas.json para pasarlo a otra PC o compartirlo', { name: world.name })}
-            >
-              <WorldFileIcon name="export" size={16} strokeWidth={2} />
-              {exporter.exportingId ? t('Exportando…') : t('Exportar este mundo')}
+          <div className="page-actions">
+            {world && (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => exporter.exportWorld(world)}
+                disabled={!!exporter.exportingId}
+                title={t('Guarda {name} en un archivo .atlas.json para pasarlo a otra PC o compartirlo', { name: world.name })}
+              >
+                <WorldFileIcon name="export" size={16} strokeWidth={2} />
+                {exporter.exportingId ? t('Exportando…') : t('Exportar este mundo')}
+              </button>
+            )}
+            <button type="button" className="btn btn-primary" data-spot="backup-now" onClick={backupNow} disabled={creating === 'busy' || folderMissing}>
+              <Icon name="backups" size={16} strokeWidth={2.2} />
+              {creating === 'busy' ? t('Respaldando…') : creating === 'done' ? t('Respaldo listo') : t('Respaldar ahora')}
             </button>
-          )}
-          <button type="button" className="btn btn-primary" data-spot="backup-now" onClick={backupNow} disabled={creating === 'busy' || folderMissing}>
-            <Icon name="backups" size={16} strokeWidth={2.2} />
-            {creating === 'busy' ? t('Respaldando…') : creating === 'done' ? t('Respaldo listo') : t('Respaldar ahora')}
-          </button>
+          </div>
         </header>
 
         <p className="visually-hidden" role="status">
