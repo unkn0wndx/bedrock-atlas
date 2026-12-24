@@ -57,6 +57,7 @@ Sua base, depósitos, portais e fazendas, com notas e o que você guarda em cada
 As ferramentas ficam no mapa, no botão da chave inglesa, e algumas também com o botão direito ou um toque longo.
 
 - **O mais próximo**: a vila, o bosque de cerejeiras ou o que você procurar, com a distância e a direção.
+- **Onde fazer minha base**: peça o que você quer por perto, como uma vila à beira-mar, e veja os melhores lugares, com a distância até cada coisa.
 - **Estou aqui**: digite seu X e seu Z, escolha para onde vai e ele diz quanto falta e para que lado. **Morri aqui** guarda o lugar para você voltar e buscar suas coisas.
 - **Atalho pelo Nether**: onde colocar cada portal, onde você sai e quantos blocos economiza.
 - **Conferir meus portais**: para onde leva cada portal que você marcou, quais estão cruzados e onde colocar o que falta.

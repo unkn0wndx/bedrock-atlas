@@ -22,7 +22,7 @@ core/                   Dominio sin dependencias de plataforma (corre igual en e
   backup/               Nombres, rotación y horario de los respaldos (lógica pura)
   sync/                 Sincronización: formato del archivo de cada dispositivo y cómo se une (ADR 0009 y 0014), y Google Drive (ADR 0019)
     port-sync.mjs       Cuándo y cómo se sincroniza con la carpeta del teléfono y, en los dos lados, con Google Drive
-  tools/                Coordenadas, viajes, atajo por el Nether, revisión de portales, slimes y lo más cercano (ver docs/tools.md)
+  tools/                Coordenadas, viajes, atajo por el Nether, revisión de portales, slimes, lo más cercano y dónde hacer la base (ver docs/tools.md)
   guide/                Lo que explica la Guía: una ficha por función (features.mjs) y las teclas y gestos (controls.mjs) (ADR 0020)
   guides/               Las guías del juego: lista (registry.mjs), datos y cuentas de cada una en su carpeta
   i18n/                 Los textos en cada idioma: t(), tn(), perLanguage() y un diccionario por idioma (ADR 0021)

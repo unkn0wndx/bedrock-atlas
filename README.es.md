@@ -57,6 +57,7 @@ Tu base, almacenes, portales y granjas, con notas y lo que guardas en cada lugar
 Las herramientas están en el mapa, en el botón de la llave, y algunas también con clic derecho o dejando el dedo.
 
 - **Lo más cercano:** la aldea, el bioma de cerezos o lo que busques, con la distancia y hacia dónde caminar.
+- **Dónde hacer mi base:** pide lo que quieres cerca, como una aldea junto al mar, y te da los mejores lugares, con la distancia a cada cosa.
 - **Estoy aquí:** escribe tu X y tu Z, elige a dónde vas y te dice cuánto falta y hacia dónde. **Morí aquí** guarda el lugar para que regreses por tus cosas.
 - **Atajo por el Nether:** dónde poner cada portal, dónde sales y cuántos bloques te ahorras.
 - **Revisar mis portales:** a dónde lleva cada portal que marcaste, cuáles están cruzados y dónde poner el que falta.

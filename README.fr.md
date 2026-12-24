@@ -57,6 +57,7 @@ Votre base, vos réserves, vos portails et vos fermes, avec des notes et ce que 
 Les outils sont sur la carte, sous le bouton en forme de clé, et certains aussi avec un clic droit ou un appui long.
 
 - **Le plus proche** : le village, le bosquet de cerisiers ou ce que vous cherchez, avec la distance et la direction.
+- **Où faire ma base** : demandez ce que vous voulez à proximité, comme un village au bord de la mer, et obtenez les meilleurs endroits, avec la distance de chaque chose.
 - **Je suis ici** : entrez votre X et votre Z, choisissez votre destination, et l'outil vous dit la distance et la direction. **Je suis mort ici** enregistre l'endroit pour aller récupérer vos affaires.
 - **Raccourci par le Nether** : où construire chaque portail, où vous sortez et combien de blocs vous économisez.
 - **Vérifier mes portails** : où mène chaque portail que vous avez marqué, lesquels sont croisés et où placer celui qui manque.
