@@ -20,13 +20,13 @@
 // 2: eng_strongholds y eng_structure_y; eng_village_strongholds ya no devuelve
 //    una cuarta fortaleza de más; eng_structures(Stronghold) incluye las de aldeas.
 // 3: eng_heights.
-API int eng_bridge_version(void) { return 3; }
+// 4: eng_structure_details; se quita eng_str2mc.
+API int eng_bridge_version(void) { return 4; }
 
 // --- Versiones y nombres -----------------------------------------------------
 
 API int eng_newest_mc(void) { return MC_NEWEST; }
 API const char *eng_mc2str(int mc) { return mc2str(mc); }
-API int eng_str2mc(const char *s) { return str2mc(s); }
 API const char *eng_struct2str(int stype) { return struct2str(stype); }
 API const char *eng_biome2str(int mc, int id) { return biome2str(mc, id); }
 API int eng_feature_num(void) { return FEATURE_NUM; }
@@ -360,6 +360,193 @@ API int eng_structure_y(Engine *e, int stype, int x, int z, int *out)
     }
 
     return Y_NONE;
+}
+
+// --- Qué hay adentro ------------------------------------------------------------
+//
+// Solo lo que el motor calcula con las reglas de Bedrock y el RNG de la semilla.
+// Ver docs/decisions/0024-que-hay-adentro.md: qué se comparó y qué se dejó fuera.
+
+// Enteros por estructura en la salida de eng_structure_details. Los primeros son:
+//   out[0] = 1 si se sabe, 0 si no (y el resto queda en 0)
+// y después, según el tipo:
+//   End_City:   [1] hay barco, [2,3] centro del barco (x, z)
+//   Village:    [1] aldea de zombis, [2] edificios, y tres listas de casas
+//               herrero de armas (x, z, 1 si trae cofre), armero (x, z) y
+//               herrero de herramientas (x, z)
+//   Igloo:      [1] sótano
+//   Stronghold: [1] ojos puestos en el portal, o -1 si no se puede saber
+//   Fortress:   una lista de generadores de blazes (x, y, z) y otra de cuartos
+//               de verrugas (x, z)
+//   Bastion:    [1] tipo: 0 viviendas, 1 establo de hoglins, 2 tesoro, 3 puente
+// Una lista es su cantidad y luego DETAIL_LIST_MAX lugares de tamaño fijo.
+enum { DETAIL_STRIDE = 62, DETAIL_LIST_MAX = 8 };
+
+API int eng_detail_stride(void) { return DETAIL_STRIDE; }
+API int eng_detail_list_max(void) { return DETAIL_LIST_MAX; }
+
+// Las piezas de una estructura no caben cómodas en la pila: un solo lugar para todas.
+enum { DETAIL_PIECES_MAX = 1024 }; // más que cualquier *_PIECES_MAX del motor
+
+// La estructura de ese tipo que eng_structures da en (x, z): lo que devuelve
+// isViableStructurePos (en las aldeas, su bioma), o 0 si ahí no hay ninguna.
+static int predicted_at(Engine *e, int stype, int x, int z)
+{
+    if (stype == Stronghold && is_village_stronghold(e, x, z)) return 1;
+    if (!same_region_pos(e, stype, x, z)) return 0;
+    int id = isViableStructurePos(stype, &e->g, x, z, 0);
+    if (id && stype == End_City && e->sn_ready &&
+        !isViableEndCityTerrain(&e->g, &e->sn, x, z)) return 0;
+    return id;
+}
+
+// Agrega un lugar a una lista: los primeros `size` de a, b, c.
+static void push_place(int *list, int size, int a, int b, int c)
+{
+    int n = list[0]++;
+    if (n >= DETAIL_LIST_MAX) return; // la cantidad sigue bien aunque no quepa el lugar
+    int *at = list + 1 + n * size;
+    at[0] = a;
+    at[1] = b;
+    if (size == 3) at[2] = c;
+}
+
+static int mid(int a, int b) { return bridge_floordiv(a + b, 2); }
+
+// Agrega el centro (x, z) de una pieza y, si size == 3, un dato más.
+static void push_piece(int *list, int size, const Piece *p, int extra)
+{
+    push_place(list, size, mid(p->bb.minX, p->bb.maxX), mid(p->bb.minZ, p->bb.maxZ), extra);
+}
+
+// Lo que el motor llama "casa" incluye granjas, corrales y plazas sueltas, que no
+// son edificios. Sin ellos la cuenta es la misma que da Chunkbase.
+static int is_building(const char *name)
+{
+    return !strstr(name, "_farm") && !strstr(name, "animal_pen") && !strstr(name, "meeting_point");
+}
+
+// De las casas del herrero de armas, estas dos no traen cofre.
+static int has_smith_chest(const char *name)
+{
+    return !strstr(name, "taiga_weaponsmith_2") && !strstr(name, "savanna_weaponsmith_1");
+}
+
+static int details_at(Engine *e, int stype, int x, int z, int *out, Piece *pieces)
+{
+    Generator *g = &e->g;
+    int biome = predicted_at(e, stype, x, z);
+    if (!biome) return 0;
+    int cx = x >> 4, cz = z >> 4;
+    StructureVariant sv;
+
+    switch (stype)
+    {
+    case End_City:
+    {
+        int n = getEndCityPieces(pieces, g->seed, cx, cz);
+        for (int i = 0; i < n; i++)
+        {
+            if (pieces[i].type != END_SHIP) continue;
+            out[1] = 1;
+            out[2] = mid(pieces[i].bb.minX, pieces[i].bb.maxX);
+            out[3] = mid(pieces[i].bb.minZ, pieces[i].bb.maxZ);
+        }
+        return n > 0;
+    }
+
+    case Village:
+    {
+        int *weaponsmiths = out + 3;
+        int *armorers = weaponsmiths + 1 + 3 * DETAIL_LIST_MAX;
+        int *toolsmiths = armorers + 1 + 2 * DETAIL_LIST_MAX;
+        if (!getVariant(&sv, stype, g->mc, g->seed, x, z, biome)) return 0;
+        int n = getVillagePieces(pieces, VILLAGE_PIECES_MAX, g->mc, g->seed, cx, cz, biome);
+        if (n <= 0) return 0;
+        out[1] = sv.abandoned;
+        for (int i = 0; i < n; i++)
+        {
+            const Piece *p = &pieces[i];
+            if (p->type != VILLAGE_HOUSE || !p->name) continue;
+            out[2] += is_building(p->name);
+            // En la tabla del motor una se llama "weapon_smith" y las demás "weaponsmith".
+            if (strstr(p->name, "weaponsmith") || strstr(p->name, "weapon_smith"))
+                push_piece(weaponsmiths, 3, p, has_smith_chest(p->name));
+            else if (strstr(p->name, "armorer"))
+                push_piece(armorers, 2, p, 0);
+            else if (strstr(p->name, "tool_smith"))
+                push_piece(toolsmiths, 2, p, 0);
+        }
+        return 1;
+    }
+
+    case Igloo:
+        if (!getVariant(&sv, stype, g->mc, g->seed, x, z, biome)) return 0;
+        out[1] = sv.basement;
+        return 1;
+
+    case Stronghold:
+    {
+        StrongholdLayout *sh = (StrongholdLayout *) malloc(sizeof(StrongholdLayout));
+        if (!sh) return 0;
+        StrongholdPortalFrame fr[12];
+        int known = getStrongholdLayout(sh, g->mc, g->seed, cx, cz) > 0 &&
+                    getStrongholdPortalFramesG(fr, sh, g) == 12;
+        for (int i = 0; known && i < 12; i++)
+        {
+            if (fr[i].hasEye < 0) { out[1] = -1; break; }
+            out[1] += fr[i].hasEye;
+        }
+        free(sh);
+        return known;
+    }
+
+    case Fortress:
+    {
+        int n = getFortressPieces(pieces, DETAIL_PIECES_MAX, g->mc, g->seed, cx, cz);
+        for (int i = 0; i < n; i++)
+        {
+            Pos3 s;
+            if (getFortressSpawnerPos(&pieces[i], &s))
+                push_place(out + 1, 3, s.x, s.y, s.z);
+            else if (pieces[i].type == CORRIDOR_NETHER_WART)
+                push_piece(out + 2 + 3 * DETAIL_LIST_MAX, 2, &pieces[i], 0);
+        }
+        return n > 0;
+    }
+
+    case Bastion:
+        if (!getVariant(&sv, stype, g->mc, g->seed, x, z, biome)) return 0;
+        out[1] = sv.start;
+        return 1;
+    }
+    return 0;
+}
+
+// Qué hay adentro de n estructuras de un tipo. xz: pares (x, z) tal como los dio
+// eng_structures; out: n * DETAIL_STRIDE enteros. Devuelve 1, o 0 si de este tipo,
+// dimensión o generación no se sabe (y entonces no escribe nada).
+API int eng_structure_details(Engine *e, int stype, const int *xz, int n, int *out)
+{
+    StructureConfig sc;
+    // Lo anterior a la 1.18 no se ha comparado con nada: mejor no decirlo.
+    if (e->g.mc < MC_1_18 || !getStructureConfig(stype, e->g.mc, &sc) || sc.dim != e->g.dim)
+        return 0;
+    switch (stype)
+    {
+    case End_City: case Village: case Igloo: case Stronghold: case Fortress: case Bastion: break;
+    default: return 0;
+    }
+    Piece *pieces = (Piece *) malloc(sizeof(Piece) * DETAIL_PIECES_MAX);
+    if (!pieces) return 0;
+    memset(out, 0, sizeof(int) * DETAIL_STRIDE * (size_t)n);
+    for (int i = 0; i < n; i++)
+    {
+        int *at = out + (size_t)i * DETAIL_STRIDE;
+        at[0] = details_at(e, stype, xz[2*i], xz[2*i+1], at, pieces);
+    }
+    free(pieces);
+    return 1;
 }
 
 // Altura aproximada del terreno: en out, w*h alturas en bloques, fila por fila.
