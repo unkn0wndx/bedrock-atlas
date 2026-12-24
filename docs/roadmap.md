@@ -102,7 +102,8 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 
 ## Pendientes del motor
 
-- [ ] Soportar Bedrock 26.70 cuando upstream lo agregue (revisado el 2026-12-22: upstream sigue en 26.60).
+- [x] Bedrock 26.70: la generación 26.60 sirve también para ella, comparada con Chunkbase el 2026-12-24 (`engine/UPSTREAM.md`).
+- [ ] Copiar el motor cuando upstream agregue la 26.70 por su nombre (revisado el 2026-12-22: sigue en 26.60).
 - [x] Seeds de texto (hash como lo hace Bedrock desde 1.18.30). (ADR 0008)
 - [x] Altura (Y) donde sale del RNG: trial chambers y portal del End de las fortalezas. Lo demás depende del terreno.
 - [x] Fortalezas en cualquier zona (junto a aldeas y por cuadrícula), comparadas contra Chunkbase.

@@ -11,7 +11,24 @@
 
 ## Última revisión de upstream
 
-2026-12-22: `master` sigue en `b790b76` y `MC_NEWEST` sigue en 26.60 (Bedrock 26.70 aún no está). Hay dos pull requests abiertos de otra persona, sin fusionar: #2 (posiciones de mansiones) y #3 (templos del desierto y de la selva, y monumentos). No se aplican: solo se copia lo que está en `master`.
+2026-12-22: `master` sigue en `b790b76` y `MC_NEWEST` sigue en 26.60 (Bedrock 26.70 aún no está por su nombre; ver abajo). Hay dos pull requests abiertos de otra persona, sin fusionar: #2 (posiciones de mansiones) y #3 (templos del desierto y de la selva, y monumentos). No se aplican: solo se copia lo que está en `master`.
+
+## Bedrock 26.70 con la generación 26.60
+
+Comparado el 2026-12-24 con Chunkbase ("Bedrock 26.70 - 26.71", Overworld), sin cambiar el motor:
+
+| Qué | Semilla | Coinciden |
+|---|---|---|
+| Cuevas de hielo, de X -1800 a 1780 y Z -1410 a 1400 | 4242 | 99.1 % de lo que pinta Chunkbase (10 980 de 11 077 puntos) |
+| Cuevas de hielo, la misma zona | -899768065723880815 | 99.1 % (2 974 de 3 002) |
+| Las demás cuevas (espeleotemas, frondosas y de azufre), la misma zona | las dos | más de 98 % en cada una |
+| Aldeas, las 99 más cercanas | las dos | 198 de 198, en el mismo bloque |
+| Iglús, los 99 más cercanos | las dos | 198 de 198 |
+| Cámaras de desafío, 99 | -899768065723880815 | 99 de 99 |
+| Ciudades antiguas, 99 | -899768065723880815 | 96 de 99 |
+| Campamentos abandonados, 99 | 4242 | 95 de 99 |
+
+En la parte ya cubierta por esas listas, el motor marca además 29 que Chunkbase no da (12 ciudades antiguas, 7 aldeas, 4 cámaras, 4 campamentos y 2 iglús). No se averiguó por qué difieren. Los biomas de la superficie no se compararon punto por punto, y el Nether y el End no se compararon.
 
 ## Por qué está copiado y no como submódulo
 

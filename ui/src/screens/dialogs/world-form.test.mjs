@@ -47,9 +47,9 @@ test('recuerda la última plataforma y no se rompe sin almacenamiento o con basu
 
 test('las versiones ofrecidas no traen las Beta de Java', () => {
   const options = versionOptions(GENS, '26.60');
-  assert.equal(options[0], '26.60');
+  assert.equal(options[0], '26.70');
   assert.ok(options.every((v) => /^\d/.test(v)));
-  assert.equal(versionOptions(null, null)[0], '26.60', 'hay opciones aunque el motor no cargue');
+  assert.equal(versionOptions(null, null)[0], '26.70', 'hay opciones aunque el motor no cargue');
 });
 
 test('una versión guardada que no está en la lista se muestra escrita', () => {
@@ -64,7 +64,8 @@ test('dice con qué generación se calcula el mapa', () => {
   const other = (custom) => ({ choice: OTHER_VERSION, custom });
   assert.equal(generationNote(GENS, { choice: '1.21.132', custom: '' }), 'El mapa se calculará con la generación 1.21.60.');
   assert.equal(generationNote(GENS, { choice: '26.60', custom: '' }), 'El mapa se calculará con la generación 26.60.');
-  assert.match(generationNote(GENS, other('26.70')), /generación 26\.60, la más nueva que conoce la app/);
+  assert.equal(generationNote(GENS, other('26.70')), 'El mapa se calculará con la generación 26.60, que también sirve para la 26.70.');
+  assert.match(generationNote(GENS, other('26.80')), /generación 26\.60, la más nueva que conoce la app/);
   assert.match(generationNote(GENS, other('')), /Sin la versión.*26\.60/);
   assert.equal(generationNote(GENS, other('nueva')), null);
   assert.equal(generationNote(null, other('26.60')), null);

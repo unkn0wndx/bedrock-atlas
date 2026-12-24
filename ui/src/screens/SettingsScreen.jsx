@@ -5,6 +5,7 @@
 import { useEffect, useId, useState } from 'react';
 import { atlas } from '../api/atlas.js';
 import { useCapabilities, usePlatform } from '../api/capabilities.js';
+import { gameUpTo } from '../api/generations.js';
 import Icon from '../components/Icon.jsx';
 import Switch from '../components/Switch.jsx';
 import { SCHEDULE_LABELS, friendlyFolder } from '../components/format.js';
@@ -28,9 +29,6 @@ const MAP_SWITCHES = perLanguage(() => [
 ]);
 
 const KEEP_CHOICES = [10, 30, 60];
-
-// Lo que se sabe de la versión que sigue a la más nueva soportada (ver AGENTS.md).
-const NEXT_UNSUPPORTED = perLanguage(() => ({ '26.60': { version: '26.70', missing: t('las cuevas de hielo') } }));
 
 /**
  * @param {{
@@ -115,7 +113,7 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
 
   const keepChoices = KEEP_CHOICES.includes(current.backupKeep) ? KEEP_CHOICES : [...KEEP_CHOICES, current.backupKeep].sort((a, b) => a - b);
   const newest = info?.newestGenVersion;
-  const next = newest ? NEXT_UNSUPPORTED()[newest] : null;
+  const upTo = newest ? gameUpTo(newest) : null;
 
   return (
     <div className="screen">
@@ -238,8 +236,11 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
           <div className="setting-row setting-row-stack" data-spot="engine-version">
             <div className="setting-split">
               <span className="strong">{t('Versión más nueva que sabe calcular')}</span>
-              <span className="display-value">{newest ? `Bedrock ${newest}` : '…'}</span>
+              <span className="display-value">{newest ? `Bedrock ${upTo}` : '…'}</span>
             </div>
+            {upTo !== newest && (
+              <span className="setting-help">{t('Los mundos de la {version} usan la generación {gen}, que ya trae las cuevas de hielo.', { version: upTo, gen: newest })}</span>
+            )}
             <span className="setting-help">
               {t('Cada mundo guarda la versión con la que se calcula su mapa. Actualizar la app o el juego no cambia tus mapas sin preguntarte.')}
             </span>
@@ -248,9 +249,7 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
             <div className="notice notice-warn settings-notice">
               <Icon name="warning" strokeWidth={2} color="var(--warn)" className="notice-icon" />
               <span>
-                {next
-                  ? t('Bedrock {version} todavía no está soportado. Los mundos de esa versión usan {newest} y pueden no mostrar {missing}.', { version: next.version, newest, missing: next.missing })
-                  : t('Las versiones del juego más nuevas que {newest} todavía no están soportadas. Esos mundos usan {newest} y pueden no mostrar lo que agregó el juego después.', { newest })}
+                {t('Las versiones del juego más nuevas que {version} todavía no están soportadas. Esos mundos usan la generación {gen} y pueden no mostrar lo que agregó el juego después.', { version: upTo, gen: newest })}
               </span>
             </div>
           )}

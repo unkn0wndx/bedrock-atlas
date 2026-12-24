@@ -2,7 +2,7 @@
 
 import { PLATFORMS } from '../../../../core/api/contract.mjs';
 import { normalizeGameVersion } from '../../../../core/worlds/game-version.mjs';
-import { compareVersions, gameVersionChoices, genForGame } from '../../api/generations.js';
+import { compareVersions, gameUpTo, gameVersionChoices, genForGame } from '../../api/generations.js';
 import { parseGameVersion, parseSeedInput, parseWorldName } from '../../api/validate.js';
 import { PLATFORM_LABELS } from '../../components/format.js';
 import { perLanguage, t } from '../../../../core/i18n/index.mjs';
@@ -39,7 +39,7 @@ export const OTHER_VERSION = 'other';
  * @param {string|null} newestGenVersion
  */
 export function versionOptions(genVersions, newestGenVersion) {
-  return genVersions?.length ? gameVersionChoices(genVersions) : [newestGenVersion ?? '26.60', '1.21.132', '1.21.120'];
+  return genVersions?.length ? gameVersionChoices(genVersions) : [gameUpTo(newestGenVersion ?? '26.60'), '1.21.132', '1.21.120'];
 }
 
 /**
@@ -82,6 +82,9 @@ export function generationNote(genVersions, value) {
   const gen = genForGame(genVersions, read.version);
   if (!gen) return null;
   if (!read.version) return t('Sin la versión, el mapa se calculará con la generación más nueva que conoce la app ({gen}).', { gen });
+  if (compareVersions(read.version, gen) > 0 && compareVersions(read.version, gameUpTo(gen)) <= 0) {
+    return t('El mapa se calculará con la generación {gen}, que también sirve para la {version}.', { gen, version: read.version });
+  }
   const isNewest = gen === genVersions[genVersions.length - 1] && compareVersions(read.version, gen) > 0;
   return isNewest
     ? t('El mapa se calculará con la generación {gen}, la más nueva que conoce la app.', { gen })

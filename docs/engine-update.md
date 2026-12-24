@@ -74,6 +74,8 @@ Si coincide, agrega una fixture nueva en `engine/test/fixtures/` para esa versi�
 - `versionForGame()` en `engine/index.mjs` elige automáticamente la versión del motor para cada versión del juego. Revisa que la versión nueva del juego quede asignada a la versión correcta del motor.
 - Los mundos existentes **no** cambian de versión solos (regla 4 de AGENTS.md). La app ofrecerá "Actualizar generación" por mundo, mostrando antes cuántas marcas quedarían huérfanas.
 
+- Si una versión nueva del juego se ve igual que la generación más nueva, no hace falta otra: compárala como en el paso 5, anota los números en `engine/UPSTREAM.md` y agrégala a `CHECKED_UP_TO` en `ui/src/api/generations.js`.
+
 ## 7. Commit
 
 Un solo commit con vendor, dist, fixtures y UPSTREAM.md: `Actualiza el motor a Bedrock <versión>`.

@@ -54,8 +54,19 @@ export function newerGenFor(world, genVersions) {
   return compareVersions(target, world.genVersion) > 0 ? target : null;
 }
 
+// La versión más nueva del juego para la que ya se comprobó una generación, si es más nueva que ella.
+// 26.70: comparada con Chunkbase el 2026-12-24 (engine/UPSTREAM.md dice qué y con qué resultado).
+const CHECKED_UP_TO = Object.freeze({ '26.60': '26.70' });
+
+/**
+ * Hasta qué versión del juego sirve una generación.
+ * @param {string} genVersion
+ * @returns {string}  la misma generación si no se comprobó con una versión más nueva
+ */
+export const gameUpTo = (genVersion) => CHECKED_UP_TO[genVersion] ?? genVersion;
+
 // Versiones del juego anteriores a la numeración 26.x. Las 26.x salen del motor:
-// desde ahí, la versión del juego y la generación se llaman igual.
+// desde ahí, la versión del juego y la generación se llaman igual, salvo las de CHECKED_UP_TO.
 const LEGACY_GAME_VERSIONS = ['1.21.132', '1.21.130', '1.21.120', '1.21.110', '1.21.100', '1.21.90', '1.21.80', '1.21.70', '1.21.60', '1.21.50'];
 
 /**
@@ -65,5 +76,6 @@ const LEGACY_GAME_VERSIONS = ['1.21.132', '1.21.130', '1.21.120', '1.21.110', '1
 export function gameVersionChoices(genVersions) {
   // El motor también conoce "Beta 1.7" y "Beta 1.8" (de Java): no son versiones de Bedrock.
   const modern = genVersions.filter((v) => /^\d/.test(v) && compareVersions(v, '26') >= 0).reverse();
-  return [...modern, ...LEGACY_GAME_VERSIONS];
+  const newest = modern[0] && gameUpTo(modern[0]);
+  return [...(newest && newest !== modern[0] ? [newest] : []), ...modern, ...LEGACY_GAME_VERSIONS];
 }

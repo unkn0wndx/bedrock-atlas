@@ -43,7 +43,7 @@ Lo que cambia en terreno ya explorado al pasar a la 1.18 (solo por debajo de Y 0
 
 ## Lo que falta confirmar
 
-- **El motor se adelanta.** Dibuja las cuevas de azufre desde su 26.20, el bosque moteado y los campamentos desde su 26.40 y las cuevas de hielo desde su 26.60, cuando en el juego todavía pedían un experimento.
+- **El motor se adelanta.** Dibuja las cuevas de azufre desde su 26.20, el bosque moteado y los campamentos desde su 26.40 y las cuevas de hielo desde su 26.60, cuando en el juego todavía pedían un experimento. Por eso la generación 26.60 sirve también para un mundo de la 26.70 (comparada con Chunkbase el 2026-12-24, `engine/UPSTREAM.md`).
 - **Cuevas frondosas y de espeleotemas en la 1.17.** Salían con un experimento, pero el motor no las calcula hasta la 1.18: la lista no las menciona ahí.
 - **Relleno de la 1.18.** No está confirmado si debajo de lo ya explorado salen los biomas de cueva nuevos.
 - **Las geodas (1.17)** no están en la lista: la app no las muestra porque su posición calculada es poco confiable.

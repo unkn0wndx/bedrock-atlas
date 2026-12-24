@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gameVersionChoices, genForGame, loadGenVersions, newerGenFor } from './generations.js';
+import { NEWEST_GUIDE_VERSION } from '../../../core/guides/version.mjs';
+import { gameUpTo, gameVersionChoices, genForGame, loadGenVersions, newerGenFor } from './generations.js';
 import { parseSeed, parseWorldName } from './validate.js';
 
 const GENS = ['1.20', '1.21', '1.21.50', '1.21.60', '26.20', '26.30', '26.40', '26.50', '26.60'];
@@ -49,10 +50,17 @@ test('newerGenFor avisa solo si el juego del mundo ya usa una generación más n
 
 test('gameVersionChoices pone primero las versiones 26.x del motor', () => {
   const choices = gameVersionChoices(GENS);
-  assert.deepEqual(choices.slice(0, 6), ['26.60', '26.50', '26.40', '26.30', '26.20', '1.21.132']);
+  assert.deepEqual(choices.slice(0, 7), ['26.70', '26.60', '26.50', '26.40', '26.30', '26.20', '1.21.132'], 'la 26.70 usa la generación 26.60');
+  assert.equal(gameVersionChoices(GENS.filter((v) => v !== '26.60'))[0], '26.50', 'sin una comprobada, la del motor');
   assert.ok(choices.includes('1.21.120'));
   assert.equal(new Set(choices).size, choices.length);
   assert.deepEqual(gameVersionChoices(['Beta 1.7', 'Beta 1.8', ...GENS]), choices, 'sin las versiones Beta de Java');
+});
+
+test('la generación más nueva dice hasta qué versión del juego sirve', async () => {
+  const newest = (await loadGenVersions()).at(-1);
+  assert.equal(gameUpTo(newest), NEWEST_GUIDE_VERSION, 'las guías y el mapa hablan de la misma versión');
+  assert.equal(gameUpTo('26.50'), '26.50');
 });
 
 test('loadGenVersions trae las generaciones del motor', async () => {

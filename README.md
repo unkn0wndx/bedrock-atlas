@@ -111,7 +111,7 @@ The map is calculated with [cubiomes-bedrock](https://github.com/FragrantResult1
 
 - Desert temples, jungle temples and mansions are sometimes shown where they do not exist, because they depend on the height of the terrain. That is what the **missing** status is for.
 - Geodes, lava lakes and ravines are unreliable and are turned off by default.
-- The newest version it can calculate is Bedrock 26.60. Bedrock 26.70 (ice caves) is not supported yet.
+- The newest version it can calculate is Bedrock 26.70, including its ice caves. Compared with Chunkbase on December 24, 2026, ice caves, villages, igloos and trial chambers match; an occasional ancient city or abandoned camp may be missing.
 
 ## Project status
 
