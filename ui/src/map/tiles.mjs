@@ -46,6 +46,22 @@ export function renderTerrainTile(gen, palette, kinds, { scale, tx, tz, cells = 
 }
 
 /**
+ * Biomas de un área cualquiera, en celdas. Hasta la 1.17 el motor no da la superficie a 8 bloques
+ * por celda: ahí se calcula al doble de detalle y se toma una celda sí y una no.
+ */
+function areaBiomes(gen, { scale, x, z, w, h }) {
+  try {
+    return gen.biomes({ scale, x, z, w, h, y: BIOME_Y });
+  } catch (err) {
+    if (scale % 2) throw err;
+    const fine = gen.biomes({ scale: scale / 2, x: x * 2, z: z * 2, w: w * 2, h: h * 2, y: BIOME_Y });
+    const ids = new Int32Array(w * h);
+    for (let row = 0; row < h; row++) for (let col = 0; col < w; col++) ids[row * w + col] = fine[row * 2 * (w * 2) + col * 2];
+    return ids;
+  }
+}
+
+/**
  * Estructuras de varios tipos dentro de un rectángulo de bloques (bordes incluidos).
  * @returns {Record<string, {x: number, z: number}[]>}
  */
@@ -129,6 +145,12 @@ export function createMapService(engine, { maxGenerators = 6 } = {}) {
         ? renderTerrainTile(g, palette, kindsOf(world.genVersion), { scale, tx, tz })
         : { ...renderBiomeTile(g, palette, { scale, tx, tz }), heights: null };
       return { result: { pixels, width, height, heights }, transfer: heights ? [pixels.buffer, heights.buffer] : [pixels.buffer] };
+    },
+    /** Una imagen fija de biomas (image-areas.mjs): x0 y z0 en bloques, el tamaño en píxeles. */
+    image({ world, dim, x0, z0, width, height, scale }) {
+      const ids = areaBiomes(gen(world, dim), { scale, x: Math.floor(x0 / scale), z: Math.floor(z0 / scale), w: width, h: height });
+      const pixels = paintIds(ids, palette);
+      return { result: { pixels, width, height }, transfer: [pixels.buffer] };
     },
     structures({ world, dim, types, rect }) {
       return computeStructures(gen(world, dim), types, rect);

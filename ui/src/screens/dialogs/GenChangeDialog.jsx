@@ -9,7 +9,7 @@ import { useCapabilities } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
 import Modal from '../../components/Modal.jsx';
 import { captureMapPhoto } from '../../components/map-image.js';
-import { createEngineClient } from '../../map/engine-client.mjs';
+import { withImageEngine } from '../../map/shared-engines.js';
 import { countOrphans, orphansText } from './gen-change.js';
 import { t } from '../../../../core/i18n/index.mjs';
 
@@ -45,20 +45,17 @@ function useOrphanCount(world, target) {
   const [result, setResult] = useState(null);
   useEffect(() => {
     let alive = true;
-    const client = createEngineClient(1);
     setResult(null);
     countOrphans({
       listMarks: (dim) => atlas.marks.list(world.id, dim),
-      check: (dim, genVersion, marks) => client.call('checkMarks', { world: { seed: world.seed, genVersion }, dim, marks }),
+      check: (dim, genVersion, marks) => withImageEngine((client) => client.call('checkMarks', { world: { seed: world.seed, genVersion }, dim, marks })),
       from: world.genVersion,
       to: target,
     })
       .then((r) => alive && setResult(r))
-      .catch(() => alive && setResult('error'))
-      .finally(() => client.dispose());
+      .catch(() => alive && setResult('error'));
     return () => {
       alive = false;
-      client.dispose();
     };
   }, [world.id, world.seed, world.genVersion, target]);
   return result;
