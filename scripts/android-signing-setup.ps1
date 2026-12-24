@@ -22,7 +22,8 @@
     Ver docs/release.md.
 
 .PARAMETER Folder
-    Dónde guardar la llave. Si no se da, pregunta (sugiere OneDrive\Bedrock Atlas\Firma de Android).
+    Dónde guardar la llave. Si no se da, pregunta (sugiere Bedrock Atlas\Firma de Android en tu carpeta
+    de usuario, que OneDrive no sube).
 
 .PARAMETER Repo
     El repositorio de GitHub (dueño/nombre). Si no se da, sale del remoto "origin".
@@ -79,9 +80,9 @@ function New-StrongPassword([int]$Length = 32) {
 }
 
 function Get-DefaultFolder {
-    $base = $env:OneDrive
-    if (-not $base -or -not (Test-Path -LiteralPath $base)) { $base = [Environment]::GetFolderPath('MyDocuments') }
-    return (Join-Path $base 'Bedrock Atlas\Firma de Android')
+    # Ni OneDrive ni Documentos (que OneDrive también puede subir): quien entrara a esa nube tendría la
+    # llave y su contraseña juntas.
+    return (Join-Path $env:USERPROFILE 'Bedrock Atlas\Firma de Android')
 }
 
 function Get-FullPath([string]$Path) {
@@ -104,8 +105,10 @@ function Write-PasswordsFile([string]$Path, [string]$Alias, [string]$Password, [
         '# Bedrock Atlas: firma del APK de Android.'
         "# Creada el $(Get-Date -Format 'yyyy-MM-dd') en $env:COMPUTERNAME."
         '#'
-        "# Guarda este archivo y la llave ($KeystoreName) juntos y con un respaldo (por ejemplo en"
-        '# OneDrive y en una memoria USB, o en tu administrador de contraseñas).'
+        '# Copia estos datos a tu administrador de contraseñas y borra este archivo: quien tenga la llave'
+        "# ($KeystoreName) y la contraseña puede firmar versiones falsas de la app."
+        '# De la llave guarda una copia sin conexión (por ejemplo en una memoria USB), sin la contraseña.'
+        '# Para volver a correr el script, pon otra vez este archivo junto a la llave.'
         '# Si los pierdes, las versiones nuevas del APK no se van a poder instalar encima de la app que'
         '# ya está en los teléfonos: habría que desinstalarla y se perdería lo que no esté sincronizado.'
         '# No lo subas al repositorio ni lo compartas.'
@@ -276,7 +279,7 @@ function Invoke-SigningSetup {
     if (-not $target) {
         $suggested = Get-DefaultFolder
         Write-Step '¿Dónde guardo la llave?'
-        Write-Host 'Que sea un lugar con respaldo y fuera del repositorio. Enter para usar la sugerida:'
+        Write-Host 'Que sea fuera del repositorio y de carpetas que se suban a una nube. Enter para usar la sugerida:'
         Write-Host "  $suggested"
         $answer = (Read-Host 'Carpeta').Trim().Trim('"')
         $target = $suggested
@@ -330,10 +333,12 @@ function Invoke-SigningSetup {
     }
 
     Write-Host ''
-    Write-Warn '¡IMPORTANTE! Haz un respaldo de esos dos archivos (otra nube, una memoria USB o tu'
-    Write-Warn 'administrador de contraseñas). Si se pierden, las versiones nuevas del APK no se podrán'
-    Write-Warn 'instalar encima de la app de los teléfonos: habría que desinstalarla y se perdería lo que'
-    Write-Warn 'no esté sincronizado. No los subas al repositorio ni se los mandes a nadie.'
+    Write-Warn '¡IMPORTANTE! No dejes juntas la llave y su contraseña. Al terminar:'
+    Write-Warn "  1. Copia lo que dice $PasswordsName a tu administrador de contraseñas y borra ese archivo."
+    Write-Warn '  2. Guarda una copia de la llave sin conexión (por ejemplo en una memoria USB), sin la contraseña.'
+    Write-Warn 'Si se pierden, las versiones nuevas del APK no se podrán instalar encima de la app de los'
+    Write-Warn 'teléfonos: habría que desinstalarla y se perdería lo que no esté sincronizado. No las subas al'
+    Write-Warn 'repositorio ni se las mandes a nadie.'
 
     # ------------------------------------------------------------ secretos
     $repository = $Repo
