@@ -586,6 +586,25 @@ export const PIXEL_ICONS = {
 
 /** Íconos de capas que no son estructuras (filtros del mapa), con las mismas reglas. */
 export const LAYER_PIXEL_ICONS = {
+  // Relieve: montaña nevada con una ladera al sol, otra en sombra y agua al pie.
+  terrain: [
+    '................',
+    '................',
+    '.......kk.......',
+    '......kwwk......',
+    '.....kwwlk......',
+    '.....kwllgk.....',
+    '....klssggk.kk..',
+    '...klsssggkkvvk.',
+    '...kssssgggvvek.',
+    '..kvsssgggveeeek',
+    '.kvvvssggveeeeek',
+    '.kVvvvvveeeeeeek',
+    'kAAAAAAAAaaaaaak',
+    'kAAAAAaaaaaaaaak',
+    '.kkkkkkkkkkkkkk.',
+    '................',
+  ],
   // Slime: cubo verde con brillo arriba a la izquierda, ojos y boca.
   slime_chunks: [
     '................',

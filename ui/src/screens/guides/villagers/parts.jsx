@@ -11,12 +11,13 @@ import { amount, levelsText, partText, priceText, recipeText, tradeNotes, tradeT
 import { isSale } from '../../../../../core/guides/villagers/trades.mjs';
 import FindOnMap from '../kit/FindOnMap.jsx';
 import { ITEM_ICONS, JOB_ICONS } from './icons.mjs';
+import { t } from '../../../../../core/i18n/index.mjs';
 
 /** El dibujo de un objeto de ITEMS. */
-export const itemRows = (id) => ITEM_ICONS[ITEMS[id].icon];
+export const itemRows = (id) => ITEM_ICONS()[ITEMS()[id].icon];
 
 /** El dibujo de un oficio es su bloque de trabajo; el del comerciante errante, su cara. */
-export const jobRows = (id) => JOB_ICONS[id === WANDERING_TRADER.id ? id : jobInfo(id).block.id];
+export const jobRows = (id) => JOB_ICONS[id === WANDERING_TRADER().id ? id : jobInfo(id).block.id];
 
 /** Un espacio de inventario con la cantidad en la esquina. */
 function PartSlot({ part }) {
@@ -175,25 +176,25 @@ export function ExperimentNote({ job, version, world, onFind }) {
   if (!note) return null;
   return (
     <details className="villagers-experiment">
-      <summary>¿Tu mundo tiene un experimento prendido?</summary>
+      <summary>{t('¿Tu mundo tiene un experimento prendido?')}</summary>
       <div className="villagers-experiment-body">
         <p>
-          <strong>{EXPERIMENT_NAME}.</strong> {note}
+          <strong>{EXPERIMENT_NAME()}.</strong> {note}
         </p>
         {job === 'librarian' && (
           <>
-            <p>El de nivel Maestro siempre vende el primero de cada renglón; los demás salen antes.</p>
+            <p>{t('El de nivel Maestro siempre vende el primero de cada renglón; los demás salen antes.')}</p>
             <dl className="villagers-books">
-              {EXPERIMENT_BOOKS.map((b) => (
+              {EXPERIMENT_BOOKS().map((b) => (
                 <div key={b.type}>
-                  <dt>{VILLAGER_TYPES[b.type]}</dt>
+                  <dt>{VILLAGER_TYPES()[b.type]}</dt>
                   <dd>
                     <strong>{b.master}</strong>, {b.others.join(', ')}
                   </dd>
                 </div>
               ))}
             </dl>
-            <p>En pantanos y selvas no hay aldeas: lleva dos aldeanos y que críen ahí, o cura a un aldeano zombi que haya aparecido ahí. Uno de otro lugar sigue siendo de donde era.</p>
+            <p>{t('En pantanos y selvas no hay aldeas: lleva dos aldeanos y que críen ahí, o cura a un aldeano zombi que haya aparecido ahí. Uno de otro lugar sigue siendo de donde era.')}</p>
             {world && (
               <div className="villagers-actions">
                 {EXPERIMENT_BIOMES.map((p) => (
@@ -203,7 +204,7 @@ export function ExperimentNote({ job, version, world, onFind }) {
             )}
           </>
         )}
-        <p className="muted">Se prende al crear o editar el mundo, y después ya no se puede quitar. Hasta la 26.70 no es parte del juego normal.</p>
+        <p className="muted">{t('Se prende al crear o editar el mundo, y después ya no se puede quitar. Hasta la 26.70 no es parte del juego normal.')}</p>
       </div>
     </details>
   );

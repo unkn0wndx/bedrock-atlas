@@ -71,7 +71,7 @@ test('la búsqueda trae la categoría, el color y el ícono de cada marcador', (
 test('valida los marcadores', () => {
   const { repos, world } = setup();
   assert.throws(() => repos.markers.create(world.id, { ...chest, category: 'cofre' }), /Categoría: "cofre" no es una opción válida/);
-  assert.throws(() => repos.markers.create(world.id, { ...chest, name: '' }), /Falta el nombre/);
+  assert.throws(() => repos.markers.create(world.id, { ...chest, name: '' }), /Nombre del marcador: falta este dato/);
   assert.throws(() => repos.markers.create(world.id, { ...chest, x: '10' }), /entero/);
   assert.throws(() => repos.markers.create('no-existe', chest), /No existe ese mundo/);
   assert.throws(() => repos.markers.update('no-existe', { name: 'x' }), /No existe ese marcador/);

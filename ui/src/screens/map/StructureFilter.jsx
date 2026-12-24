@@ -8,7 +8,9 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useBackHandler } from '../../components/back-button.js';
 import { Glyph, ICONS, Icon, StructureIcon } from '../../map/icons.jsx';
 import { typeInfo } from '../../map/structure-types.mjs';
+import { tnRich } from '../../components/rich-text.js';
 import { dismissPress, pressIsOnMap } from './outside-press.js';
+import { t } from '../../../../core/i18n/index.mjs';
 
 /**
  * Botón que prende o apaga una capa: ícono, nombre, un aviso opcional y una palomita (o el
@@ -66,8 +68,8 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
   const buttonRef = useRef(null);
   const panelId = useId();
   const types = sections.flatMap((s) => s.types);
-  const shown = types.filter((t) => enabled.has(t)).length;
-  const anyFar = types.some((t) => farTypes.has(t));
+  const shown = types.filter((type) => enabled.has(type)).length;
+  const anyFar = types.some((type) => farTypes.has(type));
 
   const close = useCallback((focusButton) => {
     setOpen(false);
@@ -101,7 +103,6 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
     close(true);
   }
 
-
   return (
     <div
       className="map-filter"
@@ -121,17 +122,16 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
           onClick={() => setOpen((o) => !o)}
         >
           <Icon name="filter" size={16} />
-          <span className="map-filter-btn-label">Filtros</span>
+          <span className="map-filter-btn-label">{t('Filtros')}</span>
           {types.length > 0 && (
             <span className="map-filter-btn-count">
-              {shown} de {types.length}
-              <span className="map-filter-btn-unit"> {types.length === 1 ? 'estructura' : 'estructuras'}</span>
+              {tnRich(types.length, '{shown} de {n}<unit> estructura</unit>', '{shown} de {n}<unit> estructuras</unit>', { shown }, { unit: (inner) => <span className="map-filter-btn-unit">{inner}</span> })}
             </span>
           )}
         </button>
         {(anyFar || emptyHint) && !open && (
           <span className="map-filter-hint" role="status">
-            {anyFar ? 'Acércate para ver más estructuras' : emptyHint}
+            {anyFar ? t('Acércate para ver más estructuras') : emptyHint}
           </span>
         )}
       </div>
@@ -139,23 +139,23 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
       {open && (
         <section id={panelId} className="map-filter-panel" aria-labelledby={`${panelId}-title`}>
           <div className="map-filter-head">
-            <h2 id={`${panelId}-title`}>Qué mostrar en el mapa</h2>
-            <button type="button" className="map-icon-btn" aria-label="Cerrar filtros" title="Cerrar" onClick={() => close(true)}>
+            <h2 id={`${panelId}-title`}>{t('Qué mostrar en el mapa')}</h2>
+            <button type="button" className="map-icon-btn" aria-label={t('Cerrar filtros')} title={t('Cerrar')} onClick={() => close(true)}>
               <Icon name="close" size={18} />
             </button>
           </div>
 
           {types.length > 0 ? (
             <div className="map-filter-actions">
-              <button type="button" className="map-btn-secondary" title="Menos las poco confiables, que se prenden una por una" onClick={() => onShowAll(types)}>
-                Mostrar todas
+              <button type="button" className="map-btn-secondary" title={t('Menos las poco confiables, que se prenden una por una')} onClick={() => onShowAll(types)}>
+                {t('Mostrar todas')}
               </button>
               <button type="button" className="map-btn-ghost" onClick={() => onHideAll(types)}>
-                Ocultar todas
+                {t('Ocultar todas')}
               </button>
             </div>
           ) : (
-            <p className="map-filter-note">Buscando qué estructuras hay en esta dimensión…</p>
+            <p className="map-filter-note">{t('Buscando qué estructuras hay en esta dimensión…')}</p>
           )}
 
           {sections.map((s) => (
@@ -166,15 +166,15 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
               </h3>
               {s.hint && <p className="map-filter-note">{s.hint}</p>}
               <div className="map-filter-grid">
-                {s.types.map((t) => (
+                {s.types.map((type) => (
                   <ToggleTile
-                    key={t}
-                    icon={<StructureIcon type={t} size={32} />}
-                    label={typeInfo(t).label}
-                    on={enabled.has(t)}
-                    hint={farTypes.has(t) ? 'Acércate para verlas' : null}
+                    key={type}
+                    icon={<StructureIcon type={type} size={32} />}
+                    label={typeInfo(type).label}
+                    on={enabled.has(type)}
+                    hint={farTypes.has(type) ? t('Acércate para verlas') : null}
                     warn={s.unreliable}
-                    onClick={() => onToggleType(t)}
+                    onClick={() => onToggleType(type)}
                   />
                 ))}
               </div>
@@ -184,7 +184,7 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
           {extras.length > 0 && (
             <div className="map-filter-section" role="group" aria-labelledby={`${panelId}-extras`}>
               <h3 id={`${panelId}-extras`} className="map-filter-title">
-                En el mapa
+                {t('En el mapa')}
               </h3>
               <div className="map-filter-grid">
                 {extras.map((x) => (

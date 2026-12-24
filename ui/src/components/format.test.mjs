@@ -1,17 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BACKUP_KINDS } from '../../../core/api/contract.mjs';
+import { useLanguage } from '../../../core/i18n/index.mjs';
 import {
   BACKUP_KIND_LABELS,
   backupContents,
   backupOwner,
   cloudService,
-  countInWords,
   folderPlace,
   formatBytes,
   formatDate,
   formatDateTime,
   formatDaysAgo,
+  formatPercent,
   formatTimeAgo,
   formatWhen,
   friendlyFolder,
@@ -50,14 +51,25 @@ test('tamaños como en el diseño', () => {
   assert.equal(formatBytes(1.4 * 1024 ** 3), '1.4 GB');
   assert.equal(formatBytes(120 * 1024 ** 2), '120 MB');
   assert.equal(formatBytes(2 * 1024 ** 2), '2.0 MB');
+  assert.equal(formatBytes(1023.4 * 1024 ** 2), '1023 MB');
   assert.equal(formatBytes(512), '512 B');
   assert.equal(formatBytes(NaN), '—');
+  assert.equal(formatPercent(40), '40\u00a0%');
 });
 
-test('cantidades y contenido de un respaldo', () => {
-  assert.equal(countInWords(3, 'mundo', 'mundos'), 'Tres mundos');
-  assert.equal(countInWords(1, 'mundo', 'mundos'), 'Un mundo');
-  assert.equal(countInWords(12, 'mundo', 'mundos'), '12 mundos');
+test('en otro idioma, las fechas y los decimales van como se escriben ahí', async (ctx) => {
+  ctx.after(() => useLanguage('es'));
+  const seen = async (language) => {
+    await useLanguage(language);
+    return [formatDate(local(2026, 12, 20)), formatBytes(1.4 * 1024 ** 3).replace(/[^\d.,]/g, '')];
+  };
+  assert.deepEqual(await seen('en'), ['Dec 20, 2026', '1.4']);
+  assert.deepEqual(await seen('fr'), ['20 déc. 2026', '1,4']);
+  assert.deepEqual(await seen('pt-BR'), ['20 de dez. de 2026', '1,4']);
+  assert.deepEqual(await seen('es'), ['20 dic 2026', '1.4']);
+});
+
+test('contenido de un respaldo', () => {
   assert.equal(backupContents({ worlds: 3, markers: 41, marks: 9, snapshots: 0 }), '3 mundos · 41 marcadores');
   assert.equal(backupContents({ worlds: 1, markers: 1, marks: 0, snapshots: 1 }), '1 mundo · 1 marcador · 1 foto');
 });
@@ -83,7 +95,7 @@ test('si la carpeta está en la nube o solo en esta PC', () => {
 });
 
 test('cada tipo de respaldo tiene su nombre, y se dice de qué PC es', () => {
-  for (const kind of BACKUP_KINDS) assert.ok(BACKUP_KIND_LABELS[kind], kind);
+  for (const kind of BACKUP_KINDS) assert.ok(BACKUP_KIND_LABELS()[kind], kind);
   assert.equal(backupOwner({ device: { name: 'PC', own: true } }), 'Esta PC');
   assert.equal(backupOwner({ device: { name: 'Laptop', own: false } }), 'Laptop');
   assert.equal(backupOwner({ device: null }), 'No se sabe');

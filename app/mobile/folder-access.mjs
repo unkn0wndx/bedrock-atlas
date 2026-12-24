@@ -4,13 +4,15 @@
 // el Worker de los datos pide cada operación (platform/mobile/host.mjs) y la ventana la hace aquí.
 
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { t } from '../../core/i18n/index.mjs';
 
 const FolderAccess = registerPlugin('FolderAccess');
 
 /**
  * Las operaciones de HOST_OPS (platform/mobile/host.mjs), más `pickFolder`, sobre el plugin.
  * Los errores del plugin traen `code`: NO_ACCESS (se perdió el permiso), NOT_FOUND, LOADING (la nube no
- * terminó de cargar la carpeta), PROVIDER (la nube avisó de un error), TOO_LARGE, NOT_TEXT, IO.
+ * terminó de cargar la carpeta), PROVIDER (la nube avisó de un error), WRITE (no deja guardar), TOO_LARGE,
+ * NOT_TEXT, IO. Lo que se le dice al usuario por cada uno está en core/sync/folder-port.mjs.
  * @param {any} plugin
  */
 export function createFolderHost(plugin) {
@@ -26,7 +28,17 @@ export function createFolderHost(plugin) {
       await plugin.releaseAccess({ uri });
     },
     /** Abre el selector de carpetas del sistema. Devuelve el permiso (content://…) o null si se canceló. */
-    pickFolder: async () => (await plugin.pickFolder())?.uri ?? null,
+    pickFolder: async () => {
+      try {
+        return (await plugin.pickFolder())?.uri ?? null;
+      } catch (error) {
+        const message =
+          error?.code === 'NO_ACCESS'
+            ? t('Android no dejó guardar el permiso para esa carpeta. Elige otra.')
+            : t('No se pudo abrir el selector de carpetas: {message}', { message: error?.message ?? error });
+        throw new Error(message, { cause: error });
+      }
+    },
   };
 }
 

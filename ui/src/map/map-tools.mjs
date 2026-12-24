@@ -31,7 +31,8 @@
 // atajo y los slimes; en los de la dimensión que se ve, en las demás.
 
 import { NETHER_SCALE, parseCoordinate, toOverworld } from '../../../core/tools/coords.mjs';
-import { addPoint, toBlock } from './measure.mjs';
+import { addPoint, samePoint, toBlock } from './measure.mjs';
+import { perLanguage, t } from '../../../core/i18n/index.mjs';
 
 /**
  * @typedef {'overworld'|'nether'|'end'} Dim
@@ -53,56 +54,56 @@ import { addPoint, toBlock } from './measure.mjs';
  */
 
 /** En el orden del menú: buscar y ubicarse, medir, los portales y al final los slimes. */
-export const MAP_TOOLS = Object.freeze([
+export const MAP_TOOLS = perLanguage(() => Object.freeze([
   {
     id: 'nearest',
-    label: 'Lo más cercano',
+    label: t('Lo más cercano'),
     icon: 'search',
     dims: ['overworld', 'nether', 'end'],
     // El punto y lo que se busca son de la dimensión que se ve.
     keepOnDimChange: false,
-    points: [{ key: 'origin', label: 'Desde' }],
+    points: [{ key: 'origin', label: t('Desde') }],
     menu: [],
   },
   {
     id: 'here',
-    label: 'Estoy aquí',
+    label: t('Estoy aquí'),
     icon: 'here',
     dims: ['overworld', 'nether', 'end'],
     keepOnDimChange: true,
     points: [
-      { key: 'me', label: 'Estoy en' },
-      { key: 'dest', label: 'Voy a' },
+      { key: 'me', label: t('Estoy en') },
+      { key: 'dest', label: t('Voy a') },
     ],
-    menu: [{ id: 'here', label: 'Estoy aquí' }],
+    menu: [{ id: 'here', label: t('Estoy aquí') }],
   },
   {
     id: 'measure',
-    label: 'Medir distancia',
+    label: t('Medir distancia'),
     icon: 'measure',
     dims: ['overworld', 'nether', 'end'],
     keepOnDimChange: false,
     points: [],
-    menu: [{ id: 'measure', label: 'Medir desde aquí', activeLabel: 'Agregar a la medición' }],
+    menu: [{ id: 'measure', label: t('Medir desde aquí'), activeLabel: t('Agregar a la medición') }],
   },
   {
     id: 'nether',
-    label: 'Atajo por el Nether',
+    label: t('Atajo por el Nether'),
     icon: 'portal',
     dims: ['overworld', 'nether'],
     keepOnDimChange: true,
     points: [
-      { key: 'from', label: 'Desde' },
-      { key: 'to', label: 'Hasta' },
+      { key: 'from', label: t('Desde') },
+      { key: 'to', label: t('Hasta') },
     ],
     menu: [
-      { id: 'nether-from', label: 'Ir por el Nether desde aquí' },
-      { id: 'nether-to', label: 'Ir por el Nether hasta aquí' },
+      { id: 'nether-from', label: t('Ir por el Nether desde aquí') },
+      { id: 'nether-to', label: t('Ir por el Nether hasta aquí') },
     ],
   },
   {
     id: 'portals',
-    label: 'Revisar mis portales',
+    label: t('Revisar mis portales'),
     icon: 'portals',
     dims: ['overworld', 'nether'],
     keepOnDimChange: true,
@@ -111,17 +112,17 @@ export const MAP_TOOLS = Object.freeze([
   },
   {
     id: 'slime',
-    label: 'Chunk de slimes más cercano',
+    label: t('Chunk de slimes más cercano'),
     icon: 'slime',
     dims: ['overworld'],
     keepOnDimChange: true,
-    points: [{ key: 'origin', label: 'Desde' }],
-    menu: [{ id: 'slime', label: 'Chunk de slimes más cercano' }],
+    points: [{ key: 'origin', label: t('Desde') }],
+    menu: [{ id: 'slime', label: t('Chunk de slimes más cercano') }],
   },
-]);
+]));
 
 export function toolDef(id) {
-  return MAP_TOOLS.find((t) => t.id === id) ?? null;
+  return MAP_TOOLS().find((tool) => tool.id === id) ?? null;
 }
 
 /** true si la herramienta sirve en esa dimensión. */
@@ -131,7 +132,7 @@ export function toolAvailable(id, dim) {
 
 /** Herramientas del botón "Herramientas" en esta dimensión. */
 export function toolsForDim(dim) {
-  return MAP_TOOLS.filter((t) => t.dims.includes(dim));
+  return MAP_TOOLS().filter((tool) => tool.dims.includes(dim));
 }
 
 /**
@@ -142,14 +143,14 @@ export function toolsForDim(dim) {
  * @returns {{ id: string, label: string, icon: string, tool?: string }[]}
  */
 export function pointMenuItems(dim, tool = null) {
-  const items = [{ id: 'marker', label: 'Agregar marcador aquí', icon: 'pin' }];
+  const items = [{ id: 'marker', label: t('Agregar marcador aquí'), icon: 'pin' }];
   for (const def of toolsForDim(dim)) {
     for (const m of def.menu) {
       const label = tool?.id === def.id && m.activeLabel ? m.activeLabel : m.label;
       items.push({ id: m.id, label, icon: def.icon, tool: def.id });
     }
   }
-  items.push({ id: 'copy', label: 'Copiar coordenadas', icon: 'copy' });
+  items.push({ id: 'copy', label: t('Copiar coordenadas'), icon: 'copy' });
   return items;
 }
 
@@ -198,9 +199,9 @@ export function startTool(id, saved = {}) {
 }
 
 /** Qué punto le falta al atajo por el Nether (el de salida primero). */
-function netherMissing(t) {
-  if (!t.from) return 'from';
-  if (!t.to) return 'to';
+function netherMissing(tool) {
+  if (!tool.from) return 'from';
+  if (!tool.to) return 'to';
   return null;
 }
 
@@ -283,7 +284,9 @@ export function pickPoint(tool, p, dim, info = {}) {
   }
   if (tool.id === 'nether') {
     const q = pointFromView(p, dim);
-    return q ? setNetherPoint(tool, tool.waiting, q, info) : tool;
+    // El segundo clic de un doble clic no puede ser también el otro punto.
+    const other = tool.waiting === 'from' ? tool.to : tool.from;
+    return q && !samePoint(other, q) ? setNetherPoint(tool, tool.waiting, q, info) : tool;
   }
   if (tool.id === 'slime') return dim === 'overworld' ? { ...tool, origin: toBlock(p), waiting: null } : tool;
   if (tool.id === 'nearest') return setNearest(tool, { origin: toBlock(p), originId: info.markerId ?? null });
@@ -292,7 +295,8 @@ export function pickPoint(tool, p, dim, info = {}) {
 }
 
 /**
- * Lo escrito en los campos X y Z, como punto. null si falta uno o no es un entero.
+ * Lo escrito en los campos X y Z, como punto. null si falta uno, no es un entero o queda fuera
+ * del mundo.
  * @param {{ x: string, z: string }} text
  * @returns {Point|null}
  */

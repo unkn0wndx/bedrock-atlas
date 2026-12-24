@@ -5,6 +5,7 @@ import { atlas } from '../../api/atlas.js';
 import Icon from '../../components/Icon.jsx';
 import Modal from '../../components/Modal.jsx';
 import { BACKUP_KIND_LABELS, backupContents, backupOwner, formatBytes, formatDateTime } from '../../components/format.js';
+import { t } from '../../../../core/i18n/index.mjs';
 
 /**
  * @param {{
@@ -17,7 +18,7 @@ import { BACKUP_KIND_LABELS, backupContents, backupOwner, formatBytes, formatDat
 export default function RestoreBackupDialog({ backup, syncOn = false, onClose, onRestored }) {
   const [busy, setBusy] = useState(false);
   return (
-    <Modal open={!!backup} onClose={onClose} busy={busy} title="¿Restaurar este respaldo?" initialFocus=".btn-outline">
+    <Modal open={!!backup} onClose={onClose} busy={busy} title={t('¿Restaurar este respaldo?')} initialFocus=".btn-outline">
       {backup && <RestoreBody backup={backup} syncOn={syncOn} onClose={onClose} onRestored={onRestored} busy={busy} setBusy={setBusy} />}
     </Modal>
   );
@@ -48,7 +49,7 @@ function RestoreBody({ backup, syncOn, onClose, onRestored, busy, setBusy }) {
         </span>
         <div className="backup-summary-text">
           <span className="strong">
-            {formatDateTime(backup.createdAt)} · {BACKUP_KIND_LABELS[backup.kind] ?? backup.kind}
+            {formatDateTime(backup.createdAt)} · {BACKUP_KIND_LABELS()[backup.kind] ?? backup.kind}
           </span>
           <span className="small muted">
             {backupContents(backup.summary)} · {formatBytes(backup.sizeBytes)}
@@ -62,18 +63,18 @@ function RestoreBody({ backup, syncOn, onClose, onRestored, busy, setBusy }) {
           <Icon name="warning" strokeWidth={2} color="var(--warn)" className="notice-icon" />
           <span>
             {other
-              ? `Este respaldo es de otra PC: «${other}». Lo que tienes en esta se cambia por lo que había en esa.`
-              : 'Este respaldo no dice de qué PC es: lo hizo una versión anterior de la app. Si usas la misma carpeta en varias PC, puede ser de otra.'}
+              ? t('Este respaldo es de otra PC: «{other}». Lo que tienes en esta se cambia por lo que había en esa.', { other })
+              : t('Este respaldo no dice de qué PC es: lo hizo una versión anterior de la app. Si usas la misma carpeta en varias PC, puede ser de otra.')}
           </span>
         </div>
       )}
 
       <div className="stack-6">
-        <span className="strong">Qué va a pasar</span>
+        <span className="strong">{t('Qué va a pasar')}</span>
         <ul className="bullets">
-          <li>Tus marcadores, notas y estados de estructuras vuelven a como estaban ese día.</li>
-          <li>{syncOn ? 'Lo que agregaste o cambiaste después se quita de esta PC, pero puede regresar (mira abajo).' : 'Lo que agregaste después se reemplaza.'}</li>
-          <li>Tus mundos del juego no se tocan.</li>
+          <li>{t('Tus marcadores, notas y estados de estructuras vuelven a como estaban ese día.')}</li>
+          <li>{syncOn ? t('Lo que agregaste o cambiaste después se quita de esta PC, pero puede regresar (mira abajo).') : t('Lo que agregaste después se reemplaza.')}</li>
+          <li>{t('Tus mundos del juego no se tocan.')}</li>
         </ul>
       </div>
 
@@ -82,17 +83,16 @@ function RestoreBody({ backup, syncOn, onClose, onRestored, busy, setBusy }) {
           <Icon name="warning" strokeWidth={2} color="var(--warn)" className="notice-icon" />
           <div className="notice-body">
             <span>
-              <strong>Tienes la sincronización encendida.</strong> Lo que se agregó o cambió después de ese día y ya llegó a tus otros dispositivos regresa
-              aquí en la siguiente sincronización.
+              <strong>{t('Tienes la sincronización encendida.')}</strong> {t('Lo que se agregó o cambió después de ese día y ya llegó a tus otros dispositivos regresa aquí en la siguiente sincronización.')}
             </span>
-            <span>También vuelve, en todos, lo que habías borrado y está en este respaldo. Si quieres quedarte tal como ese día, apaga antes la sincronización en Ajustes.</span>
+            <span>{t('También vuelve, en todos, lo que habías borrado y está en este respaldo. Si quieres quedarte tal como ese día, apaga antes la sincronización en Ajustes.')}</span>
           </div>
         </div>
       )}
 
       <div className="notice notice-ok">
         <Icon name="check" strokeWidth={2.2} color="var(--accent)" className="notice-icon" />
-        <span>Antes de restaurar guardamos una copia de cómo está todo ahora, así puedes deshacerlo.</span>
+        <span>{t('Antes de restaurar guardamos una copia de cómo está todo ahora, así puedes deshacerlo.')}</span>
       </div>
 
       {error && (
@@ -103,10 +103,10 @@ function RestoreBody({ backup, syncOn, onClose, onRestored, busy, setBusy }) {
 
       <div className="modal-actions">
         <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>
-          Cancelar
+          {t('Cancelar')}
         </button>
         <button type="button" className="btn btn-primary" onClick={restore} disabled={busy}>
-          {busy ? 'Restaurando…' : 'Restaurar respaldo'}
+          {busy ? t('Restaurando…') : t('Restaurar respaldo')}
         </button>
       </div>
     </>

@@ -3,8 +3,9 @@ import { test } from 'node:test';
 import { matchTypes, parseCoords, resultTitle, typeSections, visibleOfType, withoutListed } from './map-search.mjs';
 import { toItem } from './marks.mjs';
 import { STRUCTURE_TYPES } from './structure-types.mjs';
+import { perLanguage } from '../../../core/i18n/index.mjs';
 
-const ALL = Object.keys(STRUCTURE_TYPES);
+const ALL = perLanguage(() => Object.keys(STRUCTURE_TYPES()));
 
 test('coordenadas escritas de varias formas', () => {
   const p = { x: 184, y: null, z: -96 };
@@ -24,20 +25,20 @@ test('lo que no son coordenadas no se toma como si lo fueran', () => {
 });
 
 test('los tipos se buscan en español, sin acentos, en plural y por otros nombres', () => {
-  assert.deepEqual(matchTypes('naufragio', ALL), ['shipwreck']);
-  assert.deepEqual(matchTypes('Naufragios', ALL), ['shipwreck']);
-  assert.deepEqual(matchTypes('ALDEAS', ALL), ['village']);
-  assert.deepEqual(matchTypes('iglu', ALL), ['igloo']);
-  assert.deepEqual(matchTypes('mansiones', ALL), ['mansion']);
-  assert.deepEqual(matchTypes('camaras de desafio', ALL), ['trial_chambers']);
-  assert.deepEqual(matchTypes('ruinas oce', ALL), ['ocean_ruin']);
-  assert.deepEqual(matchTypes('templo desierto', ALL), ['desert_pyramid']);
-  assert.deepEqual(matchTypes('piramide', ALL), ['desert_pyramid', 'jungle_pyramid']);
-  assert.deepEqual(matchTypes('village', ALL), ['village']);
-  assert.ok(matchTypes('fortaleza', ALL).includes('stronghold'));
-  assert.deepEqual(matchTypes('al', ALL), [], 'muy corto');
-  assert.deepEqual(matchTypes('de la', ALL), []);
-  assert.deepEqual(matchTypes('diamantes', ALL), []);
+  assert.deepEqual(matchTypes('naufragio', ALL()), ['shipwreck']);
+  assert.deepEqual(matchTypes('Naufragios', ALL()), ['shipwreck']);
+  assert.deepEqual(matchTypes('ALDEAS', ALL()), ['village']);
+  assert.deepEqual(matchTypes('iglu', ALL()), ['igloo']);
+  assert.deepEqual(matchTypes('mansiones', ALL()), ['mansion']);
+  assert.deepEqual(matchTypes('camaras de desafio', ALL()), ['trial_chambers']);
+  assert.deepEqual(matchTypes('ruinas oce', ALL()), ['ocean_ruin']);
+  assert.deepEqual(matchTypes('templo desierto', ALL()), ['desert_pyramid']);
+  assert.deepEqual(matchTypes('piramide', ALL()), ['desert_pyramid', 'jungle_pyramid']);
+  assert.deepEqual(matchTypes('village', ALL()), ['village']);
+  assert.ok(matchTypes('fortaleza', ALL()).includes('stronghold'));
+  assert.deepEqual(matchTypes('al', ALL()), [], 'muy corto');
+  assert.deepEqual(matchTypes('de la', ALL()), []);
+  assert.deepEqual(matchTypes('diamantes', ALL()), []);
 });
 
 const items = [toItem('village', 500, 0), toItem('village', -40, 30), toItem('igloo', 0, 0), toItem('village', 100, 0)];

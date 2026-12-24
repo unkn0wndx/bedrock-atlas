@@ -1,6 +1,7 @@
 // Qué tan difícil es un destino: tres cuadros y la palabra.
 
 import { LEVELS } from '../../../../../core/guides/adventure/trips.mjs';
+import { t } from '../../../../../core/i18n/index.mjs';
 
 /** @param {{ level: 1|2|3 }} props */
 export default function Level({ level }) {
@@ -11,8 +12,8 @@ export default function Level({ level }) {
           <span key={n} data-on={n <= level || undefined} />
         ))}
       </span>
-      <span className="visually-hidden">Dificultad: </span>
-      {LEVELS[level]}
+      <span className="visually-hidden">{t('Dificultad:')} </span>
+      {LEVELS()[level]}
     </span>
   );
 }

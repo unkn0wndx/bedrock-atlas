@@ -28,7 +28,8 @@ import com.google.android.gms.common.api.Scope
  * no hay ninguna credencial en el código.
  *
  * Errores: `code` NEEDS_CONSENT (hay que tocar «Conectar con Google»), CANCELLED, UNAVAILABLE (sin
- * servicios de Google), OFFLINE, GOOGLE (lo demás).
+ * servicios de Google), OFFLINE, BUSY (la ventana de Google ya está abierta), GOOGLE (lo demás, con el
+ * detalle en el mensaje). Lo que ve el usuario, en su idioma, sale del código en app/mobile/google-access.mjs.
  */
 @CapacitorPlugin(name = "GoogleAccess")
 class GoogleAccessPlugin : Plugin() {
@@ -75,7 +76,7 @@ class GoogleAccessPlugin : Plugin() {
                 when {
                     !result.hasResolution() || pending == null -> finish(call, result)
                     !ask -> call.reject("Falta dar el permiso.", "NEEDS_CONSENT")
-                    waiting != null -> call.reject("La ventana de Google ya está abierta.", "GOOGLE")
+                    waiting != null -> call.reject("La ventana de Google ya está abierta.", "BUSY")
                     else -> {
                         waiting = call
                         try {
@@ -121,7 +122,7 @@ class GoogleAccessPlugin : Plugin() {
             CommonStatusCodes.API_NOT_CONNECTED, CommonStatusCodes.SERVICE_VERSION_UPDATE_REQUIRED -> "UNAVAILABLE"
             else -> "GOOGLE"
         }
-        call.reject("Google no dio el permiso (${status ?: error.javaClass.simpleName}): ${error.message ?: "sin detalle"}", code)
+        call.reject(listOfNotNull((status ?: error.javaClass.simpleName).toString(), error.message).joinToString(": "), code)
     }
 
     private companion object {

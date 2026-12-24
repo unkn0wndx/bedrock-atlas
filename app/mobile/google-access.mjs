@@ -5,14 +5,16 @@
 
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { GOOGLE_PLACE } from '../../core/sync/google-drive.mjs';
+import { perLanguage, t } from '../../core/i18n/index.mjs';
 
 const GoogleAccess = registerPlugin('GoogleAccess');
 
-const MESSAGES = Object.freeze({
-  UNAVAILABLE: 'Este teléfono no tiene los servicios de Google, o hay que actualizarlos. Puedes sincronizar con una carpeta compartida.',
-  OFFLINE: 'No se pudo llegar a Google. Revisa tu conexión y vuelve a intentar.',
-  NEEDS_CONSENT: 'Google no dio el permiso. Vuelve a intentar y acepta que Bedrock Atlas guarde sus datos en tu Drive.',
-});
+const MESSAGES = perLanguage(() => Object.freeze({
+  UNAVAILABLE: t('Este teléfono no tiene los servicios de Google, o hay que actualizarlos. Puedes sincronizar con una carpeta compartida.'),
+  OFFLINE: t('No se pudo llegar a Google. Revisa tu conexión y vuelve a intentar.'),
+  NEEDS_CONSENT: t('Google no dio el permiso. Vuelve a intentar y acepta que Bedrock Atlas guarde sus datos en tu Drive.'),
+  BUSY: t('La ventana de Google ya está abierta.'),
+}));
 
 /** @param {any} plugin */
 export function createGoogleHost(plugin) {
@@ -32,7 +34,8 @@ export function createGoogleHost(plugin) {
         return GOOGLE_PLACE;
       } catch (error) {
         if (error?.code === 'CANCELLED') return null;
-        throw new Error(MESSAGES[error?.code] ?? error?.message ?? 'No se pudo conectar con Google.', { cause: error });
+        const other = error?.message ? t('Google no dio el permiso ({message}).', { message: error.message }) : t('No se pudo conectar con Google.');
+        throw new Error(MESSAGES()[error?.code] ?? other, { cause: error });
       }
     },
   };

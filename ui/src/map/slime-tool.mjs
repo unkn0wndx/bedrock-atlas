@@ -4,7 +4,8 @@
 
 import { CHUNK_SIZE, SLIME_MAX_Y, direction, nearestSlimeChunk } from '../../../core/tools/index.mjs';
 import { formatBlocks } from './measure.mjs';
-import { DIRECTION_WORDS, blocksAway } from '../screens/tools/text.js';
+import { toward } from '../screens/tools/text.js';
+import { t, tn } from '../../../core/i18n/index.mjs';
 
 /**
  * @typedef {{ x: number, z: number }} Point
@@ -50,20 +51,18 @@ export function slimeResult(origin) {
 
 /** "X 112 a 127, Z -128 a -113". */
 export function chunkRangeText(r) {
-  return `X ${r.x0} a ${r.x1}, Z ${r.z0} a ${r.z1}`;
+  return t('X {x0} a {x1}, Z {z0} a {z1}', { x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 });
 }
 
 /** Cuánto caminar y hacia dónde: "A unos 23 bloques hacia el noreste". */
 export function slimeDistanceText(r) {
-  if (r.inside) return 'Estás dentro de este chunk.';
-  const away = blocksAway(r.distance);
-  const where = r.direction ? ` hacia el ${DIRECTION_WORDS[r.direction]}` : '';
-  return `${away.charAt(0).toUpperCase()}${away.slice(1)}${where}, hasta su borde.`;
+  if (r.inside) return t('Estás dentro de este chunk.');
+  return tn(r.distance, 'A {n} bloque {toward}, hasta su borde.', 'A unos {n} bloques {toward}, hasta su borde.', { toward: toward(r.direction) });
 }
 
 /** Texto para "Copiar coordenadas". */
 export function slimeCopyText(r) {
-  return `Chunk de slimes: ${chunkRangeText(r)} (debajo de Y ${SLIME_MAX_Y})`;
+  return t('Chunk de slimes: {range} (debajo de Y {y})', { range: chunkRangeText(r), y: SLIME_MAX_Y });
 }
 
 /**
@@ -76,20 +75,19 @@ export function slimeShapes(tool, r) {
   if (!tool?.origin) return [];
   const shapes = [];
   if (r?.found) {
-    shapes.push({ kind: 'area', id: 'chunk', x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1, variant: 'slime', label: 'Chunk de slimes' });
+    shapes.push({ kind: 'area', id: 'chunk', x0: r.x0, z0: r.z0, x1: r.x1, z1: r.z1, variant: 'slime', label: t('Chunk de slimes') });
     if (!r.inside) {
       shapes.push({ kind: 'line', id: 'walk', from: tool.origin, to: r.nearest, variant: 'guide', label: formatBlocks(r.distance) });
     }
   }
-  shapes.push({ kind: 'point', id: 'origin', x: tool.origin.x, z: tool.origin.z, variant: 'origin', label: 'Desde' });
+  shapes.push({ kind: 'point', id: 'origin', x: tool.origin.x, z: tool.origin.z, variant: 'origin', label: t('Desde') });
   return shapes;
 }
 
 /** Resumen corto para el panel de abajo del teléfono. */
 export function slimeSummary(tool, r) {
-  if (!tool?.origin || tool.waiting) return 'Chunk de slimes: toca o escribe un punto';
-  if (!r?.found) return 'Chunk de slimes: no hay uno cerca';
-  if (r.inside) return 'Chunk de slimes: estás dentro de uno';
-  const where = r.direction ? ` hacia el ${DIRECTION_WORDS[r.direction]}` : '';
-  return `Chunk de slimes: ${blocksAway(r.distance)}${where}`;
+  if (!tool?.origin || tool.waiting) return t('Chunk de slimes: toca o escribe un punto');
+  if (!r?.found) return t('Chunk de slimes: no hay uno cerca');
+  if (r.inside) return t('Chunk de slimes: estás dentro de uno');
+  return tn(r.distance, 'Chunk de slimes: a {n} bloque {toward}', 'Chunk de slimes: a unos {n} bloques {toward}', { toward: toward(r.direction) });
 }

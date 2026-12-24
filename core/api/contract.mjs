@@ -7,6 +7,9 @@
 //   con `createServices()` de `platform/desktop/services.mjs`.
 // - En el navegador (desarrollo de la UI) se usa una versión en memoria con la misma forma.
 //
+// Aparte, en escritorio el preload expone `window.atlasSystem.languages`: los idiomas del sistema,
+// que hacen falta antes de dibujar (ui/src/components/language.js).
+//
 // El motor (engine/) y las herramientas (core/tools/) NO pasan por aquí:
 // la interfaz los importa directo porque son cálculos puros.
 //
@@ -150,12 +153,14 @@ export const SYNC_FILE_FORMAT = 2;
  *
  * @typedef {object} Settings
  * @property {'dark'|'light'|'system'} theme
+ * @property {import('../i18n/languages.mjs').LanguageChoice} language   "system": el del dispositivo (ADR 0021).
  * @property {string} backupFolder
  * @property {'daily-on-close'|'on-change'|'weekly'|'manual'} backupSchedule
  * @property {number} backupKeep          Respaldos automáticos que se conservan (30 por defecto).
  * @property {boolean} showUnreliable     Geodas, lagos de lava y barrancos. Apagado por defecto.
  * @property {boolean} showChunkGrid
  * @property {boolean} showSlimeChunks
+ * @property {boolean} showTerrain        Sombras y costas según la altura del terreno (ADR 0022).
  * @property {boolean} checkUpdates
  * @property {string|null} syncFolder    Carpeta compartida para sincronizar, o Google Drive (GOOGLE_PLACE de core/sync; null = apagada). Es de este dispositivo: no viaja en los respaldos.
  *   En el teléfono es el permiso (content://…/tree/…) que dio el selector de carpetas de Android.

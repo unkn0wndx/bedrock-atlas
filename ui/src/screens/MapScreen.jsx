@@ -29,7 +29,8 @@ import { pointMenuItems, setDestination, toolDef } from '../map/map-tools.mjs';
 import MapView, { SLIME_MAX_BPP } from '../map/MapView.jsx';
 import { buildItems, coordsText, filterByStatus, markKey, progressOf, toItem } from '../map/marks.mjs';
 import { meShape } from '../map/here-tool.mjs';
-import { portalsSavedNotice } from '../map/nether-tool.mjs';
+import { nearestStart } from '../map/nearest-tool.mjs';
+import { portalsPartlySavedNotice, portalsSavedNotice } from '../map/nether-tool.mjs';
 import { LAYER_PIXEL_ICONS } from '../map/pixel-icons.mjs';
 import { portalsOf } from '../map/portals-tool.mjs';
 import { DIM_LABELS, isListedType, statusLabel, typeInfo } from '../map/structure-types.mjs';
@@ -40,6 +41,7 @@ import { copyText } from '../components/clipboard.js';
 import DetailPanel from './map/DetailPanel.jsx';
 import { GoToDialog, MarkerDialog } from './map/Dialogs.jsx';
 import { axis } from './map/ItemButton.jsx';
+import { isTouch } from './map/is-touch.js';
 import { useMapLayout } from './map/layout.js';
 import MapAlerts from './map/MapAlerts.jsx';
 import MapContextMenu from './map/MapContextMenu.jsx';
@@ -60,6 +62,7 @@ import { useWorldData } from './map/use-world-data.js';
 import './map/map.css';
 import './map/map-filters.css';
 import './map/map-tools.css';
+import { t, tn } from '../../../core/i18n/index.mjs';
 
 const DEFAULT_BPP = 2;
 /** Al ir a un lugar, el mapa se acerca al menos a esto (bloques por pixel). */
@@ -67,14 +70,17 @@ const PLACE_BPP = 2;
 const EMPTY_PROGRESS = { total: 0, checked: 0, counts: {}, pct: 0 };
 /** Lo que se espera antes de decir que no hay estructuras: el motor puede estar calculando. */
 const EMPTY_HINT_DELAY_MS = 900;
+/** Con los marcadores apagados: siempre el mismo arreglo, para que el mapa no rehaga sus cálculos. */
+const NO_MARKERS = [];
 
+/** El punto de partida de cada dimensión. `dim` dice cómo se llama: en el End es su centro. */
 function spawnForDim(spawn, dim) {
-  if (dim === 'end') return { x: 0, z: 0, label: 'del centro del End', aria: 'Centro del End' };
+  if (dim === 'end') return { dim, x: 0, z: 0, aria: t('Centro del End') };
   if (!spawn) return null;
   if (dim === 'nether') {
-    return { x: Math.floor(spawn.x / 8), z: Math.floor(spawn.z / 8), label: 'del spawn', aria: 'Spawn del mundo, en coordenadas del Nether' };
+    return { dim, x: Math.floor(spawn.x / 8), z: Math.floor(spawn.z / 8), aria: t('Spawn del mundo, en coordenadas del Nether') };
   }
-  return { x: spawn.x, z: spawn.z, label: 'del spawn', aria: 'Spawn del mundo' };
+  return { dim, x: spawn.x, z: spawn.z, aria: t('Spawn del mundo') };
 }
 
 /** true cuando `condition` lleva `ms` seguidos siendo cierta. */
@@ -85,8 +91,8 @@ function useSettled(condition, ms) {
       setSettled(false);
       return undefined;
     }
-    const t = setTimeout(() => setSettled(true), ms);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setSettled(true), ms);
+    return () => clearTimeout(timer);
   }, [condition, ms]);
   return condition && settled;
 }
@@ -97,14 +103,14 @@ function EmptyState({ onNavigate }) {
     <div className="map-screen map-screen-empty">
       <div className="map-empty">
         <Icon name="world" size={40} strokeWidth={1.6} />
-        <h1>Todavía no hay un mundo abierto</h1>
+        <h1>{t('Todavía no hay un mundo abierto')}</h1>
         <p>
           {caps.localWorlds
-            ? 'Agrega un mundo de esta PC, o escribe la semilla de uno de consola o teléfono, para ver su mapa.'
-            : 'Agrega un mundo escribiendo su semilla para ver su mapa.'}
+            ? t('Agrega un mundo de esta PC, o escribe la semilla de uno de consola o teléfono, para ver su mapa.')
+            : t('Agrega un mundo escribiendo su semilla para ver su mapa.')}
         </p>
         <button type="button" className="map-btn-primary" onClick={() => onNavigate?.('worlds')}>
-          Ir a Mis mundos
+          {t('Ir a Mis mundos')}
         </button>
       </div>
     </div>
@@ -148,7 +154,9 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   const typeChoices = useTypeChoices(settings);
   const statusFilter = useStatusFilter();
   const [layers, setLayer] = useMapLayers();
-  const onSlimeError = useCallback((err, retry) => fail('slimes', 'No se pudo cambiar el ajuste', err, retry), [fail]);
+  const onSlimeError = useCallback((err, retry) => fail('slimes', t('No se pudo cambiar el ajuste'), err, retry), [fail]);
+  const onTerrainError = useCallback((err, retry) => fail('terrain', t('No se pudo cambiar el ajuste'), err, retry), [fail]);
+  const [terrain, toggleTerrain] = useSettingSwitch(settings, 'showTerrain', onSettingsChanged, onTerrainError);
   const [slimes, toggleSlimes] = useSettingSwitch(settings, 'showSlimeChunks', onSettingsChanged, onSlimeError);
 
   const layout = useMapLayout();
@@ -181,7 +189,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   );
   const typesHere = useMemo(() => (typesState.value?.types ?? []).filter(isListedType), [typesState.value]);
   const sections = useMemo(() => filterSections(typesHere), [typesHere]);
-  const enabled = useMemo(() => new Set(typesHere.filter((t) => typeChoices.isOn(t))), [typesHere, typeChoices]);
+  const enabled = useMemo(() => new Set(typesHere.filter((type) => typeChoices.isOn(type))), [typesHere, typeChoices]);
 
   // La primera vez que se abre un mundo, el mapa se centra en el spawn en cuanto se conoce.
   // Después, donde lo dejaste. Mientras no se sepa dónde empezar no se guarda la vista.
@@ -206,6 +214,9 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
 
   const data = useWorldData(world, dim, { client, worldArg, dataVersion });
   const { marks, orphanKeys, markers, worldMarkers } = data;
+  const slowMarks = useSettled(!data.ready, EMPTY_HINT_DELAY_MS);
+  /** Por qué todavía no se puede editar en el detalle, si ya tardó o falló. */
+  const marksWait = data.ready ? null : data.error ? t('No se pudieron leer tus marcas: {error}', { error: data.error }) : slowMarks ? t('Leyendo tus marcas…') : null;
 
   // --- Lo que se dibuja ---------------------------------------------------------------
 
@@ -220,7 +231,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     [predictions, marks, orphanKeys, active, viewInfo],
   );
   const shownItems = useMemo(() => filterByStatus(items, statusFilter.hidden), [items, statusFilter.hidden]);
-  const shownMarkers = layers.markers ? markers : [];
+  const shownMarkers = layers.markers ? markers : NO_MARKERS;
 
   const viewRect = viewInfo?.viewRect ?? null;
   const zoneItems = useMemo(
@@ -243,8 +254,9 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   const selectedItem = useMemo(() => {
     if (selection?.kind !== 'structure') return null;
     const base = selection.item;
-    return { ...toItem(base.type, base.predX, base.predZ, marks.get(selection.key), orphanKeys.has(selection.key)), dim: base.dim };
-  }, [selection, marks, orphanKeys]);
+    const predicted = predictions.some((p) => p.type === base.type && p.x === base.predX && p.z === base.predZ);
+    return { ...toItem(base.type, base.predX, base.predZ, marks.get(selection.key), orphanKeys.has(selection.key)), dim: base.dim, predicted };
+  }, [selection, marks, orphanKeys, predictions]);
   const selectedMarker = selection?.kind === 'marker' ? markers.find((m) => m.id === selection.id) ?? null : null;
 
   // --- Elegir -------------------------------------------------------------------------
@@ -286,6 +298,22 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   /** Con el panel completo no se ve el mapa: baja a media pantalla. */
   const showMap = () => setSheet((s) => (s === 'full' ? 'half' : s));
 
+  // Con el teclado: al elegir un ícono el foco pasa al panel, y con Esc regresa al ícono.
+  const [takeFocus, setTakeFocus] = useState(false);
+  const selectOnMap = useCallback(
+    (sel, info) => {
+      select(sel);
+      if (!sel || !info?.keyboard) return;
+      setTakeFocus(true);
+      setSheet((s) => (s === 'peek' ? 'half' : s));
+    },
+    [select],
+  );
+  const backToMap = () => {
+    showMap();
+    mapRef.current?.focusSelected();
+  };
+
   /** Lo que las herramientas necesitan para calcular (ctx en tool-views.mjs). */
   const toolWorld = useMemo(
     () => ({ world: worldArg, worldMarkers, portals: portalsOf(worldMarkers), marks, orphanKeys }),
@@ -303,7 +331,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     dim,
     client,
     world: toolWorld,
-    saved: () => ({ nearest: { origin: centerOfView(), originId: 'center' }, here }),
+    saved: () => ({ nearest: nearestStart(here.me, dim, centerOfView()), here }),
     camera,
     viewRect,
     covered: layout === 'sheet',
@@ -334,12 +362,12 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   }, [toolSession.shapes, foundPoint, dim, here.me, openHere]);
 
   const copyToClipboard = useCallback(
-    async (text, done) => setNotice((await copyText(text)) ? done : 'No se pudieron copiar las coordenadas'),
+    async (text, done) => setNotice((await copyText(text)) ? done : t('No se pudieron copiar las coordenadas')),
     [setNotice],
   );
   const copyCoords = (x, y, z) => {
     const text = coordsText(x, y, z);
-    copyToClipboard(text, `Coordenadas copiadas: ${text}`);
+    copyToClipboard(text, t('Coordenadas copiadas: {text}', { text }));
   };
 
   async function savePortals(list) {
@@ -350,7 +378,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
       setNotice(portalsSavedNotice(created.length));
       return;
     }
-    const what = created.length ? `${portalsSavedNotice(created.length)}. Los demás no` : 'No se pudieron guardar los portales';
+    const what = created.length ? portalsPartlySavedNotice(created.length) : t('No se pudieron guardar los portales');
     fail('portals', what, error, () => savePortals(list.slice(created.length)));
   }
 
@@ -358,12 +386,12 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   async function createMarker(marker) {
     const { created, error } = await data.createMarkers([marker]);
     if (error) {
-      fail('new-marker', `No se pudo guardar el marcador “${marker.name}”`, error, () => createMarker(marker));
+      fail('new-marker', t('No se pudo guardar el marcador “{name}”', { name: marker.name }), error, () => createMarker(marker));
       return null;
     }
     closeAlert('new-marker');
     setLayer('markers', true);
-    setNotice(`Marcador “${marker.name}” guardado`);
+    setNotice(t('Marcador “{name}” guardado', { name: marker.name }));
     return created[0];
   }
 
@@ -403,10 +431,15 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     tool && !selection
       ? toolSession.summary
       : selectedItem
-        ? `${typeInfo(selectedItem.type).label} · ${selectedItem.orphan ? 'Huérfana' : statusLabel(selectedItem.status)}`
+        ? `${typeInfo(selectedItem.type).label} · ${selectedItem.orphan ? t('Huérfana') : statusLabel(selectedItem.status)}`
         : selectedMarker
-          ? `Mi marcador · ${selectedMarker.name}`
-          : `En esta zona: ${zoneItems.length} ${zoneItems.length === 1 ? 'estructura' : 'estructuras'} · ${progress.checked} de ${progress.total} revisadas`;
+          ? t('Mi marcador · {name}', { name: selectedMarker.name })
+          : tn(
+              zoneItems.length,
+              'En esta zona: {n} estructura · {checked} de {total} revisadas',
+              'En esta zona: {n} estructuras · {checked} de {total} revisadas',
+              { checked: progress.checked, total: progress.total },
+            );
 
   // --- Guardar ------------------------------------------------------------------------
 
@@ -428,7 +461,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     const ok = await data.clearMark(item);
     if (ok) {
       setSelection(null);
-      setNotice('Marca borrada');
+      setNotice(t('Marca borrada'));
     }
     return ok;
   };
@@ -445,7 +478,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     }
     setMarkerDialog(null);
     select({ kind: 'marker', id: m.id });
-    setNotice(`Marcador “${m.name}” ${id ? 'actualizado' : 'guardado'}`);
+    setNotice(id ? t('Marcador “{name}” actualizado', { name: m.name }) : t('Marcador “{name}” guardado', { name: m.name }));
   };
 
   // "Morí aquí" desde Inicio o la guía: el marcador queda como destino de "Estoy aquí".
@@ -455,30 +488,30 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
     const [m] = created;
     setLayer('markers', true);
     setMarkerDialog(null);
-    beginTool('here', (t) => setDestination(t, m, m.dim, { markerId: m.id, death: true }));
+    beginTool('here', (current) => setDestination(current, m, m.dim, { markerId: m.id, death: true }));
     switchDim(m.dim, { cx: m.x + 0.5, cz: m.z + 0.5, bpp: Math.min(bpp, PLACE_BPP) });
     setSheet((s) => (s === 'peek' ? 'half' : s));
-    setNotice(`Marcador “${m.name}” guardado`);
+    setNotice(t('Marcador “{name}” guardado', { name: m.name }));
   };
 
   // Cambio rápido desde el panel del marcador (por ahora, el color).
   const restyleMarker = (marker, patch) =>
-    attempt(`marker-${marker.id}`, `No se pudo cambiar el marcador “${marker.name}”`, () => data.updateMarker(marker.id, patch));
+    attempt(`marker-${marker.id}`, t('No se pudo cambiar el marcador “{name}”', { name: marker.name }), () => data.updateMarker(marker.id, patch));
 
   const removeMarker = (marker) =>
-    attempt(`marker-${marker.id}`, `No se pudo borrar el marcador “${marker.name}”`, async () => {
+    attempt(`marker-${marker.id}`, t('No se pudo borrar el marcador “{name}”', { name: marker.name }), async () => {
       await data.removeMarker(marker.id);
       setSelection((s) => (s?.kind === 'marker' && s.id === marker.id ? null : s));
-      setNotice(`Marcador “${marker.name}” borrado`);
+      setNotice(t('Marcador “{name}” borrado', { name: marker.name }));
     });
 
   // Las fotos se ven en Respaldos: donde no existe esa pantalla, no hay botón.
   const canSnapshot = screenAvailable('backups', caps) && Boolean(atlas.snapshots?.save);
   const saveSnapshot = () =>
-    attempt('snapshot', 'No se pudo guardar la foto', async () => {
+    attempt('snapshot', t('No se pudo guardar la foto'), async () => {
       const shot = await mapRef.current.snapshot();
       await atlas.snapshots.save(world.id, { dim, genVersion: world.genVersion, ...shot.rect, scale: shot.bpp, png: shot.png });
-      setNotice('Foto del mapa guardada. La ves en Respaldos, en “Fotos del mapa”.');
+      setNotice(t('Foto del mapa guardada. La ves en Respaldos, en “Fotos del mapa”.'));
     });
 
   // --- Cambiar de dimensión y buscar -----------------------------------------------------
@@ -561,7 +594,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   useEffect(() => {
     if (!intentStuck) return;
     onIntentDone?.();
-    setNotice('El mapa no abrió bien y no se pudo hacer lo que pediste. Inténtalo otra vez.');
+    setNotice(t('El mapa no abrió bien y no se pudo hacer lo que pediste. Inténtalo otra vez.'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intentStuck]);
   useEffect(() => {
@@ -590,7 +623,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
   function runIntent(asked) {
     switch (asked.type) {
       case 'tool':
-        beginTool(asked.tool, intentStart(asked, dim, here.me));
+        beginTool(asked.tool, intentStart(asked));
         break;
       case 'pick':
         onSearchPick(asked.pick);
@@ -611,7 +644,9 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
         setFilterKey((n) => n + 1);
         break;
       case 'layer':
-        if (asked.layer !== 'slimes') setLayer(asked.layer, true);
+        if (asked.layer === 'terrain') {
+          if (!terrain) toggleTerrain();
+        } else if (asked.layer !== 'slimes') setLayer(asked.layer, true);
         else {
           if (!slimes) toggleSlimes();
           const v = camera.getView();
@@ -674,25 +709,40 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
 
   // Capas que no son estructuras, en el mismo panel de filtros.
   const filterExtras = [
-    { key: 'markers', label: 'Mis marcadores', on: layers.markers, icon: <MarkerShape width={22} height={26} />, onToggle: () => setLayer('markers') },
-    { key: 'spawn', label: dim === 'end' ? 'Centro del End' : 'Spawn', on: layers.spawn, icon: <Icon name="spawn" size={24} />, onToggle: () => setLayer('spawn') },
+    { key: 'markers', label: t('Mis marcadores'), on: layers.markers, icon: <MarkerShape width={22} height={26} />, onToggle: () => setLayer('markers') },
+    { key: 'spawn', label: dim === 'end' ? t('Centro del End') : t('Spawn'), on: layers.spawn, icon: <Icon name="spawn" size={24} />, onToggle: () => setLayer('spawn') },
     ...(dim === 'overworld'
       ? [
           {
+            key: 'terrain',
+            label: t('Relieve'),
+            on: terrain,
+            icon: <PixelIcon rows={LAYER_PIXEL_ICONS.terrain} size={32} />,
+            hint: t('Montañas y costas'),
+            onToggle: toggleTerrain,
+          },
+          {
             key: 'slimes',
-            label: 'Chunks de slimes',
+            label: t('Chunks de slimes'),
             on: slimes,
             icon: <PixelIcon rows={LAYER_PIXEL_ICONS.slime_chunks} size={32} />,
-            hint: slimes && bpp > SLIME_MAX_BPP ? 'Acércate para verlos' : null,
+            hint: slimes && bpp > SLIME_MAX_BPP ? t('Acércate para verlos') : null,
             onToggle: toggleSlimes,
           },
         ]
       : []),
-    { key: 'grid', label: 'Cuadrícula', on: layers.grid, icon: <Icon name="grid" size={24} />, hint: 'Con coordenadas', onToggle: () => setLayer('grid') },
+    { key: 'grid', label: t('Cuadrícula'), on: layers.grid, icon: <Icon name="grid" size={24} />, hint: t('Con coordenadas'), onToggle: () => setLayer('grid') },
   ];
   const zoneTypeFilter = useMemo(
     () => ({ types: typesHere, enabled, farTypes: active.farTypes, onToggle: typeChoices.toggle }),
     [typesHere, enabled, active.farTypes, typeChoices.toggle],
+  );
+
+  // Con el panel de abajo va fuera del mapa: adentro, el panel lo taparía (map.css).
+  const toast = (
+    <div className="map-toast" role="status" aria-live="polite" data-map-overlay data-empty={notice ? undefined : 'true'}>
+      {notice}
+    </div>
   );
 
   return (
@@ -720,14 +770,14 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
       {world.isCustomMap && (
         <p className="map-banner" role="note">
           <Icon name="warning" size={16} />
-          Este mundo viene de un mapa descargado: las estructuras predichas pueden no estar donde dice el mapa.
+          {t('Este mundo viene de un mapa descargado: las estructuras predichas pueden no estar donde dice el mapa.')}
         </p>
       )}
       <MapAlerts alerts={[...(markAlert ? [markAlert] : []), ...alerts.map((a) => ({ ...a, onClose: () => closeAlert(a.id) }))]} />
       {returnTo && (
         <button type="button" className="map-return" onClick={returnTo.onReturn}>
           <Icon name="back" size={18} />
-          Volver a «{returnTo.label}»
+          {t('Volver a «{label}»', { label: returnTo.label })}
         </button>
       )}
       <div className="map-body" data-sheet={sheet} ref={bodyRef}>
@@ -744,10 +794,11 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
             statusFilter={statusFilter}
             spawn={spawn && layers.spawn ? { x: spawn.x, z: spawn.z, label: spawn.aria } : null}
             selection={selection}
-            onSelect={select}
+            onSelect={selectOnMap}
             showChunkGrid={Boolean(settings?.showChunkGrid)}
             showGridLines={layers.grid}
             showSlimeChunks={slimes && dim === 'overworld'}
+            showTerrain={terrain && dim === 'overworld'}
             onViewChange={onViewChange}
             onCenterSpawn={() => spawn && camera.centerOn(spawn.x, spawn.z)}
             onGoTo={() => setGoTo(centerOfView())}
@@ -767,7 +818,8 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
               setPointMenu(p);
             }}
             menuPoint={pointMenu}
-            label={`Mapa de la semilla · ${DIM_LABELS[dim]}`}
+            touch={isTouch()}
+            label={t('Mapa de la semilla · {dimension}', { dimension: DIM_LABELS()[dim] })}
           >
             <StructureFilter
               sections={sections}
@@ -786,14 +838,12 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
                 <Icon name="warning" size={18} />
                 <span>
                   {engineError
-                    ? `No se pudo cargar el motor del mapa. ${engineError.message ?? ''}`
-                    : `No se pudieron leer tus marcas: ${data.error}`}
+                    ? t('No se pudo cargar el motor del mapa. {message}', { message: engineError.message ?? '' })
+                    : t('No se pudieron leer tus marcas: {error}', { error: data.error })}
                 </span>
               </div>
             )}
-            <div className="map-toast" role="status" aria-live="polite" data-map-overlay data-empty={notice ? undefined : 'true'}>
-              {notice}
-            </div>
+            {layout !== 'sheet' && toast}
             {pointMenu && (
               <MapContextMenu
                 point={pointMenu}
@@ -830,13 +880,18 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
                 tool ? (
                   <button type="button" className="map-tool-back" onClick={() => setSelection(null)}>
                     <Icon name="back" size={18} />
-                    Volver a «{toolDef(tool.id).label}»
+                    {t('Volver a «{label}»', { label: toolDef(tool.id).label })}
                   </button>
                 ) : null
               }
               item={selectedItem}
               marker={selectedMarker}
               unsaved={failedEdit && !failedEdit.clear ? failedEdit.patch : null}
+              ready={data.ready}
+              wait={marksWait}
+              takeFocus={takeFocus}
+              onFocusTaken={() => setTakeFocus(false)}
+              onBackToMap={tool ? undefined : backToMap}
               genVersion={world.genVersion}
               spawn={spawn}
               center={center}
@@ -861,14 +916,15 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
             />
           )}
         </MapSheet>
+        {layout === 'sheet' && toast}
       </div>
       {markerDialog && (
-        <MarkerDialog initial={markerDialog} dimLabel={DIM_LABELS[dim]} onSubmit={(values) => (markerDialog.death ? saveDeath(values) : saveMarker(values, markerDialog.id))} onClose={closeMarkerDialog} />
+        <MarkerDialog initial={markerDialog} dimLabel={DIM_LABELS()[dim]} onSubmit={(values) => (markerDialog.death ? saveDeath(values) : saveMarker(values, markerDialog.id))} onClose={closeMarkerDialog} />
       )}
       {goTo && (
         <GoToDialog
           initial={goTo}
-          dimLabel={DIM_LABELS[dim]}
+          dimLabel={DIM_LABELS()[dim]}
           onGo={(x, z) => {
             setGoTo(null);
             goToPoint(x, z);
@@ -883,7 +939,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, engin
 /** @param {import('../map/mark-saver.mjs').MarkFailure[]} failures */
 function markFailureText(failures) {
   const [f] = failures;
-  if (failures.length > 1) return `No se guardaron los cambios de ${failures.length} estructuras: ${f.error}`;
+  if (failures.length > 1) return t('No se guardaron los cambios de {count} estructuras: {error}', { count: failures.length, error: f.error });
   const place = `${typeInfo(f.item.type).label} (${axis('X', f.item.predX)}, ${axis('Z', f.item.predZ)})`;
-  return f.clear ? `No se pudo borrar la marca de ${place}: ${f.error}` : `No se guardó el cambio en ${place}: ${f.error}`;
+  return f.clear ? t('No se pudo borrar la marca de {place}: {error}', { place, error: f.error }) : t('No se guardó el cambio en {place}: {error}', { place, error: f.error });
 }

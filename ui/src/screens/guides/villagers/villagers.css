@@ -37,12 +37,13 @@
 
 .villagers-chosen {
   display: none;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
 
 .villagers-chosen-name {
-  flex: 1;
+  flex: 1 1 96px;
   min-width: 0;
   font-weight: 600;
 }

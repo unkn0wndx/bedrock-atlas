@@ -2,6 +2,7 @@
 // Dibujados aquí; no son texturas del juego. La espada y el escudo son los de los marcadores.
 
 import { MARKER_ICONS } from '../../../map/marker-icons.mjs';
+import { perLanguage } from '../../../../../core/i18n/index.mjs';
 
 /** El ícono de la guía: un libro encantado con chispas. */
 export const GUIDE_ICON = [
@@ -24,8 +25,8 @@ export const GUIDE_ICON = [
 ];
 
 /** Un ícono por objeto (llaves de ITEMS). */
-export const ITEM_ICONS = {
-  sword: MARKER_ICONS.sword.rows,
+export const ITEM_ICONS = perLanguage(() => ({
+  sword: MARKER_ICONS().sword.rows,
   pickaxe: [
     '................',
     '...kkkkkkkk.....',
@@ -44,7 +45,7 @@ export const ITEM_ICONS = {
     '.kkk............',
     '................',
   ],
-  shield: MARKER_ICONS.shield.rows,
+  shield: MARKER_ICONS().shield.rows,
   // Punta de lanza en rombo y asta larga.
   spear: [
     '...........kkkkk',
@@ -396,7 +397,7 @@ export const ITEM_ICONS = {
     '................',
     '................',
   ],
-};
+}));
 
 /** Un libro cerrado con brillo morado. */
 export const BOOK_ICON = [

@@ -38,6 +38,8 @@ test('describeUpdate da el texto de cada estado', () => {
   assert.equal(describeUpdate({ ...base, state: 'none' }).text, 'Tienes la versión más nueva.');
   assert.equal(describeUpdate({ ...base, state: 'downloading', version: '1.2.0', progress: 40 }).text, 'Descargando 1.2.0… 40\u00a0%');
   assert.equal(describeUpdate({ ...base, state: 'available', version: '1.2.0', progress: 0 }).text, 'Descargando 1.2.0…');
+  assert.equal(describeUpdate({ ...base, state: 'downloading', progress: 40 }).text, 'Descargando… 40\u00a0%');
+  assert.equal(describeUpdate({ ...base, state: 'available' }).text, 'Descargando…');
   assert.deepEqual(describeUpdate({ ...base, state: 'ready', version: '1.2.0' }), { tone: 'ok', text: 'Lista para instalar: 1.2.0' });
   assert.deepEqual(describeUpdate({ ...base, state: 'error', error: 'Sin internet' }), { tone: 'error', text: 'Sin internet' });
   assert.match(describeUpdate({ ...base, state: 'ready', version: '1.2.0', installing: true }).text, /cerrando para instalar/);

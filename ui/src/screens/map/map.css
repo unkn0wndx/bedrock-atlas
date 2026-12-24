@@ -52,7 +52,7 @@
   border-bottom: 1px solid var(--line);
 }
 .map-title {
-  flex: 1 1 240px;
+  flex: 1 1 200px;
   min-width: 0;
 }
 .map-title h1 {
@@ -107,10 +107,12 @@
   color: var(--text);
 }
 
+/* Cede ancho antes de que "Agregar marcador" baje a otro renglón. */
 .map-search {
   position: relative;
-  flex: 0 1 260px;
+  flex: 1 1 180px;
   min-width: 160px;
+  max-width: 260px;
 }
 .map-search input {
   width: 100%;
@@ -212,6 +214,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Lo que coincidió de una nota: hasta dos renglones. */
+.map-search-snippet {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: var(--text-2);
+}
 
 .map-btn-primary,
 .map-btn-secondary,
@@ -249,10 +261,15 @@
 .map-btn-ghost:hover {
   background: var(--hover);
 }
+/* Como .btn-danger de los otros diálogos: sirve en los dos temas. */
 .map-btn-danger {
   border: 1px solid var(--danger);
-  background: #2a1715;
-  color: #f7b4aa;
+  background: transparent;
+  color: var(--danger);
+  font-weight: 600;
+}
+.map-btn-danger:hover {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
 }
 .map-icon-btn {
   flex: none;
@@ -432,13 +449,16 @@
 .map-pin:focus-visible {
   outline: none;
 }
+/* Aro doble de colores fijos: se distingue sobre cualquier bioma, en los dos temas. */
 .map-pin:focus-visible .map-pin-face {
-  outline: 2px solid var(--info);
-  outline-offset: 3px;
+  outline: none;
+  box-shadow: 0 0 0 2px #0b120e, 0 0 0 5px #fff, 0 0 0 7px #0b120e;
 }
 /* Huérfana: la marca ya no coincide con la predicción. Contorno punteado extra. */
 .map-pin[data-orphan='true'] .map-pin-face {
   opacity: 0.85;
+}
+.map-pin[data-orphan='true']:not(:focus-visible) .map-pin-face {
   outline: 2px dotted #f4b740; /* igual en los dos temas: los biomas de abajo no cambian */
   outline-offset: 2px;
 }
@@ -480,6 +500,13 @@
   background: transparent;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
   cursor: pointer;
+}
+/* El mismo aro doble de los íconos de estructuras, alrededor del botón. */
+.map-marker:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px #0b120e;
 }
 .map-marker > svg {
   display: block;
@@ -557,7 +584,7 @@
   gap: 8px 14px;
   padding: 8px 12px;
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  background: var(--bg); /* opaco: abajo pasan íconos y el texto se tiene que leer */
   border: 1px solid var(--line);
   font-size: 12px;
   color: var(--text-2);
@@ -634,8 +661,41 @@
   height: 12px;
   border-radius: 4px;
 }
+/* Abajo del botón Filtros y no en la leyenda, que cambiaba de alto con cada cálculo. Las medidas
+   de .map-filter están en map-filters.css; el panel abierto lo tapa. */
 .map-loading {
-  color: var(--muted);
+  --filter-left: 16px;
+  --filter-top: 14px;
+  position: absolute;
+  left: var(--filter-left);
+  top: calc(var(--filter-top) + var(--control-h) + 8px);
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12px;
+  pointer-events: none;
+}
+.map-section:has(> .map-filter[data-grid='true']) > .map-loading {
+  --filter-left: 72px;
+  --filter-top: 28px;
+}
+@media (max-width: 599px), (pointer: coarse) and (max-height: 499px) {
+  .map-loading {
+    --filter-left: 8px;
+    --filter-top: 8px;
+  }
+  .map-section:has(> .map-filter[data-grid='true']) > .map-loading {
+    --filter-left: 64px;
+    --filter-top: 26px;
+  }
+}
+/* En un mapa angosto, el aviso de Filtros ("Acércate para ver…") baja a ese renglón. */
+@container map-area (max-width: 520px) {
+  .map-section:has(.map-filter-hint) > .map-loading {
+    margin-top: 34px;
+  }
 }
 
 .map-controls {
@@ -708,6 +768,18 @@
 }
 .map-toast[data-empty='true'] {
   opacity: 0;
+}
+/* Con el panel de abajo del teléfono ('sheet') el aviso va junto a él y no dentro del mapa: el
+   panel lo taparía. Queda arriba de lo que se ve del panel y, con el panel completo, sobre él. */
+.map-body > .map-toast {
+  z-index: 3;
+  bottom: calc(var(--sheet-peek, 0px) + var(--map-info-h, 44px) + 18px);
+}
+.map-body[data-sheet='half'] > .map-toast {
+  bottom: calc(45% + 12px);
+}
+.map-body[data-sheet='full'] > .map-toast {
+  bottom: calc(24px + env(safe-area-inset-bottom));
 }
 
 /* --- Panel de detalle ------------------------------------------------------------ */
@@ -903,10 +975,10 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+/* Un texto largo sigue en otro renglón del botón en vez de salirse. */
 .map-btn-row > button {
   flex: 1 1 auto;
   padding: 0 12px;
-  white-space: nowrap;
 }
 
 .map-warn-box {
@@ -1105,6 +1177,9 @@
 .map-dialog .map-btn-primary {
   color: var(--on-accent);
 }
+.map-dialog .map-btn-danger {
+  color: var(--danger);
+}
 .map-dialog-head {
   display: flex;
   align-items: center;
@@ -1160,9 +1235,20 @@
 .map-dialog-field input[aria-invalid='true'] {
   border-color: var(--danger);
 }
+/* Coordenadas: nombre, campo y error van en los mismos renglones en todas, aunque un nombre
+   ocupe dos o solo una tenga error. */
 .map-dialog-row {
-  display: flex;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(124px, 1fr));
+  gap: 6px 10px;
+}
+.map-dialog-row > .map-dialog-field {
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+}
+.map-dialog-row > .map-dialog-field > label {
+  align-self: end;
 }
 /* Los botones se quedan abajo, a la vista, mientras lo demás se desliza. */
 .map-dialog-actions {
@@ -1181,9 +1267,13 @@
 .map-dialog:not(.map-dialog-sm) .map-dialog-actions {
   border-top: 1px solid var(--line);
 }
-.map-dialog-actions .map-field-error {
+.map-dialog-actions .map-field-error,
+.map-dialog-ask {
   flex: 1 1 100%;
   margin: 0;
+}
+.map-dialog-ask {
+  font-weight: 600;
 }
 
 /* --- Sin mundo ---------------------------------------------------------------- */
@@ -1277,6 +1367,7 @@
   .map-search {
     grid-area: search;
     min-width: 0;
+    max-width: none;
   }
   .map-search-popup {
     left: auto;
@@ -1379,14 +1470,29 @@
   .map-sheet[data-sheet='full'] {
     --sheet-offset: 0%;
   }
+  /* Con el detalle completo, los filtros y menús del mapa quedan debajo; a medias van encima. */
+  .map-body[data-sheet='full'] .map-section {
+    z-index: 0;
+  }
   .map-sheet[data-dragging] {
     transition: none;
   }
   .map-sheet-handle {
     flex-direction: column;
+    gap: 6px;
     min-height: var(--sheet-peek);
-    padding: 8px 16px 10px;
+    padding: 6px 16px;
     touch-action: none;
+  }
+  /* Un resumen largo ocupa dos renglones: caben en --sheet-peek. */
+  .map-sheet-summary {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    margin: auto 0;
+    font-size: 13px;
+    line-height: 1.2;
+    white-space: normal;
   }
   .map-sheet-grip {
     width: 40px;
@@ -1612,11 +1718,6 @@
   }
   .map-coords {
     min-width: 0;
-  }
-  /* Primero en el renglón: si no, queda escondido al final y el mapa negro parece roto. */
-  .map-loading {
-    order: -1;
-    color: var(--text);
   }
   .map-controls {
     right: 8px;

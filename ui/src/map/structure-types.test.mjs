@@ -7,9 +7,9 @@ const engine = await loadEngine();
 
 test('cada tipo del motor tiene nombre en español, ícono y una sola capa', () => {
   for (const { name } of engine.structureTypes) {
-    assert.ok(STRUCTURE_TYPES[name], `falta el nombre de "${name}"`);
-    assert.match(STRUCTURE_TYPES[name].glyph, /^M/);
-    const groups = LAYER_GROUPS.filter((g) => g.types.includes(name));
+    assert.ok(STRUCTURE_TYPES()[name], `falta el nombre de "${name}"`);
+    assert.match(STRUCTURE_TYPES()[name].glyph, /^M/);
+    const groups = LAYER_GROUPS().filter((g) => g.types.includes(name));
     assert.equal(groups.length, 1, `"${name}" debe estar en una sola capa`);
   }
 });
@@ -20,9 +20,9 @@ test('un tipo nuevo del motor sale con ícono genérico en "Otras estructuras"',
 });
 
 test('solo las capas de minas y de poco confiables arrancan apagadas', () => {
-  const off = LAYER_GROUPS.filter((g) => !g.defaultOn).map((g) => g.id);
+  const off = LAYER_GROUPS().filter((g) => !g.defaultOn).map((g) => g.id);
   assert.deepEqual(off, ['numerous', 'unreliable']);
-  const unreliable = LAYER_GROUPS.find((g) => g.unreliable);
+  const unreliable = LAYER_GROUPS().find((g) => g.unreliable);
   assert.deepEqual([...unreliable.types].sort(), ['amethyst_geode', 'lavalake', 'ravine']);
   assert.equal(groupOf('mineshaft').id, groupOf('buried_treasure').id);
 });

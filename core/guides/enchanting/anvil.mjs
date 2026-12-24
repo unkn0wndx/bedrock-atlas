@@ -39,10 +39,10 @@ export function mergeEnchants(target, sacrifice, { item = null, fromBook = true 
   const result = { ...target };
   let cost = 0;
   for (const [id, level] of Object.entries(sacrifice)) {
-    if (item && !ITEMS[item].accepts.includes(id)) continue;
+    if (item && !ITEMS()[item].accepts.includes(id)) continue;
     if (Object.keys(target).some((other) => conflicts(id, other))) continue;
     const before = target[id] ?? 0;
-    const { max, book, item: fromItem } = ENCHANTMENTS[id];
+    const { max, book, item: fromItem } = ENCHANTMENTS()[id];
     const after = Math.max(before, before === level ? Math.min(max, level + 1) : level);
     cost += (after - before) * (fromBook ? book : fromItem);
     result[id] = after;

@@ -10,6 +10,7 @@ import { GUIDE_ICON as mining } from '../mining/icons.mjs';
 import { GUIDE_ICON as potions } from '../potions/icons.mjs';
 import { ITEM_ICONS } from './icons.mjs';
 import { linkText } from './text.js';
+import { t } from '../../../../../core/i18n/index.mjs';
 
 const LINK_ICONS = { potions, enchanting, mining };
 
@@ -40,7 +41,7 @@ export default function PackList({ rows, have, onToggle, labelledBy, world, onFi
                   {r.forAll && (
                     <>
                       {' '}
-                      <span className="adventure-for-all">para todos</span>
+                      <span className="adventure-for-all">{t('para todos')}</span>
                     </>
                   )}
                 </span>
@@ -78,7 +79,7 @@ function GuideLinkButton({ link, label, onOpenGuide }) {
 export function TripLink({ id, onOpenTrip }) {
   const { title } = tripById(id);
   return (
-    <button type="button" className="btn btn-sm" aria-label={`Preparar otra aventura: ${title}`} onClick={() => onOpenTrip(id)}>
+    <button type="button" className="btn btn-sm" aria-label={t('Preparar otra aventura: {title}', { title })} onClick={() => onOpenTrip(id)}>
       <Icon name="arrowRight" size={16} />
       {title}
     </button>

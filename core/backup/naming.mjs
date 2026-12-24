@@ -10,6 +10,7 @@
 // el nombre es para las personas y puede cambiar.
 
 import { BACKUP_KINDS } from '../api/contract.mjs';
+import { t } from '../i18n/index.mjs';
 
 export const BACKUP_EXTENSION = '.db';
 
@@ -27,7 +28,7 @@ const NAME_RE = new RegExp(
 /** Lo que identifica a un dispositivo en el nombre de sus respaldos: el principio de su id. */
 export function backupDeviceTag(deviceId) {
   const tag = String(deviceId ?? '').slice(0, DEVICE_TAG_LENGTH);
-  if (!/^[0-9a-f]{8}$/.test(tag)) throw new Error('Id de dispositivo no válido');
+  if (!/^[0-9a-f]{8}$/.test(tag)) throw new Error(t('Id de dispositivo no válido'));
   return tag;
 }
 
@@ -48,8 +49,8 @@ function fileSafeName(name) {
  * @param {{ id: string, name: string }|null} [device] quién lo hace
  */
 export function formatBackupName(date, kind, seq = 1, device = null) {
-  if (!BACKUP_KINDS.includes(kind)) throw new Error(`Tipo de respaldo no válido: "${kind}"`);
-  if (!(date instanceof Date) || Number.isNaN(date.getTime())) throw new Error('Fecha de respaldo no válida');
+  if (!BACKUP_KINDS.includes(kind)) throw new Error(t('Tipo de respaldo no válido: "{kind}"', { kind }));
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) throw new Error(t('Fecha de respaldo no válida'));
   const stamp =
     `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
     `T${pad(date.getHours())}-${pad(date.getMinutes())}-${pad(date.getSeconds())}`;
@@ -91,6 +92,6 @@ export function isOwnBackup(backup, deviceId) {
 
 /** Ordena del más nuevo al más viejo. Acepta `createdAt` como Date o texto ISO. */
 export function compareNewestFirst(a, b) {
-  const t = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-  return t || (b.seq ?? 1) - (a.seq ?? 1) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+  const diff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  return diff || (b.seq ?? 1) - (a.seq ?? 1) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
 }

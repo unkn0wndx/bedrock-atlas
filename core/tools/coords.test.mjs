@@ -14,6 +14,12 @@ test('parseCoordinate: enteros con signo, vacío o basura → null', () => {
   assert.equal(parseCoordinate(42), null);
 });
 
+test('parseCoordinate: solo lo que cabe en un mundo', () => {
+  assert.equal(parseCoordinate('-30000000'), -30_000_000);
+  assert.equal(parseCoordinate('30000001'), null);
+  assert.equal(parseCoordinate('3000000000'), null, 'el motor la leería como otra coordenada');
+});
+
 test('chunkOf: bordes del chunk 0', () => {
   assert.deepEqual(chunkOf({ x: 0, z: 0 }), { cx: 0, cz: 0 });
   assert.deepEqual(chunkOf({ x: 15, z: 15 }), { cx: 0, cz: 0 });

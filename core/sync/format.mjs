@@ -21,7 +21,8 @@
 
 import { DIMENSIONS, PLATFORMS, SYNC_FILE_FORMAT, platformFileFormat } from '../api/contract.mjs';
 import { bool, gameVersionText, genVersionText, int, oneOf, requiredText } from '../db/validate.mjs';
-import { inFile, isPlainObject, isoText, markKeyOf, parseList, parseMark, parseMarker, seedFromFile } from '../worlds/atlas-file.mjs';
+import { badMark, badMarker, inFile, isPlainObject, isoText, markKeyOf, parseList, parseMark, parseMarker, seedFromFile } from '../worlds/atlas-file.mjs';
+import { t } from '../i18n/index.mjs';
 
 export const SYNC_FILE_KIND = 'bedrock-atlas-sync';
 /** Un archivo de sincronización más grande que esto no se intenta leer (no lleva fotos). */
@@ -81,7 +82,7 @@ export function isDeviceId(value) {
 
 /** Nombre del archivo de un dispositivo dentro de la carpeta. */
 export function syncFileName(deviceId) {
-  if (!isDeviceId(deviceId)) throw new Error('Id de dispositivo no válido');
+  if (!isDeviceId(deviceId)) throw new Error(t('Id de dispositivo no válido'));
   return `atlas-sync-${deviceId}.json`;
 }
 
@@ -97,7 +98,7 @@ export function deviceIdFromFileName(name) {
 }
 
 /** Nombre del dispositivo, limpio: sin saltos de línea y con largo máximo. */
-export function cleanDeviceName(value, fallback = 'Otro dispositivo') {
+export function cleanDeviceName(value, fallback = t('Otro dispositivo')) {
   if (typeof value !== 'string') return fallback;
   const text = value.replace(/\s+/g, ' ').trim().slice(0, DEVICE_NAME_MAX).trim();
   return text || fallback;
@@ -168,10 +169,10 @@ export function canonicalState(state) {
       }))
       .sort((a, b) => cmp(a.id, b.id)),
     deleted: {
-      worlds: deleted.worlds.map((t) => ({ id: t.id, deletedAt: t.deletedAt })).sort((a, b) => cmp(a.id, b.id)),
-      markers: deleted.markers.map((t) => ({ id: t.id, worldId: t.worldId ?? null, deletedAt: t.deletedAt })).sort((a, b) => cmp(a.id, b.id)),
+      worlds: deleted.worlds.map((tomb) => ({ id: tomb.id, deletedAt: tomb.deletedAt })).sort((a, b) => cmp(a.id, b.id)),
+      markers: deleted.markers.map((tomb) => ({ id: tomb.id, worldId: tomb.worldId ?? null, deletedAt: tomb.deletedAt })).sort((a, b) => cmp(a.id, b.id)),
       marks: deleted.marks
-        .map((t) => ({ worldId: t.worldId, dim: t.dim, type: t.type, predX: t.predX, predZ: t.predZ, deletedAt: t.deletedAt }))
+        .map((tomb) => ({ worldId: tomb.worldId, dim: tomb.dim, type: tomb.type, predX: tomb.predX, predZ: tomb.predZ, deletedAt: tomb.deletedAt }))
         .sort(markOrder),
     },
   };
@@ -184,12 +185,12 @@ export function canonicalState(state) {
  * @returns {SyncFile}
  */
 export function buildSyncFile({ appVersion, device, writtenAt, state }) {
-  if (!isDeviceId(device?.id)) throw new Error('Id de dispositivo no válido');
+  if (!isDeviceId(device?.id)) throw new Error(t('Id de dispositivo no válido'));
   return {
     kind: SYNC_FILE_KIND,
     format: platformFileFormat(state.worlds.map((w) => w.platform)),
     app: { version: String(appVersion) },
-    device: { id: device.id, name: cleanDeviceName(device.name, 'Sin nombre') },
+    device: { id: device.id, name: cleanDeviceName(device.name, t('Sin nombre')) },
     writtenAt,
     state: canonicalState(state),
   };
@@ -222,90 +223,89 @@ export function syncFileDataKey(file) {
 export function parseSyncFile(input, { expectedDeviceId = null } = {}) {
   let text = input;
   if (input instanceof Uint8Array) {
-    if (input.length > SYNC_FILE_MAX_BYTES) throw new Error('El archivo es demasiado grande para ser de sincronización.');
+    if (input.length > SYNC_FILE_MAX_BYTES) throw new Error(t('El archivo es demasiado grande para ser de sincronización.'));
     try {
       text = new TextDecoder('utf-8', { fatal: true }).decode(input);
     } catch {
-      throw new Error('El archivo está dañado (no es texto).');
+      throw new Error(t('El archivo está dañado (no es texto).'));
     }
   }
-  if (typeof text !== 'string') throw new Error('El archivo está dañado.');
+  if (typeof text !== 'string') throw new Error(t('El archivo está dañado.'));
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
 
   let raw;
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new Error('El archivo está incompleto o dañado. Si todavía se está bajando, se arregla solo.');
+    throw new Error(t('El archivo está incompleto o dañado. Si todavía se está bajando, se arregla solo.'));
   }
-  if (!isPlainObject(raw) || raw.kind !== SYNC_FILE_KIND) throw new Error('El archivo no es de sincronización de Bedrock Atlas.');
-  if (!Number.isSafeInteger(raw.format) || raw.format < 1) throw new Error('El archivo no es de sincronización de Bedrock Atlas.');
+  if (!isPlainObject(raw) || raw.kind !== SYNC_FILE_KIND) throw new Error(t('El archivo no es de sincronización de Bedrock Atlas.'));
+  if (!Number.isSafeInteger(raw.format) || raw.format < 1) throw new Error(t('El archivo no es de sincronización de Bedrock Atlas.'));
   if (raw.format > SYNC_FILE_FORMAT) {
-    throw Object.assign(new Error(`Lo escribió una versión más nueva de la app (formato ${raw.format}). Actualiza Bedrock Atlas en este dispositivo.`), {
+    throw Object.assign(new Error(t('Lo escribió una versión más nueva de la app (formato {format}). Actualiza Bedrock Atlas en este dispositivo.', { format: raw.format })), {
       code: NEWER_FORMAT,
     });
   }
-  if (!isPlainObject(raw.device) || !isDeviceId(raw.device.id)) throw new Error('El archivo no dice de qué dispositivo es.');
+  if (!isPlainObject(raw.device) || !isDeviceId(raw.device.id)) throw new Error(t('El archivo no dice de qué dispositivo es.'));
   if (expectedDeviceId && raw.device.id !== expectedDeviceId) {
-    throw new Error('El archivo dice ser de otro dispositivo: puede ser una copia hecha a mano.');
+    throw new Error(t('El archivo dice ser de otro dispositivo: puede ser una copia hecha a mano.'));
   }
   const app = isPlainObject(raw.app) ? raw.app : {};
   const deleted = isPlainObject(raw.deleted) ? raw.deleted : null;
-  if (!deleted) throw new Error('El archivo está incompleto: falta la lista de borrados ("deleted").');
+  if (!deleted) throw new Error(t('El archivo está incompleto: falta la lista de borrados ("deleted").'));
 
-  const worlds = parseList(raw.worlds, 'worlds', 'los mundos', parseWorldRecord, (w, i) => `el mundo ${i + 1}${typeof w?.name === 'string' ? ` («${w.name}»)` : ''}`, (w) => w.id, 'dos mundos con el mismo id');
-  const marks = parseList(
-    raw.marks,
-    'marks',
-    'las marcas de estructuras',
-    (m) => ({ worldId: idText(m.worldId, 'el mundo de la marca'), ...parseMark(m) }),
-    (m, i) => `la marca ${i + 1}${typeof m?.type === 'string' ? ` (${m.type})` : ''}`,
-    (m) => `${m.worldId}|${markKeyOf(m)}`,
-    'dos marcas de la misma estructura',
-  );
-  const markers = parseList(
-    raw.markers,
-    'markers',
-    'los marcadores',
-    (m) => ({ ...parseMarker(m), worldId: idText(m.worldId, 'el mundo del marcador') }),
-    (m, i) => `el marcador ${i + 1}${typeof m?.name === 'string' ? ` («${m.name}»)` : ''}`,
-    (m) => m.id,
-    'dos marcadores con el mismo id',
-  );
+  const worlds = parseList(raw.worlds, 'worlds', parseWorldRecord, {
+    where: (n, w) =>
+      typeof w?.name === 'string' ? t('El archivo tiene un error en el mundo {n} («{name}»)', { n, name: w.name }) : t('El archivo tiene un error en el mundo {n}', { n }),
+    keyOf: (w) => w.id,
+    repeated: t('Hay dos mundos con el mismo id'),
+  });
+  const marks = parseList(raw.marks, 'marks', (m) => ({ worldId: idText(m.worldId, t('Id del mundo')), ...parseMark(m) }), {
+    where: badMark,
+    keyOf: (m) => `${m.worldId}|${markKeyOf(m)}`,
+    repeated: t('Hay dos marcas de la misma estructura'),
+  });
+  const markers = parseList(raw.markers, 'markers', (m) => ({ ...parseMarker(m), worldId: idText(m.worldId, t('Id del mundo')) }), {
+    where: badMarker,
+    keyOf: (m) => m.id,
+    repeated: t('Hay dos marcadores con el mismo id'),
+  });
 
   const state = {
     worlds,
     marks,
     markers,
     deleted: {
-      worlds: maxById(parseList(deleted.worlds, 'deleted.worlds', 'mundos borrados', (t) => ({ id: idText(t.id, 'el id'), deletedAt: isoText(t.deletedAt, 'la fecha de borrado') }), (_t, i) => `el mundo borrado ${i + 1}`)),
+      worlds: maxById(
+        parseList(deleted.worlds, 'deleted.worlds', (tomb) => ({ id: idText(tomb.id, t('Id del mundo')), deletedAt: isoText(tomb.deletedAt, t('Fecha de borrado')) }), {
+          where: (n) => t('El archivo tiene un error en el mundo borrado {n}', { n }),
+        }),
+      ),
       markers: maxById(
         parseList(
           deleted.markers,
           'deleted.markers',
-          'marcadores borrados',
-          (t) => ({
-            id: idText(t.id, 'el id'),
-            worldId: t.worldId == null ? null : idText(t.worldId, 'el mundo del marcador'),
-            deletedAt: isoText(t.deletedAt, 'la fecha de borrado'),
+          (tomb) => ({
+            id: idText(tomb.id, t('Id del marcador')),
+            worldId: tomb.worldId == null ? null : idText(tomb.worldId, t('Id del mundo')),
+            deletedAt: isoText(tomb.deletedAt, t('Fecha de borrado')),
           }),
-          (_t, i) => `el marcador borrado ${i + 1}`,
+          { where: (n) => t('El archivo tiene un error en el marcador borrado {n}', { n }) },
         ),
       ),
       marks: maxByKey(
         parseList(
           deleted.marks,
           'deleted.marks',
-          'marcas borradas',
-          (t) => ({
-            worldId: idText(t.worldId, 'el mundo'),
-            dim: oneOf(t.dim, DIMENSIONS, 'Dimensión'),
-            type: requiredText(t.type, 'el tipo de estructura', 64),
-            predX: int(t.predX, 'la X predicha'),
-            predZ: int(t.predZ, 'la Z predicha'),
-            deletedAt: isoText(t.deletedAt, 'la fecha de borrado'),
+          (tomb) => ({
+            worldId: idText(tomb.worldId, t('Id del mundo')),
+            dim: oneOf(tomb.dim, DIMENSIONS, t('Dimensión')),
+            type: requiredText(tomb.type, t('Tipo de estructura'), 64),
+            predX: int(tomb.predX, t('X predicha')),
+            predZ: int(tomb.predZ, t('Z predicha')),
+            deletedAt: isoText(tomb.deletedAt, t('Fecha de borrado')),
           }),
-          (_t, i) => `la marca borrada ${i + 1}`,
+          { where: (n) => t('El archivo tiene un error en la marca borrada {n}', { n }) },
         ),
       ),
     },
@@ -316,7 +316,7 @@ export function parseSyncFile(input, { expectedDeviceId = null } = {}) {
     format: raw.format,
     app: { version: typeof app.version === 'string' && app.version.trim() ? app.version.trim().slice(0, 32) : 'desconocida' },
     device: { id: raw.device.id, name: cleanDeviceName(raw.device.name) },
-    writtenAt: inFile(() => isoText(raw.writtenAt, 'la fecha del archivo'), 'Los datos del archivo no son válidos'),
+    writtenAt: inFile(() => isoText(raw.writtenAt, t('Fecha del archivo')), t('Los datos del archivo no son válidos')),
     state: canonicalState(state),
   };
 }
@@ -328,42 +328,42 @@ export function genVersionsIn(state) {
 
 /** @returns {SyncWorld} */
 function parseWorldRecord(w) {
-  const id = idText(w.id, 'el id del mundo');
-  if (w.aliases != null && !Array.isArray(w.aliases)) throw new Error('Los otros ids del mundo deben ser una lista');
-  const aliases = (w.aliases ?? []).map((a) => idText(a, 'otro id del mundo'));
-  if (aliases.length > MAX_ALIASES) throw new Error('El mundo tiene demasiados ids');
+  const id = idText(w.id, t('Id del mundo'));
+  if (w.aliases != null && !Array.isArray(w.aliases)) throw new Error(t('Los otros ids del mundo deben ser una lista'));
+  const aliases = (w.aliases ?? []).map((a) => idText(a, t('Otro id del mundo')));
+  if (aliases.length > MAX_ALIASES) throw new Error(t('El mundo tiene demasiados ids'));
   return {
     id,
     aliases,
-    name: requiredText(w.name, 'el nombre del mundo', 100),
+    name: requiredText(w.name, t('Nombre del mundo'), 100),
     seed: seedFromFile(w.seed),
-    platform: oneOf(w.platform, PLATFORMS, 'Plataforma'),
-    platformAt: w.platformAt == null ? null : isoText(w.platformAt, 'la fecha de la plataforma'),
+    platform: oneOf(w.platform, PLATFORMS, t('Plataforma')),
+    platformAt: w.platformAt == null ? null : isoText(w.platformAt, t('Fecha de la plataforma')),
     gameVersion: gameVersionText(w.gameVersion),
     genVersion: genVersionText(w.genVersion),
-    isCustomMap: w.isCustomMap == null ? false : bool(w.isCustomMap, 'mapa descargado'),
-    createdAt: isoText(w.createdAt, 'la fecha de creación'),
-    updatedAt: isoText(w.updatedAt, 'la fecha de cambio'),
+    isCustomMap: w.isCustomMap == null ? false : bool(w.isCustomMap, t('Mapa descargado')),
+    createdAt: isoText(w.createdAt, t('Fecha de creación')),
+    updatedAt: isoText(w.updatedAt, t('Fecha de cambio')),
   };
 }
 
 function idText(value, label) {
-  if (typeof value !== 'string' || !ID_RE.test(value)) throw new Error(`${label.charAt(0).toUpperCase()}${label.slice(1)} no es válido`);
+  if (typeof value !== 'string' || !ID_RE.test(value)) throw new Error(t('{label}: no es un id válido', { label }));
   return value;
 }
 
 /** Si un id se repite, se queda la fecha más nueva. */
 function maxById(list) {
   const out = new Map();
-  for (const t of list) if (!out.has(t.id) || t.deletedAt > out.get(t.id).deletedAt) out.set(t.id, t);
+  for (const tomb of list) if (!out.has(tomb.id) || tomb.deletedAt > out.get(tomb.id).deletedAt) out.set(tomb.id, tomb);
   return [...out.values()];
 }
 
 function maxByKey(list) {
   const out = new Map();
-  for (const t of list) {
-    const key = `${t.worldId}|${markKeyOf(t)}`;
-    if (!out.has(key) || t.deletedAt > out.get(key).deletedAt) out.set(key, t);
+  for (const tomb of list) {
+    const key = `${tomb.worldId}|${markKeyOf(tomb)}`;
+    if (!out.has(key) || tomb.deletedAt > out.get(key).deletedAt) out.set(key, tomb);
   }
   return [...out.values()];
 }

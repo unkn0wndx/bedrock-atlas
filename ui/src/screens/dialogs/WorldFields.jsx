@@ -3,6 +3,7 @@
 
 import { useId } from 'react';
 import { OTHER_VERSION, PLATFORM_CHOICES } from './world-form.js';
+import { t } from '../../../../core/i18n/index.mjs';
 
 function FieldError({ id, text }) {
   if (!text) return null;
@@ -63,9 +64,9 @@ export function PlatformField({ value, onChange, error, groupRef, disabled, help
   const id = useId();
   return (
     <fieldset ref={groupRef} className="choice-group" disabled={disabled} aria-describedby={describedBy(help && `${id}-help`, error && `${id}-error`)}>
-      <legend className="field-label">¿Dónde juegas?</legend>
+      <legend className="field-label">{t('¿Dónde juegas?')}</legend>
       <div className="platform-grid">
-        {PLATFORM_CHOICES.map((p) => (
+        {PLATFORM_CHOICES().map((p) => (
           <label key={p.id} className="choice platform-choice">
             <input type="radio" name={id} value={p.id} checked={value === p.id} onChange={() => onChange(p.id)} />
             <span>{p.label}</span>
@@ -96,7 +97,7 @@ export function VersionField({ options, value, onChange, error, inputRef, disabl
     <>
       <div className="field">
         <label htmlFor={id} className="field-label">
-          Versión del juego
+          {t('Versión del juego')}
         </label>
         <select
           id={id}
@@ -111,7 +112,7 @@ export function VersionField({ options, value, onChange, error, inputRef, disabl
               {v}
             </option>
           ))}
-          <option value={OTHER_VERSION}>Mi versión no está en la lista</option>
+          <option value={OTHER_VERSION}>{t('Mi versión no está en la lista')}</option>
         </select>
         {help && (
           <span id={`${id}-help`} className="field-help">
@@ -121,8 +122,8 @@ export function VersionField({ options, value, onChange, error, inputRef, disabl
       </div>
       {other && (
         <TextField
-          label="Escribe tu versión"
-          help="Como sale en el juego, por ejemplo 26.70. Si no la sabes, déjala vacía."
+          label={t('Escribe tu versión')}
+          help={t('Como sale en el juego, por ejemplo 26.70. Si no la sabes, déjala vacía.')}
           value={value.custom}
           onChange={(custom) => onChange({ ...value, custom })}
           error={error}

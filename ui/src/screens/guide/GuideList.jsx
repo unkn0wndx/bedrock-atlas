@@ -1,14 +1,18 @@
-// La lista de la Guía: buscador, categorías y un espacio por cada cosa, como un inventario.
+// La lista de la Guía: buscador, categorías y un espacio por cada cosa, como un inventario. El
+// buscador también da los temas de adentro de las guías del juego ("fortuna", "veneno").
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { FEATURES, featureAvailable, featuresByCategory } from '../../../../core/guide/features.mjs';
 import { useCapabilities } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
-import { FeatureSlot } from './FeatureIcon.jsx';
-import { searchFeatures } from './feature-search.mjs';
+import FeatureIcon, { FeatureSlot } from './FeatureIcon.jsx';
+import { searchGuide } from './feature-search.mjs';
+import { perLanguage, t, tn } from '../../../../core/i18n/index.mjs';
 
-const SECTIONS = featuresByCategory();
-const APP_COUNT = FEATURES.filter((f) => f.category !== 'guides').length;
+const SECTIONS = perLanguage(() => featuresByCategory());
+const MAX_TOPICS = 6;
+const NOTHING = { features: [], topics: [], cardsFirst: false };
+const APP_COUNT = perLanguage(() => FEATURES().filter((f) => f.category !== 'guides').length);
 
 function Slots({ features, caps, onOpen }) {
   return (
@@ -18,7 +22,7 @@ function Slots({ features, caps, onOpen }) {
           <button type="button" className="slot-item" data-feature={f.id} title={f.summary} onClick={() => onOpen(f.id)}>
             <FeatureSlot icon={f.icon} />
             <span className="slot-label">{f.short}</span>
-            {!featureAvailable(f, caps) && <span className="slot-note">Solo en la PC</span>}
+            {!featureAvailable(f, caps) && <span className="slot-note">{t('Solo en la PC')}</span>}
           </button>
         </li>
       ))}
@@ -26,29 +30,79 @@ function Slots({ features, caps, onOpen }) {
   );
 }
 
+const topicKey = (topic) => `${topic.guide}|${JSON.stringify(topic.params)}`;
+
+function Topics({ topics, onOpen }) {
+  return (
+    <ul className="fguide-topics">
+      {topics.map((topic) => (
+        <li key={topicKey(topic)}>
+          <button type="button" className="fguide-topic" data-topic={topicKey(topic)} onClick={() => onOpen(topic)}>
+            <FeatureIcon icon={`guide:${topic.guide}`} />
+            <span className="fguide-topic-text">
+              <span className="strong">{topic.title}</span>
+              <span className="small muted">{topic.meta}</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Results({ id, title, children }) {
+  return (
+    <section aria-labelledby={id} className="fguide-section">
+      <h2 id={id} className="fguide-section-title">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
 /**
  * @param {{
- *   start: { text?: string, category?: string, lastOpened?: string }|null,
+ *   start: { text?: string, category?: string, lastOpened?: string, lastTopic?: string }|null,
  *   returnTo: { label: string, onReturn: () => void }|null,
- *   onOpen: (id: string, state: { text: string, category: string }) => void,
+ *   onOpen: (id: string, state: { text: string, category: string, lastOpened?: string, lastTopic?: string }, params?: object) => void,
  * }} props
  *   start: cómo estaba al salir de ella. category: 'all' o una de CATEGORIES. lastOpened: la
- *   ficha de la que se vuelve; queda a la vista.
+ *   ficha de la que se vuelve, y lastTopic, el tema; queda a la vista.
  */
 export default function GuideList({ start, returnTo, onOpen }) {
   const [text, setText] = useState(start?.text ?? '');
   const [category, setCategory] = useState(start?.category ?? 'all');
-  const lastOpened = start?.lastOpened ?? null;
-  const open = (id) => onOpen(id, { text, category });
+  const open = (id) => onOpen(id, { text, category, lastOpened: id });
+  const openTopic = (topic) => onOpen(topic.guide, { text, category, lastTopic: topicKey(topic) }, topic.params);
   const caps = useCapabilities();
   const rootRef = useRef(null);
   const searching = text.trim().length > 1;
-  const found = searching ? searchFeatures(text, FEATURES, caps) : [];
-  const shown = category === 'all' ? SECTIONS : SECTIONS.filter((s) => s.id === category);
+  const { features, topics, cardsFirst } = searching ? searchGuide(text, caps, MAX_TOPICS) : NOTHING;
+  const total = features.length + topics.length;
+  const shown = category === 'all' ? SECTIONS() : SECTIONS().filter((s) => s.id === category);
+
+  /** Enter abre lo que sale primero. */
+  function openFirst() {
+    if (topics[0] && !cardsFirst) openTopic(topics[0]);
+    else if (features[0]) open(features[0].id);
+  }
+
+  const topicResults = topics.length > 0 && (
+    <Results key="topics" id="guia-temas" title={t('En las guías del juego')}>
+      <Topics topics={topics} onOpen={openTopic} />
+    </Results>
+  );
+  const cardResults = features.length > 0 && (
+    <Results key="cards" id="guia-resultados" title={topics.length ? t('Qué puedes hacer') : t('Lo que encontramos')}>
+      <Slots features={features} caps={caps} onOpen={open} />
+    </Results>
+  );
 
   // Al volver de una ficha, el foco regresa a su espacio.
   useLayoutEffect(() => {
-    const slot = lastOpened && rootRef.current?.querySelector(`[data-feature="${lastOpened}"]`);
+    const buttons = [...rootRef.current.querySelectorAll('[data-feature], [data-topic]')];
+    const slot = buttons.find((b) => (start?.lastTopic ? b.dataset.topic === start.lastTopic : start?.lastOpened && b.dataset.feature === start.lastOpened));
     if (!slot) return;
     slot.scrollIntoView({ block: 'center' });
     slot.focus({ preventScroll: true });
@@ -66,26 +120,26 @@ export default function GuideList({ start, returnTo, onOpen }) {
         )}
         <header className="fguide-top">
           <div className="fguide-top-text">
-            <h1 className="page-title">Guía</h1>
-            <p className="page-lead">{APP_COUNT} cosas que hace la app, paso por paso, y guías para jugar.</p>
+            <h1 className="page-title">{t('Guía')}</h1>
+            <p className="page-lead">{t('{APP_COUNT} cosas que hace la app, paso por paso, y guías para jugar.', { APP_COUNT: APP_COUNT() })}</p>
           </div>
           <button type="button" className="btn fguide-keys" data-feature="keyboard" onClick={() => open('keyboard')}>
             <FeatureSlot icon="keycap" size={16} className="fguide-bare" />
-            Teclado y gestos
+            {t('Teclado y gestos')}
           </button>
           <label className="fguide-search">
             <Icon name="search" />
-            <span className="visually-hidden">Buscar en la Guía</span>
+            <span className="visually-hidden">{t('Buscar en la Guía')}</span>
             <input
               type="search"
               className="input"
               value={text}
-              placeholder="¿Qué buscas? Portal, cofre, me morí…"
+              placeholder={t('¿Qué buscas? Portal, cofre, me morí…')}
               autoComplete="off"
               spellCheck={false}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter' && found[0]) open(found[0].id);
+                if (e.key === 'Enter') openFirst();
                 else if (e.key === 'Escape') setText('');
               }}
             />
@@ -93,24 +147,22 @@ export default function GuideList({ start, returnTo, onOpen }) {
         </header>
 
         <p className="visually-hidden" role="status">
-          {searching ? `${found.length} ${found.length === 1 ? 'resultado' : 'resultados'}` : ''}
+          {searching ? tn(total, '{n} resultado', '{n} resultados') : ''}
         </p>
 
         {searching ? (
-          <section aria-labelledby="guia-resultados" className="fguide-section">
-            <h2 id="guia-resultados" className="fguide-section-title">
-              {found.length ? 'Lo que encontramos' : 'Nada con esas palabras'}
-            </h2>
-            {found.length ? (
-              <Slots features={found} caps={caps} onOpen={open} />
-            ) : (
-              <p className="muted">Prueba con otra palabra, como «portal», «copia» o «semilla», o borra la búsqueda para ver todo.</p>
+          <>
+            {cardsFirst ? [cardResults, topicResults] : [topicResults, cardResults]}
+            {total === 0 && (
+              <Results id="guia-nada" title={t('Nada con esas palabras')}>
+                <p className="muted">{t('Prueba con otra palabra, como «portal», «copia» o «semilla», o borra la búsqueda para ver todo.')}</p>
+              </Results>
             )}
-          </section>
+          </>
         ) : (
           <>
-            <div className="fguide-chips" role="group" aria-label="Categorías">
-              {[{ id: 'all', label: 'Todo', features: FEATURES }, ...SECTIONS].map((c) => (
+            <div className="fguide-chips" role="group" aria-label={t('Categorías')}>
+              {[{ id: 'all', label: t('Todo'), features: FEATURES() }, ...SECTIONS()].map((c) => (
                 <button key={c.id} type="button" className="fguide-chip" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>
                   {c.label} <span className="fguide-chip-count">{c.features.length}</span>
                 </button>

@@ -7,9 +7,10 @@ import { Icon } from '../../map/icons.jsx';
 import { portalsHeadline } from '../../map/portals-tool.mjs';
 import '../tools/tools.css';
 import ToolPanelHead from './ToolPanelHead.jsx';
+import { perLanguage, t } from '../../../../core/i18n/index.mjs';
 
 const TONE_ICON = { ok: 'check', maybe: 'help', bad: 'warning' };
-const TONE_WORD = { ok: 'Bien', maybe: 'Probable', bad: 'Por arreglar' };
+const TONE_WORD = perLanguage(() => ({ ok: t('Bien'), maybe: t('Probable'), bad: t('Por arreglar') }));
 
 /**
  * @param {{
@@ -25,17 +26,17 @@ const TONE_WORD = { ok: 'Bien', maybe: 'Probable', bad: 'Por arreglar' };
  */
 export default function PortalsToolPanel({ result, savingId, onShow, onSaveFix, onAddPortal, onClose }) {
   return (
-    <aside className="map-panel map-tool-panel" aria-label="Revisar mis portales">
+    <aside className="map-panel map-tool-panel" aria-label={t('Revisar mis portales')}>
       <ToolPanelHead tool="portals" onClose={onClose}>
-        Con cuál conecta cada uno, de ida y de vuelta.
+        {t('Con cuál conecta cada uno, de ida y de vuelta.')}
       </ToolPanelHead>
 
       {!result && (
         <>
-          <p className="map-tool-note">Agrega un marcador con la categoría Portal en cada portal que tengas, en la superficie y en el Nether, y aquí verás con cuál conecta cada uno.</p>
+          <p className="map-tool-note">{t('Agrega un marcador con la categoría Portal en cada portal que tengas, en la superficie y en el Nether, y aquí verás con cuál conecta cada uno.')}</p>
           <button type="button" className="map-btn-primary" onClick={onAddPortal}>
             <Icon name="pin" size={18} />
-            Agregar un portal
+            {t('Agregar un portal')}
           </button>
         </>
       )}
@@ -51,7 +52,7 @@ export default function PortalsToolPanel({ result, savingId, onShow, onSaveFix, 
               <li key={row.id} className="map-portal-row" data-tone={row.tone}>
                 <h3>
                   <Icon name={TONE_ICON[row.tone]} size={18} />
-                  <span className="map-sr-only">{TONE_WORD[row.tone]}: </span>
+                  <span className="map-sr-only">{TONE_WORD()[row.tone]}: </span>
                   {row.title}
                 </h3>
                 <p>{row.text}</p>
@@ -62,12 +63,12 @@ export default function PortalsToolPanel({ result, savingId, onShow, onSaveFix, 
                 ))}
                 {row.fix && <p className="map-portal-fix">{row.fix}</p>}
                 <div className="map-btn-row">
-                  <button type="button" className="map-btn-secondary" aria-label={`Ver en el mapa: ${row.title}`} onClick={() => onShow(row)}>
-                    Ver en el mapa
+                  <button type="button" className="map-btn-secondary" aria-label={t('Ver en el mapa: {title}', { title: row.title })} onClick={() => onShow(row)}>
+                    {t('Ver en el mapa')}
                   </button>
                   {row.link.fix?.works && (
-                    <button type="button" className="map-btn-secondary" aria-label={`Ya lo puse: guardar el portal que le falta a ${row.title}`} disabled={savingId === row.id} onClick={() => onSaveFix(row)}>
-                      {savingId === row.id ? 'Guardando…' : 'Ya lo puse: guardarlo'}
+                    <button type="button" className="map-btn-secondary" aria-label={t('Ya lo puse: guardar el portal que le falta a {title}', { title: row.title })} disabled={savingId === row.id} onClick={() => onSaveFix(row)}>
+                      {savingId === row.id ? t('Guardando…') : t('Ya lo puse: guardarlo')}
                     </button>
                   )}
                 </div>
@@ -75,15 +76,14 @@ export default function PortalsToolPanel({ result, savingId, onShow, onSaveFix, 
             ))}
           </ul>
           <p className="map-tool-note">
-            Solo cuentan los portales que marcaste: si hay otro cerca sin marcar, el resultado puede cambiar. El juego busca hasta 128 bloques a la redonda y elige el más cercano,
-            contando la altura.
+            {t('Solo cuentan los portales que marcaste: si hay otro cerca sin marcar, el resultado puede cambiar. El juego busca hasta 128 bloques a la redonda y elige el más cercano, contando la altura.')}
           </p>
         </>
       )}
 
       <div className="map-btn-row">
         <button type="button" className="map-btn-secondary" onClick={onClose}>
-          Terminar
+          {t('Terminar')}
         </button>
       </div>
     </aside>

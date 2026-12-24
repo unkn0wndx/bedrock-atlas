@@ -40,7 +40,10 @@
 .map-point-menu {
   position: absolute;
   z-index: 3;
+  width: max-content;
   min-width: 220px;
+  max-width: calc(100% - 16px);
+  box-sizing: border-box;
   padding: 6px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--overlay-line);
@@ -63,13 +66,12 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 10px;
+  padding: 4px 10px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text);
   text-align: left;
-  white-space: nowrap;
 }
 .map-point-menu [role^='menuitem'] svg {
   flex: none;
@@ -89,6 +91,7 @@
 }
 .map-point-menu [role='menuitemradio'][aria-checked='true']::after {
   content: '';
+  flex: none;
   margin-left: auto;
   width: 8px;
   height: 8px;
@@ -146,12 +149,12 @@
   white-space: nowrap;
   pointer-events: none;
 }
-/* Cada punto se puede arrastrar: 32 px para tocarlo, 20 px visibles. */
+/* Cada punto se puede arrastrar: 44 px para tocarlo, 20 px visibles. */
 .map-measure-point {
   position: absolute;
-  width: 32px;
-  height: 32px;
-  margin: -16px 0 0 -16px;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
   display: grid;
   place-items: center;
   cursor: grab;
@@ -483,11 +486,6 @@
 .map-tool-panel .map-zone-hint {
   margin: 0;
 }
-/* Los botones largos ("Copiar coordenadas") bajan de renglón en vez de salirse. */
-.map-tool-panel .map-btn-row > button {
-  white-space: normal;
-  text-align: center;
-}
 .map-tool-icon[data-tool='nether'],
 .map-tool-icon[data-tool='portals'] {
   background: var(--nether-bg);
@@ -559,7 +557,7 @@
 }
 .map-tool-point-name {
   flex: none;
-  width: 44px;
+  min-width: 44px;
   font-weight: 600;
 }
 .map-tool-point-row .tools-field {
@@ -657,8 +655,9 @@
   border: 1px solid var(--overlay-line);
   background: var(--raised);
 }
+/* Con un nombre largo, "El más cercano" pasa al renglón de abajo. */
 .map-target-name {
-  flex: 1;
+  flex: 1 1 130px;
   min-width: 0;
   font-size: 16px;
   font-weight: 600;

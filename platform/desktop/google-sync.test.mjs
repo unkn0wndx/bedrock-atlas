@@ -122,7 +122,7 @@ test('cancelar no cambia nada; desconectar solo olvida el permiso de esta PC', a
   pc.google.accept = false;
   assert.equal(await connect(pc), null);
   assert.equal((await pc.services.sync.status()).state, 'off');
-  await assert.rejects(pc.services.settings.set({ syncFolder: GOOGLE_PLACE }), { message: GOOGLE_MESSAGES.NO_ACCESS });
+  await assert.rejects(pc.services.settings.set({ syncFolder: GOOGLE_PLACE }), { message: GOOGLE_MESSAGES().NO_ACCESS });
   assert.equal((await pc.services.settings.get()).syncFolder, null);
 
   pc.google.accept = true;
@@ -175,7 +175,7 @@ test('en segundo plano escribe después de un cambio, se recupera sin internet, 
   await until(() => saved().worlds.length === 1, 'un cambio llega solo');
 
   pc.google.offline = true;
-  assert.equal((await pc.services.sync.now()).lastError, GOOGLE_MESSAGES.OFFLINE);
+  assert.equal((await pc.services.sync.now()).lastError, GOOGLE_MESSAGES().OFFLINE);
   pc.google.offline = false;
   await until(async () => (await pc.services.sync.status()).lastError === null, 'vuelve a intentar solo');
 
@@ -244,8 +244,8 @@ test('una app sin credenciales no ofrece Google y, si estaba elegido, dice qué 
   await pc.services.close();
   const old = await createServices({ dataDir: pc.dataDir, env: pc.env, now: pc.clock.now, hostName: 'PC-SALA' });
   assert.equal((await old.app.info()).capabilities.googleDrive, false);
-  assert.equal((await old.sync.status()).lastError, GOOGLE_MESSAGES.OFF);
-  assert.equal((await old.sync.now()).lastError, GOOGLE_MESSAGES.OFF);
+  assert.equal((await old.sync.status()).lastError, GOOGLE_MESSAGES().OFF);
+  assert.equal((await old.sync.now()).lastError, GOOGLE_MESSAGES().OFF);
   await assert.rejects(old.sync.connectGoogle(), /no se puede conectar con Google/);
   await old.settings.set({ syncFolder: null });
   assert.equal((await old.sync.status()).state, 'off');

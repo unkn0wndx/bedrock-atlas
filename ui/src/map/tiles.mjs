@@ -7,6 +7,7 @@
 import { DIM } from '../../../engine/index.mjs';
 import { biomeCells, biomeSpot } from './biome-scan.mjs';
 import { buildPalette, paintIds } from './palette.mjs';
+import { COAST_REACH, coastKinds, fixCoasts, innerHeights, shade } from './terrain.mjs';
 import { TILE_CELLS, tileCellOrigin } from './view.mjs';
 
 /** Altura a la que se leen los biomas (nivel del mar, como el mapa del diseño). */
@@ -22,6 +23,25 @@ export function renderBiomeTile(gen, palette, { scale, tx, tz, cells = TILE_CELL
   const o = tileCellOrigin(tx, tz);
   const ids = gen.biomes({ scale, x: o.x, z: o.z, w: cells, h: cells, y: BIOME_Y });
   return { ids, pixels: paintIds(ids, palette), width: cells, height: cells };
+}
+
+/**
+ * Lo mismo con relieve (terrain.mjs): sombras y costas según la altura.
+ * @param {ReturnType<typeof coastKinds>} kinds
+ * @returns {ReturnType<typeof renderBiomeTile> & { heights: Int16Array|null }}  heights: la Y de cada
+ *   celda, o null si aquí no hay superficie y el cuadro quedó sin relieve
+ */
+export function renderTerrainTile(gen, palette, kinds, { scale, tx, tz, cells = TILE_CELLS }) {
+  const o = tileCellOrigin(tx, tz);
+  const heights = gen.heights({ scale, x: o.x - 1, z: o.z - 1, w: cells + 2, h: cells + 2 });
+  if (!heights) return { ...renderBiomeTile(gen, palette, { scale, tx, tz, cells }), heights: null };
+  const inner = innerHeights(heights, cells, cells);
+  const wide = cells + 2 * COAST_REACH;
+  const around = gen.biomes({ scale, x: o.x - COAST_REACH, z: o.z - COAST_REACH, w: wide, h: wide, y: BIOME_Y });
+  const ids = fixCoasts(around, inner, { w: cells, h: cells }, kinds);
+  const pixels = paintIds(ids, palette);
+  shade(pixels, heights, { w: cells, h: cells, scale });
+  return { ids, pixels, heights: inner, width: cells, height: cells };
 }
 
 const villageStrongholdCache = new WeakMap();
@@ -84,7 +104,7 @@ export function createMapService(engine, { maxGenerators = 6 } = {}) {
       return g;
     }
     const d = DIM_IDS[dim];
-    if (d === undefined) throw new Error(`Dimensión desconocida: ${dim}`);
+    if (d === undefined) throw new Error(`Dimensión desconocida: ${dim}`); // i18n: no se ve
     g = engine.world({ version: world.genVersion, seed: world.seed, dim: d });
     gens.set(key, g);
     while (gens.size > maxGenerators) {
@@ -107,8 +127,15 @@ export function createMapService(engine, { maxGenerators = 6 } = {}) {
       biomeIds.set(genVersion, ids);
     }
     const id = biomeIds.get(genVersion).get(name);
-    if (id === undefined) throw new Error(`Bioma desconocido: ${name}`);
+    if (id === undefined) throw new Error(`Bioma desconocido: ${name}`); // i18n: no se ve
     return id;
+  }
+
+  // Las costas del relieve, por versión: los ids de los biomas dependen de ella.
+  const kinds = new Map();
+  function kindsOf(genVersion) {
+    if (!kinds.has(genVersion)) kinds.set(genVersion, coastKinds((id) => engine.biomeName(genVersion, id)));
+    return kinds.get(genVersion);
   }
 
   const ops = {
@@ -116,12 +143,15 @@ export function createMapService(engine, { maxGenerators = 6 } = {}) {
       return {
         bridgeVersion: engine.bridgeVersion,
         versions: engine.versions.map((v) => v.name),
-        structureTypes: engine.structureTypes.map((t) => t.name),
+        structureTypes: engine.structureTypes.map((type) => type.name),
       };
     },
-    tile({ world, dim, scale, tx, tz }) {
-      const { pixels, width, height } = renderBiomeTile(gen(world, dim), palette, { scale, tx, tz });
-      return { result: { pixels, width, height }, transfer: [pixels.buffer] };
+    tile({ world, dim, scale, tx, tz, terrain = false }) {
+      const g = gen(world, dim);
+      const { pixels, width, height, heights } = terrain
+        ? renderTerrainTile(g, palette, kindsOf(world.genVersion), { scale, tx, tz })
+        : { ...renderBiomeTile(g, palette, { scale, tx, tz }), heights: null };
+      return { result: { pixels, width, height, heights }, transfer: heights ? [pixels.buffer, heights.buffer] : [pixels.buffer] };
     },
     structures({ world, dim, types, rect }) {
       return computeStructures(gen(world, dim), types, rect);
@@ -135,7 +165,7 @@ export function createMapService(engine, { maxGenerators = 6 } = {}) {
     /** Devuelve, para cada marca, si todavía coincide con una predicción. */
     checkMarks({ world, dim, marks }) {
       const g = gen(world, dim);
-      const known = new Set(engine.structureTypes.map((t) => t.name));
+      const known = new Set(engine.structureTypes.map((type) => type.name));
       return marks.map((m) => known.has(m.type) && isPredicted(g, m.type, m.predX, m.predZ));
     },
     /** Celdas donde está un bioma (biome-scan.mjs), para "Lo más cercano". */
@@ -171,7 +201,7 @@ export function createMapService(engine, { maxGenerators = 6 } = {}) {
      */
     handle(op, args) {
       const fn = ops[op];
-      if (!fn) throw new Error(`Operación desconocida: ${op}`);
+      if (!fn) throw new Error(`Operación desconocida: ${op}`); // i18n: no se ve
       const r = fn(args);
       if (r && typeof r === 'object' && 'transfer' in r && 'result' in r) return r;
       return { result: r, transfer: [] };

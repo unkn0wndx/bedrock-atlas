@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ITEMS } from './data.mjs';
-import { anvilPlan, booksFor, booksNeeded, enchantLabel, joinNames, maxMade } from './plan.mjs';
+import { anvilPlan, booksFor, booksNeeded, enchantLabel, maxMade } from './plan.mjs';
 
 test('los pasos de un pico: el objeto a la izquierda y los libros a la derecha', () => {
   const plan = anvilPlan({ efficiency: 5, fortune: 3, unbreaking: 3, mending: 1 });
@@ -49,7 +49,7 @@ test('si algo pasa de 39 lo marca y dice qué quitar', () => {
 });
 
 test('con todo lo que acepta cada objeto, en un objeto nuevo, se puede', () => {
-  for (const [id, item] of Object.entries(ITEMS)) {
+  for (const [id, item] of Object.entries(ITEMS())) {
     for (const { picks } of item.combos) assert.equal(anvilPlan(picks).possible, true, id);
   }
 });
@@ -120,7 +120,4 @@ test('un lugar que no existe en esa versión no se ofrece', () => {
 test('nombres', () => {
   assert.equal(enchantLabel('mending', 1), 'Reparación');
   assert.equal(enchantLabel('sharpness', 4), 'Filo IV');
-  assert.equal(joinNames(['Filo V']), 'Filo V');
-  assert.equal(joinNames(['Reparación', 'Irrompible III']), 'Reparación e Irrompible III');
-  assert.equal(joinNames(['Filo V', 'Saqueo III', 'Reparación']), 'Filo V, Saqueo III y Reparación');
 });

@@ -3,6 +3,7 @@
 
 import Icon from '../../../components/Icon.jsx';
 import { targetLabel } from '../../../map/nearest-tool.mjs';
+import { t } from '../../../../../core/i18n/index.mjs';
 
 /**
  * @typedef {{ kind: 'structure'|'biome', id: string, dim: 'overworld'|'nether'|'end' }} MapPlace
@@ -13,7 +14,7 @@ export default function FindOnMap({ place, world, onFind }) {
   if (!world) return null;
   const name = targetLabel(place);
   return (
-    <button type="button" className="btn btn-sm find-on-map" onClick={() => onFind(place)} aria-label={`Buscar en mi mapa: ${name}`}>
+    <button type="button" className="btn btn-sm find-on-map" onClick={() => onFind(place)} aria-label={t('Buscar en mi mapa: {name}', { name })}>
       <Icon name="search" size={16} />
       {name}
     </button>

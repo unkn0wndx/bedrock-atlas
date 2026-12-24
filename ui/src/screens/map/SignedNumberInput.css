@@ -1,0 +1,47 @@
+/* Campo de coordenada con «±». El campo usa los estilos de donde está; aquí, solo el botón. */
+
+.signed-input {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+.signed-input > input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Con teclado de verdad el menos está a la mano. */
+.signed-input-btn {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  /* Con "span" le gana al redondeo que trae el campo de donde está. */
+  span.signed-input > input {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  .signed-input > .signed-input-btn {
+    flex: none;
+    width: 44px;
+    min-height: 44px;
+    margin-left: -1px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line-strong);
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    background: var(--raised);
+    color: var(--text);
+    font-size: 18px;
+    font-weight: 600;
+  }
+
+  .signed-input > :focus-visible {
+    position: relative;
+    z-index: 1;
+  }
+}

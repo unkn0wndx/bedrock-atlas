@@ -39,6 +39,16 @@ test('en la misma dimensión: cuánto, hacia dónde y en cuánto tiempo', () => 
   assert.equal(hereConvertedText(r, { dim: 'overworld' }), null);
 });
 
+test('lo que cambian X y Z, hacia los cuatro lados', () => {
+  const steps = (dx, dz) => plain(hereStepsText({ travel: { dx, dz } }));
+  assert.equal(steps(1240, -1200), '1,240 bloques al este y 1,200 al norte');
+  assert.equal(steps(1, 1), '1 bloque al este y 1 al sur');
+  assert.equal(steps(-20, 5), '20 bloques al oeste y 5 al sur');
+  assert.equal(steps(-20, 0), '20 bloques al oeste');
+  assert.equal(steps(20, 0), '20 bloques al este');
+  assert.equal(steps(0, -7), '7 bloques al norte');
+});
+
 test('muy cerca y ya ahí', () => {
   const near = hereResult(at({ x: 0, z: 0 }, 'end', { x: 0, z: 1 }, 'end'), {});
   assert.equal(plain(hereDistanceText(near)), 'A 1 bloque hacia el sur');
@@ -54,14 +64,20 @@ test('el destino en la otra dimensión se convierte a donde estás', () => {
   const r = hereResult(tool, {});
   assert.deepEqual(r.goal, { x: 100, z: -10 });
   assert.equal(hereConvertedText(r, tool.me), 'Tu destino está en la superficie. En el Nether le corresponde X 100, Z -10.');
-  assert.deepEqual(hereResult(at({ x: 0, z: 0 }, 'overworld', { x: 10, z: -1 }, 'nether'), {}).goal, { x: 84, z: -4 });
+  const back = at({ x: 0, z: 0 }, 'overworld', { x: 10, z: -1 }, 'nether');
+  assert.deepEqual(hereResult(back, {}).goal, { x: 84, z: -4 });
+  assert.equal(hereConvertedText(hereResult(back, {}), back.me), 'Tu destino está en el Nether. En la superficie le corresponde X 84, Z -4.');
 });
 
 test('hacia el End no hay camino, y no se inventa', () => {
   const tool = at({ x: 0, z: 0 }, 'overworld', { x: 1000, z: 0 }, 'end');
   const r = hereResult(tool, {});
   assert.deepEqual([r.goal, r.travel], [null, null]);
-  assert.match(hereConvertedText(r, tool.me), /no hay un camino directo/);
+  const lost = (destDim, meDim) => hereConvertedText({ converted: true, goal: null, dest: { dim: destDim } }, { dim: meDim });
+  assert.equal(hereConvertedText(r, tool.me), 'Tu destino está en el End y tú en la superficie: ahí no hay un camino directo.');
+  assert.match(lost('end', 'nether'), /en el End y tú en el Nether/);
+  assert.match(lost('overworld', 'end'), /en la superficie y tú en el End/);
+  assert.match(lost('nether', 'end'), /en el Nether y tú en el End/);
   assert.ok(hereSummary(tool, r).length > 0);
   assert.deepEqual(hereShapes(tool, r, 'overworld'), []);
   assert.equal(hereShapes(tool, r, 'end').length, 1);

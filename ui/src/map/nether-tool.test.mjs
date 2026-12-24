@@ -13,6 +13,7 @@ import {
   portalMarkersToSave,
   portalName,
   portalSaveHint,
+  portalsPartlySavedNotice,
   portalsSavedNotice,
 } from './nether-tool.mjs';
 
@@ -100,6 +101,7 @@ test('nombres de los portales guardados', () => {
   assert.equal(portalName('from', { fromName: 'Base principal' }), 'Portal de Base principal');
   assert.equal(portalName('to', { toName: '  Granja de hierro ' }), 'Portal de Granja de hierro');
   assert.equal(portalName('from', { fromName: 'Portal al Nether' }), 'Portal al Nether');
+  assert.equal(portalName('from', { fromName: 'Portail de la mine' }), 'Portail de la mine');
   assert.equal(portalName('from'), 'Portal de salida');
   assert.equal(portalName('to', { toName: '' }), 'Portal de llegada');
   assert.equal(portalName('to', { toName: 'x'.repeat(100) }).length, 100);
@@ -124,10 +126,13 @@ test('textos de guardar', () => {
   const mk = (dim) => ({ dim });
   assert.equal(portalSaveHint([]), 'Ya tienes los portales de este viaje en tus marcadores.');
   assert.equal(portalSaveHint([mk('nether')]), 'Se guarda 1 marcador: 1 en el Nether.');
+  assert.equal(portalSaveHint([mk('overworld'), mk('overworld')]), 'Se guardan 2 marcadores: 2 en la superficie.');
   assert.equal(portalSaveHint([mk('overworld'), mk('nether'), mk('overworld')]), 'Se guardan 3 marcadores: 2 en la superficie y 1 en el Nether.');
   assert.equal(portalsSavedNotice(0), 'Ya tenías estos portales en tus marcadores');
   assert.equal(portalsSavedNotice(1), 'Se guardó 1 portal en tus marcadores');
   assert.equal(portalsSavedNotice(4), 'Se guardaron 4 portales en tus marcadores');
+  assert.equal(portalsPartlySavedNotice(1), 'Se guardó 1 portal en tus marcadores. Los demás no');
+  assert.equal(portalsPartlySavedNotice(2), 'Se guardaron 2 portales en tus marcadores. Los demás no');
 });
 
 test('copiar coordenadas: cada portal en las dos dimensiones', () => {

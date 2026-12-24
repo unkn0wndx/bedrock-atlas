@@ -9,6 +9,7 @@
 // carpeta y la ventana le avisa cuando la app se va al fondo o vuelve (mensajes en host.mjs).
 
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
+import { resolveLanguage, t, useLanguage } from '../../core/i18n/index.mjs';
 import { createGoogleDrivePort } from '../../core/sync/google-drive.mjs';
 import { HOST_EVENTS, createFolderPort, createGoogleToken, createHostClient } from './host.mjs';
 import { openPersistentDatabase } from './sqlite.mjs';
@@ -23,11 +24,27 @@ const quiet = (...args) => console.debug('[sqlite]', ...args);
 
 const host = createHostClient((msg) => self.postMessage(msg));
 
+/**
+ * Pone aquí el mismo idioma que la ventana: los mensajes de error nacen en el Worker (ADR 0021).
+ * Sin ajustes todavía, el del teléfono.
+ */
+async function followLanguage(settings) {
+  try {
+    await useLanguage(resolveLanguage((await settings?.get())?.language, self.navigator.languages));
+  } catch (error) {
+    console.error('[atlas] No se pudo poner el idioma:', error);
+  }
+}
+
 let sqlitePromise = null;
 let servicesPromise = null;
 
 async function open() {
-  sqlitePromise ??= sqlite3InitModule({ print: quiet, printErr: quiet });
+  await followLanguage(null);
+  sqlitePromise ??= sqlite3InitModule({ print: quiet, printErr: quiet }).catch((error) => {
+    sqlitePromise = null; // se puede reintentar
+    throw error;
+  });
   const sqlite3 = await sqlitePromise;
   // El id de este dispositivo lo guarda el plugin fuera de la base (y fuera de la copia de
   // seguridad de Android). Sin plugin (en el navegador) no hay sincronización.
@@ -38,12 +55,13 @@ async function open() {
     const services = await createMobileServices({
       db: store.conn,
       appVersion: APP_VERSION,
-      dataDir: 'Dentro de la app, en este teléfono',
+      dataDir: () => t('Dentro de la app, en este teléfono'),
       safetyCopy: store.safetyCopy,
       folder: device ? createFolderPort(host.call) : null,
       google: google ? createGoogleDrivePort({ getToken: createGoogleToken(host.call) }) : null,
       device,
     });
+    await followLanguage(services.settings);
     services.startBackgroundSync();
     return services;
   } catch (error) {
@@ -69,7 +87,12 @@ self.onmessage = async (event) => {
   if (msg.kind === 'event') {
     if (HOST_EVENTS.includes(msg.name)) {
       getServices()
-        .then((services) => services.lifecycle[msg.name]())
+        .then(async (services) => {
+          // El idioma del teléfono pudo cambiar. Al irse al fondo no se espera nada: Android puede
+          // detener la app antes de que se escriba el archivo de sincronización.
+          if (msg.name === 'foreground') await followLanguage(services.settings);
+          return services.lifecycle[msg.name]();
+        })
         .catch(() => {});
     }
     return;
@@ -78,6 +101,7 @@ self.onmessage = async (event) => {
   try {
     const services = await getServices();
     const value = await dispatch(services, method, args);
+    if (method === 'settings.set') await followLanguage(services.settings);
     self.postMessage({ id, ok: true, value });
   } catch (error) {
     self.postMessage({ id, ok: false, error: { message: String(error?.message ?? error) } });

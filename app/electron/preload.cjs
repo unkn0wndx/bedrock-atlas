@@ -7,7 +7,7 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 
-const methods = ipcRenderer.sendSync('atlas:methods');
+const { methods, languages } = ipcRenderer.sendSync('atlas:start');
 const api = {};
 
 for (const name of Array.isArray(methods) ? methods : []) {
@@ -18,8 +18,11 @@ for (const name of Array.isArray(methods) ? methods : []) {
     const res = await ipcRenderer.invoke(name, ...args);
     if (res && res.ok) return res.value;
     // El error llega como texto: así el mensaje se ve limpio, sin "Error invoking remote method".
-    throw new Error(res?.error?.message || 'Algo falló en la app.');
+    // El proceso principal siempre manda uno, ya en el idioma de la app: aquí no se puede traducir.
+    throw new Error(res?.error?.message);
   };
 }
 
 contextBridge.exposeInMainWorld('atlas', api);
+// Los idiomas del sistema, del preferido al último: la interfaz elige con ellos antes de dibujar (ADR 0021).
+contextBridge.exposeInMainWorld('atlasSystem', { languages });

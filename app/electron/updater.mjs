@@ -12,8 +12,15 @@
 //
 // Este archivo no importa Electron: recibe lo que necesita, así se prueba con Node.
 
+import { t } from '../../core/i18n/index.mjs';
+
 /** Espera antes de la búsqueda al abrir, para no competir con la carga de la ventana. */
 export const STARTUP_CHECK_DELAY_MS = 8_000;
+/**
+ * Cuánto se espera sin que pase nada (ms). Una conexión que se queda colgada no da ningún error, y sin
+ * este límite «Buscar ahora» no haría nada hasta reiniciar la app.
+ */
+const STALL_LIMITS = Object.freeze({ check: 60_000, download: 3 * 60_000 });
 
 const BUSY_STATES = new Set(['checking', 'available', 'downloading']);
 const NETWORK_CODES = new Set(['ENOTFOUND', 'ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH']);
@@ -39,22 +46,22 @@ export function updateErrorMessage(err, phase = 'check') {
     /net::ERR_(INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|NETWORK_CHANGED|NETWORK_ACCESS_DENIED|CONNECTION_\w+|TIMED_OUT|ADDRESS_UNREACHABLE|PROXY_\w+)/.test(text) ||
     /\b(ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN)\b/.test(text);
 
-  if (phase === 'install') return 'No se pudo abrir el instalador de la versión nueva. Vuelve a intentarlo más tarde.';
+  if (phase === 'install') return t('No se pudo abrir el instalador de la versión nueva. Vuelve a intentarlo más tarde.');
   if (phase === 'download') {
     return offline
-      ? 'Se cortó la descarga de la versión nueva. Revisa tu conexión a internet y vuelve a buscar.'
-      : 'No se pudo descargar la versión nueva. Vuelve a intentarlo más tarde.';
+      ? t('Se cortó la descarga de la versión nueva. Revisa tu conexión a internet y vuelve a buscar.')
+      : t('No se pudo descargar la versión nueva. Vuelve a intentarlo más tarde.');
   }
-  if (offline) return 'No se pudo revisar si hay versiones nuevas: parece que no hay conexión a internet.';
+  if (offline) return t('No se pudo revisar si hay versiones nuevas: parece que no hay conexión a internet.');
   // electron-updater lee resources/app-update.yml para saber dónde buscar. Si el instalador no lo
   // trae (pasó en v0.2.0 y v0.3.0), ninguna revisión va a funcionar: hay que instalar a mano.
   if (code === 'ENOENT' && /app-update\.yml/.test(text)) {
-    return 'Esta instalación no puede buscar versiones nuevas sola. Descarga la última desde la página de versiones e instálala encima: tus datos se quedan.';
+    return t('Esta instalación no puede buscar versiones nuevas sola. Descarga la última desde la página de versiones e instálala encima: tus datos se quedan.');
   }
   if (NOT_PUBLISHED_CODES.has(code)) {
-    return 'No se pudo revisar si hay versiones nuevas: no se encontraron versiones publicadas. Puede que la página de versiones todavía no sea pública.';
+    return t('No se pudo revisar si hay versiones nuevas: no se encontraron versiones publicadas. Puede que la página de versiones todavía no sea pública.');
   }
-  return 'No se pudo revisar si hay versiones nuevas. Vuelve a intentarlo más tarde.';
+  return t('No se pudo revisar si hay versiones nuevas. Vuelve a intentarlo más tarde.');
 }
 
 /** Carga electron-updater (CommonJS) solo cuando hace falta. */
@@ -75,6 +82,7 @@ async function loadElectronUpdater() {
  *   loadAutoUpdater?: () => Promise<any>,        // para las pruebas
  *   log?: Pick<Console, 'log'|'warn'|'error'>,
  *   now?: () => Date,
+ *   stallLimits?: { check: number, download: number }, // para las pruebas
  * }} options
  */
 export function createUpdater({
@@ -86,6 +94,7 @@ export function createUpdater({
   loadAutoUpdater = loadElectronUpdater,
   log = console,
   now = () => new Date(),
+  stallLimits = STALL_LIMITS,
 }) {
   /** @type {UpdateStatus} */
   const status = {
@@ -101,16 +110,53 @@ export function createUpdater({
   /** @type {'check'|'download'|'install'} */
   let phase = 'check';
   let installing = false;
+  /** Con qué se cancela la descarga en curso. */
+  let download = /** @type {{ cancel: () => void }|null} */ (null);
+  let stallTimer;
 
   const snapshot = () => ({ ...status });
   const set = (patch) => Object.assign(status, patch);
   const info = (message) => log.log(`[atlas] Actualizaciones: ${message}`);
 
   function fail(err) {
+    stopWatching();
     const message = updateErrorMessage(err, phase);
     if (status.state === 'error' && status.error === message) return; // el mismo error llega por el evento y por la promesa
     set({ state: 'error', error: message, progress: null });
     log.warn(`[atlas] Actualizaciones: ${message} (${err?.code ?? err?.message ?? err})`);
+  }
+
+  /** Vuelve a contar: si no pasa nada en `limit` ms, corre `giveUp`. */
+  function watchStall(limit, giveUp) {
+    clearTimeout(stallTimer);
+    stallTimer = setTimeout(giveUp, limit);
+    stallTimer.unref?.();
+  }
+  const stopWatching = () => clearTimeout(stallTimer);
+  const stalled = () => Object.assign(new Error('sin respuesta'), { code: 'ETIMEDOUT' }); // i18n: no se ve
+
+  function watchDownload() {
+    watchStall(stallLimits.download, () => {
+      download?.cancel();
+      fail(stalled());
+    });
+  }
+
+  /** La búsqueda, o un error si no contesta. */
+  function searchWithLimit(updater) {
+    return new Promise((resolve, reject) => {
+      watchStall(stallLimits.check, () => {
+        // electron-updater no deja cancelarla, y mientras la recuerde no empieza otra.
+        updater.checkForUpdatesPromise = null;
+        reject(stalled());
+      });
+      updater.checkForUpdates().then((result) => {
+        download = result?.cancellationToken ?? null;
+        // La descarga sigue sola; si falla, el error llega por el evento 'error'.
+        result?.downloadPromise?.catch(() => {});
+        resolve(result);
+      }, reject);
+    });
   }
 
   async function readAutoCheck() {
@@ -126,6 +172,9 @@ export function createUpdater({
     updater.autoInstallOnAppQuit = true;
     updater.allowPrerelease = false;
     updater.allowDowngrade = false;
+    // Si no, manda a GitHub un identificador fijo de esta instalación. Solo sirve para publicar por
+    // partes (stagingPercentage), que aquí no se usa.
+    updater.requestHeaders = { 'x-user-staging-id': '0' };
     updater.logger = {
       info: (m) => info(m),
       warn: (m) => log.warn(`[atlas] Actualizaciones: ${m}`),
@@ -139,15 +188,19 @@ export function createUpdater({
     updater.on('update-available', (update) => {
       phase = 'download';
       set({ state: 'available', version: update?.version ?? null, progress: 0, checkedAt: now().toISOString(), error: null });
+      watchDownload();
     });
     updater.on('update-not-available', () => {
+      stopWatching();
       set({ state: 'none', version: null, progress: null, checkedAt: now().toISOString(), error: null });
     });
     updater.on('download-progress', (p) => {
+      watchDownload();
       const percent = Number(p?.percent);
       set({ state: 'downloading', progress: Number.isFinite(percent) ? Math.min(100, Math.max(0, Math.floor(percent))) : status.progress });
     });
     updater.on('update-downloaded', (update) => {
+      stopWatching();
       phase = 'install';
       set({ state: 'ready', version: update?.version ?? status.version, progress: 100, error: null });
     });
@@ -181,10 +234,11 @@ export function createUpdater({
     set({ state: 'checking', error: null, progress: null });
     try {
       const updater = await getAutoUpdater();
-      const result = await updater.checkForUpdates();
-      // La descarga sigue sola; si falla, el error llega por el evento 'error'.
-      result?.downloadPromise?.catch(() => {});
-      if (result == null && status.state === 'checking') set({ state: 'unsupported' });
+      const result = await searchWithLimit(updater);
+      if (result == null) {
+        stopWatching();
+        if (status.state === 'checking') set({ state: 'unsupported' });
+      }
     } catch (err) {
       fail(err);
     }
@@ -193,11 +247,11 @@ export function createUpdater({
 
   /** Cierra la app (con su respaldo al cerrar) e instala la versión descargada. */
   async function install() {
-    if (!supported) throw new Error('Las actualizaciones solo funcionan en la app instalada.');
-    if (status.state !== 'ready' || !autoUpdater) throw new Error('Todavía no hay una versión nueva lista para instalar.');
+    if (!supported) throw new Error(t('Las actualizaciones solo funcionan en la app instalada.'));
+    if (status.state !== 'ready' || !autoUpdater) throw new Error(t('Todavía no hay una versión nueva lista para instalar.'));
     if (installing) return;
     installing = true;
-    info(`se cierra la app para instalar la versión ${status.version}.`);
+    info(`se cierra la app para instalar la versión ${status.version}.`); // i18n: no se ve
     try {
       await prepareQuit();
     } catch (err) {
@@ -219,7 +273,7 @@ export function createUpdater({
     const timer = setTimeout(async () => {
       if (!(await readAutoCheck())) {
         if (status.state === 'idle') set({ state: 'disabled' });
-        info('la búsqueda al abrir está apagada en Ajustes.');
+        info('la búsqueda al abrir está apagada en Ajustes.'); // i18n: no se ve
         return;
       }
       await check();

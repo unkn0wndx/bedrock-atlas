@@ -1,3 +1,5 @@
+import { isTouch } from './is-touch.js';
+
 /**
  * Si el botón que se tocó ya no existe, el foco se queda en ningún lado: pasa al título del
  * panel o, con el panel cerrado, a su manija.
@@ -22,7 +24,7 @@ const RETRIES = 12;
  * @returns {() => void}  deja de intentarlo
  */
 export function focusToType(find) {
-  if (window.matchMedia?.('(pointer: coarse)').matches) return () => {};
+  if (isTouch()) return () => {};
   let timer = 0;
   let left = RETRIES;
   const attempt = () => {

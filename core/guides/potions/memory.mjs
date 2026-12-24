@@ -29,7 +29,7 @@ export function cleanPotionsMemory(saved) {
   const effect = effectById(s.effect)?.id ?? null;
   const have = {};
   for (const [id, n] of Object.entries(isObject(s.have) ? s.have : {})) {
-    if ((BASICS.includes(id) || Object.hasOwn(INGREDIENTS, id)) && whole(n, 1, MAX_AMOUNT, 0)) have[id] = n;
+    if ((BASICS.includes(id) || Object.hasOwn(INGREDIENTS(), id)) && whole(n, 1, MAX_AMOUNT, 0)) have[id] = n;
   }
   return {
     view: s.view === 'have' ? 'have' : 'brew',
@@ -37,7 +37,7 @@ export function cleanPotionsMemory(saved) {
     strength: effect && hasVariant(effect, s.strength) ? s.strength : 'normal',
     form: FORMS.includes(s.form) ? s.form : 'drink',
     bottles: whole(s.bottles, 1, MAX_BOTTLES, BATCH),
-    via: typeof s.via === 'string' && Object.hasOwn(INGREDIENTS, s.via) ? s.via : null,
+    via: typeof s.via === 'string' && Object.hasOwn(INGREDIENTS(), s.via) ? s.via : null,
     have,
   };
 }

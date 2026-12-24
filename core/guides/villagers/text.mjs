@@ -3,55 +3,50 @@
 import { ITEMS } from './items.mjs';
 import { VILLAGER_TYPES, levelName } from './jobs.mjs';
 import { isSale } from './trades.mjs';
+import { inSentence } from '../names.mjs';
+import { listAnd, listOr, perLanguage, t, tn } from '../../i18n/index.mjs';
 
 /** @typedef {import('./trades.mjs').Trade} Trade @typedef {import('./trades.mjs').Part} Part */
-
-const list = new Intl.ListFormat('es', { type: 'conjunction' });
-const options = new Intl.ListFormat('es', { type: 'disjunction' });
 
 /** "24" o, si el precio cambia de un aldeano a otro, "18-32". */
 export const amount = (part) => (part.max ? `${part.n}-${part.max}` : String(part.n));
 
 /** "Papel × 24"; sin el número si es uno. */
 export function partText(part) {
-  const { name } = ITEMS[part.item];
+  const { name } = ITEMS()[part.item];
   return part.max || part.n > 1 ? `${name} × ${amount(part)}` : name;
 }
 
-function emeralds(part) {
-  if (part.max) return `de ${part.n} a ${part.max} esmeraldas`;
-  return part.n === 1 ? '1 esmeralda' : `${part.n} esmeraldas`;
-}
-
 /** Lo que se da además de esmeraldas, dicho completo. */
-const PLUS_TEXT = {
-  book: 'un libro',
-  compass: 'una brújula',
-  gravel: '10 de grava',
-  arrow: '5 flechas',
-  cod: '6 bacalaos crudos',
-  salmon: '6 salmones crudos',
-};
+const PLUS_TEXT = perLanguage(() => ({
+  book: t('un libro'),
+  compass: t('una brújula'),
+  gravel: t('10 de grava'),
+  arrow: t('5 flechas'),
+  cod: t('6 bacalaos crudos'),
+  salmon: t('6 salmones crudos'),
+}));
 
 /** Lo que cuesta o lo que te da: "Cuesta 5 esmeraldas", "Te da 1 esmeralda". */
 export function priceText(trade) {
-  if (!isSale(trade)) return `Te da ${emeralds(trade.get)}`;
-  const [price, plus] = trade.give;
-  return `Cuesta ${emeralds(price)}${plus ? ` y ${PLUS_TEXT[plus.item]}` : ''}`;
+  if (!isSale(trade)) return tn(trade.get.n, 'Te da {n} esmeralda', 'Te da {n} esmeraldas');
+  const [{ n, max }, plus] = trade.give;
+  if (!plus) return max ? t('Cuesta de {min} a {max} esmeraldas', { min: n, max }) : tn(n, 'Cuesta {n} esmeralda', 'Cuesta {n} esmeraldas');
+  const extra = PLUS_TEXT()[plus.item];
+  return max ? t('Cuesta de {min} a {max} esmeraldas y {extra}', { min: n, max, extra }) : tn(n, 'Cuesta {n} esmeralda y {extra}', 'Cuesta {n} esmeraldas y {extra}', { extra });
 }
 
 /** Todo el intercambio en una frase, para lectores de pantalla. */
 export function tradeText(trade) {
-  return `Das ${trade.give.map(partText).join(' y ')}. Recibes ${partText(trade.get)}.`;
+  return t('Das {give}. Recibes {get}.', { give: listAnd(trade.give.map(partText)), get: partText(trade.get) });
 }
 
-/** "Le toca a 1 de cada 2"; si cambia con el nivel, "a 1 de cada 2 o 3, según el nivel". */
+/** Cuántos aldeanos lo ofrecen: "Le toca a 1 de cada 2"; si cambia con el nivel, "a 1 de cada 2 o 3, según el nivel". */
 function oddsText(all) {
-  const parts = [...new Set(all.map(([n, of]) => `${n} de cada ${of}`))];
-  if (parts.length === 1) return `Le toca a ${parts[0]}.`;
+  const [[n]] = all;
   const totals = [...new Set(all.map(([, of]) => String(of)))];
-  const same = all.every(([n]) => n === all[0][0]);
-  return `Le toca a ${same ? `${all[0][0]} de cada ${options.format(totals)}` : options.format(parts)}, según el nivel.`;
+  if (totals.length === 1) return t('Le toca a {n} de cada {total}.||cuántos aldeanos ofrecen este intercambio', { n, total: totals[0] });
+  return t('Le toca a {n} de cada {totals}, según el nivel.||cuántos aldeanos ofrecen este intercambio; totals: "2 o 3"', { n, totals: listOr(totals) });
 }
 
 /**
@@ -61,7 +56,7 @@ function oddsText(all) {
  */
 export function tradeNotes(trade, odds = trade.odds ? [trade.odds] : []) {
   const notes = [];
-  if (trade.types) notes.push(`Puede venderlo el de ${options.format(trade.types.map((t) => VILLAGER_TYPES[t]))}.`);
+  if (trade.types) notes.push(t('Puede venderlo el de {places}.||places: de dónde es el aldeano, como "llanuras o desierto"', { places: listOr(trade.types.map((type) => VILLAGER_TYPES()[type])) }));
   if (odds.length) notes.push(oddsText(odds));
   if (trade.note) notes.push(trade.note);
   return notes;
@@ -72,14 +67,13 @@ export function levelsText(levels) {
   const [first] = levels;
   const last = levels.at(-1);
   if (first == null) return null;
-  return first === last ? `Desde ${levelName(first)} (nivel ${first})` : `De ${levelName(first)} a ${levelName(last)} (niveles ${first} a ${last})`;
+  if (first === last) return t('Desde {name} (nivel {level})', { name: levelName(first), level: first });
+  return t('De {name} a {lastName} (niveles {level} a {lastLevel})', { name: levelName(first), lastName: levelName(last), level: first, lastLevel: last });
 }
 
 /** "Losa de madera × 4 y estantería": lo que lleva un bloque. */
 export function recipeText(recipe) {
-  // Solo la primera letra: "Vara de Blaze" conserva la suya.
-  const texts = recipe.map(partText);
-  return list.format(texts.map((t, i) => (i ? t[0].toLowerCase() + t.slice(1) : t)));
+  return listAnd(recipe.map(partText).map((text, i) => (i ? inSentence(text) : text)));
 }
 
 /**
@@ -91,14 +85,15 @@ export function recipeText(recipe) {
 export function mergeLevels(trades) {
   const rows = [];
   const last = new Map();
-  for (const t of trades) {
-    const key = tradeText(t) + (isSale(t) ? '' : (t.note ?? ''));
+  for (const trade of trades) {
+    const key = tradeText(trade) + (isSale(trade) ? '' : (trade.note ?? ''));
     const row = last.get(key);
-    if (row && row.odds.length && t.odds && t.level === row.levels.at(-1) + 1) {
-      row.levels.push(t.level);
-      row.odds.push(t.odds);
+    // Con otro "1 de cada" no se podría decir en una frase (oddsText).
+    if (row && row.odds.length && trade.odds?.[0] === row.odds[0][0] && trade.level === row.levels.at(-1) + 1) {
+      row.levels.push(trade.level);
+      row.odds.push(trade.odds);
     } else {
-      const next = { trade: t, levels: [t.level], odds: t.odds ? [t.odds] : [] };
+      const next = { trade: trade, levels: [trade.level], odds: trade.odds ? [trade.odds] : [] };
       last.set(key, next);
       rows.push(next);
     }

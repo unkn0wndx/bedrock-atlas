@@ -15,6 +15,7 @@ import QuickBar from './home/QuickBar.jsx';
 import { useLastPlace, useWorldNotes } from './home/use-world-notes.js';
 import './guides/kit/guides.css';
 import './home/home.css';
+import { perLanguage, t } from '../../../core/i18n/index.mjs';
 
 /**
  * @param {{
@@ -34,7 +35,7 @@ export default function HomeScreen({ world, params, dataVersion, onNavigate, onO
   return <WorldHome key={world.id} world={world} startText={params?.text ?? ''} dataVersion={dataVersion} onNavigate={onNavigate} />;
 }
 
-const HERE = { screen: 'home', label: 'Inicio' };
+const HERE = perLanguage(() => ({ screen: 'home', label: t('Inicio') }));
 
 function WorldHome({ world, startText, dataVersion, onNavigate }) {
   const phone = usePhoneLayout();
@@ -46,7 +47,7 @@ function WorldHome({ world, startText, dataVersion, onNavigate }) {
   const toMap = (intent = null) => onNavigate('map', { intent });
   const show = (pick) => toMap({ type: 'pick', pick });
   // En el teléfono la Guía no está abajo: lleva su propio regreso.
-  const openGuide = () => onNavigate('guide', { returnTo: phone ? HERE : null });
+  const openGuide = () => onNavigate('guide', { returnTo: phone ? HERE() : null });
   useBackHandler(searching, () => setText(''));
   const empty = notes.ready && !notes.error && !notes.marks.length && !notes.markers.length;
 
@@ -57,7 +58,7 @@ function WorldHome({ world, startText, dataVersion, onNavigate }) {
     />
   );
   const seguir = <ContinueCard world={world} place={place} notes={notes} onOpen={() => toMap()} />;
-  const guides = <GuidesCard onOpen={(id) => onNavigate('guide', { page: id, returnTo: HERE })} onAll={openGuide} />;
+  const guides = <GuidesCard onOpen={(id) => onNavigate('guide', { page: id, returnTo: HERE() })} onAll={openGuide} />;
   const activity = notes.ready && !notes.error && (
     <>
       {empty ? <StartCard onIntent={toMap} /> : <PendingCard marks={notes.marks} place={place} onShow={show} />}
@@ -68,7 +69,7 @@ function WorldHome({ world, startText, dataVersion, onNavigate }) {
   return (
     <div className="screen">
       <div className="page home" data-phone={phone || undefined}>
-        <h1 className={phone ? 'visually-hidden' : 'page-title'}>{phone ? 'Inicio' : '¿Qué quieres hacer?'}</h1>
+        <h1 className={phone ? 'visually-hidden' : 'page-title'}>{phone ? t('Inicio') : t('¿Qué quieres hacer?')}</h1>
         {phone && !searching && (
           <div className="home-top">
             <WorldSwitch world={world} onOpen={() => onNavigate('worlds')} />
@@ -81,7 +82,7 @@ function WorldHome({ world, startText, dataVersion, onNavigate }) {
         {!searching && !phone && bar}
         {!searching && notes.error && (
           <div className="notice notice-error" role="alert">
-            <span>No se pudieron leer tus marcas y marcadores: {notes.error}</span>
+            <span>{t('No se pudieron leer tus marcas y marcadores: {error}', { error: notes.error })}</span>
           </div>
         )}
         {!searching && (

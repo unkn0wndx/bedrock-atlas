@@ -5,9 +5,10 @@ import { normalizeGameVersion } from '../../../../core/worlds/game-version.mjs';
 import { compareVersions, gameVersionChoices, genForGame } from '../../api/generations.js';
 import { parseGameVersion, parseSeedInput, parseWorldName } from '../../api/validate.js';
 import { PLATFORM_LABELS } from '../../components/format.js';
+import { perLanguage, t } from '../../../../core/i18n/index.mjs';
 
 /** Dónde se puede jugar, en el orden del contrato. */
-export const PLATFORM_CHOICES = PLATFORMS.map((id) => ({ id, label: PLATFORM_LABELS[id] ?? id }));
+export const PLATFORM_CHOICES = perLanguage(() => PLATFORMS.map((id) => ({ id, label: PLATFORM_LABELS()[id] ?? id })));
 
 const STORAGE_PLATFORM = 'atlas.lastPlatform';
 
@@ -68,9 +69,11 @@ export function generationNote(genVersions, value) {
   if (!genVersions?.length || !read.ok) return null;
   const gen = genForGame(genVersions, read.version);
   if (!gen) return null;
-  if (!read.version) return `Sin la versión, el mapa se calculará con la generación más nueva que conoce la app (${gen}).`;
+  if (!read.version) return t('Sin la versión, el mapa se calculará con la generación más nueva que conoce la app ({gen}).', { gen });
   const isNewest = gen === genVersions[genVersions.length - 1] && compareVersions(read.version, gen) > 0;
-  return `El mapa se calculará con la generación ${gen}${isNewest ? ', la más nueva que conoce la app' : ''}.`;
+  return isNewest
+    ? t('El mapa se calculará con la generación {gen}, la más nueva que conoce la app.', { gen })
+    : t('El mapa se calculará con la generación {gen}.', { gen });
 }
 
 /** Campos del formulario de agregar, en el orden en que se ven: el foco va al primero con error. */
@@ -87,10 +90,10 @@ export function readAddForm({ platform, name, seed, version }, { wrongSeed = nul
   const n = parseWorldName(name);
   const s = parseSeedInput(seed);
   const v = readVersion(version);
-  if (!PLATFORMS.includes(platform)) errors.platform = 'Elige dónde juegas.';
+  if (!PLATFORMS.includes(platform)) errors.platform = t('Elige dónde juegas.');
   if (!n.ok) errors.name = n.error;
   if (!s.ok) errors.seed = s.error;
-  else if (wrongSeed != null && s.seed === wrongSeed) errors.seed = 'Es la misma semilla que ya tenía. Escribe la correcta.';
+  else if (wrongSeed != null && s.seed === wrongSeed) errors.seed = t('Es la misma semilla que ya tenía. Escribe la correcta.');
   if (!v.ok) errors.version = v.error;
   if (Object.keys(errors).length) return { errors, input: null };
   return { errors, input: { name: n.name, seed: s.seed, platform, gameVersion: v.version } };

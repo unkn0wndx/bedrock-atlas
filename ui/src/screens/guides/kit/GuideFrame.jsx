@@ -7,6 +7,7 @@ import { PixelIcon } from '../../../map/icons.jsx';
 import { NEWEST_GUIDE_VERSION, guideVersion } from '../../../../../core/guides/version.mjs';
 import { compareVersions } from '../../../../../core/worlds/game-version.mjs';
 import './guides.css';
+import { t } from '../../../../../core/i18n/index.mjs';
 
 /** La versión elegida a mano, por mundo: sigue al pasar a otra guía o volver del mapa, hasta cerrar la app. */
 const pickedVersions = new Map();
@@ -69,16 +70,15 @@ export default function GuideFrame({ title, lead, rows, version, back, children 
 function VersionPicker({ version, own, options, setVersion, worldName }) {
   return (
     <label className="field guide-version">
-      <span className="field-label">Versión del juego</span>
+      <span className="field-label">{t('Versión del juego')}</span>
       <select className="select" value={version} onChange={(e) => setVersion(e.target.value)}>
         {options.map((v) => (
           <option key={v} value={v}>
-            Bedrock {v}
-            {v === own && worldName ? ` · ${worldName}` : ''}
+            {v === own && worldName ? t('Bedrock {version} · {world}', { version: v, world: worldName }) : t('Bedrock {version}', { version: v })}
           </option>
         ))}
       </select>
-      {!own && worldName && <span className="field-help">“{worldName}” no tiene versión anotada.</span>}
+      {!own && worldName && <span className="field-help">{t('“{worldName}” no tiene versión anotada.', { worldName })}</span>}
     </label>
   );
 }

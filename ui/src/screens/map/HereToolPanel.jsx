@@ -14,11 +14,18 @@ import { markerName } from '../tools/text.js';
 import '../tools/tools.css';
 import { axis } from './ItemButton.jsx';
 import HereCompass from './HereCompass.jsx';
+import { isTouch } from './is-touch.js';
 import { focusToType } from './rescue-focus.js';
 import ToolPanelHead from './ToolPanelHead.jsx';
+import { t } from '../../../../core/i18n/index.mjs';
 
-const IN_DIM = { overworld: 'en la superficie', nether: 'en el Nether', end: 'en el End' };
-const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
+/** Dónde quedó "Tú" cuando se ve otra dimensión. */
+function lastPlaceText(me) {
+  const coords = `${axis('X', me.x)} · ${axis('Z', me.z)}`;
+  if (me.dim === 'nether') return t('Tu última posición es {coords} en el Nether.', { coords });
+  if (me.dim === 'end') return t('Tu última posición es {coords} en el End.', { coords });
+  return t('Tu última posición es {coords} en la superficie.', { coords });
+}
 
 /** X y Z de donde estás. Se mandan juntas, con Enter o el botón: así el mapa no salta a medio escribir. */
 function HereForm({ me, dim, onHere }) {
@@ -59,36 +66,34 @@ function HereForm({ me, dim, onHere }) {
   }
 
   return (
-    <form className="tools-point map-here-form" onSubmit={submit} ref={formRef} noValidate aria-label="Dónde estás">
+    <form className="tools-point map-here-form" onSubmit={submit} ref={formRef} noValidate aria-label={t('Dónde estás')}>
       <CoordFields
         x={text.x}
         z={text.z}
         onChange={(field, value) => {
-          setText((t) => ({ ...t, [field]: value }));
+          setText((prev) => ({ ...prev, [field]: value }));
           setFailed(false);
         }}
         describedBy={failed ? errorId : undefined}
       />
       <div className="map-tool-place">
-        <select className="tools-select" aria-label="Dimensión donde estás" value={where} onChange={(e) => setWhere(e.target.value)}>
-          {Object.entries(DIM_LABELS).map(([key, label]) => (
+        <select className="tools-select" aria-label={t('Dimensión donde estás')} value={where} onChange={(e) => setWhere(e.target.value)}>
+          {Object.entries(DIM_LABELS()).map(([key, label]) => (
             <option key={key} value={key}>
               {label}
             </option>
           ))}
         </select>
         <button type="submit" className="map-btn-primary">
-          {me ? 'Actualizar' : 'Ponerme aquí'}
+          {me ? t('Actualizar') : t('Ponerme aquí')}
         </button>
       </div>
       {me && me.dim !== dim && (
-        <p className="map-tool-note">
-          Tu última posición es {axis('X', me.x)} · {axis('Z', me.z)} {IN_DIM[me.dim]}.
-        </p>
+        <p className="map-tool-note">{lastPlaceText(me)}</p>
       )}
       {failed && (
         <p id={errorId} className="map-field-error" role="alert">
-          Escribe X y Z con números enteros, como 120 y -340.
+          {t('Escribe X y Z con números enteros, como 120 y -340.')}
         </p>
       )}
     </form>
@@ -119,16 +124,16 @@ export default function HereToolPanel({ tool, result, dim, markers, saving, onHe
   const marker = dest?.markerId ? markers.find((m) => m.id === dest.markerId) ?? null : null;
   const converted = result ? hereConvertedText(result, me) : null;
   return (
-    <aside className="map-panel map-tool-panel" aria-label="Estoy aquí">
+    <aside className="map-panel map-tool-panel" aria-label={t('Estoy aquí')}>
       <ToolPanelHead tool="here" onClose={onClose}>
-        Escribe la X y la Z que ves en el juego.
+        {t('Escribe la X y la Z que ves en el juego.')}
       </ToolPanelHead>
 
       <HereForm me={me} dim={dim} onHere={onHere} />
 
       {result && (
         <div className="map-measure-total map-tool-box" aria-live="polite">
-          <span className="map-label">Hasta {result.name}</span>
+          <span className="map-label">{t('Hasta {name}', { name: result.name })}</span>
           {result.travel && (
             <div className="map-here-way">
               {result.travel.distance > 0 && <HereCompass from={me} to={result.goal} />}
@@ -144,15 +149,15 @@ export default function HereToolPanel({ tool, result, dim, markers, saving, onHe
           {converted && <span className="map-measure-note">{converted}</span>}
         </div>
       )}
-      {dest?.death && <p className="map-tool-note">{DEATH_NOTE}</p>}
+      {dest?.death && <p className="map-tool-note">{DEATH_NOTE()}</p>}
 
       <fieldset className="tools-point">
-        <legend>Voy a</legend>
+        <legend>{t('Voy a')}</legend>
         <div className="map-tool-place">
           {dest?.type && <StructureIcon type={dest.type} size={16} />}
           <select
             className="tools-select"
-            aria-label="A dónde vas"
+            aria-label={t('A dónde vas')}
             value={marker ? marker.id : ''}
             onChange={(e) => {
               const m = markers.find((p) => p.id === e.target.value);
@@ -160,27 +165,27 @@ export default function HereToolPanel({ tool, result, dim, markers, saving, onHe
             }}
           >
             <option value="" disabled>
-              {dest ? destName(dest, null) : markers.length ? 'Elige un marcador…' : 'Elige en el mapa'}
+              {dest ? destName(dest, null) : markers.length ? t('Elige un marcador…') : t('Elige en el mapa')}
             </option>
             {markers.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.dim === 'overworld' ? markerName(m) : `${markerName(m)} (${DIM_LABELS[m.dim]})`}
+                {m.dim === 'overworld' ? markerName(m) : `${markerName(m)} (${DIM_LABELS()[m.dim]})`}
               </option>
             ))}
           </select>
           {dest && (
-            <button type="button" className="map-icon-btn" aria-label="Quitar el destino" title="Quitar el destino" onClick={() => onDest(null)}>
+            <button type="button" className="map-icon-btn" aria-label={t('Quitar el destino')} title={t('Quitar el destino')} onClick={() => onDest(null)}>
               <Icon name="close" size={18} />
             </button>
           )}
         </div>
         <button type="button" className="map-btn-secondary map-tool-pick" aria-pressed={waiting} onClick={onWait}>
           <Icon name="target" size={18} />
-          {waiting ? 'Toca el mapa…' : 'Elegir en el mapa'}
+          {waiting ? t('Toca el mapa…') : t('Elegir en el mapa')}
         </button>
         {waiting && (
           <p className="map-zone-hint" aria-live="polite">
-            Toca una estructura, un marcador o cualquier punto del mapa.
+            {t('Toca una estructura, un marcador o cualquier punto del mapa.')}
           </p>
         )}
       </fieldset>
@@ -190,20 +195,20 @@ export default function HereToolPanel({ tool, result, dim, markers, saving, onHe
           <div className="map-btn-row">
             <button type="button" className="map-btn-secondary" onClick={onSaveMarker}>
               <Icon name="pin" size={18} />
-              Guardar como marcador
+              {t('Guardar como marcador')}
             </button>
             <button type="button" className="map-btn-secondary" disabled={saving} onClick={onDied}>
               <MarkerChip marker={DEATH_STYLE} size={24} />
-              {saving ? 'Guardando…' : 'Morí aquí'}
+              {saving ? t('Guardando…') : t('Morí aquí')}
             </button>
           </div>
           <div className="map-btn-row">
             <button type="button" className="map-btn-secondary" onClick={onFocus}>
               <Icon name="target" size={18} />
-              Centrar
+              {t('Centrar')}
             </button>
             <button type="button" className="map-btn-ghost" onClick={onClear}>
-              Quitar «Tú» del mapa
+              {t('Quitar «Tú» del mapa')}
             </button>
           </div>
         </>
@@ -211,7 +216,7 @@ export default function HereToolPanel({ tool, result, dim, markers, saving, onHe
 
       <div className="map-btn-row">
         <button type="button" className="map-btn-secondary" onClick={onClose}>
-          Terminar
+          {t('Terminar')}
         </button>
       </div>
     </aside>

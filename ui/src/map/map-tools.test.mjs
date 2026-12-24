@@ -25,13 +25,13 @@ import {
 const ids = (items) => items.map((i) => i.id);
 
 test('cada herramienta declara lo que necesita el mapa', () => {
-  for (const t of MAP_TOOLS) {
+  for (const t of MAP_TOOLS()) {
     assert.ok(t.id && t.label && t.icon, t.id);
     assert.ok(Array.isArray(t.dims) && t.dims.length > 0, t.id);
     assert.ok(Array.isArray(t.points) && Array.isArray(t.menu), t.id);
     assert.equal(startTool(t.id)?.id, t.id, 'se puede abrir');
   }
-  assert.equal(new Set(MAP_TOOLS.map((t) => t.id)).size, MAP_TOOLS.length, 'ids únicos');
+  assert.equal(new Set(MAP_TOOLS().map((t) => t.id)).size, MAP_TOOLS().length, 'ids únicos');
   assert.equal(startTool('no-existe'), null);
 });
 
@@ -87,6 +87,16 @@ test('el atajo espera primero la salida, después la llegada y luego nada', () =
   assert.equal(pickPoint(startTool('nether'), { x: 1, z: 1 }, 'end').from, null, 'en el End no hay punto');
 });
 
+test('un doble clic no pone la salida y la llegada del atajo en el mismo bloque', () => {
+  for (const dim of ['overworld', 'nether']) {
+    const from = pickPoint(startTool('nether'), { x: 15, z: -15 }, dim);
+    assert.equal(pickPoint(from, { x: 15.4, z: -14.6 }, dim), from, dim);
+    assert.equal(pickPoint(from, { x: 16, z: -15 }, dim).waiting, null);
+  }
+  const to = setNetherPoint(startTool('nether'), 'to', { x: 5, z: 5 });
+  assert.equal(pickPoint(to, { x: 5, z: 5 }, 'overworld'), to);
+});
+
 test('poner la llegada primero hace esperar la salida; quitar un punto lo vuelve a pedir', () => {
   let t = setNetherPoint(startTool('nether'), 'to', { x: 5, z: 5 }, { markerId: 'm-2' });
   assert.equal(t.waiting, 'from');
@@ -127,6 +137,7 @@ test('los campos X y Z: solo hay punto con los dos enteros', () => {
   assert.equal(pointFromText({ x: '120', z: '' }), null);
   assert.equal(pointFromText({ x: '-', z: '5' }), null);
   assert.equal(pointFromText({ x: '1.5', z: '5' }), null);
+  assert.equal(pointFromText({ x: '3000000000', z: '5' }), null, 'fuera del mundo');
   assert.deepEqual(textFromPoint({ x: -16, z: 0 }), { x: '-16', z: '0' });
   assert.deepEqual(textFromPoint(null), { x: '', z: '' });
 });

@@ -18,11 +18,10 @@ import { BooksCard, TableCard } from './SourceCards.jsx';
 import { ANVIL_ICON, BOOK_ICON, GUIDE_ICON, LEVELS_ICON } from './icons.mjs';
 import { levels } from './text.js';
 import './enchanting.css';
-
-const { title, summary } = gameGuide('enchanting');
+import { perLanguage, t } from '../../../../../core/i18n/index.mjs';
 
 /** Versiones donde aparece algo de esta guía. */
-const MILESTONES = [...new Set([...Object.values(ITEMS), ...Object.values(ENCHANTMENTS)].flatMap((x) => x.since ?? []))];
+const MILESTONES = perLanguage(() => [...new Set([...Object.values(ITEMS()), ...Object.values(ENCHANTMENTS())].flatMap((x) => x.since ?? []))]);
 
 const openWith = (choices, params) => (knownItem(params.item) ? { ...choices, item: params.item } : choices);
 
@@ -30,7 +29,8 @@ const openWith = (choices, params) => (knownItem(params.item) ? { ...choices, it
  * @param {import('../registry.js').GuideProps} props  params: { item } de ITEMS ("sword")
  */
 export default function EnchantingGuide({ world, params, back, onFind, onOpenGuide }) {
-  const frame = useGuideVersion(world, MILESTONES);
+  const { title, summary } = gameGuide('enchanting');
+  const frame = useGuideVersion(world, MILESTONES());
   const { version } = frame;
   const [choices, change] = useGuideMemory(world?.id, 'enchanting', cleanChoices, params, openWith);
   const [picking, setPicking] = useState(false);
@@ -38,7 +38,7 @@ export default function EnchantingGuide({ world, params, back, onFind, onOpenGui
   const pickerRef = useRef(null);
   const focusNext = useRef(null);
 
-  const item = choices.item && inVersion(ITEMS[choices.item], version) ? choices.item : null;
+  const item = choices.item && inVersion(ITEMS()[choices.item], version) ? choices.item : null;
   const choice = choiceFor(choices, item);
   const picks = useMemo(() => picksIn(choice.picks, version), [choice.picks, version]);
   const plan = useMemo(() => anvilPlan(picks, choice.uses, choice.made), [picks, choice.uses, choice.made]);
@@ -63,9 +63,9 @@ export default function EnchantingGuide({ world, params, back, onFind, onOpenGui
 
   const books = booksNeeded(picks, version);
   const needs = [
-    ...books.map((b) => ({ id: b.id, label: `Libro de ${b.label}`, amount: b.amount > 1 ? b.amount : undefined, rows: BOOK_ICON, note: b.note, places: b.places })),
-    { id: 'anvil', label: 'Yunque', rows: ANVIL_ICON, note: '3 bloques de hierro y 4 lingotes: 31 lingotes en total. Se va gastando con el uso.' },
-    ...(plan?.possible ? [{ id: 'levels', label: levels(plan.total), rows: LEVELS_ICON, note: plan.steps.length > 1 ? `No los necesitas todos juntos: el paso más caro pide ${plan.maxStep}.` : 'Los del único paso.' }] : []),
+    ...books.map((b) => ({ id: b.id, label: t('Libro de {label}', { label: b.label }), amount: b.amount > 1 ? b.amount : undefined, rows: BOOK_ICON, note: b.note, places: b.places })),
+    { id: 'anvil', label: t('Yunque'), rows: ANVIL_ICON, note: t('3 bloques de hierro y 4 lingotes: 31 lingotes en total. Se va gastando con el uso.') },
+    ...(plan?.possible ? [{ id: 'levels', label: levels(plan.total), rows: LEVELS_ICON, note: plan.steps.length > 1 ? t('No los necesitas todos juntos: el paso más caro pide {maxStep}.', { maxStep: plan.maxStep }) : t('Los del único paso.') }] : []),
   ];
   const have = new Set([...choice.have, ...(choices.anvil ? ['anvil'] : [])]);
   const got = needs.filter((n) => have.has(n.id)).length;
@@ -105,10 +105,10 @@ export default function EnchantingGuide({ world, params, back, onFind, onOpenGui
           <section className="guide-card enchanting-needs" aria-labelledby="enchanting-needs">
             <div className="enchanting-card-head">
               <h2 id="enchanting-needs" className="guide-subtitle">
-                Lo que necesitas
+                {t('Lo que necesitas')}
               </h2>
               <span className="muted">
-                {got} de {needs.length}
+                {t('{done} de {total}||lo que ya tienes de una lista', { done: got, total: needs.length })}
               </span>
             </div>
             <CheckList items={needs} have={have} onToggle={(id) => change((c) => toggleHave(c, item, id))} world={world} onFind={onFind} />

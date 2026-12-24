@@ -7,7 +7,9 @@
        fuerte al azar, en una carpeta que tú eliges (fuera del repositorio).
     2. Guarda junto a la llave un archivo de texto con el alias y la contraseña.
     3. Sube los cuatro secretos que usa .github/workflows/release.yml:
-       ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS y ANDROID_KEY_PASSWORD.
+       ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS y ANDROID_KEY_PASSWORD,
+       y la huella de la llave en la variable ANDROID_CERT_SHA256. Si ya hay secretos, avisa y pide
+       confirmación antes de reemplazarlos.
        Con la herramienta gh si está instalada y con sesión; si no, te guía para pegarlos en la
        página de GitHub (copia cada valor al portapapeles, uno por uno).
 
@@ -33,6 +35,7 @@ param(
 $KeystoreName = 'bedrock-atlas-release.jks'
 $PasswordsName = 'bedrock-atlas-release-claves.txt'
 $KeyAlias = 'bedrock-atlas'
+$FingerprintVariable = 'ANDROID_CERT_SHA256'
 
 function Write-Step([string]$Text) {
     Write-Host ''
@@ -184,17 +187,53 @@ function Test-GhReady {
     return 'ready'
 }
 
-function Set-SecretsWithGh($Values, [string]$Repository) {
+# Antes de tocar los secretos: con otra llave, nadie podría instalar la versión nueva encima de la que
+# ya tiene. Devuelve $true si se puede seguir.
+function Confirm-SigningKey([string]$Repository, [string]$Fingerprint, [bool]$UseGh) {
+    Write-Host ''
+    if ($UseGh) {
+        $names = @(& gh secret list --repo $Repository --json name --jq '.[].name')
+        if ($LASTEXITCODE -ne 0) {
+            Write-Warn 'No pude revisar si el repositorio ya tiene los secretos de la firma.'
+        } elseif (-not ($names -match '^ANDROID_KEY')) {
+            return $true
+        } else {
+            Write-Warn 'El repositorio ya tiene los secretos de la firma, y se van a reemplazar.'
+        }
+        $published = & gh variable get $FingerprintVariable --repo $Repository 2>$null
+        if ($LASTEXITCODE -ne 0) { $published = $null }
+        if (-not $published) {
+            Write-Warn "No está la variable $FingerprintVariable, así que no puedo saber si es la misma llave."
+        } elseif (("$published" -replace '[^0-9A-Fa-f]', '') -eq ($Fingerprint -replace '[^0-9A-Fa-f]', '')) {
+            Write-Host 'Esta llave es la misma de las versiones publicadas.'
+        } else {
+            Write-Warn '¡CUIDADO! Esta llave NO es la de las versiones publicadas:'
+            Write-Warn "  la publicada: $published"
+        }
+    } else {
+        Write-Warn 'Si en GitHub ya están los secretos de la firma, vas a reemplazarlos.'
+    }
+    Write-Host "  la huella (SHA-256) de esta llave: $Fingerprint"
+    Write-Warn 'Si no es la llave con la que se firmaron las versiones anteriores, la versión nueva del APK'
+    Write-Warn 'no se podrá instalar encima de la app que ya está en los teléfonos.'
+    $answer = Read-Host 'Escribe REEMPLAZAR para seguir, o presiona Enter para no tocar nada'
+    return ("$answer".Trim() -eq 'REEMPLAZAR')
+}
+
+function Set-SecretsWithGh($Values, [string]$Repository, [string]$Fingerprint) {
     foreach ($name in $Values.Keys) {
         # --body=... va como un solo argumento: no pasa por la pantalla ni por un archivo.
         & gh secret set $name --repo $Repository "--body=$($Values[$name])"
         if ($LASTEXITCODE -ne 0) { return $false }
         Write-Host "  Listo: $name"
     }
+    & gh variable set $FingerprintVariable --repo $Repository "--body=$Fingerprint"
+    if ($LASTEXITCODE -eq 0) { Write-Host "  Listo: $FingerprintVariable (variable)" }
+    else { Write-Warn "No pude guardar la variable $FingerprintVariable. Créala en GitHub con esta huella: $Fingerprint" }
     return $true
 }
 
-function Set-SecretsByHand($Values, [string]$Repository) {
+function Set-SecretsByHand($Values, [string]$Repository, [string]$Fingerprint) {
     $url = 'la página del repositorio en GitHub'
     if ($Repository) { $url = "https://github.com/$Repository/settings/secrets/actions" }
     Write-Host 'Vamos a pegarlos a mano en GitHub:'
@@ -213,6 +252,10 @@ function Set-SecretsByHand($Values, [string]$Repository) {
     }
     [void](Read-Host 'Cuando hayas guardado los cuatro, presiona Enter para limpiar el portapapeles')
     Set-Clipboard -Value ' '
+    Write-Host ''
+    Write-Host 'Por último, en esa misma página, en la pestaña «Variables»: «New repository variable» con el nombre'
+    Write-Host "$FingerprintVariable y este valor (es público):"
+    Write-Host "  $Fingerprint"
 }
 
 function Invoke-SigningSetup {
@@ -280,7 +323,8 @@ function Invoke-SigningSetup {
             exit 1
         }
     }
-    if (-not (Get-KeystoreFingerprint $keytool $keystorePath $passwords['ANDROID_KEY_ALIAS'] $passwords['ANDROID_KEYSTORE_PASSWORD'])) {
+    $fingerprint = Get-KeystoreFingerprint $keytool $keystorePath $passwords['ANDROID_KEY_ALIAS'] $passwords['ANDROID_KEYSTORE_PASSWORD']
+    if (-not $fingerprint) {
         Write-Warn 'La contraseña del archivo de claves no abre la llave. Revisa que sean el par correcto.'
         exit 1
     }
@@ -297,13 +341,18 @@ function Invoke-SigningSetup {
         $remote = & git -C $repoRoot remote get-url origin
         $repository = Get-RepoSlug "$remote"
     }
+    $gh = Test-GhReady
+    $useGh = ($gh -eq 'ready') -and [bool]$repository
+    if (-not (Confirm-SigningKey $repository $fingerprint $useGh)) {
+        Write-Step 'No cambié nada en GitHub.'
+        return
+    }
     $values = Get-SecretValues $keystorePath $passwords
 
     Write-Step "Subiendo los secretos a GitHub ($repository)…"
-    $gh = Test-GhReady
     $done = $false
-    if ($gh -eq 'ready' -and $repository) {
-        $done = Set-SecretsWithGh $values $repository
+    if ($useGh) {
+        $done = Set-SecretsWithGh $values $repository $fingerprint
         if (-not $done) { Write-Warn 'gh no pudo subir los secretos (¿tu cuenta puede cambiar la configuración del repositorio?).' }
     } elseif ($gh -eq 'missing') {
         Write-Host 'No está instalada la herramienta gh de GitHub. Para la próxima vez (opcional):'
@@ -314,7 +363,7 @@ function Invoke-SigningSetup {
         Write-Host 'gh está instalada pero sin sesión. Corre «gh auth login» y vuelve a correr este script,'
         Write-Host 'o sigue aquí y los pegas a mano.'
     }
-    if (-not $done) { Set-SecretsByHand $values $repository }
+    if (-not $done) { Set-SecretsByHand $values $repository $fingerprint }
     $values = $null
 
     Write-Step 'Listo.'

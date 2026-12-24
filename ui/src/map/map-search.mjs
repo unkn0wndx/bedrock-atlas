@@ -12,6 +12,10 @@
 
 import { STRUCTURE_TYPES, isListedType, typeInfo } from './structure-types.mjs';
 import { distance } from './view.mjs';
+import { foldText, wordForms } from '../../../core/guides/search-text.mjs';
+import { perLanguage, t } from '../../../core/i18n/index.mjs';
+
+export { foldText };
 
 /** El borde del mundo está a 30 millones de bloques. */
 const MAX_COORD = 30_000_000;
@@ -47,45 +51,30 @@ export function parseCoords(text) {
   return { x, y: py === '~' ? null : block(py), z };
 }
 
-/** Texto sin acentos ni mayúsculas, para comparar. */
-export function foldText(text) {
-  return String(text ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
-
 /** Otros nombres con los que se busca un tipo. El del motor (en inglés) también sirve. */
-const OTHER_NAMES = {
-  desert_pyramid: 'pirámide',
-  jungle_pyramid: 'pirámide jungla',
-  pillager_outpost: 'torre',
-  swamp_hut: 'casa pantano',
-  monument: 'templo océano guardianes',
-  mansion: 'illagers',
-  stronghold: 'portal end',
-  trial_chambers: 'pruebas',
-  mineshaft: 'minas',
-  shipwreck: 'barco hundido',
-  ancient_city: 'warden',
-  ocean_ruin: 'océano',
-};
-const SMALL_WORDS = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'en', 'un', 'una', 'the', 'of']);
+const OTHER_NAMES = perLanguage(() => ({
+  desert_pyramid: t('pirámide'),
+  jungle_pyramid: t('pirámide jungla'),
+  pillager_outpost: t('torre'),
+  swamp_hut: t('casa pantano'),
+  monument: t('templo océano guardianes'),
+  mansion: t('illagers'),
+  stronghold: t('portal end'),
+  trial_chambers: t('pruebas'),
+  mineshaft: t('minas'),
+  shipwreck: t('barco hundido'),
+  ancient_city: t('warden'),
+  ocean_ruin: t('océano'),
+}));
+/** Las que sobran en cualquiera de los idiomas de la app. */
+const SMALL_WORDS = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'en', 'un', 'una', 'the', 'of', 'le', 'les', 'l', 'd', 'du', 'des', 'do', 'da', 'dos', 'das']);
 
 const wordsOf = (text) =>
   foldText(text)
     .split(/[^a-z0-9]+/)
     .filter((w) => w && !SMALL_WORDS.has(w));
 
-/** La palabra y su singular: "aldeas" también busca "aldea", y "mansiones", "mansion". */
-function forms(word) {
-  const out = [word];
-  if (word.length > 4 && word.endsWith('es')) out.push(word.slice(0, -2));
-  if (word.length > 3 && word.endsWith('s')) out.push(word.slice(0, -1));
-  return out;
-}
-
-const matchesAll = (terms, words) => terms.every((t) => forms(t).some((f) => words.some((w) => w.startsWith(f))));
+const matchesAll = (terms, words) => terms.every((term) => wordForms(term).some((f) => words.some((w) => w.startsWith(f))));
 
 /**
  * Qué tan bien coincide lo escrito con un nombre: 2 por el nombre mismo, 1 por otras palabras
@@ -104,7 +93,7 @@ export function matchName(text, label, others = '') {
 
 /** Otras palabras con las que se busca un tipo de estructura, con el nombre del motor. */
 export function otherTypeNames(type) {
-  return `${OTHER_NAMES[type] ?? ''} ${type.replaceAll('_', ' ')}`;
+  return `${OTHER_NAMES()[type] ?? ''} ${type.replaceAll('_', ' ')}`;
 }
 
 /**
@@ -153,20 +142,20 @@ export function typeSections(text, { types, enabled, farTypes, items, center }) 
     const base = { type, label, note: null, action: null, results: all.slice(0, MAX_PER_TYPE), total: all.length };
     if (all.length) {
       const extra = all.length - base.results.length;
-      return { ...base, state: /** @type {const} */ ('visible'), note: extra ? `Y ${extra} más en esta parte del mapa.` : null };
+      return { ...base, state: /** @type {const} */ ('visible'), note: extra ? t('Y {extra} más en esta parte del mapa.', { extra }) : null };
     }
-    if (!enabled.has(type)) return { ...base, state: /** @type {const} */ ('hidden'), note: 'Está oculto en el mapa.', action: /** @type {const} */ ('show-type') };
-    if (farTypes.has(type)) return { ...base, state: /** @type {const} */ ('far'), note: 'Acércate para ver dónde hay.' };
-    return { ...base, state: /** @type {const} */ ('none'), note: 'No hay en esta parte del mapa: aléjate o muévete.' };
+    if (!enabled.has(type)) return { ...base, state: /** @type {const} */ ('hidden'), note: t('Está oculto en el mapa.'), action: /** @type {const} */ ('show-type') };
+    if (farTypes.has(type)) return { ...base, state: /** @type {const} */ ('far'), note: t('Acércate para ver dónde hay.') };
+    return { ...base, state: /** @type {const} */ ('none'), note: t('No hay en esta parte del mapa: aléjate o muévete.') };
   });
   // Un tipo que existe pero en otra dimensión: mejor decirlo que "sin resultados".
   const labels = new Set(sections.map((s) => s.label));
-  const others = Object.keys(STRUCTURE_TYPES).filter((t) => !here.has(t) && isListedType(t));
+  const others = Object.keys(STRUCTURE_TYPES()).filter((type) => !here.has(type) && isListedType(type));
   for (const type of types.length ? matchTypes(text, others) : []) {
     const label = typeInfo(type).label;
     if (labels.has(label)) continue;
     labels.add(label);
-    sections.push({ type, label, state: 'elsewhere', note: 'No hay en esta dimensión.', action: null, results: [], total: 0 });
+    sections.push({ type, label, state: 'elsewhere', note: t('No hay en esta dimensión.'), action: null, results: [], total: 0 });
   }
   return sections.slice(0, MAX_TYPES);
 }

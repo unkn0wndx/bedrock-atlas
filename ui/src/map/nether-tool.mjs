@@ -18,6 +18,7 @@
 
 import { PORTAL_PLACEMENT_RADIUS, distance, planNetherShortcut, toNether } from '../../../core/tools/index.mjs';
 import { formatBlocks } from './measure.mjs';
+import { t, tn } from '../../../core/i18n/index.mjs';
 
 /** @typedef {import('../../../core/tools/nether.mjs').NetherShortcut} NetherShortcut */
 /** @typedef {import('../../../core/tools/nether.mjs').KnownPortal} KnownPortal */
@@ -93,12 +94,14 @@ export function netherToolPlan(tool, knownPortals = []) {
   return planShortcut(tool.from, tool.to, knownPortals);
 }
 
+/** "Portal de Base". Si el lugar ya se llama portal ("Portail", en francés), se queda igual. */
+export const portalOf = (place) => (/^(portal|portail)\b/i.test(place) ? place : t('Portal de {place}', { place }));
+
 /** Nombre del marcador de un portal: el del lugar de su lado del viaje, si se sabe. */
 export function portalName(side, names = {}) {
   const place = (side === 'from' ? names.fromName : names.toName)?.trim();
-  if (!place) return side === 'from' ? 'Portal de salida' : 'Portal de llegada';
-  const name = /^portal\b/i.test(place) ? place : `Portal de ${place}`;
-  return name.slice(0, 100);
+  if (!place) return side === 'from' ? t('Portal de salida') : t('Portal de llegada');
+  return portalOf(place).slice(0, 100);
 }
 
 /**
@@ -116,19 +119,23 @@ export function portalMarkersToSave(planned, matches, names = {}) {
 
 /** Lo que dice el panel junto al botón de guardar (sin botón, si ya los tienes). */
 export function portalSaveHint(toSave) {
-  if (!toSave.length) return 'Ya tienes los portales de este viaje en tus marcadores.';
+  if (!toSave.length) return t('Ya tienes los portales de este viaje en tus marcadores.');
   const nether = toSave.filter((m) => m.dim === 'nether').length;
   const surface = toSave.length - nether;
-  const parts = [];
-  if (surface) parts.push(`${surface} en la superficie`);
-  if (nether) parts.push(`${nether} en el Nether`);
-  return `Se ${toSave.length === 1 ? 'guarda 1 marcador' : `guardan ${toSave.length} marcadores`}: ${parts.join(' y ')}.`;
+  if (!nether) return tn(surface, 'Se guarda {n} marcador: {n} en la superficie.', 'Se guardan {n} marcadores: {n} en la superficie.');
+  if (!surface) return tn(nether, 'Se guarda {n} marcador: {n} en el Nether.', 'Se guardan {n} marcadores: {n} en el Nether.');
+  return t('Se guardan {count} marcadores: {surface} en la superficie y {nether} en el Nether.', { count: toSave.length, surface, nether });
 }
 
 /** Aviso después de guardar. */
 export function portalsSavedNotice(count) {
-  if (!count) return 'Ya tenías estos portales en tus marcadores';
-  return count === 1 ? 'Se guardó 1 portal en tus marcadores' : `Se guardaron ${count} portales en tus marcadores`;
+  if (!count) return t('Ya tenías estos portales en tus marcadores');
+  return tn(count, 'Se guardó {n} portal en tus marcadores', 'Se guardaron {n} portales en tus marcadores');
+}
+
+/** Aviso si algo falló a la mitad: los que sí se guardaron se quedan. */
+export function portalsPartlySavedNotice(count) {
+  return tn(count, 'Se guardó {n} portal en tus marcadores. Los demás no', 'Se guardaron {n} portales en tus marcadores. Los demás no');
 }
 
 /**
@@ -139,8 +146,8 @@ export function netherCopyText(planned) {
   const at = Object.fromEntries(planned.map((p) => [p.role, p]));
   const c = (p) => `X ${p.x}, Z ${p.z}`;
   return [
-    `Portal de salida: superficie ${c(at.origin)} · Nether ${c(at.entry)}`,
-    `Portal de llegada: Nether ${c(at.exit)} · superficie ${c(at.arrival)}`,
+    t('Portal de salida: superficie {origin} · Nether {entry}', { origin: c(at.origin), entry: c(at.entry) }),
+    t('Portal de llegada: Nether {exit} · superficie {arrival}', { exit: c(at.exit), arrival: c(at.arrival) }),
   ].join('\n');
 }
 
@@ -171,15 +178,15 @@ export function netherShapes(tool, plan, dim) {
     if (tool.from && tool.to) {
       shapes.push({ kind: 'line', id: 'surface', from: tool.from, to: tool.to, variant: 'surface', label: plan ? formatBlocks(plan.overworldDistance) : null });
     }
-    if (tool.from) shapes.push({ kind: 'point', id: 'from', x: tool.from.x, z: tool.from.z, variant: 'portal', label: 'Desde' });
-    if (tool.to) shapes.push({ kind: 'point', id: 'to', x: tool.to.x, z: tool.to.z, variant: 'target', label: 'Hasta' });
-    if (plan) shapes.push({ kind: 'point', id: 'arrival', x: plan.arrival.x, z: plan.arrival.z, variant: 'portal', label: 'Sales aquí' });
+    if (tool.from) shapes.push({ kind: 'point', id: 'from', x: tool.from.x, z: tool.from.z, variant: 'portal', label: t('Desde') });
+    if (tool.to) shapes.push({ kind: 'point', id: 'to', x: tool.to.x, z: tool.to.z, variant: 'target', label: t('Hasta') });
+    if (plan) shapes.push({ kind: 'point', id: 'arrival', x: plan.arrival.x, z: plan.arrival.z, variant: 'portal', label: t('Sales aquí') });
   } else if (dim === 'nether') {
     const a = tool.from ? toNether(tool.from) : null;
     const b = tool.to ? toNether(tool.to) : null;
     if (a && b) shapes.push({ kind: 'line', id: 'nether', from: a, to: b, variant: 'nether', label: plan ? formatBlocks(plan.netherDistance) : null });
-    if (a) shapes.push({ kind: 'point', id: 'entry', x: a.x, z: a.z, variant: 'nether-portal', label: 'Apareces aquí' });
-    if (b) shapes.push({ kind: 'point', id: 'exit', x: b.x, z: b.z, variant: 'nether-portal', label: 'Construye aquí' });
+    if (a) shapes.push({ kind: 'point', id: 'entry', x: a.x, z: a.z, variant: 'nether-portal', label: t('Apareces aquí') });
+    if (b) shapes.push({ kind: 'point', id: 'exit', x: b.x, z: b.z, variant: 'nether-portal', label: t('Construye aquí') });
   }
   return shapes;
 }
@@ -188,10 +195,10 @@ export function netherShapes(tool, plan, dim) {
 export function netherSummary(tool, plan) {
   if (plan) {
     return plan.saved > 0
-      ? `Atajo por el Nether: te ahorras ${formatBlocks(plan.saved)}`
-      : `Atajo por el Nether: ${formatBlocks(plan.netherDistance)} por el Nether`;
+      ? t('Atajo por el Nether: te ahorras {saved}', { saved: formatBlocks(plan.saved) })
+      : t('Atajo por el Nether: {distance} por el Nether', { distance: formatBlocks(plan.netherDistance) });
   }
-  if (tool?.waiting === 'from') return 'Atajo por el Nether: toca o escribe la salida';
-  if (tool?.waiting === 'to') return 'Atajo por el Nether: toca o escribe el destino';
-  return 'Atajo por el Nether: elige los dos puntos';
+  if (tool?.waiting === 'from') return t('Atajo por el Nether: toca o escribe la salida');
+  if (tool?.waiting === 'to') return t('Atajo por el Nether: toca o escribe el destino');
+  return t('Atajo por el Nether: elige los dos puntos');
 }

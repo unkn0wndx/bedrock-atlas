@@ -64,6 +64,10 @@ test('armar y volver a leer un archivo deja los mismos datos', () => {
   assert.ok(parsed.snapshots[0].png instanceof Uint8Array);
   assert.deepEqual([...parsed.snapshots[0].png], [...PNG]);
   assert.deepEqual(worldFileCounts(parsed), { marks: 2, markers: 2, snapshots: 1 });
+  // Las que están sin revisar y sin nota viajan, pero no son anotaciones.
+  const bare = parseWorldFile(tampered((f) => f.marks.push(mark({ predX: 999, status: 'unchecked', note: null }), mark({ predX: 998, status: 'unchecked', note: 'Volver' }))));
+  assert.equal(bare.marks.length, 4);
+  assert.equal(worldFileCounts(bare).marks, 3);
   // También se lee desde los bytes, con o sin BOM.
   const bytes = new TextEncoder().encode(`\uFEFF${text}`);
   assert.deepEqual(parseWorldFile(bytes).world, world);
@@ -108,7 +112,7 @@ test('la seed debe ser un entero de 64 bits escrito como texto', () => {
 });
 
 test('estados, dimensiones y categorías deben ser de la lista del contrato', () => {
-  assert.throws(() => parseWorldFile(tampered((f) => (f.marks[0].status = 'perdida'))), /marca 1 \(village\): estado: "perdida" no es una opción válida/);
+  assert.throws(() => parseWorldFile(tampered((f) => (f.marks[0].status = 'perdida'))), /El archivo tiene un error en la marca 1 \(village\)\. Estado: "perdida" no es una opción válida/);
   assert.throws(() => parseWorldFile(tampered((f) => (f.marks[1].dim = 'aether'))), /marca 2 .*dimensión/i);
   assert.throws(() => parseWorldFile(tampered((f) => (f.markers[1].category = 'tesoro'))), /marcador 2 \(«Bodega»\).*categoría/i);
   assert.throws(() => parseWorldFile(tampered((f) => (f.snapshots[0].dim = 'cielo'))), /foto 1.*dimensión/i);
@@ -121,19 +125,22 @@ test('revisa cada marca, marcador y foto', () => {
     [(f) => (f.marks[1].realX = null), /movida necesita/],
     [(f) => (f.marks[0].updatedAt = 'ayer'), /fecha ISO/],
     [(f) => (f.marks[0].updatedAt = 'December 17, 1995 03:24:00'), /fecha ISO/],
+    [(f) => (f.marks[0].updatedAt = '9999-12-31T23:59:59.999Z'), /fecha no es posible/],
+    [(f) => (f.marks[0].updatedAt = '0000-01-01T00:00:00+12:00'), /fecha no es posible/],
     [(f) => (f.marks[0].genVersion = ''), /generación/],
     [(f) => f.marks.push(f.marks[0]), /dos marcas de la misma estructura/],
-    [(f) => (f.markers[0].name = '   '), /nombre del marcador/],
+    [(f) => (f.markers[0].name = '   '), /Nombre del marcador: falta/],
+    [(f) => (f.markers[0] = 'cofre'), /en el marcador 1\. Faltan los datos/],
     [(f) => (f.markers[0].id = '../otro'), /id del marcador/],
     [(f) => (f.markers[1].id = 'marker-1'), /dos marcadores con el mismo id/],
-    [(f) => (f.markers[0].x = '10'), /la X debe ser un número entero/],
+    [(f) => (f.markers[0].x = '10'), /X: debe ser un número entero/],
     [(f) => (f.snapshots[0].png = 'no es base64!'), /imagen de la foto está dañada/],
     [(f) => (f.snapshots[0].png = encodeBase64(Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8, 9))), /PNG/],
     [(f) => (f.snapshots[0].scale = 0), /escala/],
-    [(f) => delete f.markers, /falta la lista de los marcadores/],
-    [(f) => (f.marks = {}), /falta la lista de las marcas/],
-    [(f) => (f.exportedAt = null), /fecha de exportación/],
-    [(f) => (f.world.name = ''), /nombre del mundo/],
+    [(f) => delete f.markers, /falta la lista "markers"/],
+    [(f) => (f.marks = {}), /falta la lista "marks"/],
+    [(f) => (f.exportedAt = null), /Fecha de exportación/],
+    [(f) => (f.world.name = ''), /Nombre del mundo: falta/],
     [(f) => (f.world.genVersion = null), /generación/],
   ];
   for (const [change, error] of cases) assert.throws(() => parseWorldFile(tampered(change)), error, change.toString());
@@ -177,6 +184,9 @@ test('el nombre de un mundo importado no repite uno existente', () => {
   // Un mundo que ya era importado no junta dos "(importado)".
   assert.equal(importedWorldName('Isla (importado)', ['Isla', 'Isla (importado)']), 'Isla (importado 2)');
   assert.equal(importedWorldName('Isla (importado 2)', ['Isla (importado 2)']), 'Isla (importado)');
+  // Otro paréntesis es parte del nombre.
+  assert.equal(importedWorldName('Isla (norte)', ['Isla (norte)']), 'Isla (norte) (importado)');
+  assert.equal(importedWorldName('Isla (2)', ['Isla (2)']), 'Isla (2) (importado)');
   const long = 'x'.repeat(100);
   const name = importedWorldName(long, [long]);
   assert.equal(name.length, 100);

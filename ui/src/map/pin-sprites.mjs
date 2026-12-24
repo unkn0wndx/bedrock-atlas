@@ -21,7 +21,7 @@ const STATUS_MARKS = {
 /** Colores de cada estado leídos de tokens.css ([data-status]). */
 export function readStatusColors(host) {
   const out = {};
-  for (const { key } of STATUS_INFO) {
+  for (const { key } of STATUS_INFO()) {
     const el = document.createElement('span');
     el.dataset.status = key;
     host.appendChild(el);
@@ -150,7 +150,7 @@ export function ringParts(members) {
   for (const m of members) counts.set(m.status, (counts.get(m.status) ?? 0) + 1);
   const out = [];
   let from = 0;
-  for (const { key } of STATUS_INFO) {
+  for (const { key } of STATUS_INFO()) {
     const n = counts.get(key);
     if (!n) continue;
     const to = from + n / members.length;

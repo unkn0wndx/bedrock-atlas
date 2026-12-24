@@ -26,7 +26,7 @@ const allTexts = (t) => [t.title, t.gain, t.levelWhy, t.team ?? '', ...t.stages.
 const words = (texts) => texts.join(' ').split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
 
 test('están los destinos que se pidieron, sin repetir ids', () => {
-  const ids = TRIPS.map((t) => t.id);
+  const ids = TRIPS().map((t) => t.id);
   assert.equal(new Set(ids).size, ids.length);
   for (const id of ['nether', 'fortress', 'bastion', 'end', 'end_city', 'monument', 'trial_chambers', 'ancient_city', 'mansion', 'wither', 'raid', 'treasure']) {
     assert.ok(tripById(id), id);
@@ -34,8 +34,8 @@ test('están los destinos que se pidieron, sin repetir ids', () => {
 });
 
 test('cada destino está completo y sus listas usan objetos que existen', () => {
-  for (const t of TRIPS) {
-    assert.ok(LEVELS[t.level] && t.levelWhy && t.gain && t.gains.length, t.id);
+  for (const t of TRIPS()) {
+    assert.ok(LEVELS()[t.level] && t.levelWhy && t.gain && t.gains.length, t.id);
     assert.equal(new Set(t.stages.map((s) => s.id)).size, t.stages.length, t.id);
     for (const s of t.stages) {
       const where = `${t.id}/${s.id}`;
@@ -43,19 +43,19 @@ test('cada destino está completo y sus listas usan objetos que existen', () => 
       assert.ok(s.pack.some((p) => !p.help), `${where}: sin nada indispensable`);
       assert.ok(!s.after || tripById(s.after), where);
       for (const p of s.pack) {
-        assert.ok(ITEMS[p.item], `${where}: ${p.item}`);
+        assert.ok(ITEMS()[p.item], `${where}: ${p.item}`);
         assert.ok(p.why, `${where}: ${p.item}`);
         assert.ok(p.amount === undefined || (Number.isInteger(p.amount) && p.amount > 1), `${where}: ${p.item}`);
         assert.ok(!p.trip || (tripById(p.trip) && p.trip !== t.id), `${where}: ${p.item}`);
       }
     }
   }
-  const used = new Set(TRIPS.flatMap((t) => t.stages.flatMap((s) => s.pack.map((p) => p.item))));
-  assert.deepEqual(Object.keys(ITEMS).filter((id) => !used.has(id)), []);
+  const used = new Set(TRIPS().flatMap((t) => t.stages.flatMap((s) => s.pack.map((p) => p.item))));
+  assert.deepEqual(Object.keys(ITEMS()).filter((id) => !used.has(id)), []);
 });
 
 test('los enlaces a otras guías llevan algo que esas guías entienden', () => {
-  for (const [id, item] of Object.entries(ITEMS)) {
+  for (const [id, item] of Object.entries(ITEMS())) {
     assert.ok(KINDS.includes(item.kind), id);
     if (item.kind === 'potions') assert.equal(item.link?.id, 'potions', id);
     if (!item.link) continue;
@@ -65,7 +65,7 @@ test('los enlaces a otras guías llevan algo que esas guías entienden', () => {
 });
 
 test('cada etapa se lee en menos de un minuto', () => {
-  for (const t of TRIPS) {
+  for (const t of TRIPS()) {
     for (const party of ['solo', 'team']) {
       const plan = tripPlan(t.id, '26.70', party);
       for (const s of plan.stages) {
@@ -78,7 +78,7 @@ test('cada etapa se lee en menos de un minuto', () => {
 });
 
 test('los textos: frases completas, sin raya ni la palabra en inglés para la semilla', () => {
-  for (const t of TRIPS) {
+  for (const t of TRIPS()) {
     for (const text of allTexts(t)) assert.doesNotMatch(text, /[—–]|\bseed\b|\s{2}/i, text);
     for (const l of lineArrays(t).flat()) assert.match(typeof l === 'string' ? l : l.text, /[.:]$/);
     for (const s of t.stages) for (const p of s.pack) assert.match(p.why, /\.$/, p.why);
@@ -86,7 +86,7 @@ test('los textos: frases completas, sin raya ni la palabra en inglés para la se
 });
 
 test('lo que cambió de una versión a otra: siempre se ve una sola de las dos, sin huecos', () => {
-  for (const t of TRIPS) {
+  for (const t of TRIPS()) {
     for (const lines of lineArrays(t)) {
       for (const l of lines.filter((x) => x.until)) {
         const next = lines.filter((x) => x.since && compareVersions(x.since, l.until) > 0);
@@ -141,10 +141,10 @@ test('ir con más gente solo cambia lo que de verdad cambia', () => {
 });
 
 test('lo indispensable va aparte y en orden: equipo, comida, bloques, pociones y útiles', () => {
-  for (const t of TRIPS) {
+  for (const t of TRIPS()) {
     for (const s of tripPlan(t.id, '26.70', 'solo').stages) {
       for (const list of [s.must, s.help]) {
-        const kinds = list.map((r) => KINDS.indexOf(ITEMS[r.item].kind));
+        const kinds = list.map((r) => KINDS.indexOf(ITEMS()[r.item].kind));
         assert.deepEqual(kinds, [...kinds].sort((a, b) => a - b), `${t.id}/${s.id}`);
       }
     }

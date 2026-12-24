@@ -6,6 +6,7 @@ import { biomesFor } from './biomes.mjs';
 import { deathName, DEATH_STYLE } from './here-tool.mjs';
 import { setNearest, toolAvailable, toolDef } from './map-tools.mjs';
 import { targetLabel } from './nearest-tool.mjs';
+import { perLanguage, t } from '../../../core/i18n/index.mjs';
 
 /**
  * @typedef {'overworld'|'nether'|'end'} Dim
@@ -26,16 +27,17 @@ import { targetLabel } from './nearest-tool.mjs';
 export const INTENT_TYPES = Object.freeze(['tool', 'pick', 'marker', 'death', 'goto', 'search', 'filters', 'layer', 'unchecked', 'zone', 'point-menu']);
 
 /** Las capas que se prenden desde otra pantalla: en qué dimensión y qué se avisa. */
-export const INTENT_LAYERS = Object.freeze({
-  grid: { dim: null, notice: 'La cuadrícula ya se ve. Se quita en Filtros.' },
-  slimes: { dim: 'overworld', notice: 'Los chunks de slimes ya se ven. Se quitan en Filtros.' },
-});
+export const INTENT_LAYERS = perLanguage(() => Object.freeze({
+  grid: { dim: null, notice: t('La cuadrícula ya se ve. Se quita en Filtros.') },
+  terrain: { dim: 'overworld', notice: t('El relieve ya se ve. Se quita en Filtros.') },
+  slimes: { dim: 'overworld', notice: t('Los chunks de slimes ya se ven. Se quitan en Filtros.') },
+}));
 
 /** Lo que se avisa al abrir, si no salta a la vista qué cambió o qué sigue. */
 export function intentNotice(intent) {
-  if (intent.type === 'layer') return INTENT_LAYERS[intent.layer]?.notice ?? null;
-  if (intent.type === 'unchecked') return 'Solo se ve lo que falta revisar. Para ver lo demás, toca «Mostrar todas» abajo del mapa.';
-  if (intent.type === 'zone') return 'Toca una estructura del mapa o de la lista.';
+  if (intent.type === 'layer') return INTENT_LAYERS()[intent.layer]?.notice ?? null;
+  if (intent.type === 'unchecked') return t('Solo se ve lo que falta revisar. Para ver lo demás, toca «Mostrar todas» abajo del mapa.');
+  if (intent.type === 'zone') return t('Toca una estructura del mapa o de la lista.');
   return null;
 }
 
@@ -55,7 +57,7 @@ export function deathDraft(me, dim, now) {
     x: me?.x ?? null,
     y: null,
     z: me?.z ?? null,
-    hint: me ? 'X y Z son tu última posición en «Estoy aquí»: cámbialas si moriste en otro lado.' : 'Si no recuerdas el punto exacto, pon uno cercano.',
+    hint: me ? t('X y Z son tu última posición en «Estoy aquí»: cámbialas si moriste en otro lado.') : t('Si no recuerdas el punto exacto, pon uno cercano.'),
   };
 }
 
@@ -73,7 +75,7 @@ export function findIntent({ kind, id, dim }) {
  */
 export function intentDim(intent, dim) {
   if (intent.dim) return intent.dim;
-  if (intent.type === 'layer') return INTENT_LAYERS[intent.layer]?.dim ?? dim;
+  if (intent.type === 'layer') return INTENT_LAYERS()[intent.layer]?.dim ?? dim;
   if (intent.type === 'tool' && !toolAvailable(intent.tool, dim)) return toolDef(intent.tool)?.dims[0] ?? dim;
   return dim;
 }
@@ -85,18 +87,15 @@ export function intentDim(intent, dim) {
  */
 export function targetProblem(target, { dim, genVersion, types }) {
   const known = target.kind === 'biome' ? biomesFor(dim, genVersion).includes(target.id) : types.includes(target.id);
-  return known ? null : `El mapa de este mundo es de la generación ${genVersion} y ahí no hay “${targetLabel(target)}”.`;
+  return known ? null : t('El mapa de este mundo es de la generación {genVersion} y ahí no hay “{target}”.', { genVersion, target: targetLabel(target) });
 }
 
 /**
- * Cómo abre la herramienta: "Lo más cercano" busca desde "Tú" si ya dijiste dónde estás.
+ * Cómo abre la herramienta: "Lo más cercano", con lo que se busca ya elegido.
  * @param {ToolIntent} intent
- * @param {Dim} dim
- * @param {import('./map-tools.mjs').Place|null} me
  * @returns {((tool: import('./map-tools.mjs').MapTool) => import('./map-tools.mjs').MapTool)|undefined}
  */
-export function intentStart(intent, dim, me) {
+export function intentStart(intent) {
   if (intent.tool !== 'nearest' || !intent.target) return undefined;
-  const origin = me?.dim === dim ? { origin: { x: me.x, z: me.z }, originId: 'me' } : {};
-  return (tool) => setNearest(tool, { target: intent.target, ...origin });
+  return (tool) => setNearest(tool, { target: intent.target });
 }

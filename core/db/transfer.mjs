@@ -8,8 +8,9 @@
 // lo trae de vuelta es porque el usuario lo quiere recuperar, y con su fecha vieja la próxima
 // sincronización lo volvería a borrar (ADR 0014).
 
-import { importedWorldName, isNewer, planImport } from '../worlds/atlas-file.mjs';
+import { importedWorldName, isAnnotatedMark, isNewer, planImport } from '../worlds/atlas-file.mjs';
 import { transaction } from './sql.mjs';
+import { t } from '../i18n/index.mjs';
 
 const IMPORT_MODES = ['new', 'merge'];
 
@@ -31,7 +32,7 @@ export function createTransferRepository(q, db, { now, newId, tombstones }, worl
      */
     exportData(worldId) {
       const world = worlds.get(worldId);
-      if (!world) throw new Error('No existe ese mundo');
+      if (!world) throw new Error(t('No existe ese mundo'));
       const marks = q(
         `SELECT dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, gen_version, updated_at
          FROM structure_mark WHERE world_id = ? ORDER BY dim, type, pred_x, pred_z`,
@@ -99,14 +100,14 @@ export function createTransferRepository(q, db, { now, newId, tombstones }, worl
      * @returns {{ worldId: string, added: { marks: number, markers: number, snapshots: number }, updated: { marks: number, markers: number } }}
      */
     importFile(file, { mode, targetWorldId = null } = /** @type {any} */ ({})) {
-      if (!IMPORT_MODES.includes(mode)) throw new Error('Elige si el archivo se agrega como mundo nuevo o se une con uno tuyo');
+      if (!IMPORT_MODES.includes(mode)) throw new Error(t('Elige si el archivo se agrega como mundo nuevo o se une con uno tuyo'));
       return transaction(db, () => {
         let worldId;
         if (mode === 'merge') {
           const target = worlds.get(targetWorldId);
-          if (!target) throw new Error('No existe el mundo con el que quieres unir el archivo');
+          if (!target) throw new Error(t('No existe el mundo con el que quieres unir el archivo'));
           if (target.seed !== file.world.seed) {
-            throw new Error(`No se puede unir con «${target.name}»: tiene otra semilla. Solo se unen mundos con la misma semilla.`);
+            throw new Error(t('No se puede unir con «{name}»: tiene otra semilla. Solo se unen mundos con la misma semilla.', { name: target.name }));
           }
           worldId = target.id;
         } else {
@@ -172,7 +173,7 @@ export function createTransferRepository(q, db, { now, newId, tombstones }, worl
 
         return {
           worldId,
-          added: { marks: plan.marks.insert.length, markers: plan.markers.insert.length, snapshots: plan.snapshots.insert.length },
+          added: { marks: plan.marks.insert.filter(isAnnotatedMark).length, markers: plan.markers.insert.length, snapshots: plan.snapshots.insert.length },
           updated: { marks: plan.marks.update.length, markers: plan.markers.update.length },
         };
       });

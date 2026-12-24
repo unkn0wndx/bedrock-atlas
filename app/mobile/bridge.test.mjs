@@ -53,10 +53,10 @@ test('dialog.pickFolder abre el selector del plugin en la ventana; sin plugin, v
   const atlas = createWorkerAtlas(await fakeWorker(), { host });
   assert.equal(await atlas.dialog.pickFolder(), 'content://com.android.externalstorage.documents/tree/primary%3ADocuments');
   assert.equal(picked.length, 1);
-  await assert.rejects(atlas.dialog.saveFile({}), { message: UNAVAILABLE.dialogs }, 'los demás diálogos siguen sin estar');
+  await assert.rejects(atlas.dialog.saveFile({}), { message: UNAVAILABLE().dialogs }, 'los demás diálogos siguen sin estar');
 
   const without = createWorkerAtlas(await fakeWorker());
-  await assert.rejects(without.dialog.pickFolder(), { message: UNAVAILABLE.dialogs });
+  await assert.rejects(without.dialog.pickFolder(), { message: UNAVAILABLE().dialogs });
 });
 
 test('la ventana atiende los pedidos del Worker con el plugin y le avisa cuando la app se va al fondo', async () => {

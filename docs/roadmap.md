@@ -88,6 +88,12 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 
 **Terminado cuando:** toda función de la app se encuentra desde Inicio por lo que hace o por lo que te pasó, y cada guía dice con qué versión calcula.
 
+## Fase 7: idiomas y relieve
+
+- [x] La app en español, inglés, portugués de Brasil y francés, con el idioma del dispositivo por defecto. Una prueba avisa si falta una traducción. (ADR 0021)
+- [x] Capa de relieve: sombras, costas según la altura y Y aproximada junto a las coordenadas. (ADR 0022)
+- [ ] Que alguien que hable cada idioma lea la app y corrija lo que suene raro.
+
 ## Pendientes del motor
 
 - [ ] Soportar Bedrock 26.70 cuando upstream lo agregue (revisado el 2026-12-22: upstream sigue en 26.60).

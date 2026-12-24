@@ -1,6 +1,7 @@
 // Mundos y sus estadísticas (marcas por estado y número de marcadores).
 
 import { normalizeGameVersion } from '../worlds/game-version.mjs';
+import { normalizeWorldName } from '../sync/merge.mjs';
 import { transaction } from './sql.mjs';
 import {
   PLATFORMS,
@@ -16,6 +17,7 @@ import {
   requiredText,
   seedText,
 } from './validate.mjs';
+import { t } from '../i18n/index.mjs';
 
 const COLUMNS =
   'id, name, seed, platform, game_version, gen_version, source_folder, is_custom_map, created_at, updated_at, last_opened_at';
@@ -106,23 +108,34 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
      *   `genVersion` es obligatoria aquí: la plataforma la calcula con el motor si el usuario no la eligió.
      */
     add(input) {
-      requireObject(input, 'Mundo');
-      checkKeys(input, ['name', 'seed', 'platform', 'gameVersion', 'genVersion', 'sourceFolder', 'isCustomMap'], 'Mundo');
+      requireObject(input, t('Mundo'));
+      checkKeys(input, ['name', 'seed', 'platform', 'gameVersion', 'genVersion', 'sourceFolder', 'isCustomMap'], t('Mundo'));
       const world = {
         id: newId(),
-        name: requiredText(input.name, 'el nombre del mundo', 100),
+        name: requiredText(input.name, t('Nombre del mundo'), 100),
         seed: seedText(input.seed),
-        platform: oneOf(input.platform, PLATFORMS, 'Plataforma'),
+        platform: oneOf(input.platform, PLATFORMS, t('Plataforma')),
         gameVersion: gameVersionText(input.gameVersion),
         genVersion: genVersionText(input.genVersion),
-        sourceFolder: optionalText(input.sourceFolder, 'la carpeta del mundo', 1024),
-        isCustomMap: input.isCustomMap == null ? false : bool(input.isCustomMap, 'mapa descargado'),
+        sourceFolder: optionalText(input.sourceFolder, t('Carpeta del mundo'), 1024),
+        isCustomMap: input.isCustomMap == null ? false : bool(input.isCustomMap, t('Mapa descargado')),
       };
       if (
         world.sourceFolder &&
         q('SELECT 1 AS ok FROM world WHERE source_folder = ? COLLATE NOCASE').get(world.sourceFolder)
       ) {
-        throw new Error('Ese mundo de la PC ya está en tus mundos');
+        throw new Error(t('Ese mundo de la PC ya está en tus mundos'));
+      }
+      if (world.sourceFolder) {
+        // Los que llegan de otro dispositivo no traen carpeta. Si es el mismo, se le pone esta: con dos
+        // aquí, la sincronización ya nunca los juntaría. Lo demás se queda como está (regla 4).
+        const twin = q('SELECT id, name FROM world WHERE source_folder IS NULL AND seed = ? AND platform = ? ORDER BY created_at, rowid')
+          .all(world.seed, world.platform)
+          .find((w) => normalizeWorldName(w.name) === normalizeWorldName(world.name));
+        if (twin) {
+          q('UPDATE world SET source_folder = ? WHERE id = ?').run(world.sourceFolder, twin.id);
+          return this.get(twin.id);
+        }
       }
       const at = now();
       q(
@@ -147,10 +160,10 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
      * La seed no se cambia: es la identidad del mapa.
      */
     update(id, patch) {
-      requireObject(patch, 'Cambios del mundo');
-      checkKeys(patch, UPDATABLE, 'Mundo');
+      requireObject(patch, t('Cambios del mundo'));
+      checkKeys(patch, UPDATABLE, t('Mundo'));
       const current = this.get(id);
-      if (!current) throw new Error('No existe ese mundo');
+      if (!current) throw new Error(t('No existe ese mundo'));
 
       const sets = [];
       const args = [];
@@ -158,9 +171,9 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
         sets.push(`${column} = ?`);
         args.push(value);
       };
-      if (patch.name !== undefined) put('name', requiredText(patch.name, 'el nombre del mundo', 100));
+      if (patch.name !== undefined) put('name', requiredText(patch.name, t('Nombre del mundo'), 100));
       if (patch.platform !== undefined) {
-        const platform = oneOf(patch.platform, PLATFORMS, 'Plataforma');
+        const platform = oneOf(patch.platform, PLATFORMS, t('Plataforma'));
         put('platform', platform);
         // Lleva su propia fecha: la versión 0.5.0 no la conoce y repite la plataforma de antes (ADR 0014).
         if (platform !== current.platform) {
@@ -169,10 +182,10 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
       }
       if (patch.gameVersion !== undefined) put('game_version', gameVersionText(patch.gameVersion));
       if (patch.genVersion !== undefined) put('gen_version', genVersionText(patch.genVersion));
-      if (patch.isCustomMap !== undefined) put('is_custom_map', bool(patch.isCustomMap, 'mapa descargado') ? 1 : 0);
+      if (patch.isCustomMap !== undefined) put('is_custom_map', bool(patch.isCustomMap, t('Mapa descargado')) ? 1 : 0);
       const edited = sets.length > 0;
       if (patch.lastOpenedAt !== undefined) {
-        put('last_opened_at', patch.lastOpenedAt === null ? null : isoDate(patch.lastOpenedAt, 'la fecha de apertura'));
+        put('last_opened_at', patch.lastOpenedAt === null ? null : isoDate(patch.lastOpenedAt, t('Fecha de apertura')));
       }
       if (!sets.length) return current;
       // Abrir el mundo no es una edición: no cambia updated_at.

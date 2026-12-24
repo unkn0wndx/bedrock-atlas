@@ -61,6 +61,7 @@ test('textos de distancia', () => {
   assert.deepEqual(segmentMidpoint({ from: { x: 0, z: 0 }, to: { x: 10, z: -5 } }), { x: 5, z: -2.5 });
   assert.match(measureSummary([], 'overworld'), /toca el mapa/);
   assert.match(measureSummary([{ x: 0, z: 0 }], 'overworld'), /otro punto/);
-  assert.equal(measureSummary([{ x: 0, z: 0 }, { x: 0, z: 1600 }], 'overworld'), 'Medir: 1,600\u00a0bloques · 1 tramo · por el nether: 200');
+  assert.equal(measureSummary([{ x: 0, z: 0 }, { x: 0, z: 1600 }], 'overworld'), 'Medir: 1,600\u00a0bloques · 1 tramo · por el Nether: 200');
+  assert.equal(measureSummary([{ x: 0, z: 0 }, { x: 0, z: 10 }, { x: 10, z: 10 }], 'nether'), 'Medir: 20\u00a0bloques · 2 tramos · en la superficie: 160');
   assert.equal(measureSummary([{ x: 0, z: 0 }, { x: 0, z: 10 }, { x: 10, z: 10 }], 'end'), 'Medir: 20\u00a0bloques · 2 tramos');
 });

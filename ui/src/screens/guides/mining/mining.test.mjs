@@ -6,7 +6,7 @@ import { MINING_MILESTONES, NETHER_GOLD, ORES, ORE_BIOMES, oreById } from '../..
 import { inVersion } from '../../../../../core/guides/version.mjs';
 import { BIOMES, biomesFor } from '../../../map/biomes.mjs';
 import { ORE_ICONS, PICKAXE_ICONS } from './icons.mjs';
-import { LEVELS, axisTicks, compareText, goodHereText, heightNote, missingText, oldWorldText, otherSpots, rangeRows, rowStep } from './mining-text.mjs';
+import { LEVELS, axisTicks, compareAmount, goodHereText, heightNote, missingText, oldWorldText, otherSpots, rangeRows, rowStep } from './mining-text.mjs';
 
 const plain = (text) => text.replaceAll('\u00a0', ' ');
 
@@ -14,14 +14,14 @@ test('los biomas que se ofrecen existen en el mapa y en esa dimensión', () => {
   for (const [id, { find }] of Object.entries(ORE_BIOMES)) {
     assert.ok(find.length, id);
     for (const biome of find) {
-      assert.equal(BIOMES[biome]?.dim, oreById(id).dim, `${id}: ${biome}`);
+      assert.equal(BIOMES()[biome]?.dim, oreById(id).dim, `${id}: ${biome}`);
       assert.ok(biomesFor('overworld', '26.60').includes(biome), biome);
     }
   }
 });
 
 test('cada mineral y cada pico tienen su dibujo', () => {
-  for (const o of [...ORES, NETHER_GOLD]) {
+  for (const o of [...ORES(), NETHER_GOLD()]) {
     assert.ok(ORE_ICONS[o.id], o.id);
     assert.ok(PICKAXE_ICONS[o.pick], o.pick);
   }
@@ -36,10 +36,11 @@ test('las otras alturas: arriba de la lava, en montañas o en terreno plano', ()
   assert.deepEqual(spots('gold', '26.70', 'badlands'), [], 'las de menos de la mitad no se ofrecen');
   assert.deepEqual(spots('emerald'), []);
   assert.deepEqual(spots('copper', '1.16'), [], 'todavía no hay cobre');
+  for (const version of MINING_MILESTONES) for (const ore of ORES()) for (const biome of [null, ORE_BIOMES[ore.id]?.biome]) assert.ok(otherSpots(ore, version, biome).every((s) => s.text), `${ore.id} en ${version}`);
 });
 
 test('comparar dos alturas', () => {
-  assert.deepEqual([2.3, 1.4, 1, 0.7, 0.3].map(compareText), ['hay más del doble', 'hay más', 'hay casi lo mismo', 'hay un poco menos', 'hay menos de la mitad']);
+  assert.deepEqual([2.3, 1.4, 1, 0.7, 0.3].map(compareAmount), ['double', 'more', 'same', 'less', 'half']);
 });
 
 test('lo que sale a una altura, en una frase', () => {
@@ -64,7 +65,7 @@ test('los avisos de cada altura', () => {
 test('las alturas en texto', () => {
   const rows = Object.fromEntries(rangeRows(oreById('iron'), '26.70', null).map((r) => [r.level, plain(r.text)]));
   assert.match(rows.best, /^Y 12 a 20, Y 141 a 256$/);
-  assert.deepEqual(Object.keys(rows), Object.keys(LEVELS));
+  assert.deepEqual(Object.keys(rows), Object.keys(LEVELS()));
   assert.deepEqual(rangeRows(oreById('quartz'), '26.70', null).map((r) => plain(r.text)), ['Y 10 a 117']);
   assert.match(oldWorldText('26.70'), /zonas nuevas/);
   assert.match(oldWorldText('1.17'), /más hondo/);
@@ -82,7 +83,7 @@ test('los números de la orilla caben en el dibujo', () => {
 
 test('los pasos no nombran algo que todavía no existe', () => {
   for (const version of [...MINING_MILESTONES, '1.12']) {
-    for (const ore of ORES.filter((o) => inVersion(o, version) && bestHeights(o, version).main)) {
+    for (const ore of ORES().filter((o) => inVersion(o, version) && bestHeights(o, version).main)) {
       const text = miningSteps(ore, version).join(' ');
       if (!inVersion({ since: '1.16' }, version)) assert.doesNotMatch(text, /escombros/, `${ore.id} en ${version}`);
       if (!inVersion({ since: '1.18' }, version)) assert.doesNotMatch(text, /[Tt]oba|veta/, `${ore.id} en ${version}`);

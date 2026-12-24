@@ -6,13 +6,14 @@ import { useCapabilities } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
 import FeatureIcon, { FeatureSlot } from './FeatureIcon.jsx';
 import { openFeature } from './open-feature.js';
+import { listAnd, perLanguage, t } from '../../../../core/i18n/index.mjs';
 
 /** Qué hacer en el teléfono en lugar de lo que solo existe en la PC. */
-const INSTEAD = {
-  localWorlds: 'Aquí puedes agregar tu mundo con su semilla.',
-  worldFiles: 'Aquí, los mundos de la PC llegan con la sincronización.',
-  backups: 'Aquí, lo que anotas se copia a tus otros dispositivos con la sincronización.',
-};
+const INSTEAD = perLanguage(() => ({
+  localWorlds: t('Aquí puedes agregar tu mundo con su semilla.'),
+  worldFiles: t('Aquí, los mundos de la PC llegan con la sincronización.'),
+  backups: t('Aquí, lo que anotas se copia a tus otros dispositivos con la sincronización.'),
+}));
 
 function Part({ icon, label }) {
   return (
@@ -24,12 +25,11 @@ function Part({ icon, label }) {
 }
 
 function Recipe({ needs, gives }) {
-  const words = (parts) => parts.map((p) => p.label).join(' y ');
   return (
     <section className="guide-card" aria-labelledby="ficha-receta">
-      <h2 id="ficha-receta">La receta</h2>
+      <h2 id="ficha-receta">{t('La receta')}</h2>
       <p className="visually-hidden">
-        Pones: {words(needs)}. Obtienes: {gives.label}.
+        {t('Pones: {needs}. Obtienes: {label}.', { needs: listAnd(needs.map((p) => p.label)), label: gives.label })}
       </p>
       <div className="ficha-recipe" aria-hidden="true">
         {needs.map((p, i) => (
@@ -71,13 +71,13 @@ export default function FeaturePage({ feature, world, back, onNavigate }) {
         <header className="ficha-head">
           <FeatureSlot icon={feature.icon} size={48} className="slot-lg" />
           <div className="guide-head-text">
-            <p className="eyebrow">{CATEGORIES.find((c) => c.id === feature.category).label}</p>
+            <p className="eyebrow">{CATEGORIES().find((c) => c.id === feature.category).label}</p>
             <h1 className="page-title">{feature.title}</h1>
             <p className="page-lead">{feature.summary}</p>
           </div>
           {available && (
             <button type="button" className="btn btn-primary ficha-try" onClick={() => openFeature(feature, { world, onNavigate, returnTo: here })}>
-              <span className="ficha-try-text">{onMap && !world ? 'Agregar un mundo para probar' : feature.open.screen === 'map' ? `Probar en ${world.name}` : 'Probar'}</span>
+              <span className="ficha-try-text">{onMap && !world ? t('Agregar un mundo para probar') : feature.open.screen === 'map' ? t('Probar en {name}', { name: world.name }) : t('Probar')}</span>
               <Icon name="arrowRight" strokeWidth={2.2} />
             </button>
           )}
@@ -87,7 +87,7 @@ export default function FeaturePage({ feature, world, back, onNavigate }) {
           <div className="notice notice-ok ficha-missing" role="note">
             <Icon name="monitor" className="notice-icon" />
             <span>
-              <strong>Esto es de la app de PC.</strong> {INSTEAD[feature.requires] ?? ''}
+              <strong>{t('Esto es de la app de PC.')}</strong> {INSTEAD()[feature.requires] ?? ''}
             </span>
           </div>
         )}
@@ -97,7 +97,7 @@ export default function FeaturePage({ feature, world, back, onNavigate }) {
             <Recipe needs={feature.needs} gives={feature.gives} />
             <section className="ficha-section" aria-labelledby="ficha-pasos">
               <h2 id="ficha-pasos" className="guide-subtitle">
-                Pasos
+                {t('Pasos')}
               </h2>
               <ol className="step-list">
                 {feature.steps.map(([title, text]) => (
@@ -114,7 +114,7 @@ export default function FeaturePage({ feature, world, back, onNavigate }) {
           <div className="ficha-side">
             <section className="ficha-section" aria-labelledby="ficha-cuando">
               <h2 id="ficha-cuando" className="guide-subtitle">
-                Cuándo sirve
+                {t('Cuándo sirve')}
               </h2>
               <ul className="ficha-when">
                 {feature.when.map((text) => (
@@ -133,17 +133,17 @@ export default function FeaturePage({ feature, world, back, onNavigate }) {
             )}
             <dl className="ficha-facts">
               <div>
-                <dt>Dónde está</dt>
+                <dt>{t('Dónde está')}</dt>
                 <dd>{feature.where}</dd>
               </div>
               <div>
-                <dt>Funciona en</dt>
-                <dd>{feature.requires ? 'La app de PC' : 'PC y teléfono'}</dd>
+                <dt>{t('Funciona en')}</dt>
+                <dd>{feature.requires ? t('La app de PC') : t('PC y teléfono')}</dd>
               </div>
             </dl>
             <section className="ficha-section" aria-labelledby="ficha-mas">
               <h2 id="ficha-mas" className="guide-subtitle">
-                También te puede servir
+                {t('También te puede servir')}
               </h2>
               <ul className="ficha-related">
                 {feature.related.map(featureOf).map((f) => (

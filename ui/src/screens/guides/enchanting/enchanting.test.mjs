@@ -5,10 +5,10 @@ import { BOOK_CHESTS, BOOK_SOURCES, ITEMS } from '../../../../../core/guides/enc
 import { STRUCTURE_TYPES } from '../../../map/structure-types.mjs';
 import { anvilPlan } from '../../../../../core/guides/enchanting/plan.mjs';
 import { ITEM_ICONS } from './icons.mjs';
-import { joinOr, levels, resultText, stepText } from './text.js';
+import { enchantNames, levels, resultText, stepText, waysText } from './text.js';
 
 test('cada objeto tiene su ícono', () => {
-  assert.deepEqual(Object.keys(ITEM_ICONS).sort(), Object.keys(ITEMS).sort());
+  assert.deepEqual(Object.keys(ITEM_ICONS()).sort(), Object.keys(ITEMS()).sort());
 });
 
 test('los lugares que se buscan en el mapa existen en esa dimensión', async () => {
@@ -19,9 +19,9 @@ test('los lugares que se buscan en el mapa existen en esa dimensión', async () 
     here[name] = world.structureTypesHere();
     world.dispose();
   }
-  for (const place of [...BOOK_CHESTS, ...Object.values(BOOK_SOURCES).flatMap((s) => s.places)]) {
+  for (const place of [...BOOK_CHESTS, ...Object.values(BOOK_SOURCES()).flatMap((s) => s.places)]) {
     assert.equal(place.kind, 'structure');
-    assert.ok(STRUCTURE_TYPES[place.id], place.id);
+    assert.ok(STRUCTURE_TYPES()[place.id], place.id);
     assert.ok(here[place.dim].includes(place.id), `${place.id} en ${place.dim}`);
   }
 });
@@ -46,8 +46,16 @@ test('los pasos se leen bien', () => {
     'Queda un libro con Ráfaga de viento II.',
     'Ráfaga de viento sube a nivel III.',
   ]);
-  assert.equal(joinOr(['a']), 'a');
-  assert.equal(joinOr(['a', 'b', 'c']), 'a, b o c');
+  assert.equal(enchantNames([['sharpness', 5]]), 'Filo V');
+  assert.equal(enchantNames([['mending', 1], ['unbreaking', 3]]), 'Reparación e Irrompible III');
+  assert.equal(enchantNames([['sharpness', 5], ['looting', 3], ['mending', 1]]), 'Filo V, Saqueo III y Reparación');
   assert.equal(levels(1), '1 nivel');
   assert.equal(levels(12), '12 niveles');
+});
+
+test('si sale demasiado caro, solo se ofrece lo que aplica', () => {
+  assert.equal(waysText({ used: true, made: true, drop: true }), 'Empieza con un objeto nuevo, usa libros que no hayas juntado o quita algo:');
+  assert.equal(waysText({ used: true, made: false, drop: false }), 'Empieza con un objeto nuevo.');
+  assert.equal(waysText({ used: false, made: false, drop: true }), 'Quita algo:');
+  assert.equal(waysText({ used: false, made: false, drop: false }), '');
 });

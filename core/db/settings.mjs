@@ -7,19 +7,22 @@
 import { DEVICE_NAME_MAX } from '../sync/format.mjs';
 import { transaction } from './sql.mjs';
 import { bool, int, oneOf, requireObject } from './validate.mjs';
+import { LANGUAGE_CHOICES, t } from '../i18n/index.mjs';
 
 /** @type {Readonly<import('../api/contract.mjs').Settings>} */
 export const DEFAULT_SETTINGS = Object.freeze({
   theme: 'dark',
+  language: 'system', // el del dispositivo, si la app lo tiene (ADR 0021)
   backupFolder: '', // la plataforma lo reemplaza por su carpeta por defecto
   backupSchedule: 'daily-on-close',
   backupKeep: 30,
   showUnreliable: false,
   showChunkGrid: true,
   showSlimeChunks: false,
+  showTerrain: false,
   checkUpdates: true,
   syncFolder: null, // sincronización apagada (ADR 0009)
-  deviceName: 'Este dispositivo', // la plataforma lo reemplaza por el nombre de la PC
+  deviceName: 'Este dispositivo', // i18n: no se ve; la plataforma lo reemplaza por el nombre de la PC o del teléfono
 });
 
 const THEMES = ['dark', 'light', 'system'];
@@ -27,32 +30,35 @@ const SCHEDULES = ['daily-on-close', 'on-change', 'weekly', 'manual'];
 
 /** Valida y normaliza el valor de cada ajuste. Lanza un error si no es válido. */
 const VALIDATORS = {
-  theme: (v) => oneOf(v, THEMES, 'Tema'),
+  theme: (v) => oneOf(v, THEMES, t('Tema')),
+  language: (v) => oneOf(v, LANGUAGE_CHOICES, t('Idioma')),
   backupFolder: (v) => {
-    if (typeof v !== 'string' || !v.trim()) throw new Error('Falta la carpeta de respaldos');
-    if (v.length > 1024) throw new Error('La ruta de la carpeta de respaldos es demasiado larga');
+    if (typeof v !== 'string' || !v.trim()) throw new Error(t('Falta la carpeta de respaldos'));
+    if (v.length > 1024) throw new Error(t('La ruta de la carpeta de respaldos es demasiado larga'));
     return v.trim();
   },
-  backupSchedule: (v) => oneOf(v, SCHEDULES, 'Respaldo automático'),
+  backupSchedule: (v) => oneOf(v, SCHEDULES, t('Respaldo automático')),
   backupKeep: (v) => {
-    int(v, 'copias que se guardan');
-    if (v < 1 || v > 1000) throw new Error('Las copias que se guardan deben ser entre 1 y 1000');
+    int(v, t('Copias que se guardan'));
+    if (v < 1 || v > 1000) throw new Error(t('Las copias que se guardan deben ser entre 1 y 1000'));
     return v;
   },
-  showUnreliable: (v) => bool(v, 'estructuras poco confiables'),
-  showChunkGrid: (v) => bool(v, 'cuadrícula de chunks'),
-  showSlimeChunks: (v) => bool(v, 'chunks de slimes'),
-  checkUpdates: (v) => bool(v, 'buscar actualizaciones'),
+  // Son interruptores: un valor que no es sí o no solo puede salir de un error de la app.
+  showUnreliable: (v) => bool(v, 'showUnreliable'),
+  showChunkGrid: (v) => bool(v, 'showChunkGrid'),
+  showSlimeChunks: (v) => bool(v, 'showSlimeChunks'),
+  showTerrain: (v) => bool(v, 'showTerrain'),
+  checkUpdates: (v) => bool(v, 'checkUpdates'),
   syncFolder: (v) => {
     if (v === null) return null;
-    if (typeof v !== 'string' || !v.trim()) throw new Error('Falta la carpeta de sincronización');
-    if (v.length > 1024) throw new Error('La ruta de la carpeta de sincronización es demasiado larga');
+    if (typeof v !== 'string' || !v.trim()) throw new Error(t('Falta la carpeta de sincronización'));
+    if (v.length > 1024) throw new Error(t('La ruta de la carpeta de sincronización es demasiado larga'));
     return v.trim();
   },
   deviceName: (v) => {
     const text = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
-    if (!text) throw new Error('Escribe un nombre para este dispositivo');
-    if (text.length > DEVICE_NAME_MAX) throw new Error(`El nombre del dispositivo es demasiado largo (máximo ${DEVICE_NAME_MAX} letras)`);
+    if (!text) throw new Error(t('Escribe un nombre para este dispositivo'));
+    if (text.length > DEVICE_NAME_MAX) throw new Error(t('El nombre del dispositivo es demasiado largo (máximo {max} letras)', { max: DEVICE_NAME_MAX }));
     return text;
   },
 };
@@ -88,11 +94,11 @@ export function createSettingsRepository(q, db, defaults = {}) {
 
     /** Aplica un cambio parcial. Si un valor no es válido no se guarda nada. */
     set(patch) {
-      requireObject(patch, 'Ajustes');
+      requireObject(patch, t('Ajustes'));
       const clean = {};
       for (const [key, value] of Object.entries(patch)) {
         if (value === undefined) continue;
-        if (!(key in VALIDATORS)) throw new Error(`Ajuste desconocido: "${key}"`);
+        if (!(key in VALIDATORS)) throw new Error(t('Ajuste desconocido: "{key}"', { key }));
         clean[key] = VALIDATORS[key](value);
       }
       transaction(db, () => {

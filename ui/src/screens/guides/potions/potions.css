@@ -183,6 +183,7 @@
 }
 
 .potions-needs .check-main + .find-on-map:not(:last-child) {
+  max-width: calc(100% - 95px);
   margin-left: 95px;
 }
 
@@ -373,6 +374,7 @@
   }
 
   .potions-needs .check-row .find-on-map {
+    max-width: calc(100% - 95px);
     margin-left: 95px;
   }
 
@@ -381,6 +383,7 @@
   }
 
   .potions-missing > .find-on-map {
+    max-width: calc(100% - 56px);
     margin-left: 56px;
   }
 

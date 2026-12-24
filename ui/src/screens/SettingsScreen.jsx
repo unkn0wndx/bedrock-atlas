@@ -10,40 +10,43 @@ import Switch from '../components/Switch.jsx';
 import { SCHEDULE_LABELS, friendlyFolder } from '../components/format.js';
 import { describeUpdate, useUpdateStatus } from '../components/update-status.js';
 import SyncSection from './settings/SyncSection.jsx';
+import { LANGUAGES, perLanguage, t } from '../../../core/i18n/index.mjs';
 
-const THEMES = [
-  ['dark', 'Oscuro'],
-  ['light', 'Claro'],
-  ['system', 'Del sistema'],
-];
+const THEMES = perLanguage(() => [
+  ['dark', t('Oscuro')],
+  ['light', t('Claro')],
+  ['system', t('Del sistema')],
+]);
 
-const MAP_SWITCHES = [
-  { key: 'showChunkGrid', label: 'Cuadrícula de chunks', help: 'Líneas finas cada 16 bloques cuando te acercas mucho. La cuadrícula con coordenadas se prende en Filtros, sobre el mapa.' },
-  { key: 'showSlimeChunks', label: 'Chunks de slimes', help: 'Resalta dónde pueden aparecer slimes. También se cambia en Filtros, sobre el mapa.' },
-  { key: 'showUnreliable', label: 'Estructuras poco confiables', help: 'Geodas, lagos de lava y barrancos. El cálculo falla seguido, por eso van apagadas.' },
-];
+const MAP_SWITCHES = perLanguage(() => [
+  { key: 'showTerrain', label: t('Relieve del terreno'), help: t('Sombras de montañas y costas más exactas en la superficie, según la altura aproximada. También se cambia en Filtros, sobre el mapa.') },
+  { key: 'showChunkGrid', label: t('Cuadrícula de chunks'), help: t('Líneas finas cada 16 bloques cuando te acercas mucho. La cuadrícula con coordenadas se prende en Filtros, sobre el mapa.') },
+  { key: 'showSlimeChunks', label: t('Chunks de slimes'), help: t('Resalta dónde pueden aparecer slimes. También se cambia en Filtros, sobre el mapa.') },
+  { key: 'showUnreliable', label: t('Estructuras poco confiables'), help: t('Geodas, lagos de lava y barrancos. El cálculo falla seguido, por eso van apagadas.') },
+]);
 
 const KEEP_CHOICES = [10, 30, 60];
 
 // Lo que se sabe de la versión que sigue a la más nueva soportada (ver AGENTS.md).
-const NEXT_UNSUPPORTED = { '26.60': { version: '26.70', missing: 'las cuevas de hielo' } };
+const NEXT_UNSUPPORTED = perLanguage(() => ({ '26.60': { version: '26.70', missing: t('las cuevas de hielo') } }));
 
 /**
  * @param {{
  *   settings: import('../../../core/api/contract.mjs').Settings,
  *   onSettingsChanged: (settings: object) => void,
+ *   onBackupsChanged?: () => void,   se guardó una copia desde aquí
  * }} props
  */
-export default function SettingsScreen({ settings, onSettingsChanged }) {
+export default function SettingsScreen({ settings, onSettingsChanged, onBackupsChanged }) {
   const [info, setInfo] = useState(null);
   const caps = useCapabilities(); // en el teléfono no hay respaldos ni actualizaciones
-  const [pending, setPending] = useState(null);
+  const [pending, setPending] = useState({}); // lo cambiado que todavía se está guardando
   const [error, setError] = useState(null);
   const [status, setStatus] = useState('');
   const [exporting, setExporting] = useState(false);
   const [exported, setExported] = useState(null);
-  const ids = { schedule: useId(), keep: useId(), folder: useId() };
-  const current = pending ?? settings;
+  const ids = { language: useId(), schedule: useId(), keep: useId(), folder: useId() };
+  const current = settings && { ...settings, ...pending };
 
   useEffect(() => {
     atlas.app
@@ -55,17 +58,18 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
   /** Guarda al momento. Devuelve si se pudo. */
   async function save(patch) {
     setError(null);
-    setPending({ ...current, ...patch });
+    setPending((p) => ({ ...p, ...patch }));
     try {
       const next = await atlas.settings.set(patch);
       onSettingsChanged?.(next);
-      setStatus('Cambios guardados.');
+      setStatus(t('Cambios guardados.'));
       return true;
     } catch (err) {
-      setError(`No se pudo guardar el ajuste: ${err.message}`);
+      setError(t('No se pudo guardar el ajuste: {message}', { message: err.message }));
       return false;
     } finally {
-      setPending(null);
+      // Solo lo de este cambio: puede haber otro guardándose.
+      setPending((p) => Object.fromEntries(Object.entries(p).filter(([key, value]) => !(key in patch) || value !== patch[key])));
     }
   }
 
@@ -75,7 +79,7 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
       const folder = await atlas.dialog.pickFolder();
       if (folder) await save({ backupFolder: folder });
     } catch (err) {
-      setError(`No se pudo elegir la carpeta: ${err.message}`);
+      setError(t('No se pudo elegir la carpeta: {message}', { message: err.message }));
     }
   }
 
@@ -86,8 +90,9 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
     try {
       const backup = await atlas.backups.create('manual');
       setExported(backup);
+      onBackupsChanged?.();
     } catch (err) {
-      setError(`No se pudo guardar la copia: ${err.message}`);
+      setError(t('No se pudo guardar la copia: {message}', { message: err.message }));
     } finally {
       setExporting(false);
     }
@@ -97,12 +102,12 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
 
   const keepChoices = KEEP_CHOICES.includes(current.backupKeep) ? KEEP_CHOICES : [...KEEP_CHOICES, current.backupKeep].sort((a, b) => a - b);
   const newest = info?.newestGenVersion;
-  const next = newest ? NEXT_UNSUPPORTED[newest] : null;
+  const next = newest ? NEXT_UNSUPPORTED()[newest] : null;
 
   return (
     <div className="screen">
       <div className="page page-narrow">
-        <h1 className="page-title">Ajustes</h1>
+        <h1 className="page-title">{t('Ajustes')}</h1>
 
         <p className="visually-hidden" role="status">
           {status}
@@ -115,14 +120,14 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
 
         <section aria-labelledby="s-apariencia" className="settings-section">
           <h2 id="s-apariencia" className="eyebrow settings-title">
-            Apariencia
+            {t('Apariencia')}
           </h2>
           <div className="setting-row" data-spot="theme">
             <span className="setting-label strong" id="tema-label">
-              Tema
+              {t('Tema')}
             </span>
             <div role="group" aria-labelledby="tema-label" className="segmented">
-              {THEMES.map(([value, label]) => (
+              {THEMES().map(([value, label]) => (
                 <button key={value} type="button" aria-pressed={current.theme === value} onClick={() => current.theme !== value && save({ theme: value })}>
                   {label}
                 </button>
@@ -131,11 +136,31 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
           </div>
         </section>
 
+        <section aria-labelledby="s-idioma" className="settings-section">
+          <h2 id="s-idioma" className="eyebrow settings-title">
+            {t('Idioma')}
+          </h2>
+          <div className="setting-row" data-spot="language">
+            <label htmlFor={ids.language} className="setting-label">
+              <span className="strong">{t('Idioma de la app')}</span>
+              <span className="setting-help">{t('«Del sistema» usa el de tu PC o teléfono. Si la app no lo tiene, sale en inglés.')}</span>
+            </label>
+            <select id={ids.language} className="select" value={current.language} onChange={(e) => save({ language: e.target.value })}>
+              <option value="system">{t('Del sistema')}</option>
+              {LANGUAGES.map(({ id, name }) => (
+                <option key={id} value={id} lang={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </section>
+
         <section aria-labelledby="s-mapa" className="settings-section">
           <h2 id="s-mapa" className="eyebrow settings-title">
-            Mapa
+            {t('Mapa')}
           </h2>
-          {MAP_SWITCHES.map((s) => (
+          {MAP_SWITCHES().map((s) => (
             <div className="setting-row" key={s.key} data-spot={s.key}>
               <div className="setting-label">
                 <span id={`${s.key}-label`} className="strong">
@@ -152,27 +177,27 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
 
         <section aria-labelledby="s-respaldos" className="settings-section" hidden={!caps.backups}>
           <h2 id="s-respaldos" className="eyebrow settings-title">
-            Respaldos
+            {t('Respaldos')}
           </h2>
           <div className="setting-row" data-spot="backupFolder">
             <div className="setting-label">
               <span className="strong" id={ids.folder}>
-                Carpeta
+                {t('Carpeta')}
               </span>
               <span className="setting-help" title={current.backupFolder}>
                 {friendlyFolder(current.backupFolder)}
               </span>
             </div>
-            <button type="button" className="btn" onClick={pickFolder} aria-describedby={ids.folder} aria-label="Cambiar la carpeta de respaldos">
-              Cambiar…
+            <button type="button" className="btn" onClick={pickFolder} aria-describedby={ids.folder} aria-label={t('Cambiar la carpeta de respaldos')}>
+              {t('Cambiar…')}
             </button>
           </div>
           <div className="setting-row" data-spot="backupSchedule">
             <label htmlFor={ids.schedule} className="setting-label strong">
-              Respaldo automático
+              {t('Respaldo automático')}
             </label>
             <select id={ids.schedule} className="select" value={current.backupSchedule} onChange={(e) => save({ backupSchedule: e.target.value })}>
-              {Object.entries(SCHEDULE_LABELS).map(([value, label]) => (
+              {Object.entries(SCHEDULE_LABELS()).map(([value, label]) => (
                 <option key={value} value={value}>
                   {label}
                 </option>
@@ -181,8 +206,8 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
           </div>
           <div className="setting-row">
             <label htmlFor={ids.keep} className="setting-label">
-              <span className="strong">Copias que se guardan</span>
-              <span className="setting-help">Las más viejas se borran solas. Las de antes de cambiar una generación no.</span>
+              <span className="strong">{t('Copias que se guardan')}</span>
+              <span className="setting-help">{t('Las más viejas se borran solas. Las de antes de cambiar una generación no.')}</span>
             </label>
             <select id={ids.keep} className="select" value={current.backupKeep} onChange={(e) => save({ backupKeep: Number(e.target.value) })}>
               {keepChoices.map((n) => (
@@ -198,15 +223,15 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
 
         <section aria-labelledby="s-motor" className="settings-section">
           <h2 id="s-motor" className="eyebrow settings-title">
-            Generación de mapas
+            {t('Generación de mapas')}
           </h2>
           <div className="setting-row setting-row-stack" data-spot="engine-version">
             <div className="setting-split">
-              <span className="strong">Versión más nueva que sabe calcular</span>
+              <span className="strong">{t('Versión más nueva que sabe calcular')}</span>
               <span className="display-value">{newest ? `Bedrock ${newest}` : '…'}</span>
             </div>
             <span className="setting-help">
-              Cada mundo guarda la versión con la que se calcula su mapa. Actualizar la app o el juego no cambia tus mapas sin preguntarte.
+              {t('Cada mundo guarda la versión con la que se calcula su mapa. Actualizar la app o el juego no cambia tus mapas sin preguntarte.')}
             </span>
           </div>
           {newest && (
@@ -214,8 +239,8 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
               <Icon name="warning" strokeWidth={2} color="var(--warn)" className="notice-icon" />
               <span>
                 {next
-                  ? `Bedrock ${next.version} todavía no está soportado. Los mundos de esa versión usan ${newest} y pueden no mostrar ${next.missing}.`
-                  : `Las versiones del juego más nuevas que ${newest} todavía no están soportadas. Esos mundos usan ${newest} y pueden no mostrar lo que agregó el juego después.`}
+                  ? t('Bedrock {version} todavía no está soportado. Los mundos de esa versión usan {newest} y pueden no mostrar {missing}.', { version: next.version, newest, missing: next.missing })
+                  : t('Las versiones del juego más nuevas que {newest} todavía no están soportadas. Esos mundos usan {newest} y pueden no mostrar lo que agregó el juego después.', { newest })}
               </span>
             </div>
           )}
@@ -225,24 +250,24 @@ export default function SettingsScreen({ settings, onSettingsChanged }) {
 
         <section aria-labelledby="s-app" className="settings-section">
           <h2 id="s-app" className="eyebrow settings-title">
-            App
+            {t('App')}
           </h2>
           {!caps.backups && <PhoneDataRow version={info?.version} />}
           <div className="setting-row" data-spot="copy-all" hidden={!caps.backups}>
             <div className="setting-label">
-              <span className="strong">Tus datos</span>
+              <span className="strong">{t('Tus datos')}</span>
               <span className="setting-help">
-                Guarda una copia de todos tus mundos (marcadores, estructuras revisadas y fotos del mapa) en tu carpeta de respaldos. Para pasar un solo mundo a otra PC, usa Exportar en Mis mundos.
+                {t('Guarda una copia de todos tus mundos (marcadores, estructuras revisadas y fotos del mapa) en tu carpeta de respaldos. Para pasar un solo mundo a otra PC, usa Exportar en Mis mundos.')}
               </span>
-              {info?.dataDir && <span className="setting-help small">La app guarda sus datos en {info.dataDir}</span>}
+              {info?.dataDir && <span className="setting-help small">{t('La app guarda sus datos en {folder}', { folder: info.dataDir })}</span>}
               {exported && (
                 <span className="setting-help ok-text" role="status">
-                  Listo: la copia quedó en {friendlyFolder(current.backupFolder)}.
+                  {t('Listo: la copia quedó en {folder}.', { folder: friendlyFolder(current.backupFolder) })}
                 </span>
               )}
             </div>
             <button type="button" className="btn" onClick={exportAll} disabled={exporting}>
-              {exporting ? 'Guardando…' : 'Guardar copia de todo'}
+              {exporting ? t('Guardando…') : t('Guardar copia de todo')}
             </button>
           </div>
         </section>
@@ -256,12 +281,11 @@ function PhoneDataRow({ version }) {
   return (
     <div className="setting-row">
       <div className="setting-label">
-        <span className="strong">Tus datos</span>
+        <span className="strong">{t('Tus datos')}</span>
         <span className="setting-help">
-          Se guardan dentro de la app, en este teléfono. Si desinstalas la app o borras sus datos desde los ajustes del teléfono, se pierden,
-          salvo lo que ya se pasó a tus otros dispositivos con la sincronización.
+          {t('Se guardan dentro de la app, en este teléfono. Si desinstalas la app o borras sus datos desde los ajustes del teléfono, se pierden, salvo lo que ya se pasó a tus otros dispositivos con la sincronización.')}
         </span>
-        {version && <span className="setting-help small">Bedrock Atlas {version}</span>}
+        {version && <span className="setting-help small">{t('Bedrock Atlas {version}', { version })}</span>}
       </div>
     </div>
   );
@@ -288,12 +312,12 @@ function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
   return (
     <section aria-labelledby="s-actualizaciones" className="settings-section">
       <h2 id="s-actualizaciones" className="eyebrow settings-title">
-        Actualizaciones
+        {t('Actualizaciones')}
       </h2>
       <div className="setting-row" data-spot="updates">
         <div className="setting-label">
           <span className="strong" id={versionId}>
-            {status?.currentVersion ? `Versión ${status.currentVersion}` : 'Versión'}
+            {status?.currentVersion ? t('Versión {version}', { version: status.currentVersion }) : t('Versión')}
           </span>
           <span id={resultId} className="setting-help update-result" data-tone={summary.tone} role="status">
             {summary.text}
@@ -311,17 +335,17 @@ function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
             </span>
           )}
           {state === 'ready' && !status.installing && (
-            <span className="setting-help">La app se cierra, guarda su respaldo y se abre ya actualizada. Si no reinicias ahora, se instala sola al cerrarla.</span>
+            <span className="setting-help">{t('La app se cierra, guarda su respaldo y se abre ya actualizada. Si no reinicias ahora, se instala sola al cerrarla.')}</span>
           )}
         </div>
         {state === 'ready' ? (
           <button type="button" className="btn btn-primary" onClick={install} disabled={!!status.installing} aria-describedby={resultId}>
-            {status.installing ? 'Cerrando…' : 'Reiniciar e instalar'}
+            {status.installing ? t('Cerrando…') : t('Reiniciar e instalar')}
           </button>
         ) : (
           state !== 'unsupported' && (
             <button type="button" className="btn" onClick={check} disabled={!status || UPDATE_BUSY.has(state)} aria-describedby={versionId}>
-              {state === 'checking' ? 'Buscando…' : 'Buscar ahora'}
+              {state === 'checking' ? t('Buscando…') : t('Buscar ahora')}
             </button>
           )
         )}
@@ -329,10 +353,10 @@ function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
       <div className="setting-row">
         <div className="setting-label">
           <span className="strong" id={autoId}>
-            Buscar al abrir
+            {t('Buscar al abrir')}
           </span>
           <span className="setting-help" id={autoHelpId}>
-            Revisa una vez al abrir la app y descarga la versión nueva en segundo plano.
+            {t('Revisa una vez al abrir la app y descarga la versión nueva en segundo plano.')}
           </span>
         </div>
         <Switch checked={checkUpdates} labelledBy={autoId} describedBy={autoHelpId} onChange={onCheckUpdatesChange} />

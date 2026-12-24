@@ -1,6 +1,7 @@
 // Fotos del mapa. El PNG se guarda dentro de la base (BLOB): así un respaldo es un solo archivo.
 
 import { DIMENSIONS, checkKeys, genVersionText, int, oneOf, requireObject } from './validate.mjs';
+import { t } from '../i18n/index.mjs';
 
 const COLUMNS = 'id, world_id, dim, gen_version, x0, z0, x1, z1, scale, created_at';
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -27,9 +28,9 @@ function pngBytes(value) {
   let bytes = null;
   if (value instanceof Uint8Array) bytes = value;
   else if (value instanceof ArrayBuffer) bytes = new Uint8Array(value);
-  if (!bytes || bytes.length < PNG_SIGNATURE.length) throw new Error('La foto del mapa debe ser una imagen PNG');
-  if (!PNG_SIGNATURE.every((b, i) => bytes[i] === b)) throw new Error('La foto del mapa debe ser una imagen PNG');
-  if (bytes.length > MAX_SNAPSHOT_BYTES) throw new Error('La foto del mapa es demasiado grande (máximo 32 MB)');
+  if (!bytes || bytes.length < PNG_SIGNATURE.length) throw new Error(t('La foto del mapa debe ser una imagen PNG'));
+  if (!PNG_SIGNATURE.every((b, i) => bytes[i] === b)) throw new Error(t('La foto del mapa debe ser una imagen PNG'));
+  if (bytes.length > MAX_SNAPSHOT_BYTES) throw new Error(t('La foto del mapa es demasiado grande (máximo 32 MB)'));
   return bytes;
 }
 
@@ -52,15 +53,15 @@ export function createSnapshotRepository(q, { now, newId, worldExists }) {
     },
 
     save(worldId, input) {
-      requireObject(input, 'Foto del mapa');
-      checkKeys(input, ['dim', 'genVersion', 'x0', 'z0', 'x1', 'z1', 'scale', 'png'], 'Foto del mapa');
-      if (!worldExists(worldId)) throw new Error('No existe ese mundo');
+      requireObject(input, t('Foto del mapa'));
+      checkKeys(input, ['dim', 'genVersion', 'x0', 'z0', 'x1', 'z1', 'scale', 'png'], t('Foto del mapa'));
+      if (!worldExists(worldId)) throw new Error(t('No existe ese mundo'));
       const scale = input.scale;
       if (typeof scale !== 'number' || !Number.isFinite(scale) || scale <= 0) {
-        throw new Error('La escala de la foto debe ser un número mayor que cero');
+        throw new Error(t('La escala de la foto debe ser un número mayor que cero'));
       }
       const snap = {
-        dim: oneOf(input.dim, DIMENSIONS, 'Dimensión'),
+        dim: oneOf(input.dim, DIMENSIONS, t('Dimensión')),
         genVersion: genVersionText(input.genVersion),
         x0: int(input.x0, 'x0'),
         z0: int(input.z0, 'z0'),
@@ -88,7 +89,7 @@ export function createSnapshotRepository(q, { now, newId, worldExists }) {
     /** El PNG de una foto. */
     read(id) {
       const row = q('SELECT png FROM snapshot WHERE id = ?').get(id);
-      if (!row) throw new Error('No existe esa foto del mapa');
+      if (!row) throw new Error(t('No existe esa foto del mapa'));
       return row.png;
     },
 

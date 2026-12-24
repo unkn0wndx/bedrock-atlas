@@ -6,12 +6,18 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { StructureIcon } from '../../map/icons.jsx';
 import { matchOptions } from '../../map/nearest-tool.mjs';
 import { focusToType } from './rescue-focus.js';
+import { perLanguage, t, tn } from '../../../../core/i18n/index.mjs';
 
-const GROUPS = [
-  { kind: 'structure', label: 'Estructuras' },
-  { kind: 'biome', label: 'Biomas' },
-];
-const IN_DIM = { overworld: 'en la superficie', nether: 'en el Nether', end: 'en el End' };
+const GROUPS = perLanguage(() => [
+  { kind: 'structure', label: t('Estructuras') },
+  { kind: 'biome', label: t('Biomas') },
+]);
+
+function nothingText(text, dim) {
+  if (dim === 'nether') return t('Nada con “{text}” en el Nether.', { text });
+  if (dim === 'end') return t('Nada con “{text}” en el End.', { text });
+  return t('Nada con “{text}” en la superficie.', { text });
+}
 
 /** Ícono de una estructura o el color de un bioma en el mapa. */
 export function TargetIcon({ target, colors }) {
@@ -45,7 +51,7 @@ export default function TargetPicker({ options, colors, dim, onPick, onCancel })
   // Las dos listas seguidas, como se recorren con las flechas.
   const shown = useMemo(() => {
     const matches = matchOptions(options, text);
-    return GROUPS.flatMap((g) => matches.filter((o) => o.kind === g.kind));
+    return GROUPS().flatMap((g) => matches.filter((o) => o.kind === g.kind));
   }, [options, text]);
   const at = Math.min(active, shown.length - 1);
 
@@ -74,7 +80,7 @@ export default function TargetPicker({ options, colors, dim, onPick, onCancel })
     <div className="map-target-picker">
       <div className="map-target-search">
         <label className="map-label" htmlFor={`${id}-q`}>
-          Qué buscas
+          {t('Qué buscas')}
         </label>
         <input
           ref={inputRef}
@@ -82,7 +88,7 @@ export default function TargetPicker({ options, colors, dim, onPick, onCancel })
           className="tools-input"
           type="text"
           role="combobox"
-          placeholder="Escribe un nombre"
+          placeholder={t('Escribe un nombre')}
           autoComplete="off"
           spellCheck={false}
           enterKeyHint="search"
@@ -99,10 +105,10 @@ export default function TargetPicker({ options, colors, dim, onPick, onCancel })
         />
       </div>
       <span className="map-sr-only" aria-live="polite">
-        {text ? `${shown.length} ${shown.length === 1 ? 'opción' : 'opciones'}` : ''}
+        {text ? tn(shown.length, '{n} opción', '{n} opciones') : ''}
       </span>
-      <div className="map-target-list" id={`${id}-list`} role="listbox" aria-label="Estructuras y biomas" ref={listRef}>
-        {GROUPS.map((g) => {
+      <div className="map-target-list" id={`${id}-list`} role="listbox" aria-label={t('Estructuras y biomas')} ref={listRef}>
+        {GROUPS().map((g) => {
           const start = shown.findIndex((o) => o.kind === g.kind);
           if (start < 0) return null;
           return (
@@ -136,7 +142,7 @@ export default function TargetPicker({ options, colors, dim, onPick, onCancel })
       </div>
       {!shown.length && (
         <p className="map-zone-hint">
-          Nada con “{text.trim()}” {IN_DIM[dim]}. Prueba con otro nombre; si está en otra dimensión, cámbiala arriba del mapa.
+          {nothingText(text.trim(), dim)} {t('Prueba con otro nombre; si está en otra dimensión, cámbiala arriba del mapa.')}
         </p>
       )}
     </div>

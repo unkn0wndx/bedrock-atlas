@@ -8,9 +8,10 @@ import { useBackHandler } from './components/back-button.js';
 import ScreenErrorBoundary from './components/ScreenErrorBoundary.jsx';
 import Icon from './components/Icon.jsx';
 import Sidebar from './components/Sidebar.jsx';
+import { applyLanguage, rememberLanguage } from './components/language.js';
 import { NAV_ITEMS } from './components/nav-items.js';
 import { spotlight } from './components/spotlight.js';
-import { NO_ROUTE, routeBack, routeTo } from './components/route.mjs';
+import { NO_ROUTE, relabelReturns, routeBack, routeTo } from './components/route.mjs';
 import { useSyncStatus } from './components/sync-status.js';
 import BackupsScreen from './screens/BackupsScreen.jsx';
 import GuideScreen from './screens/GuideScreen.jsx';
@@ -19,12 +20,15 @@ import MapScreen from './screens/MapScreen.jsx';
 import SettingsScreen from './screens/SettingsScreen.jsx';
 import WorldsScreen from './screens/WorldsScreen.jsx';
 import './styles/app.css';
+import { currentLanguage, perLanguage, t } from '../../core/i18n/index.mjs';
 
-const TITLES = Object.fromEntries(NAV_ITEMS.map((item) => [item.id, item.label]));
+const TITLES = perLanguage(() => Object.fromEntries(NAV_ITEMS().map((item) => [item.id, item.label])));
 const STORAGE_WORLD = 'atlas.currentWorldId';
 const STORAGE_THEME = 'atlas.theme';
 /** El mapa y la Guía ponen su propio «Volver a …». */
 const OWN_RETURN = new Set(['map', 'guide']);
+/** Donde se cambia el idioma: se elige en Ajustes y puede llegar al restaurar un respaldo. */
+const KEEPS_PLACE = new Set(['settings', 'backups']);
 
 function readStorage(key) {
   try {
@@ -60,6 +64,7 @@ export default function App() {
   const [worlds, setWorlds] = useState([]);
   const [currentWorldId, setCurrentWorldId] = useState(() => readStorage(STORAGE_WORLD));
   const [settings, setSettings] = useState(null);
+  const [language, setLanguage] = useState(currentLanguage); // el que ya está puesto
   const [backupStatus, setBackupStatus] = useState(null);
   const [caps, setCaps] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -139,12 +144,33 @@ export default function App() {
     return () => query.removeEventListener('change', onChange);
   }, [theme]);
 
+  // Idioma: el elegido o el del dispositivo, que puede cambiar con la app abierta (en el teléfono).
+  const languageChoice = settings?.language;
+  useEffect(() => {
+    if (!languageChoice) return undefined;
+    rememberLanguage(languageChoice);
+    const apply = () =>
+      applyLanguage(languageChoice)
+        .then(setLanguage)
+        .catch((err) => console.error('[atlas] No se pudo cambiar el idioma:', err));
+    apply();
+    window.addEventListener('languagechange', apply);
+    return () => window.removeEventListener('languagechange', apply);
+  }, [languageChoice]);
+  // Los nombres de «Volver a …» se anotaron en el idioma de antes.
+  useEffect(() => setRoute((r) => relabelReturns(r, (id) => TITLES()[id])), [language]);
+
   // Mundo actual: el recordado, o el último abierto.
   const currentWorld = useMemo(() => worlds.find((w) => w.id === currentWorldId) ?? worlds[0] ?? null, [worlds, currentWorldId]);
   const currentId = currentWorld?.id ?? null;
   useEffect(() => {
     if (settings) writeStorage(STORAGE_WORLD, currentId);
   }, [currentId, settings]);
+
+  // Lo que se anotó en el mapa se cuenta en las tarjetas de Mis mundos.
+  useEffect(() => {
+    if (screen === 'worlds') loadWorlds().catch(() => {});
+  }, [screen, loadWorlds]);
 
   // Abrir el mapa de un mundo cuenta como "abierto" (una vez por sesión).
   useEffect(() => {
@@ -157,7 +183,7 @@ export default function App() {
   }, [screen, currentId, loadWorlds]);
 
   const navigate = useCallback((next, to = {}) => {
-    if (!TITLES[next] || !screenAvailable(next, caps)) return;
+    if (!TITLES()[next] || !screenAvailable(next, caps)) return;
     setRoute((r) => routeTo(r, to));
     setScreen(next);
   }, [caps]);
@@ -190,8 +216,9 @@ export default function App() {
     await Promise.allSettled([loadWorlds(), refreshBackupStatus()]);
   }, [loadWorlds, refreshBackupStatus]);
 
+  // El respaldo también trae sus ajustes: el tema y el idioma se ponen al recibirlos.
   const onDataRestored = useCallback(async () => {
-    await Promise.allSettled([loadWorlds(), refreshBackupStatus()]);
+    await Promise.allSettled([loadWorlds(), refreshBackupStatus(), atlas.settings.get().then(setSettings)]);
   }, [loadWorlds, refreshBackupStatus]);
 
   // En el teléfono, "atrás" vuelve a donde estabas: del mapa a la guía que lo abrió, de una
@@ -218,10 +245,10 @@ export default function App() {
   // que la pantalla ya haya enfocado algo suyo).
   useEffect(() => {
     if (!screen) return;
-    document.title = `${TITLES[screen]} · Bedrock Atlas`;
+    document.title = `${TITLES()[screen]} · Bedrock Atlas`;
     const active = document.activeElement;
     if (mainRef.current && !active?.closest?.('nav') && !mainRef.current.contains(active)) mainRef.current.focus({ preventScroll: true });
-  }, [screen, route.page]);
+  }, [screen, route.page, language]);
 
   // Lo que la guía quiere señalar en la pantalla que abrió (data-spot). `route` cambia en cada
   // navegación, así que pedir lo mismo otra vez lo vuelve a señalar.
@@ -233,10 +260,10 @@ export default function App() {
   if (loadError) {
     return (
       <div className="app-message" role="alert">
-        <p className="strong">No se pudieron abrir tus datos.</p>
+        <p className="strong">{t('No se pudieron abrir tus datos.')}</p>
         <p className="muted">{loadError}</p>
         <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>
-          Reintentar
+          {t('Reintentar')}
         </button>
       </div>
     );
@@ -245,7 +272,7 @@ export default function App() {
   if (!settings || !screen || !caps) {
     return (
       <div className="app-message" aria-busy="true">
-        <p className="muted">Abriendo Bedrock Atlas…</p>
+        <p className="muted">{t('Abriendo Bedrock Atlas…')}</p>
       </div>
     );
   }
@@ -304,7 +331,7 @@ export default function App() {
           />
         );
       case 'settings':
-        return <SettingsScreen settings={settings} onSettingsChanged={onSettingsChanged} onNavigate={navigate} />;
+        return <SettingsScreen settings={settings} onSettingsChanged={onSettingsChanged} onBackupsChanged={refreshBackupStatus} onNavigate={navigate} />;
       default:
         return null;
     }
@@ -318,10 +345,11 @@ export default function App() {
           {returnTo && !OWN_RETURN.has(screen) && (
             <button type="button" className="app-return" onClick={goBack}>
               <Icon name="back" />
-              Volver a «{returnTo.label}»
+              {t('Volver a «{label}»', { label: returnTo.label })}
             </button>
           )}
-          <ScreenErrorBoundary key={screen} screenName={TITLES[screen]}>
+          {/* Con otro idioma, la pantalla se dibuja de nuevo; donde se cambia no, para no perder el lugar ni el aviso. */}
+          <ScreenErrorBoundary key={KEEPS_PLACE.has(screen) ? screen : `${screen} ${language}`} screenName={TITLES()[screen]}>
             {renderScreen()}
           </ScreenErrorBoundary>
         </main>

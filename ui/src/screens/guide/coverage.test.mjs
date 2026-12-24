@@ -15,6 +15,7 @@ import { INTENT_LAYERS, INTENT_TYPES } from '../../map/map-intent.mjs';
 import { MAP_TOOLS, pointMenuItems } from '../../map/map-tools.mjs';
 import { DIM_LABELS } from '../../map/structure-types.mjs';
 import { findFeatureIcon } from './icons.mjs';
+import { perLanguage } from '../../../../core/i18n/index.mjs';
 
 const FILE = 'core/guide/features.mjs';
 const SRC = fileURLToPath(new URL('../../', import.meta.url));
@@ -29,18 +30,18 @@ const appTexts = read(files.filter((f) => /\.(jsx|js|mjs)$/.test(f) && !f.includ
 const NOT_OURS = new Set(['Mostrar coordenadas', 'me morí']);
 
 /** Todo lo que la app tiene y la Guía debe explicar: llave de `covers` → qué es. */
-const NEEDED = new Map([
-  ...NAV_ITEMS.map((n) => [`screen:${n.id}`, `la pantalla "${n.label}"`]),
-  ...MAP_TOOLS.map((t) => [`tool:${t.id}`, `la herramienta del mapa "${t.label}"`]),
-  ...Object.keys(DIM_LABELS).flatMap((dim) => pointMenuItems(dim).map((m) => [`menu:${m.id}`, `la opción del menú del mapa "${m.label}"`])),
+const NEEDED = perLanguage(() => new Map([
+  ...NAV_ITEMS().map((n) => [`screen:${n.id}`, `la pantalla "${n.label}"`]),
+  ...MAP_TOOLS().map((t) => [`tool:${t.id}`, `la herramienta del mapa "${t.label}"`]),
+  ...Object.keys(DIM_LABELS()).flatMap((dim) => pointMenuItems(dim).map((m) => [`menu:${m.id}`, `la opción del menú del mapa "${m.label}"`])),
   ...Object.keys(DEFAULT_SETTINGS).map((k) => [`setting:${k}`, `el ajuste "${k}"`]),
   ...CAPABILITY_KEYS.map((k) => [`cap:${k}`, `la capacidad "${k}"`]),
-  ...GAME_GUIDES.map((g) => [`guide:${g.id}`, `la guía del juego "${g.title}"`]),
-]);
+  ...GAME_GUIDES().map((g) => [`guide:${g.id}`, `la guía del juego "${g.title}"`]),
+]));
 
 test('todo lo que tiene la app está en la Guía', () => {
-  const covered = new Set(FEATURES.flatMap((f) => f.covers));
-  const missing = [...NEEDED].filter(([key]) => !covered.has(key));
+  const covered = new Set(FEATURES().flatMap((f) => f.covers));
+  const missing = [...NEEDED()].filter(([key]) => !covered.has(key));
   assert.equal(
     missing.length,
     0,
@@ -51,13 +52,13 @@ test('todo lo que tiene la app está en la Guía', () => {
 });
 
 test('la Guía no explica cosas que ya no existen', () => {
-  const stale = FEATURES.flatMap((f) => f.covers.filter((key) => !NEEDED.has(key)).map((key) => `- "${f.id}": ${key}`));
+  const stale = FEATURES().flatMap((f) => f.covers.filter((key) => !NEEDED().has(key)).map((key) => `- "${f.id}": ${key}`));
   assert.equal(stale.length, 0, `Esto ya no está en la app. Actualiza o quita la ficha en ${FILE}:\n${stale.join('\n')}`);
 });
 
 test('cada ícono está dibujado', async () => {
   const problems = [];
-  for (const f of FEATURES) {
+  for (const f of FEATURES()) {
     for (const key of new Set([f.icon, f.gives.icon, ...f.needs.map((p) => p.icon)])) {
       const [kind, id] = key.split(':');
       const rows = kind === 'guide' ? (await import(`../guides/${id}/icons.mjs`)).GUIDE_ICON : findFeatureIcon(key);
@@ -68,10 +69,10 @@ test('cada ícono está dibujado', async () => {
 });
 
 test('"Probar" lleva a algo que existe', () => {
-  const screens = new Set(NAV_ITEMS.map((n) => n.id));
-  const pages = new Set(FEATURES.map((f) => f.id));
+  const screens = new Set(NAV_ITEMS().map((n) => n.id));
+  const pages = new Set(FEATURES().map((f) => f.id));
   const problems = [];
-  for (const { id, open } of FEATURES) {
+  for (const { id, open } of FEATURES()) {
     if (!open || !screens.has(open.screen)) {
       problems.push(`- "${id}": open.screen no es una pantalla`);
       continue;
@@ -83,15 +84,15 @@ test('"Probar" lleva a algo que existe', () => {
     if (!intent) continue;
     if (open.screen !== 'map') problems.push(`- "${id}": intent solo lo entiende el mapa`);
     if (!INTENT_TYPES.includes(intent.type)) problems.push(`- "${id}": el mapa no entiende "${intent.type}" (ui/src/map/map-intent.mjs)`);
-    if (intent.type === 'tool' && !MAP_TOOLS.some((t) => t.id === intent.tool)) problems.push(`- "${id}": la herramienta "${intent.tool}" no existe`);
-    if (intent.type === 'layer' && !INTENT_LAYERS[intent.layer]) problems.push(`- "${id}": la capa "${intent.layer}" no existe`);
+    if (intent.type === 'tool' && !MAP_TOOLS().some((t) => t.id === intent.tool)) problems.push(`- "${id}": la herramienta "${intent.tool}" no existe`);
+    if (intent.type === 'layer' && !INTENT_LAYERS()[intent.layer]) problems.push(`- "${id}": la capa "${intent.layer}" no existe`);
   }
   assert.equal(problems.length, 0, `Corrige \`open\` en ${FILE}:\n${problems.join('\n')}`);
 });
 
 test('los botones que nombran los pasos existen', () => {
   const problems = [];
-  for (const f of FEATURES) {
+  for (const f of FEATURES()) {
     const text = [...f.steps.flat(), ...f.when, f.note ?? '', f.where ?? ''].join('\n');
     for (const [, name] of text.matchAll(/«([^»]+)»/g)) {
       // «Volver a…» es el principio de un texto que cambia.
@@ -104,5 +105,5 @@ test('los botones que nombran los pasos existen', () => {
 test('la barra rápida de Inicio usa fichas que existen', () => {
   const ids = /QUICK_IDS = \[([^\]]+)\]/.exec(source)[1].match(/[\w-]+/g);
   assert.equal(ids.length, 9, 'son nueve espacios, para las teclas 1 a 9');
-  assert.deepEqual(ids.filter((id) => !FEATURES.some((f) => f.id === id)), []);
+  assert.deepEqual(ids.filter((id) => !FEATURES().some((f) => f.id === id)), []);
 });

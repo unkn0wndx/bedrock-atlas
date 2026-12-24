@@ -23,7 +23,7 @@ import { TRIPS } from './trips.mjs';
 export const TRIP_VERSIONS = Object.freeze(['26.70', '26.40', '1.21.130', '1.21', '1.20', '1.19', '1.16']);
 
 export function tripById(id) {
-  return TRIPS.find((t) => t.id === id) ?? null;
+  return TRIPS().find((t) => t.id === id) ?? null;
 }
 
 /** Las líneas que valen en esa versión, ya como texto. */
@@ -43,10 +43,10 @@ export const rowId = (trip, stage, item) => `${trip}/${stage}/${item}`;
  */
 export function packFor(trip, stage, version, party) {
   const rows = stage.pack
-    .filter((p) => inVersion(p, version) && inVersion(ITEMS[p.item], version))
-    .sort((a, b) => KINDS.indexOf(ITEMS[a.item].kind) - KINDS.indexOf(ITEMS[b.item].kind))
+    .filter((p) => inVersion(p, version) && inVersion(ITEMS()[p.item], version))
+    .sort((a, b) => KINDS.indexOf(ITEMS()[a.item].kind) - KINDS.indexOf(ITEMS()[b.item].kind))
     .map((p) => {
-      const item = ITEMS[p.item];
+      const item = ITEMS()[p.item];
       const amount = party === 'team' ? (p.team ?? p.amount) : p.amount;
       return {
         id: rowId(trip.id, stage.id, p.item),

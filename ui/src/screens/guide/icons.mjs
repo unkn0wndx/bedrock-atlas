@@ -643,7 +643,7 @@ export const FEATURE_ART = {
 };
 
 const SOURCES = {
-  marker: (id) => MARKER_ICONS[id]?.rows,
+  marker: (id) => MARKER_ICONS()[id]?.rows,
   structure: (id) => PIXEL_ICONS[id],
   layer: (id) => LAYER_PIXEL_ICONS[id],
 };

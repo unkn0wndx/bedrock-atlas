@@ -19,7 +19,8 @@
 // Versión del puente. Súbela cuando cambie la firma o el resultado de alguna función.
 // 2: eng_strongholds y eng_structure_y; eng_village_strongholds ya no devuelve
 //    una cuarta fortaleza de más; eng_structures(Stronghold) incluye las de aldeas.
-API int eng_bridge_version(void) { return 2; }
+// 3: eng_heights.
+API int eng_bridge_version(void) { return 3; }
 
 // --- Versiones y nombres -----------------------------------------------------
 
@@ -53,7 +54,7 @@ API unsigned char *eng_biome_colors(void)
 typedef struct
 {
     Generator g;
-    SurfaceNoise sn; // solo para validar End Cities
+    SurfaceNoise sn; // para validar End Cities y para la altura del terreno de antes de 1.18
     int sn_ready;
     Pos vsh[VILLAGE_SH_MAX]; // fortalezas junto a aldeas (se calculan una vez por seed)
     int vsh_n;               // cuántas hay; -1 = todavía no se calcularon
@@ -359,6 +360,36 @@ API int eng_structure_y(Engine *e, int stype, int x, int z, int *out)
     }
 
     return Y_NONE;
+}
+
+// Altura aproximada del terreno: en out, w*h alturas en bloques, fila por fila.
+// step: cada cuántos bloques va una muestra (múltiplo de 4). (x, z) es la esquina
+// noroeste en unidades de step, como en eng_gen_biomes con la misma escala, y se
+// mide en el centro de cada celda. No cuenta cuevas, ríos angostos ni picos: es la
+// altura base con la que el juego arma el terreno.
+// Devuelve 0 si salió bien o distinto de 0 si esta dimensión o versión no la tiene
+// (solo la superficie; en el End habría que calcularla punto por punto y es muy lento).
+API int eng_heights(Engine *e, float *out, int step, int x, int z, int w, int h)
+{
+    Generator *g = &e->g;
+    if (g->dim != DIM_OVERWORLD || step < 4 || step % 4) return -1;
+    if (!e->sn_ready)
+    {
+        initSurfaceNoise(&e->sn, g->dim, g->seed);
+        e->sn_ready = 1;
+    }
+    int k = step / 4;
+    if (k == 1) return mapApproxHeight(out, NULL, g, &e->sn, x, z, w, h);
+    for (int j = 0; j < h; j++)
+    {
+        for (int i = 0; i < w; i++)
+        {
+            int err = mapApproxHeight(&out[j*w+i], NULL, g, &e->sn,
+                                      (x+i)*k + k/2, (z+j)*k + k/2, 1, 1);
+            if (err) return err;
+        }
+    }
+    return 0;
 }
 
 // Punto de aparición aproximado (rápido). Escribe (x, z) en out.

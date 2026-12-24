@@ -7,6 +7,7 @@
 
 import { SYNC_FILE_MAX_BYTES, deviceIdFromFileName, parseSyncFile, syncFileName } from './format.mjs';
 import { newestPerDevice } from './round.mjs';
+import { perLanguage, t } from '../i18n/index.mjs';
 
 /**
  * @typedef {object} FolderPort           Las operaciones de un lugar. `uri` es el valor de `syncFolder`.
@@ -21,26 +22,44 @@ import { newestPerDevice } from './round.mjs';
  *   id: el del proveedor. En Google Drive puede haber dos archivos con el mismo nombre.
  */
 
-export const NO_ACCESS_MESSAGE = 'Bedrock Atlas ya no tiene permiso para usar la carpeta de sincronización. Elígela otra vez en Ajustes.';
+export const NO_ACCESS_MESSAGE = perLanguage(() => t('Bedrock Atlas ya no tiene permiso para usar la carpeta de sincronización. Elígela otra vez en Ajustes.'));
 
-/** Mensajes para los códigos de la carpeta del teléfono (FolderAccessPlugin.kt) que el usuario puede entender. */
-const MESSAGES = Object.freeze({
-  NO_ACCESS: NO_ACCESS_MESSAGE,
-  NOT_FOUND: 'No se encuentra la carpeta de sincronización. Si la moviste o le cambiaste el nombre, elígela otra vez en Ajustes.',
-  LOADING: 'La nube todavía está cargando la carpeta de sincronización. Se vuelve a intentar solo.',
-  PROVIDER: 'La nube no pudo mostrar la carpeta de sincronización completa. Revisa tu conexión: se vuelve a intentar solo.',
-  TIMEOUT: 'La carpeta de sincronización tardó demasiado en responder. Se vuelve a intentar solo.',
-});
+/** Mensajes para los códigos de la carpeta del teléfono (FolderAccessPlugin.kt): su texto no se traduce, este sí. */
+const MESSAGES = perLanguage(() => Object.freeze({
+  NO_ACCESS: NO_ACCESS_MESSAGE(),
+  NOT_FOUND: t('No se encuentra la carpeta de sincronización. Si la moviste o le cambiaste el nombre, elígela otra vez en Ajustes.'),
+  LOADING: t('La nube todavía está cargando la carpeta de sincronización. Se vuelve a intentar solo.'),
+  PROVIDER: t('La nube no pudo mostrar la carpeta de sincronización completa. Revisa tu conexión: se vuelve a intentar solo.'),
+  TIMEOUT: t('La carpeta de sincronización tardó demasiado en responder. Se vuelve a intentar solo.'),
+}));
 
-/** Mensaje en palabras simples para un error de la carpeta. */
-export function folderErrorMessage(error, fallback = 'No se pudo usar la carpeta de sincronización') {
+/** Los que dicen por qué falló algo, y van después de qué se estaba haciendo. */
+const REASONS = perLanguage(() => Object.freeze({
+  WRITE: t('La carpeta no dejó guardar el archivo. Elige otra.'),
+  IO: t('La app donde está la carpeta no respondió bien. Se vuelve a intentar solo.'),
+}));
+
+/**
+ * Mensaje en palabras simples para un error de la carpeta.
+ * @param {any} error
+ * @param {string} [failed]  qué no se pudo hacer, como frase completa
+ */
+export function folderErrorMessage(error, failed = t('No se pudo usar la carpeta de sincronización.')) {
   if (error?.friendly) return error.message; // Google ya trae el suyo (google-drive.mjs)
-  const known = MESSAGES[error?.code];
+  const known = MESSAGES()[error?.code];
   if (known) return known;
-  return error?.message ? `${fallback}: ${lowerFirst(error.message)}` : `${fallback}.`;
+  const reason = REASONS()[error?.code] ?? error?.message;
+  return reason ? `${failed} ${reason}` : failed;
 }
 
-const lowerFirst = (text) => (text ? text.charAt(0).toLowerCase() + text.slice(1) : text);
+/** Por qué no se pudo leer el archivo de otro dispositivo, según el código. */
+const FILE_MESSAGES = perLanguage(() => Object.freeze({
+  NOT_FOUND: t('El archivo desapareció mientras se leía. Se vuelve a intentar solo.'),
+  TIMEOUT: t('El archivo tardó demasiado en abrirse (puede que la nube lo esté bajando). Se vuelve a intentar solo.'),
+  TOO_LARGE: t('El archivo es demasiado grande.'),
+  NOT_TEXT: t('El archivo está dañado (no es texto).'),
+  IO: REASONS().IO,
+}));
 
 /**
  * Lee la carpeta: los archivos de los otros dispositivos, uno por dispositivo, y la lista de los
@@ -55,7 +74,7 @@ export async function readFolder(folder, uri, ownDeviceId) {
   try {
     files = await folder.list(uri);
   } catch (error) {
-    throw new Error(folderErrorMessage(error, 'No se pudo leer la carpeta de sincronización'));
+    throw new Error(folderErrorMessage(error, t('No se pudo leer la carpeta de sincronización.')));
   }
   const entries = [];
   const own = [];
@@ -78,17 +97,12 @@ export async function readFolder(folder, uri, ownDeviceId) {
 async function readEntry(folder, uri, f, deviceId) {
   const copy = f.name !== syncFileName(deviceId);
   try {
-    if (Number(f.size) > SYNC_FILE_MAX_BYTES) throw new Error('El archivo es demasiado grande.');
+    if (Number(f.size) > SYNC_FILE_MAX_BYTES) throw new Error(FILE_MESSAGES().TOO_LARGE);
     const text = await folder.read(uri, f.name, f.id);
     return { entry: { deviceId, copy, file: parseSyncFile(String(text), { expectedDeviceId: deviceId }), problem: null }, unknown: false };
   } catch (error) {
     if (error?.code === 'NO_ACCESS') throw new Error(folderErrorMessage(error));
-    const problem =
-      error?.code === 'NOT_FOUND'
-        ? 'El archivo desapareció mientras se leía. Se vuelve a intentar solo.'
-        : error?.code === 'TIMEOUT'
-          ? 'El archivo tardó demasiado en abrirse (puede que la nube lo esté bajando). Se vuelve a intentar solo.'
-          : error?.message || 'No se pudo leer el archivo.';
+    const problem = FILE_MESSAGES()[error?.code] || error?.message || t('No se pudo leer el archivo.');
     return { entry: { deviceId, copy, file: null, problem }, unknown: error?.code != null };
   }
 }
@@ -104,7 +118,7 @@ export async function readOwnDevice(folder, uri, deviceId, own) {
   const entries = [];
   for (const f of own) {
     const { entry, unknown } = await readEntry(folder, uri, f, deviceId);
-    if (unknown) throw new Error(`Todavía no se pudo leer lo que este dispositivo había guardado. ${entry.problem}`);
+    if (unknown) throw new Error(t('Todavía no se pudo leer lo que este dispositivo había guardado. {problem}', { problem: entry.problem }));
     entries.push(entry);
   }
   const [newest] = newestPerDevice(entries);
@@ -129,7 +143,7 @@ export async function writeOwnFile(folder, uri, deviceId, text) {
   try {
     return await folder.write(uri, syncFileName(deviceId), text);
   } catch (error) {
-    throw new Error(folderErrorMessage(error, 'No se pudo guardar en la carpeta de sincronización'));
+    throw new Error(folderErrorMessage(error, t('No se pudo guardar en la carpeta de sincronización.')));
   }
 }
 

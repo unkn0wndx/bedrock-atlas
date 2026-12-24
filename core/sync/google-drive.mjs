@@ -8,6 +8,8 @@
 // La carpeta (`appDataFolder`) es del proyecto de Google de la app: el usuario no la ve en su
 // Drive y otras apps tampoco. La app no puede ver nada más del Drive.
 
+import { perLanguage, t } from '../i18n/index.mjs';
+
 /** Lo que se guarda en el ajuste `syncFolder` cuando se sincroniza con Google en vez de una carpeta. */
 export const GOOGLE_PLACE = 'google-drive:appDataFolder';
 export const GOOGLE_LABEL = 'Google Drive';
@@ -24,18 +26,18 @@ export const GOOGLE_TIMEOUT_MS = 30_000;
 export const isGooglePlace = (value) => value === GOOGLE_PLACE;
 
 /** Mensajes que ve el usuario. */
-export const GOOGLE_MESSAGES = Object.freeze({
-  NO_ACCESS: 'Bedrock Atlas ya no tiene permiso para usar tu Google Drive. Toca «Conectar con Google» otra vez en Ajustes.',
-  OFFLINE: 'No se pudo llegar a Google Drive. Revisa tu conexión: se vuelve a intentar solo.',
-  BUSY: 'Google Drive no está respondiendo bien. Se vuelve a intentar solo.',
-  FULL: 'Tu Google Drive está lleno. Libera espacio para que se guarden tus cambios.',
-  OFF: 'La sincronización con Google no está disponible por ahora. Mientras tanto, puedes usar una carpeta compartida.',
-  NOT_FOUND: 'El archivo ya no está en Google Drive.',
-});
+export const GOOGLE_MESSAGES = perLanguage(() => Object.freeze({
+  NO_ACCESS: t('Bedrock Atlas ya no tiene permiso para usar tu Google Drive. Toca «Conectar con Google» otra vez en Ajustes.'),
+  OFFLINE: t('No se pudo llegar a Google Drive. Revisa tu conexión: se vuelve a intentar solo.'),
+  BUSY: t('Google Drive no está respondiendo bien. Se vuelve a intentar solo.'),
+  FULL: t('Tu Google Drive está lleno. Libera espacio para que se guarden tus cambios.'),
+  OFF: t('La sincronización con Google no está disponible por ahora. Mientras tanto, puedes usar una carpeta compartida.'),
+  NOT_FOUND: t('El archivo ya no está en Google Drive.'),
+}));
 
 /** Un error de Google que ya trae un mensaje para el usuario (`friendly`). */
 export function googleError(code, cause) {
-  const error = /** @type {any} */ (new Error(GOOGLE_MESSAGES[code] ?? GOOGLE_MESSAGES.BUSY, cause === undefined ? undefined : { cause }));
+  const error = /** @type {any} */ (new Error(GOOGLE_MESSAGES()[code] ?? GOOGLE_MESSAGES().BUSY, cause === undefined ? undefined : { cause }));
   error.code = code;
   error.friendly = true;
   return error;

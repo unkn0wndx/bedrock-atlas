@@ -78,9 +78,10 @@
 .map-group:focus-visible {
   outline: none;
 }
+/* El mismo aro doble que .map-pin (map.css): se distingue sobre cualquier bioma. */
 .map-group:focus-visible .map-group-face {
-  outline: 2px solid var(--info);
-  outline-offset: 3px;
+  outline: none;
+  box-shadow: 0 0 0 2px #0b120e, 0 0 0 5px #fff, 0 0 0 7px #0b120e;
 }
 .map-group[data-orphan='true']:not(:focus-visible) .map-group-face {
   outline: 2px dotted #f4b740;

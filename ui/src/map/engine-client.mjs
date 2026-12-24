@@ -8,6 +8,8 @@
 // - retain() saca de la cola lo que ya no se ve. Esos pedidos se resuelven con
 //   null; los que ya se están calculando terminan y su resultado se guarda igual.
 
+import { t } from '../../../core/i18n/index.mjs';
+
 export class EngineClient {
   /**
    * @param {{ createWorker: () => Worker, size?: number }} opts
@@ -135,8 +137,8 @@ export class EngineClient {
       // ya estaba cerrado
     }
     if (this.slots.every((s) => s.dead)) {
-      const detail = e?.message ? `: ${e.message}` : '';
-      this.fail(new Error(`No se pudo iniciar el motor del mapa${detail}`), job);
+      const text = e?.message ? t('No se pudo iniciar el motor del mapa: {error}', { error: e.message }) : t('No se pudo iniciar el motor del mapa');
+      this.fail(new Error(text), job);
       return;
     }
     if (job) {

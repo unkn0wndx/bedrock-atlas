@@ -12,13 +12,11 @@ test('el mapa pasa a la dimensión que pide, o a una donde la herramienta sirva'
   assert.equal(intentDim({ type: 'marker' }, 'nether'), 'nether');
 });
 
-test('se busca desde "Tú" si está en esa dimensión; si no, desde el centro del mapa', () => {
-  const open = startTool('nearest', { origin: { x: 1, z: 2 }, originId: 'center' });
-  const near = intentStart(fortress, 'nether', { dim: 'nether', x: 50, z: 60 })(open);
-  assert.deepEqual([near.target, near.origin, near.originId], [{ kind: 'structure', id: 'fortress' }, { x: 50, z: 60 }, 'me']);
-  const far = intentStart(fortress, 'nether', { dim: 'overworld', x: 50, z: 60 })(open);
-  assert.deepEqual([far.origin, far.originId], [{ x: 1, z: 2 }, 'center']);
-  assert.equal(intentStart({ type: 'tool', tool: 'portals' }, 'nether', null), undefined);
+test('"Lo más cercano" abre con lo que se busca, sin cambiar desde dónde', () => {
+  const open = startTool('nearest', { origin: { x: 1, z: 2 }, originId: 'me' });
+  const near = intentStart(fortress)(open);
+  assert.deepEqual([near.target, near.origin, near.originId], [{ kind: 'structure', id: 'fortress' }, { x: 1, z: 2 }, 'me']);
+  assert.equal(intentStart({ type: 'tool', tool: 'portals' }), undefined);
 });
 
 test('avisa si la generación del mundo no tiene lo que se busca', () => {
@@ -32,7 +30,7 @@ test('avisa si la generación del mundo no tiene lo que se busca', () => {
 test('una capa se prende donde existe, y se dice cómo quitarla', () => {
   assert.equal(intentDim({ type: 'layer', layer: 'slimes' }, 'nether'), 'overworld');
   assert.equal(intentDim({ type: 'layer', layer: 'grid' }, 'nether'), 'nether');
-  for (const layer of Object.keys(INTENT_LAYERS)) assert.match(intentNotice({ type: 'layer', layer }), /en Filtros/);
+  for (const layer of Object.keys(INTENT_LAYERS())) assert.match(intentNotice({ type: 'layer', layer }), /en Filtros/);
   assert.equal(intentNotice({ type: 'filters' }), null);
 });
 

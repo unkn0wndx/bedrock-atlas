@@ -9,8 +9,7 @@
 //   sería en la superficie (× 8). En el End no hay equivalente.
 
 import { NETHER_SCALE } from '../../../core/tools/coords.mjs';
-
-const nf = new Intl.NumberFormat('es-MX');
+import { formatNumber, t, tn } from '../../../core/i18n/index.mjs';
 
 /**
  * @typedef {{ x: number, z: number }} Point
@@ -22,7 +21,7 @@ export function toBlock(p) {
   return { x: Math.floor(p.x) + 0, z: Math.floor(p.z) + 0 };
 }
 
-function samePoint(a, b) {
+export function samePoint(a, b) {
   return Boolean(a && b) && a.x === b.x && a.z === b.z;
 }
 
@@ -77,14 +76,14 @@ export function measureRoute(points) {
  * @returns {{ label: string, blocks: number }|null}
  */
 export function otherDimension(total, dim) {
-  if (dim === 'overworld') return { label: 'Por el Nether', blocks: Math.round(total / NETHER_SCALE) };
-  if (dim === 'nether') return { label: 'En la superficie', blocks: total * NETHER_SCALE };
+  if (dim === 'overworld') return { label: t('Por el Nether'), blocks: Math.round(total / NETHER_SCALE) };
+  if (dim === 'nether') return { label: t('En la superficie'), blocks: total * NETHER_SCALE };
   return null;
 }
 
-/** "1 bloque", "1,234 bloques". */
+/** "1 bloque", "1,234 bloques", sin que el número quede solo al final de un renglón. */
 export function formatBlocks(n) {
-  return `${nf.format(n)}\u00a0${n === 1 ? 'bloque' : 'bloques'}`;
+  return tn(n, '{n} bloque', '{n} bloques', { n: formatNumber(n) }).replaceAll(' ', '\u00a0');
 }
 
 /** Punto medio de un tramo, donde va su etiqueta. */
@@ -94,9 +93,12 @@ export function segmentMidpoint(seg) {
 
 /** Resumen corto para el panel de abajo del teléfono. */
 export function measureSummary(points, dim) {
-  if (points.length < 2) return points.length ? 'Medir: toca otro punto del mapa' : 'Medir: toca el mapa para empezar';
+  if (points.length < 2) return points.length ? t('Medir: toca otro punto del mapa') : t('Medir: toca el mapa para empezar');
   const { segments, total } = measureRoute(points);
+  const n = segments.length;
   const other = otherDimension(total, dim);
-  const tramos = `${segments.length} ${segments.length === 1 ? 'tramo' : 'tramos'}`;
-  return `Medir: ${formatBlocks(total)} · ${tramos}${other ? ` · ${other.label.toLowerCase()}: ${nf.format(other.blocks)}` : ''}`;
+  const values = { total: formatBlocks(total), other: other && formatNumber(other.blocks) };
+  if (dim === 'overworld') return tn(n, 'Medir: {total} · {n} tramo · por el Nether: {other}', 'Medir: {total} · {n} tramos · por el Nether: {other}', values);
+  if (dim === 'nether') return tn(n, 'Medir: {total} · {n} tramo · en la superficie: {other}', 'Medir: {total} · {n} tramos · en la superficie: {other}', values);
+  return tn(n, 'Medir: {total} · {n} tramo', 'Medir: {total} · {n} tramos', values);
 }

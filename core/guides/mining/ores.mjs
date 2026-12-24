@@ -22,12 +22,15 @@
  * @property {OreId|'nether_gold'} id
  * @property {string} label
  * @property {string} noun      como va dentro de una frase: "hay más hierro"
+ * @property {string} [other]   otras palabras con las que se busca
  * @property {'overworld'|'nether'} dim
  * @property {string} [since]   primera versión que lo tiene
  * @property {'wood'|'stone'|'iron'|'diamond'} pick  el pico más sencillo que sirve
  * @property {OreBiome} [home]  solo sale ahí
  * @property {Batch[]} batches
  */
+
+import { perLanguage, t } from '../../i18n/index.mjs';
 
 /** Cualquier 1.17 o anterior; la 1.18 cambió la altura del mundo y todos los minerales. */
 const OLD = '1.17.99';
@@ -39,12 +42,12 @@ const NEW = '1.18';
  */
 export const AVERAGE_BLOCKS = Object.freeze({ 1: 1, 2: 1, 3: 1.5, 4: 2, 7: 5, 8: 5.7, 9: 6.8, 10: 8.4, 12: 11.6, 14: 15.2, 17: 22.2, 20: 32.9 });
 
-/** @type {readonly Ore[]} */
-export const ORES = Object.freeze([
+/** @type {() => readonly Ore[]} */
+export const ORES = perLanguage(() => Object.freeze([
   {
     id: 'coal',
-    label: 'Carbón',
-    noun: 'carbón',
+    label: t('Carbón'),
+    noun: t('carbón'),
     dim: 'overworld',
     pick: 'wood',
     batches: [
@@ -56,8 +59,8 @@ export const ORES = Object.freeze([
   },
   {
     id: 'copper',
-    label: 'Cobre',
-    noun: 'cobre',
+    label: t('Cobre'),
+    noun: t('cobre'),
     dim: 'overworld',
     since: '1.17',
     pick: 'stone',
@@ -69,8 +72,8 @@ export const ORES = Object.freeze([
   },
   {
     id: 'iron',
-    label: 'Hierro',
-    noun: 'hierro',
+    label: t('Hierro'),
+    noun: t('hierro'),
     dim: 'overworld',
     pick: 'stone',
     batches: [
@@ -82,8 +85,8 @@ export const ORES = Object.freeze([
   },
   {
     id: 'gold',
-    label: 'Oro',
-    noun: 'oro',
+    label: t('Oro'),
+    noun: t('oro'),
     dim: 'overworld',
     pick: 'iron',
     batches: [
@@ -96,8 +99,8 @@ export const ORES = Object.freeze([
   },
   {
     id: 'redstone',
-    label: 'Redstone',
-    noun: 'redstone',
+    label: t('Redstone'),
+    noun: t('redstone'),
     dim: 'overworld',
     pick: 'iron',
     batches: [
@@ -108,8 +111,8 @@ export const ORES = Object.freeze([
   },
   {
     id: 'lapis',
-    label: 'Lapislázuli',
-    noun: 'lapislázuli',
+    label: t('Lapislázuli'),
+    noun: t('lapislázuli'),
     dim: 'overworld',
     pick: 'stone',
     batches: [
@@ -120,8 +123,8 @@ export const ORES = Object.freeze([
   },
   {
     id: 'diamond',
-    label: 'Diamante',
-    noun: 'diamante',
+    label: t('Diamante'),
+    noun: t('diamante'),
     dim: 'overworld',
     pick: 'iron',
     batches: [
@@ -134,8 +137,8 @@ export const ORES = Object.freeze([
   },
   {
     id: 'emerald',
-    label: 'Esmeralda',
-    noun: 'esmeralda',
+    label: t('Esmeralda'),
+    noun: t('esmeralda'),
     dim: 'overworld',
     pick: 'iron',
     home: 'mountains',
@@ -146,16 +149,17 @@ export const ORES = Object.freeze([
   },
   {
     id: 'quartz',
-    label: 'Cuarzo del Nether',
-    noun: 'cuarzo',
+    label: t('Cuarzo del Nether'),
+    noun: t('cuarzo'),
     dim: 'nether',
     pick: 'wood',
     batches: [{ tries: 16, size: 14, min: 10, max: 117, shape: 'even' }],
   },
   {
     id: 'ancient_debris',
-    label: 'Escombros ancestrales',
-    noun: 'escombros ancestrales',
+    label: t('Escombros ancestrales'),
+    noun: t('escombros ancestrales'),
+    other: t('netherita netherite'),
     dim: 'nether',
     since: '1.16',
     pick: 'diamond',
@@ -164,22 +168,22 @@ export const ORES = Object.freeze([
       { since: '1.16', tries: 3, size: 2, min: 8, max: 119, shape: 'even' },
     ],
   },
-]);
+]));
 
 /** El oro del Nether no se elige aparte (da pepitas): solo sale al ver qué hay a cada altura. */
-export const NETHER_GOLD = Object.freeze({
+export const NETHER_GOLD = perLanguage(() => Object.freeze({
   id: 'nether_gold',
-  label: 'Oro del Nether',
-  noun: 'oro del Nether',
+  label: t('Oro del Nether'),
+  noun: t('oro del Nether'),
   dim: 'nether',
   since: '1.16',
   pick: 'wood',
   batches: [{ since: '1.16', tries: 10, size: 10, min: 10, max: 117, shape: 'even' }],
-});
+}));
 
 /** @returns {Ore|null} */
 export function oreById(id) {
-  return ORES.find((o) => o.id === id) ?? null;
+  return ORES().find((o) => o.id === id) ?? null;
 }
 
 /**

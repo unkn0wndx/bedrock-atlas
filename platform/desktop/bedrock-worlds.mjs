@@ -4,14 +4,16 @@ import { existsSync } from 'node:fs';
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { readWorldInfo } from '../../core/worlds/leveldat.mjs';
+import { t } from '../../core/i18n/index.mjs';
 
 /** Carpetas donde Bedrock guarda mundos en Windows, de la más nueva a la más vieja. */
 export function bedrockWorldRoots(env = process.env) {
   const roots = [];
-  if (env.APPDATA) roots.push({ kind: 'gdk', base: join(env.APPDATA, 'Minecraft Bedrock', 'Users') });
+  if (env.APPDATA) roots.push({ kind: 'gdk', base: join(env.APPDATA, 'Minecraft Bedrock', 'Users') }); // i18n: no se ve
   if (env.LOCALAPPDATA) {
     roots.push({
       kind: 'uwp',
+      // i18n: no se ve
       base: join(env.LOCALAPPDATA, 'Packages', 'Microsoft.MinecraftUWP_8wekyb3d8bbwe', 'LocalState', 'games', 'com.mojang', 'minecraftWorlds'),
     });
   }
@@ -76,7 +78,7 @@ export async function listBedrockWorlds(env = process.env) {
     }
   }
   if (!out.length && unreadable.length) {
-    throw new Error(`No se pudo leer la carpeta de mundos del juego (${unreadable[0]}). Revisa que tengas permiso para abrirla.`);
+    throw new Error(t('No se pudo leer la carpeta de mundos del juego ({unreadable}). Revisa que tengas permiso para abrirla.', { unreadable: unreadable[0] }));
   }
   return out.sort((a, b) => (b.lastPlayed?.getTime() ?? 0) - (a.lastPlayed?.getTime() ?? 0));
 }

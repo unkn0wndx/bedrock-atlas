@@ -11,7 +11,7 @@ const heights = (dim, version) => {
 /** Todas las combinaciones de mineral, versión y bioma que se pueden ver. */
 function* cases() {
   for (const version of VERSIONS) {
-    for (const ore of [...ORES, NETHER_GOLD]) {
+    for (const ore of [...ORES(), NETHER_GOLD()]) {
       for (const biome of new Set([ore.home ?? null, ORE_BIOMES[ore.id]?.biome ?? null])) {
         if (!ore.home || biome) yield { ore, version, biome, where: `${ore.id} en ${version}${biome ? ` (${biome})` : ''}` };
       }
@@ -20,7 +20,7 @@ function* cases() {
 }
 
 test('cada tanda reparte todos sus intentos entre sus alturas', () => {
-  for (const { batches, id } of [...ORES, NETHER_GOLD]) {
+  for (const { batches, id } of [...ORES(), NETHER_GOLD()]) {
     for (const b of batches) {
       let sum = 0;
       for (let y = b.min - 5; y <= b.max + 5; y++) sum += chanceAt(b, y);
@@ -83,7 +83,7 @@ test('antes de la 1.18 el mundo empezaba en Y 0 y las alturas eran otras', () =>
   assert.equal(hasOldHeights('1.18'), false);
   assert.equal(hasOldHeights(null), false);
   for (const v of ['1.17.41', '1.16.220', '1.12']) {
-    for (const ore of ORES.filter((o) => o.dim === 'overworld')) {
+    for (const ore of ORES().filter((o) => o.dim === 'overworld')) {
       assert.equal(amountAt(ore, 4, v), 0, `${ore.id}: ahí es roca madre`);
       assert.ok(oreRanges(ore, v).every((r) => r.from >= 5 && r.to <= 127), ore.id);
     }

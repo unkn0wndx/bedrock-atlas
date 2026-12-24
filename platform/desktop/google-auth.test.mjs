@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, test } from 'node:test';
+import { useLanguage } from '../../core/i18n/index.mjs';
 import { GOOGLE_MESSAGES, GOOGLE_SCOPE } from '../../core/sync/index.mjs';
 import { createFileVault, createGoogleAuth, readGoogleClient } from './google-auth.mjs';
 
@@ -82,6 +83,26 @@ test('una visita con otro `state` no cuenta', async () => {
   assert.equal(vault.text, null);
 });
 
+test('una visita con una ruta que no sirve no tira la app ni corta la espera', async () => {
+  const { auth, google } = setup({ answer: () => null });
+  const connected = auth.connect();
+  await new Promise((r) => setTimeout(r, 50));
+  const back = google.query.get('redirect_uri');
+  assert.equal((await fetch(`${back}//`)).status, 404);
+  const res = await fetch(`${back}/?${new URLSearchParams({ code: 'codigo', state: google.query.get('state') })}`);
+  assert.equal(res.status, 200);
+  assert.equal(await connected, true);
+});
+
+test('la página del navegador sale en el idioma de la app', async (t) => {
+  t.after(() => useLanguage('es'));
+  await useLanguage('pt-BR');
+  const { auth, google } = setup();
+  await auth.connect();
+  while (!google.pages.length) await new Promise((r) => setTimeout(r, 5));
+  assert.match(google.pages[0].text, /^<!doctype html><html lang="pt-BR">/);
+});
+
 test('tocar el botón otra vez deja sin efecto la espera anterior', async () => {
   let times = 0;
   const { auth } = setup({ answer: (q) => (++times === 1 ? null : { code: 'codigo', state: q.get('state') }) });
@@ -118,7 +139,7 @@ test('si se quitó el permiso hay que conectar otra vez; sin internet, no', asyn
   await assert.rejects(auth.getToken(), { code: 'OFF' });
   assert.equal(vault.text, 'permiso', 'esos problemas pasan: el permiso se queda');
   google.reply = () => ({ status: 400, body: { error: 'invalid_grant' } });
-  await assert.rejects(auth.getToken(), { code: 'NO_ACCESS', message: GOOGLE_MESSAGES.NO_ACCESS });
+  await assert.rejects(auth.getToken(), { code: 'NO_ACCESS', message: GOOGLE_MESSAGES().NO_ACCESS });
   assert.equal(vault.text, null);
 });
 

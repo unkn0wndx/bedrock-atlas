@@ -11,6 +11,7 @@ import GuideList from './guide/GuideList.jsx';
 import KeyboardPage from './guide/KeyboardPage.jsx';
 import './guides/kit/guides.css';
 import './guide/guide.css';
+import { t } from '../../../core/i18n/index.mjs';
 
 /**
  * @param {{
@@ -22,7 +23,7 @@ import './guide/guide.css';
  * }} props
  */
 export default function GuideScreen({ world, page, params, returnTo, onNavigate }) {
-  const back = returnTo ?? { label: 'Guía', onReturn: () => onNavigate('guide') };
+  const back = returnTo ?? { label: t('Guía'), onReturn: () => onNavigate('guide') };
   const guide = gameGuide(page);
   if (guide) {
     const Screen = GUIDE_SCREENS[guide.id];
@@ -50,7 +51,7 @@ export default function GuideScreen({ world, page, params, returnTo, onNavigate 
       start={params}
       returnTo={returnTo}
       // Con el regreso va cómo estaba la lista: al volver, aunque sea pasando por el mapa, sigue igual.
-      onOpen={(id, state) => onNavigate('guide', { page: id, returnTo: { screen: 'guide', label: 'Guía', params: { ...state, lastOpened: id } } })}
+      onOpen={(id, state, next) => onNavigate('guide', { page: id, params: next ? { ...next } : null, returnTo: { screen: 'guide', label: t('Guía'), params: state } })}
     />
   );
 }

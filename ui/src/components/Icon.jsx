@@ -1,6 +1,7 @@
 // Iconos de trazo tomados de docs/design/canvas/. Siempre decorativos (aria-hidden):
 // el texto del botón o su aria-label dice qué hace.
 
+
 const PATHS = {
   logo: ['M12 2l9 5v10l-9 5-9-5V7z', 'M3 7l9 5 9-5M12 12v10'],
   home: ['M4 11l8-7 8 7v9H4zM10 20v-6h4v6'],

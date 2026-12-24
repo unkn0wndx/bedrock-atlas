@@ -9,14 +9,15 @@
 import { availability } from '../version.mjs';
 import { EFFECTS, effectById, hasVariant, variantAvailability } from './effects.mjs';
 import { INGREDIENTS } from './ingredients.mjs';
+import { perLanguage, t } from '../../i18n/index.mjs';
 
 /** Pociones que no hacen nada: solo son un paso. */
-export const BASES = Object.freeze({
-  water: 'Botella de agua',
-  awkward: 'Poción rara',
-  mundane: 'Poción mundana',
-  thick: 'Poción gruesa',
-});
+export const BASES = perLanguage(() => Object.freeze({
+  water: t('Botella de agua'),
+  awkward: t('Poción rara'),
+  mundane: t('Poción mundana'),
+  thick: t('Poción gruesa'),
+}));
 
 /** Lo que cambia cualquier poción a arrojadiza, y la arrojadiza a persistente. */
 export const FORM_STEPS = Object.freeze({
@@ -34,9 +35,9 @@ const EYE = 'fermented_spider_eye';
  * [base, ingrediente, lo que sale]. El orden decide cuál de dos caminos igual de cortos se ofrece
  * primero, y que redstone y piedra luminosa vayan después de cambiar el efecto.
  * Falta a propósito la mundana larga con ojo fermentado: esa base no se consigue en Supervivencia.
- * @type {readonly (readonly [string, string, string])[]}
+ * @type {() => readonly (readonly [string, string, string])[]}
  */
-export const RECIPES = Object.freeze([
+export const RECIPES = perLanguage(() => Object.freeze([
   // Con agua. Casi todo lo que no es verruga da una mundana.
   ['water', 'nether_wart', 'awkward'],
   ['water', EYE, 'weakness'],
@@ -83,9 +84,9 @@ export const RECIPES = Object.freeze([
   ['strong_healing', EYE, 'strong_harming'],
 
   // Redstone: dura más. Piedra luminosa: más fuerte.
-  ...EFFECTS.filter((e) => e.variants.long).map((e) => [e.id, 'redstone', `long_${e.id}`]),
-  ...EFFECTS.filter((e) => e.variants.strong).map((e) => [e.id, 'glowstone_dust', `strong_${e.id}`]),
-]);
+  ...EFFECTS().filter((e) => e.variants.long).map((e) => [e.id, 'redstone', `long_${e.id}`]),
+  ...EFFECTS().filter((e) => e.variants.strong).map((e) => [e.id, 'glowstone_dust', `strong_${e.id}`]),
+]));
 
 /** El nombre de una poción en el grafo. */
 export function potionId(effect, strength = 'normal') {
@@ -102,7 +103,7 @@ export function parsePotionId(id) {
 /** true si esa receta se puede hacer en esa versión (aunque haga falta un experimento). */
 export function recipeWorks([, ingredient, result], version) {
   const p = parsePotionId(result);
-  return availability(INGREDIENTS[ingredient], version) !== 'no' && (!p || variantAvailability(p.effect, p.strength, version) !== 'no');
+  return availability(INGREDIENTS()[ingredient], version) !== 'no' && (!p || variantAvailability(p.effect, p.strength, version) !== 'no');
 }
 
 /** @typedef {{ base: string, ingredient: string, result: string }} BrewStep */
@@ -134,7 +135,7 @@ export function routesTo(target, version = null) {
 }
 
 function findRoutes(target, version) {
-  const recipes = RECIPES.filter((r) => recipeWorks(r, version));
+  const recipes = RECIPES().filter((r) => recipeWorks(r, version));
   const all = [];
   const walk = (at, seen, steps) => {
     if (at === target) return void all.push(steps);

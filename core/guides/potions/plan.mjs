@@ -4,6 +4,7 @@
 import { potionSeconds, variantAvailability, FORMS } from './effects.mjs';
 import { INGREDIENTS, placesIn } from './ingredients.mjs';
 import { FORM_STEPS, potionId, routesTo } from './recipes.mjs';
+import { listAnd, t } from '../../i18n/index.mjs';
 
 /** Botellas por tanda del puesto. */
 export const BATCH = 3;
@@ -46,19 +47,16 @@ export const MAX_BOTTLES = 27;
  * @property {string|null} via  la que se usó, si hay más de una
  */
 
-const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const list = (parts) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}`);
-
 /** "2 rodajas de sandía y 16 pepitas de oro" para armar esa cantidad. */
 export function craftText({ makes, parts }, amount) {
   const times = Math.ceil(amount / makes);
-  return list(parts.map(([one, many, n]) => count(n * times, one, many)));
+  return listAnd(parts.map(([text, n]) => text(n * times)));
 }
 
 /** Cómo se arma y de dónde sale un ingrediente, para esa cantidad. */
 export function ingredientNote(id, amount = 1) {
-  const { craft, from } = INGREDIENTS[id];
-  return craft ? `Se arma con ${craftText(craft, amount)}. ${from}` : from;
+  const { craft, from } = INGREDIENTS()[id];
+  return craft ? t('Se arma con {craft}. {from}', { craft: craftText(craft, amount), from }) : from;
 }
 
 /** Las formas de preparar una poción, cada una con el ingrediente que la distingue de las otras. */
@@ -122,35 +120,37 @@ function itemsFor({ ingredients, fuel, bottles, version }) {
   const breath = ingredients.dragon_breath ?? 0;
   const glass = bottles + breath;
   const powder = fuel + (ingredients.blaze_powder ?? 0);
-  const uses = ingredients.blaze_powder ? `${fuel} de combustible y ${ingredients.blaze_powder} de ingrediente` : 'Es el combustible';
+  const rods = craftText(INGREDIENTS().blaze_powder.craft, powder);
   /** @type {Need[]} */
   const items = [
     {
       id: 'brewing_stand',
-      label: 'Puesto de destilado',
+      label: t('Puesto de destilado'),
       amount: 1,
-      note: 'Se arma con 1 vara de Blaze y 3 adoquines. No se gasta.',
+      note: t('Se arma con 1 vara de Blaze y 3 adoquines. No se gasta.'),
       places: [],
     },
     {
       id: 'glass_bottle',
-      label: 'Botella',
+      label: t('Botella'),
       amount: glass,
-      note: `${breath ? `${bottles} para las pociones y ${breath} para el aliento. ` : ''}Con 3 vidrios salen 3.`,
+      note: breath ? t('{bottles} para las pociones y {breath} para el aliento. Con 3 vidrios salen 3.', { bottles, breath }) : t('Con 3 vidrios salen 3.'),
       places: [],
     },
-    { id: 'water', label: 'Agua', amount: null, note: 'Llena cada botella en agua o en un caldero. El agua del mundo no se gasta.', places: [] },
+    { id: 'water', label: t('Agua'), amount: null, note: t('Llena cada botella en agua o en un caldero. El agua del mundo no se gasta.'), places: [] },
     {
       id: 'blaze_powder',
-      label: INGREDIENTS.blaze_powder.label,
+      label: INGREDIENTS().blaze_powder.label,
       amount: powder,
-      note: `${uses}: 1 alcanza para ${BREWS_PER_POWDER} preparaciones. Sale de ${craftText(INGREDIENTS.blaze_powder.craft, powder)}.`,
-      places: placesIn(INGREDIENTS.blaze_powder.places, version),
+      note: ingredients.blaze_powder
+        ? t('{fuel} de combustible y {extra} de ingrediente: 1 alcanza para {brews} preparaciones. Sale de {rods}.', { fuel, extra: ingredients.blaze_powder, brews: BREWS_PER_POWDER, rods })
+        : t('Es el combustible: 1 alcanza para {brews} preparaciones. Sale de {rods}.', { brews: BREWS_PER_POWDER, rods }),
+      places: placesIn(INGREDIENTS().blaze_powder.places, version),
     },
   ];
   for (const [id, amount] of Object.entries(ingredients)) {
     if (id === 'blaze_powder') continue;
-    const { label, places } = INGREDIENTS[id];
+    const { label, places } = INGREDIENTS()[id];
     items.push({ id, label, amount, note: ingredientNote(id, amount), places: placesIn(places, version) });
   }
   return items;

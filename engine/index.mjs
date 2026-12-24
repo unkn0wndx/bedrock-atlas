@@ -130,6 +130,23 @@ class WorldGen {
     }
   }
 
+  /**
+   * Altura aproximada del terreno en un área: Float32Array de w*h, fila por fila, con las mismas
+   * celdas que biomes() en esa escala (4 o más). Es la altura base del juego: no cuenta cuevas ni
+   * picos, y cerca del nivel del mar (63) puede errar unos bloques.
+   * @returns {Float32Array|null} null fuera del Overworld.
+   */
+  heights({ scale = 4, x, z, w, h }) {
+    const M = this.engine.M;
+    const buf = M._malloc(4 * w * h);
+    try {
+      if (M._eng_heights(this.ptr, buf, scale, x, z, w, h)) return null;
+      return M.HEAPF32.slice(buf >> 2, (buf >> 2) + w * h);
+    } finally {
+      M._free(buf);
+    }
+  }
+
   biomeAt(x, z, y = 64) {
     return this.engine.M._eng_biome_at(this.ptr, 1, x, y, z);
   }

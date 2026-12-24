@@ -7,7 +7,7 @@
 // - Los marcadores siempre son botones y van encima: ninguna estructura los tapa ni entran en
 //   un grupo.
 // - Teclado: una sola parada de Tab. Las flechas pasan al ícono más cercano hacia ese lado (y el
-//   mapa se mueve si no se ve), Enter lo elige o abre el grupo.
+//   mapa se mueve si no se ve), Enter lo elige (y el foco pasa al panel) o abre el grupo.
 
 import { memo, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Glyph, StructureIcon } from './icons.jsx';
@@ -19,6 +19,7 @@ import { PIN_ICON_PX, groupSize, ringParts } from './pin-sprites.mjs';
 import { statusLabel, typeInfo } from './structure-types.mjs';
 import { inRect, visibleRect } from './view.mjs';
 import './pins.css';
+import { t } from '../../../core/i18n/index.mjs';
 
 /** Margen con el que se preparan los íconos: mover el mapa menos que esto no arma otros. */
 const READY_MARGIN_PX = 140;
@@ -41,7 +42,7 @@ const StructurePin = memo(
         data-orphan={item.orphan ? 'true' : undefined}
         data-x={item.x}
         data-z={item.z}
-        onClick={() => onPick(item)}
+        onClick={(e) => onPick(item, e)}
       >
         <span className="map-pin-face" data-status={item.status}>
           <StructureIcon type={item.type} size={PIN_ICON_PX} />
@@ -104,7 +105,7 @@ const MarkerPin = memo(function MarkerPin({ marker, left, top, tilt, selected, c
       tabIndex={-1}
       className="map-marker"
       style={{ left, top, '--marker-color': markerStyle(marker).color }}
-      aria-label={`Mi marcador: ${marker.name}, X ${marker.x}, Z ${marker.z}`}
+      aria-label={t('Mi marcador: {name}, X {x}, Z {z}', { name: marker.name, x: marker.x, z: marker.z })}
       aria-pressed={selected}
       data-fanned={tilt === undefined ? undefined : 'true'}
       data-crowded={crowded && tilt === undefined ? 'true' : undefined}
@@ -172,7 +173,7 @@ const NOTHING = [];
  * @param {import('./view.mjs').View} props.view
  * @param {{x: number, z: number}} props.anchor  bloque respecto al que se ubican los botones
  * @param {import('./pin-layout.mjs').MapObject[]} props.objects  de layoutPins, a view.bpp
- * @param {(item: import('./marks.mjs').StructureItem) => void} props.onPickItem
+ * @param {(item: import('./marks.mjs').StructureItem, e: MouseEvent) => void} props.onPickItem
  * @param {(marker: object, e: MouseEvent) => void} props.onPickMarker
  * @param {(group: import('./pin-layout.mjs').MapObject) => void} props.onOpenGroup
  * @param {(e: KeyboardEvent) => void} props.onMapKey  teclas del mapa (+, -, Inicio, Esc)
@@ -249,8 +250,15 @@ export default function PinLayer({ ref, view, anchor, objects, markers, spawn, s
         return objectAt(s.ready, sx + v.cx / v.bpp - v.width / 2, sy + v.cz / v.bpp - v.height / 2);
       },
       hover: (o) => setHoverKey(o?.id ?? null),
+      /** El foco del teclado al ícono elegido; false si no está en el mapa. */
+      focusSelected() {
+        const stop = stops().find((o) => o.id === selectedId());
+        if (stop) goTo(stop);
+        return Boolean(stop);
+      },
     }),
-    [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [onReveal],
   );
 
   // --- Teclado ----------------------------------------------------------------------------
@@ -267,6 +275,11 @@ export default function PinLayer({ ref, view, anchor, objects, markers, spawn, s
     ];
   }
 
+  function selectedId() {
+    const sel = stateRef.current.selection;
+    return sel && (sel.kind === 'marker' ? markerId(sel.id) : structureId(sel.key));
+  }
+
   function goTo(stop) {
     const s = stateRef.current;
     setActiveId(stop.id);
@@ -279,8 +292,7 @@ export default function PinLayer({ ref, view, anchor, objects, markers, spawn, s
     const cx = v.cx / v.bpp;
     const cy = v.cz / v.bpp;
     const seen = stops().filter((o) => Math.abs(o.x - cx) < v.width / 2 - 14 && Math.abs(o.y - cy) < v.height / 2 - 14);
-    const sel = stateRef.current.selection;
-    const selId = sel && (sel.kind === 'marker' ? markerId(sel.id) : structureId(sel.key));
+    const selId = selectedId();
     const target = seen.find((o) => o.id === selId) ?? seen.find((o) => o.id === lastActiveRef.current) ?? nearestTo(seen, cx, cy) ?? nearestTo(stops(), cx, cy);
     if (target) goTo(target);
   }
@@ -288,6 +300,7 @@ export default function PinLayer({ ref, view, anchor, objects, markers, spawn, s
   function onKeyDown(e) {
     const from = e.target.closest?.('[data-pin]')?.dataset.pin;
     if (!from || e.ctrlKey || e.altKey || e.metaKey) return;
+    // i18n: no se ve
     if (!e.key.startsWith('Arrow')) {
       if (e.key !== 'Enter' && e.key !== ' ') onMapKey(e);
       return;
@@ -354,10 +367,10 @@ export default function PinLayer({ ref, view, anchor, objects, markers, spawn, s
 
       {canvas && <PinCanvas view={view} objects={ready} skip={skip} />}
 
-      <div ref={layerRef} role="application" aria-label="Íconos del mapa" onKeyDown={onKeyDown} onFocus={onFocus} onBlur={onBlur}>
+      <div ref={layerRef} role="application" aria-label={t('Íconos del mapa')} onKeyDown={onKeyDown} onFocus={onFocus} onBlur={onBlur}>
         {total > 0 && (
           <button type="button" className="map-pins-entry" tabIndex={activeId ? -1 : 0} onFocus={enter} onClick={enter}>
-            Recorrer estructuras y marcadores con las flechas
+            {t('Recorrer estructuras y marcadores con las flechas')}
           </button>
         )}
         <div className="map-pins" style={move}>
@@ -376,7 +389,7 @@ export default function PinLayer({ ref, view, anchor, objects, markers, spawn, s
           />
           {selectedPin && (
             <span className="map-pin-label" style={{ left: selectedPin.x - ax, top: selectedPin.y - ay }} aria-hidden="true">
-              {typeInfo(selectedPin.item.type).label} · {selectedPin.item.orphan ? 'Huérfana' : statusLabel(selectedPin.item.status)}
+              {typeInfo(selectedPin.item.type).label} · {selectedPin.item.orphan ? t('Huérfana') : statusLabel(selectedPin.item.status)}
             </span>
           )}
           {children}

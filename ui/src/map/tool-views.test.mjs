@@ -7,8 +7,8 @@ import { TOOL_VIEWS } from './tool-views.mjs';
 const EMPTY = { world: { seed: '4242', genVersion: '1.21.60' }, dim: 'overworld', portals: [], worldMarkers: [], marks: new Map(), orphanKeys: new Set(), search: null };
 
 test('cada herramienta tiene su resumen y funciona recién abierta, sin puntos', () => {
-  assert.deepEqual(Object.keys(TOOL_VIEWS).sort(), MAP_TOOLS.map((t) => t.id).sort());
-  for (const { id, dims } of MAP_TOOLS) {
+  assert.deepEqual(Object.keys(TOOL_VIEWS).sort(), MAP_TOOLS().map((t) => t.id).sort());
+  for (const { id, dims } of MAP_TOOLS()) {
     const view = TOOL_VIEWS[id];
     const tool = startTool(id);
     const result = view.result?.(tool, EMPTY) ?? null;

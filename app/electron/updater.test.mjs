@@ -50,8 +50,34 @@ class FakeAutoUpdater extends EventEmitter {
   }
 }
 
+/** Una conexión colgada: no responde ni da error. `hang` dice en qué paso. */
+class HungAutoUpdater extends FakeAutoUpdater {
+  checkForUpdatesPromise = null;
+  cancelled = 0;
+
+  checkForUpdates() {
+    if (this.scenario.hang === 'check') {
+      if (this.checkForUpdatesPromise) return this.checkForUpdatesPromise; // como el de verdad
+      this.checks++;
+      this.emit('checking-for-update');
+      return (this.checkForUpdatesPromise = new Promise((resolve) => (this.answer = resolve)));
+    }
+    if (this.scenario.hang !== 'download') return super.checkForUpdates();
+    this.checks++;
+    this.emit('checking-for-update');
+    this.emit('update-available', { version: '0.2.0' });
+    let stop;
+    const downloadPromise = new Promise((_, reject) => (stop = reject));
+    return Promise.resolve({
+      isUpdateAvailable: true,
+      downloadPromise,
+      cancellationToken: { cancel: () => (this.cancelled++, stop(new Error('cancelled'))) },
+    });
+  }
+}
+
 function setup(scenario = {}, overrides = {}) {
-  const fake = new FakeAutoUpdater(scenario);
+  const fake = overrides.fake ?? new FakeAutoUpdater(scenario);
   const calls = { load: 0, prepareQuit: 0, cancelQuit: 0, order: [] };
   let autoCheck = overrides.autoCheck ?? true;
   const updater = createUpdater({
@@ -74,6 +100,7 @@ function setup(scenario = {}, overrides = {}) {
     },
     log: quiet,
     now: () => NOW,
+    stallLimits: overrides.stallLimits,
   });
   return { updater, fake, calls, setAutoCheck: (v) => (autoCheck = v) };
 }
@@ -187,6 +214,48 @@ describe('buscar ahora', () => {
     assert.equal((await updater.check()).state, 'none');
     assert.equal(fake.checks, 2);
   });
+});
+
+describe('una conexión que se queda colgada', () => {
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  const stallLimits = { check: 20, download: 40 };
+
+  it('al buscar da un error y se puede volver a buscar', async () => {
+    const { updater, fake } = setup({}, { fake: new HungAutoUpdater({ hang: 'check' }), stallLimits });
+    const keepAlive = setInterval(() => {}, 5); // el límite no detiene el cierre de la app: Node no lo espera
+    const status = await updater.check();
+    clearInterval(keepAlive);
+    assert.equal(status.state, 'error');
+    assert.match(status.error, /conexión a internet/);
+    fake.scenario = {};
+    assert.equal((await updater.check()).state, 'none');
+    assert.equal(fake.checks, 2);
+  });
+
+  it('al descargar la cancela, y mientras avance no la corta', async () => {
+    const { updater, fake } = setup({}, { fake: new HungAutoUpdater({ hang: 'download' }), stallLimits });
+    await updater.check();
+    for (const percent of [10, 20, 30]) {
+      await wait(20);
+      fake.emit('download-progress', { percent });
+    }
+    assert.equal((await updater.status()).state, 'downloading');
+    await wait(80);
+    assert.equal((await updater.status()).state, 'error');
+    assert.equal(fake.cancelled, 1);
+    fake.scenario = { version: '0.2.0' };
+    await updater.check();
+    await tick();
+    assert.equal((await updater.status()).state, 'ready');
+    await wait(60);
+    assert.equal((await updater.status()).state, 'ready', 'ya descargada, el límite no cuenta');
+  });
+});
+
+it('no le manda a GitHub un identificador de esta instalación', async () => {
+  const { updater, fake } = setup();
+  await updater.check();
+  assert.deepEqual(fake.requestHeaders, { 'x-user-staging-id': '0' });
 });
 
 describe('instalar', () => {

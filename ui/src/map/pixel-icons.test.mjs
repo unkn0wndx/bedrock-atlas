@@ -8,7 +8,7 @@ const engine = await loadEngine();
 const allIcons = { ...PIXEL_ICONS, ...LAYER_PIXEL_ICONS, genérico: GENERIC_PIXEL_ICON };
 
 test('cada tipo de estructura tiene su propio ícono en pixel art', () => {
-  for (const type of Object.keys(STRUCTURE_TYPES)) {
+  for (const type of Object.keys(STRUCTURE_TYPES())) {
     assert.ok(PIXEL_ICONS[type], `falta el ícono de "${type}"`);
   }
   for (const { name } of engine.structureTypes) {
@@ -18,9 +18,9 @@ test('cada tipo de estructura tiene su propio ícono en pixel art', () => {
 });
 
 test('no sobran íconos de tipos que no existen', () => {
-  for (const type of Object.keys(LAYER_PIXEL_ICONS)) assert.ok(!STRUCTURE_TYPES[type], `"${type}" es una capa, no una estructura`);
+  for (const type of Object.keys(LAYER_PIXEL_ICONS)) assert.ok(!STRUCTURE_TYPES()[type], `"${type}" es una capa, no una estructura`);
   for (const type of Object.keys(PIXEL_ICONS)) {
-    assert.ok(STRUCTURE_TYPES[type], `"${type}" tiene ícono pero no está en STRUCTURE_TYPES`);
+    assert.ok(STRUCTURE_TYPES()[type], `"${type}" tiene ícono pero no está en STRUCTURE_TYPES`);
   }
 });
 

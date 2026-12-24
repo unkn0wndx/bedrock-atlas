@@ -63,7 +63,7 @@ test('si Google no acepta el acceso, pide otro una sola vez', async () => {
   assert.deepEqual(first.asked, [null, 'vencido']);
 
   const second = connect(drive, { tokens: ['vencido', 'tampoco'] });
-  await assert.rejects(second.port.list(GOOGLE_PLACE), { code: 'NO_ACCESS', message: GOOGLE_MESSAGES.NO_ACCESS });
+  await assert.rejects(second.port.list(GOOGLE_PLACE), { code: 'NO_ACCESS', message: GOOGLE_MESSAGES().NO_ACCESS });
   assert.deepEqual(second.asked, [null, 'vencido']);
 });
 
@@ -92,10 +92,10 @@ test('cada problema de Google tiene un mensaje que se entiende', async () => {
   for (const [status, reason, code] of cases) {
     const drive = fakeGoogleDrive();
     drive.failNext(/** @type {number} */ (status), /** @type {string} */ (reason));
-    await assert.rejects(readFolder(connect(drive).port, GOOGLE_PLACE, A), { message: GOOGLE_MESSAGES[code] }, `${status} ${reason}`);
+    await assert.rejects(readFolder(connect(drive).port, GOOGLE_PLACE, A), { message: GOOGLE_MESSAGES()[code] }, `${status} ${reason}`);
   }
   const offline = createGoogleDrivePort({ getToken: async () => 'bueno', fetch: async () => Promise.reject(new TypeError('fetch failed')) });
-  await assert.rejects(readFolder(offline, GOOGLE_PLACE, A), { message: GOOGLE_MESSAGES.OFFLINE });
+  await assert.rejects(readFolder(offline, GOOGLE_PLACE, A), { message: GOOGLE_MESSAGES().OFFLINE });
 });
 
 test('readFolder separa lo propio de lo de los demás y salta lo que no es de la app', async () => {

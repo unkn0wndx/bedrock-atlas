@@ -1,7 +1,6 @@
 /* Inicio (home-). Los espacios (.slot) son los de guides/kit/guides.css. */
 
 .home {
-  max-width: 1160px;
   gap: 16px;
 }
 
@@ -170,6 +169,7 @@ button.home-row:hover {
 /* ---------- barra rápida ---------- */
 
 .home-quick {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -239,6 +239,26 @@ button.home-row:hover {
   font-weight: 500;
   line-height: 1.2;
   overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+/* En menos ancho, nueve espacios parten los nombres: cinco arriba y cuatro abajo. */
+@container (max-width: 800px) {
+  .home:not([data-phone]) .home-bar {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .home:not([data-phone]) .home-bar > li:nth-child(5n + 1) {
+    border-left: 0;
+  }
+
+  .home:not([data-phone]) .home-bar > li:nth-child(-n + 5) {
+    border-bottom: 2px solid var(--line-strong);
+  }
+
+  .home:not([data-phone]) .home-bar > li:last-child {
+    border-right: 2px solid var(--line-strong);
+  }
 }
 
 .home-hint {
@@ -409,12 +429,17 @@ button.home-row:hover {
 
 .home-guides {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(62px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
   gap: 8px 4px;
 }
 
 .home-guides .slot-item {
   width: 100%;
+}
+
+.home-guides .slot-label {
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 /* ---------- la primera vez ---------- */

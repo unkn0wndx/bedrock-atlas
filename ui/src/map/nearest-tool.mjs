@@ -8,8 +8,8 @@
 // - con "Solo sin revisar", ninguna que ya tenga un estado.
 
 import { compareNear, distance, planTravel } from '../../../core/tools/index.mjs';
-import { DIRECTION_WORDS, markerName } from '../screens/tools/text.js';
-import { BIOMES, CAVE_Y, DEEP_DARK_Y, biomeLabel, biomeSearchY, biomesFor } from './biomes.mjs';
+import { markerName, toward } from '../screens/tools/text.js';
+import { BIOMES, DEEP_DARK_Y,biomeLabel, biomeSearchY, biomesFor } from './biomes.mjs';
 import { foldText, matchName, otherTypeNames } from './map-search.mjs';
 import { markKey, toItem } from './marks.mjs';
 import { formatBlocks } from './measure.mjs';
@@ -17,6 +17,7 @@ import { FINE_BLOCKS } from './nearest-search.mjs';
 import { GROUP_MIN_BPP } from './pin-layout.mjs';
 import { groupOf, typeInfo } from './structure-types.mjs';
 import { isUnreliable } from './type-filter.mjs';
+import { compareText, t } from '../../../core/i18n/index.mjs';
 
 /**
  * @typedef {import('./map-tools.mjs').NearestTool} NearestTool
@@ -48,9 +49,6 @@ const FOCUS_MIN_BPP = 0.5;
 /** Se busca uno más que el que se ve, para que "Siguiente" responda al momento. */
 const AHEAD = 2;
 
-/** Por qué se busca a esa altura (biomes.mjs). */
-const CAVE_WHY = { [CAVE_Y]: 'la altura donde más hay', [DEEP_DARK_Y]: 'la altura de las ciudades antiguas' };
-
 /** Nombre de lo que se busca. */
 export function targetLabel(target) {
   if (!target) return '';
@@ -65,15 +63,15 @@ export function targetLabel(target) {
  * @returns {NearestOption[]}
  */
 export function nearestOptions({ dim, genVersion, types, enabled }) {
-  const byLabel = (a, b) => a.label.localeCompare(b.label, 'es');
+  const byLabel = (a, b) => compareText(a.label, b.label);
   const structures = types
-    .filter((t) => !isUnreliable(t) || enabled.has(t))
+    .filter((type) => !isUnreliable(type) || enabled.has(type))
     .map((id) => ({ kind: /** @type {const} */ ('structure'), id, label: typeInfo(id).label, others: otherTypeNames(id) }));
   const biomes = biomesFor(dim, genVersion).map((id) => ({
     kind: /** @type {const} */ ('biome'),
     id,
     label: biomeLabel(id),
-    others: `${BIOMES[id].other ?? ''} ${id.replaceAll('_', ' ')} bioma`,
+    others: `${BIOMES()[id].other ?? ''} ${id.replaceAll('_', ' ')} ${t('bioma')}`,
   }));
   return [...structures.sort(byLabel), ...biomes.sort(byLabel)];
 }
@@ -98,7 +96,18 @@ export function matchOptions(options, text) {
  */
 export function originPlaces(me, worldMarkers, dim) {
   const markers = worldMarkers.filter((m) => m.dim === dim).map((m) => ({ id: m.id, label: markerName(m), x: m.x, z: m.z }));
-  return me?.dim === dim ? [{ id: 'me', label: 'Tú', x: me.x, z: me.z }, ...markers] : markers;
+  return me?.dim === dim ? [{ id: 'me', label: t('Tú'), x: me.x, z: me.z }, ...markers] : markers;
+}
+
+/**
+ * Desde dónde busca al abrirse: "Tú", si dijiste que estás en esta dimensión; si no, el centro
+ * del mapa.
+ * @param {import('./map-tools.mjs').Place|null} me
+ * @param {'overworld'|'nether'|'end'} dim
+ * @param {{ x: number, z: number }} center
+ */
+export function nearestStart(me, dim, center) {
+  return me?.dim === dim ? { origin: { x: me.x, z: me.z }, originId: 'me' } : { origin: center, originId: 'center' };
 }
 
 /**
@@ -164,16 +173,19 @@ export function nearestCount(r) {
   return r.hits.length + (r.done ? 0 : 1);
 }
 
-/** "a 1,240 bloques hacia el noreste", o que ya estás ahí. */
+/** "A 1,240 bloques hacia el noreste", o que ya estás ahí. */
 export function travelText(travel) {
-  if (!travel.distance || !travel.direction) return 'Justo en ese punto';
-  return `A ${formatBlocks(travel.distance)} hacia el ${DIRECTION_WORDS[travel.direction]}`;
+  if (!travel.distance || !travel.direction) return t('Justo en ese punto');
+  return t('A {distance} {toward}', { distance: formatBlocks(travel.distance), toward: toward(travel.direction) });
 }
 
 /** Cuando no hay ninguno (o ninguno más) hasta el límite. */
 export function nearestNoneText(tool, r) {
-  const what = tool.target.kind === 'structure' && tool.onlyUnchecked ? ' sin revisar' : '';
-  return r.hits.length ? `No hay otro${what} a menos de ${formatBlocks(r.limit)}.` : `No hay ninguno${what} a menos de ${formatBlocks(r.limit)}.`;
+  const limit = formatBlocks(r.limit);
+  if (tool.target.kind === 'structure' && tool.onlyUnchecked) {
+    return r.hits.length ? t('No hay otro sin revisar a menos de {limit}.', { limit }) : t('No hay ninguno sin revisar a menos de {limit}.', { limit });
+  }
+  return r.hits.length ? t('No hay otro a menos de {limit}.', { limit }) : t('No hay ninguno a menos de {limit}.', { limit });
 }
 
 /**
@@ -184,15 +196,19 @@ export function nearestNoneText(tool, r) {
  */
 export function biomeNotes(target, hit) {
   if (target?.kind !== 'biome') return [];
-  const b = BIOMES[target.id];
+  const b = BIOMES()[target.id];
   const notes = [];
   if (b?.caveY !== undefined) {
-    notes.push(`Es un bioma de cueva: se busca en Y ${b.caveY}, ${CAVE_WHY[b.caveY]}. A otra altura puede haber uno más cerca.`);
-    if (hit && !hit.onMap) notes.push('En el mapa no se ve su color: el mapa muestra la altura Y 64.');
+    notes.push(
+      b.caveY === DEEP_DARK_Y
+        ? t('Es un bioma de cueva: se busca en Y {y}, la altura de las ciudades antiguas. A otra altura puede haber uno más cerca.', { y: b.caveY })
+        : t('Es un bioma de cueva: se busca en Y {y}, la altura donde más hay. A otra altura puede haber uno más cerca.', { y: b.caveY }),
+    );
+    if (hit && !hit.onMap) notes.push(t('En el mapa no se ve su color: el mapa muestra la altura Y 64.'));
   } else if (hit && !hit.onMap) {
-    notes.push('Está en la superficie, pero el mapa muestra ahí la cueva que hay debajo (la altura Y 64).');
+    notes.push(t('Está en la superficie, pero el mapa muestra ahí la cueva que hay debajo (la altura Y 64).'));
   }
-  if (hit && hit.distance > FINE_BLOCKS) notes.push(`A más de ${formatBlocks(FINE_BLOCKS)} se busca con menos detalle: puede faltar uno muy pequeño.`);
+  if (hit && hit.distance > FINE_BLOCKS) notes.push(t('A más de {distance} se busca con menos detalle: puede faltar uno muy pequeño.', { distance: formatBlocks(FINE_BLOCKS) }));
   if (b?.note) notes.push(b.note);
   return notes;
 }
@@ -215,7 +231,7 @@ export function nearestShapes(tool, r) {
     if (r.travel.distance) shapes.push({ kind: 'line', id: 'way', from: tool.origin, to, variant: 'guide', label: formatBlocks(r.travel.distance) });
     shapes.push({ kind: 'point', id: 'hit', ...to, variant: 'hit', label: targetLabel(tool.target) });
   }
-  if (!r?.hit || r.travel.distance) shapes.push({ kind: 'point', id: 'origin', ...tool.origin, variant: 'origin', label: 'Desde' });
+  if (!r?.hit || r.travel.distance) shapes.push({ kind: 'point', id: 'origin', ...tool.origin, variant: 'origin', label: t('Desde') });
   return shapes;
 }
 
@@ -238,11 +254,11 @@ export function nearestFocus(tool, r) {
 
 /** Resumen corto para el panel de abajo del teléfono. */
 export function nearestSummary(tool, r) {
-  if (tool.waiting === 'origin') return 'Lo más cercano: toca el punto de partida';
-  if (!tool.target) return 'Lo más cercano: elige qué buscar';
+  if (tool.waiting === 'origin') return t('Lo más cercano: toca el punto de partida');
+  if (!tool.target) return t('Lo más cercano: elige qué buscar');
   const name = targetLabel(tool.target);
-  if (!tool.origin) return `${name}: elige desde dónde buscar`;
-  if (r?.hit) return r.travel.distance ? `${name}: a ${formatBlocks(r.travel.distance)} hacia el ${DIRECTION_WORDS[r.travel.direction]}` : `${name}: justo en ese punto`;
-  if (r?.done) return `${name}: no hay a menos de ${formatBlocks(r.limit)}`;
-  return `${name}: buscando…`;
+  if (!tool.origin) return t('{name}: elige desde dónde buscar', { name });
+  if (r?.hit) return r.travel.distance ? t('{name}: a {distance} {toward}', { name, distance: formatBlocks(r.travel.distance), toward: toward(r.travel.direction) }) : t('{name}: justo en ese punto', { name });
+  if (r?.done) return t('{name}: no hay a menos de {limit}', { name, limit: formatBlocks(r.limit) });
+  return t('{name}: buscando…', { name });
 }

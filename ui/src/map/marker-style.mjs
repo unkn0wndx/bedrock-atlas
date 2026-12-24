@@ -11,27 +11,28 @@
 // cual en la base, al exportar y al sincronizar. Solo cambia si el usuario elige otro.
 
 import { isMarkerIcon } from './marker-icons.mjs';
+import { perLanguage, t } from '../../../core/i18n/index.mjs';
 
 /**
  * Colores para elegir. Medios y saturados: se leen sobre los biomas, sobre el tema
  * oscuro y el claro, y siempre con el contorno oscuro del pin. La llave no cambia nunca.
  */
-export const MARKER_COLORS = Object.freeze([
-  { id: 'amber', label: 'Ámbar', hex: '#F4B740' },
-  { id: 'orange', label: 'Naranja', hex: '#F28C38' },
-  { id: 'red', label: 'Rojo', hex: '#EF5350' },
-  { id: 'pink', label: 'Rosa', hex: '#F06EAA' },
-  { id: 'purple', label: 'Morado', hex: '#B27CF0' },
-  { id: 'indigo', label: 'Índigo', hex: '#7D8CF5' },
-  { id: 'blue', label: 'Azul', hex: '#4A9FF5' },
-  { id: 'cyan', label: 'Cian', hex: '#2FC7CF' },
-  { id: 'green', label: 'Verde', hex: '#4CC77F' },
-  { id: 'lime', label: 'Lima', hex: '#A5D43F' },
-  { id: 'brown', label: 'Café', hex: '#B9875A' },
-  { id: 'white', label: 'Blanco', hex: '#EEF1EF' },
-]);
+export const MARKER_COLORS = perLanguage(() => Object.freeze([
+  { id: 'amber', label: t('Ámbar'), hex: '#F4B740' },
+  { id: 'orange', label: t('Naranja'), hex: '#F28C38' },
+  { id: 'red', label: t('Rojo'), hex: '#EF5350' },
+  { id: 'pink', label: t('Rosa'), hex: '#F06EAA' },
+  { id: 'purple', label: t('Morado'), hex: '#B27CF0' },
+  { id: 'indigo', label: t('Índigo'), hex: '#7D8CF5' },
+  { id: 'blue', label: t('Azul'), hex: '#4A9FF5' },
+  { id: 'cyan', label: t('Cian'), hex: '#2FC7CF' },
+  { id: 'green', label: t('Verde'), hex: '#4CC77F' },
+  { id: 'lime', label: t('Lima'), hex: '#A5D43F' },
+  { id: 'brown', label: t('Café'), hex: '#B9875A' },
+  { id: 'white', label: t('Blanco'), hex: '#EEF1EF' },
+]));
 
-const COLOR_BY_ID = new Map(MARKER_COLORS.map((c) => [c.id, c]));
+const COLOR_BY_ID = perLanguage(() => new Map(MARKER_COLORS().map((c) => [c.id, c])));
 const HEX_RE = /^#[0-9a-f]{6}$/i;
 
 /** Lo que usa un marcador en "Automático", por categoría (MARKER_CATEGORIES del contrato). */
@@ -49,7 +50,7 @@ function categoryStyle(category) {
 
 /** true si es un color que esta versión sabe dibujar (llave de la paleta o hexadecimal). */
 export function isKnownColor(value) {
-  return typeof value === 'string' && (COLOR_BY_ID.has(value) || HEX_RE.test(value));
+  return typeof value === 'string' && (COLOR_BY_ID().has(value) || HEX_RE.test(value));
 }
 
 export function isKnownIcon(value) {
@@ -63,11 +64,11 @@ export function isKnownIcon(value) {
  */
 export function markerColorHex(color, category) {
   if (typeof color === 'string') {
-    const known = COLOR_BY_ID.get(color);
+    const known = COLOR_BY_ID().get(color);
     if (known) return known.hex;
     if (HEX_RE.test(color)) return color.toUpperCase();
   }
-  return COLOR_BY_ID.get(categoryStyle(category).color).hex;
+  return COLOR_BY_ID().get(categoryStyle(category).color).hex;
 }
 
 /** Llave del ícono. Lo desconocido o vacío cae en el de la categoría. */
@@ -145,7 +146,7 @@ export function initialChoice(marker) {
 
 /** Nombre del color para leer en voz alta o en un título. */
 export function colorLabel(color) {
-  return COLOR_BY_ID.get(color)?.label ?? (HEX_RE.test(color ?? '') ? 'Personalizado' : 'Automático');
+  return COLOR_BY_ID().get(color)?.label ?? (HEX_RE.test(color ?? '') ? t('Personalizado') : t('Automático'));
 }
 
 

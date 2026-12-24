@@ -10,6 +10,7 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { GOOGLE_SCOPE, googleError } from '../../core/sync/index.mjs';
 import { writeTextAtomic } from './sync-folder.mjs';
+import { currentLanguage, perLanguage, t } from '../../core/i18n/index.mjs';
 
 const ENDPOINTS = Object.freeze({
   auth: 'https://accounts.google.com/o/oauth2/v2/auth',
@@ -23,13 +24,13 @@ const RENEW_BEFORE_MS = 2 * 60_000;
 /** Dónde queda el permiso, en la carpeta de datos de la app. */
 export const GOOGLE_VAULT_FILE = 'google.json';
 
-const MESSAGES = Object.freeze({
-  denied: 'Falta el permiso: en la página de Google, deja marcada la casilla para que Bedrock Atlas guarde sus datos en tu Drive.',
-  timeout: 'Se acabó el tiempo para dar el permiso en el navegador. Vuelve a tocar «Conectar con Google».',
-  offline: 'No se pudo llegar a Google. Revisa tu conexión y vuelve a intentar.',
-  google: 'Google no aceptó la conexión. Vuelve a intentar en un rato.',
-  vault: 'Tu sistema no puede guardar el permiso de forma segura, así que no se guardó. Puedes sincronizar con una carpeta compartida.',
-});
+const MESSAGES = perLanguage(() => Object.freeze({
+  denied: t('Falta el permiso: en la página de Google, deja marcada la casilla para que Bedrock Atlas guarde sus datos en tu Drive.'),
+  timeout: t('Se acabó el tiempo para dar el permiso en el navegador. Vuelve a tocar «Conectar con Google».'),
+  offline: t('No se pudo llegar a Google. Revisa tu conexión y vuelve a intentar.'),
+  google: t('Google no aceptó la conexión. Vuelve a intentar en un rato.'),
+  vault: t('Tu sistema no puede guardar el permiso de forma segura, así que no se guardó. Puedes sincronizar con una carpeta compartida.'),
+}));
 
 /**
  * Las credenciales de la app, del .json que da Google para un cliente "Desktop app". Null si no
@@ -67,7 +68,7 @@ export function createFileVault(path, crypt) {
       }
     },
     async write(text) {
-      if (!(await crypt.isAsyncEncryptionAvailable())) throw new Error(MESSAGES.vault);
+      if (!(await crypt.isAsyncEncryptionAvailable())) throw new Error(MESSAGES().vault);
       writeTextAtomic(path, JSON.stringify({ permiso: (await crypt.encryptStringAsync(text)).toString('base64') }));
     },
     async clear() {
@@ -76,8 +77,8 @@ export function createFileVault(path, crypt) {
   };
 }
 
-/** Lo que ve el usuario en el navegador al terminar. */
-const page = (title, text) => `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+/** Lo que ve el usuario en el navegador al terminar. `title` y `text` ya vienen en el idioma actual. */
+const page = (title, text) => `<!doctype html><html lang="${currentLanguage()}"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>${title}</title><style>body{font:18px/1.5 system-ui,sans-serif;background:#0d1210;color:#e8efeb;display:grid;place-content:center;min-height:90vh;text-align:center;padding:16px}h1{font-size:24px}</style>
 <h1>${title}</h1><p>${text}</p></html>`;
 
@@ -87,12 +88,12 @@ async function listenForCode(state, limitMs) {
   /** @type {Promise<{ code?: string|null, error?: string }>} */
   const answer = new Promise((resolve) => (settle = resolve));
   const server = createServer((req, res) => {
-    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
-    const ours = req.method === 'GET' && url.pathname === '/' && url.searchParams.get('state') === state;
-    const error = url.searchParams.get('error');
+    const url = URL.parse(req.url ?? '/', 'http://127.0.0.1'); // null si la ruta no sirve ("//"): cualquiera en esta PC puede pedirla
+    const ours = req.method === 'GET' && url?.pathname === '/' && url.searchParams.get('state') === state;
     res.writeHead(ours ? 200 : 404, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', connection: 'close' });
     if (!ours) return res.end();
-    res.end(error ? page('No se conectó', 'Puedes cerrar esta pestaña y volver a Bedrock Atlas.') : page('Listo', 'Ya puedes cerrar esta pestaña y volver a Bedrock Atlas.'));
+    const error = url.searchParams.get('error');
+    res.end(error ? page(t('No se conectó'), t('Puedes cerrar esta pestaña y volver a Bedrock Atlas.')) : page(t('Listo'), t('Ya puedes cerrar esta pestaña y volver a Bedrock Atlas.')));
     settle(error ? { error } : { code: url.searchParams.get('code') });
   });
   await new Promise((resolve, reject) => {
@@ -192,22 +193,22 @@ export function createGoogleAuth({ client, vault, open, fetch = globalThis.fetch
         try {
           await open(`${endpoints.auth}?${query}`);
         } catch (error) {
-          throw new Error('No se pudo abrir el navegador. Vuelve a intentar.', { cause: error });
+          throw new Error(t('No se pudo abrir el navegador. Vuelve a intentar.'), { cause: error });
         }
         const { code, error } = await listener.answer;
         if (error === 'access_denied' || error === 'replaced') return false;
-        if (error === 'timeout') throw new Error(MESSAGES.timeout);
-        if (!code) throw new Error(MESSAGES.google, { cause: new Error(error) });
+        if (error === 'timeout') throw new Error(MESSAGES().timeout);
+        if (!code) throw new Error(MESSAGES().google, { cause: new Error(error) });
 
         let reply;
         try {
           reply = await askToken({ grant_type: 'authorization_code', code, code_verifier: verifier, redirect_uri: listener.redirect });
         } catch (cause) {
-          throw new Error(MESSAGES.offline, { cause });
+          throw new Error(MESSAGES().offline, { cause });
         }
         const { body } = reply;
-        if (reply.status !== 200 || !body.access_token || !body.refresh_token) throw new Error(MESSAGES.google, { cause: new Error(body.error ?? `HTTP ${reply.status}`) });
-        if (!String(body.scope ?? '').split(' ').includes(GOOGLE_SCOPE)) throw new Error(MESSAGES.denied);
+        if (reply.status !== 200 || !body.access_token || !body.refresh_token) throw new Error(MESSAGES().google, { cause: new Error(body.error ?? `HTTP ${reply.status}`) });
+        if (!String(body.scope ?? '').split(' ').includes(GOOGLE_SCOPE)) throw new Error(MESSAGES().denied);
         await vault.write(body.refresh_token);
         generation++;
         keep(body);

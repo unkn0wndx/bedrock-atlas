@@ -3,13 +3,14 @@
 
 import { hasEnough, rowId } from './plan.mjs';
 import { TRIPS } from './trips.mjs';
+import { perLanguage } from '../../i18n/index.mjs';
 
 /**
  * @typedef {{ party: import('./plan.mjs').Party, have: Record<string, number>, stages: Record<string, string> }} AdventureNotes
  *   have: cuántos se palomearon de cada renglón. Si después pide más (de "Vamos varios" a "Voy solo"), deja de estar listo
  */
 
-const KNOWN = new Set(TRIPS.flatMap((t) => t.stages.flatMap((s) => s.pack.map((p) => rowId(t.id, s.id, p.item)))));
+const KNOWN = perLanguage(() => new Set(TRIPS().flatMap((t) => t.stages.flatMap((s) => s.pack.map((p) => rowId(t.id, s.id, p.item))))));
 
 const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 
@@ -21,9 +22,9 @@ const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 export function cleanNotes(saved) {
   const data = isObject(saved) ? saved : {};
   const have = {};
-  for (const [id, n] of Object.entries(isObject(data.have) ? data.have : {})) if (KNOWN.has(id) && Number.isInteger(n) && n > 0) have[id] = n;
+  for (const [id, n] of Object.entries(isObject(data.have) ? data.have : {})) if (KNOWN().has(id) && Number.isInteger(n) && n > 0) have[id] = n;
   const stages = {};
-  for (const t of TRIPS) {
+  for (const t of TRIPS()) {
     const at = isObject(data.stages) && Object.hasOwn(data.stages, t.id) ? data.stages[t.id] : null;
     if (t.stages.some((s) => s.id === at)) stages[t.id] = at;
   }

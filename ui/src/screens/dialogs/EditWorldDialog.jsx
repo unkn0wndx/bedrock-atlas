@@ -3,15 +3,17 @@
 // La semilla no se edita: es la identidad del mapa, y las marcas se guardan por las posiciones
 // que salen de ella. Si está mal escrita, se agrega el mundo otra vez con la buena.
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
 import Modal from '../../components/Modal.jsx';
 import { PlatformField, TextField, VersionField } from './WorldFields.jsx';
 import { readEditForm, versionOptions, versionValue } from './world-form.js';
+import { t } from '../../../../core/i18n/index.mjs';
 
 /**
  * @param {{
- *   editing: { world: import('../../../../core/api/contract.mjs').World, fromThisPc: boolean }|null,   abierto si hay mundo
+ *   world: import('../../../../core/api/contract.mjs').World|null,   abierto si hay mundo
+ *   fromThisPc: boolean|null,        null mientras todavía se buscan los mundos de esta PC
  *   onClose: () => void,
  *   onSaved: (world: import('../../../../core/api/contract.mjs').World) => void,
  *   onWrongSeed: (world: import('../../../../core/api/contract.mjs').World) => void,   abre "Agregar" con sus datos
@@ -19,26 +21,45 @@ import { readEditForm, versionOptions, versionValue } from './world-form.js';
  *   newestGenVersion: string|null,
  * }} props
  */
-export default function EditWorldDialog({ editing, onClose, onSaved, onWrongSeed, genVersions, newestGenVersion }) {
+export default function EditWorldDialog({ world, fromThisPc, onClose, onSaved, onWrongSeed, genVersions, newestGenVersion }) {
   const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
   return (
-    <Modal open={!!editing} onClose={onClose} busy={busy} showClose title={editing ? `Editar ${editing.world.name}` : ''} initialFocus="input">
-      {editing && (
-        <EditWorldForm {...editing} onClose={onClose} onSaved={onSaved} onWrongSeed={onWrongSeed} genVersions={genVersions} newestGenVersion={newestGenVersion} busy={busy} setBusy={setBusy} />
+    <Modal open={!!world} onClose={onClose} busy={busy} dirty={dirty} showClose title={world ? t('Editar {name}', { name: world.name }) : ''} initialFocus="input">
+      {world && (
+        <EditWorldForm
+          world={world}
+          fromThisPc={fromThisPc}
+          onClose={onClose}
+          onSaved={onSaved}
+          onWrongSeed={onWrongSeed}
+          genVersions={genVersions}
+          newestGenVersion={newestGenVersion}
+          busy={busy}
+          setBusy={setBusy}
+          onDirty={setDirty}
+        />
       )}
     </Modal>
   );
 }
 
-function EditWorldForm({ world, fromThisPc, onClose, onSaved, onWrongSeed, genVersions, newestGenVersion, busy, setBusy }) {
+function EditWorldForm({ world, fromThisPc, onClose, onSaved, onWrongSeed, genVersions, newestGenVersion, busy, setBusy, onDirty }) {
   const options = versionOptions(genVersions, newestGenVersion);
+  const [saved] = useState(() => versionValue(options, world.gameVersion));
   const [name, setName] = useState(world.name);
   const [platform, setPlatform] = useState(world.platform);
-  const [version, setVersion] = useState(() => versionValue(options, world.gameVersion));
+  const [version, setVersion] = useState(saved);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
   const nameRef = useRef(null);
   const versionRef = useRef(null);
+
+  const dirty = name !== world.name || platform !== world.platform || version.choice !== saved.choice || version.custom !== saved.custom;
+  useEffect(() => {
+    onDirty(dirty);
+    return () => onDirty(false);
+  }, [dirty, onDirty]);
 
   const edit = (field, set) => (value) => {
     set(value);
@@ -49,16 +70,16 @@ function EditWorldForm({ world, fromThisPc, onClose, onSaved, onWrongSeed, genVe
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
-    const { errors: found, patch } = readEditForm(world, fromThisPc ? { name } : { name, platform, version });
+    const { errors: found, patch } = readEditForm(world, fromThisPc === false ? { name, platform, version } : { name });
     setErrors(found);
     if (!patch) return (found.name ? nameRef : versionRef).current?.focus();
     if (!Object.keys(patch).length) return onClose();
     setBusy(true);
     setSubmitError(null);
     try {
-      const saved = await atlas.worlds.update(world.id, patch);
+      const updated = await atlas.worlds.update(world.id, patch);
       setBusy(false);
-      onSaved(saved);
+      onSaved(updated);
     } catch (err) {
       setBusy(false);
       setSubmitError(err.message);
@@ -67,11 +88,15 @@ function EditWorldForm({ world, fromThisPc, onClose, onSaved, onWrongSeed, genVe
 
   return (
     <form className="modal-form" onSubmit={submit} noValidate>
-      <TextField label="Nombre del mundo" value={name} onChange={edit('name', setName)} error={errors.name} inputRef={nameRef} disabled={busy} maxLength={120} />
+      <TextField label={t('Nombre del mundo')} value={name} onChange={edit('name', setName)} error={errors.name} inputRef={nameRef} disabled={busy} maxLength={120} />
 
-      {fromThisPc ? (
+      {fromThisPc === null ? (
+        <p className="field-help" role="status">
+          {t('Buscando este mundo en la carpeta del juego…')}
+        </p>
+      ) : fromThisPc ? (
         <p className="field-help">
-          Está en esta PC: la app lee la semilla y la versión ({world.gameVersion ?? 'sin anotar'}) de la carpeta del juego, y la versión se actualiza sola.
+          {t('Está en esta PC: la app lee la semilla y la versión ({gameVersion}) de la carpeta del juego, y la versión se actualiza sola.', { gameVersion: world.gameVersion ?? t('sin anotar') })}
         </p>
       ) : (
         <>
@@ -83,17 +108,16 @@ function EditWorldForm({ world, fromThisPc, onClose, onSaved, onWrongSeed, genVe
             error={errors.version}
             inputRef={versionRef}
             disabled={busy}
-            help={`Cámbiala cuando actualices el juego. El mapa sigue en la generación ${world.genVersion}: si hay una más nueva, te avisamos en la tarjeta.`}
+            help={t('Cámbiala cuando actualices el juego. El mapa sigue en la generación {genVersion}: si hay una más nueva, te avisamos en la tarjeta.', { genVersion: world.genVersion })}
           />
           <div className="field">
-            <span className="field-label">Semilla</span>
+            <span className="field-label">{t('Semilla')}</span>
             <span className="input-mono seed-value">{world.seed}</span>
             <span className="field-help">
-              La semilla no se puede cambiar, porque todo lo que anotaste depende de ella. Si está mal escrita, agrega el mundo otra vez con la correcta y
-              luego borra este.
+              {t('La semilla no se puede cambiar, porque todo lo que anotaste depende de ella. Si está mal escrita, agrega el mundo otra vez con la correcta y luego borra este.')}
             </span>
             <button type="button" className="btn-link" onClick={() => onWrongSeed(world)} disabled={busy}>
-              Agregarlo con otra semilla
+              {t('Agregarlo con otra semilla')}
             </button>
           </div>
         </>
@@ -101,16 +125,16 @@ function EditWorldForm({ world, fromThisPc, onClose, onSaved, onWrongSeed, genVe
 
       {submitError && (
         <div className="notice notice-error" role="alert">
-          <span>No se pudo guardar: {submitError}</span>
+          <span>{t('No se pudo guardar: {error}', { error: submitError })}</span>
         </div>
       )}
 
       <div className="modal-actions">
         <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>
-          Cancelar
+          {t('Cancelar')}
         </button>
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? 'Guardando…' : 'Guardar'}
+          {busy ? t('Guardando…') : t('Guardar')}
         </button>
       </div>
     </form>

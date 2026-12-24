@@ -10,10 +10,13 @@
 // existe: los marcadores guardados la siguen usando. Para uno nuevo, agrégalo al final.
 
 /** @type {Record<string, { label: string, rows: string[] }>} */
-export const MARKER_ICONS = {
+
+import { perLanguage, t } from '../../../core/i18n/index.mjs';
+
+export const MARKER_ICONS = perLanguage(() => ({
   // Casa con techo rojo, ventanas y puerta.
   house: {
-    label: 'Casa',
+    label: t('Casa'),
     rows: [
       '................',
       '.......kk.......',
@@ -35,7 +38,7 @@ export const MARKER_ICONS = {
   },
   // Cofre de madera con cerrojo de oro.
   chest: {
-    label: 'Cofre',
+    label: t('Cofre'),
     rows: [
       '................',
       '................',
@@ -57,7 +60,7 @@ export const MARKER_ICONS = {
   },
   // Cama vista de lado: cabecera de madera, almohada y cobija roja.
   bed: {
-    label: 'Cama',
+    label: t('Cama'),
     rows: [
       '................',
       '................',
@@ -79,7 +82,7 @@ export const MARKER_ICONS = {
   },
   // Puerta de tablones con dos vidrios y la perilla, sobre un escalón.
   door: {
-    label: 'Puerta',
+    label: t('Puerta'),
     rows: [
       '................',
       '....kkkkkkkk....',
@@ -101,7 +104,7 @@ export const MARKER_ICONS = {
   },
   // Marco de obsidiana encendido, con el remolino morado.
   portal: {
-    label: 'Portal',
+    label: t('Portal'),
     rows: [
       '................',
       '...kkkkkkkkkk...',
@@ -123,7 +126,7 @@ export const MARKER_ICONS = {
   },
   // Manojo de trigo amarrado.
   wheat: {
-    label: 'Trigo',
+    label: t('Trigo'),
     rows: [
       '................',
       '...kk..kk..kk...',
@@ -145,7 +148,7 @@ export const MARKER_ICONS = {
   },
   // Árbol: copa verde y tronco.
   tree: {
-    label: 'Árbol',
+    label: t('Árbol'),
     rows: [
       '................',
       '.....kkkkkk.....',
@@ -167,7 +170,7 @@ export const MARKER_ICONS = {
   },
   // Pico de piedra con mango de madera.
   pickaxe: {
-    label: 'Pico',
+    label: t('Pico'),
     rows: [
       '................',
       '................',
@@ -189,7 +192,7 @@ export const MARKER_ICONS = {
   },
   // Espada de hierro en diagonal, con guarda de oro.
   sword: {
-    label: 'Espada',
+    label: t('Espada'),
     rows: [
       '................',
       '............kkk.',
@@ -211,7 +214,7 @@ export const MARKER_ICONS = {
   },
   // Escudo azul con borde de oro y una cruz blanca.
   shield: {
-    label: 'Escudo',
+    label: t('Escudo'),
     rows: [
       '................',
       '..kkkkkkkkkkkk..',
@@ -233,7 +236,7 @@ export const MARKER_ICONS = {
   },
   // Corazón rojo con brillo.
   heart: {
-    label: 'Corazón',
+    label: t('Corazón'),
     rows: [
       '................',
       '................',
@@ -255,7 +258,7 @@ export const MARKER_ICONS = {
   },
   // Estrella dorada.
   star: {
-    label: 'Estrella',
+    label: t('Estrella'),
     rows: [
       '................',
       '.......kk.......',
@@ -277,7 +280,7 @@ export const MARKER_ICONS = {
   },
   // Bandera roja en un poste.
   flag: {
-    label: 'Bandera',
+    label: t('Bandera'),
     rows: [
       '................',
       '...kkk..........',
@@ -299,7 +302,7 @@ export const MARKER_ICONS = {
   },
   // Calavera: para avisar de un peligro.
   skull: {
-    label: 'Peligro',
+    label: t('Peligro'),
     rows: [
       '................',
       '................',
@@ -321,7 +324,7 @@ export const MARKER_ICONS = {
   },
   // Montaña de piedra con la punta nevada.
   mountain: {
-    label: 'Montaña',
+    label: t('Montaña'),
     rows: [
       '................',
       '................',
@@ -343,7 +346,7 @@ export const MARKER_ICONS = {
   },
   // Bote de madera sobre el agua.
   boat: {
-    label: 'Barco',
+    label: t('Barco'),
     rows: [
       '................',
       '................',
@@ -365,7 +368,7 @@ export const MARKER_ICONS = {
   },
   // Ojo: un buen lugar para mirar.
   eye: {
-    label: 'Vista',
+    label: t('Vista'),
     rows: [
       '................',
       '................',
@@ -387,7 +390,7 @@ export const MARKER_ICONS = {
   },
   // Llave de oro.
   key: {
-    label: 'Llave',
+    label: t('Llave'),
     rows: [
       '................',
       '................',
@@ -409,7 +412,7 @@ export const MARKER_ICONS = {
   },
   // Gema cian tallada.
   gem: {
-    label: 'Gema',
+    label: t('Gema'),
     rows: [
       '................',
       '................',
@@ -431,7 +434,7 @@ export const MARKER_ICONS = {
   },
   // Antorcha encendida.
   torch: {
-    label: 'Antorcha',
+    label: t('Antorcha'),
     rows: [
       '................',
       '.......kk.......',
@@ -451,11 +454,11 @@ export const MARKER_ICONS = {
       '................',
     ],
   },
-};
+}));
 
 /** Llaves de los íconos, en el orden en que salen para elegir. */
-export const MARKER_ICON_IDS = Object.freeze(Object.keys(MARKER_ICONS));
+export const MARKER_ICON_IDS = perLanguage(() => Object.freeze(Object.keys(MARKER_ICONS())));
 
 export function isMarkerIcon(id) {
-  return typeof id === 'string' && Object.hasOwn(MARKER_ICONS, id);
+  return typeof id === 'string' && Object.hasOwn(MARKER_ICONS(), id);
 }

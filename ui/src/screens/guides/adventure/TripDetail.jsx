@@ -10,12 +10,13 @@ import FindOnMap from '../kit/FindOnMap.jsx';
 import { TRIP_ICONS } from './icons.mjs';
 import Level from './Level.jsx';
 import PackList, { TripLink } from './PackList.jsx';
-import { partyNote, sinceText } from './text.js';
+import { partyNote } from './text.js';
+import { perLanguage, t } from '../../../../../core/i18n/index.mjs';
 
-const PARTIES = [
-  { id: 'solo', label: 'Voy solo' },
-  { id: 'team', label: 'Vamos varios' },
-];
+const PARTIES = perLanguage(() => [
+  { id: 'solo', label: t('Voy solo') },
+  { id: 'team', label: t('Vamos varios') },
+]);
 
 /**
  * @param {{
@@ -59,14 +60,14 @@ export default function TripDetail({ headRef, id, version, world, notes, onParty
         <p className="notice notice-warn">
           <Icon name="warning" className="notice-icon" />
           <span>
-            En Bedrock {version} todavía no existe. {sinceText(plan)}.
+            {t('En Bedrock {version} todavía no existe. Desde la {since}.', { version, since: plan.since })}
           </span>
         </p>
       )}
       {plan.availability === 'experiment' && (
         <p className="notice notice-warn">
           <Icon name="warning" className="notice-icon" />
-          <span>En Bedrock {version} solo está si el mundo tiene prendido su experimento. Sin experimentos, desde la {plan.since}.</span>
+          <span>{t('En Bedrock {version} solo está si el mundo tiene prendido su experimento. Sin experimentos, desde la {since}.', { version, since: plan.since })}</span>
         </p>
       )}
 
@@ -83,7 +84,7 @@ export default function TripDetail({ headRef, id, version, world, notes, onParty
             <span>{plan.levelWhy}</span>
           </p>
         </div>
-        <ul className="adventure-gains" aria-label="Qué consigues">
+        <ul className="adventure-gains" aria-label={t('Qué consigues')}>
           {plan.gains.map((g) => (
             <li key={g}>
               <Icon name="check" size={16} />
@@ -96,7 +97,7 @@ export default function TripDetail({ headRef, id, version, world, notes, onParty
       {!gone && (
         <>
           {plan.stages.length > 1 && (
-            <nav className="adventure-stages" aria-label="Etapas">
+            <nav className="adventure-stages" aria-label={t('Etapas')}>
               {plan.stages.map((s, i) => (
                 <button key={s.id} type="button" aria-current={i === at ? 'step' : undefined} onClick={() => onStage(s.id)}>
                   <span className="adventure-stage-n">{i + 1}</span>
@@ -109,9 +110,9 @@ export default function TripDetail({ headRef, id, version, world, notes, onParty
           <div className="guide-columns adventure-columns" ref={stageRef} tabIndex={-1} role="group" aria-label={stage.title}>
             <section className="guide-card" aria-labelledby={`${uid}-pack`}>
               <div className="adventure-pack-head">
-                <h2 id={`${uid}-pack`}>Lo que llevas</h2>
-                <div className="segmented" role="group" aria-label="Cuántos van">
-                  {PARTIES.map((p) => (
+                <h2 id={`${uid}-pack`}>{t('Lo que llevas')}</h2>
+                <div className="segmented" role="group" aria-label={t('Cuántos van')}>
+                  {PARTIES().map((p) => (
                     <button key={p.id} type="button" aria-pressed={notes.party === p.id} onClick={() => onParty(p.id)}>
                       {p.label}
                     </button>
@@ -119,18 +120,18 @@ export default function TripDetail({ headRef, id, version, world, notes, onParty
                 </div>
               </div>
               {teamNote && <p className="adventure-hint">{teamNote}</p>}
-              {stage.extra && <p className="adventure-hint">Además de lo de la etapa anterior.</p>}
-              <h3 id={`${uid}-must`}>Indispensable</h3>
+              {stage.extra && <p className="adventure-hint">{t('Además de lo de la etapa anterior.')}</p>}
+              <h3 id={`${uid}-must`}>{t('Indispensable')}</h3>
               <PackList rows={stage.must} labelledBy={`${uid}-must`} {...lists} />
               {stage.help.length > 0 && (
                 <>
-                  <h3 id={`${uid}-help`}>Ayuda</h3>
+                  <h3 id={`${uid}-help`}>{t('Ayuda')}</h3>
                   <PackList rows={stage.help} labelledBy={`${uid}-help`} {...lists} />
                 </>
               )}
               <div className="adventure-pack-foot">
                 <span role="status">
-                  Llevas {done} de {total} indispensables{plan.stages.length > 1 && ' en total'}
+                  {plan.stages.length > 1 ? t('Llevas {done} de {total} indispensables en total', { done, total }) : t('Llevas {done} de {total} indispensables', { done, total })}
                 </span>
                 {any && (
                   <button
@@ -141,7 +142,7 @@ export default function TripDetail({ headRef, id, version, world, notes, onParty
                       onEmpty();
                     }}
                   >
-                    Vaciar lista
+                    {t('Vaciar lista')}
                   </button>
                 )}
               </div>
@@ -150,10 +151,10 @@ export default function TripDetail({ headRef, id, version, world, notes, onParty
             <div className="adventure-side">
               {(stage.places.length > 0 || stage.arrive.length > 0 || stage.after) && (
                 <section className="guide-card" aria-labelledby={`${uid}-arrive`}>
-                  <h2 id={`${uid}-arrive`}>Cómo llegar</h2>
+                  <h2 id={`${uid}-arrive`}>{t('Cómo llegar')}</h2>
                   {stage.after && (
                     <div className="adventure-before">
-                      <span>Primero:</span>
+                      <span>{t('Primero:')}</span>
                       <TripLink id={stage.after} onOpenTrip={onOpenTrip} />
                     </div>
                   )}
@@ -163,19 +164,19 @@ export default function TripDetail({ headRef, id, version, world, notes, onParty
                   {stage.places.length > 0 &&
                     (world ? (
                       <div className="adventure-find">
-                        <span className="adventure-find-label">El más cercano en tu mapa</span>
+                        <span className="adventure-find-label">{t('El más cercano en tu mapa')}</span>
                         {stage.places.map((p) => (
                           <FindOnMap key={`${p.kind}|${p.id}`} place={p} world={world} onFind={onFind} />
                         ))}
                       </div>
                     ) : (
-                      <p className="muted">Agrega un mundo y te lo busco en su mapa.</p>
+                      <p className="muted">{t('Agrega un mundo y te lo busco en su mapa.')}</p>
                     ))}
                 </section>
               )}
               {(stage.steps.length > 0 || stage.dangers.length > 0) && (
                 <section className="guide-card" aria-labelledby={`${uid}-expect`}>
-                  <h2 id={`${uid}-expect`}>Qué te espera</h2>
+                  <h2 id={`${uid}-expect`}>{t('Qué te espera')}</h2>
                   {stage.steps.length > 0 && (
                     <ol className="step-list">
                       {stage.steps.map((line) => (
@@ -187,7 +188,7 @@ export default function TripDetail({ headRef, id, version, world, notes, onParty
                   )}
                   {stage.dangers.length > 0 && (
                     <>
-                      <h3>Cuidado</h3>
+                      <h3>{t('Cuidado')}</h3>
                       <ul className="adventure-dangers">
                         {stage.dangers.map((line) => (
                           <li key={line}>
@@ -202,7 +203,7 @@ export default function TripDetail({ headRef, id, version, world, notes, onParty
               )}
               {next && (
                 <button type="button" className="btn btn-primary adventure-next" onClick={goNext}>
-                  Sigue: {next.title}
+                  {t('Sigue: {title}', { title: next.title })}
                   <Icon name="arrowRight" size={16} />
                 </button>
               )}

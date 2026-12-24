@@ -3,6 +3,7 @@
 
 import { isAbsolute, relative, resolve } from 'node:path';
 import { bedrockWorldRoots } from './bedrock-worlds.mjs';
+import { t } from '../../core/i18n/index.mjs';
 
 /** ¿`path` está dentro de `folder` (o es esa carpeta)? Sin distinguir mayúsculas, como Windows. */
 export function isInside(path, folder) {
@@ -18,6 +19,6 @@ export function isInside(path, folder) {
 export function assertOutsideGameFolder(path, env) {
   const target = resolve(path);
   if (bedrockWorldRoots(env).some((root) => isInside(target, root.base))) {
-    throw new Error('No guardamos archivos en la carpeta de mundos del juego. Elige otra, por ejemplo una de OneDrive o Documentos.');
+    throw new Error(t('No guardamos archivos en la carpeta de mundos del juego. Elige otra, por ejemplo una de OneDrive o Documentos.'));
   }
 }

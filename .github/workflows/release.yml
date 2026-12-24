@@ -187,8 +187,12 @@ jobs:
       # Usa el apksigner de las build-tools instaladas arriba, no el más nuevo del runner (en
       # v0.3.0 ese imprimió otro formato y la revisión falló aunque el APK estaba bien firmado).
       # Falla si la firma no es válida o si es la llave de depuración; el certificado es público.
+      # La huella de la llave de siempre va en la variable ANDROID_CERT_SHA256 (es pública, no un
+      # secreto): con otra llave, nadie podría instalar esta versión encima de la que ya tiene.
       - name: Revisar la firma y ponerle nombre
         if: steps.signing.outputs.ready == 'true'
+        env:
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
         run: |
           apk=app/android/app/build/outputs/apk/release/app-release.apk
           if [ ! -f "$apk" ]; then
@@ -200,6 +204,14 @@ jobs:
           grep -E 'certificate (DN|SHA-256 digest)' "$signer" || cat "$signer"
           if grep -q 'CN=Android Debug' "$signer"; then
             echo "::error::El APK quedó firmado con la llave de depuración, no con la de la app."
+            exit 1
+          fi
+          digest="$(sed -n 's/.*certificate SHA-256 digest: *//p' "$signer" | tr -d ' :\r' | tr 'A-F' 'a-f' | sort -u)"
+          expected="$(printf '%s' "$ANDROID_CERT_SHA256" | tr -d ' :\r\n' | tr 'A-F' 'a-f')"
+          if [ -z "$expected" ]; then
+            echo "::warning title=No se comparó la firma del APK::Falta la variable ANDROID_CERT_SHA256 del repositorio. La huella de este APK es $digest. Si es la misma de las versiones publicadas, guárdala en esa variable (docs/release.md)."
+          elif [ "$digest" != "$expected" ]; then
+            echo "::error title=El APK está firmado con otra llave::Su huella es $digest y la de siempre es $expected (variable ANDROID_CERT_SHA256). No se podría instalar encima de la app que ya está en los teléfonos. Revisa los secretos de la firma (docs/release.md)."
             exit 1
           fi
           mkdir -p release

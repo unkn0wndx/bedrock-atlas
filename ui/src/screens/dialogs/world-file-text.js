@@ -1,15 +1,15 @@
 // Textos y nombres de archivo para exportar e importar un mundo (.atlas.json). Sin DOM.
 
-import { plural } from '../../components/format.js';
+import { listAnd, perLanguage, t, tn } from '../../../../core/i18n/index.mjs';
 
 /** Filtros del diálogo del sistema: primero el nombre completo, para que Windows agregue ".atlas.json". */
-export const WORLD_FILE_FILTERS = [{ name: 'Mundo de Bedrock Atlas', extensions: ['atlas.json', 'json'] }];
+export const WORLD_FILE_FILTERS = perLanguage(() => [{ name: t('Mundo de Bedrock Atlas'), extensions: ['atlas.json', 'json'] }]);
 
 const pad = (n) => String(n).padStart(2, '0');
 
 /** "Mundo principal - 2026-12-22.atlas.json" (fecha local; sin caracteres que Windows no acepta). */
 export function exportFileName(worldName, date = new Date()) {
-  const name = String(worldName ?? '').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim() || 'Mundo';
+  const name = String(worldName ?? '').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim() || t('Mundo');
   const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   return `${name} - ${day}.atlas.json`;
 }
@@ -25,18 +25,17 @@ export function splitPath(path) {
 export function worldFileContents(counts) {
   if (!counts) return '';
   const parts = [];
-  if (counts.marks) parts.push(plural(counts.marks, 'estructura anotada', 'estructuras anotadas'));
-  if (counts.markers) parts.push(plural(counts.markers, 'marcador', 'marcadores'));
-  if (counts.snapshots) parts.push(plural(counts.snapshots, 'foto del mapa', 'fotos del mapa'));
-  return parts.length ? parts.join(' · ') : 'Sin estructuras anotadas, marcadores ni fotos';
+  if (counts.marks) parts.push(tn(counts.marks, '{n} estructura anotada', '{n} estructuras anotadas'));
+  if (counts.markers) parts.push(tn(counts.markers, '{n} marcador', '{n} marcadores'));
+  if (counts.snapshots) parts.push(tn(counts.snapshots, '{n} foto del mapa', '{n} fotos del mapa'));
+  return parts.length ? parts.join(' · ') : t('Sin estructuras anotadas, marcadores ni fotos');
 }
 
 /** "2 estructuras anotadas, 1 marcador y 1 foto del mapa", o null si no hay nada. */
 export function countsInWords(counts) {
   const parts = [];
-  if (counts?.marks) parts.push(plural(counts.marks, 'estructura anotada', 'estructuras anotadas'));
-  if (counts?.markers) parts.push(plural(counts.markers, 'marcador', 'marcadores'));
-  if (counts?.snapshots) parts.push(plural(counts.snapshots, 'foto del mapa', 'fotos del mapa'));
-  if (!parts.length) return null;
-  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}`;
+  if (counts?.marks) parts.push(tn(counts.marks, '{n} estructura anotada', '{n} estructuras anotadas'));
+  if (counts?.markers) parts.push(tn(counts.markers, '{n} marcador', '{n} marcadores'));
+  if (counts?.snapshots) parts.push(tn(counts.snapshots, '{n} foto del mapa', '{n} fotos del mapa'));
+  return parts.length ? listAnd(parts) : null;
 }

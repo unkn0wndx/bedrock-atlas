@@ -34,10 +34,11 @@ import NetherToolPanel from './NetherToolPanel.jsx';
 import PortalsToolPanel from './PortalsToolPanel.jsx';
 import { rescueFocus } from './rescue-focus.js';
 import SlimeToolPanel from './SlimeToolPanel.jsx';
+import { t } from '../../../../core/i18n/index.mjs';
 
 function MeasureTool({ session, data }) {
   const { tool, setTool, end } = session;
-  const setPoints = (fn) => setTool((t) => (t?.id === 'measure' ? { ...t, points: fn(t.points) } : t));
+  const setPoints = (fn) => setTool((prev) => (prev?.id === 'measure' ? { ...prev, points: fn(prev.points) } : prev));
   return <MeasurePanel points={tool.points} dim={data.dim} onRemoveLast={() => setPoints(removeLastPoint)} onClear={() => setPoints(() => [])} onEnd={end} />;
 }
 
@@ -76,11 +77,11 @@ function NetherTool({ session, data }) {
       toName={toName}
       toSave={toSave}
       saving={saving}
-      onSetPoint={(key, m) => setTool((t) => setNetherPoint(t, key, m.dim === 'nether' ? pointFromView(m, 'nether') : { x: m.x, z: m.z }, { markerId: m.id }))}
+      onSetPoint={(key, m) => setTool((prev) => setNetherPoint(prev, key, m.dim === 'nether' ? pointFromView(m, 'nether') : { x: m.x, z: m.z }, { markerId: m.id }))}
       onTypePoint={type}
-      onWait={(key) => setTool((t) => waitFor(t, key))}
+      onWait={(key) => setTool((prev) => waitFor(prev, key))}
       onSavePortals={save}
-      onCopy={() => result && onCopy(netherCopyText(result.planned), 'Coordenadas de los portales copiadas')}
+      onCopy={() => result && onCopy(netherCopyText(result.planned), t('Coordenadas de los portales copiadas'))}
       onClose={end}
     />
   );
@@ -93,9 +94,9 @@ function SlimeTool({ session, data }) {
       tool={tool}
       result={result}
       onTypePoint={(p) => type('origin', p)}
-      onWait={() => setTool((t) => waitFor(t, 'origin'))}
+      onWait={() => setTool((prev) => waitFor(prev, 'origin'))}
       onFocus={showFocus}
-      onCopy={() => result?.found && data.onCopy(slimeCopyText(result), 'Coordenadas del chunk copiadas')}
+      onCopy={() => result?.found && data.onCopy(slimeCopyText(result), t('Coordenadas del chunk copiadas'))}
       onClose={end}
     />
   );
@@ -112,7 +113,7 @@ function NearestTool({ session, data }) {
 
   function from(id) {
     const place = id === 'center' ? data.centerOfView() : places.find((p) => p.id === id);
-    if (place) setTool((t) => setNearest(t, { origin: { x: place.x, z: place.z }, originId: id }));
+    if (place) setTool((prev) => setNearest(prev, { origin: { x: place.x, z: place.z }, originId: id }));
   }
 
   return (
@@ -125,18 +126,18 @@ function NearestTool({ session, data }) {
       dim={dim}
       places={places}
       onTarget={(target) => {
-        setTool((t) => setNearest(t, { target }));
+        setTool((prev) => setNearest(prev, { target }));
         data.onShowMap();
       }}
-      onOnlyUnchecked={(onlyUnchecked) => setTool((t) => setNearest(t, { onlyUnchecked }))}
-      onStep={(delta) => setTool((t) => stepNearest(t, delta, nearestCount(result)))}
+      onOnlyUnchecked={(onlyUnchecked) => setTool((prev) => setNearest(prev, { onlyUnchecked }))}
+      onStep={(delta) => setTool((prev) => stepNearest(prev, delta, nearestCount(result)))}
       onPlace={from}
       onTypePoint={(p) => type('origin', p)}
-      onWait={() => setTool((t) => waitFor(t, 'origin'))}
+      onWait={() => setTool((prev) => waitFor(prev, 'origin'))}
       onFocus={showFocus}
       onDetail={() => hit?.item && data.onOpenStructure(hit.item)}
       onSaveMarker={() => hit && data.onNewMarker({ x: hit.x, y: null, z: hit.z, name: targetLabel(tool.target) }, dim)}
-      onCopy={() => hit && data.onCopy(nearestCopyText(hit), `Coordenadas copiadas: ${nearestCopyText(hit)}`)}
+      onCopy={() => hit && data.onCopy(nearestCopyText(hit), t('Coordenadas copiadas: {coords}', { coords: nearestCopyText(hit) }))}
       onClose={end}
     />
   );
@@ -153,7 +154,7 @@ function HereTool({ session, data }) {
     const marker = await data.onCreateMarker(deathMarker(tool.me, new Date()));
     setSaving(false);
     // Al reaparecer se escribe la posición nueva, y el camino de regreso ya está puesto.
-    if (marker) setTool((t) => setDestination(t, marker, marker.dim, { markerId: marker.id, death: true }));
+    if (marker) setTool((prev) => setDestination(prev, marker, marker.dim, { markerId: marker.id, death: true }));
   }
 
   return (
@@ -164,13 +165,13 @@ function HereTool({ session, data }) {
       markers={worldMarkers}
       saving={saving}
       onHere={(point, where) => {
-        setTool((t) => setMe(t, point, where));
+        setTool((prev) => setMe(prev, point, where));
         if (where !== dim) data.onDim(where, point);
         data.onShowMap();
       }}
-      onClear={() => setTool((t) => setMe(t, null))}
-      onDest={(m) => setTool((t) => setDestination(t, m, m?.dim, { markerId: m?.id }))}
-      onWait={() => setTool((t) => waitFor(t, 'dest'))}
+      onClear={() => setTool((prev) => setMe(prev, null))}
+      onDest={(m) => setTool((prev) => setDestination(prev, m, m?.dim, { markerId: m?.id }))}
+      onWait={() => setTool((prev) => waitFor(prev, 'dest'))}
       onFocus={() => (tool.me.dim === dim ? showFocus() : data.onDim(tool.me.dim, tool.me))}
       onSaveMarker={() => data.onNewMarker({ x: tool.me.x, y: null, z: tool.me.z }, tool.me.dim)}
       onDied={died}
@@ -208,8 +209,12 @@ function PortalsTool({ session, data }) {
 const PANELS = { nearest: NearestTool, here: HereTool, measure: MeasureTool, nether: NetherTool, portals: PortalsTool, slime: SlimeTool };
 
 export default function ToolPanel({ session, data }) {
-  // Al volver del detalle de un pin, el botón que se tocó ya no existe: el foco va al título.
-  useEffect(rescueFocus, []);
+  // Al abrirla desde un menú o volver del detalle de un pin, el botón que se tocó ya no existe: el
+  // foco va al título. Después de que el menú se quita, que puede ser en otra vuelta.
+  useEffect(() => {
+    const timer = setTimeout(rescueFocus, 0);
+    return () => clearTimeout(timer);
+  }, [session.tool.id]);
   const Panel = PANELS[session.tool.id];
   return <Panel session={session} data={data} />;
 }

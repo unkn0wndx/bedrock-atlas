@@ -33,6 +33,8 @@ export function indexMarks(marks) {
  * @property {import('../../../core/api/contract.mjs').StructureStatus} status
  * @property {boolean} moved
  * @property {boolean} orphan
+ * @property {boolean} [predicted]   Se comprobó que el mapa la predice ahí. Sin esto puede ser
+ *   huérfana aunque `orphan` sea false: el motor tarda en revisar las marcas.
  * @property {import('../../../core/api/contract.mjs').StructureMark|null} mark
  */
 
@@ -110,7 +112,7 @@ export function orphanMarks(marks, orphanKeys) {
 /**
  * Lo que se manda a window.atlas.marks.set para guardar un cambio.
  * La generación es la del mundo, salvo en una huérfana, que conserva la suya
- * (fue la versión con la que se hizo esa predicción).
+ * (fue la versión con la que se hizo esa predicción). Mientras no se sabe si lo es, también.
  */
 export function markPayload(item, patch, { dim, genVersion }) {
   const prev = item.mark ?? {};
@@ -124,7 +126,7 @@ export function markPayload(item, patch, { dim, genVersion }) {
     realY: prev.realY ?? null,
     realZ: prev.realZ ?? null,
     note: prev.note ?? null,
-    genVersion: item.orphan && prev.genVersion ? prev.genVersion : genVersion,
+    genVersion: item.predicted ? genVersion : prev.genVersion ?? genVersion,
     ...patch,
   };
   // Al pasar a "Movida" sin coordenadas, se parte de la posición predicha (como en el diseño).

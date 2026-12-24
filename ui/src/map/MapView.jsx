@@ -17,7 +17,7 @@ import MeasureLayer, { MEASURE_GLYPH } from './MeasureLayer.jsx';
 import { LONG_PRESS_MS, pinPointOf } from './point-menu.mjs';
 import ToolLayer from './ToolLayer.jsx';
 import { drawMarkerPin, drawMeasureRoute } from './snapshot-draw.mjs';
-import { measureRoute } from './measure.mjs';
+import { formatBlocks, measureRoute } from './measure.mjs';
 import { HIT_HALF_PX, bppToSplit, centerOfItems, groupingOrder, layoutPins, markerTilts } from './pin-layout.mjs';
 import { drawGroup, drawPin, readStatusColors } from './pin-sprites.mjs';
 import PinLayer from './PinLayer.jsx';
@@ -26,6 +26,7 @@ import { STATUS_INFO } from './structure-types.mjs';
 import { LruCache } from './tile-cache.mjs';
 import {
   SCALES,
+  TILE_CELLS,
   blockAt,
   centerOn,
   clampBpp,
@@ -42,6 +43,7 @@ import {
   worldToScreen,
   zoomAt,
 } from './view.mjs';
+import { t } from '../../../core/i18n/index.mjs';
 
 /** Cuadros que se guardan en memoria (128×128 px cada uno, ~64 KB). */
 export const TILE_CACHE_SIZE = 768;
@@ -56,8 +58,22 @@ const PIN_EDGE_PX = 26;
 const GROUP_QUIET_MS = 450;
 /** Tras tocar un ícono del lienzo, el clic que manda el navegador después no cuenta otra vez. */
 const TAP_QUIET_MS = 120;
-const nf = new Intl.NumberFormat('es-MX');
 const slimeChunks = createSlimeChunks();
+/** La altura de cada celda de los cuadros con relieve; se va con su imagen. @type {WeakMap<ImageBitmap, Int16Array>} */
+const tileHeights = new WeakMap();
+/** Los cuadros con relieve se guardan aparte de los de siempre. */
+const tileWorldKey = (world, terrain) => (terrain ? `${worldKeyOf(world)}|terrain` : worldKeyOf(world));
+
+/** Altura aproximada del terreno en un bloque, o null si no se ve el relieve o su cuadro no ha llegado. */
+function heightAt({ world, dim, tileStore, showTerrain }, bpp, { x, z }) {
+  if (!world || !showTerrain) return null;
+  const scale = pickScale(bpp);
+  const span = tileSpan(scale);
+  const tx = Math.floor(x / span);
+  const tz = Math.floor(z / span);
+  const heights = tileHeights.get(tileStore.peek(tileKey(tileWorldKey(world, true), dim, scale, tx, tz)));
+  return heights ? heights[Math.floor((z - tz * span) / scale) * TILE_CELLS + Math.floor((x - tx * span) / scale)] : null;
+}
 
 export function createTileStore() {
   return new LruCache(TILE_CACHE_SIZE, (bmp) => bmp?.close?.());
@@ -97,6 +113,7 @@ function nextMarkerAt(clientX, clientY, id) {
  * @param {import('../../../core/api/contract.mjs').Marker[]} props.markers
  * @param {{x: number, z: number, label: string}|null} props.spawn
  * @param {{kind: 'structure', key: string}|{kind: 'marker', id: string}|null} props.selection
+ * @param {(sel: object|null, info?: { keyboard: boolean }) => void} [props.onSelect]  keyboard: se eligió con el teclado
  * @param {{ points: {x: number, z: number}[], onMove: Function }|null} [props.measure]
  *   la ruta de "Medir": se dibuja y sus puntos se arrastran (ver MeasureLayer.jsx).
  * @param {{ onPick: (p: {x: number, z: number}, info: {markerId?: string}) => void }|null} [props.pick]
@@ -111,6 +128,7 @@ function nextMarkerAt(clientX, clientY, id) {
  * @param {(p: {x: number, z: number, sx: number, sy: number, markerId?: string}|null) => void} [props.onPointMenu]
  *   abre (o cierra, con null) el menú de un punto: bloque y pixel dentro del mapa.
  * @param {{x: number, z: number}|null} [props.menuPoint]  dónde se dibuja la mira mientras el menú está abierto
+ * @param {boolean} [props.touch]  se usa con el dedo: las instrucciones que lee el lector de pantalla son las del dedo
  */
 export default function MapView({
   ref,
@@ -127,6 +145,7 @@ export default function MapView({
   showChunkGrid = false,
   showGridLines = false,
   showSlimeChunks = false,
+  showTerrain = false,
   statusFilter = null,
   onViewChange,
   onCenterSpawn,
@@ -141,7 +160,8 @@ export default function MapView({
   toolsOpen = false,
   onPointMenu,
   menuPoint = null,
-  label = 'Mapa de la semilla',
+  touch = false,
+  label = t('Mapa de la semilla'),
   children,
 }) {
   const sectionRef = useRef(null);
@@ -158,7 +178,7 @@ export default function MapView({
   const viewRef = useRef(fullView);
   const sizeRef = useRef(size);
   const propsRef = useRef(null);
-  propsRef.current = { client, world, dim, tileStore, showChunkGrid, showGridLines, showSlimeChunks, items, markers, measure, pick, onPointMenu, menuPoint, selection };
+  propsRef.current = { client, world, dim, tileStore, showChunkGrid, showGridLines, showSlimeChunks, showTerrain, items, markers, measure, pick, onPointMenu, menuPoint, selection };
   const onViewChangeRef = useRef(onViewChange);
   onViewChangeRef.current = onViewChange;
   const disposedRef = useRef(false);
@@ -209,13 +229,15 @@ export default function MapView({
     return () => ro.disconnect();
   }, []);
 
-  // Alto de la leyenda de abajo, para que los avisos queden siempre encima de ella.
+  // Alto de la leyenda de abajo, para que los avisos queden siempre encima de ella. Va en lo que
+  // contiene al mapa: en el teléfono el aviso está ahí, junto al panel (MapScreen.jsx).
   const infoRef = useRef(null);
+  const controlsRef = useRef(null);
   useLayoutEffect(() => {
     const info = infoRef.current;
-    const section = sectionRef.current;
-    if (!info || !section) return undefined;
-    const measure = () => section.style.setProperty('--map-info-h', `${info.offsetHeight}px`);
+    const body = sectionRef.current?.parentElement;
+    if (!info || !body) return undefined;
+    const measure = () => body.style.setProperty('--map-info-h', `${info.offsetHeight}px`);
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(info);
@@ -225,9 +247,9 @@ export default function MapView({
   // --- Dibujo -----------------------------------------------------------------
 
   const requestTiles = useCallback((v, scale, targets, missing) => {
-    const { client: c, world: w, dim: d, tileStore: store } = propsRef.current;
+    const { client: c, world: w, dim: d, tileStore: store, showTerrain: terrain } = propsRef.current;
     if (!c || !w) return;
-    const wk = worldKeyOf(w);
+    const wk = tileWorldKey(w, terrain);
     const worldArg = { seed: w.seed, genVersion: w.genVersion };
     const keep = new Set();
     const ask = (s, tx, tz, priority) => {
@@ -240,8 +262,13 @@ export default function MapView({
         c.reprioritize(jobKey, priority);
         return;
       }
-      c.call('tile', { world: worldArg, dim: d, scale: s, tx, tz }, { priority, key: jobKey })
-        .then((res) => (res ? toBitmap(res) : null))
+      c.call('tile', { world: worldArg, dim: d, scale: s, tx, tz, terrain }, { priority, key: jobKey })
+        .then(async (res) => {
+          if (!res) return null;
+          const bmp = await toBitmap(res);
+          if (res.heights) tileHeights.set(bmp, res.heights);
+          return bmp;
+        })
         .then((bmp) => {
           if (!bmp) return;
           if (disposedRef.current) {
@@ -250,6 +277,7 @@ export default function MapView({
           }
           store.set(key, bmp);
           requestDrawRef.current();
+          if (terrain) showCoordsRef.current(); // ya se sabe la altura bajo el cursor
         })
         .catch(() => {
           // Los fallos del motor se avisan con client.onFailure.
@@ -258,13 +286,13 @@ export default function MapView({
     const rect = visibleRect(v);
     // Si falta mucho, primero un mapa más grueso (16 veces menos trabajo por área).
     if (missing > 2 && scale * 4 <= MAX_SCALE) {
-      for (const t of tilesForRect(rect, scale * 4)) ask(scale * 4, t.tx, t.tz, -1 + t.d * 0.01);
+      for (const tile of tilesForRect(rect, scale * 4)) ask(scale * 4, tile.tx, tile.tz, -1 + tile.d * 0.01);
     }
-    for (const t of targets) ask(scale, t.tx, t.tz, t.d);
+    for (const tile of targets) ask(scale, tile.tx, tile.tz, tile.d);
     // Un cuadro de margen alrededor, con menos prioridad, para que arrastrar no muestre huecos.
     const span = tileSpan(scale);
     const ring = { x0: rect.x0 - span, z0: rect.z0 - span, x1: rect.x1 + span, z1: rect.z1 + span };
-    for (const t of tilesForRect(ring, scale)) ask(scale, t.tx, t.tz, 1000 + t.d);
+    for (const tile of tilesForRect(ring, scale)) ask(scale, tile.tx, tile.tz, 1000 + tile.d);
     c.retain('t|', keep);
   }, []);
 
@@ -272,7 +300,7 @@ export default function MapView({
     const canvas = canvasRef.current;
     const v = viewRef.current;
     if (!canvas || !v.width || !v.height) return;
-    const { world: w, dim: d, tileStore: store, showChunkGrid: grid, showGridLines: coordGrid, showSlimeChunks: slimes } = propsRef.current;
+    const { world: w, dim: d, tileStore: store, showChunkGrid: grid, showGridLines: coordGrid, showSlimeChunks: slimes, showTerrain: terrain } = propsRef.current;
     const dpr = window.devicePixelRatio || 1;
     const W = Math.round(v.width * dpr);
     const H = Math.round(v.height * dpr);
@@ -286,21 +314,30 @@ export default function MapView({
     ctx.fillStyle = MAP_BG;
     ctx.fillRect(0, 0, W, H);
     if (!w) return;
-    const wk = worldKeyOf(w);
+    const wk = tileWorldKey(w, terrain);
     const scale = pickScale(v.bpp);
     const rect = visibleRect(v);
     const targets = tilesForRect(rect, scale);
     let missing = 0;
-    for (const t of targets) if (!store.has(tileKey(wk, d, scale, t.tx, t.tz))) missing++;
+    for (const tile of targets) if (!store.has(tileKey(wk, d, scale, tile.tx, tile.tz))) missing++;
 
     if (missing) {
+      // Mientras llega el relieve, el mapa de siempre.
+      if (terrain) {
+        for (const tile of targets) {
+          const bmp = store.peek(tileKey(tileWorldKey(w, false), d, scale, tile.tx, tile.tz));
+          if (!bmp) continue;
+          const r = tileScreenRect(v, scale, tile.tx, tile.tz, dpr);
+          ctx.drawImage(bmp, r.x, r.y, r.w, r.h);
+        }
+      }
       // Mientras llegan los cuadros de esta escala, se ven los de otras ya calculados.
       for (const s of [scale * 16, scale * 4]) {
         if (s > MAX_SCALE) continue;
-        for (const t of tilesForRect(rect, s)) {
-          const bmp = store.peek(tileKey(wk, d, s, t.tx, t.tz));
+        for (const tile of tilesForRect(rect, s)) {
+          const bmp = store.peek(tileKey(wk, d, s, tile.tx, tile.tz));
           if (!bmp) continue;
-          const r = tileScreenRect(v, s, t.tx, t.tz, dpr);
+          const r = tileScreenRect(v, s, tile.tx, tile.tz, dpr);
           ctx.drawImage(bmp, r.x, r.y, r.w, r.h);
         }
       }
@@ -308,19 +345,19 @@ export default function MapView({
       if (fine >= 1) {
         const list = tilesForRect(rect, fine);
         if (list.length <= 600) {
-          for (const t of list) {
-            const bmp = store.peek(tileKey(wk, d, fine, t.tx, t.tz));
+          for (const tile of list) {
+            const bmp = store.peek(tileKey(wk, d, fine, tile.tx, tile.tz));
             if (!bmp) continue;
-            const r = tileScreenRect(v, fine, t.tx, t.tz, dpr);
+            const r = tileScreenRect(v, fine, tile.tx, tile.tz, dpr);
             ctx.drawImage(bmp, r.x, r.y, r.w, r.h);
           }
         }
       }
     }
-    for (const t of targets) {
-      const bmp = store.get(tileKey(wk, d, scale, t.tx, t.tz));
+    for (const tile of targets) {
+      const bmp = store.get(tileKey(wk, d, scale, tile.tx, tile.tz));
       if (!bmp) continue;
-      const r = tileScreenRect(v, scale, t.tx, t.tz, dpr);
+      const r = tileScreenRect(v, scale, tile.tx, tile.tz, dpr);
       ctx.drawImage(bmp, r.x, r.y, r.w, r.h);
     }
 
@@ -387,17 +424,19 @@ export default function MapView({
   useLayoutEffect(() => {
     viewRef.current = fullView;
     draw();
-  }, [fullView, world?.seed, world?.genVersion, dim, showChunkGrid, showGridLines, showSlimeChunks, client, draw]);
+  }, [fullView, world?.seed, world?.genVersion, dim, showChunkGrid, showGridLines, showSlimeChunks, showTerrain, client, draw]);
 
   // Las coordenadas de abajo: el bloque bajo el cursor o, sin cursor, el del centro.
   const showCoords = useCallback(() => {
     const v = viewRef.current;
     const p = cursorPxRef.current;
     const b = p && v.width ? blockAt(v, p.x, p.y) : { x: Math.floor(v.cx), z: Math.floor(v.cz) };
-    const text = `X ${b.x} · Z ${b.z}`;
+    const y = heightAt(propsRef.current, v.bpp, b);
+    const text = `X ${b.x} · Z ${b.z}${y === null ? '' : ` · Y ~${y}`}`;
     if (coordsRef.current && coordsRef.current.textContent !== text) coordsRef.current.textContent = text;
   }, []);
-  useLayoutEffect(showCoords, [fullView, showCoords]);
+  const showCoordsRef = useRef(showCoords);
+  useLayoutEffect(showCoords, [fullView, showTerrain, showCoords]);
 
   // Avisa afuera qué área se ve (para pedir estructuras y contar el progreso).
   const notifyRef = useRef({ last: 0, timer: 0 });
@@ -477,12 +516,16 @@ export default function MapView({
       },
       zoomBy: (factor) => zoomAround(factor),
       snapshot: () => takeSnapshot(),
+      // El foco del teclado al ícono elegido o, si no se ve en el mapa, al mapa.
+      focusSelected: () => {
+        if (!pinsRef.current?.focusSelected()) focusMap();
+      },
       // Mueve el mapa si el bloque quedó tapado (por ejemplo, por el panel de abajo del teléfono).
       reveal: (x, z, coverBottom = 0) => {
         const v = viewRef.current;
         if (!v.width || !v.height) return;
         const p = worldToScreen(v, x + 0.5, z + 0.5);
-        const visibleH = Math.max(1, v.height - coverBottom);
+        const visibleH = Math.max(1, v.height - Math.max(coverBottom, controlsCover()));
         const margin = Math.min(48, visibleH / 4);
         if (p.sx >= margin && p.sx <= v.width - margin && p.sy >= margin && p.sy <= visibleH - margin) return;
         queuePan(v.width / 2 - p.sx, visibleH / 2 - p.sy);
@@ -507,6 +550,13 @@ export default function MapView({
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
   }, [zoomAround]);
+
+  /** Lo que tapan abajo los controles cuando van en fila (mapa bajito, map.css); en columna, casi nada. */
+  function controlsCover() {
+    const controls = controlsRef.current;
+    if (!controls || controls.offsetWidth <= controls.offsetHeight) return 0;
+    return sectionRef.current.clientHeight - controls.offsetTop;
+  }
 
   function localPoint(e) {
     const r = sectionRef.current.getBoundingClientRect();
@@ -693,22 +743,29 @@ export default function MapView({
   // --- Con el dedo -------------------------------------------------------------------
 
   function onTouchDown(e) {
-    if (e.target.closest('a, input, textarea, select, [data-map-overlay]')) return;
+    // El clic que se iba a ignorar era del gesto anterior: este toque sí cuenta, también en un botón.
+    suppressClickRef.current = false;
     const touches = touchesRef.current;
+    if (e.isPrimary) {
+      // Es el único dedo: si quedó otro anotado, se levantó sin que el mapa se enterara.
+      touches.clear();
+      clearTimeout(touchRef.current?.timer);
+      touchRef.current = null;
+    }
+    if (e.target.closest('a, input, textarea, select, [data-map-overlay]')) return;
     if (touches.size === 0) {
       // Empezar sobre un pin también mueve el mapa; si el dedo no se movió, el pin recibe su clic.
       const dismiss = Boolean(propsRef.current.menuPoint);
       closeMenu();
-      const t = { start: { x: e.clientX, y: e.clientY }, at: e.timeStamp, moved: false, multi: false, onPin: Boolean(e.target.closest('button')), dismiss, longPress: false, timer: 0 };
+      const touch = { start: { x: e.clientX, y: e.clientY }, at: e.timeStamp, moved: false, multi: false, onPin: Boolean(e.target.closest('button')), dismiss, longPress: false, timer: 0 };
       // Mantener el dedo quieto abre el menú de ese punto.
       const target = e.target;
-      t.timer = window.setTimeout(() => {
-        if (touchRef.current !== t || t.moved || t.multi) return;
-        t.longPress = true;
-        openMenuAt(t.start.x, t.start.y, target);
+      touch.timer = window.setTimeout(() => {
+        if (touchRef.current !== touch || touch.moved || touch.multi) return;
+        touch.longPress = true;
+        openMenuAt(touch.start.x, touch.start.y, target);
       }, LONG_PRESS_MS);
-      touchRef.current = t;
-      suppressClickRef.current = false;
+      touchRef.current = touch;
     }
     if (!touchRef.current) return;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -718,13 +775,21 @@ export default function MapView({
     }
   }
 
+  /** El ícono donde empezó el gesto puede desaparecer al agruparse: el mapa sigue recibiendo ese dedo. */
+  function keepTouch(e, p) {
+    if (p.kept) return;
+    p.kept = true;
+    capturePointer(e);
+  }
+
   function onTouchMove(e) {
     const touches = touchesRef.current;
     const p = touches.get(e.pointerId);
-    const t = touchRef.current;
-    if (!p || !t) return;
-    if (t.longPress) return; // el menú ya se abrió: el dedo no mueve el mapa
+    const touch = touchRef.current;
+    if (!p || !touch) return;
+    if (touch.longPress) return; // el menú ya se abrió: el dedo no mueve el mapa
     if (touches.size >= 2) {
+      keepTouch(e, p);
       const [a, b] = touches.values();
       const prev = pinchFrame(a, b);
       p.x = e.clientX;
@@ -732,46 +797,47 @@ export default function MapView({
       const step = pinchStep(prev, pinchFrame(a, b));
       const r = sectionRef.current.getBoundingClientRect();
       queueGesture({ ...step, x: step.x - r.left, y: step.y - r.top });
-      t.moved = true;
+      touch.moved = true;
       return;
     }
     const dx = e.clientX - p.x;
     const dy = e.clientY - p.y;
     p.x = e.clientX;
     p.y = e.clientY;
-    if (!t.moved && movedBeyond(t.start, p)) {
-      t.moved = true;
-      clearTimeout(t.timer);
+    if (!touch.moved && movedBeyond(touch.start, p)) {
+      touch.moved = true;
+      clearTimeout(touch.timer);
     }
+    if (touch.moved) keepTouch(e, p);
     if (dx || dy) queuePan(dx, dy);
   }
 
   function onTouchUp(e) {
     const touches = touchesRef.current;
     if (!touches.delete(e.pointerId)) return;
-    const t = touchRef.current;
-    if (touches.size > 0 || !t) return; // el dedo que queda sigue moviendo el mapa
+    const touch = touchRef.current;
+    if (touches.size > 0 || !touch) return; // el dedo que queda sigue moviendo el mapa
     touchRef.current = null;
-    clearTimeout(t.timer);
+    clearTimeout(touch.timer);
     if (e.type === 'pointercancel') return;
-    if (t.longPress && e.timeStamp - t.at < LONG_PRESS_MS) {
+    if (touch.longPress && e.timeStamp - touch.at < LONG_PRESS_MS) {
       // Fue un toque corto que llegó tarde (la página estaba ocupada): no era para el menú.
-      t.longPress = false;
+      touch.longPress = false;
       propsRef.current.onPointMenu?.(null);
     }
-    if (t.longPress) {
+    if (touch.longPress) {
       // Abrió el menú: soltar no elige el pin ni cuenta como toque.
-      suppressClickRef.current = t.onPin;
+      suppressClickRef.current = touch.onPin;
       lastTapRef.current = null;
       return;
     }
-    if (t.moved || t.multi) {
+    if (touch.moved || touch.multi) {
       // Si el gesto empezó sobre un pin, ese pin no se elige al soltar.
-      suppressClickRef.current = t.onPin;
+      suppressClickRef.current = touch.onPin;
       lastTapRef.current = null;
       return;
     }
-    if (t.onPin) return;
+    if (touch.onPin) return;
     if (performance.now() < quietUntilRef.current) return;
     const o = drawnAt(e.clientX, e.clientY);
     if (o) {
@@ -787,7 +853,7 @@ export default function MapView({
       return;
     }
     lastTapRef.current = tap;
-    if (!t.dismiss) tapEmpty(e.clientX, e.clientY);
+    if (!touch.dismiss) tapEmpty(e.clientX, e.clientY);
   }
 
   function onClickCapture(e) {
@@ -866,10 +932,11 @@ export default function MapView({
   );
 
   // Si una herramienta espera un punto, tocar un pin lo da en su lugar exacto en vez de elegirlo.
-  const pickStructure = useCallback((item) => {
+  // `keyboard`: se eligió con el teclado (detail 0), y el foco debe pasar al panel.
+  const pickStructure = useCallback((item, e) => {
     const p = propsRef.current.pick;
     if (p) p.onPick({ x: item.x, z: item.z }, {});
-    else onSelect?.({ kind: 'structure', key: item.key, item });
+    else onSelect?.({ kind: 'structure', key: item.key, item }, { keyboard: e?.detail === 0 });
   }, [onSelect]);
   const pickMarker = useCallback((marker, e) => {
     const { pick: p, selection: now } = propsRef.current;
@@ -880,7 +947,7 @@ export default function MapView({
     // Otro clic donde hay varios marcadores encimados pasa al siguiente de los que están ahí
     // (detail 1: ni el teclado ni el segundo clic de un doble clic).
     const again = e?.detail === 1 && now?.kind === 'marker' && now.id === marker.id;
-    onSelect?.({ kind: 'marker', id: again ? nextMarkerAt(e.clientX, e.clientY, marker.id) : marker.id });
+    onSelect?.({ kind: 'marker', id: again ? nextMarkerAt(e.clientX, e.clientY, marker.id) : marker.id }, { keyboard: e?.detail === 0 });
   }, [onSelect]);
 
   // Un grupo acerca el mapa hasta que sus estructuras se ven una por una.
@@ -954,7 +1021,7 @@ export default function MapView({
       drawMeasureRoute(ctx, pts, measureRoute(route).segments.map((seg) => seg.blocks));
     }
     const blob = await new Promise((resolve) => out.toBlob(resolve, 'image/png'));
-    if (!blob) throw new Error('No se pudo crear la imagen');
+    if (!blob) throw new Error(t('No se pudo crear la imagen'));
     return {
       png: new Uint8Array(await blob.arrayBuffer()),
       rect: { x0: Math.floor(rect.x0), z0: Math.floor(rect.z0), x1: Math.ceil(rect.x1), z1: Math.ceil(rect.z1) },
@@ -986,7 +1053,11 @@ export default function MapView({
         className="map-canvas"
         tabIndex={0}
         role="img"
-        aria-label="Mapa de biomas. Arrastra para moverte y usa la rueda para acercar. Con el teclado: flechas para moverte, más y menos para acercar o alejar, Inicio para volver al spawn. Clic derecho en un punto para agregar un marcador, medir o usar una herramienta desde ahí. Las estructuras de esta zona están en el panel."
+        aria-label={
+          touch
+            ? t('Mapa de biomas. Arrastra con un dedo para moverte y separa dos dedos para acercar. Mantén el dedo en un punto para agregar un marcador, medir o usar una herramienta desde ahí. Las estructuras de esta zona están en el panel.')
+            : t('Mapa de biomas. Arrastra para moverte y usa la rueda para acercar. Con el teclado: flechas para moverte, más y menos para acercar o alejar, Inicio para volver al spawn. Clic derecho en un punto para agregar un marcador, medir o usar una herramienta desde ahí. Las estructuras de esta zona están en el panel.')
+        }
         onKeyDown={onKeyDown}
       />
 
@@ -1019,11 +1090,11 @@ export default function MapView({
         <span className="map-coords" aria-live="off" ref={coordsRef} />
         <span className="map-scale">
           <span className="map-scale-bar" style={{ width: `${bar.px}px` }} aria-hidden="true" />
-          {nf.format(bar.blocks)} {bar.blocks === 1 ? 'bloque' : 'bloques'}
+          {formatBlocks(bar.blocks)}
         </span>
         {statusFilter ? (
-          <span className="map-legend-filter" role="group" aria-label="Mostrar estructuras por estado">
-            {STATUS_INFO.map((s) => {
+          <span className="map-legend-filter" role="group" aria-label={t('Mostrar estructuras por estado')}>
+            {STATUS_INFO().map((s) => {
               const shown = !statusFilter.hidden.has(s.key);
               return (
                 <button
@@ -1031,7 +1102,7 @@ export default function MapView({
                   type="button"
                   className="map-legend-item map-legend-btn"
                   aria-pressed={shown}
-                  title={shown ? `Ocultar: ${s.label}` : `Mostrar: ${s.label}`}
+                  title={shown ? t('Ocultar: {label}', { label: s.label }) : t('Mostrar: {label}', { label: s.label })}
                   onClick={() => statusFilter.onToggle(s.key)}
                 >
                   <span className="map-swatch" data-status={s.key} aria-hidden="true" />
@@ -1041,40 +1112,40 @@ export default function MapView({
             })}
             {statusFilter.hidden.size > 0 ? (
               <button type="button" className="map-legend-link" onClick={statusFilter.onShowAll}>
-                Mostrar todas
+                {t('Mostrar todas')}
               </button>
             ) : (
               <button type="button" className="map-legend-link" onClick={statusFilter.onOnlyUnchecked}>
-                Solo sin revisar
+                {t('Solo sin revisar')}
               </button>
             )}
           </span>
         ) : (
-          STATUS_INFO.map((s) => (
+          STATUS_INFO().map((s) => (
             <span key={s.key} className="map-legend-item">
               <span className="map-swatch" data-status={s.key} aria-hidden="true" />
               {s.label}
             </span>
           ))
         )}
-        {loading && <span className="map-loading">Calculando el mapa…</span>}
       </div>
+      {loading && <span className="map-loading">{t('Calculando el mapa…')}</span>}
 
-      <div className="map-controls" data-map-overlay>
-        <button type="button" data-spot="zoom" aria-label="Acercar" title="Acercar" onClick={() => zoomAround(2)}>
+      <div className="map-controls" data-map-overlay ref={controlsRef}>
+        <button type="button" data-spot="zoom" aria-label={t('Acercar')} title={t('Acercar')} onClick={() => zoomAround(2)}>
           <Icon name="plus" size={20} />
         </button>
-        <button type="button" aria-label="Alejar" title="Alejar" onClick={() => zoomAround(0.5)}>
+        <button type="button" aria-label={t('Alejar')} title={t('Alejar')} onClick={() => zoomAround(0.5)}>
           <Icon name="minus" size={20} />
         </button>
-        <button type="button" data-spot="spawn" aria-label="Centrar en el spawn" title="Centrar en el spawn" onClick={onCenterSpawn}>
+        <button type="button" data-spot="spawn" aria-label={t('Centrar en el spawn')} title={t('Centrar en el spawn')} onClick={onCenterSpawn}>
           <Icon name="spawn" size={18} />
         </button>
-        <button type="button" aria-label="Ir a coordenadas" title="Ir a coordenadas" onClick={onGoTo}>
+        <button type="button" aria-label={t('Ir a coordenadas')} title={t('Ir a coordenadas')} onClick={onGoTo}>
           <Icon name="goto" size={18} />
         </button>
         {onToggleMeasure && (
-          <button type="button" className="map-measure-toggle" aria-label="Medir distancia" title={measure ? 'Terminar de medir' : 'Medir distancia'} aria-pressed={Boolean(measure)} onClick={onToggleMeasure}>
+          <button type="button" className="map-measure-toggle" aria-label={t('Medir distancia')} title={measure ? t('Terminar de medir') : t('Medir distancia')} aria-pressed={Boolean(measure)} onClick={onToggleMeasure}>
             <Glyph d={MEASURE_GLYPH} size={18} />
           </button>
         )}
@@ -1082,8 +1153,8 @@ export default function MapView({
           <button
             type="button"
             className="map-tools-toggle"
-            aria-label="Herramientas"
-            title="Herramientas"
+            aria-label={t('Herramientas')}
+            title={t('Herramientas')}
             aria-haspopup="menu"
             aria-expanded={toolsOpen}
             data-tools-toggle
@@ -1097,7 +1168,7 @@ export default function MapView({
           </button>
         )}
         {onSnapshot && (
-          <button type="button" data-spot="snapshot" aria-label="Guardar foto del mapa" title="Guardar foto del mapa" onClick={onSnapshot}>
+          <button type="button" data-spot="snapshot" aria-label={t('Guardar foto del mapa')} title={t('Guardar foto del mapa')} onClick={onSnapshot}>
             <Icon name="camera" size={18} />
           </button>
         )}

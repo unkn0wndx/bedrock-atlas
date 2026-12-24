@@ -10,6 +10,7 @@
 // - Cada tipo hereda el maxBpp de su capa: más alejado que eso no se piden sus predicciones.
 
 import { LAYER_GROUPS, MARKER_CATEGORY_LABELS, UNLISTED_TYPES, groupOf, typeInfo } from './structure-types.mjs';
+import { compareText, formatNumber, t } from '../../../core/i18n/index.mjs';
 
 /** Llave de localStorage de las elecciones por tipo. */
 export const TYPE_CHOICES_KEY = 'atlas.map.typeChoices';
@@ -38,7 +39,7 @@ export function isTypeOn(choices, type, settings) {
 
 /** Tipos de la lista que se ven. */
 export function enabledTypes(types, choices, settings) {
-  return new Set(types.filter((t) => isTypeOn(choices, t, settings)));
+  return new Set(types.filter((type) => isTypeOn(choices, type, settings)));
 }
 
 /** Elecciones con un tipo prendido o apagado. Si queda igual que el valor por defecto, se quita. */
@@ -56,20 +57,20 @@ export function toggleType(choices, type, settings) {
 /** "Mostrar todas": prende todos los tipos de la lista menos los poco confiables, que se prenden uno por uno. */
 export function showAllTypes(choices, types, settings) {
   let next = choices;
-  for (const t of types) if (!isUnreliable(t)) next = setType(next, t, true, settings);
+  for (const type of types) if (!isUnreliable(type)) next = setType(next, type, true, settings);
   return next;
 }
 
 /** "Ocultar todas": apaga todos los tipos de la lista. */
 export function hideAllTypes(choices, types, settings) {
   let next = choices;
-  for (const t of types) next = setType(next, t, false, settings);
+  for (const type of types) next = setType(next, type, false, settings);
   return next;
 }
 
 /** Quita las elecciones de los poco confiables (al cambiar el ajuste y antes de guardar). */
 export function withoutUnreliable(choices) {
-  const entries = Object.entries(choices ?? {}).filter(([t]) => !isUnreliable(t));
+  const entries = Object.entries(choices ?? {}).filter(([type]) => !isUnreliable(type));
   return entries.length === Object.keys(choices ?? {}).length ? choices : Object.fromEntries(entries);
 }
 
@@ -88,8 +89,8 @@ export function parseTypeChoices(text) {
   }
   if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
   const out = {};
-  for (const [t, v] of Object.entries(data)) {
-    if (TYPE_NAME.test(t) && typeof v === 'boolean' && !isUnreliable(t)) out[t] = v;
+  for (const [type, v] of Object.entries(data)) {
+    if (TYPE_NAME.test(type) && typeof v === 'boolean' && !isUnreliable(type)) out[type] = v;
   }
   return out;
 }
@@ -121,14 +122,14 @@ export function activeTypesFor(types, enabled, bpp) {
   const predicted = new Set();
   const marked = new Set();
   const farTypes = new Set();
-  for (const t of types) {
-    if (!enabled.has(t)) continue;
-    marked.add(t);
-    if (bpp <= groupOf(t).maxBpp) predicted.add(t);
-    else farTypes.add(t);
+  for (const type of types) {
+    if (!enabled.has(type)) continue;
+    marked.add(type);
+    if (bpp <= groupOf(type).maxBpp) predicted.add(type);
+    else farTypes.add(type);
   }
   // Los que no salen en los filtros no se pueden apagar: tus marcas de esos tipos se ven siempre.
-  for (const t of UNLISTED_TYPES) marked.add(t);
+  for (const type of UNLISTED_TYPES) marked.add(type);
   return { predicted, marked, farTypes, tooFar: farTypes.size > 0 };
 }
 
@@ -141,9 +142,14 @@ const END_EMPTY_RADIUS = 1000;
  */
 export function emptyViewHint({ dim, bpp, center }) {
   // Al alejarse mucho más que esto, las estructuras se dejan de pedir (maxBpp de su capa).
-  const what = bpp <= 4 ? 'aléjate o muévete' : 'muévete';
-  if (dim === 'end' && Math.hypot(center.x, center.z) < END_EMPTY_RADIUS) return `Las ciudades del End están a más de 1,000 bloques del centro: ${what}`;
-  return `No hay estructuras a la vista: ${what}`;
+  const near = bpp <= 4;
+  if (dim === 'end' && Math.hypot(center.x, center.z) < END_EMPTY_RADIUS) {
+    const blocks = formatNumber(END_EMPTY_RADIUS);
+    return near
+      ? t('Las ciudades del End están a más de {blocks} bloques del centro: aléjate o muévete', { blocks })
+      : t('Las ciudades del End están a más de {blocks} bloques del centro: muévete', { blocks });
+  }
+  return near ? t('No hay estructuras a la vista: aléjate o muévete') : t('No hay estructuras a la vista: muévete');
 }
 
 /**
@@ -154,19 +160,19 @@ export function emptyViewHint({ dim, bpp, center }) {
  */
 export function filterSections(types) {
   const here = new Set(types);
-  const ordered = LAYER_GROUPS.flatMap((g) => g.types).filter((t) => here.has(t));
-  for (const t of types) if (!ordered.includes(t)) ordered.push(t); // tipos nuevos del motor
-  const common = ordered.filter((t) => groupOf(t).defaultOn);
-  const numerous = ordered.filter((t) => !groupOf(t).defaultOn && !groupOf(t).unreliable);
-  const unreliable = ordered.filter((t) => groupOf(t).unreliable);
+  const ordered = LAYER_GROUPS().flatMap((g) => g.types).filter((type) => here.has(type));
+  for (const type of types) if (!ordered.includes(type)) ordered.push(type); // tipos nuevos del motor
+  const common = ordered.filter((type) => groupOf(type).defaultOn);
+  const numerous = ordered.filter((type) => !groupOf(type).defaultOn && !groupOf(type).unreliable);
+  const unreliable = ordered.filter((type) => groupOf(type).unreliable);
   const out = [];
-  if (common.length) out.push({ id: 'common', label: 'Estructuras', types: common });
-  if (numerous.length) out.push({ id: 'numerous', label: 'Minas y tesoros', hint: 'Son muchas: se ven solo de cerca.', types: numerous });
+  if (common.length) out.push({ id: 'common', label: t('Estructuras'), types: common });
+  if (numerous.length) out.push({ id: 'numerous', label: t('Minas y tesoros'), hint: t('Son muchas: se ven solo de cerca.'), types: numerous });
   if (unreliable.length) {
     out.push({
       id: 'unreliable',
-      label: 'Poco confiables',
-      hint: 'El motor las calcula, pero a veces no coinciden con el juego.',
+      label: t('Poco confiables'),
+      hint: t('El motor las calcula, pero a veces no coinciden con el juego.'),
       unreliable: true,
       types: unreliable,
     });
@@ -176,7 +182,7 @@ export function filterSections(types) {
 
 /** Cuántos tipos se ven de los que hay en la dimensión. */
 export function filterSummary(types, enabled) {
-  return { shown: types.filter((t) => enabled.has(t)).length, total: types.length };
+  return { shown: types.filter((type) => enabled.has(type)).length, total: types.length };
 }
 
 /**
@@ -189,7 +195,7 @@ export function countByType(items) {
   for (const it of items) counts.set(it.type, (counts.get(it.type) ?? 0) + 1);
   return [...counts]
     .map(([type, count]) => ({ type, label: typeInfo(type).label, count }))
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'es'));
+    .sort((a, b) => b.count - a.count || compareText(a.label, b.label));
 }
 
 /**
@@ -200,8 +206,8 @@ export function countByType(items) {
 export function countByCategory(markers) {
   const counts = new Map();
   for (const m of markers) counts.set(m.category, (counts.get(m.category) ?? 0) + 1);
-  const order = Object.keys(MARKER_CATEGORY_LABELS);
+  const order = Object.keys(MARKER_CATEGORY_LABELS());
   return [...counts]
-    .map(([category, count]) => ({ category, label: MARKER_CATEGORY_LABELS[category] ?? category, count }))
+    .map(([category, count]) => ({ category, label: MARKER_CATEGORY_LABELS()[category] ?? category, count }))
     .sort((a, b) => (order.indexOf(a.category) + 1 || 99) - (order.indexOf(b.category) + 1 || 99));
 }

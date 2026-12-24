@@ -8,6 +8,13 @@ import { join } from 'node:path';
 import { DatabaseSync, backup } from 'node:sqlite';
 import { formatBackupName, isOwnBackup, parseBackupName } from '../../core/backup/index.mjs';
 import { DamagedDatabaseError, isIntact, removeSidecarFiles } from './database.mjs';
+import { t } from '../../core/i18n/index.mjs';
+
+/**
+ * Carpeta de los respaldos dentro de "Bedrock Atlas". Se llama igual en todos los idiomas: si
+ * cambiara con el idioma, los respaldos que ya hay dejarían de aparecer.
+ */
+export const BACKUPS_DIR = 'Respaldos'; // i18n: no se ve
 
 /** Un respaldo a medias (.tmp) más viejo que esto ya nadie lo está escribiendo. */
 const STALE_TMP_MS = 24 * 60 * 60 * 1000;
@@ -18,9 +25,9 @@ const STALE_TMP_MS = 24 * 60 * 60 * 1000;
  */
 export function defaultBackupFolder(env = process.env) {
   const oneDrive = env.OneDrive || env.ONEDRIVE || env.OneDriveConsumer || env.OneDriveCommercial;
-  if (oneDrive) return join(oneDrive, 'Bedrock Atlas', 'Respaldos');
+  if (oneDrive) return join(oneDrive, 'Bedrock Atlas', BACKUPS_DIR);
   const home = env.USERPROFILE || env.HOME || homedir();
-  return join(home, 'Documents', 'Bedrock Atlas', 'Respaldos');
+  return join(home, 'Documents', 'Bedrock Atlas', BACKUPS_DIR); // i18n: no se ve
 }
 
 /**
@@ -54,7 +61,7 @@ export async function writeBackup(db, folder, kind, date, device = null) {
       copy.exec('PRAGMA journal_mode = DELETE'); // un solo archivo, sin -wal
       if (!isIntact(copy)) {
         // ¿Falló la copia (el disco de los respaldos) o ya venía dañado lo que se copió?
-        throw isIntact(db) ? new Error('la copia quedó dañada') : new DamagedDatabaseError();
+        throw isIntact(db) ? new Error(t('la copia quedó dañada')) : new DamagedDatabaseError();
       }
     } finally {
       copy.close();
@@ -140,8 +147,8 @@ export function removeStaleTemps(folder, { deviceId, now }) {
 
 /** Ruta de un respaldo a partir de su id, revisando que sea un nombre válido (sin carpetas). */
 export function backupFilePath(folder, id) {
-  if (!parseBackupName(id)) throw new Error('Ese respaldo no es válido');
+  if (!parseBackupName(id)) throw new Error(t('Ese respaldo no es válido'));
   const path = join(folder, id);
-  if (!existsSync(path)) throw new Error('Ese respaldo ya no está en la carpeta');
+  if (!existsSync(path)) throw new Error(t('Ese respaldo ya no está en la carpeta'));
   return path;
 }

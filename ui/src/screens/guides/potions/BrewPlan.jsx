@@ -2,7 +2,9 @@
 
 import { useId } from 'react';
 import Icon from '../../../components/Icon.jsx';
+import { tRich } from '../../../components/rich-text.js';
 import { PixelIcon } from '../../../map/icons.jsx';
+import { inSentence } from '../../../../../core/guides/names.mjs';
 import {
   BASES,
   BATCH,
@@ -28,33 +30,41 @@ import Slot from '../kit/Slot.jsx';
 import { versionNote } from './EffectPicker.jsx';
 import { ITEM_ICONS, bottleIcon } from './icons.mjs';
 import { slotLabel } from './slot-label.mjs';
+import { perLanguage, t, tn } from '../../../../../core/i18n/index.mjs';
 
-const STRENGTH_LABELS = { normal: 'Normal', long: 'Más larga', strong: 'Más fuerte' };
-const FORM_LABELS = { drink: 'Tomable', splash: 'Arrojadiza', lingering: 'Persistente' };
-const FORM_HELP = {
-  drink: 'Te la tomas y te hace efecto a ti.',
-  splash: 'La lanzas y le llega a quien esté cerca, también a ti. Entre más lejos cae, menos dura.',
-  lingering: 'La lanzas y deja una nube hasta 30 segundos. A quien entra le dura la cuarta parte.',
-};
+const STRENGTH_LABELS = perLanguage(() => ({ normal: t('Normal'), long: t('Más larga'), strong: t('Más fuerte') }));
+const FORM_LABELS = perLanguage(() => ({ drink: t('Tomable'), splash: t('Arrojadiza'), lingering: t('Persistente') }));
+const FORM_HELP = perLanguage(() => ({
+  drink: t('Te la tomas y te hace efecto a ti.'),
+  splash: t('La lanzas y le llega a quien esté cerca, también a ti. Entre más lejos cae, menos dura.'),
+  lingering: t('La lanzas y deja una nube hasta 30 segundos. A quien entra le dura la cuarta parte.'),
+}));
 /** Curación y Daño no duran: en la nube hacen la mitad. */
-const LINGERING_INSTANT = 'La lanzas y deja una nube hasta 30 segundos. A quien entra le hace la mitad del efecto.';
+const LINGERING_INSTANT = perLanguage(() => t('La lanzas y deja una nube hasta 30 segundos. A quien entra le hace la mitad del efecto.'));
 const QUICK_BOTTLES = [3, 9, 27];
 
-/** Para usarlo a media frase: "verruga del Nether". */
-const inSentence = (label) => label.charAt(0).toLowerCase() + label.slice(1);
-const lasts = (seconds) => (seconds == null ? 'Al instante' : clock(seconds));
+const lasts = (seconds) => (seconds == null ? t('Al instante') : clock(seconds));
 
 /** Preparaciones y tiempo: "6 preparaciones, 2 minutos en total". */
 function workText({ brews, brewSeconds }) {
-  const time = brewSeconds < 60 ? `${brewSeconds} segundos` : brewSeconds % 60 ? `${clock(brewSeconds)} minutos` : brewSeconds === 60 ? '1 minuto' : `${brewSeconds / 60} minutos`;
-  return `${brews === 1 ? '1 preparación' : `${brews} preparaciones`} de ${BREW_SECONDS} segundos${brews === 1 ? '' : `: ${time} en total`}.`;
+  if (brews === 1) return t('1 preparación de {seconds} segundos.', { seconds: BREW_SECONDS });
+  const minutes = brewSeconds / 60;
+  const time = minutes < 1 ? tn(brewSeconds, '{n} segundo', '{n} segundos') : Number.isInteger(minutes) ? tn(minutes, '{n} minuto', '{n} minutos') : t('{clock} minutos||clock: "1:20"', { clock: clock(brewSeconds) });
+  return t('{brews} preparaciones de {seconds} segundos: {time} en total.', { brews, seconds: BREW_SECONDS, time });
 }
 
 function batchText({ bottles, batches, spare }) {
-  const base = batches === 1 ? '1 tanda' : `${batches} tandas`;
-  if (!spare) return `${base} de ${BATCH}.`;
-  const more = spare === 1 ? 'pon 1 botella más' : `pon ${spare} botellas más`;
-  return `${base}. El puesto hace ${BATCH} con lo mismo: si quieres ${bottles + spare}, ${more}.`;
+  if (!spare) return tn(batches, '{n} tanda de {size}.', '{n} tandas de {size}.', { size: BATCH });
+  const more = tn(spare, 'El puesto hace {size} con lo mismo: si quieres {total}, pon {n} botella más.', 'El puesto hace {size} con lo mismo: si quieres {total}, pon {n} botellas más.', { size: BATCH, total: bottles + spare });
+  return `${tn(batches, '{n} tanda.', '{n} tandas.')} ${more}`;
+}
+
+/** "Dura 3:00". La arrojadiza dura menos entre más lejos cae. */
+function durationText({ seconds }, form, unconfirmed) {
+  if (seconds == null) return t('Hace efecto al instante');
+  const time = clock(seconds);
+  if (form === 'splash') return unconfirmed ? t('Dura hasta {time} (sin confirmar en Bedrock)', { time }) : t('Dura hasta {time}', { time });
+  return unconfirmed ? t('Dura {time} (sin confirmar en Bedrock)', { time }) : t('Dura {time}', { time });
 }
 
 /**
@@ -81,16 +91,11 @@ export default function BrewPlan({ memory, version, world, headingRef, picking, 
           {potionName({ effect, strength, form })}
         </h2>
         <p>{info.use}</p>
-        {plan && (
-          <p className="potions-time">
-            {plan.seconds == null ? 'Hace efecto al instante' : `${form === 'splash' ? 'Dura hasta' : 'Dura'} ${clock(plan.seconds)}`}
-            {info.variants[strength].unconfirmed && ' (sin confirmar en Bedrock)'}
-          </p>
-        )}
+        {plan && <p className="potions-time">{durationText(plan, form, info.variants[strength].unconfirmed)}</p>}
       </div>
       {!picking && (
         <button type="button" className="btn btn-sm potions-repick" onClick={onRepick}>
-          Cambiar efecto
+          {t('Cambiar efecto')}
         </button>
       )}
     </div>
@@ -103,7 +108,7 @@ export default function BrewPlan({ memory, version, world, headingRef, picking, 
           {head}
           <p className="notice notice-warn">
             <Icon name="warning" className="notice-icon" />
-            {`Llega en la ${info.since}. En la ${version} todavía no se puede preparar.`}
+            {t('Llega en la {since}. En la {version} todavía no se puede preparar.', { since: info.since, version })}
           </p>
         </section>
       </div>
@@ -118,7 +123,7 @@ export default function BrewPlan({ memory, version, world, headingRef, picking, 
         {plan.experiment && (
           <p className="notice notice-warn">
             <Icon name="warning" className="notice-icon" />
-            {`En la ${version} solo sale con el experimento “Drop 4 of 2026”, que se prende al crear o editar el mundo. Prenderlo quita los logros y ya no se apaga. Desde la ${info.since} viene en el juego.`}
+            {t('En la {version} solo sale con el experimento “Drop 4 of 2026”, que se prende al crear o editar el mundo. Prenderlo quita los logros y ya no se apaga. Desde la {since} viene en el juego.', { version, since: info.since })}
           </p>
         )}
         <Options memory={memory} strength={strength} plan={plan} version={version} onChange={onChange} />
@@ -126,9 +131,9 @@ export default function BrewPlan({ memory, version, world, headingRef, picking, 
 
       <section className="guide-card potions-needs" aria-labelledby="potions-needs">
         <div className="potions-card-head">
-          <h2 id="potions-needs">Lo que necesitas</h2>
+          <h2 id="potions-needs">{t('Lo que necesitas')}</h2>
           <span className="potions-count" role="status">
-            {ticked.size === plan.items.length ? 'Ya tienes todo' : `Tienes ${ticked.size} de ${plan.items.length}`}
+            {ticked.size === plan.items.length ? t('Ya tienes todo') : t('Tienes {done} de {total}', { done: ticked.size, total: plan.items.length })}
           </span>
         </div>
         <CheckList
@@ -154,7 +159,7 @@ function Options({ memory, strength, plan, version, onChange }) {
   return (
     <div className="potions-options">
       {strengths.length > 1 ? (
-        <Choice label="Duración y nivel">
+        <Choice label={t('Duración y nivel')}>
           {strengths.map((s) => {
             const has = variantAvailability(effect, s, version);
             const { level, unconfirmed } = info.variants[s];
@@ -162,30 +167,30 @@ function Options({ memory, strength, plan, version, onChange }) {
             const note = has === 'no' ? versionNote(has, variantVersions(effect, s).since) : [level, unconfirmed ? `~${time}` : time].filter(Boolean).join(' · ');
             return (
               <button key={s} type="button" aria-pressed={s === strength} disabled={has === 'no'} onClick={() => onChange({ strength: s })}>
-                {STRENGTH_LABELS[s]}
+                {STRENGTH_LABELS()[s]}
                 <small>{note}</small>
               </button>
             );
           })}
         </Choice>
       ) : (
-        <p className="muted">Esta poción no se puede alargar ni hacer más fuerte.</p>
+        <p className="muted">{t('Esta poción no se puede alargar ni hacer más fuerte.')}</p>
       )}
 
-      <Choice label="Cómo se usa" help={form === 'lingering' && plan.seconds == null ? LINGERING_INSTANT : FORM_HELP[form]}>
+      <Choice label={t('Cómo se usa')} help={form === 'lingering' && plan.seconds == null ? LINGERING_INSTANT() : FORM_HELP()[form]}>
         {FORMS.map((f) => (
           <button key={f} type="button" aria-pressed={f === form} onClick={() => onChange({ form: f })}>
-            {FORM_LABELS[f]}
+            {FORM_LABELS()[f]}
           </button>
         ))}
       </Choice>
 
       {plan.ways.length > 1 && (
-        <Choice label="Se puede de dos formas">
+        <Choice label={t('Se puede de dos formas')}>
           {plan.ways.map(({ via }) => (
             <button key={via} type="button" aria-pressed={via === plan.via} onClick={() => onChange({ via })}>
               <PixelIcon rows={ITEM_ICONS[via]} size={32} />
-              Con {inSentence(INGREDIENTS[via].label)}
+              {t('Con {label}', { label: inSentence(INGREDIENTS()[via].label) })}
             </button>
           ))}
         </Choice>
@@ -193,7 +198,7 @@ function Options({ memory, strength, plan, version, onChange }) {
 
       <div className="field">
         <label className="field-label" htmlFor={`${ids}-bottles`}>
-          Cuántas botellas
+          {t('Cuántas botellas')}
         </label>
         <Bottles id={`${ids}-bottles`} help={`${ids}-batches`} value={plan.bottles} onChange={(n) => onChange({ bottles: n })} />
         <span className="field-help" id={`${ids}-batches`} role="status">
@@ -224,7 +229,7 @@ function Bottles({ id, help, value, onChange }) {
   return (
     <div className="potions-bottles">
       <div className="potions-stepper">
-        <button type="button" className="btn potions-step" aria-label="Una botella menos" disabled={value <= 1} onClick={() => set(value - 1)}>
+        <button type="button" className="btn potions-step" aria-label={t('Una botella menos')} disabled={value <= 1} onClick={() => set(value - 1)}>
           −
         </button>
         <input
@@ -246,12 +251,12 @@ function Bottles({ id, help, value, onChange }) {
             set(value + (e.key === 'ArrowUp' ? 1 : -1));
           }}
         />
-        <button type="button" className="btn potions-step" aria-label="Una botella más" disabled={value >= MAX_BOTTLES} onClick={() => set(value + 1)}>
+        <button type="button" className="btn potions-step" aria-label={t('Una botella más')} disabled={value >= MAX_BOTTLES} onClick={() => set(value + 1)}>
           +
         </button>
       </div>
       {QUICK_BOTTLES.map((n) => (
-        <button key={n} type="button" className="btn btn-sm" aria-pressed={value === n} aria-label={`${n} botellas`} onClick={() => set(n)}>
+        <button key={n} type="button" className="btn btn-sm" aria-pressed={value === n} aria-label={tn(n, '{n} botella', '{n} botellas')} onClick={() => set(n)}>
           {n}
         </button>
       ))}
@@ -262,7 +267,7 @@ function Bottles({ id, help, value, onChange }) {
 /** El dibujo, el nombre y lo que dura una botella de un paso. */
 function describe({ potion, form }, version) {
   const p = parsePotionId(potion);
-  if (!p) return { rows: bottleIcon(potion, form), label: BASES[potion], note: potion === 'water' ? null : 'Sin efecto' };
+  if (!p) return { rows: bottleIcon(potion, form), label: BASES()[potion], note: potion === 'water' ? null : t('Sin efecto') };
   return { rows: bottleIcon(p.effect, form), label: potionName({ ...p, form }), note: lasts(potionSeconds({ ...p, form, version })) };
 }
 
@@ -271,33 +276,34 @@ function Steps({ plan, version }) {
   const inFirst = Math.min(plan.bottles, BATCH);
   return (
     <section className="guide-card" aria-labelledby="potions-steps">
-      <h2 id="potions-steps">Cómo se prepara</h2>
+      <h2 id="potions-steps">{t('Cómo se prepara')}</h2>
       <p className="muted">{workText(plan)}</p>
       <ol className="step-list">
         <li>
           <p className="potions-step-text">
-            <strong>Carga el puesto.</strong> Pon el polvo de Blaze en su espacio: es el combustible. Abajo van {inFirst === 1 ? 'la botella' : `las ${inFirst} botellas`} de agua.
+            <strong>{t('Carga el puesto.')}</strong>{' '}
+            {tn(inFirst, 'Pon el polvo de Blaze en su espacio: es el combustible. Abajo va la botella de agua.', 'Pon el polvo de Blaze en su espacio: es el combustible. Abajo van las {n} botellas de agua.')}
           </p>
         </li>
         {plan.steps.map((s, i) => {
           const base = describe(s.base, version);
-          const item = INGREDIENTS[s.ingredient];
+          const item = INGREDIENTS()[s.ingredient];
           const result = describe(s.result, version);
           return (
             <li key={i}>
               <div className="potions-step-body">
-                <p className="potions-step-text">
-                  Arriba pon <strong>1 {inSentence(item.label)}</strong> y espera a que termine.
-                </p>
+                <p className="potions-step-text">{tRich('Arriba pon <b>1 {ingredient}</b> y espera a que termine.', { ingredient: inSentence(item.label) })}</p>
                 <p className="visually-hidden">
-                  {`De ${base.label} sale ${result.label}${result.note ? ` (${result.note})` : ''}.`}
+                  {result.note
+                    ? t('De {base} sale {result} ({note}).', { base: base.label, result: result.label, note: result.note })
+                    : t('De {base} sale {result}.', { base: base.label, result: result.label })}
                 </p>
                 <div className="potions-recipe" aria-hidden="true">
-                  <Slot rows={base.rows} label={base.label} note="Abajo" />
+                  <Slot rows={base.rows} label={base.label} note={t('Abajo')} />
                   <span className="potions-sign">
                     <Icon name="plus" size={20} />
                   </span>
-                  <Slot rows={ITEM_ICONS[s.ingredient]} label={slotLabel(item.label)} note="Arriba" />
+                  <Slot rows={ITEM_ICONS[s.ingredient]} label={slotLabel(item.label)} note={t('Arriba')} />
                   <span className="potions-sign">
                     <Icon name="arrowRight" size={20} />
                   </span>
@@ -310,8 +316,8 @@ function Steps({ plan, version }) {
         {plan.batches > 1 && (
           <li>
             <p className="potions-step-text">
-              <strong>Repite todo {plan.batches} veces en total,</strong> una por tanda.
-              {last < BATCH && ` En la última pon solo ${last === 1 ? '1 botella' : `${last} botellas`}.`}
+              {tRich('<b>Repite todo {batches} veces en total,</b> una por tanda.', { batches: plan.batches })}
+              {last < BATCH && ` ${tn(last, 'En la última pon solo {n} botella.', 'En la última pon solo {n} botellas.')}`}
             </p>
           </li>
         )}
@@ -324,10 +330,10 @@ function CauldronTip({ effect, strength }) {
   const seconds = arrowSeconds(effect, strength);
   return (
     <section className="guide-card potions-tip" aria-labelledby="potions-cauldron">
-      <h2 id="potions-cauldron">También sirve en un caldero</h2>
+      <h2 id="potions-cauldron">{t('También sirve en un caldero')}</h2>
       <p>
-        En Bedrock puedes vaciar pociones iguales en un caldero: le caben 3. Con el caldero lleno mojas hasta 64 flechas de una vez.
-        {seconds == null ? ' Cada flecha hace el efecto al pegar.' : ` Cada flecha da el efecto ${clock(seconds)}.`}
+        {t('En Bedrock puedes vaciar pociones iguales en un caldero: le caben 3. Con el caldero lleno mojas hasta 64 flechas de una vez.')}{' '}
+        {seconds == null ? t('Cada flecha hace el efecto al pegar.') : t('Cada flecha da el efecto {time}.||time: "0:22"', { time: clock(seconds) })}
       </p>
     </section>
   );

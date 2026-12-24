@@ -36,7 +36,7 @@ test('las guías del juego: el tema exacto, o la guía completa si se escribe su
 });
 
 test('cada tipo que se ofrece tiene su dimensión', () => {
-  const nether = Object.keys(STRUCTURE_TYPES).filter((t) => isListedType(t) && dimOfType(t) === 'nether');
+  const nether = Object.keys(STRUCTURE_TYPES()).filter((t) => isListedType(t) && dimOfType(t) === 'nether');
   assert.deepEqual(nether, ['ruined_portal_nether', 'fortress', 'bastion_remnant']);
   assert.equal(dimOfType('end_city'), 'end');
 });

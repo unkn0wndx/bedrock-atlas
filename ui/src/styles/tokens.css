@@ -25,7 +25,7 @@
   --warn: #F4B740;          /* movida, mis marcadores, avisos */
   --danger: #F27B6B;        /* no existe */
   --nether: #FF9C7A;
-  --nether-bg: #3A1D14;     /* fondo oscuro de lo del Nether (el número del paso 2); igual en los dos temas */
+  --nether-bg: #3A1D14;     /* fondo de lo del Nether: el número del paso 2 */
 
   --ok-bg: #12261A;   --ok-line: #285A3B;   --ok-text: #C7F0D6;
   --warn-bg: #221C0E; --warn-line: #5A4615; --warn-text: #FFD98A; --warn-body: #D8CFB8;
@@ -65,7 +65,8 @@
   --info: #2563C9;
   --warn: #B7791F;
   --danger: #B42318;
-  --nether: #C2512D;
+  --nether: #A63F1E;        /* 5:1 o más sobre --raised y --nether-bg */
+  --nether-bg: #FBE7DF;
 
   --ok-bg: #E3F5EA;   --ok-line: #9ED4B3;   --ok-text: #14532D;
   --warn-bg: #FFF6DE; --warn-line: #E8C66A; --warn-text: #7A4B00; --warn-body: #5C4A1E;

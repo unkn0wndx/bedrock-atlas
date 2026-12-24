@@ -80,9 +80,9 @@ export function planNetherShortcut(from, to, { knownPortals = [], walkSpeed = WA
   assertPoint(from, 'from');
   assertPoint(to, 'to');
   if (!Number.isFinite(walkSpeed) || walkSpeed <= 0) {
-    throw new RangeError('walkSpeed debe ser un número mayor que 0');
+    throw new RangeError('walkSpeed debe ser un número mayor que 0'); // i18n: no se ve
   }
-  if (!Array.isArray(knownPortals)) throw new TypeError('knownPortals debe ser una lista');
+  if (!Array.isArray(knownPortals)) throw new TypeError('knownPortals debe ser una lista'); // i18n: no se ve
   knownPortals.forEach((p, i) => assertPoint(p, `knownPortals[${i}]`));
 
   const overworldDistance = Math.round(distance(from, to));

@@ -1,23 +1,15 @@
+import { useId } from 'react';
 import { parseCoordinate } from '../../../../core/tools/index.mjs';
-import { selectOnFocus } from '../map/select-on-focus.js';
+import SignedNumberInput from '../map/SignedNumberInput.jsx';
 
-function CoordField({ label, value, onChange, describedBy }) {
+function CoordField({ axis, value, onChange, describedBy }) {
+  const id = useId();
   const invalid = value.trim() !== '' && parseCoordinate(value) === null;
   return (
-    <label className="tools-field">
-      {label}
-      <input
-        className="tools-input"
-        type="text"
-        autoComplete="off"
-        spellCheck={false}
-        value={value}
-        aria-invalid={invalid}
-        aria-describedby={describedBy}
-        onFocus={selectOnFocus}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </label>
+    <div className="tools-field">
+      <label htmlFor={id}>{axis}</label>
+      <SignedNumberInput id={id} className="tools-input" axis={axis} value={value} aria-invalid={invalid} aria-describedby={describedBy} onChange={onChange} />
+    </div>
   );
 }
 
@@ -28,8 +20,8 @@ function CoordField({ label, value, onChange, describedBy }) {
 export default function CoordFields({ x, z, onChange, describedBy }) {
   return (
     <div className="tools-xy">
-      <CoordField label="X" value={x} onChange={(v) => onChange('x', v)} describedBy={describedBy} />
-      <CoordField label="Z" value={z} onChange={(v) => onChange('z', v)} describedBy={describedBy} />
+      <CoordField axis="X" value={x} onChange={(v) => onChange('x', v)} describedBy={describedBy} />
+      <CoordField axis="Z" value={z} onChange={(v) => onChange('z', v)} describedBy={describedBy} />
     </div>
   );
 }

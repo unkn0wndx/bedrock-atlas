@@ -14,18 +14,19 @@ const OPENS = {
   mining: ({ ore }) => oreById(ore)?.id === ore,
   adventure: ({ trip }) => tripById(trip),
   enchanting: ({ item }) => knownItem(item) && cleanChoices({ item }).item === item,
-  villagers: ({ want, job }) => {
-    const s = openWith(cleanVillagers(null), { want, job });
+  villagers: ({ want, job, view }) => {
+    const s = openWith(cleanVillagers(null), { want, job, view });
+    if (view) return s.view === view;
     return want ? s.want === want : s.view === 'jobs' && s.job === job;
   },
 };
 
 test('cada guía del juego tiene temas, y todos se abren', () => {
-  for (const { id } of GAME_GUIDES) assert.ok(TOPICS.some((t) => t.guide === id), `la guía ${id} no sale en el buscador: agrégala en topics.mjs`);
-  for (const t of TOPICS) {
+  for (const { id } of GAME_GUIDES()) assert.ok(TOPICS().some((t) => t.guide === id), `la guía ${id} no sale en el buscador: agrégala en topics.mjs`);
+  for (const t of TOPICS()) {
     assert.ok(OPENS[t.guide](t.params), `${t.title}: ${JSON.stringify(t.params)}`);
     assert.ok(t.title && t.meta, JSON.stringify(t));
-    assert.doesNotMatch(`${t.title} ${t.name} ${t.words}`, /undefined/);
+    assert.doesNotMatch(`${t.title} ${t.name} ${t.words} ${t.inside}`, /undefined/);
   }
 });
 
@@ -41,6 +42,29 @@ test('lo que alguien escribiría llega a su tema', () => {
   assert.deepEqual(first('perlas'), { want: 'ender_pearl' });
   assert.deepEqual(first('bibliotecario'), { job: 'librarian' });
   assert.ok(searchTopics('fortuna', 4).some((t) => t.params.item === 'pickaxe'));
+});
+
+test('también por lo que hace, por otro nombre o por el que tiene en inglés', () => {
+  const first = (words) => searchTopics(words, 4)[0]?.params;
+  const cases = [
+    ['respirar', { effect: 'water_breathing' }],
+    ['invisible', { effect: 'invisibility' }],
+    ['velocidad', { effect: 'swiftness' }],
+    ['veneno', { effect: 'poison' }],
+    ['ojo ender', { trip: 'end' }],
+    ['warden', { trip: 'ancient_city' }],
+    ['esponja', { trip: 'monument' }],
+    ['netherite', { ore: 'ancient_debris' }],
+    ['mending', { want: 'enchanted_book' }],
+    ['silk touch', { want: 'enchanted_book' }],
+    ['tridente', { item: 'trident' }],
+    ['elytra', { item: 'elytra' }],
+    ['curar aldeano zombi', { view: 'how' }],
+  ];
+  for (const [words, params] of cases) assert.deepEqual(first(words), params, words);
+  assert.ok(searchTopics('élitros', 4).some((t) => t.params.item === 'elytra'));
+  assert.ok(searchTopics('mending', 4).some((t) => t.guide === 'enchanting'));
+  assert.ok(searchTopics('herrero', 4).every((t) => t.params.job));
 });
 
 test('con poco escrito o sin relación no sale nada', () => {

@@ -48,6 +48,21 @@
   max-width: 100%;
 }
 
+/* En el teléfono va en su propio renglón: ahí la versión se lee completa. */
+@media (max-width: 599px) {
+  .guide-version {
+    flex: 1 1 100%;
+  }
+}
+
+/* "Fortaleza del Nether" es largo: si no cabe, baja a otro renglón dentro del botón. */
+.find-on-map {
+  max-width: 100%;
+  padding-block: 4px;
+  text-align: left;
+  white-space: normal;
+}
+
 /* Un panel dentro de una guía. */
 .guide-card {
   display: flex;
@@ -141,7 +156,9 @@ button.slot-item:disabled {
   font-size: 13px;
   font-weight: 500;
   line-height: 1.25;
-  overflow-wrap: anywhere;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .slot-note {

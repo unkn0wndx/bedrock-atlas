@@ -12,9 +12,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { compareNewestFirst, isOwnBackup } from '../../core/backup/index.mjs';
 import { LATEST_SCHEMA_VERSION, createRepositories, migrate } from '../../core/db/index.mjs';
 import { SYNC_RECOVERED_KEY } from '../../core/db/sync.mjs';
-import { defaultBackupFolder, listBackupFiles } from './backups.mjs';
-import { inspectDatabaseFile, isFileBusy, moveDatabase, removeSidecarFiles } from './database.mjs';
+import { BACKUPS_DIR, defaultBackupFolder, listBackupFiles } from './backups.mjs';
+import { hasDatabaseFiles, inspectDatabaseFile, isFileBusy, moveDatabase, removeSidecarFiles } from './database.mjs';
 import { loadDeviceId, writeTextAtomic } from './sync-folder.mjs';
+import { t } from '../../core/i18n/index.mjs';
 
 export const DB_FILE = 'atlas.db';
 
@@ -28,7 +29,7 @@ export const STATUS_KEYS = Object.freeze(['backup.last_at', 'backup.last_result'
 export const LAST_SEQ_KEY = 'backup.last_seq';
 
 /** Carpeta de respaldos de emergencia, junto a la base (si la elegida no está al migrar). */
-export const localBackupFolder = (dataDir) => join(dataDir, 'Respaldos');
+export const localBackupFolder = (dataDir) => join(dataDir, BACKUPS_DIR);
 
 /** Los ajustes de esta PC que se guardaron fuera de la base, o null si no hay. */
 function readDeviceSettings(dataDir) {
@@ -39,6 +40,9 @@ function readDeviceSettings(dataDir) {
     return null;
   }
 }
+
+/** ¿Ya se abrió la app con esta carpeta de datos? */
+export const hasDeviceSettings = (dataDir) => existsSync(join(dataDir, DEVICE_SETTINGS_FILE));
 
 /**
  * Guarda junto a la base los ajustes de esta PC (solo los que el usuario cambió), si cambiaron.
@@ -63,10 +67,8 @@ export function saveDeviceSettings(dataDir, settings) {
 /** Carpeta (que todavía no existe) donde se guardan los archivos dañados. */
 export function damagedFolder(dir, at) {
   const pad = (n) => String(n).padStart(2, '0');
-  const base = join(
-    dir,
-    `Datos dañados ${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}-${pad(at.getMinutes())}-${pad(at.getSeconds())}`,
-  );
+  const stamp = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}-${pad(at.getMinutes())}-${pad(at.getSeconds())}`;
+  const base = join(dir, `Datos dañados ${stamp}`); // i18n: no se ve; las carpetas de la app se llaman igual en todos los idiomas
   let folder = base;
   for (let n = 2; existsSync(folder); n++) folder = `${base} (${n})`;
   return folder;
@@ -130,7 +132,7 @@ export function createRecovery({ dataDir, env = process.env, now = () => new Dat
     discard();
     try {
       buildReplacement(tmp, backup);
-      mkdirSync(aside, { recursive: true });
+      if (hasDatabaseFiles(dbPath)) mkdirSync(aside, { recursive: true });
       moveDatabase(dbPath, join(aside, DB_FILE));
       try {
         renameSync(tmp, dbPath);
@@ -142,8 +144,8 @@ export function createRecovery({ dataDir, env = process.env, now = () => new Dat
       discard();
       throw new Error(
         isFileBusy(error)
-          ? `Otro programa tiene abierto ${dbPath}. Ciérralo y vuelve a abrir Bedrock Atlas. No se cambió nada.`
-          : `No se pudieron recuperar tus datos: ${error.message}. No se cambió nada.`,
+          ? t('Otro programa tiene abierto {dbPath}. Ciérralo y vuelve a abrir Bedrock Atlas. No se cambió nada.', { dbPath })
+          : t('No se pudieron recuperar tus datos: {message}. No se cambió nada.', { message: error.message }),
         { cause: error },
       );
     }

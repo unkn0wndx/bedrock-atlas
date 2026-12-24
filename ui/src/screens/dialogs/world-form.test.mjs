@@ -18,8 +18,8 @@ const GENS = ['Beta 1.7', '1.20', '1.21', '1.21.50', '1.21.60', '26.20', '26.50'
 const fakeStorage = (data = {}) => ({ getItem: (k) => data[k] ?? null, setItem: (k, v) => void (data[k] = v), data });
 
 test('se puede elegir cualquier plataforma del contrato, todas con nombre', () => {
-  assert.deepEqual(PLATFORM_CHOICES.map((p) => p.id), [...PLATFORMS]);
-  for (const p of PLATFORM_CHOICES) assert.notEqual(p.label, p.id, p.id);
+  assert.deepEqual(PLATFORM_CHOICES().map((p) => p.id), [...PLATFORMS]);
+  for (const p of PLATFORM_CHOICES()) assert.notEqual(p.label, p.id, p.id);
 });
 
 test('recuerda la última plataforma y no se rompe sin almacenamiento o con basura', () => {

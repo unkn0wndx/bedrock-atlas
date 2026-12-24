@@ -10,7 +10,11 @@ const mark = (type, status, hours, extra = {}) => ({ dim: 'overworld', type, pre
 const marker = (id, created, updated = created, extra = {}) => ({ id, name: `Lugar ${id}`, dim: 'overworld', x: 0, z: 0, createdAt: ago(created), updatedAt: ago(updated), ...extra });
 
 test('cada estructura lleva su artículo', () => {
-  const labels = Object.values(STRUCTURE_TYPES).map((t) => withArticle(t.label));
+  for (const [type, { label }] of Object.entries(STRUCTURE_TYPES())) {
+    assert.match(withArticle(type), new RegExp(`^un(a|as)? ${label}$`, 'i'), `falta el artículo de ${type}`);
+  }
+  assert.equal(withArticle('algo_nuevo'), 'algo_nuevo');
+  const labels = Object.keys(STRUCTURE_TYPES()).map(withArticle);
   assert.deepEqual([...new Set(labels)].sort(), [
     'un barranco', 'un bastión en ruinas', 'un campamento abandonado', 'un iglú', 'un lago de lava', 'un monumento oceánico', 'un naufragio',
     'un portal del End', 'un portal en ruinas', 'un pozo del desierto', 'un puesto de saqueadores', 'un templo de la selva', 'un templo del desierto',
@@ -29,6 +33,11 @@ test('lo último sale de las fechas guardadas, de lo más nuevo a lo más viejo'
   assert.deepEqual(list.map((a) => a.text), ['Cambiaste «Lugar a»', 'Completaste una aldea', 'Encontraste un iglú', 'Buscaste una mansión del bosque y no estaba']);
   assert.deepEqual(list[1].pick, { kind: 'mark', type: 'village', dim: 'overworld', x: 0, z: 0 });
   assert.deepEqual(byDay(list, NOW).map((d) => [d.label, d.items.length]), [['Hoy', 2], ['Ayer', 1], ['21 dic 2026', 1]]);
+});
+
+test('un marcador del Nether o del End dice dónde está', () => {
+  const list = recentActivity({ world, marks: [], markers: [marker('a', 40, 1, { dim: 'nether' }), marker('b', 60, 60, { dim: 'end' }), marker('c', 70)] });
+  assert.deepEqual(list.slice(0, 3).map((a) => a.text), ['Cambiaste «Lugar a» en el Nether', 'Guardaste «Lugar b» en el End', 'Guardaste «Lugar c»']);
 });
 
 test('una nota sin estado también cuenta, y un mundo recién agregado tiene algo que decir', () => {

@@ -30,6 +30,17 @@ export function routeTo(current, to = {}) {
 }
 
 /**
+ * Los regresos con el nombre de su pantalla: al cambiar de idioma, los que se anotaron ya no sirven.
+ * @param {Route} current
+ * @param {(screen: string) => string} titleOf
+ * @returns {Route}
+ */
+export function relabelReturns(current, titleOf) {
+  const relabel = (r) => (r ? { ...r, label: titleOf(r.screen), returnTo: relabel(r.returnTo) } : null);
+  return current.returnTo ? { ...current, returnTo: relabel(current.returnTo) } : current;
+}
+
+/**
  * El regreso, o null si no hay. `params` es el mismo objeto con el que se abrió esa página: las
  * guías lo usan para saber que ya lo aplicaron.
  * @param {Route} current

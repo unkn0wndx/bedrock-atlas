@@ -3,18 +3,20 @@
 // `db` es cualquier conexión con la forma de DatabaseSync de node:sqlite:
 // `exec(sql)` y `prepare(sql)` → `{ run, get, all }`.
 
+import { perLanguage, t } from '../i18n/index.mjs';
+
 let savepointCounter = 0;
 
 /** Códigos de SQLite que la app distingue (https://sqlite.org/rescode.html). */
 export const SQLITE = Object.freeze({ BUSY: 5, CORRUPT: 11, FULL: 13, NOTADB: 26 });
 
 /** Mensajes para lo que el usuario puede entender y resolver. */
-const MESSAGES = Object.freeze({
-  [SQLITE.BUSY]: 'Otro programa está usando la base de datos de la app. Ciérralo y vuelve a intentarlo.',
-  [SQLITE.CORRUPT]: 'Una parte de tus datos está dañada y no se puede leer.',
-  [SQLITE.FULL]: 'No queda espacio para guardar. Libera espacio y vuelve a intentarlo: lo que ya tenías sigue igual.',
-  [SQLITE.NOTADB]: 'El archivo de tus datos está dañado y no se puede leer.',
-});
+const MESSAGES = perLanguage(() => Object.freeze({
+  [SQLITE.BUSY]: t('Otro programa está usando la base de datos de la app. Ciérralo y vuelve a intentarlo.'),
+  [SQLITE.CORRUPT]: t('Una parte de tus datos está dañada y no se puede leer.'),
+  [SQLITE.FULL]: t('No queda espacio para guardar. Libera espacio y vuelve a intentarlo: lo que ya tenías sigue igual.'),
+  [SQLITE.NOTADB]: t('El archivo de tus datos está dañado y no se puede leer.'),
+}));
 
 /** Código de SQLite de un error (node:sqlite lo da en `errcode`; sqlite-wasm en `resultCode`), o null. */
 export function sqliteErrorCode(error) {
@@ -27,7 +29,7 @@ export function sqliteErrorCode(error) {
  * El original queda en `cause`.
  */
 export function readableDbError(error) {
-  const message = MESSAGES[sqliteErrorCode(error)];
+  const message = MESSAGES()[sqliteErrorCode(error)];
   return message ? new Error(message, { cause: error }) : error;
 }
 
@@ -46,7 +48,7 @@ export function transaction(db, fn) {
   try {
     const result = fn();
     if (result && typeof (/** @type {any} */ (result)).then === 'function') {
-      throw new Error('transaction() no acepta funciones asíncronas');
+      throw new Error(t('transaction() no acepta funciones asíncronas'));
     }
     db.exec(`RELEASE ${name}`);
     return result;

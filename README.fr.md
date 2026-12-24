@@ -6,8 +6,7 @@ Carte de la graine et carnet de bord pour vos mondes **Minecraft Bedrock**, que 
 
 **[⬇ Télécharger pour Windows](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · **[⬇ Télécharger pour Android](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · [Toutes les versions](https://github.com/unkn0wndx/bedrock-atlas/releases)
 
-> [!NOTE]
-> **Pour l'instant, l'application est uniquement en espagnol.** Cette page est traduite, mais pas les menus, les boutons ni les guides de l'application. Les noms des boutons en espagnol sont en *italique* pour vous aider à les trouver.
+L'application est en **français, anglais, espagnol et portugais du Brésil**. Elle utilise la langue de votre appareil, et vous pouvez en changer dans *Paramètres*.
 
 ![Carte de la graine d'un monde avec ses structures](docs/screenshots/mapa.png)
 
@@ -21,7 +20,7 @@ C'est gratuit et tout se passe sur votre PC et votre téléphone : pas de compte
 2. Lancez-le. L'installateur n'est pas signé, donc Windows peut afficher un avertissement : cliquez sur **Informations complémentaires** → **Exécuter quand même**.
 3. Choisissez le dossier (ou gardez celui proposé). Aucun droit d'administrateur n'est demandé : l'installation ne concerne que votre utilisateur.
 
-Ensuite, l'application **se met à jour toute seule** : à l'ouverture, elle cherche une nouvelle version, la télécharge en arrière-plan et l'installe quand vous la fermez. Vous pouvez désactiver cela dans *Ajustes* (Paramètres). Si vous la désinstallez, vos données restent.
+Ensuite, l'application **se met à jour toute seule** : à l'ouverture, elle cherche une nouvelle version, la télécharge en arrière-plan et l'installe quand vous la fermez. Vous pouvez désactiver cela dans *Paramètres*. Si vous la désinstallez, vos données restent.
 
 Configuration requise : Windows 10 ou 11 en 64 bits.
 
@@ -39,7 +38,7 @@ Configuration requise : Android 8 ou plus récent, avec Chrome (ou Android Syste
 
 ### Affiche la carte de votre graine
 
-Les biomes de la Surface, du Nether et de l'End, avec les structures de chaque dimension : villages, temples, igloos, monuments sous-marins, manoirs des bois, portails en ruines, salles d'épreuve, villes antiques, forts, forteresses du Nether, vestiges de bastion, villes de l'End et plus encore. Vous pouvez déplacer la carte, zoomer, aller à des coordonnées ou faire une recherche. Dans *Filtros* (Filtres), vous choisissez les structures à afficher, vos repères, les chunks à slimes et une **grille avec les coordonnées**.
+Les biomes de la Surface, du Nether et de l'End, avec les structures de chaque dimension : villages, temples, igloos, monuments sous-marins, manoirs des bois, portails en ruines, salles d'épreuve, villes antiques, forts, forteresses du Nether, vestiges de bastion, villes de l'End et plus encore. Vous pouvez déplacer la carte, zoomer, aller à des coordonnées ou faire une recherche. Dans *Filtres*, vous choisissez les structures à afficher, vos repères, les chunks à slimes, une **grille avec les coordonnées** et le **relief** : montagnes et vallées ombrées, côtes plus exactes et hauteur approximative sous le curseur.
 
 ### Garde la trace de chaque structure
 
@@ -57,17 +56,17 @@ Votre base, vos réserves, vos portails et vos fermes, avec des notes et ce que 
 
 Les outils sont sur la carte, sous le bouton en forme de clé, et certains aussi avec un clic droit ou un appui long.
 
-- **Le plus proche** (*Lo más cercano*) : le village, le bosquet de cerisiers ou ce que vous cherchez, avec la distance et la direction.
-- **Je suis ici** (*Estoy aquí*) : entrez votre X et votre Z, choisissez votre destination, et l'outil vous dit la distance et la direction. **Je suis mort ici** (*Morí aquí*) enregistre l'endroit pour aller récupérer vos affaires.
-- **Raccourci par le Nether** (*Atajo por el Nether*) : où construire chaque portail, où vous sortez et combien de blocs vous économisez.
-- **Vérifier mes portails** (*Revisar mis portales*) : où mène chaque portail que vous avez marqué, lesquels sont croisés et où placer celui qui manque.
-- **Chunk à slimes le plus proche** (*Chunk de slimes más cercano*) et **mesurer une distance** (*Medir distancia*).
+- **Le plus proche** : le village, le bosquet de cerisiers ou ce que vous cherchez, avec la distance et la direction.
+- **Je suis ici** : entrez votre X et votre Z, choisissez votre destination, et l'outil vous dit la distance et la direction. **Je suis mort ici** enregistre l'endroit pour aller récupérer vos affaires.
+- **Raccourci par le Nether** : où construire chaque portail, où vous sortez et combien de blocs vous économisez.
+- **Vérifier mes portails** : où mène chaque portail que vous avez marqué, lesquels sont croisés et où placer celui qui manque.
+- **Chunk à slimes le plus proche** et **mesurer une distance**.
 
 ### Trouve l'outil selon ce qui vous arrive
 
 ![Accueil avec sa recherche et sa barre rapide](docs/screenshots/inicio.png)
 
-*Inicio* (Accueil) a une recherche qui comprend les situations, comme « me morí » (je suis mort), ainsi que les coordonnées et les objets. En dessous se trouvent la barre rapide, l'endroit où vous avez laissé la carte et ce qu'il vous reste à terminer. La *Guía* (Guide) explique pas à pas tout ce que fait l'application, et son bouton *Probar* (Essayer) ouvre exactement cette fonction.
+*Accueil* a une recherche qui comprend les situations, comme « je suis mort », ainsi que les coordonnées et les objets. En dessous se trouvent la barre rapide, l'endroit où vous avez laissé la carte et ce qu'il vous reste à terminer. La *Guide* explique pas à pas tout ce que fait l'application, et son bouton *Essayer* ouvre exactement cette fonction.
 
 ### Contient cinq guides du jeu
 
@@ -87,7 +86,7 @@ Ils sont faits pour Bedrock et s'adaptent à la version de votre monde :
 
 - **Sauvegarde automatique (Windows) :** quotidienne par défaut, dans le dossier de votre choix. Si le PC a OneDrive, elle utilise ce dossier. Elle garde les 30 dernières copies, et vous pouvez restaurer n'importe laquelle, y compris sur un autre PC.
 - **Un monde dans un fichier (Windows) :** exportez un monde dans un fichier `.atlas.json` et envoyez-le à un ami, qui peut le fusionner avec le sien sans rien perdre.
-- **Les mêmes données sur PC et téléphone :** dans *Ajustes → Sincronización*, touchez *Conectar con Google* et utilisez le même compte sur les deux. Si vous préférez un autre cloud, choisissez sur les deux le même dossier partagé, par exemple un dossier OneDrive. Les mondes, les repères et les structures vérifiées passent de l'un à l'autre, y compris ce que vous supprimez.
+- **Les mêmes données sur PC et téléphone :** dans *Paramètres → Synchronisation*, touchez *Connecter à Google* et utilisez le même compte sur les deux. Si vous préférez un autre cloud, choisissez sur les deux le même dossier partagé, par exemple un dossier OneDrive. Les mondes, les repères et les structures vérifiées passent de l'un à l'autre, y compris ce que vous supprimez.
 
 Cela concerne ce que vous notez dans l'application, pas vos mondes Minecraft eux-mêmes.
 

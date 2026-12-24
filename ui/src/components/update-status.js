@@ -6,6 +6,8 @@
 
 import { useSyncExternalStore } from 'react';
 import { atlas } from '../api/atlas.js';
+import { formatPercent } from './format.js';
+import { t } from '../../../core/i18n/index.mjs';
 
 const POLL_BUSY_MS = 1500;
 const POLL_IDLE_MS = 15_000;
@@ -27,26 +29,31 @@ export function pollDelay(state) {
  */
 export function describeUpdate(status) {
   if (!status) return { tone: 'muted', text: '' };
-  if (status.installing) return { tone: 'muted', text: 'Guardando tu respaldo y cerrando para instalar…' };
-  const version = status.version ? ` ${status.version}` : '';
+  if (status.installing) return { tone: 'muted', text: t('Guardando tu respaldo y cerrando para instalar…') };
   switch (status.state) {
     case 'unsupported':
-      return { tone: 'muted', text: 'Las actualizaciones funcionan en la app instalada.' };
+      return { tone: 'muted', text: t('Las actualizaciones funcionan en la app instalada.') };
     case 'checking':
-      return { tone: 'muted', text: 'Buscando versiones nuevas…' };
+      return { tone: 'muted', text: t('Buscando versiones nuevas…') };
     case 'none':
-      return { tone: 'ok', text: 'Tienes la versión más nueva.' };
+      return { tone: 'ok', text: t('Tienes la versión más nueva.') };
     case 'available':
-      return { tone: 'muted', text: `Descargando${version}…` };
+      return { tone: 'muted', text: downloadText(status.version, null) };
     case 'downloading':
-      return { tone: 'muted', text: `Descargando${version}…${status.progress != null ? ` ${status.progress}\u00a0%` : ''}` };
+      return { tone: 'muted', text: downloadText(status.version, status.progress) };
     case 'ready':
-      return { tone: 'ok', text: status.version ? `Lista para instalar: ${status.version}` : 'Lista para instalar' };
+      return { tone: 'ok', text: status.version ? t('Lista para instalar: {version}', { version: status.version }) : t('Lista para instalar') };
     case 'error':
-      return { tone: 'error', text: status.error || 'No se pudo revisar si hay versiones nuevas.' };
+      return { tone: 'error', text: status.error || t('No se pudo revisar si hay versiones nuevas.') };
     default:
       return { tone: 'muted', text: '' }; // idle, disabled
   }
+}
+
+function downloadText(version, progress) {
+  if (progress == null) return version ? t('Descargando {version}…', { version }) : t('Descargando…');
+  const percent = formatPercent(progress);
+  return version ? t('Descargando {version}… {percent}', { version, percent }) : t('Descargando… {percent}', { percent });
 }
 
 function failed(prev, err, fallback) {
@@ -90,7 +97,7 @@ export function createUpdateStore(api, { setTimer = setTimeout, clearTimer = cle
     try {
       emit(await api.status());
     } catch (err) {
-      emit(failed(status, err, 'No se pudo saber si hay versiones nuevas.'));
+      emit(failed(status, err, t('No se pudo saber si hay versiones nuevas.')));
     }
   }
 
@@ -117,7 +124,7 @@ export function createUpdateStore(api, { setTimer = setTimeout, clearTimer = cle
       try {
         emit(await api.check());
       } catch (err) {
-        emit(failed(status, err, 'No se pudo revisar si hay versiones nuevas.'));
+        emit(failed(status, err, t('No se pudo revisar si hay versiones nuevas.')));
       }
     },
     /** "Reiniciar e instalar": la app se cierra (con su respaldo) y se abre ya actualizada. */
@@ -126,7 +133,7 @@ export function createUpdateStore(api, { setTimer = setTimeout, clearTimer = cle
       try {
         await api.install();
       } catch (err) {
-        emit(failed(status, err, 'No se pudo instalar la versión nueva.'));
+        emit(failed(status, err, t('No se pudo instalar la versión nueva.')));
       }
     },
   };

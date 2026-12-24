@@ -209,7 +209,7 @@ export function oreRanges(ore, version, biome = ore.home ?? null) {
  * @returns {{ ore: Ore, share: number, level: Level }[]}
  */
 export function oresAt(y, dim, version, biome = null) {
-  return [...ORES, NETHER_GOLD]
+  return [...ORES(), NETHER_GOLD()]
     .filter((ore) => ore.dim === dim && inVersion(ore, version))
     .map((ore) => {
       const share = shareAt(ore, y, version, ore.home ?? biome);

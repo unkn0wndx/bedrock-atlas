@@ -96,7 +96,7 @@ test('el progreso cuenta las predichas del área, no las huérfanas', () => {
 });
 
 test('markPayload conserva la nota al cambiar el estado y usa la generación del mundo', () => {
-  const it = toItem('village', 136, -264, mark('village', 136, -264, 'found', { note: 'herrero', genVersion: '1.21.50' }));
+  const it = { ...toItem('village', 136, -264, mark('village', 136, -264, 'found', { note: 'herrero', genVersion: '1.21.50' })), predicted: true };
   const p = markPayload(it, { status: 'completed' }, { dim: 'overworld', genVersion: '1.21.60' });
   assert.equal(p.status, 'completed');
   assert.equal(p.note, 'herrero');
@@ -109,6 +109,13 @@ test('una huérfana conserva la generación con la que se hizo', () => {
   const it = toItem('village', 152, -248, mark('village', 152, -248, 'found', { genVersion: '1.21.50' }), true);
   const p = markPayload(it, { note: 'sigo sin encontrarla' }, { dim: 'overworld', genVersion: '1.21.60' });
   assert.equal(p.genVersion, '1.21.50');
+});
+
+test('mientras no se sabe si una marca es huérfana, conserva su generación', () => {
+  const world = { dim: 'overworld', genVersion: '1.21.60' };
+  const it = toItem('village', 152, -248, mark('village', 152, -248, 'found', { genVersion: '1.21.50' }));
+  assert.equal(markPayload(it, { status: 'missing' }, world).genVersion, '1.21.50');
+  assert.equal(markPayload(toItem('village', 152, -248, null), { status: 'found' }, world).genVersion, '1.21.60', 'una marca nueva es de la generación del mundo');
 });
 
 test('pasar a "Movida" parte de la posición predicha', () => {

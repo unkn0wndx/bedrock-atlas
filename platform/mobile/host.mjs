@@ -11,6 +11,7 @@
 // Sin DOM: se prueba con Node.
 
 import { googleError } from '../../core/sync/google-drive.mjs';
+import { t } from '../../core/i18n/index.mjs';
 
 /**
  * Operaciones que la ventana sabe hacer. Cada una devuelve una promesa.
@@ -47,12 +48,12 @@ export function createHostClient(post, { timeoutMs = HOST_TIMEOUT_MS, setTimer =
   const pending = new Map();
 
   function call(op, ...args) {
-    if (!HOST_OPS.includes(op)) return Promise.reject(new Error(`Operación desconocida: ${op}`));
+    if (!HOST_OPS.includes(op)) return Promise.reject(new Error(t('Operación desconocida: {op}', { op })));
     return new Promise((resolve, reject) => {
       const id = nextId++;
       const timer = setTimer(() => {
         pending.delete(id);
-        reject(hostError({ message: 'El teléfono tardó demasiado en responder. Se vuelve a intentar solo.', code: 'TIMEOUT' }));
+        reject(hostError({ message: t('El teléfono tardó demasiado en responder. Se vuelve a intentar solo.'), code: 'TIMEOUT' }));
       }, timeoutMs);
       pending.set(id, { resolve, reject, timer });
       try {
@@ -60,7 +61,7 @@ export function createHostClient(post, { timeoutMs = HOST_TIMEOUT_MS, setTimer =
       } catch (error) {
         clearTimer(timer);
         pending.delete(id);
-        reject(new Error(`No se pudo enviar el pedido (${op}): ${error?.message ?? error}`));
+        reject(new Error(t('No se pudo enviar el pedido ({op}): {message}', { op, message: error?.message ?? error })));
       }
     });
   }
@@ -125,7 +126,7 @@ export function createGoogleToken(call) {
 export async function serveHostRequest(host, msg) {
   const { id, op, args } = msg;
   if (!HOST_OPS.includes(op) || typeof host?.[op] !== 'function') {
-    return { kind: 'host-reply', id, ok: false, error: { message: 'La carpeta de sincronización solo se puede usar en la app del teléfono.', code: 'UNAVAILABLE' } };
+    return { kind: 'host-reply', id, ok: false, error: { message: t('La carpeta de sincronización solo se puede usar en la app del teléfono.'), code: 'UNAVAILABLE' } };
   }
   try {
     const value = await host[op](...(Array.isArray(args) ? args : []));
@@ -135,13 +136,13 @@ export async function serveHostRequest(host, msg) {
       kind: 'host-reply',
       id,
       ok: false,
-      error: { message: String(error?.message || error || 'Algo falló en el teléfono.'), code: typeof error?.code === 'string' ? error.code : null },
+      error: { message: String(error?.message || error || t('Algo falló en el teléfono.')), code: typeof error?.code === 'string' ? error.code : null },
     };
   }
 }
 
 function hostError(error) {
-  const out = new Error(error?.message || 'Algo falló en el teléfono.');
+  const out = new Error(error?.message || t('Algo falló en el teléfono.'));
   if (error?.code) /** @type {any} */ (out).code = error.code;
   return out;
 }

@@ -1,0 +1,363 @@
+// Datos, respaldos, sincronización y mensajes del sistema. Lo ordena `npm run i18n -- --fix`.
+
+export default {
+  // app/electron/main.mjs
+  "No existe dist-ui/index.html. Compila la interfaz con \"npm run build:ui\".": "O arquivo dist-ui/index.html não existe. Compile a interface com \"npm run build:ui\".",
+  "La ventana de Bedrock Atlas dejó de funcionar": "A janela do Bedrock Atlas parou de funcionar",
+  "Lo que ya habías guardado está a salvo. Si vuelve a pasar, cierra otros programas o reinicia la PC.": "O que você já tinha salvado está seguro. Se acontecer de novo, feche outros programas ou reinicie o PC.",
+  "Volver a cargar": "Recarregar",
+  "Cerrar la app": "Fechar o app",
+  "Origen no permitido.": "Origem não permitida.",
+  "Algo falló en la app.": "Algo deu errado no app.",
+  "Las actualizaciones todavía no están listas.": "As atualizações ainda não estão prontas.",
+  "Esta función todavía no está disponible ({name}).": "Esta função ainda não está disponível ({name}).",
+  "Elige una carpeta": "Escolha uma pasta",
+  "Elegir carpeta": "Escolher pasta",
+  "Abrir": "Abrir",
+  "Falta la ruta del archivo": "Falta o caminho do arquivo",
+  "No se pudo abrir Bedrock Atlas": "Não foi possível abrir o Bedrock Atlas",
+
+  // app/electron/recover-database.mjs
+  "Último respaldo sano: {when}, con {worlds} y {markers}.": "Último backup íntegro: {when}, com {worlds} e {markers}.",
+  "Es de esta PC.": "É deste PC.",
+  "Es de otra PC («{name}»).": "É de outro PC (“{name}”).",
+  "Es de una versión anterior de la app, que no anotaba de qué PC era.": "É de uma versão anterior do app, que não anotava de qual PC era.",
+  "No está el archivo donde se guardan tus mundos y marcadores:\n{dbPath}": "Não está lá o arquivo onde seus mundos e marcadores são salvos:\n{dbPath}",
+  "Puede pasar si un antivirus lo apartó, si alguien lo borró o si la PC se apagó de golpe. Si lo encuentras, cierra la app y vuelve a ponerlo ahí.": "Isso pode acontecer se um antivírus o isolou, se alguém o apagou ou se o PC desligou de repente. Se você o encontrar, feche o app e coloque-o de volta ali.",
+  "Una parte del archivo donde se guardan tus mundos y marcadores está dañada:\n{dbPath}": "Uma parte do arquivo onde seus mundos e marcadores são salvos está danificada:\n{dbPath}",
+  "El archivo donde se guardan tus mundos y marcadores está dañado:\n{dbPath}": "O arquivo onde seus mundos e marcadores são salvos está danificado:\n{dbPath}",
+  "Puede pasar si la PC se apagó de golpe o si falla el disco. No hemos cambiado ni borrado nada.": "Isso pode acontecer se o PC desligou de repente ou se o disco está com defeito. Não mudamos nem apagamos nada.",
+  "Si tienes respaldos en otra carpeta, elige «Empezar sin datos», pon esa carpeta en Ajustes y restaura uno desde Respaldos.": "Se você tem backups em outra pasta, escolha “Começar sem dados”, coloque essa pasta em Configurações e restaure um em Backups.",
+  "Si lo restauras, tus datos vuelven a como estaban ese día. Si sincronizas con otros dispositivos, vuelve a elegir la carpeta en Ajustes.": "Se você restaurar, seus dados voltam a ser como eram nesse dia. Se você sincroniza com outros dispositivos, escolha a pasta de novo em Configurações.",
+  "Si lo restauras, tus datos vuelven a como estaban ese día.": "Se você restaurar, seus dados voltam a ser como eram nesse dia.",
+  "No encontramos tus datos": "Não encontramos seus dados",
+  "Una parte de tus datos está dañada": "Uma parte dos seus dados está danificada",
+  "Tus datos están dañados y no se pueden abrir": "Seus dados estão danificados e não dá para abrir",
+  "Restaurar ese respaldo": "Restaurar esse backup",
+  "Abrir así por ahora": "Abrir assim por enquanto",
+  "Empezar sin datos": "Começar sem dados",
+  "No encontramos ningún respaldo que se pueda abrir. Buscamos en:\n{folders}": "Não encontramos nenhum backup que abra. Procuramos em:\n{folders}",
+  "Si restauras o empiezas sin datos, el archivo dañado no se borra: se guarda aparte en\n{aside}": "Se você restaurar ou começar sem dados, o arquivo danificado não é apagado: ele é guardado à parte em\n{aside}",
+
+  // app/electron/updater.mjs
+  "No se pudo abrir el instalador de la versión nueva. Vuelve a intentarlo más tarde.": "Não foi possível abrir o instalador da versão nova. Tente de novo mais tarde.",
+  "Se cortó la descarga de la versión nueva. Revisa tu conexión a internet y vuelve a buscar.": "O download da versão nova caiu. Confira sua conexão com a internet e busque de novo.",
+  "No se pudo descargar la versión nueva. Vuelve a intentarlo más tarde.": "Não foi possível baixar a versão nova. Tente de novo mais tarde.",
+  "No se pudo revisar si hay versiones nuevas: parece que no hay conexión a internet.": "Não foi possível procurar versões novas: parece que não há conexão com a internet.",
+  "Esta instalación no puede buscar versiones nuevas sola. Descarga la última desde la página de versiones e instálala encima: tus datos se quedan.": "Esta instalação não consegue procurar versões novas sozinha. Baixe a mais recente na página de versões e instale por cima: seus dados continuam lá.",
+  "No se pudo revisar si hay versiones nuevas: no se encontraron versiones publicadas. Puede que la página de versiones todavía no sea pública.": "Não foi possível procurar versões novas: nenhuma versão publicada foi encontrada. Talvez a página de versões ainda não seja pública.",
+  "No se pudo revisar si hay versiones nuevas. Vuelve a intentarlo más tarde.": "Não foi possível procurar versões novas. Tente de novo mais tarde.",
+  "Las actualizaciones solo funcionan en la app instalada.": "As atualizações só funcionam no app instalado.",
+  "Todavía no hay una versión nueva lista para instalar.": "Ainda não há uma versão nova pronta para instalar.",
+
+  // app/mobile/bridge.mjs
+  "No se pudo iniciar la parte de la app que guarda tus datos.": "Não foi possível iniciar a parte do app que salva seus dados.",
+  "Algo falló en el teléfono.": "Algo deu errado no celular.",
+  "No se pudo enviar el pedido ({name}): {message}": "Não foi possível enviar o pedido ({name}): {message}",
+
+  // app/mobile/folder-access.mjs
+  "Android no dejó guardar el permiso para esa carpeta. Elige otra.": "O Android não deixou salvar a permissão dessa pasta. Escolha outra.",
+  "No se pudo abrir el selector de carpetas: {message}": "Não foi possível abrir o seletor de pastas: {message}",
+
+  // app/mobile/google-access.mjs
+  "Este teléfono no tiene los servicios de Google, o hay que actualizarlos. Puedes sincronizar con una carpeta compartida.": "Este celular não tem os serviços do Google, ou eles precisam ser atualizados. Você pode sincronizar com uma pasta compartilhada.",
+  "No se pudo llegar a Google. Revisa tu conexión y vuelve a intentar.": "Não foi possível acessar o Google. Confira sua conexão e tente de novo.",
+  "Google no dio el permiso. Vuelve a intentar y acepta que Bedrock Atlas guarde sus datos en tu Drive.": "O Google não deu a permissão. Tente de novo e aceite que o Bedrock Atlas salve os dados dele no seu Drive.",
+  "La ventana de Google ya está abierta.": "A janela do Google já está aberta.",
+  "Google no dio el permiso ({message}).": "O Google não deu a permissão ({message}).",
+  "No se pudo conectar con Google.": "Não foi possível conectar com o Google.",
+
+  // core/backup/naming.mjs
+  "Id de dispositivo no válido": "Id de dispositivo inválido",
+  "Tipo de respaldo no válido: \"{kind}\"": "Tipo de backup inválido: \"{kind}\"",
+  "Fecha de respaldo no válida": "Data de backup inválida",
+
+  // core/db/markers.mjs
+  "Nombre del marcador": "Nome do marcador",
+  "Marcador": "Marcador",
+  "No existe ese mundo": "Esse mundo não existe",
+  "Cambios del marcador": "Alterações do marcador",
+  "No existe ese marcador": "Esse marcador não existe",
+
+  // core/db/marks.mjs
+  "Tipo de estructura": "Tipo de estrutura",
+  "X predicha": "X previsto",
+  "Z predicha": "Z previsto",
+  "X real": "X real",
+  "Y real": "Y real",
+  "Z real": "Z real",
+  "Para una estructura movida escribe las coordenadas X y Z reales": "Para uma estrutura movida, escreva as coordenadas X e Z reais",
+
+  // core/db/migrations.mjs
+  "La base de datos es de una versión más nueva de la app (esquema {from}; esta versión llega hasta el {latest}). Actualiza la app.": "O banco de dados é de uma versão mais nova do app (esquema {from}; esta versão vai até o {latest}). Atualize o app.",
+
+  // core/db/settings.mjs
+  "Falta la carpeta de respaldos": "Falta a pasta de backups",
+  "La ruta de la carpeta de respaldos es demasiado larga": "O caminho da pasta de backups é longo demais",
+  "Las copias que se guardan deben ser entre 1 y 1000": "As cópias guardadas devem ser entre 1 e 1000",
+  "Falta la carpeta de sincronización": "Falta a pasta de sincronização",
+  "La ruta de la carpeta de sincronización es demasiado larga": "O caminho da pasta de sincronização é longo demais",
+  "Escribe un nombre para este dispositivo": "Escreva um nome para este dispositivo",
+  "El nombre del dispositivo es demasiado largo (máximo {max} letras)": "O nome do dispositivo é longo demais (máximo {max} letras)",
+  "Ajuste desconocido: \"{key}\"": "Configuração desconhecida: \"{key}\"",
+
+  // core/db/snapshots.mjs
+  "La foto del mapa debe ser una imagen PNG": "A foto do mapa precisa ser uma imagem PNG",
+  "La foto del mapa es demasiado grande (máximo 32 MB)": "A foto do mapa é grande demais (máximo 32 MB)",
+  "La escala de la foto debe ser un número mayor que cero": "A escala da foto precisa ser um número maior que zero",
+  "No existe esa foto del mapa": "Essa foto do mapa não existe",
+
+  // core/db/sql.mjs
+  "Otro programa está usando la base de datos de la app. Ciérralo y vuelve a intentarlo.": "Outro programa está usando o banco de dados do app. Feche-o e tente de novo.",
+  "Una parte de tus datos está dañada y no se puede leer.": "Uma parte dos seus dados está danificada e não dá para ler.",
+  "No queda espacio para guardar. Libera espacio y vuelve a intentarlo: lo que ya tenías sigue igual.": "Não há mais espaço para salvar. Libere espaço e tente de novo: o que você já tinha continua igual.",
+  "El archivo de tus datos está dañado y no se puede leer.": "O arquivo dos seus dados está danificado e não dá para ler.",
+  "transaction() no acepta funciones asíncronas": "transaction() não aceita funções assíncronas",
+
+  // core/db/transfer.mjs
+  "Elige si el archivo se agrega como mundo nuevo o se une con uno tuyo": "Escolha se o arquivo entra como mundo novo ou se é unido a um mundo seu",
+  "No existe el mundo con el que quieres unir el archivo": "O mundo ao qual você quer unir o arquivo não existe",
+  "No se puede unir con «{name}»: tiene otra semilla. Solo se unen mundos con la misma semilla.": "Não dá para unir com “{name}”: a seed é outra. Só dá para unir mundos com a mesma seed.",
+
+  // core/db/validate.mjs
+  "{label}: faltan los datos": "{label}: faltam os dados",
+  "{label}: el campo \"{key}\" no se puede guardar": "{label}: o campo \"{key}\" não pode ser salvo",
+  "{label}: \"{value}\" no es una opción válida (puede ser: {allowed})": "{label}: \"{value}\" não é uma opção válida (pode ser: {allowed})",
+  "{label}: falta este dato": "{label}: falta este dado",
+  "{label}: hay demasiado texto (máximo {max} caracteres)": "{label}: há texto demais (máximo {max} caracteres)",
+  "{label}: debe ser texto": "{label}: precisa ser texto",
+  "{label}: debe ser un número entero": "{label}: precisa ser um número inteiro",
+  "{label}: debe ser sí o no": "{label}: precisa ser sim ou não",
+  "La semilla debe ser un número entero": "A seed precisa ser um número inteiro",
+  "La semilla no cabe en 64 bits": "A seed não cabe em 64 bits",
+  "Versión del juego no válida: \"{value}\". Ejemplo: 1.21.132": "Versão do jogo inválida: \"{value}\". Exemplo: 1.21.132",
+  "Falta la versión de generación": "Falta a versão de geração",
+  "Versión de generación no válida: \"{value}\"": "Versão de geração inválida: \"{value}\"",
+  "{label}: debe ser una fecha ISO 8601": "{label}: precisa ser uma data ISO 8601",
+
+  // core/db/worlds.mjs
+  "Plataforma": "Plataforma",
+  "Carpeta del mundo": "Pasta do mundo",
+  "Mapa descargado": "Mapa baixado",
+  "Ese mundo de la PC ya está en tus mundos": "Esse mundo do PC já está nos seus mundos",
+  "Cambios del mundo": "Alterações do mundo",
+  "Fecha de apertura": "Data de abertura",
+
+  // core/sync/folder-port.mjs
+  "Bedrock Atlas ya no tiene permiso para usar la carpeta de sincronización. Elígela otra vez en Ajustes.": "O Bedrock Atlas não tem mais permissão para usar a pasta de sincronização. Escolha-a de novo em Configurações.",
+  "No se encuentra la carpeta de sincronización. Si la moviste o le cambiaste el nombre, elígela otra vez en Ajustes.": "A pasta de sincronização não foi encontrada. Se você a moveu ou renomeou, escolha-a de novo em Configurações.",
+  "La nube todavía está cargando la carpeta de sincronización. Se vuelve a intentar solo.": "A nuvem ainda está carregando a pasta de sincronização. O app tenta de novo sozinho.",
+  "La nube no pudo mostrar la carpeta de sincronización completa. Revisa tu conexión: se vuelve a intentar solo.": "A nuvem não conseguiu mostrar a pasta de sincronização inteira. Confira sua conexão: o app tenta de novo sozinho.",
+  "La carpeta de sincronización tardó demasiado en responder. Se vuelve a intentar solo.": "A pasta de sincronização demorou demais para responder. O app tenta de novo sozinho.",
+  "La carpeta no dejó guardar el archivo. Elige otra.": "A pasta não deixou salvar o arquivo. Escolha outra.",
+  "La app donde está la carpeta no respondió bien. Se vuelve a intentar solo.": "O app onde fica a pasta não respondeu direito. Vai tentar de novo sozinho.",
+  "No se pudo usar la carpeta de sincronización.": "Não foi possível usar a pasta de sincronização.",
+  "El archivo desapareció mientras se leía. Se vuelve a intentar solo.": "O arquivo sumiu enquanto era lido. O app tenta de novo sozinho.",
+  "El archivo tardó demasiado en abrirse (puede que la nube lo esté bajando). Se vuelve a intentar solo.": "O arquivo demorou demais para abrir (talvez a nuvem esteja baixando). O app tenta de novo sozinho.",
+  "El archivo es demasiado grande.": "O arquivo é grande demais.",
+  "El archivo está dañado (no es texto).": "O arquivo está danificado (não é texto).",
+  "No se pudo leer la carpeta de sincronización.": "Não foi possível ler a pasta de sincronização.",
+  "No se pudo leer el archivo.": "Não foi possível ler o arquivo.",
+  "Todavía no se pudo leer lo que este dispositivo había guardado. {problem}": "Ainda não foi possível ler o que este dispositivo tinha salvado. {problem}",
+  "No se pudo guardar en la carpeta de sincronización.": "Não foi possível salvar na pasta de sincronização.",
+
+  // core/sync/format.mjs
+  "El archivo es demasiado grande para ser de sincronización.": "O arquivo é grande demais para ser de sincronização.",
+  "El archivo está dañado.": "O arquivo está danificado.",
+  "El archivo está incompleto o dañado. Si todavía se está bajando, se arregla solo.": "O arquivo está incompleto ou danificado. Se ainda estiver baixando, se resolve sozinho.",
+  "El archivo no es de sincronización de Bedrock Atlas.": "O arquivo não é de sincronização do Bedrock Atlas.",
+  "Lo escribió una versión más nueva de la app (formato {format}). Actualiza Bedrock Atlas en este dispositivo.": "Foi escrito por uma versão mais nova do app (formato {format}). Atualize o Bedrock Atlas neste dispositivo.",
+  "El archivo no dice de qué dispositivo es.": "O arquivo não diz de qual dispositivo é.",
+  "El archivo dice ser de otro dispositivo: puede ser una copia hecha a mano.": "O arquivo diz ser de outro dispositivo: pode ser uma cópia feita à mão.",
+  "El archivo está incompleto: falta la lista de borrados (\"deleted\").": "O arquivo está incompleto: falta a lista de excluídos (\"deleted\").",
+  "El archivo tiene un error en el mundo {n} («{name}»)": "O arquivo tem um erro no mundo {n} (“{name}”)",
+  "El archivo tiene un error en el mundo {n}": "O arquivo tem um erro no mundo {n}",
+  "Hay dos mundos con el mismo id": "Há dois mundos com o mesmo id",
+  "Id del mundo": "Id do mundo",
+  "Hay dos marcas de la misma estructura": "Há duas marcações da mesma estrutura",
+  "Hay dos marcadores con el mismo id": "Há dois marcadores com o mesmo id",
+  "Fecha de borrado": "Data de exclusão",
+  "El archivo tiene un error en el mundo borrado {n}": "O arquivo tem um erro no mundo excluído {n}",
+  "Id del marcador": "Id do marcador",
+  "El archivo tiene un error en el marcador borrado {n}": "O arquivo tem um erro no marcador excluído {n}",
+  "El archivo tiene un error en la marca borrada {n}": "O arquivo tem um erro na marcação excluída {n}",
+  "Fecha del archivo": "Data do arquivo",
+  "Los datos del archivo no son válidos": "Os dados do arquivo não são válidos",
+  "Los otros ids del mundo deben ser una lista": "Os outros ids do mundo precisam ser uma lista",
+  "Otro id del mundo": "Outro id do mundo",
+  "El mundo tiene demasiados ids": "O mundo tem ids demais",
+  "Fecha de la plataforma": "Data da plataforma",
+  "Fecha de creación": "Data de criação",
+  "Fecha de cambio": "Data de alteração",
+  "{label}: no es un id válido": "{label}: não é um id válido",
+
+  // core/sync/google-drive.mjs
+  "Bedrock Atlas ya no tiene permiso para usar tu Google Drive. Toca «Conectar con Google» otra vez en Ajustes.": "O Bedrock Atlas não tem mais permissão para usar seu Google Drive. Toque em “Conectar com o Google” de novo em Configurações.",
+  "No se pudo llegar a Google Drive. Revisa tu conexión: se vuelve a intentar solo.": "Não foi possível acessar o Google Drive. Confira sua conexão: o app tenta de novo sozinho.",
+  "Google Drive no está respondiendo bien. Se vuelve a intentar solo.": "O Google Drive não está respondendo direito. O app tenta de novo sozinho.",
+  "Tu Google Drive está lleno. Libera espacio para que se guarden tus cambios.": "Seu Google Drive está cheio. Libere espaço para que suas mudanças sejam salvas.",
+  "La sincronización con Google no está disponible por ahora. Mientras tanto, puedes usar una carpeta compartida.": "A sincronização com o Google não está disponível por enquanto. Enquanto isso, você pode usar uma pasta compartilhada.",
+  "El archivo ya no está en Google Drive.": "O arquivo não está mais no Google Drive.",
+
+  // core/sync/port-sync.mjs
+  "Aquí solo se puede sincronizar con Google.": "Aqui só dá para sincronizar com o Google.",
+  "Elige la carpeta con el botón «Elegir carpeta…».": "Escolha a pasta com o botão “Escolher pasta…”.",
+  "No se pudo revisar la carpeta.": "Não foi possível verificar a pasta.",
+  "Bedrock Atlas no tiene permiso para usar esa carpeta. Elígela otra vez.": "O Bedrock Atlas não tem permissão para usar essa pasta. Escolha-a de novo.",
+  "No se pudo revisar la carpeta de sincronización.": "Não foi possível verificar a pasta de sincronização.",
+  "No se pudo hacer la copia de seguridad interna.": "Não foi possível fazer a cópia de segurança interna.",
+  "La sincronización está apagada: primero conecta Google o elige una carpeta.": "A sincronização está desligada: primeiro conecte o Google ou escolha uma pasta.",
+
+  // core/sync/round.mjs
+  "Usa la generación {unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas en este dispositivo.": "Usa a geração {unknown}, que esta versão ainda não conhece. Atualize o Bedrock Atlas neste dispositivo.",
+  "«{name}»": "“{name}”",
+  "El mundo {name} no se unió: aquí ya hay uno con el mismo id y otra semilla. Lo demás sí se sincroniza.": "O mundo {name} não foi unido: aqui já existe um com o mesmo id e outra seed. O resto é sincronizado normalmente.",
+  "Los mundos {names} no se unieron: aquí ya hay otros con los mismos ids y otra semilla. Lo demás sí se sincroniza.": "Os mundos {names} não foram unidos: aqui já existem outros com os mesmos ids e outra seed. O resto é sincronizado normalmente.",
+  "No se pudo hacer la copia de seguridad.": "Não foi possível fazer a cópia de segurança.",
+  "No se sincronizó para no arriesgar tus datos. {problem}": "Não foi sincronizado para não arriscar seus dados. {problem}",
+
+  // core/worlds/atlas-file.mjs
+  "Este archivo no es de Bedrock Atlas.": "Este arquivo não é do Bedrock Atlas.",
+  "El archivo es demasiado grande para ser de Bedrock Atlas.": "O arquivo é grande demais para ser do Bedrock Atlas.",
+  "Este archivo no es de Bedrock Atlas. No se pudo leer: o es otro tipo de archivo o está incompleto.": "Este arquivo não é do Bedrock Atlas. Não foi possível ler: ou é outro tipo de arquivo ou está incompleto.",
+  "Lo hizo una versión más nueva de la app (formato {format}). Actualiza Bedrock Atlas para importarlo.": "Foi feito por uma versão mais nova do app (formato {format}). Atualize o Bedrock Atlas para importar.",
+  "Fecha de exportación": "Data de exportação",
+  "Los datos del mundo no son válidos": "Os dados do mundo não são válidos",
+  "El archivo tiene un error en la foto {n}": "O arquivo tem um erro na foto {n}",
+  "El archivo tiene un error en la marca {n} ({type})": "O arquivo tem um erro na marcação {n} ({type})",
+  "El archivo tiene un error en la marca {n}": "O arquivo tem um erro na marcação {n}",
+  "El archivo tiene un error en el marcador {n} («{name}»)": "O arquivo tem um erro no marcador {n} (“{name}”)",
+  "El archivo tiene un error en el marcador {n}": "O arquivo tem um erro no marcador {n}",
+  "La semilla debe ser un número entero de 64 bits escrito como texto (por ejemplo \"-1835621934\").": "A seed precisa ser um número inteiro de 64 bits escrito como texto (por exemplo \"-1835621934\").",
+  "La semilla no cabe en 64 bits.": "A seed não cabe em 64 bits.",
+  "Una estructura movida necesita sus coordenadas X y Z reales": "Uma estrutura movida precisa das coordenadas X e Z reais",
+  "El id del marcador no es válido": "O id do marcador não é válido",
+  "La imagen de la foto está dañada": "A imagem da foto está danificada",
+  "Fecha de la foto": "Data da foto",
+  "El archivo está incompleto: falta la lista \"{key}\".": "O arquivo está incompleto: falta a lista \"{key}\".",
+  "Faltan los datos": "Faltam os dados",
+  "{label}: la fecha no es posible": "{label}: essa data não é possível",
+  "{name} (importado)": "{name} (importado)",
+  "{name} (importado {n})": "{name} (importado {n})",
+
+  // core/worlds/leveldat.mjs
+  "level.dat truncado o dañado": "level.dat truncado ou danificado",
+  "level.dat con un largo negativo": "level.dat com um comprimento negativo",
+  "Tipo NBT desconocido: {type}": "Tipo NBT desconhecido: {type}",
+  "level.dat no empieza con un compound NBT": "level.dat não começa com um compound NBT",
+  "level.dat sin RandomSeed": "level.dat sem RandomSeed",
+
+  // platform/desktop/backups.mjs
+  "la copia quedó dañada": "a cópia ficou danificada",
+  "Ese respaldo no es válido": "Esse backup não é válido",
+  "Ese respaldo ya no está en la carpeta": "Esse backup não está mais na pasta",
+
+  // platform/desktop/bedrock-worlds.mjs
+  "No se pudo leer la carpeta de mundos del juego ({unreadable}). Revisa que tengas permiso para abrirla.": "Não foi possível ler a pasta de mundos do jogo ({unreadable}). Veja se você tem permissão para abri-la.",
+
+  // platform/desktop/database.mjs
+  "El archivo de tus datos (atlas.db) está dañado.": "O arquivo dos seus dados (atlas.db) está danificado.",
+  "No se pudo abrir el respaldo: {message}": "Não foi possível abrir o backup: {message}",
+  "El archivo no es un respaldo de Bedrock Atlas o está dañado": "O arquivo não é um backup do Bedrock Atlas ou está danificado",
+  "El respaldo está dañado": "O backup está danificado",
+
+  // platform/desktop/folders.mjs
+  "No guardamos archivos en la carpeta de mundos del juego. Elige otra, por ejemplo una de OneDrive o Documentos.": "Não salvamos arquivos na pasta de mundos do jogo. Escolha outra, por exemplo uma do OneDrive ou de Documentos.",
+
+  // platform/desktop/google-auth.mjs
+  "Falta el permiso: en la página de Google, deja marcada la casilla para que Bedrock Atlas guarde sus datos en tu Drive.": "Falta a permissão: na página do Google, deixe marcada a caixa para que o Bedrock Atlas salve os dados dele no seu Drive.",
+  "Se acabó el tiempo para dar el permiso en el navegador. Vuelve a tocar «Conectar con Google».": "Acabou o tempo para dar a permissão no navegador. Toque em “Conectar com o Google” de novo.",
+  "Google no aceptó la conexión. Vuelve a intentar en un rato.": "O Google não aceitou a conexão. Tente de novo daqui a pouco.",
+  "Tu sistema no puede guardar el permiso de forma segura, así que no se guardó. Puedes sincronizar con una carpeta compartida.": "Seu sistema não consegue guardar a permissão de forma segura, então ela não foi salva. Você pode sincronizar com uma pasta compartilhada.",
+  "No se conectó": "Não conectou",
+  "Puedes cerrar esta pestaña y volver a Bedrock Atlas.": "Você pode fechar esta aba e voltar ao Bedrock Atlas.",
+  "Ya puedes cerrar esta pestaña y volver a Bedrock Atlas.": "Agora você pode fechar esta aba e voltar ao Bedrock Atlas.",
+  "No se pudo abrir el navegador. Vuelve a intentar.": "Não foi possível abrir o navegador. Tente de novo.",
+
+  // platform/desktop/recovery.mjs
+  "Otro programa tiene abierto {dbPath}. Ciérralo y vuelve a abrir Bedrock Atlas. No se cambió nada.": "Outro programa está com {dbPath} aberto. Feche-o e abra o Bedrock Atlas de novo. Nada foi alterado.",
+  "No se pudieron recuperar tus datos: {message}. No se cambió nada.": "Não foi possível recuperar seus dados: {message}. Nada foi alterado.",
+
+  // platform/desktop/services.mjs
+  "Falta la carpeta de datos de la app": "Falta a pasta de dados do app",
+  "La base de datos está cerrada": "O banco de dados está fechado",
+  "Una parte de tus datos está dañada y ya no se pueden respaldar. Cierra Bedrock Atlas y vuelve a abrirlo: te va a ofrecer restaurar el último respaldo sano.": "Uma parte dos seus dados está danificada e não dá mais para fazer backup deles. Feche o Bedrock Atlas e abra de novo: ele vai oferecer restaurar o último backup íntegro.",
+  "No se pudo hacer el respaldo en {target}: {why}": "Não foi possível fazer o backup em {target}: {why}",
+  "Cierra Bedrock Atlas y vuelve a abrirlo. Hay una copia de todo como estaba en {path}.": "Feche o Bedrock Atlas e abra de novo. Há uma cópia de tudo como estava em {path}.",
+  "Cierra Bedrock Atlas y vuelve a abrirlo.": "Feche o Bedrock Atlas e abra de novo.",
+  "Tus datos quedaron como estaban.": "Seus dados ficaram como estavam.",
+  "Lo que tenías antes está en el respaldo «Antes de restaurar».": "O que você tinha antes está no backup “Antes de restaurar”.",
+  "Ese archivo no es un respaldo de Bedrock Atlas": "Esse arquivo não é um backup do Bedrock Atlas",
+  "Ese respaldo es de una versión más nueva de la app. Actualízala para poder restaurarlo.": "Esse backup é de uma versão mais nova do app. Atualize o app para poder restaurar.",
+  "Otro programa tiene abierto el archivo de tus datos (atlas.db). Ciérralo y vuelve a intentarlo.": "Outro programa está com o arquivo dos seus dados (atlas.db) aberto. Feche-o e tente de novo.",
+  "No se pudo restaurar el respaldo.": "Não foi possível restaurar o backup.",
+  "No está el archivo de tus datos (atlas.db).": "O arquivo dos seus dados (atlas.db) não está lá.",
+  "La generación \"{name}\" no existe. Elige una de la lista.": "A geração \"{name}\" não existe. Escolha uma da lista.",
+  "Lo hizo una versión más nueva de la app: usa la generación {unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas para importarlo.": "Foi feito por uma versão mais nova do app: usa a geração {unknown}, que esta versão ainda não conhece. Atualize o Bedrock Atlas para importar.",
+  "Mundo: faltan los datos": "Mundo: faltam os dados",
+  "Falta la semilla": "Falta a seed",
+  "No se borró «{name}»: antes de borrar un mundo se guarda un respaldo y no se pudo. {message}": "“{name}” não foi excluído: antes de excluir um mundo o app salva um backup, e não deu. {message}",
+  "No se pudo importar el archivo ({message}). Tus datos quedaron como estaban.": "Não foi possível importar o arquivo ({message}). Seus dados ficaram como estavam.",
+  "Esta versión de la app no se puede conectar con Google. Usa una carpeta compartida.": "Esta versão do app não consegue conectar com o Google. Use uma pasta compartilhada.",
+  "Elige una carpeta completa para los respaldos": "Escolha um caminho de pasta completo para os backups",
+  "No se pudo usar esa carpeta: {message}": "Não foi possível usar essa pasta: {message}",
+  "Falta dónde guardar el archivo": "Falta dizer onde salvar o arquivo",
+  "Elige la carpeta completa donde guardar el archivo": "Escolha o caminho completo da pasta onde salvar o arquivo",
+  "No existe la carpeta {target}": "A pasta {target} não existe",
+  "Elige una carpeta completa para sincronizar": "Escolha um caminho de pasta completo para sincronizar",
+  "Elige una carpeta fuera de los datos de la app, por ejemplo una de OneDrive o Google Drive.": "Escolha uma pasta fora dos dados do app, por exemplo uma do OneDrive ou do Google Drive.",
+  "No se pudo usar esa carpeta. Elige otra donde puedas guardar archivos.": "Não foi possível usar essa pasta. Escolha outra onde você possa salvar arquivos.",
+  "Falta el archivo": "Falta o arquivo",
+  "No se encontró el archivo. Puede que se haya movido o borrado.": "O arquivo não foi encontrado. Talvez tenha sido movido ou apagado.",
+  "Eso no es un archivo": "Isso não é um arquivo",
+  "No se pudo leer el archivo: {message}": "Não foi possível ler o arquivo: {message}",
+
+  // platform/desktop/sync-folder.mjs
+  "No se encuentra la carpeta de sincronización. Si la moviste o le cambiaste el nombre, elígela otra vez. Si está en la nube o en otro disco, revisa que esté conectada.": "A pasta de sincronização não foi encontrada. Se você a moveu ou renomeou, escolha-a de novo. Se está na nuvem ou em outro disco, veja se está conectada.",
+  "El archivo está ocupado: puede que la nube lo esté subiendo o bajando. Se vuelve a intentar solo.": "O arquivo está ocupado: talvez a nuvem esteja enviando ou baixando. O app tenta de novo sozinho.",
+  "No se pudo leer la carpeta de sincronización. Se vuelve a intentar solo.": "Não foi possível ler a pasta de sincronização. O app tenta de novo sozinho.",
+  "No se pudo guardar en la carpeta de sincronización. Se vuelve a intentar solo.": "Não foi possível salvar na pasta de sincronização. O app tenta de novo sozinho.",
+  "No queda espacio para guardar en la carpeta de sincronización.": "Não há espaço para salvar na pasta de sincronização.",
+  "En la carpeta de sincronización no se puede guardar: es de solo lectura.": "Não dá para salvar na pasta de sincronização: ela é somente leitura.",
+  "Windows no deja abrir la carpeta de sincronización. Revisa que tengas permiso o elige otra.": "O Windows não deixa abrir a pasta de sincronização. Veja se você tem permissão ou escolha outra.",
+  "No se pudo guardar en la carpeta de sincronización: otro programa tiene ocupado el archivo (casi siempre es la nube mientras lo sube). Se vuelve a intentar solo.": "Não foi possível salvar na pasta de sincronização: outro programa está usando o arquivo (quase sempre é a nuvem enquanto envia). O app tenta de novo sozinho.",
+  "No se pudo guardar {target}: {message}": "Não foi possível salvar {target}: {message}",
+  "No se pudo leer el archivo. Se vuelve a intentar solo.": "Não foi possível ler o arquivo. O app tenta de novo sozinho.",
+  "Todavía no se pudo leer lo que este dispositivo había guardado en la carpeta. {problem}": "Ainda não foi possível ler o que este dispositivo tinha salvado na pasta. {problem}",
+
+  // platform/mobile/db-worker.mjs
+  "Dentro de la app, en este teléfono": "Dentro do app, neste celular",
+
+  // platform/mobile/host.mjs
+  "Operación desconocida: {op}": "Operação desconhecida: {op}",
+  "El teléfono tardó demasiado en responder. Se vuelve a intentar solo.": "O celular demorou demais para responder. O app tenta de novo sozinho.",
+  "No se pudo enviar el pedido ({op}): {message}": "Não foi possível enviar o pedido ({op}): {message}",
+  "La carpeta de sincronización solo se puede usar en la app del teléfono.": "A pasta de sincronização só pode ser usada no app do celular.",
+
+  // platform/mobile/services.mjs
+  "En el teléfono no se buscan mundos de la PC. Agrega el mundo escribiendo su semilla.": "No celular o app não busca mundos do PC. Adicione o mundo digitando a seed.",
+  "Exportar e importar archivos .atlas.json todavía no está en el teléfono. Hazlo desde la app de la PC.": "Exportar e importar arquivos .atlas.json ainda não existe no celular. Faça isso no app do PC.",
+  "Los respaldos en una carpeta solo están en la app de la PC. En el teléfono tus datos se guardan dentro de la app.": "Os backups em uma pasta só existem no app do PC. No celular seus dados são salvos dentro do app.",
+  "En el teléfono solo se elige la carpeta de sincronización (Ajustes → Sincronización).": "No celular só dá para escolher a pasta de sincronização (Configurações → Sincronização).",
+  "En el teléfono no hay explorador de archivos.": "No celular não há explorador de arquivos.",
+  "Conectar con Google solo funciona en la app del teléfono.": "Conectar com o Google só funciona no app do celular.",
+  "La app del teléfono se actualiza instalando la versión nueva.": "O app do celular é atualizado instalando a versão nova.",
+  "Almacenamiento privado de la app": "Armazenamento privado do app",
+  "Falta la base de datos": "Falta o banco de dados",
+  "Teléfono": "Celular",
+  "Tus datos son de una versión más nueva de la app. Actualízala para abrirlos.": "Seus dados são de uma versão mais nova do app. Atualize o app para abri-los.",
+  "No se borró «{name}»: antes de borrar un mundo se guarda una copia y no se pudo. {message}": "“{name}” não foi excluído: antes de excluir um mundo o app salva uma cópia, e não deu. {message}",
+  "Esta función no está disponible ({name}).": "Esta função não está disponível ({name}).",
+
+  // platform/mobile/sqlite.mjs
+  "No se puede guardar el valor {n} de la consulta ({type})": "Não é possível salvar o valor {n} da consulta ({type})",
+  "Bedrock Atlas ya está abierta en otra ventana o pestaña. Ciérrala y toca «Reintentar». Si no ves otra, cierra la app por completo y vuelve a abrirla.": "O Bedrock Atlas já está aberto em outra janela ou aba. Feche-a e toque em “Tentar de novo”. Se você não vir outra, feche o app por completo e abra de novo.",
+  "No se pudo abrir el almacenamiento de la app: {message}": "Não foi possível abrir o armazenamento do app: {message}",
+  "Este teléfono no permite guardar la base de datos (falta OPFS en el WebView). Actualiza \"Android System WebView\" desde la Play Store.": "Este celular não permite salvar o banco de dados (falta OPFS no WebView). Atualize o \"Android System WebView\" pela Play Store.",
+  "Copia de seguridad desconocida: \"{kind}\"": "Cópia de segurança desconhecida: \"{kind}\"",
+  "No se pudo hacer la copia de seguridad interna: {message}": "Não foi possível fazer a cópia de segurança interna: {message}",
+
+  // platform/mobile/sync-folder.mjs
+  "Tarjeta SD": "Cartão SD",
+  "La sincronización solo funciona en la app del teléfono (aquí no está el selector de carpetas).": "A sincronização só funciona no app do celular (aqui não há seletor de pastas).",
+};

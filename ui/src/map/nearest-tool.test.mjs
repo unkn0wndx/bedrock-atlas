@@ -13,6 +13,7 @@ import {
   nearestRequest,
   nearestResult,
   nearestShapes,
+  nearestStart,
   nearestSummary,
   nearestWantsMore,
   originPlaces,
@@ -169,10 +170,19 @@ test('avisos de los biomas: a qué altura se buscó y con cuánto detalle', () =
   assert.deepEqual(biomeNotes({ kind: 'structure', id: 'village' }, hit(1, false)), []);
   assert.deepEqual(biomeNotes(biome('desert'), hit(100, true)), []);
   assert.match(biomeNotes(biome('stony_peaks'), hit(100, false))[0], /muestra ahí la cueva/);
-  assert.match(biomeNotes(biome('deep_dark'), null)[0], /en Y -51/);
+  assert.match(biomeNotes(biome('deep_dark'), null)[0], /en Y -51, la altura de las ciudades antiguas/);
+  assert.match(biomeNotes(biome('lush_caves'), null)[0], /en Y 0, la altura donde más hay/);
   assert.equal(biomeNotes(biome('lush_caves'), hit(100, false)).length, 2);
   assert.match(biomeNotes(biome('desert'), hit(5000, true))[0], /menos detalle/);
   assert.ok(biomeNotes(biome('ice_caves'), null).some((n) => n.includes('26.70')));
+});
+
+test('abre desde "Tú" si estás en esta dimensión; si no, desde el centro del mapa', () => {
+  const center = { x: 1, z: 2 };
+  const me = { dim: 'nether', x: 50, z: 60 };
+  assert.deepEqual(nearestStart(me, 'nether', center), { origin: { x: 50, z: 60 }, originId: 'me' });
+  assert.deepEqual(nearestStart(me, 'overworld', center), { origin: center, originId: 'center' });
+  assert.deepEqual(nearestStart(null, 'overworld', center), { origin: center, originId: 'center' });
 });
 
 test('de dónde partir: "Tú" y los marcadores de esta dimensión', () => {

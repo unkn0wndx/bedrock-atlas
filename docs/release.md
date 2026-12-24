@@ -39,7 +39,7 @@ Si `npm run dist` falla con `!include: could not open file`, la carpeta del proy
 
 - Se instala solo para el usuario actual, sin pedir permisos de administrador. Deja elegir la carpeta (por defecto `%LOCALAPPDATA%\Programs\Bedrock Atlas`).
 - Crea accesos directos en el escritorio y en el menú Inicio.
-- Está en español (la traducción "Spanish International" que trae NSIS; no hay una de México aparte).
+- Sale en el idioma de Windows: español, inglés, portugués de Brasil o francés. Con cualquier otro sale en inglés, igual que la app. Las actualizaciones se instalan sin ventanas.
 - Al desinstalar **no** borra los datos: la base, los ajustes y las capturas siguen en `%APPDATA%\bedrock-atlas` (la misma carpeta que usa `npm start`). Los respaldos siguen en su carpeta (OneDrive por defecto).
 - No está firmado: la primera vez Windows SmartScreen avisa "Windows protegió tu PC". Se abre con "Más información" → "Ejecutar de todas formas".
 
@@ -65,7 +65,7 @@ Solo lo que la app usa al correr (lista `files` de `electron-builder.yml`): `app
 2. El workflow **Publicar versión** (`release.yml`) tiene tres trabajos:
    - **draft** (Linux, unos segundos): revisa que el tag coincida con `package.json` y crea el **borrador** en GitHub Releases. Va primero porque electron-builder sube sus tres archivos a la vez y, si el borrador no existe, cada subida crea uno propio (pasó en v0.1.0).
    - **windows**: `npm ci`, `npm test`, compila la interfaz, arma la app, revisa que traiga `resources/app-update.yml` (sin él la app instalada no puede actualizarse), le pasa la prueba de humo y sube al borrador el instalador, `latest.yml` y el `.blockmap`.
-   - **android** (Linux, al mismo tiempo que el de Windows): `npm ci`, `npm test`, compila la UI del teléfono, arma el APK firmado (`assembleRelease`, con R8), revisa la firma con `apksigner` y lo sube al borrador como `Bedrock-Atlas-<versión>.apk` (`gh release upload --clobber`, así volver a correrlo lo reemplaza). También agrega a las notas una línea para Android.
+   - **android** (Linux, al mismo tiempo que el de Windows): `npm ci`, `npm test`, compila la UI del teléfono, arma el APK firmado (`assembleRelease`, con R8), revisa la firma con `apksigner` (y que sea la llave de siempre, si está la variable `ANDROID_CERT_SHA256`) y lo sube al borrador como `Bedrock-Atlas-<versión>.apk` (`gh release upload --clobber`, así volver a correrlo lo reemplaza). También agrega a las notas una línea para Android.
 
    Los dos últimos no dependen uno del otro: si el APK falla, el instalador sale igual. **Si faltan los secretos de la firma**, el trabajo de Android no arma nada, termina en verde con el aviso "Sin APK de Android" y la versión sale solo con el instalador. Después de crear los secretos se puede volver a correr solo ese trabajo (en la página del workflow, «Re-run jobs» → android).
 
@@ -125,6 +125,15 @@ Android solo instala una versión nueva encima de la que ya está si las dos est
 | `ANDROID_KEY_ALIAS` | El nombre de la llave dentro del archivo (`bedrock-atlas`) |
 | `ANDROID_KEY_PASSWORD` | La contraseña de la llave (la misma que la del archivo: el formato PKCS12 no admite dos) |
 
+La **huella SHA-256** del certificado va aparte, en la *variable* del repositorio `ANDROID_CERT_SHA256` (no es secreta: cualquiera la puede sacar del APK). El workflow la compara con la del APK que armó y, si no coincide, se detiene sin subirlo: así un secreto cambiado por error no llega a los teléfonos. Si falta la variable, el APK sale igual con el aviso "No se comparó la firma del APK", que dice la huella. Para crearla una vez, sácala de un APK ya publicado y guárdala, con o sin los dos puntos:
+
+```powershell
+& "$env:ANDROID_HOME\build-tools\<versión>\apksigner.bat" verify --print-certs Bedrock-Atlas-<versión>.apk
+gh variable set ANDROID_CERT_SHA256 --body "<huella>"
+```
+
+(O en la página: **Settings → Secrets and variables → Actions → Variables**.)
+
 **Si se pierde la llave**, las versiones nuevas ya no se pueden instalar encima: quien tenga la app tendría que desinstalarla, y al desinstalar se borran sus datos del teléfono (lo que ya se sincronizó con la PC se recupera). Por eso el script deja la llave fuera del repositorio, con su archivo de claves al lado, y pide hacer un respaldo. `.gitignore` deja fuera `*.jks`, `*.keystore` y `keystore.properties`.
 
 ### Crear la llave (una vez)
@@ -140,8 +149,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\android-signing-setup.ps1
 1. Busca el `keytool` de Android Studio (`jbr\bin`) o el de `JAVA_HOME`.
 2. Pregunta dónde guardar la llave; sugiere `OneDrive\Bedrock Atlas\Firma de Android` (o Documentos si no hay OneDrive) y no acepta una carpeta dentro del repositorio.
 3. Crea `bedrock-atlas-release.jks` (RSA de 4096 bits, unos 27 años de validez) con una contraseña de 32 letras y números al azar, y al lado `bedrock-atlas-release-claves.txt` con el alias, la contraseña y la huella SHA-256. **Nunca muestra la contraseña.**
-4. Sube los cuatro secretos:
-   - **Con la herramienta `gh` instalada y con sesión**, solo (`gh secret set`).
+4. Si el repositorio ya tiene los secretos de la firma, avisa, dice si la llave es la misma de las versiones publicadas (según `ANDROID_CERT_SHA256`) y no los reemplaza hasta que escribas `REEMPLAZAR`.
+5. Sube los cuatro secretos y la huella:
+   - **Con la herramienta `gh` instalada y con sesión**, solo (`gh secret set` y `gh variable set`).
    - **Sin `gh`** (o sin sesión): explica cómo instalarla (`winget install GitHub.cli`, abrir otra ventana de PowerShell y `gh auth login`) y, mientras tanto, guía para pegarlos a mano en GitHub (el repositorio → **Settings → Secrets and variables → Actions → New repository secret**): abre esa página si quieres y copia cada valor al portapapeles, uno por uno, cuando presionas Enter. Al final limpia el portapapeles.
 
 Si ya hay una llave en la carpeta elegida, la usa y no crea otra: volver a correrlo sirve para subir los secretos otra vez (por ejemplo, después de instalar `gh`).

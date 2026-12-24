@@ -22,6 +22,7 @@
     "start": "npm run build:ui && electron .",
     "smoke": "npm run build:ui && electron . --smoke",
     "dist": "npm run build:ui && electron-builder --win --publish never",
+    "i18n": "node scripts/i18n.mjs",
     "icon": "node build/make-icon.mjs",
     "android:sync": "node app/mobile/android.mjs sync",
     "android:build": "node app/mobile/android.mjs build",

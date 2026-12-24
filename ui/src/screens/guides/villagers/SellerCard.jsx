@@ -2,8 +2,10 @@
 
 import { PixelIcon } from '../../../map/icons.jsx';
 import { WANDERING_TRADER, jobInfo, sellerName } from '../../../../../core/guides/villagers/jobs.mjs';
+import { inSentence } from '../../../../../core/guides/names.mjs';
 import { mergeLevels } from '../../../../../core/guides/villagers/text.mjs';
 import { BlockRecipe, TradeRow, jobRows } from './parts.jsx';
+import { t } from '../../../../../core/i18n/index.mjs';
 
 /**
  * @param {{
@@ -14,7 +16,7 @@ import { BlockRecipe, TradeRow, jobRows } from './parts.jsx';
  */
 export default function SellerCard({ seller, tagOf, recipe = false, easy = false, goTo }) {
   const { job } = seller;
-  const walker = job === WANDERING_TRADER.id;
+  const walker = job === WANDERING_TRADER().id;
   return (
     <article className="guide-card">
       <header className="villagers-seller">
@@ -23,7 +25,7 @@ export default function SellerCard({ seller, tagOf, recipe = false, easy = false
         </span>
         <div>
           <h3 className="guide-subtitle">{sellerName(job)}</h3>
-          <p className="villagers-note">{walker ? 'Llega solo; no tiene bloque ni niveles.' : `Su bloque: ${jobInfo(job).block.name.toLowerCase()}.`}</p>
+          <p className="villagers-note">{walker ? t('Llega solo; no tiene bloque ni niveles.') : t('Su bloque: {name}.', { name: inSentence(jobInfo(job).block.name) })}</p>
         </div>
       </header>
       <ul className="villagers-trades">
@@ -33,18 +35,18 @@ export default function SellerCard({ seller, tagOf, recipe = false, easy = false
       </ul>
       {recipe && !walker && (
         <section>
-          <h4 className="villagers-small-title">Cómo se fabrica su bloque</h4>
+          <h4 className="villagers-small-title">{t('Cómo se fabrica su bloque')}</h4>
           <BlockRecipe job={job} />
         </section>
       )}
       <div className="villagers-actions">
         {!walker && (
           <button type="button" className="btn btn-sm" onClick={() => goTo('how', { job })}>
-            Cómo conseguirlo
+            {t('Cómo conseguirlo')}
           </button>
         )}
         <button type="button" className="btn btn-sm btn-outline" onClick={() => goTo('jobs', { job })}>
-          Todo lo que ofrece
+          {t('Todo lo que ofrece')}
         </button>
       </div>
     </article>

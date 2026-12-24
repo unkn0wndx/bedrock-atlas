@@ -21,22 +21,24 @@ import { createPortSync } from '../../core/sync/port-sync.mjs';
 import { loadEngine, toSeed } from '../../engine/index.mjs';
 import { MOBILE_METHODS } from './methods.mjs';
 import { PHONE_FOLDER } from './sync-folder.mjs';
+import { perLanguage, t } from '../../core/i18n/index.mjs';
 
 /** Mensajes de lo que no está en el teléfono. Los ve el usuario. */
-export const UNAVAILABLE = Object.freeze({
-  localWorlds: 'En el teléfono no se buscan mundos de la PC. Agrega el mundo escribiendo su semilla.',
-  worldFiles: 'Exportar e importar archivos .atlas.json todavía no está en el teléfono. Hazlo desde la app de la PC.',
-  backups: 'Los respaldos en una carpeta solo están en la app de la PC. En el teléfono tus datos se guardan dentro de la app.',
-  dialogs: 'En el teléfono solo se elige la carpeta de sincronización (Ajustes → Sincronización).',
-  showInFolder: 'En el teléfono no hay explorador de archivos.',
-  google: 'Conectar con Google solo funciona en la app del teléfono.',
-  updates: 'La app del teléfono se actualiza instalando la versión nueva.',
-});
+export const UNAVAILABLE = perLanguage(() => Object.freeze({
+  localWorlds: t('En el teléfono no se buscan mundos de la PC. Agrega el mundo escribiendo su semilla.'),
+  worldFiles: t('Exportar e importar archivos .atlas.json todavía no está en el teléfono. Hazlo desde la app de la PC.'),
+  backups: t('Los respaldos en una carpeta solo están en la app de la PC. En el teléfono tus datos se guardan dentro de la app.'),
+  dialogs: t('En el teléfono solo se elige la carpeta de sincronización (Ajustes → Sincronización).'),
+  showInFolder: t('En el teléfono no hay explorador de archivos.'),
+  google: t('Conectar con Google solo funciona en la app del teléfono.'),
+  updates: t('La app del teléfono se actualiza instalando la versión nueva.'),
+}));
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-const unavailable = (message) => async () => {
-  throw new Error(message);
+/** @param {keyof ReturnType<typeof UNAVAILABLE>} what  el mensaje se busca al fallar: el idioma puede cambiar */
+const unavailable = (what) => async () => {
+  throw new Error(UNAVAILABLE()[what]);
 };
 
 /**
@@ -45,7 +47,7 @@ const unavailable = (message) => async () => {
  *   now?: () => Date,
  *   appVersion?: string,
  *   platform?: 'android',
- *   dataDir?: string,
+ *   dataDir?: () => string,
  *   getEngine?: () => Promise<any>,
  *   safetyCopy?: ((kind: 'pre-migration'|'pre-gen-change'|'pre-sync'|'pre-delete') => Promise<void>)|null,
  *   migrations?: readonly import('../../core/db/migrations.mjs').Migration[],
@@ -70,7 +72,7 @@ export async function createMobileServices({
   now = () => new Date(),
   appVersion = '0.0.0',
   platform = 'android',
-  dataDir = 'Almacenamiento privado de la app',
+  dataDir = () => t('Almacenamiento privado de la app'),
   getEngine: loadEngineFn = loadEngine,
   safetyCopy = null,
   migrations = MIGRATIONS,
@@ -79,11 +81,11 @@ export async function createMobileServices({
   device = null,
   syncTiming = {},
 } = /** @type {any} */ ({})) {
-  if (!db) throw new Error('Falta la base de datos');
+  if (!db) throw new Error(t('Falta la base de datos'));
   const latestSchema = migrations[migrations.length - 1].version;
   // Sin un id guardado fuera de la base no se sincroniza: dos dispositivos con el mismo id se pisarían.
   const deviceId = isDeviceId(device?.id) ? device.id : null;
-  const settingsDefaults = { backupFolder: '', deviceName: cleanDeviceName(device?.name, 'Teléfono') };
+  const settingsDefaults = { backupFolder: '', deviceName: cleanDeviceName(device?.name, t('Teléfono')) };
 
   let enginePromise = null;
   const getEngine = () => {
@@ -112,7 +114,7 @@ export async function createMobileServices({
 
   const version = getSchemaVersion(db);
   if (version > latestSchema) {
-    throw new Error('Tus datos son de una versión más nueva de la app. Actualízala para abrirlos.');
+    throw new Error(t('Tus datos son de una versión más nueva de la app. Actualízala para abrirlos.'));
   }
   if (version > 0 && version < latestSchema && safetyCopy) {
     // Base con datos y esquema viejo: copia antes de migrar (como el respaldo pre-migration del escritorio).
@@ -123,7 +125,7 @@ export async function createMobileServices({
   /** @type {import('../../core/db/repositories.mjs').Repositories|null} */
   let repos = createRepositories(db, { now, settingsDefaults });
   const r = () => {
-    if (!repos) throw new Error('La base de datos está cerrada');
+    if (!repos) throw new Error(t('La base de datos está cerrada'));
     return repos;
   };
 
@@ -150,10 +152,10 @@ export async function createMobileServices({
     });
 
   async function assertGenVersion(name) {
-    if (typeof name !== 'string' || !name) throw new Error('Falta la versión de generación');
+    if (typeof name !== 'string' || !name) throw new Error(t('Falta la versión de generación'));
     const engine = await getEngine();
     if (!engine.versions.some((v) => v.name === name)) {
-      throw new Error(`La generación "${name}" no existe. Elige una de la lista.`);
+      throw new Error(t('La generación "{name}" no existe. Elige una de la lista.', { name }));
     }
   }
 
@@ -176,29 +178,29 @@ export async function createMobileServices({
           return {
             version: appVersion,
             newestGenVersion: engine.versions[engine.versions.length - 1].name,
-            dataDir,
+            dataDir: dataDir(),
             platform,
             capabilities: { ...MOBILE_CAPABILITIES, googleDrive: Boolean(deviceId && google) },
           };
         }),
-      showInFolder: unavailable(UNAVAILABLE.showInFolder),
+      showInFolder: unavailable('showInFolder'),
     },
 
     updates: {
       status: unsupportedUpdates,
       check: unsupportedUpdates,
-      install: unavailable(UNAVAILABLE.updates),
+      install: unavailable('updates'),
     },
 
     worlds: {
       list: () => exclusive(async () => r().worlds.list()),
       get: (id) => exclusive(async () => r().worlds.get(id)),
-      detectLocal: unavailable(UNAVAILABLE.localWorlds),
+      detectLocal: unavailable('localWorlds'),
 
       add: (input) =>
         afterChange(exclusive(async () => {
-          if (!isObject(input)) throw new Error('Mundo: faltan los datos');
-          if (input.seed == null || String(input.seed).trim() === '') throw new Error('Falta la semilla');
+          if (!isObject(input)) throw new Error(t('Mundo: faltan los datos'));
+          if (input.seed == null || String(input.seed).trim() === '') throw new Error(t('Falta la semilla'));
           const engine = await getEngine();
           const seed = toSeed(input.seed).toString();
           let genVersion = input.genVersion;
@@ -215,7 +217,7 @@ export async function createMobileServices({
         afterChange(exclusive(async () => {
           const rep = r();
           const world = rep.worlds.get(id);
-          if (!world) throw new Error('No existe ese mundo');
+          if (!world) throw new Error(t('No existe ese mundo'));
           if (isObject(patch) && patch.genVersion !== undefined && patch.genVersion !== world.genVersion) {
             await assertGenVersion(patch.genVersion);
             if (safetyCopy) await safetyCopy('pre-gen-change');
@@ -230,14 +232,14 @@ export async function createMobileServices({
           try {
             if (safetyCopy) await safetyCopy('pre-delete');
           } catch (error) {
-            throw new Error(`No se borró «${world.name}»: antes de borrar un mundo se guarda una copia y no se pudo. ${error.message}`, { cause: error });
+            throw new Error(t('No se borró «{name}»: antes de borrar un mundo se guarda una copia y no se pudo. {message}', { name: world.name, message: error.message }), { cause: error });
           }
           r().worlds.remove(id);
         })),
 
-      export: unavailable(UNAVAILABLE.worldFiles),
-      previewImport: unavailable(UNAVAILABLE.worldFiles),
-      import: unavailable(UNAVAILABLE.worldFiles),
+      export: unavailable('worldFiles'),
+      previewImport: unavailable('worldFiles'),
+      import: unavailable('worldFiles'),
     },
 
     marks: {
@@ -278,22 +280,22 @@ export async function createMobileServices({
     },
 
     backups: {
-      status: unavailable(UNAVAILABLE.backups),
-      list: unavailable(UNAVAILABLE.backups),
-      create: unavailable(UNAVAILABLE.backups),
-      restore: unavailable(UNAVAILABLE.backups),
+      status: unavailable('backups'),
+      list: unavailable('backups'),
+      create: unavailable('backups'),
+      restore: unavailable('backups'),
     },
 
     sync: {
       status: async () => sync.status(),
       now: () => sync.now(),
-      connectGoogle: unavailable(UNAVAILABLE.google),
+      connectGoogle: unavailable('google'),
     },
 
     settings: {
       get: () => exclusive(async () => r().settings.get()),
       set: async (patch) => {
-        if (isObject(patch) && patch.backupFolder !== undefined) throw new Error(UNAVAILABLE.backups);
+        if (isObject(patch) && patch.backupFolder !== undefined) throw new Error(UNAVAILABLE().backups);
         // La carpeta de sincronización es el permiso que dio el selector de Android (content://…), o Google Drive.
         if (isObject(patch) && typeof patch.syncFolder === 'string') await sync.checkFolder(patch.syncFolder.trim());
         return exclusive(async () => {
@@ -305,9 +307,9 @@ export async function createMobileServices({
     },
 
     dialog: {
-      pickFolder: unavailable(UNAVAILABLE.dialogs),
-      saveFile: unavailable(UNAVAILABLE.dialogs),
-      openFile: unavailable(UNAVAILABLE.dialogs),
+      pickFolder: unavailable('dialogs'),
+      saveFile: unavailable('dialogs'),
+      openFile: unavailable('dialogs'),
     },
 
     /**
@@ -341,11 +343,11 @@ export async function createMobileServices({
 export async function dispatch(services, name, args = []) {
   // Solo los métodos del contrato que tiene el teléfono: nada de llegar a close() ni a
   // propiedades heredadas.
-  if (!MOBILE_METHODS.includes(name)) throw new Error(`Esta función no está disponible (${name}).`);
+  if (!MOBILE_METHODS.includes(name)) throw new Error(t('Esta función no está disponible ({name}).', { name }));
   const [ns, fn] = name.split('.');
   const target = Object.hasOwn(services, ns) ? services[ns] : null;
   if (!target || !Object.hasOwn(target, fn) || typeof target[fn] !== 'function') {
-    throw new Error(`Esta función no está disponible (${name}).`);
+    throw new Error(t('Esta función no está disponible ({name}).', { name }));
   }
   return target[fn](...(Array.isArray(args) ? args : []));
 }

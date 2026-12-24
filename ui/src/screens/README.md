@@ -11,13 +11,13 @@ Props que recibe cada pantalla:
 | Mis mundos | `WorldsScreen.jsx` | `{ worlds, currentWorldId, params, onOpenWorld, onNavigate, onWorldsChanged }` |
 | Respaldos | `BackupsScreen.jsx` | `{ world, settings, onNavigate, onBackupsChanged, onDataRestored, dataVersion }` |
 | Guía | `GuideScreen.jsx` | `{ world, page, params, returnTo, onNavigate, dataVersion }` |
-| Ajustes | `SettingsScreen.jsx` | `{ settings, onSettingsChanged, onNavigate }` |
+| Ajustes | `SettingsScreen.jsx` | `{ settings, onSettingsChanged, onBackupsChanged, onNavigate }` |
 
 - `world` es un `World` de `core/api/contract.mjs` (o `null` si todavía no hay mundos).
 - `dataVersion` es un número que sube cuando una sincronización con otros dispositivos trajo cambios (ADR 0009): la pantalla vuelve a pedir sus datos sin vaciarse. Es opcional.
-- `onSettingsChanged(settings)` (Mapa y Ajustes): avisa al armazón que un ajuste cambió. El mapa lo usa para "Chunks de slimes", que se puede prender desde sus filtros. Es opcional.
+- `onSettingsChanged(settings)` (Mapa y Ajustes): avisa al armazón que un ajuste cambió. El mapa lo usa para "Chunks de slimes" y "Relieve", que se pueden prender desde sus filtros. Es opcional.
 - Los diálogos de Mis mundos están en `dialogs/`: agregar y editar comparten los campos (`WorldFields.jsx`) y la revisión (`world-form.js`, sin DOM). Un botón que abre un menú corto se hace con `MenuButton` (`ui/src/components/MenuButton.jsx`): `{ label, text, icon, items: [{ id, label, icon, danger?, onSelect }] }`.
-- En los textos se dice "semilla", como en el juego.
+- En los textos se dice "semilla", como en el juego. Todos pasan por `t()`, `tn()` o, si llevan negritas o enlaces adentro, `tRich()` (`ui/src/components/rich-text.js`), en frases completas (ADR 0021). Al cambiar de idioma, `App.jsx` vuelve a montar la pantalla, salvo Ajustes y Respaldos.
 - `onNavigate(screen, to?)` cambia de pantalla: `'home' | 'map' | 'worlds' | 'backups' | 'guide' | 'settings'`. `to` es opcional:
   - `page` y `params`: qué se abre dentro de la Guía (`{ page: 'potions', params: { effect: 'fire_resistance' } }`). En Mis mundos, `params: { open: 'add' }` abre "Agregar mundo".
   - `intent`: qué hace el mapa al abrir (`INTENT_TYPES` de `ui/src/map/map-intent.mjs`): una herramienta, un lugar, un diálogo, los filtros, una capa… Se hace una sola vez, en `runIntent` de `MapScreen.jsx`; si el motor o la base fallan, o se cambia de dimensión antes, se suelta.

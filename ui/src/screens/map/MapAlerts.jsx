@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../map/icons.jsx';
 import { rescueFocus } from './rescue-focus.js';
+import { t } from '../../../../core/i18n/index.mjs';
 
 function Alert({ text, onRetry, onClose }) {
   const [busy, setBusy] = useState(false);
@@ -19,10 +20,10 @@ function Alert({ text, onRetry, onClose }) {
       <span className="map-alert-text">{text}</span>
       {onRetry && (
         <button type="button" className="map-btn-secondary" aria-disabled={busy || undefined} onClick={retry}>
-          {busy ? 'Reintentando…' : 'Reintentar'}
+          {busy ? t('Reintentando…') : t('Reintentar')}
         </button>
       )}
-      <button type="button" className="map-icon-btn" aria-label="Cerrar aviso" title="Cerrar" onClick={onClose}>
+      <button type="button" className="map-icon-btn" aria-label={t('Cerrar aviso')} title={t('Cerrar')} onClick={onClose}>
         <Icon name="close" size={18} />
       </button>
     </div>

@@ -167,27 +167,14 @@ test('close() cierra también las consultas preparadas', () => {
 
 test('sin OPFS (como en Node) avisa en español en vez de romperse', async () => {
   const fake = { ...sqlite3, installOpfsSAHPoolVfs: undefined };
-  await assert.rejects(openPersistentDatabase(fake), /no permite guardar la base de datos/);
+  await assert.rejects(openPersistentDatabase(fake, { supported: true }), /no permite guardar la base de datos/);
+  // Un WebView viejo sí trae la función, pero no los archivos que necesita.
+  await assert.rejects(openPersistentDatabase({ ...sqlite3, installOpfsSAHPoolVfs: () => assert.fail('no se intenta') }), /Actualiza "Android System WebView"/);
 });
 
-test('copias internas: el nombre lleva el tipo y la fecha, y se quedan las más nuevas de cada tipo', () => {
-  assert.equal(safetyStamp(new Date('2026-12-22T21:05:00.123Z')), '20261222T210500123Z');
-  assert.equal(safetyFileName('pre-sync', '20261222T210500123Z'), '/atlas-pre-sync-20261222T210500123Z.db');
-  assert.deepEqual(parseSafetyFileName('/atlas-pre-gen-change-20261222T210500123Z.db'), { kind: 'pre-gen-change', stamp: '20261222T210500123Z' });
-  assert.deepEqual(parseSafetyFileName('/atlas-pre-gen-change.db'), { kind: 'pre-gen-change', stamp: null }, 'el nombre de antes');
-  for (const name of ['/atlas.db', '/atlas.db-journal', '/atlas-pre-otra.db', 'atlas-pre-sync.db']) assert.equal(parseSafetyFileName(name), null, name);
-
-  const names = ['/atlas.db', '/atlas-pre-gen-change.db', ...[1, 2, 3, 4].map((m) => `/atlas-pre-sync-2026122${m}T210500000Z.db`)];
-  assert.deepEqual(safetyCopiesToRemove(names, 'pre-sync', 3), ['/atlas-pre-sync-20261221T210500000Z.db']);
-  assert.deepEqual(safetyCopiesToRemove(names, 'pre-gen-change', 3), []);
-  assert.deepEqual(safetyCopiesToRemove([...names, '/atlas-pre-gen-change-20261222T000000000Z.db'], 'pre-gen-change', 1), ['/atlas-pre-gen-change.db']);
-  assert.equal(SAFETY_KEEP['pre-sync'], 3);
-});
-
-test('safetyCopy guarda la base en el almacenamiento y borra las copias que sobran', async () => {
-  // Un almacenamiento de mentira con la forma del de opfs-sahpool; la base es la de verdad, en memoria.
-  const files = new Map();
-  const pool = {
+/** Un almacenamiento de mentira con la forma del de opfs-sahpool; la base es la de verdad, en memoria. */
+function fakePool(files = new Map()) {
+  return {
     reserveMinimumCapacity: async () => 16,
     OpfsSAHPoolDb: class extends sqlite3.oo1.DB {
       constructor() {
@@ -198,8 +185,57 @@ test('safetyCopy guarda la base en el almacenamiento y borra las copias que sobr
     getFileNames: () => ['/atlas.db', ...files.keys()],
     unlink: (name) => files.delete(name),
   };
+}
+const busy = () => Object.assign(new Error('Access Handles cannot be created if there is another open Access Handle'), { name: 'NoModificationAllowedError' });
+
+test('si el almacenamiento está ocupado vuelve a intentar, y nunca deja que se borre', async () => {
+  const calls = [];
+  const install = async (options) => {
+    calls.push(options);
+    if (calls.length < 3) throw busy();
+    return fakePool();
+  };
+  const store = await openPersistentDatabase({ ...sqlite3, installOpfsSAHPoolVfs: install }, { supported: true, retryDelays: [0, 0, 0] });
+  store.conn.close();
+  assert.equal(calls.length, 3);
+  for (const options of calls) {
+    assert.equal(options.preserveOnInitFailure, true, 'sin esto, sqlite-wasm borra la carpeta con la base y sus copias');
+    assert.equal(options.forceReinitIfPreviouslyFailed, true, 'sin esto, cada intento repite el primer error');
+  }
+});
+
+test('si sigue ocupado dice qué hacer; con otro error, cuál fue', async () => {
+  const open = (error) =>
+    openPersistentDatabase({ ...sqlite3, installOpfsSAHPoolVfs: () => Promise.reject(error) }, { supported: true, retryDelays: [0] });
+  await assert.rejects(open(busy()), /ya está abierta en otra ventana.*«Reintentar»/);
+  await assert.rejects(open(new Error('disco lleno')), /No se pudo abrir el almacenamiento de la app: disco lleno/);
+});
+
+test('copias internas: el nombre lleva el tipo y la fecha, y se quedan las más nuevas de cada tipo', () => {
+  assert.equal(safetyStamp(new Date('2026-12-22T21:05:00.123Z')), '20261222T210500123Z');
+  assert.equal(safetyFileName('pre-sync', '20261222T210500123Z'), '/atlas-pre-sync-20261222T210500123Z.db');
+  assert.deepEqual(parseSafetyFileName('/atlas-pre-gen-change-20261222T210500123Z.db'), { kind: 'pre-gen-change', stamp: '20261222T210500123Z' });
+  assert.deepEqual(parseSafetyFileName('/atlas-pre-gen-change.db'), { kind: 'pre-gen-change', stamp: null }, 'el nombre de antes');
+  for (const name of ['/atlas.db', '/atlas.db-journal', '/atlas-pre-otra.db', 'atlas-pre-sync.db']) assert.equal(parseSafetyFileName(name), null, name);
+
+  const names = ['/atlas.db', '/atlas-pre-gen-change.db', ...[1, 2, 3, 4].map((m) => `/atlas-pre-sync-2026122${m}T210500000Z.db`)];
+  const sync = (day) => `/atlas-pre-sync-202612${day}T210500000Z.db`;
+  assert.deepEqual(safetyCopiesToRemove(names, 'pre-sync', 3, sync(24)), [sync(21)]);
+  assert.deepEqual(safetyCopiesToRemove(names, 'pre-gen-change', 3, '/atlas-pre-gen-change.db'), []);
+  const change = '/atlas-pre-gen-change-20261222T000000000Z.db';
+  assert.deepEqual(safetyCopiesToRemove([...names, change], 'pre-gen-change', 1, change), ['/atlas-pre-gen-change.db']);
+
+  // Con el reloj atrasado, la recién hecha parece la más vieja: no se borra, ni tampoco las que parecen del futuro.
+  assert.deepEqual(safetyCopiesToRemove([...names, sync('01')], 'pre-sync', 3, sync('01')), []);
+  assert.deepEqual(safetyCopiesToRemove([...names, sync('01'), sync('02')], 'pre-sync', 1, sync('02')), [sync('01')]);
+  assert.equal(SAFETY_KEEP['pre-sync'], 3);
+});
+
+test('safetyCopy guarda la base en el almacenamiento y borra las copias que sobran', async () => {
+  const files = new Map();
+  const pool = fakePool(files);
   let t = Date.UTC(2026, 11, 22, 21, 5);
-  const store = await openPersistentDatabase({ ...sqlite3, installOpfsSAHPoolVfs: async () => pool }, { now: () => new Date(t) });
+  const store = await openPersistentDatabase({ ...sqlite3, installOpfsSAHPoolVfs: async () => pool }, { now: () => new Date(t), supported: true });
   migrate(store.conn);
   store.conn.prepare("INSERT INTO world (id, name, seed, platform, gen_version, created_at, updated_at) VALUES ('w', 'Isla', '1', 'xbox', '1.21.60', 'x', 'x')").run();
   for (let i = 0; i < 5; i++) {

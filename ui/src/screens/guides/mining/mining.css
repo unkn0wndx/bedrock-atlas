@@ -1,9 +1,5 @@
 /* A qué altura minar. Lo común de las guías está en ../kit/guides.css. */
 
-.mining-ores {
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
-}
-
 .mining-ores .slot-item {
   justify-content: flex-start;
   padding: 4px 0;
@@ -18,7 +14,7 @@
 
 @media (min-width: 1000px) {
   .mining-ores {
-    grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 
   .mining-layout {
@@ -30,6 +26,13 @@
   .mining-heights {
     grid-column: 2;
     grid-row: 1 / span 2;
+  }
+}
+
+/* Los diez en un renglón, cuando cabe el nombre de cada uno. */
+@media (min-width: 1280px) {
+  .mining-ores {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
   }
 }
 
@@ -102,7 +105,7 @@
 .mining-facts > div,
 .mining-ranges dl > div {
   display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
+  grid-template-columns: 92px minmax(0, 1fr);
   gap: 12px;
   padding: 10px 0;
   border-top: 1px solid var(--line);
@@ -110,7 +113,9 @@
 
 .mining-facts dt,
 .mining-ranges dt {
+  min-width: 0;
   color: var(--muted);
+  overflow-wrap: break-word;
 }
 
 .mining-facts dd,
@@ -389,6 +394,9 @@
 .mining-list-name {
   font-weight: 500;
   line-height: 1.25;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .mining-list li[data-picked] .mining-list-name {
@@ -397,8 +405,9 @@
 
 .mining-list-level {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 0 6px;
   color: var(--muted);
   font-size: 12px;
 }

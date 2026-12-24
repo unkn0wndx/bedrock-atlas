@@ -3,24 +3,18 @@
 import { ANVIL_LIMIT, mergeEnchants, searchOrders } from './anvil.mjs';
 import { BOOK_SOURCES, ENCHANTMENTS, ITEMS } from './data.mjs';
 import { inVersion } from '../version.mjs';
+import { t } from '../../i18n/index.mjs';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 
 /** "Filo V"; los de un solo nivel van sin número, como en el juego. */
 export function enchantLabel(id, level) {
-  const { name, max } = ENCHANTMENTS[id];
+  const { name, max } = ENCHANTMENTS()[id];
   return max === 1 ? name : `${name} ${ROMAN[level]}`;
 }
 
 export function levelLabel(level) {
   return ROMAN[level];
-}
-
-/** "a, b y c" ("e" antes de un sonido de i). */
-export function joinNames(names) {
-  if (names.length < 2) return names.join('');
-  const last = names.at(-1);
-  return `${names.slice(0, -1).join(', ')} ${/^h?i(?!e)/i.test(last) ? 'e' : 'y'} ${last}`;
 }
 
 /**
@@ -44,7 +38,7 @@ export function joinNames(names) {
 
 /** Cuántos libros del nivel que se encuentra hacen falta para uno de `level`. */
 export function booksFor(id, level) {
-  const found = Math.min(level, ENCHANTMENTS[id].bookMax ?? level);
+  const found = Math.min(level, ENCHANTMENTS()[id].bookMax ?? level);
   return { level: found, amount: 2 ** (level - found) };
 }
 
@@ -53,7 +47,7 @@ export function booksFor(id, level) {
  * no hay nada que juntar, o si los pasos ya incluyen armarlo (`bookMax`).
  */
 export function maxMade(id, level) {
-  return ENCHANTMENTS[id].bookMax ? 0 : level - 1;
+  return ENCHANTMENTS()[id].bookMax ? 0 : level - 1;
 }
 
 /**
@@ -69,7 +63,7 @@ export function anvilPlan(picks, uses = 0, made = {}) {
   if (!ids.length) return null;
   const books = ids.flatMap((id) => {
     const { level, amount } = booksFor(id, picks[id]);
-    const book = { id, level, value: ENCHANTMENTS[id].book * level, uses: made[id] ?? 0, copy: amount > 1 };
+    const book = { id, level, value: ENCHANTMENTS()[id].book * level, uses: made[id] ?? 0, copy: amount > 1 };
     return Array.from({ length: amount }, () => book);
   });
   const find = searchOrders(books, { uses });
@@ -112,7 +106,7 @@ function whatToDrop(ids, books, find) {
     if (options.length && out.length < options[0].ids.length) options.length = 0;
     options.push({ ids: out, total: order.total });
   }
-  const curses = (o) => o.ids.filter((id) => ENCHANTMENTS[id].curse).length;
+  const curses = (o) => o.ids.filter((id) => ENCHANTMENTS()[id].curse).length;
   return options.sort((a, b) => curses(b) - curses(a) || a.total - b.total);
 }
 
@@ -123,9 +117,9 @@ function whatToDrop(ids, books, find) {
  */
 export function booksNeeded(picks, version) {
   return Object.entries(picks).map(([id, level]) => {
-    const e = ENCHANTMENTS[id];
+    const e = ENCHANTMENTS()[id];
     const need = booksFor(id, level);
-    const { note, unsold, places } = BOOK_SOURCES[e.source];
+    const { note, unsold, places } = BOOK_SOURCES()[e.source];
     const sold = inVersion({ since: e.soldSince }, version);
     return {
       id,
@@ -133,7 +127,7 @@ export function booksNeeded(picks, version) {
       amount: need.amount,
       // La mesa no da todos los niveles más altos (Carga rápida III, por ejemplo): siempre se
       // llega juntando iguales.
-      note: e.source === 'common' && need.level > 1 ? 'De un bibliotecario, o de la mesa juntando iguales.' : sold ? note : unsold,
+      note: e.source === 'common' && need.level > 1 ? t('De un bibliotecario, o de la mesa juntando iguales.') : sold ? note : unsold,
       places: places.filter((p) => inVersion(p, version) && (sold || p.id !== 'village')).map(({ kind, id: place, dim }) => ({ kind, id: place, dim })),
     };
   });
@@ -141,5 +135,5 @@ export function booksNeeded(picks, version) {
 
 /** El nombre del objeto con su artículo, para un paso: "la espada". */
 export function pieceName(itemId) {
-  return ITEMS[itemId].piece;
+  return ITEMS()[itemId].piece;
 }

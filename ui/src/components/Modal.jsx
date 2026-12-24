@@ -1,10 +1,11 @@
 // Diálogo modal con <dialog>.showModal(): el resto de la app queda inerte, Escape (o "atrás"
 // en el teléfono) cierra, el foco se queda dentro (Tab y Mayús+Tab dan la vuelta) y al cerrar
-// vuelve a donde estaba.
+// vuelve a donde estaba. Con algo escrito (`dirty`), antes de cerrar pregunta si se descarta.
 
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useBackHandler } from './back-button.js';
 import Icon from './Icon.jsx';
+import { t } from '../../../core/i18n/index.mjs';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -16,18 +17,59 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  *   lead?: import('react').ReactNode,
  *   showClose?: boolean,         botón X arriba a la derecha
  *   busy?: boolean,              mientras trabaja, Escape y la X no cierran
+ *   dirty?: boolean,             hay algo escrito: Escape, Atrás y la X preguntan antes de cerrar
+ *   wide?: boolean,              para una imagen
  *   initialFocus?: string,       selector del elemento que recibe el foco al abrir
  *   children: import('react').ReactNode,
  * }} props
  */
-export default function Modal({ open, onClose, title, lead, showClose = false, busy = false, initialFocus, children }) {
+export default function Modal({ open, onClose, title, lead, showClose = false, busy = false, dirty = false, wide = false, initialFocus, children }) {
   const ref = useRef(null);
   const returnFocus = useRef(null);
+  const [asking, setAsking] = useState(false); // «¿Descartar lo que escribiste?»
+  const keepRef = useRef(null);
+  const writingAt = useRef(null);
   const titleId = useId();
   const leadId = useId();
-  useBackHandler(open, () => {
-    if (!busy) onClose();
-  });
+
+  /** Escape, Atrás y la X. En la pregunta, regresan a lo que se estaba escribiendo. */
+  function requestClose() {
+    if (busy) return;
+    if (asking) keepWriting();
+    else if (dirty) {
+      writingAt.current = document.activeElement;
+      setAsking(true);
+    } else onClose();
+  }
+
+  function keepWriting() {
+    setAsking(false);
+    requestAnimationFrame(() => restoreFocus(writingAt.current));
+  }
+
+  useBackHandler(open, requestClose);
+
+  useEffect(() => {
+    if (!open) setAsking(false);
+  }, [open]);
+  useEffect(() => {
+    if (asking) keepRef.current?.focus();
+  }, [asking]);
+
+  // En todo el documento: al trabajar, el botón con el foco se desactiva y la tecla ya no llega al
+  // diálogo. Y no basta con cancelar `cancel`: al segundo Escape seguido, Chromium cierra igual.
+  const onEscape = useRef(requestClose);
+  onEscape.current = requestClose;
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      if (!event.repeat) onEscape.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open]);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -53,7 +95,19 @@ export default function Modal({ open, onClose, title, lead, showClose = false, b
 
   function onCancel(event) {
     event.preventDefault(); // React decide cuándo se cierra
-    if (!busy) onClose();
+    requestClose();
+  }
+
+  /** Si el navegador lo cerró de todos modos, se vuelve a abrir: si no, quedaría cerrado para siempre. */
+  function onNativeClose() {
+    const dialog = ref.current;
+    if (!open || !dialog || dialog.open) return;
+    if (!busy && !dirty) {
+      onClose();
+      return;
+    }
+    dialog.showModal();
+    if (!busy) setAsking(true);
   }
 
   function onKeyDown(event) {
@@ -75,27 +129,48 @@ export default function Modal({ open, onClose, title, lead, showClose = false, b
   }
 
   return (
-    <dialog ref={ref} className="modal" aria-labelledby={titleId} aria-describedby={lead ? leadId : undefined} onCancel={onCancel} onKeyDown={onKeyDown}>
+    <dialog
+      ref={ref}
+      className={wide ? 'modal modal-wide' : 'modal'}
+      aria-labelledby={titleId}
+      aria-describedby={lead && !asking ? leadId : undefined}
+      onCancel={onCancel}
+      onClose={onNativeClose}
+      onKeyDown={onKeyDown}
+    >
       {open && (
         <>
           <div className="modal-head">
             <div className="modal-head-text">
               <h1 id={titleId} className="modal-title">
-                {title}
+                {asking ? t('¿Descartar lo que escribiste?') : title}
               </h1>
-              {lead && (
+              {lead && !asking && (
                 <p id={leadId} className="modal-lead">
                   {lead}
                 </p>
               )}
             </div>
             {showClose && (
-              <button type="button" className="btn-icon modal-close" aria-label="Cerrar" onClick={onClose} disabled={busy}>
+              <button type="button" className="btn-icon modal-close" aria-label={t('Cerrar')} onClick={requestClose} disabled={busy} hidden={asking}>
                 <Icon name="close" strokeWidth={2} />
               </button>
             )}
           </div>
-          {children}
+          {asking && (
+            <div className="modal-actions">
+              <button type="button" className="btn btn-outline" ref={keepRef} onClick={keepWriting} aria-describedby={titleId}>
+                {t('Seguir escribiendo')}
+              </button>
+              <button type="button" className="btn btn-danger" onClick={onClose}>
+                {t('Descartar')}
+              </button>
+            </div>
+          )}
+          {/* Escondido, no quitado: lo escrito sigue ahí. */}
+          <div className="modal-content" hidden={asking}>
+            {children}
+          </div>
         </>
       )}
     </dialog>

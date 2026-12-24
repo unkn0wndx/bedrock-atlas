@@ -32,6 +32,7 @@ import { API_METHODS } from '../../core/api/contract.mjs';
 import { createQuitFlow } from './quit.mjs';
 import { openWithRecovery } from './recover-database.mjs';
 import { createUpdater } from './updater.mjs';
+import { resolveLanguage, t, useLanguage } from '../../core/i18n/index.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
@@ -43,7 +44,8 @@ const GOOGLE_AUTH_FILE = join(ROOT, 'platform', 'desktop', 'google-auth.mjs');
 const GOOGLE_CLIENT_FILE = join(ROOT, 'platform', 'desktop', 'google-client.json');
 const PRELOAD = join(HERE, 'preload.cjs');
 
-const DEV_URL = process.env.ATLAS_DEV_SERVER_URL || null;
+/** Solo en desarrollo: la página que se carga recibe todo window.atlas. */
+const DEV_URL = app.isPackaged ? null : process.env.ATLAS_DEV_SERVER_URL || null;
 const SMOKE = process.argv.includes('--smoke');
 const FORCE_MOCK = process.env.ATLAS_MOCK === '1';
 
@@ -54,6 +56,8 @@ const APP_ORIGIN = 'app://atlas';
 const APP_USER_MODEL_ID = 'io.github.unkn0wndx.bedrockatlas';
 const QUIT_TIMEOUT_MS = 10_000;
 const SMOKE_TIMEOUT_MS = 45_000;
+/** Si la ventana se cae dos veces en este tiempo, recargarla sola no sirve: se le pregunta al usuario. */
+const CRASH_AGAIN_MS = 60_000;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -127,16 +131,19 @@ async function start() {
 
   const url = DEV_URL ?? `${APP_ORIGIN}/index.html`;
   if (!DEV_URL && !existsSync(join(DIST_UI, 'index.html'))) {
-    throw new Error('No existe dist-ui/index.html. Compila la interfaz con "npm run build:ui".');
+    throw new Error(t('No existe dist-ui/index.html. Compila la interfaz con "npm run build:ui".'));
   }
 
   const dataDir = app.getPath('userData');
+  // El del sistema mientras se abren los ajustes: abrir los datos puede preguntar algo.
+  await followLanguage();
   ({ services, kind: servicesKind } = await loadServices(dataDir));
   if (!services) {
     // Los datos están dañados y el usuario prefirió cerrar sin tocar nada.
     app.quit();
     return;
   }
+  await followLanguage();
   updater = createUpdater({
     currentVersion: app.getVersion(),
     // Solo la app instalada se actualiza; la prueba de humo nunca busca versiones.
@@ -165,6 +172,7 @@ async function start() {
 function focusMainWindow() {
   if (!mainWindow) return;
   if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show(); // si la página no alcanzó a dibujarse, la ventana sigue oculta y focus() no la muestra
   mainWindow.focus();
 }
 
@@ -174,6 +182,45 @@ function openMainWindow() {
   win.on('closed', () => {
     if (mainWindow === win) mainWindow = null;
   });
+  let crashedAt = -Infinity;
+  win.webContents.on('render-process-gone', (_event, { reason }) => {
+    // La prueba de humo lo atiende por su cuenta (runSmoke) y nunca llega a poner loadUi.
+    if (reason === 'clean-exit' || mainWindow !== win || !loadUi) return;
+    console.error(`[atlas] La ventana se cayó (${reason}).`);
+    const again = Date.now() - crashedAt < CRASH_AGAIN_MS;
+    crashedAt = Date.now();
+    if (again) askAfterCrash(win);
+    else loadUi();
+  });
+}
+
+/** La ventana quedó en blanco otra vez: que el usuario decida si la vuelve a cargar. */
+async function askAfterCrash(win) {
+  const { response } = await dialog.showMessageBox({
+    type: 'error',
+    title: 'Bedrock Atlas',
+    message: t('La ventana de Bedrock Atlas dejó de funcionar'),
+    detail: t('Lo que ya habías guardado está a salvo. Si vuelve a pasar, cierra otros programas o reinicia la PC.'),
+    buttons: [t('Volver a cargar'), t('Cerrar la app')],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  });
+  if (mainWindow !== win) return;
+  if (response === 0) loadUi?.();
+  else app.quit();
+}
+
+// ---------- idioma ----------
+
+/** Pone en este proceso el mismo idioma que la ventana: aquí nacen los diálogos y los mensajes de error (ADR 0021). */
+async function followLanguage() {
+  try {
+    const settings = await services?.settings?.get?.();
+    await useLanguage(resolveLanguage(settings?.language, app.getPreferredSystemLanguages()));
+  } catch (err) {
+    console.error('[atlas] No se pudo poner el idioma:', err);
+  }
 }
 
 // ---------- servicios ----------
@@ -235,20 +282,20 @@ async function openGoogle(dataDir) {
 // ---------- IPC ----------
 
 function registerIpc() {
-  ipcMain.on('atlas:methods', (event) => {
-    event.returnValue = isTrustedFrame(event.senderFrame) ? API_METHODS : [];
+  ipcMain.on('atlas:start', (event) => {
+    event.returnValue = isTrustedFrame(event.senderFrame) ? { methods: API_METHODS, languages: app.getPreferredSystemLanguages() } : { methods: [], languages: [] };
   });
 
   for (const name of API_METHODS) {
     ipcMain.handle(name, async (event, ...args) => {
       if (!isTrustedFrame(event.senderFrame)) {
-        return { ok: false, error: { message: 'Origen no permitido.' } };
+        return { ok: false, error: { message: t('Origen no permitido.') } };
       }
       try {
         return { ok: true, value: await dispatch(name, args, event) };
       } catch (err) {
         console.error(`[atlas] ${name} falló:`, err);
-        return { ok: false, error: { message: err?.message || String(err) } };
+        return { ok: false, error: { message: err?.message || t('Algo falló en la app.') } };
       }
     });
   }
@@ -266,23 +313,28 @@ const MAIN_HANDLERS = {
 };
 
 function requireUpdater() {
-  if (!updater) throw new Error('Las actualizaciones todavía no están listas.');
+  if (!updater) throw new Error(t('Las actualizaciones todavía no están listas.'));
   return updater;
 }
+
+/** Después de estos, el idioma elegido pudo cambiar. */
+const CHANGES_SETTINGS = new Set(['settings.set', 'backups.restore']);
 
 async function dispatch(name, args, event) {
   if (MAIN_HANDLERS[name]) return MAIN_HANDLERS[name](event, ...args);
   const [ns, fn] = name.split('.');
   const target = services?.[ns];
-  if (typeof target?.[fn] !== 'function') throw new Error(`Esta función todavía no está disponible (${name}).`);
-  return target[fn](...args);
+  if (typeof target?.[fn] !== 'function') throw new Error(t('Esta función todavía no está disponible ({name}).', { name }));
+  const value = await target[fn](...args);
+  if (CHANGES_SETTINGS.has(name)) await followLanguage();
+  return value;
 }
 
 async function pickFolder(event) {
   const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
   const res = await dialog.showOpenDialog(win, {
-    title: 'Elige una carpeta',
-    buttonLabel: 'Elegir carpeta',
+    title: t('Elige una carpeta'),
+    buttonLabel: t('Elegir carpeta'),
     properties: ['openDirectory', 'createDirectory', 'promptToCreate'],
   });
   return res.canceled || !res.filePaths.length ? null : res.filePaths[0];
@@ -300,7 +352,7 @@ async function saveFile(event, { title, defaultName, filters } = {}) {
   const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
   const name = typeof defaultName === 'string' ? defaultName.replace(/[\\/:*?"<>|]+/g, '-').slice(0, 120) : undefined;
   const res = await dialog.showSaveDialog(win, {
-    title: typeof title === 'string' ? title : 'Guardar',
+    title: typeof title === 'string' ? title : t('Guardar'),
     defaultPath: name ? join(app.getPath('documents'), name) : undefined,
     filters: cleanFilters(filters),
     properties: ['createDirectory', 'showOverwriteConfirmation'],
@@ -311,7 +363,7 @@ async function saveFile(event, { title, defaultName, filters } = {}) {
 async function openFile(event, { title, filters } = {}) {
   const win = BrowserWindow.fromWebContents(event.sender) ?? undefined;
   const res = await dialog.showOpenDialog(win, {
-    title: typeof title === 'string' ? title : 'Abrir',
+    title: typeof title === 'string' ? title : t('Abrir'),
     filters: cleanFilters(filters),
     properties: ['openFile'],
   });
@@ -319,7 +371,7 @@ async function openFile(event, { title, filters } = {}) {
 }
 
 function showInFolder(filePath) {
-  if (typeof filePath !== 'string' || !filePath) throw new Error('Falta la ruta del archivo');
+  if (typeof filePath !== 'string' || !filePath) throw new Error(t('Falta la ruta del archivo'));
   shell.showItemInFolder(resolve(filePath));
 }
 
@@ -393,16 +445,16 @@ function restrictPermissions() {
 function registerAppProtocol() {
   protocol.handle(APP_SCHEME, async (request) => {
     const url = new URL(request.url);
-    if (url.host !== 'atlas') return new Response('No encontrado', { status: 404 });
+    if (url.host !== 'atlas') return new Response(null, { status: 404 });
     let pathname;
     try {
       pathname = decodeURIComponent(url.pathname);
     } catch {
-      return new Response('Ruta no válida', { status: 400 });
+      return new Response(null, { status: 400 });
     }
     if (pathname === '/' || pathname === '') pathname = '/index.html';
     const file = resolve(DIST_UI, `.${pathname}`);
-    if (!file.startsWith(DIST_UI + sep)) return new Response('Prohibido', { status: 403 });
+    if (!file.startsWith(DIST_UI + sep)) return new Response(null, { status: 403 });
     try {
       const body = await readFile(file);
       return new Response(body, {
@@ -412,7 +464,7 @@ function registerAppProtocol() {
         },
       });
     } catch {
-      return new Response('No encontrado', { status: 404 });
+      return new Response(null, { status: 404 });
     }
   });
 }
@@ -435,21 +487,21 @@ function fatal(err) {
     finishSmoke({ ok: false, error: err?.message || String(err) });
     return;
   }
-  dialog.showErrorBox('No se pudo abrir Bedrock Atlas', err?.message || String(err));
+  dialog.showErrorBox(t('No se pudo abrir Bedrock Atlas'), err?.message || String(err));
   app.exit(1);
 }
 
 // ---------- prueba de humo ----------
 
 async function runSmoke(win, url) {
-  const timer = setTimeout(() => finishSmoke({ ok: false, error: `Tiempo agotado (${SMOKE_TIMEOUT_MS / 1000} s)` }), SMOKE_TIMEOUT_MS);
+  const timer = setTimeout(() => finishSmoke({ ok: false, error: `Tiempo agotado (${SMOKE_TIMEOUT_MS / 1000} s)` }), SMOKE_TIMEOUT_MS); // i18n: no se ve
   const consoleErrors = [];
   win.webContents.on('console-message', (details) => {
     if (details.level === 'error') consoleErrors.push(String(details.message));
   });
   win.webContents.on('preload-error', (_e, _path, err) => consoleErrors.push(`preload: ${err?.message ?? err}`));
   win.webContents.on('render-process-gone', (_e, details) =>
-    finishSmoke({ ok: false, error: `La ventana se cerró sola (${details.reason})` }),
+    finishSmoke({ ok: false, error: `La ventana se cerró sola (${details.reason})` }), // i18n: no se ve
   );
 
   try {
@@ -549,7 +601,8 @@ async function smokeProbe({ wasmUrl } = {}) {
   const info = await atlas.app.info();
   const worlds = await atlas.worlds.list();
 
-  const nav = await until(() => document.querySelector('nav[aria-label="Principal"]'));
+  // Por sus botones y no por su nombre, que cambia con el idioma del sistema.
+  const nav = await until(() => document.querySelector('nav [data-screen]')?.closest('nav'));
   const screens = [];
   if (nav) {
     for (const button of nav.querySelectorAll('[data-screen]')) {

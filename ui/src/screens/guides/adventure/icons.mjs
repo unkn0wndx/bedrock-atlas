@@ -88,7 +88,7 @@ const POTION = [
 
 const potion = (light, dark) => recolor(POTION, { 1: light, 2: dark });
 
-const { sword, shield, pickaxe, torch, bed, boat, chest, skull, portal } = Object.fromEntries(Object.entries(MARKER_ICONS).map(([id, m]) => [id, m.rows]));
+const { sword, shield, pickaxe, torch, bed, boat, chest, skull, portal } = Object.fromEntries(Object.entries(MARKER_ICONS()).map(([id, m]) => [id, m.rows]));
 
 /** Una mochila: la guía, en su encabezado, en Inicio y en la Guía. */
 export const GUIDE_ICON = [

@@ -16,6 +16,7 @@ import {
   requireObject,
   requiredText,
 } from './validate.mjs';
+import { t } from '../i18n/index.mjs';
 
 const COLUMNS = 'dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, gen_version, updated_at';
 const KEY_FIELDS = ['dim', 'type', 'predX', 'predZ'];
@@ -40,12 +41,12 @@ function toMark(row) {
 
 /** Valida la llave de una estructura. */
 export function markKey(input) {
-  requireObject(input, 'Estructura');
+  requireObject(input, t('Estructura'));
   return {
-    dim: oneOf(input.dim, DIMENSIONS, 'Dimensión'),
-    type: requiredText(input.type, 'el tipo de estructura', 64),
-    predX: int(input.predX, 'la X predicha'),
-    predZ: int(input.predZ, 'la Z predicha'),
+    dim: oneOf(input.dim, DIMENSIONS, t('Dimensión')),
+    type: requiredText(input.type, t('Tipo de estructura'), 64),
+    predX: int(input.predX, t('X predicha')),
+    predZ: int(input.predZ, t('Z predicha')),
   };
 }
 
@@ -70,7 +71,7 @@ export function createMarkRepository(q, { now, worldExists, tombstones }) {
           .all(worldId)
           .map(toMark);
       }
-      oneOf(dim, DIMENSIONS, 'Dimensión');
+      oneOf(dim, DIMENSIONS, t('Dimensión'));
       return q(`SELECT ${COLUMNS} FROM structure_mark WHERE world_id = ? AND dim = ? ORDER BY type, pred_x, pred_z`)
         .all(worldId, dim)
         .map(toMark);
@@ -86,21 +87,21 @@ export function createMarkRepository(q, { now, worldExists, tombstones }) {
      * Así cambiar solo el estado no borra la nota ni las coordenadas reales.
      */
     set(worldId, input) {
-      requireObject(input, 'Estructura');
-      checkKeys(input, SET_FIELDS, 'Estructura');
-      if (!worldExists(worldId)) throw new Error('No existe ese mundo');
+      requireObject(input, t('Estructura'));
+      checkKeys(input, SET_FIELDS, t('Estructura'));
+      if (!worldExists(worldId)) throw new Error(t('No existe ese mundo'));
       const key = markKey(input);
       const previous = get(worldId, key);
       const field = (name, parse) => (input[name] === undefined ? (previous?.[name] ?? null) : parse(input[name]));
 
-      const status = oneOf(input.status, STRUCTURE_STATUS, 'Estado');
-      const realX = field('realX', (v) => optionalInt(v, 'la X real'));
-      const realY = field('realY', (v) => optionalInt(v, 'la Y real'));
-      const realZ = field('realZ', (v) => optionalInt(v, 'la Z real'));
-      const note = field('note', (v) => optionalText(v, 'la nota'));
+      const status = oneOf(input.status, STRUCTURE_STATUS, t('Estado'));
+      const realX = field('realX', (v) => optionalInt(v, t('X real')));
+      const realY = field('realY', (v) => optionalInt(v, t('Y real')));
+      const realZ = field('realZ', (v) => optionalInt(v, t('Z real')));
+      const note = field('note', (v) => optionalText(v, t('Nota')));
       const genVersion = genVersionText(input.genVersion);
       if (status === 'moved' && (realX == null || realZ == null)) {
-        throw new Error('Para una estructura movida escribe las coordenadas X y Z reales');
+        throw new Error(t('Para una estructura movida escribe las coordenadas X y Z reales'));
       }
 
       // Más nueva que lo que reemplaza: la marca de antes, o su lápida si se había quitado.

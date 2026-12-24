@@ -57,7 +57,7 @@ test('la seed se guarda como texto sin perder los 64 bits', () => {
 test('rechaza datos que no son válidos', () => {
   const { repos } = setup();
   assert.throws(() => repos.worlds.add(sample({ platform: 'ps5' })), /Plataforma: "ps5" no es una opción válida/);
-  assert.throws(() => repos.worlds.add(sample({ name: '  ' })), /Falta el nombre/);
+  assert.throws(() => repos.worlds.add(sample({ name: '  ' })), /Nombre del mundo: falta este dato/);
   assert.throws(() => repos.worlds.add(sample({ gameVersion: 'nueva' })), /Versión del juego no válida/);
   assert.throws(() => repos.worlds.add(sample({ genVersion: 12 })), /versión de generación/);
   assert.throws(() => repos.worlds.add(sample({ color: 'rojo' })), /"color" no se puede guardar/);
@@ -73,6 +73,19 @@ test('un mundo de la PC no se puede agregar dos veces', () => {
   repos.worlds.add(sample({ platform: 'xbox' }));
   assert.equal(repos.worlds.list().length, 3);
   assert.deepEqual(repos.worlds.sourceFolders(), ['C:\\Juego\\Mundo1']);
+});
+
+test('un mundo que llegó de otro dispositivo se junta con el de la PC en vez de repetirse', () => {
+  const { repos } = setup();
+  const arrived = repos.worlds.add(sample({ name: 'Casa  Grande', genVersion: '1.21.50' }));
+  repos.worlds.add(sample({ name: 'Otro nombre' }));
+  repos.worlds.add(sample({ name: 'Casa grande', platform: 'xbox' }));
+  const added = repos.worlds.add(sample({ name: 'casa grande', sourceFolder: 'C:\\Juego\\Mundo1' }));
+  // Conserva todo lo suyo, también la generación de su mapa y cuándo se editó.
+  assert.deepEqual(added, { ...arrived, sourceFolder: 'C:\\Juego\\Mundo1' });
+  assert.equal(repos.worlds.list().length, 3);
+  // Otra copia del mismo mundo en la PC sí es un mundo aparte.
+  assert.notEqual(repos.worlds.add(sample({ name: 'Casa grande', sourceFolder: 'C:\\Juego\\Mundo2' })).id, arrived.id);
 });
 
 test('actualiza nombre y generación; abrir el mundo no cuenta como edición', () => {

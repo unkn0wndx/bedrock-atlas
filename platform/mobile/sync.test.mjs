@@ -333,7 +333,7 @@ test('sin copia interna no aplica el borrado de un mundo; cuando se puede, sí',
   tel.clock.advance(10 * MIN);
   let status = await tel.services.sync.now();
   assert.equal(status.state, 'error');
-  assert.match(status.lastError, /No se sincronizó para no arriesgar tus datos: no se pudo hacer la copia de seguridad interna/);
+  assert.match(status.lastError, /No se sincronizó para no arriesgar tus datos\. No se pudo hacer la copia de seguridad interna/);
   assert.ok(await tel.services.worlds.get(world.id), 'el mundo sigue');
 
   failCopy = false;
@@ -404,7 +404,7 @@ test('la carpeta: solo con permiso, se suelta la anterior y si se pierde el perm
   const writes = tel.native.log.writes.length;
   const status = await tel.services.sync.now();
   assert.equal(status.state, 'error');
-  assert.equal(status.lastError, NO_ACCESS_MESSAGE);
+  assert.equal(status.lastError, NO_ACCESS_MESSAGE());
   assert.equal(tel.native.log.writes.length, writes);
 
   // Elegir otra vez la arregla; apagar suelta el permiso.
@@ -423,8 +423,8 @@ test('en el navegador (sin plugin) o sin id del dispositivo no se sincroniza', a
   assert.equal(status.state, 'off');
   assert.match(status.deviceId, /^[0-9a-f-]{36}$/);
   assert.equal(status.deviceName, 'Teléfono');
-  await assert.rejects(browser.settings.set({ syncFolder: TREE }), { message: SYNC_UNAVAILABLE });
-  await assert.rejects(browser.sync.now(), { message: SYNC_UNAVAILABLE });
+  await assert.rejects(browser.settings.set({ syncFolder: TREE }), { message: SYNC_UNAVAILABLE() });
+  await assert.rejects(browser.sync.now(), { message: SYNC_UNAVAILABLE() });
   await browser.close();
 
   const { dir } = newRoot();
@@ -436,7 +436,7 @@ test('en el navegador (sin plugin) o sin id del dispositivo no se sincroniza', a
     folder: createFolderPort(workerToWindow(native).call),
     device: { id: 'no-es-un-uuid', name: 'x' },
   });
-  await assert.rejects(noId.settings.set({ syncFolder: TREE }), { message: SYNC_UNAVAILABLE });
+  await assert.rejects(noId.settings.set({ syncFolder: TREE }), { message: SYNC_UNAVAILABLE() });
   await noId.close();
 });
 
@@ -636,12 +636,12 @@ test('si no se puede escribir, igual se avisa a la interfaz de lo que llegó, si
   const { fileName, text, world } = await pcFile();
   const { cloud, plugin } = fakeCloudPlugin();
   cloud.put(fileName, text);
-  cloud.failWrites = nativeError('La carpeta no dejó crear el archivo. Elige otra.', 'IO');
+  cloud.failWrites = nativeError('La carpeta no dejó crear el archivo', 'WRITE');
   const tel = await phone('sin-carpeta', { native: plugin });
   await chooseFolder(tel);
   const status = await tel.services.sync.now();
   assert.equal(status.state, 'error');
-  assert.equal(status.lastError, 'No se pudo guardar en la carpeta de sincronización: la carpeta no dejó crear el archivo. Elige otra.');
+  assert.equal(status.lastError, 'No se pudo guardar en la carpeta de sincronización. La carpeta no dejó guardar el archivo. Elige otra.');
   assert.deepEqual([status.revision, status.lastChanges.worlds, status.devices.length], [1, 1, 1]);
   assert.ok(await tel.services.worlds.get(world.id));
   cloud.failWrites = null;
@@ -712,7 +712,7 @@ test('cancelar en Google no cambia nada, y desconectar no borra lo que hay en Dr
   tel.nativeGoogle.state.answer = 'cancel';
   assert.equal(await connectGoogle(tel), null);
   assert.equal((await tel.services.sync.status()).state, 'off');
-  await assert.rejects(tel.services.settings.set({ syncFolder: GOOGLE_PLACE }), { message: GOOGLE_MESSAGES.NO_ACCESS });
+  await assert.rejects(tel.services.settings.set({ syncFolder: GOOGLE_PLACE }), { message: GOOGLE_MESSAGES().NO_ACCESS });
 
   tel.nativeGoogle.state.answer = 'accept';
   await tel.services.worlds.add(sampleWorld());
@@ -738,10 +738,10 @@ test('si se quita el permiso o no hay internet lo dice, y se recupera solo', asy
   nativeGoogle.state.offline = true;
   status = await tel.services.sync.now();
   assert.equal(status.state, 'error');
-  assert.equal(status.lastError, GOOGLE_MESSAGES.OFFLINE);
+  assert.equal(status.lastError, GOOGLE_MESSAGES().OFFLINE);
   nativeGoogle.state.offline = false;
   nativeGoogle.state.granted = false;
-  assert.equal((await tel.services.sync.now()).lastError, GOOGLE_MESSAGES.NO_ACCESS);
+  assert.equal((await tel.services.sync.now()).lastError, GOOGLE_MESSAGES().NO_ACCESS);
   nativeGoogle.state.granted = true;
   assert.equal((await tel.services.sync.now()).lastError, null);
 });

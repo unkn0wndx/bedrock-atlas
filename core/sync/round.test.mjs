@@ -41,5 +41,5 @@ test('los mundos que no se pudieron unir se dicen en el dispositivo que los trae
   assert.match(a.problem, /^El mundo «Isla» no se unió/);
   assert.equal(b.problem, null);
   assert.equal(c.problem, 'a medias');
-  assert.match(withConflicts(devices, [conflict('b', 'Isla'), conflict('b', 'Cueva')])[1].problem, /^Los mundos «Isla», «Cueva» no se unieron/);
+  assert.match(withConflicts(devices, [conflict('b', 'Isla'), conflict('b', 'Cueva')])[1].problem, /^Los mundos «Isla» y «Cueva» no se unieron/);
 });

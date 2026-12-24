@@ -6,9 +6,10 @@ import Icon from './Icon.jsx';
 import WorldSwitch from './WorldSwitch.jsx';
 import { NAV_ITEMS } from './nav-items.js';
 import { usePhoneLayout } from './phone.js';
-import { capitalize, folderPlace, formatTimeAgo, keepText } from './format.js';
+import { folderPlace, formatTimeAgo, keepText } from './format.js';
 import { showSyncSection, syncFailure, useSyncStatus } from './sync-status.js';
 import { useUpdateStatus } from './update-status.js';
+import { t } from '../../../core/i18n/index.mjs';
 
 /**
  * @param {{
@@ -23,12 +24,12 @@ export default function Sidebar({ screen, world, backupStatus, settings, onNavig
   const caps = useCapabilities();
   const syncError = syncFailure(useSyncStatus().status);
   const phone = usePhoneLayout();
-  const items = NAV_ITEMS.filter((item) => (item.id !== 'backups' || caps.backups) && (item.phone !== false || !phone));
+  const items = NAV_ITEMS().filter((item) => (item.id !== 'backups' || caps.backups) && (item.phone !== false || !phone));
   return (
-    <nav aria-label="Principal" className="sidebar">
+    <nav aria-label={t('Principal')} className="sidebar">
       <div className="brand">
         <Icon name="logo" size={26} color="var(--accent)" />
-        <span className="brand-name">Bedrock Atlas</span>
+        <span className="brand-name">{t('Bedrock Atlas')}</span>
       </div>
 
       <WorldSwitch world={world} onOpen={() => onNavigate('worlds')} />
@@ -47,7 +48,7 @@ export default function Sidebar({ screen, world, backupStatus, settings, onNavig
               {item.label}
               {item.id === 'settings' && syncError && (
                 <span className="nav-alert">
-                  <span className="visually-hidden">: la sincronización falló</span>
+                  <span className="visually-hidden">. {t('La sincronización falló')}</span>
                 </span>
               )}
             </button>
@@ -78,11 +79,11 @@ function UpdateNotice() {
     <div className="update-notice" role="status">
       <span className="update-notice-headline">
         <span className="status-dot" data-state="ok" aria-hidden="true" />
-        Actualización lista
+        {t('Actualización lista')}
       </span>
-      {status.version && <span className="update-notice-detail">Versión {status.version}</span>}
+      {status.version && <span className="update-notice-detail">{t('Versión {version}', { version: status.version })}</span>}
       <button type="button" className="btn btn-primary btn-sm update-notice-button" onClick={install} disabled={!!status.installing}>
-        {status.installing ? 'Cerrando…' : 'Reiniciar e instalar'}
+        {status.installing ? t('Cerrando…') : t('Reiniciar e instalar')}
       </button>
     </div>
   );
@@ -94,43 +95,43 @@ function SyncCard({ error, onOpen }) {
     <button type="button" className="backup-card" onClick={onOpen}>
       <span className="backup-card-headline">
         <span className="status-dot" data-state="error" aria-hidden="true" />
-        La sincronización falló
+        {t('La sincronización falló')}
       </span>
       <span className="backup-card-detail">{error}</span>
-      <span className="backup-card-link">Ver en Ajustes</span>
+      <span className="backup-card-link">{t('Ver en Ajustes')}</span>
     </button>
   );
 }
 
 function BackupCard({ status, settings, onOpen }) {
   let state = 'none';
-  let headline = 'Revisando respaldos…';
+  let headline = t('Revisando respaldos…');
   if (status) {
     if (status.lastResult === 'error') {
       state = 'error';
-      headline = 'El último respaldo falló';
+      headline = t('El último respaldo falló');
     } else if (status.lastBackupAt) {
       state = 'ok';
-      headline = `Respaldado ${formatTimeAgo(status.lastBackupAt)}`;
+      headline = t('Respaldado {ago}', { ago: formatTimeAgo(status.lastBackupAt) });
     } else {
-      headline = 'Todavía no hay respaldos';
+      headline = t('Todavía no hay respaldos');
     }
   }
 
   const place = folderPlace(status?.folder ?? settings?.backupFolder);
   let detail = '';
   if (state === 'error' && status?.lastError) detail = status.lastError;
-  else if (settings?.backupSchedule === 'manual') detail = `${place} · solo respaldos manuales`;
+  else if (settings?.backupSchedule === 'manual') detail = `${place} · ${t('solo respaldos manuales')}`;
   else if (settings) detail = `${place} · ${keepText(settings.backupKeep)}`;
 
   return (
     <button type="button" className="backup-card" data-state={state} onClick={onOpen}>
       <span className="backup-card-headline">
         <span className="status-dot" data-state={state} aria-hidden="true" />
-        {capitalize(headline)}
+        {headline}
       </span>
       {detail && <span className="backup-card-detail">{detail}</span>}
-      <span className="backup-card-link">Ver respaldos</span>
+      <span className="backup-card-link">{t('Ver respaldos')}</span>
     </button>
   );
 }

@@ -9,7 +9,7 @@ import './marker-badge.css';
 
 /** Ícono de marcador en pixel art (nítido en múltiplos de 16 px). */
 export function MarkerIconArt({ icon, size = 16, x, y }) {
-  const art = MARKER_ICONS[icon] ?? MARKER_ICONS.flag;
+  const art = MARKER_ICONS()[icon] ?? MARKER_ICONS().flag;
   return (
     <svg
       className="marker-icon"

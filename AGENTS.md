@@ -25,6 +25,7 @@ core/                   Dominio sin dependencias de plataforma (corre igual en e
   tools/                Coordenadas, viajes, atajo por el Nether, revisión de portales, slimes y lo más cercano (ver docs/tools.md)
   guide/                Lo que explica la Guía: una ficha por función (features.mjs) y las teclas y gestos (controls.mjs) (ADR 0020)
   guides/               Las guías del juego: lista (registry.mjs), datos y cuentas de cada una en su carpeta
+  i18n/                 Los textos en cada idioma: t(), tn(), perLanguage() y un diccionario por idioma (ADR 0021)
   worlds/leveldat.mjs   Lector de level.dat (NBT little-endian) → nombre, seed, versión
   worlds/game-version.mjs  Numeración de las versiones del juego ("1.26.60" y "26.60" son la misma); también la usa engine/index.mjs
 app/electron/           Proceso principal, preload (expone window.atlas) y lanzador de desarrollo
@@ -56,6 +57,7 @@ platform/
 README.md               Presentación en inglés; README.es.md, README.pt-BR.md y README.fr.md son sus traducciones (regla 8)
 site/                   Página pública en inglés y español, con la política de privacidad. La publica .github/workflows/pages.yml
 scripts/
+  i18n.mjs              Qué texto falta traducir; ordena los diccionarios (`npm run i18n`)
   google-client.mjs     Pone las credenciales de Google al armar el instalador en GitHub Actions (docs/release.md)
   android-signing-setup.ps1  Crea la llave de firma del APK y sube los secretos (se corre una vez; docs/release.md)
 docs/
@@ -73,6 +75,7 @@ docs/
 ```powershell
 npm test                     # todas las pruebas; siempre antes de hacer commit
 npm run smoke                # la app real, oculta y con datos temporales; también antes de commit si tocas la UI o Electron
+npm run i18n                 # qué texto no pasa por t() o no está traducido; -- --missing en lo saca, -- --merge en archivo.json lo agrega, -- --fix ordena
 npm run dev                  # la app con Vite y recarga en vivo (ATLAS_MOCK=1 usa datos de ejemplo en memoria)
 npm start                    # compila la UI y abre la app como la usará el usuario
 npm run dist                 # instalador de Windows en release/; publicar una versión: tag v* (docs/release.md)
@@ -90,7 +93,7 @@ npm run android:run          # compila la UI del teléfono, arma el APK y lo abr
 5. **Las correcciones del usuario son sagradas.** Un estado o corrección de estructura se identifica por `(mundo, dimensión, tipo, x, z predichos)`. Si una actualización del motor mueve una predicción, la marca vieja no se borra: se muestra como "huérfana" para que el usuario decida.
 6. **`engine/vendor/` no se edita.** Si el motor necesita un cambio, va en `bridge.c` o en flags de `build.mjs`. Si de verdad hay que parchear vendor, documenta el parche en `engine/UPSTREAM.md`.
 7. **Pruebas.** Todo cambio en `engine/` debe pasar `npm run test:engine`. Si cambian posiciones de las fixtures, no actualices el número para que pase: compara contra Chunkbase primero (docs/engine-update.md).
-8. **Idioma.** Textos de la interfaz y documentación en español latinoamericano. La excepción es el README: `README.md` va en inglés, con traducciones en `README.es.md`, `README.pt-BR.md` y `README.fr.md`. Llevan las mismas secciones en el mismo orden (para programar, la de portugués y la de francés mandan a la de inglés) y se actualizan juntas, en el mismo cambio. La página (`site/`) va en inglés y español; si la app guarda, lee o manda algo distinto, se corrige también su política de privacidad. Nombres de código en inglés. En la interfaz se dice "semilla", como en el juego, y nada da por hecho en qué plataforma se juega.
+8. **Idioma.** Los textos de la interfaz se escriben en español latinoamericano dentro del código y pasan por `t()`; en el mismo cambio van sus traducciones a inglés, portugués de Brasil y francés, con los nombres oficiales del juego (`core/i18n/`, ADR 0021). Frases completas, nunca armadas por partes. `core/i18n/coverage.test.mjs` falla si falta algo. La documentación va en español latinoamericano. La excepción es el README: `README.md` va en inglés, con traducciones en `README.es.md`, `README.pt-BR.md` y `README.fr.md`. Llevan las mismas secciones en el mismo orden (para programar, la de portugués y la de francés mandan a la de inglés) y se actualizan juntas, en el mismo cambio. La página (`site/`) va en inglés y español; si la app guarda, lee o manda algo distinto, se corrige también su política de privacidad. Nombres de código en inglés. En la interfaz se dice "semilla", como en el juego, y nada da por hecho en qué plataforma se juega.
 9. **Commits.** Mensajes cortos en español, en imperativo ("Agrega respaldo automático"). Sin líneas de coautoría generadas por herramientas ni menciones a asistentes de IA en commits, código o documentación.
 10. **Decisiones.** Si cambias algo de la arquitectura, agrega un ADR en `docs/decisions/` con el contexto y el porqué.
 11. **La Guía va al día.** Toda función nueva o cambiada actualiza su ficha en `core/guide/features.mjs` en el mismo cambio: pasos, nombres de los botones, situaciones y a dónde lleva "Probar". `ui/src/screens/guide/coverage.test.mjs` falla si algo no tiene ficha y dice cuál. Las guías del juego (`core/guides/`) se revisan con cada versión nueva de Minecraft: qué cambió, desde qué versión y de dónde salió el dato (ADR 0020).

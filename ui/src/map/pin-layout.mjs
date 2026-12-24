@@ -11,6 +11,7 @@
 import { PointGrid } from './point-grid.mjs';
 import { statusLabel, typeInfo } from './structure-types.mjs';
 import { spreadOverlaps } from './view.mjs';
+import { compareText, t, tn } from '../../../core/i18n/index.mjs';
 
 /** Más alejado que esto (bloques por pixel), los íconos que se encimarían se juntan en grupos. */
 export const GROUP_MIN_BPP = 2;
@@ -407,7 +408,7 @@ export function typeCounts(members) {
     const { label } = typeInfo(m.type);
     counts.set(label, (counts.get(label) ?? 0) + 1);
   }
-  return [...counts].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'es'));
+  return [...counts].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count || compareText(a.label, b.label));
 }
 
 /** Resumen corto de un grupo: "Aldea (2), Naufragio y 3 más". */
@@ -416,16 +417,24 @@ export function groupSummary(members) {
   const shown = counts.slice(0, counts.length === TYPES_IN_LABEL + 1 ? TYPES_IN_LABEL + 1 : TYPES_IN_LABEL);
   const left = members.length - shown.reduce((n, c) => n + c.count, 0);
   const names = shown.map((c) => (c.count > 1 ? `${c.label} (${c.count})` : c.label));
-  return left > 0 ? `${names.join(', ')} y ${left} más` : names.join(', ');
+  return left > 0 ? t('{names} y {left} más', { names: names.join(', '), left }) : names.join(', ');
 }
 
 /** Nombre completo de un pin: qué es, dónde está y su estado. */
 export function pinName(item) {
-  return `${typeInfo(item.type).label}, X ${item.x}, Z ${item.z}, ${statusLabel(item.status)}${item.orphan ? ', marca huérfana' : ''}`;
+  const parts = [typeInfo(item.type).label, `X ${item.x}`, `Z ${item.z}`, statusLabel(item.status)];
+  if (item.orphan) parts.push(t('marca huérfana'));
+  return parts.join(', ');
 }
 
 export function groupName(group) {
   const orphans = group.members.filter((m) => m.orphan).length;
-  const extra = orphans ? `, ${orphans === 1 ? '1 marca huérfana' : `${orphans} marcas huérfanas`}` : '';
-  return `Grupo de ${group.members.length} estructuras cerca de X ${group.item.x}, Z ${group.item.z}: ${groupSummary(group.members)}${extra}. Acercar para verlas`;
+  const values = { count: group.members.length, x: group.item.x, z: group.item.z, members: groupSummary(group.members) };
+  if (!orphans) return t('Grupo de {count} estructuras cerca de X {x}, Z {z}: {members}. Acercar para verlas', values);
+  return tn(
+    orphans,
+    'Grupo de {count} estructuras cerca de X {x}, Z {z}: {members}, {n} marca huérfana. Acercar para verlas',
+    'Grupo de {count} estructuras cerca de X {x}, Z {z}: {members}, {n} marcas huérfanas. Acercar para verlas',
+    values,
+  );
 }

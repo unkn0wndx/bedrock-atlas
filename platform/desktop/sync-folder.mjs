@@ -17,13 +17,14 @@ import {
   parseSyncFile,
   syncFileName,
 } from '../../core/sync/index.mjs';
+import { perLanguage, t } from '../../core/i18n/index.mjs';
 
 /** Archivo con el id de este dispositivo, junto a atlas.db (fuera de la base: un respaldo no lo copia). */
 export const DEVICE_FILE = 'device.json';
 
 const MISSING =
-  'No se encuentra la carpeta de sincronización. Si la moviste o le cambiaste el nombre, elígela otra vez. Si está en la nube o en otro disco, revisa que esté conectada.';
-const BUSY = 'El archivo está ocupado: puede que la nube lo esté subiendo o bajando. Se vuelve a intentar solo.';
+  perLanguage(() => t('No se encuentra la carpeta de sincronización. Si la moviste o le cambiaste el nombre, elígela otra vez. Si está en la nube o en otro disco, revisa que esté conectada.'));
+const BUSY = perLanguage(() => t('El archivo está ocupado: puede que la nube lo esté subiendo o bajando. Se vuelve a intentar solo.'));
 
 /** Esperas entre intentos de escribir el archivo propio cuando otro programa lo tiene abierto (ms). */
 export const WRITE_RETRIES = Object.freeze({ normal: [100, 250, 500], quit: [100, 250, 500, 1000, 1000] });
@@ -36,18 +37,21 @@ const isGone = (error) => ['ENOENT', 'ENOTDIR'].includes(error?.code);
  * El error al leer o escribir en la carpeta, en palabras simples: sin códigos ni rutas de
  * archivos temporales. El original queda en `cause`.
  * @param {any} error
- * @param {'leer'|'guardar'} action
+ * @param {'read'|'write'} action
  */
 function folderError(error, action) {
-  let message = `No se pudo ${action} en la carpeta de sincronización. Se vuelve a intentar solo.`;
-  if (isGone(error)) message = MISSING;
-  else if (error?.code === 'ENOSPC') message = 'No queda espacio para guardar en la carpeta de sincronización.';
-  else if (error?.code === 'EROFS') message = 'En la carpeta de sincronización no se puede guardar: es de solo lectura.';
+  let message =
+    action === 'read'
+      ? t('No se pudo leer la carpeta de sincronización. Se vuelve a intentar solo.')
+      : t('No se pudo guardar en la carpeta de sincronización. Se vuelve a intentar solo.');
+  if (isGone(error)) message = MISSING();
+  else if (error?.code === 'ENOSPC') message = t('No queda espacio para guardar en la carpeta de sincronización.');
+  else if (error?.code === 'EROFS') message = t('En la carpeta de sincronización no se puede guardar: es de solo lectura.');
   else if (isLocked(error)) {
     message =
-      action === 'leer'
-        ? 'Windows no deja abrir la carpeta de sincronización. Revisa que tengas permiso o elige otra.'
-        : 'No se pudo guardar en la carpeta de sincronización: otro programa tiene ocupado el archivo (casi siempre es la nube mientras lo sube). Se vuelve a intentar solo.';
+      action === 'read'
+        ? t('Windows no deja abrir la carpeta de sincronización. Revisa que tengas permiso o elige otra.')
+        : t('No se pudo guardar en la carpeta de sincronización: otro programa tiene ocupado el archivo (casi siempre es la nube mientras lo sube). Se vuelve a intentar solo.');
   }
   return new Error(message, { cause: error });
 }
@@ -70,10 +74,13 @@ export function loadDeviceId(dataDir) {
   return deviceId;
 }
 
-/** Carpeta que se sugiere: `OneDrive\Bedrock Atlas\Sincronización`, junto a los respaldos. Sin OneDrive, ninguna. */
+/**
+ * Carpeta que se sugiere: `OneDrive\Bedrock Atlas\Sincronización`, junto a los respaldos. Sin OneDrive,
+ * ninguna. Se llama igual en todos los idiomas: dos PC tienen que coincidir en la misma.
+ */
 export function suggestedSyncFolder(env = process.env) {
   const oneDrive = env.OneDrive || env.ONEDRIVE || env.OneDriveConsumer || env.OneDriveCommercial;
-  return oneDrive ? join(oneDrive, 'Bedrock Atlas', 'Sincronización') : null;
+  return oneDrive ? join(oneDrive, 'Bedrock Atlas', 'Sincronización') : null; // i18n: no se ve
 }
 
 /** Escribe `<archivo>.tmp` y lo renombra: nunca queda un archivo a medias. */
@@ -97,7 +104,7 @@ export function writeTextAtomic(target, text) {
   try {
     replaceFile(target, text);
   } catch (error) {
-    throw new Error(`No se pudo guardar ${basename(target)}: ${error.message}`);
+    throw new Error(t('No se pudo guardar {target}: {message}', { target: basename(target), message: error.message }));
   }
   return statSync(target).size;
 }
@@ -106,7 +113,7 @@ function namesIn(folder) {
   try {
     return readdirSync(folder).sort();
   } catch (error) {
-    throw folderError(error, 'leer');
+    throw folderError(error, 'read');
   }
 }
 
@@ -120,15 +127,15 @@ function readEntry(folder, name, deviceId) {
     const path = join(folder, name);
     const st = statSync(path);
     if (!st.isFile()) return null;
-    if (st.size > SYNC_FILE_MAX_BYTES) throw new Error('El archivo es demasiado grande.');
+    if (st.size > SYNC_FILE_MAX_BYTES) throw new Error(t('El archivo es demasiado grande.'));
     const bytes = readFileSync(path);
     const file = parseSyncFile(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), { expectedDeviceId: deviceId });
     return { deviceId, copy, file, problem: null, unknown: false };
   } catch (error) {
     let problem = error.message;
-    if (isLocked(error)) problem = BUSY;
-    else if (isGone(error)) problem = 'El archivo desapareció mientras se leía. Se vuelve a intentar solo.';
-    else if (error?.code && error.code !== NEWER_FORMAT) problem = 'No se pudo leer el archivo. Se vuelve a intentar solo.';
+    if (isLocked(error)) problem = BUSY();
+    else if (isGone(error)) problem = t('El archivo desapareció mientras se leía. Se vuelve a intentar solo.');
+    else if (error?.code && error.code !== NEWER_FORMAT) problem = t('No se pudo leer el archivo. Se vuelve a intentar solo.');
     return { deviceId, copy, file: null, problem, unknown: error?.code != null };
   }
 }
@@ -162,7 +169,7 @@ export function readOwnDevice(folder, deviceId) {
     .map((name) => readEntry(folder, name, deviceId))
     .filter(Boolean);
   const unread = entries.find((e) => e.unknown);
-  if (unread) throw new Error(`Todavía no se pudo leer lo que este dispositivo había guardado en la carpeta. ${unread.problem}`);
+  if (unread) throw new Error(t('Todavía no se pudo leer lo que este dispositivo había guardado en la carpeta. {problem}', { problem: unread.problem }));
   const [own] = newestPerDevice(entries);
   return own?.file ? own : null;
 }
@@ -197,7 +204,7 @@ export async function writeOwnFile(folder, deviceId, text, { retries = WRITE_RET
       replaceFile(target, text);
       return;
     } catch (error) {
-      if (!isLocked(error) || attempt >= retries.length) throw folderError(error, 'guardar');
+      if (!isLocked(error) || attempt >= retries.length) throw folderError(error, 'write');
       await sleep(retries[attempt]);
     }
   }

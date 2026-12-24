@@ -7,6 +7,7 @@ import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { CAPABILITY_KEYS } from '../../core/api/capabilities.mjs';
 import { API_METHODS } from '../../core/api/contract.mjs';
 import { LATEST_SCHEMA_VERSION, MIGRATIONS, getSchemaVersion, migrate } from '../../core/db/index.mjs';
+import { currentLanguage, useLanguage } from '../../core/i18n/index.mjs';
 import { loadEngine } from '../../engine/index.mjs';
 import { openMemoryDatabase, wrapDatabase } from './sqlite.mjs';
 import { MOBILE_HIDDEN_GROUPS, MOBILE_METHODS } from './methods.mjs';
@@ -139,31 +140,43 @@ test('ajustes: se guardan, menos la carpeta de respaldos', async () => {
   const next = await services.settings.set({ theme: 'light', showSlimeChunks: true });
   assert.equal(next.theme, 'light');
   assert.equal((await services.settings.get()).showSlimeChunks, true);
-  await assert.rejects(services.settings.set({ backupFolder: '/sdcard/x' }), { message: UNAVAILABLE.backups });
+  await assert.rejects(services.settings.set({ backupFolder: '/sdcard/x' }), { message: UNAVAILABLE().backups });
 });
 
 test('lo que no está en el teléfono falla con un mensaje en español, sin romper nada', async () => {
   const { services } = await setup();
   const cases = [
-    [() => services.worlds.detectLocal(), UNAVAILABLE.localWorlds],
-    [() => services.worlds.export('x', '/a.atlas.json'), UNAVAILABLE.worldFiles],
-    [() => services.worlds.previewImport('/a.atlas.json'), UNAVAILABLE.worldFiles],
-    [() => services.worlds.import('/a.atlas.json', { mode: 'new' }), UNAVAILABLE.worldFiles],
-    [() => services.backups.status(), UNAVAILABLE.backups],
-    [() => services.backups.list(), UNAVAILABLE.backups],
-    [() => services.backups.create('manual'), UNAVAILABLE.backups],
-    [() => services.backups.restore('x'), UNAVAILABLE.backups],
-    [() => services.dialog.pickFolder(), UNAVAILABLE.dialogs],
-    [() => services.dialog.saveFile({}), UNAVAILABLE.dialogs],
-    [() => services.dialog.openFile({}), UNAVAILABLE.dialogs],
-    [() => services.app.showInFolder('/x'), UNAVAILABLE.showInFolder],
-    [() => services.updates.install(), UNAVAILABLE.updates],
+    [() => services.worlds.detectLocal(), UNAVAILABLE().localWorlds],
+    [() => services.worlds.export('x', '/a.atlas.json'), UNAVAILABLE().worldFiles],
+    [() => services.worlds.previewImport('/a.atlas.json'), UNAVAILABLE().worldFiles],
+    [() => services.worlds.import('/a.atlas.json', { mode: 'new' }), UNAVAILABLE().worldFiles],
+    [() => services.backups.status(), UNAVAILABLE().backups],
+    [() => services.backups.list(), UNAVAILABLE().backups],
+    [() => services.backups.create('manual'), UNAVAILABLE().backups],
+    [() => services.backups.restore('x'), UNAVAILABLE().backups],
+    [() => services.dialog.pickFolder(), UNAVAILABLE().dialogs],
+    [() => services.dialog.saveFile({}), UNAVAILABLE().dialogs],
+    [() => services.dialog.openFile({}), UNAVAILABLE().dialogs],
+    [() => services.app.showInFolder('/x'), UNAVAILABLE().showInFolder],
+    [() => services.updates.install(), UNAVAILABLE().updates],
   ];
   for (const [call, message] of cases) await assert.rejects(call(), { message });
   assert.equal((await services.updates.status()).state, 'unsupported');
   assert.equal((await services.updates.check()).currentVersion, '0.1.0');
   // Y la base sigue funcionando.
   assert.deepEqual(await services.worlds.list(), []);
+});
+
+test('los mensajes salen en el idioma de cuando se piden, no en el de cuando se abrió', async () => {
+  const { services } = await setup({ dataDir: () => `datos:${currentLanguage()}` });
+  await useLanguage('en');
+  try {
+    assert.equal((await services.app.info()).dataDir, 'datos:en');
+    await assert.rejects(services.backups.status(), { message: UNAVAILABLE().backups });
+  } finally {
+    await useLanguage('es');
+  }
+  await assert.rejects(services.backups.status(), { message: UNAVAILABLE().backups });
 });
 
 test('dispatch solo llama métodos del contrato', async () => {

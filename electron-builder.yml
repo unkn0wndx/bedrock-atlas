@@ -34,6 +34,8 @@ npmRebuild: false
 electronLanguages:
   - es
   - en-US
+  - pt-BR
+  - fr
 
 win:
   icon: build/icon.ico
@@ -54,8 +56,14 @@ nsis:
   uninstallDisplayName: Bedrock Atlas
   # Los datos del usuario (base de datos y ajustes) se quedan al desinstalar.
   deleteAppDataOnUninstall: false
+  # Sale en el idioma de Windows, sin preguntar. Si no es ninguno de estos, en el primero de la
+  # lista: inglés, igual que la app (core/i18n/languages.mjs).
   installerLanguages:
+    - en_US
     - es_ES
+    - pt_BR
+    - fr_FR
+  # Solo para los datos de versión del .exe, que están en español.
   language: "3082"
   artifactName: Bedrock-Atlas-Setup-${version}.${ext}
 

@@ -9,13 +9,13 @@ import { GOALS } from '../../../../../core/guides/villagers/search.mjs';
 import { ITEM_ICONS, JOB_ICONS } from './icons.mjs';
 
 test('cada objeto, meta y bloque de trabajo tiene su dibujo', () => {
-  for (const [id, item] of Object.entries(ITEMS)) assert.ok(Object.hasOwn(ITEM_ICONS, item.icon), `${id}: ${item.icon}`);
-  for (const g of GOALS) assert.ok(Object.hasOwn(ITEM_ICONS, g.icon), g.id);
-  for (const j of JOBS) assert.ok(Object.hasOwn(JOB_ICONS, j.block.id), j.id);
-  assert.ok(Object.hasOwn(JOB_ICONS, WANDERING_TRADER.id));
+  for (const [id, item] of Object.entries(ITEMS())) assert.ok(Object.hasOwn(ITEM_ICONS(), item.icon), `${id}: ${item.icon}`);
+  for (const g of GOALS()) assert.ok(Object.hasOwn(ITEM_ICONS(), g.icon), g.id);
+  for (const j of JOBS()) assert.ok(Object.hasOwn(JOB_ICONS, j.block.id), j.id);
+  assert.ok(Object.hasOwn(JOB_ICONS, WANDERING_TRADER().id));
 });
 
 test('lo que se busca en el mapa existe en el motor y en la superficie', () => {
-  for (const place of [VILLAGE, IGLOO]) assert.ok(Object.hasOwn(STRUCTURE_TYPES, place.id) && place.dim === 'overworld', place.id);
-  for (const place of EXPERIMENT_BIOMES) assert.equal(BIOMES[place.id]?.dim, place.dim, place.id);
+  for (const place of [VILLAGE, IGLOO]) assert.ok(Object.hasOwn(STRUCTURE_TYPES(), place.id) && place.dim === 'overworld', place.id);
+  for (const place of EXPERIMENT_BIOMES) assert.equal(BIOMES()[place.id]?.dim, place.dim, place.id);
 });

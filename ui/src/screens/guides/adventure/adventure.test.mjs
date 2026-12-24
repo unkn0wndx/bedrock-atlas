@@ -8,31 +8,32 @@ import { BIOMES } from '../../../map/biomes.mjs';
 import { STRUCTURE_TYPES, isListedType } from '../../../map/structure-types.mjs';
 import { ITEM_ICONS, TRIP_ICONS } from './icons.mjs';
 import { linkText, partyNote } from './text.js';
+import { perLanguage } from '../../../../../core/i18n/index.mjs';
 
-const places = TRIPS.flatMap((t) => t.stages.flatMap((s) => [...(s.places ?? []), ...s.pack.flatMap((p) => p.places ?? [])].map((p) => ({ ...p, trip: t.id }))));
+const places = perLanguage(() => TRIPS().flatMap((t) => t.stages.flatMap((s) => [...(s.places ?? []), ...s.pack.flatMap((p) => p.places ?? [])].map((p) => ({ ...p, trip: t.id })))));
 
 test('cada lugar existe en el motor y en esa dimensión', async () => {
   const engine = await loadEngine();
   const here = {};
   for (const dim of Object.keys(DIM)) here[dim] = engine.world({ version: engine.versionForGame('26.60').name, seed: '0', dim: DIM[dim] }).structureTypesHere();
-  assert.ok(places.length > 10);
-  for (const p of places) {
+  assert.ok(places().length > 10);
+  for (const p of places()) {
     if (p.kind === 'biome') {
-      assert.equal(BIOMES[p.id]?.dim, p.dim, `${p.trip}: ${p.id}`);
+      assert.equal(BIOMES()[p.id]?.dim, p.dim, `${p.trip}: ${p.id}`);
     } else {
-      assert.ok(STRUCTURE_TYPES[p.id] && isListedType(p.id), `${p.trip}: ${p.id}`);
+      assert.ok(STRUCTURE_TYPES()[p.id] && isListedType(p.id), `${p.trip}: ${p.id}`);
       assert.ok(here[p.dim].includes(p.id), `${p.trip}: ${p.id} no está en ${p.dim}`);
     }
   }
 });
 
 test('todos los destinos y todas las cosas de la lista tienen su dibujo', () => {
-  assert.deepEqual(Object.keys(TRIP_ICONS).sort(), TRIPS.map((t) => t.id).sort());
-  assert.deepEqual(Object.keys(ITEM_ICONS).sort(), Object.keys(ITEMS).sort());
+  assert.deepEqual(Object.keys(TRIP_ICONS).sort(), TRIPS().map((t) => t.id).sort());
+  assert.deepEqual(Object.keys(ITEM_ICONS).sort(), Object.keys(ITEMS()).sort());
 });
 
 test('cada enlace a otra guía dice qué abre', () => {
-  for (const { link, label } of Object.values(ITEMS)) {
+  for (const { link, label } of Object.values(ITEMS())) {
     if (!link) continue;
     const { text, name } = linkText(link, label);
     assert.doesNotMatch(`${text} ${name}`, /undefined/, label);

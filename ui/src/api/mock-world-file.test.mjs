@@ -18,7 +18,7 @@ test('exportar y volver a importar como nuevo copia el mundo de ejemplo', async 
   const path = await atlas.dialog.saveFile({ defaultName: 'Mundo principal - 2026-12-22.atlas.json' });
   const exported = await atlas.worlds.export(main.id, path);
   assert.equal(exported.file, 'D:\\Exportados\\Mundo principal - 2026-12-22.atlas.json');
-  assert.deepEqual(exported.counts, { marks: 15, markers: 4, snapshots: 1 });
+  assert.deepEqual(exported.counts, { marks: 7, markers: 4, snapshots: 1 }, 'sin contar las que quedaron sin revisar');
   assert.ok(exported.sizeBytes > 0);
   assert.equal(await atlas.dialog.openFile({}), exported.file); // el selector simulado ofrece el último
 
@@ -32,7 +32,7 @@ test('exportar y volver a importar como nuevo copia el mundo de ejemplo', async 
   assert.equal(result.mode, 'new');
   assert.equal(result.world.name, 'Mundo principal (importado)');
   assert.equal(result.world.sourceFolder, null);
-  assert.deepEqual(result.added, { marks: 15, markers: 4, snapshots: 1 });
+  assert.deepEqual(result.added, exported.counts);
   assert.deepEqual(result.world.stats, main.stats);
   structuredClone(result);
 

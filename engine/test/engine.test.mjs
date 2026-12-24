@@ -174,3 +174,25 @@ test('el mapa de biomas es determinista', () => {
     b.dispose();
   }
 });
+
+test('heights: altura aproximada del terreno, con las mismas celdas que biomes()', () => {
+  const g = engine.world({ version: '26.60', seed: '4242' });
+  // Chunkbase dice Y 78 en este punto: la altura es aproximada, no exacta.
+  const near = g.heights({ scale: 4, x: -2, z: 39, w: 1, h: 1 })[0];
+  assert.ok(Math.abs(near - 78) <= 6, `altura ${near}`);
+  // Pedir un área o pedir sus celdas una por una da lo mismo, también de lejos.
+  for (const scale of [4, 64]) {
+    const area = g.heights({ scale, x: -3, z: 5, w: 4, h: 3 });
+    assert.equal(area.length, 12);
+    assert.equal(g.heights({ scale, x: -1, z: 7, w: 1, h: 1 })[0], area[2 * 4 + 2], `escala ${scale}`);
+  }
+  g.dispose();
+});
+
+test('heights: solo hay en el Overworld', () => {
+  for (const dim of [DIM.nether, DIM.end]) {
+    const g = engine.world({ version: '26.60', seed: '4242', dim });
+    assert.equal(g.heights({ scale: 4, x: 0, z: 0, w: 2, h: 2 }), null);
+    g.dispose();
+  }
+});

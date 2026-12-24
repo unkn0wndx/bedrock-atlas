@@ -1,6 +1,6 @@
 // La guía de aldeanos: quién vende lo que buscas, quién compra lo que te sobra, cada oficio y
-// cómo tener al aldeano que quieres. Entiende `{ want }` (un objeto o una meta de GOALS) y
-// `{ job }` (el oficio en inglés: librarian, cleric…).
+// cómo tener al aldeano que quieres. Entiende `{ want }` (un objeto o una meta de GOALS),
+// `{ job }` (el oficio en inglés: librarian, cleric…) y `{ view }` (una de VIEWS).
 
 import { useRef } from 'react';
 import Icon from '../../../components/Icon.jsx';
@@ -15,14 +15,14 @@ import JobsView from './JobsView.jsx';
 import WantView from './WantView.jsx';
 import { GUIDE_ICON } from './icons.mjs';
 import './villagers.css';
+import { perLanguage, t } from '../../../../../core/i18n/index.mjs';
 
-const { title, summary } = gameGuide('villagers');
-
-const VIEW_LABELS = { want: '¿Qué buscas?', have: '¿Qué te sobra?', jobs: 'Por oficio', how: 'Cómo se hace' };
+const VIEW_LABELS = perLanguage(() => ({ want: t('¿Qué buscas?'), have: t('¿Qué te sobra?'), jobs: t('Por oficio'), how: t('Cómo se hace') }));
 const VIEW_SCREENS = { want: WantView, have: HaveView, jobs: JobsView, how: HowView };
 
 /** @param {import('../registry.js').GuideProps} props */
 export default function VillagersGuide({ world, params, back, onFind, onOpenGuide }) {
+  const { title, summary } = gameGuide('villagers');
   const version = useGuideVersion(world, MILESTONES);
   const [state, setState] = useGuideMemory(world?.id, 'villagers', cleanVillagers, params, openWith);
   const tabs = useRef(null);
@@ -45,17 +45,17 @@ export default function VillagersGuide({ world, params, back, onFind, onOpenGuid
           <Icon name="warning" className="notice-icon" />
           <span className="notice-body">
             {fit === 'no'
-              ? 'Los oficios con bloque de trabajo llegaron con la 1.11. En tu versión los aldeanos son otros y esta guía no aplica.'
-              : 'Antes de la 1.18.30 varios precios y cantidades eran otros. Aquí ves los de las versiones que siguieron.'}
+              ? t('Los oficios con bloque de trabajo llegaron con la 1.11. En tu versión los aldeanos son otros y esta guía no aplica.')
+              : t('Antes de la 1.18.30 varios precios y cantidades eran otros. Aquí ves los de las versiones que siguieron.')}
           </span>
         </p>
       )}
       {fit !== 'no' && (
         <>
-          <div className="segmented villagers-tabs" role="group" aria-label="Qué quieres ver" ref={tabs}>
+          <div className="segmented villagers-tabs" role="group" aria-label={t('Qué quieres ver')} ref={tabs}>
             {VIEWS.map((v) => (
               <button key={v} type="button" data-view={v} aria-pressed={state.view === v} onClick={() => change({ view: v })}>
-                {VIEW_LABELS[v]}
+                {VIEW_LABELS()[v]}
               </button>
             ))}
           </div>

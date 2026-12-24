@@ -159,6 +159,11 @@ a:hover {
   overflow-y: auto;
 }
 
+/* Si no caben, la barra se desliza: encogidas, su texto se encimaba con lo de al lado. */
+.sidebar > * {
+  flex-shrink: 0;
+}
+
 .brand {
   display: flex;
   align-items: center;
@@ -606,6 +611,11 @@ a:hover {
   padding: 28px 32px 40px;
   display: flex;
   flex-direction: column;
+}
+
+/* :where: cada pantalla puede poner su propio ancho y separación. */
+:where(.page) {
+  max-width: 1160px;
   gap: 28px;
 }
 
@@ -688,6 +698,7 @@ a:hover {
 /* relative: los textos solo para lectores de pantalla se quedan adentro y no ensanchan la página. */
 .table-wrap {
   position: relative;
+  container-type: inline-size;
   overflow-x: auto;
   border-radius: var(--radius-lg);
   border: 1px solid var(--line);
@@ -737,8 +748,27 @@ a:hover {
   border-bottom: 0;
 }
 
+/* Si la tabla no cabe, lo demás se desliza y el botón se queda a la vista. */
+.table .cell-action,
+.table thead th:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--panel);
+}
+
+.table thead th:last-child {
+  background: var(--surface);
+}
+
 .table .cell-action {
   text-align: right;
+}
+
+@container (max-width: 639.98px) {
+  .table .cell-action,
+  .table thead th:last-child {
+    box-shadow: -1px 0 0 var(--line);
+  }
 }
 
 .table .cell-action .btn-link {
@@ -775,7 +805,7 @@ a:hover {
 
 .world-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -794,6 +824,7 @@ a:hover {
 
 .world-card-thumb {
   width: 100%;
+  max-height: 160px;
   aspect-ratio: 16 / 9;
   object-fit: cover;
   object-position: 50% 45%;
@@ -809,12 +840,13 @@ a:hover {
 
 .world-card-title-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
 }
 
 .world-card-name {
-  flex: 1;
+  flex: 1 1 120px;
   min-width: 0;
   font-family: var(--font-display);
   font-size: 18px;
@@ -841,8 +873,10 @@ a:hover {
 
 .progress-row {
   display: flex;
+  flex-wrap: wrap;
   margin: 0;
   justify-content: space-between;
+  gap: 0 12px;
   font-size: 12px;
   color: var(--text-2);
 }
@@ -971,6 +1005,34 @@ a:hover {
   background: var(--map-bg);
 }
 
+.photo-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.photo-open:hover {
+  filter: brightness(1.08);
+}
+
+.photo-open:focus-visible {
+  outline-offset: -3px; /* la tarjeta recorta lo que se sale */
+}
+
+.photo-full {
+  display: block;
+  width: 100%;
+  max-height: max(200px, calc(100vh - 200px));
+  border-radius: var(--radius);
+  object-fit: contain;
+}
+
+.thumb-placeholder.photo-full {
+  aspect-ratio: 16 / 9;
+}
+
 .photo figcaption {
   display: flex;
   flex-direction: column;
@@ -1085,6 +1147,7 @@ a:hover {
   cursor: pointer;
   color: var(--accent);
   width: fit-content;
+  padding: 4px 0;
 }
 
 /* Con el dedo, el renglón entero se toca y mide 44 px. */
@@ -1105,9 +1168,11 @@ a:hover {
 /* ---------- diálogos ---------- */
 
 .modal {
+  --modal-pad: 28px;
   width: min(560px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
-  padding: 28px;
+  padding: var(--modal-pad);
+  scroll-padding-bottom: 100px; /* lo que tapan los botones de abajo */
   border: 1px solid var(--line-strong);
   border-radius: 18px;
   background: var(--surface);
@@ -1120,6 +1185,15 @@ a:hover {
   display: flex;
   flex-direction: column;
   gap: 18px;
+}
+
+.modal-wide {
+  width: min(960px, calc(100vw - 32px));
+}
+
+/* Lo de adentro va directo en el diálogo; el contenedor solo sirve para esconderlo. */
+.modal-content {
+  display: contents;
 }
 
 .modal::backdrop {
@@ -1164,6 +1238,29 @@ a:hover {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
+}
+
+/* En un diálogo, los botones se quedan abajo, a la vista, mientras lo demás se desliza. */
+.modal .modal-actions {
+  position: sticky;
+  z-index: 1;
+  bottom: calc(-1 * var(--modal-pad));
+  margin: -8px calc(-1 * var(--modal-pad)) calc(-1 * var(--modal-pad));
+  padding: 12px var(--modal-pad) var(--modal-pad);
+  background: var(--surface);
+}
+
+.modal .modal-form .modal-actions {
+  border-top: 1px solid var(--line);
+}
+
+/* Un texto más largo que su renglón baja a otro en lugar de salirse. */
+.modal-actions .btn,
+.page-actions .btn,
+.sync-buttons .btn,
+.setting-row > .btn {
+  max-width: 100%;
+  white-space: normal;
 }
 
 .backup-summary {
@@ -1283,11 +1380,14 @@ a:hover {
     order: 3;
     flex: 1 1 100%;
     flex-direction: row;
+    gap: 2px;
     overflow-x: auto;
   }
 
   .nav-link {
     width: auto;
+    gap: 8px;
+    padding: 0 10px;
   }
 
   .backup-card {
@@ -1311,7 +1411,7 @@ a:hover {
   }
 
   .modal {
-    padding: 20px;
+    --modal-pad: 20px;
   }
 }
 
@@ -1495,6 +1595,94 @@ a:hover {
   }
 }
 
+/* ---------- ventana mediana: la barra lateral se angosta para dejarle ancho al contenido ---------- */
+
+@media (min-width: 761px) and (max-width: 900px) {
+  .sidebar {
+    flex-basis: 100px; /* «Configurações» cabe en un renglón */
+    gap: 14px;
+    padding: 14px 5px;
+    scrollbar-width: thin;
+  }
+
+  .brand {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .brand-name,
+  .sidebar .world-switch > svg,
+  .sidebar .world-switch-meta,
+  .backup-card-detail,
+  .backup-card-link,
+  .update-notice-detail {
+    display: none;
+  }
+
+  .sidebar .world-switch {
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 4px;
+  }
+
+  .sidebar .world-switch-text {
+    flex: none;
+    width: 100%;
+    text-align: center;
+  }
+
+  .sidebar .world-switch-name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 11px;
+    line-height: 1.25;
+  }
+
+  .nav-list {
+    gap: 2px;
+  }
+
+  .nav-link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-height: 50px;
+    padding: 5px 1px;
+    font-size: 11px;
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
+  .backup-card,
+  .update-notice {
+    align-items: center;
+    padding: 8px 4px;
+    font-size: 11px;
+    line-height: 1.25;
+    text-align: center;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+
+  .backup-card-headline,
+  .update-notice-headline {
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .update-notice .btn {
+    width: 100%;
+    padding: 4px;
+    font-size: 11px;
+    white-space: normal;
+  }
+}
+
 /* Ventana angosta y baja (la más chica es de 720x520): todo en un renglón, para dejarle alto al
    mapa. El respaldo solo sale aquí si algo anda mal; su estado sigue en Respaldos. */
 @media (min-width: 600px) and (max-width: 760px) and (min-height: 500px) and (max-height: 640px) {
@@ -1509,13 +1697,22 @@ a:hover {
   }
 
   .world-switch {
-    flex: 1 1 160px;
+    flex: 1 1 120px;
     min-width: 0;
+  }
+
+  /* Un renglón cada uno: con los nombres largos de otros idiomas, la barra no crece. */
+  .world-switch-name,
+  .world-switch-meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .nav-list {
     order: 0;
     flex: 0 0 auto;
+    max-width: 100%;
   }
 
   .nav-link {
@@ -1577,8 +1774,9 @@ a:hover {
     overflow: visible;
   }
 
+  /* Cada botón mide según su palabra: «Sauvegardes» necesita más lugar que «Carte». */
   .nav-list > li {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     min-width: 0;
   }
 
@@ -1594,6 +1792,8 @@ a:hover {
     line-height: 1.2;
     text-align: center;
     white-space: normal; /* con la letra grande del sistema, «Mis mundos» pasa a dos renglones */
+    overflow-wrap: anywhere;
+    hyphens: auto;
     overflow: hidden;
   }
 
@@ -1641,12 +1841,13 @@ a:hover {
     bottom: env(safe-area-inset-bottom);
     width: calc(100vw - 24px);
     max-height: calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
-    padding: 20px;
+    --modal-pad: 20px;
   }
 }
 
-/* Teléfono acostado: la navegación pasa a una columna a la izquierda para dejarle alto al mapa. */
-@media (pointer: coarse) and (max-height: 499px) and (orientation: landscape) {
+/* Teléfono acostado: la navegación pasa a una columna a la izquierda para dejarle alto al mapa.
+   Con ancho mínimo: parado y con el teclado abierto, un teléfono chico también queda más ancho que alto. */
+@media (pointer: coarse) and (max-height: 499px) and (min-width: 600px) and (orientation: landscape) {
   .app {
     flex-direction: row;
   }
@@ -1657,7 +1858,7 @@ a:hover {
 
   .sidebar {
     order: 0;
-    width: 92px;
+    width: 100px;
     flex-direction: column;
     justify-content: center;
     padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);

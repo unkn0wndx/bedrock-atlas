@@ -11,6 +11,7 @@ import {
   requireObject,
   requiredText,
 } from './validate.mjs';
+import { t } from '../i18n/index.mjs';
 
 const COLUMNS = 'id, world_id, dim, category, name, x, y, z, color, icon, note, contents, created_at, updated_at';
 // Cada campo del contrato se llama igual que su columna.
@@ -18,16 +19,16 @@ const FIELDS = ['dim', 'category', 'name', 'x', 'y', 'z', 'color', 'icon', 'note
 
 /** Valida un campo del marcador y lo deja listo para guardar. */
 const PARSERS = {
-  dim: (v) => oneOf(v, DIMENSIONS, 'Dimensión'),
-  category: (v) => oneOf(v, MARKER_CATEGORIES, 'Categoría'),
-  name: (v) => requiredText(v, 'el nombre del marcador', 100),
-  x: (v) => int(v, 'la X'),
-  y: (v) => optionalInt(v, 'la Y'),
-  z: (v) => int(v, 'la Z'),
-  color: (v) => optionalText(v, 'el color', 32),
-  icon: (v) => optionalText(v, 'el ícono', 32),
-  note: (v) => optionalText(v, 'la nota'),
-  contents: (v) => optionalText(v, 'el contenido'),
+  dim: (v) => oneOf(v, DIMENSIONS, t('Dimensión')),
+  category: (v) => oneOf(v, MARKER_CATEGORIES, t('Categoría')),
+  name: (v) => requiredText(v, t('Nombre del marcador'), 100),
+  x: (v) => int(v, 'X'),
+  y: (v) => optionalInt(v, 'Y'),
+  z: (v) => int(v, 'Z'),
+  color: (v) => optionalText(v, t('Color'), 32),
+  icon: (v) => optionalText(v, t('Ícono'), 32),
+  note: (v) => optionalText(v, t('Nota')),
+  contents: (v) => optionalText(v, t('Contenido')),
 };
 
 /** @returns {import('../api/contract.mjs').Marker} */
@@ -61,7 +62,7 @@ export function createMarkerRepository(q, { now, newId, worldExists, tombstones 
       if (dim == null) {
         return q(`SELECT ${COLUMNS} FROM marker WHERE world_id = ? ORDER BY created_at, seq`).all(worldId).map(toMarker);
       }
-      oneOf(dim, DIMENSIONS, 'Dimensión');
+      oneOf(dim, DIMENSIONS, t('Dimensión'));
       return q(`SELECT ${COLUMNS} FROM marker WHERE world_id = ? AND dim = ? ORDER BY created_at, seq`)
         .all(worldId, dim)
         .map(toMarker);
@@ -73,9 +74,9 @@ export function createMarkerRepository(q, { now, newId, worldExists, tombstones 
     },
 
     create(worldId, input) {
-      requireObject(input, 'Marcador');
-      checkKeys(input, FIELDS, 'Marcador');
-      if (!worldExists(worldId)) throw new Error('No existe ese mundo');
+      requireObject(input, t('Marcador'));
+      checkKeys(input, FIELDS, t('Marcador'));
+      if (!worldExists(worldId)) throw new Error(t('No existe ese mundo'));
       const m = Object.fromEntries(FIELDS.map((f) => [f, PARSERS[f](input[f])]));
       const id = newId();
       const at = now();
@@ -100,10 +101,10 @@ export function createMarkerRepository(q, { now, newId, worldExists, tombstones 
 
     /** Cambio parcial: solo se tocan los campos que vienen. `null` borra un campo opcional. */
     update(id, patch) {
-      requireObject(patch, 'Cambios del marcador');
-      checkKeys(patch, FIELDS, 'Marcador');
+      requireObject(patch, t('Cambios del marcador'));
+      checkKeys(patch, FIELDS, t('Marcador'));
       const current = this.get(id);
-      if (!current) throw new Error('No existe ese marcador');
+      if (!current) throw new Error(t('No existe ese marcador'));
       const sets = [];
       const args = [];
       for (const field of FIELDS) {

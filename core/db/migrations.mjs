@@ -8,6 +8,7 @@
 // - Seeds y versiones son texto; no se guardan ids del motor (reglas 2 y 3 de AGENTS.md).
 
 import { transaction } from './sql.mjs';
+import { t } from '../i18n/index.mjs';
 
 // Sube `meta.change_seq` cada vez que cambia algo del usuario. Sirve para el
 // respaldo "cada vez que cambie algo": si el número cambió desde el último respaldo, toca otro.
@@ -225,7 +226,7 @@ export function migrate(db, migrations = MIGRATIONS) {
   const from = getSchemaVersion(db);
   if (from > latest) {
     throw new Error(
-      `La base de datos es de una versión más nueva de la app (esquema ${from}; esta versión llega hasta el ${latest}). Actualiza la app.`,
+      t('La base de datos es de una versión más nueva de la app (esquema {from}; esta versión llega hasta el {latest}). Actualiza la app.', { from, latest }),
     );
   }
   const applied = [];

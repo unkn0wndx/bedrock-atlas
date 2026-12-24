@@ -1,6 +1,7 @@
 // Diálogos del mapa: agregar marcador e ir a coordenadas.
 // Los botones se quedan siempre a la vista, abajo, aunque el diálogo no quepa.
 // Usan <dialog> nativo: atrapa el foco, Esc (o "atrás" en el teléfono) lo cierra y el fondo queda inerte.
+// Si ya escribiste algo, Esc, "atrás" y la X preguntan antes, igual que en components/Modal.jsx.
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { MARKER_CATEGORIES } from '../../../../core/api/contract.mjs';
@@ -13,11 +14,16 @@ import { DIM_LABELS, MARKER_CATEGORY_LABELS } from '../../map/structure-types.mj
 import { NAME_MAX, NOTE_MAX, limitHint } from '../../map/text-limits.mjs';
 import { ColorPicker, IconPicker } from './MarkerStylePicker.jsx';
 import { rescueFocus } from './rescue-focus.js';
-import { selectOnFocus } from './select-on-focus.js';
+import SignedNumberInput from './SignedNumberInput.jsx';
+import { useConfirm } from './use-confirm.js';
+import { t } from '../../../../core/i18n/index.mjs';
 
-function useModal(onClose) {
+/** @param {() => void} onDismiss  Esc o "atrás": cierra, o pregunta antes */
+function useModal(onDismiss) {
   const ref = useRef(null);
-  useBackHandler(true, onClose);
+  const dismissRef = useRef(onDismiss);
+  dismissRef.current = onDismiss;
+  useBackHandler(true, onDismiss);
   // Al cerrar, el foco vuelve a donde estaba (el diálogo se quita sin pasar por close()).
   useEffect(() => {
     const before = document.activeElement;
@@ -36,13 +42,26 @@ function useModal(onClose) {
     }
     const onCancel = (e) => {
       e.preventDefault();
-      onClose();
+      dismissRef.current();
+    };
+    // Esc se atiende con la tecla: con dos seguidos, el navegador cierra el diálogo sin avisar.
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
+      if (e.repeat) e.preventDefault(); // tecla sostenida: cuenta una vez
+      else onCancel(e);
     };
     d?.addEventListener('cancel', onCancel);
-    return () => d?.removeEventListener('cancel', onCancel);
-  }, [onClose]);
+    d?.addEventListener('keydown', onKeyDown);
+    return () => {
+      d?.removeEventListener('cancel', onCancel);
+      d?.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
   return ref;
 }
+
+/** Al guardar con algo mal, el foco va al primer campo malo: puede haber quedado fuera de la vista. */
+const focusFirstBad = (ref) => requestAnimationFrame(() => ref.current?.querySelector('[aria-invalid="true"]')?.focus());
 
 function Field({ label, children, hint, error }) {
   return (
@@ -50,24 +69,28 @@ function Field({ label, children, hint, error }) {
       <span>{label}</span>
       {children}
       {hint && <small>{hint}</small>}
-      {error && <small className="map-field-error">{error}</small>}
+      {error && (
+        <small className="map-field-error" role="alert">
+          {error}
+        </small>
+      )}
     </label>
   );
 }
 
-/** Campo de una coordenada: al enfocarlo queda elegido el número, para escribir otro encima. */
-function CoordInput({ value, invalid, onChange, ...rest }) {
+/** Campo de una coordenada. `axis` nombra el botón que le cambia el signo. */
+function CoordField({ axis, label = axis, value, bad, onChange, ...rest }) {
+  const id = useId();
   return (
-    <input
-      type="text"
-      inputMode="numeric"
-      autoComplete="off"
-      value={value}
-      aria-invalid={invalid || undefined}
-      onFocus={selectOnFocus}
-      onChange={(e) => onChange(e.target.value)}
-      {...rest}
-    />
+    <div className="map-dialog-field">
+      <label htmlFor={id}>{label}</label>
+      <SignedNumberInput id={id} axis={axis} aria-label={label} value={value} aria-invalid={bad || undefined} aria-describedby={bad ? `${id}-error` : undefined} onChange={onChange} {...rest} />
+      {bad && (
+        <small id={`${id}-error`} className="map-field-error" role="alert">
+          {t('Número entero')}
+        </small>
+      )}
+    </div>
   );
 }
 
@@ -81,7 +104,6 @@ function CoordInput({ value, invalid, onChange, ...rest }) {
  *   onSubmit: (data: object) => Promise<void>, onClose: () => void }} props
  */
 export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
-  const ref = useModal(onClose);
   const titleId = useId();
   const [name, setName] = useState(initial.name ?? '');
   const [category, setCategory] = useState(initial.category ?? 'other');
@@ -98,6 +120,26 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
   const [error, setError] = useState(null);
   const [tried, setTried] = useState(false);
 
+  const written = JSON.stringify([name, category, dim, x, y, z, note, contents, style]);
+  const [untouched] = useState(written);
+  const discard = useConfirm();
+  function dismiss() {
+    if (busy) return;
+    if (discard.open) discard.cancel();
+    else if (written === untouched) onClose();
+    else {
+      discard.askRef.current = document.activeElement; // a donde vuelve el foco si sigue escribiendo
+      discard.ask();
+    }
+  }
+  const ref = useModal(dismiss);
+  /** Si sigue escribiendo sin contestar, la pregunta sobra. */
+  function onWrite(e) {
+    if (!discard.open) return;
+    discard.askRef.current = e.target;
+    discard.cancel();
+  }
+
   const px = parseCoord(x);
   const py = parseCoord(y);
   const pz = parseCoord(z);
@@ -109,7 +151,10 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
   async function submit(e) {
     e.preventDefault();
     setTried(true);
-    if (badName || badX || badZ || badY) return;
+    if (badName || badX || badZ || badY) {
+      focusFirstBad(ref);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -133,9 +178,9 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
   const place = (
     <>
       {death && (
-        <Field label="Dimensión">
+        <Field label={t('Dimensión')}>
           <select value={dim} onChange={(e) => setDim(e.target.value)}>
-            {Object.entries(DIM_LABELS).map(([key, label]) => (
+            {Object.entries(DIM_LABELS()).map(([key, label]) => (
               <option key={key} value={key}>
                 {label}
               </option>
@@ -144,44 +189,38 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
         </Field>
       )}
       <div className="map-dialog-row">
-        <Field label="X" error={tried && badX ? 'Número entero' : null}>
-          <CoordInput value={x} invalid={tried && badX} onChange={setX} data-autofocus={death ? '' : undefined} />
-        </Field>
-        <Field label="Y (opcional)" error={tried && badY ? 'Número entero' : null}>
-          <CoordInput value={y} invalid={tried && badY} onChange={setY} />
-        </Field>
-        <Field label="Z" error={tried && badZ ? 'Número entero' : null}>
-          <CoordInput value={z} invalid={tried && badZ} onChange={setZ} />
-        </Field>
+        <CoordField axis="X" value={x} bad={tried && badX} onChange={setX} data-autofocus={death ? '' : undefined} />
+        <CoordField axis="Y" label={t('Y (opcional)')} value={y} bad={tried && badY} onChange={setY} />
+        <CoordField axis="Z" value={z} bad={tried && badZ} onChange={setZ} />
       </div>
     </>
   );
 
   return (
     <dialog ref={ref} className="map-dialog" aria-labelledby={titleId}>
-      <form onSubmit={submit} noValidate>
+      <form onSubmit={submit} onChange={onWrite} noValidate>
         <div className="map-dialog-head">
           <span className="marker-dialog-preview" aria-hidden="true">
             <MarkerPinShape marker={{ category, color: style.color, icon: style.icon }} />
           </span>
-          <h2 id={titleId}>{death ? 'Morí aquí' : editing ? 'Editar marcador' : 'Agregar marcador'}</h2>
-          <button type="button" className="map-icon-btn" aria-label="Cerrar" onClick={onClose}>
+          <h2 id={titleId}>{death ? t('Morí aquí') : editing ? t('Editar marcador') : t('Agregar marcador')}</h2>
+          <button type="button" className="map-icon-btn" aria-label={t('Cerrar')} onClick={dismiss}>
             <Icon name="close" size={18} />
           </button>
         </div>
         <p className="map-dialog-sub">
-          {death ? 'Escribe dónde fue. Al guardarlo queda como destino, para volver por tus cosas.' : `En ${dimLabel}. Solo se guarda en esta app, no en tu mundo.`}
+          {death ? t('Escribe dónde fue. Al guardarlo queda como destino, para volver por tus cosas.') : t('En {dimLabel}. Solo se guarda en esta app, no en tu mundo.', { dimLabel })}
         </p>
         {death && place}
         {death && initial.hint && <p className="map-dialog-sub">{initial.hint}</p>}
-        <Field label="Nombre" error={tried && badName ? 'Ponle un nombre.' : null}>
-          <input type="text" value={name} maxLength={NAME_MAX} data-autofocus={death ? undefined : ''} aria-invalid={(tried && badName) || undefined} onChange={(e) => setName(e.target.value)} placeholder="Base principal" />
+        <Field label={t('Nombre')} error={tried && badName ? t('Ponle un nombre.') : null}>
+          <input type="text" value={name} maxLength={NAME_MAX} data-autofocus={death ? undefined : ''} aria-invalid={(tried && badName) || undefined} onChange={(e) => setName(e.target.value)} placeholder={t('Base principal')} />
         </Field>
-        <Field label="Categoría">
+        <Field label={t('Categoría')}>
           <select value={category} onChange={(e) => setCategory(e.target.value)}>
             {MARKER_CATEGORIES.map((c) => (
               <option key={c} value={c}>
-                {MARKER_CATEGORY_LABELS[c] ?? c}
+                {MARKER_CATEGORY_LABELS()[c] ?? c}
               </option>
             ))}
           </select>
@@ -189,24 +228,40 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onClose }) {
         {!death && place}
         <ColorPicker value={style.color} category={category} onChange={(color) => setStyle((s) => ({ ...s, color }))} />
         <IconPicker value={style.icon} category={category} onChange={(icon) => setStyle((s) => ({ ...s, icon }))} />
-        <Field label="Nota" hint={limitHint(note.length)}>
-          <textarea rows={2} value={note} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)} placeholder="Cómo llegar, qué falta…" />
+        <Field label={t('Nota')} hint={limitHint(note.length)}>
+          <textarea rows={2} value={note} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)} placeholder={t('Cómo llegar, qué falta…')} />
         </Field>
-        <Field label="Qué guardas aquí" hint={limitHint(contents.length) ?? 'Entra en la búsqueda: escribe lo que hay en los cofres.'}>
-          <textarea rows={2} value={contents} maxLength={NOTE_MAX} onChange={(e) => setContents(e.target.value)} placeholder="Diamantes, libros encantados, cobre…" />
+        <Field label={t('Qué guardas aquí')} hint={limitHint(contents.length) ?? t('Entra en la búsqueda: escribe lo que hay en los cofres.')}>
+          <textarea rows={2} value={contents} maxLength={NOTE_MAX} onChange={(e) => setContents(e.target.value)} placeholder={t('Diamantes, libros encantados, cobre…')} />
         </Field>
         <div className="map-dialog-actions">
           {error && (
             <p className="map-field-error" role="alert">
-              No se pudo guardar: {error}
+              {t('No se pudo guardar: {error}', { error })}
             </p>
           )}
-          <button type="button" className="map-btn-secondary" onClick={onClose}>
-            Cancelar
-          </button>
-          <button type="submit" className="map-btn-primary" disabled={busy}>
-            {busy ? 'Guardando…' : editing ? 'Guardar cambios' : 'Guardar marcador'}
-          </button>
+          {discard.open ? (
+            <>
+              <p id={`${titleId}-discard`} className="map-dialog-ask">
+                {t('¿Descartar lo que escribiste?')}
+              </p>
+              <button ref={discard.cancelRef} type="button" className="map-btn-secondary" aria-describedby={`${titleId}-discard`} onClick={discard.cancel}>
+                {t('Seguir escribiendo')}
+              </button>
+              <button type="button" className="map-btn-danger" onClick={onClose}>
+                {t('Descartar')}
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" className="map-btn-secondary" onClick={onClose}>
+                {t('Cancelar')}
+              </button>
+              <button type="submit" className="map-btn-primary" disabled={busy}>
+                {busy ? t('Guardando…') : editing ? t('Guardar cambios') : t('Guardar marcador')}
+              </button>
+            </>
+          )}
         </div>
       </form>
     </dialog>
@@ -228,7 +283,10 @@ export function GoToDialog({ initial, dimLabel, onGo, onClose }) {
   function submit(e) {
     e.preventDefault();
     setTried(true);
-    if (badX || badZ) return;
+    if (badX || badZ) {
+      focusFirstBad(ref);
+      return;
+    }
     onGo(px, pz);
   }
 
@@ -236,26 +294,22 @@ export function GoToDialog({ initial, dimLabel, onGo, onClose }) {
     <dialog ref={ref} className="map-dialog map-dialog-sm" aria-labelledby={titleId}>
       <form onSubmit={submit} noValidate>
         <div className="map-dialog-head">
-          <h2 id={titleId}>Ir a coordenadas</h2>
-          <button type="button" className="map-icon-btn" aria-label="Cerrar" onClick={onClose}>
+          <h2 id={titleId}>{t('Ir a coordenadas')}</h2>
+          <button type="button" className="map-icon-btn" aria-label={t('Cerrar')} onClick={onClose}>
             <Icon name="close" size={18} />
           </button>
         </div>
-        <p className="map-dialog-sub">En {dimLabel}.</p>
+        <p className="map-dialog-sub">{t('En {dimLabel}.', { dimLabel })}</p>
         <div className="map-dialog-row">
-          <Field label="X" error={tried && badX ? 'Número entero' : null}>
-            <CoordInput value={x} invalid={tried && badX} onChange={setX} data-autofocus />
-          </Field>
-          <Field label="Z" error={tried && badZ ? 'Número entero' : null}>
-            <CoordInput value={z} invalid={tried && badZ} onChange={setZ} />
-          </Field>
+          <CoordField axis="X" value={x} bad={tried && badX} onChange={setX} data-autofocus="" />
+          <CoordField axis="Z" value={z} bad={tried && badZ} onChange={setZ} />
         </div>
         <div className="map-dialog-actions">
           <button type="button" className="map-btn-secondary" onClick={onClose}>
-            Cancelar
+            {t('Cancelar')}
           </button>
           <button type="submit" className="map-btn-primary">
-            Ir
+            {t('Ir')}
           </button>
         </div>
       </form>

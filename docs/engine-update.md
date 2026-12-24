@@ -61,6 +61,8 @@ npm run probe -- --seed=<seed> --version=<nueva versión del motor> --radius=150
 
 Abre `https://www.chunkbase.com/apps/seed-map#seed=<seed>&platform=bedrock_<versión>&dimension=overworld&x=0&z=0&zoom=0.5` y expande el mapa (tecla T). Con `zoom=0.5` Chunkbase dibuja 1 píxel = 4 bloques, igual que el PNG, así que se pueden comparar lado a lado: forma de biomas, aldeas, monumentos, trial chambers, fortalezas, spawn. Repite con `--dim=nether`.
 
+Las alturas (`heights()`, la capa Relieve) se comparan con la casilla Terrain de Chunkbase, que dice la Y al pasar el cursor: pueden diferir unos bloques, pero montañas y costas deben quedar en el mismo lugar.
+
 Las fortalezas salen en el probe separadas en "aldea" y "cuadrícula" (ver "Lo que sabemos del motor" en AGENTS.md). Las de la cuadrícula quedan a más de 1100 bloques del origen: usa `--radius=3000` o más para verlas.
 
 Si coincide, agrega una fixture nueva en `engine/test/fixtures/` para esa versión (mismo formato que las existentes). Cualquier tipo que acepte `structures()` sirve como clave de `expect`, incluido `stronghold`.

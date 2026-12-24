@@ -7,6 +7,7 @@ import { JOBS, WANDERING_TRADER, jobInfo, levelName, sellerName } from '../../..
 import { jobLevels } from '../../../../../core/guides/villagers/search.mjs';
 import Slot from '../kit/Slot.jsx';
 import { BlockRecipe, ExperimentNote, Picker, TradeRow, jobRows, usePicker } from './parts.jsx';
+import { t } from '../../../../../core/i18n/index.mjs';
 
 export default function JobsView({ state, change, goTo, version, world, onFind }) {
   const { job } = state;
@@ -14,9 +15,9 @@ export default function JobsView({ state, change, goTo, version, world, onFind }
 
   return (
     <div className="villagers-split">
-      <Picker title="Oficios" picker={picker} chosen={job && { name: sellerName(job), rows: jobRows(job) }} change="Ver otro">
+      <Picker title={t('Oficios')} picker={picker} chosen={job && { name: sellerName(job), rows: jobRows(job) }} change={t('Ver otro')}>
         <div className="slot-grid">
-          {[...JOBS, WANDERING_TRADER].map((j) => (
+          {[...JOBS(), WANDERING_TRADER()].map((j) => (
             <Slot
               key={j.id}
               rows={jobRows(j.id)}
@@ -35,7 +36,7 @@ export default function JobsView({ state, change, goTo, version, world, onFind }
         {job ? (
           <JobDetail key={job} job={job} version={version} world={world} onFind={onFind} goTo={goTo} headRef={picker.result} />
         ) : (
-          <p className="muted">Elige un oficio para ver su bloque, cómo reconocerlo y sus mejores intercambios.</p>
+          <p className="muted">{t('Elige un oficio para ver su bloque, cómo reconocerlo y sus mejores intercambios.')}</p>
         )}
       </div>
     </div>
@@ -44,11 +45,11 @@ export default function JobsView({ state, change, goTo, version, world, onFind }
 
 function JobDetail({ job, version, world, onFind, goTo, headRef }) {
   const [all, setAll] = useState(false);
-  const walker = job === WANDERING_TRADER.id;
-  const info = walker ? WANDERING_TRADER : jobInfo(job);
+  const walker = job === WANDERING_TRADER().id;
+  const info = walker ? WANDERING_TRADER() : jobInfo(job);
   const levels = jobLevels(job, version);
   const total = levels.reduce((n, l) => n + l.trades.length, 0);
-  const best = levels.reduce((n, l) => n + l.trades.filter((t) => t.best).length, 0);
+  const best = levels.reduce((n, l) => n + l.trades.filter((trade) => trade.best).length, 0);
 
   return (
     <>
@@ -62,7 +63,7 @@ function JobDetail({ job, version, world, onFind, goTo, headRef }) {
               {info.name}
             </h2>
             <p>
-              <span className="muted">Se reconoce por:</span> {info.outfit}
+              <span className="muted">{t('Se reconoce por:')}</span> {info.outfit}
             </p>
           </div>
         </header>
@@ -78,7 +79,7 @@ function JobDetail({ job, version, world, onFind, goTo, headRef }) {
             <BlockRecipe job={job} />
             <div className="villagers-actions">
               <button type="button" className="btn btn-sm" onClick={() => goTo('how', { job })}>
-                Cómo conseguirlo
+                {t('Cómo conseguirlo')}
               </button>
             </div>
           </>
@@ -87,35 +88,35 @@ function JobDetail({ job, version, world, onFind, goTo, headRef }) {
 
       <article className="guide-card">
         <div className="villagers-list-head">
-          <h2>{all ? (walker ? 'Lo que más interesa' : 'Todos sus intercambios') : 'Lo que conviene'}</h2>
+          <h2>{all ? (walker ? t('Lo que más interesa') : t('Todos sus intercambios')) : t('Lo que conviene')}</h2>
           {best < total && (
             <button type="button" className="btn btn-sm" aria-pressed={all} onClick={() => setAll(!all)}>
-              Ver los {total}
+              {t('Ver los {total}', { total })}
             </button>
           )}
         </div>
         {levels.map(({ level, trades }) => {
-          const shown = all ? trades : trades.filter((t) => t.best);
+          const shown = all ? trades : trades.filter((trade) => trade.best);
           return (
             <section key={level ?? 'x'} className="villagers-level">
               {level && (
                 <h3 className="villagers-small-title">
-                  Nivel {level}: {levelName(level)}
+                  {t('Nivel {level}: {name}', { level, name: levelName(level) })}
                 </h3>
               )}
               {shown.length ? (
                 <ul className="villagers-trades">
-                  {shown.map((t) => (
-                    <TradeRow key={`${t.give[0].item}|${t.get.item}`} trade={t} tag={all && t.best ? 'Conviene' : null} />
+                  {shown.map((trade) => (
+                    <TradeRow key={`${trade.give[0].item}|${trade.get.item}`} trade={trade} tag={all && trade.best ? t('Conviene') : null} />
                   ))}
                 </ul>
               ) : (
-                <p className="villagers-note">Nada que destacar.</p>
+                <p className="villagers-note">{t('Nada que destacar.')}</p>
               )}
             </section>
           );
         })}
-        {walker && <p className="villagers-note">También puede traer flores, semillas, tintes, corales y otras cosas de decoración.</p>}
+        {walker && <p className="villagers-note">{t('También puede traer flores, semillas, tintes, corales y otras cosas de decoración.')}</p>}
       </article>
       <ExperimentNote job={job} version={version} world={world} onFind={onFind} />
     </>

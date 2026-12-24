@@ -1,51 +1,78 @@
-// Abre los datos y, si atlas.db está dañada, le pregunta al usuario qué hacer (ADR 0015):
+// Abre los datos y, si atlas.db está dañada o ya no está, le pregunta al usuario qué hacer (ADR 0015):
 // restaurar el último respaldo sano, empezar sin datos o cerrar. Nunca restaura ni aparta nada
 // sin que lo pida.
 //
 // Este archivo no importa Electron: recibe cómo preguntar, así se prueba con Node.
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+import { currentLocale, t, tn } from '../../core/i18n/index.mjs';
 
 function describeBackup(backup) {
-  const when = new Date(backup.createdAt).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' });
   const { worlds, markers } = backup.summary;
+  const found = t('Último respaldo sano: {when}, con {worlds} y {markers}.', {
+    when: new Date(backup.createdAt).toLocaleString(currentLocale(), { dateStyle: 'long', timeStyle: 'short' }),
+    worlds: tn(worlds, '{n} mundo', '{n} mundos'),
+    markers: tn(markers, '{n} marcador', '{n} marcadores'),
+  });
   const owner = backup.own
-    ? 'de esta PC'
+    ? t('Es de esta PC.')
     : backup.deviceName
-      ? `de otra PC («${backup.deviceName}»)`
-      : 'de una versión anterior de la app, que no anotaba de qué PC era';
-  return `Último respaldo sano: ${when}, con ${plural(worlds, 'mundo', 'mundos')} y ${plural(markers, 'marcador', 'marcadores')}. Es ${owner}.\n${backup.path}`;
+      ? t('Es de otra PC («{name}»).', { name: backup.deviceName })
+      : t('Es de una versión anterior de la app, que no anotaba de qué PC era.');
+  return `${found} ${owner}\n${backup.path}`;
+}
+
+/** Qué pasó con el archivo, por qué puede pasar y qué se hizo. */
+function describeProblem({ dbPath, openable, missing }) {
+  if (missing) {
+    return [
+      t('No está el archivo donde se guardan tus mundos y marcadores:\n{dbPath}', { dbPath }),
+      t('Puede pasar si un antivirus lo apartó, si alguien lo borró o si la PC se apagó de golpe. Si lo encuentras, cierra la app y vuelve a ponerlo ahí.'),
+    ].join('\n');
+  }
+  return [
+    openable
+      ? t('Una parte del archivo donde se guardan tus mundos y marcadores está dañada:\n{dbPath}', { dbPath })
+      : t('El archivo donde se guardan tus mundos y marcadores está dañado:\n{dbPath}', { dbPath }),
+    t('Puede pasar si la PC se apagó de golpe o si falla el disco. No hemos cambiado ni borrado nada.'),
+  ].join('\n');
+}
+
+function describeRestore({ backup, forgetsSync }) {
+  if (!backup) return t('Si tienes respaldos en otra carpeta, elige «Empezar sin datos», pon esa carpeta en Ajustes y restaura uno desde Respaldos.');
+  return forgetsSync
+    ? t('Si lo restauras, tus datos vuelven a como estaban ese día. Si sincronizas con otros dispositivos, vuelve a elegir la carpeta en Ajustes.')
+    : t('Si lo restauras, tus datos vuelven a como estaban ese día.');
+}
+
+function headline({ openable, missing }) {
+  if (missing) return t('No encontramos tus datos');
+  return openable ? t('Una parte de tus datos está dañada') : t('Tus datos están dañados y no se pueden abrir');
 }
 
 /**
  * Qué se le pregunta al usuario. `actions` va en el mismo orden que los botones.
- * @param {{ dbPath: string, folders: string[], backup: any, aside: string, openable: boolean, forgetsSync?: boolean }} info
+ * @param {{ dbPath: string, folders: string[], backup: any, aside: string, openable: boolean, missing?: boolean, forgetsSync?: boolean }} info
  */
-export function recoveryDialog({ dbPath, folders, backup, aside, openable, forgetsSync = false }) {
+export function recoveryDialog({ dbPath, folders, backup, aside, openable, missing = false, forgetsSync = false }) {
   const choices = [
-    ...(backup ? [['restore', 'Restaurar ese respaldo']] : []),
-    ...(openable ? [['open', 'Abrir así por ahora']] : []),
-    ['empty', 'Empezar sin datos'],
-    ['close', 'Cerrar la app'],
+    ...(backup ? [['restore', t('Restaurar ese respaldo')]] : []),
+    ...(openable ? [['open', t('Abrir así por ahora')]] : []),
+    ['empty', t('Empezar sin datos')],
+    ['close', t('Cerrar la app')],
   ];
   const actions = choices.map(([action]) => action);
-  const what = openable
-    ? `Una parte del archivo donde se guardan tus mundos y marcadores está dañada:\n${dbPath}`
-    : `El archivo donde se guardan tus mundos y marcadores está dañado:\n${dbPath}`;
   const detail = [
-    `${what}\nPuede pasar si la PC se apagó de golpe o si falla el disco. No hemos cambiado ni borrado nada.`,
-    backup ? describeBackup(backup) : `No encontramos ningún respaldo que se pueda abrir. Buscamos en:\n${folders.join('\n')}`,
-    backup
-      ? `Si lo restauras, tus datos vuelven a como estaban ese día.${forgetsSync ? ' Si sincronizas con otros dispositivos, vuelve a elegir la carpeta en Ajustes.' : ''}`
-      : 'Si tienes respaldos en otra carpeta, elige «Empezar sin datos», pon esa carpeta en Ajustes y restaura uno desde Respaldos.',
-    `Si restauras o empiezas sin datos, el archivo dañado no se borra: se guarda aparte en\n${aside}`,
+    describeProblem({ dbPath, openable, missing }),
+    backup ? describeBackup(backup) : t('No encontramos ningún respaldo que se pueda abrir. Buscamos en:\n{folders}', { folders: folders.join('\n') }),
+    describeRestore({ backup, forgetsSync }),
+    ...(missing ? [] : [t('Si restauras o empiezas sin datos, el archivo dañado no se borra: se guarda aparte en\n{aside}', { aside })]),
   ].join('\n\n');
   return {
     actions,
     options: {
       type: /** @type {const} */ ('warning'),
       title: 'Bedrock Atlas',
-      message: openable ? 'Una parte de tus datos está dañada' : 'Tus datos están dañados y no se pueden abrir',
+      message: headline({ openable, missing }),
       detail,
       buttons: choices.map(([, label]) => label),
       defaultId: actions.indexOf(backup ? 'restore' : 'close'),
@@ -70,7 +97,7 @@ export async function openWithRecovery({ create, createRecovery, ask, log = cons
     return await create();
   } catch (error) {
     if (error?.code !== 'ATLAS_DB_DAMAGED') throw error;
-    log.error('[atlas] La base de datos está dañada:', error.cause ?? error);
+    log.error(error.missing ? '[atlas] La base de datos no está:' : '[atlas] La base de datos está dañada:', error.cause ?? error);
     const recovery = createRecovery();
     const backup = recovery.findHealthyBackup();
     const aside = recovery.asideFolder();
@@ -80,6 +107,7 @@ export async function openWithRecovery({ create, createRecovery, ask, log = cons
       backup,
       aside,
       openable: !!error.openable,
+      missing: !!error.missing,
       forgetsSync: !!backup && recovery.forgetsSync(backup),
     });
     const { response } = await ask(options);

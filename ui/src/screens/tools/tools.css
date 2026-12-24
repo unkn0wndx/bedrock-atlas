@@ -33,10 +33,11 @@
   background: var(--bg);
   color: var(--text);
   font-size: 14px;
+  text-overflow: ellipsis;
 }
 .tools-input { font-variant-numeric: tabular-nums; }
 .tools-input[aria-invalid='true'] { border-color: var(--danger); }
-.tools-select { color-scheme: dark; }
+.tools-select { padding-right: 4px; }
 
 /* Resultado del atajo: un renglón por camino */
 .tools-stats {
@@ -84,7 +85,7 @@
 }
 .tools-step-num--nether { background: var(--nether-bg); color: var(--nether); }
 .tools-step-num--out { background: var(--accent); color: var(--on-accent); }
-.tools-step-text { padding-top: 3px; }
+.tools-step-text { min-width: 0; padding-top: 3px; overflow-wrap: break-word; }
 
 .tools-warn {
   margin: 0;

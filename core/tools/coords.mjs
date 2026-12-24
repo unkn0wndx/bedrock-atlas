@@ -9,6 +9,9 @@ export const CHUNK_SIZE = 16;
 /** Bloques de la superficie que equivalen a un bloque del Nether. */
 export const NETHER_SCALE = 8;
 
+/** Lo más lejos del centro a lo que llega un mundo. Más allá, el motor da resultados falsos. */
+export const MAX_COORDINATE = 30_000_000;
+
 /** Rumbos en el sentido de las agujas del reloj, empezando por el norte. */
 export const DIRECTIONS = /** @type {const} */ (['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']);
 
@@ -24,7 +27,7 @@ export const DIRECTIONS = /** @type {const} */ (['N', 'NE', 'E', 'SE', 'S', 'SW'
  */
 export function assertPoint(p, name = 'point') {
   if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) {
-    throw new TypeError(`${name} debe tener x y z numéricos`);
+    throw new TypeError(`${name} debe tener x y z numéricos`); // i18n: no se ve
   }
 }
 
@@ -33,7 +36,8 @@ const clean = (v) => v + 0;
 
 /**
  * Lee una coordenada escrita por el usuario: un entero con signo opcional ("-120", "+5", " 64 ").
- * Acepta también el signo menos tipográfico (−). Devuelve `null` si está vacía o no es un entero.
+ * Acepta también el signo menos tipográfico (−). Devuelve `null` si está vacía, no es un entero o
+ * queda fuera del mundo (MAX_COORDINATE).
  * @param {string} text
  * @returns {number|null}
  */
@@ -42,7 +46,7 @@ export function parseCoordinate(text) {
   const m = /^\s*([+\-\u2212]?)(\d+)\s*$/.exec(text);
   if (!m) return null;
   const value = Number(m[2]) * (m[1] === '-' || m[1] === '\u2212' ? -1 : 1);
-  return Number.isSafeInteger(value) ? clean(value) : null;
+  return Math.abs(value) <= MAX_COORDINATE ? clean(value) : null;
 }
 
 /**

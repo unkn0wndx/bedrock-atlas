@@ -45,9 +45,13 @@ test('lo dice en una frase', () => {
   assert.equal(orphansText({ total: 41, orphans: 1, already: 0 }), '1 de tus 41 marcas quedaría sin estructura.');
   assert.equal(orphansText({ total: 41, orphans: 3, already: 1 }), '3 de tus 41 marcas quedarían sin estructura (1 ya está así hoy).');
   assert.equal(orphansText({ total: 41, orphans: 2, already: 2 }), '2 de tus 41 marcas quedarían sin estructura, igual que hoy.');
+  assert.equal(orphansText({ total: 41, orphans: 1, already: 1 }), '1 de tus 41 marcas quedaría sin estructura, igual que hoy.');
   assert.equal(orphansText({ total: 6, orphans: 6, already: 0 }), 'Tus 6 marcas quedarían sin estructura.');
+  assert.equal(orphansText({ total: 6, orphans: 6, already: 6 }), 'Tus 6 marcas quedarían sin estructura, igual que hoy.');
+  assert.equal(orphansText({ total: 6, orphans: 6, already: 2 }), 'Tus 6 marcas quedarían sin estructura (2 ya están así hoy).');
   assert.match(orphansText({ total: 41, orphans: 0, already: 0 }), /41 marcas se quedan igual/);
   assert.match(orphansText({ total: 1, orphans: 0, already: 0 }), /^Tu marca se queda igual/);
   assert.equal(orphansText({ total: 1, orphans: 1, already: 0 }), 'Tu marca quedaría sin estructura.');
+  assert.equal(orphansText({ total: 1, orphans: 1, already: 1 }), 'Tu marca quedaría sin estructura, igual que hoy.');
   assert.match(orphansText({ total: 0, orphans: 0, already: 0 }), /Todavía no tienes/);
 });

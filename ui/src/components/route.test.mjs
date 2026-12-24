@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_STEPS, NO_ROUTE, routeBack, routeTo } from './route.mjs';
+import { MAX_STEPS, NO_ROUTE, relabelReturns, routeBack, routeTo } from './route.mjs';
 
 test('se regresa por el mismo camino: Inicio, una guía, otra y el mapa', () => {
   const params = { trip: 'end' };
@@ -23,6 +23,21 @@ test('ir desde la barra lateral olvida el camino', () => {
   const there = routeTo(NO_ROUTE, { page: 'potions', returnTo: { screen: 'home', label: 'Inicio' } });
   assert.deepEqual(routeTo(there), NO_ROUTE);
   assert.equal(routeTo(there, { page: 'mining' }).returnTo, null);
+});
+
+test('al cambiar de idioma, todos los regresos llevan el nombre nuevo y lo demás queda igual', () => {
+  const params = { effect: 'healing' };
+  const potions = routeTo(NO_ROUTE, { page: 'potions', params, returnTo: { screen: 'home', label: 'Inicio' } });
+  const settings = routeTo(potions, { spot: 'language', returnTo: { screen: 'guide', page: 'potions', params, label: 'Mesa de pociones' } });
+  const titles = { home: 'Home', guide: 'Guide' };
+  const renamed = relabelReturns(settings, (screen) => titles[screen]);
+  assert.equal(renamed.returnTo.label, 'Guide');
+  assert.equal(renamed.returnTo.returnTo.label, 'Home');
+  assert.equal(renamed.returnTo.returnTo.returnTo, null);
+  assert.equal(renamed.spot, 'language');
+  assert.equal(routeBack(renamed).route.params, params, 'el mismo objeto con el que se abrió');
+  assert.equal(settings.returnTo.label, 'Mesa de pociones', 'la ruta de antes no se toca');
+  assert.equal(relabelReturns(NO_ROUTE, () => ''), NO_ROUTE, 'sin regreso no cambia nada');
 });
 
 test('un camino muy largo no crece sin fin', () => {

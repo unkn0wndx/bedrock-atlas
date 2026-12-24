@@ -6,12 +6,13 @@ import { PixelIcon } from '../../../map/icons.jsx';
 import { TRIP_ICONS } from './icons.mjs';
 import Level from './Level.jsx';
 import { sinceText } from './text.js';
+import { perLanguage, t } from '../../../../../core/i18n/index.mjs';
 
-const DIMS = [
-  { id: 'overworld', title: 'En la superficie' },
-  { id: 'nether', title: 'En el Nether' },
-  { id: 'end', title: 'En el End' },
-];
+const DIMS = perLanguage(() => [
+  { id: 'overworld', title: t('En la superficie') },
+  { id: 'nether', title: t('En el Nether') },
+  { id: 'end', title: t('En el End') },
+]);
 
 /**
  * @param {{
@@ -24,14 +25,14 @@ export default function TripPicker({ headRef, version, notes, onPick }) {
   return (
     <>
       <h2 className="guide-subtitle" ref={headRef} tabIndex={-1}>
-        ¿A dónde vas?
+        {t('¿A dónde vas?')}
       </h2>
-      {DIMS.map((dim) => (
+      {DIMS().map((dim) => (
         <section key={dim.id} className="adventure-dim" aria-label={dim.title}>
           <h3 className="adventure-dim-title">{dim.title}</h3>
           <div className="adventure-trips">
-            {TRIPS.filter((t) => t.dim === dim.id).map((t) => (
-              <TripCard key={t.id} trip={t} plan={tripPlan(t.id, version, notes.party)} have={notes.have} onPick={onPick} />
+            {TRIPS().filter((trip) => trip.dim === dim.id).map((trip) => (
+              <TripCard key={trip.id} trip={trip} plan={tripPlan(trip.id, version, notes.party)} have={notes.have} onPick={onPick} />
             ))}
           </div>
         </section>
@@ -56,10 +57,10 @@ function TripCard({ trip, plan, have, onPick }) {
         ) : (
           <span className="adventure-trip-meta">
             <Level level={trip.level} />
-            {plan.availability === 'experiment' && <span>Con experimento</span>}
+            {plan.availability === 'experiment' && <span>{t('Con experimento')}</span>}
             {any && (
               <span className="adventure-trip-done">
-                Llevas {done} de {total}
+                {t('Llevas {done} de {total}', { done, total })}
               </span>
             )}
           </span>

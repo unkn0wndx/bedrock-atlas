@@ -6,8 +6,7 @@ Mapa da seed e diário para os seus mundos de **Minecraft Bedrock**, jogue você
 
 **[⬇ Baixar para Windows](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · **[⬇ Baixar para Android](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · [Todas as versões](https://github.com/unkn0wndx/bedrock-atlas/releases)
 
-> [!NOTE]
-> **Por enquanto o app está só em espanhol.** Esta página está traduzida, mas os menus, os botões e os guias do app não. Os nomes dos botões em espanhol aparecem em *itálico* para você encontrá-los.
+O app está em **português do Brasil, espanhol, inglês e francês**. Ele usa o idioma do seu dispositivo, e você pode mudar em *Configurações*.
 
 ![Mapa da seed de um mundo com suas estruturas](docs/screenshots/mapa.png)
 
@@ -21,7 +20,7 @@ Mapa da seed e diário para os seus mundos de **Minecraft Bedrock**, jogue você
 2. Execute o arquivo. Como o instalador não é assinado, o Windows pode mostrar um aviso de proteção: clique em **Mais informações** → **Executar assim mesmo**.
 3. Escolha a pasta (ou deixe a sugerida). Ele não pede permissão de administrador: instala só para o seu usuário.
 
-Depois disso o app **se atualiza sozinho**: ao abrir, procura uma versão nova, baixa em segundo plano e instala quando você o fecha. Dá para desligar isso em *Ajustes* (Configurações). Se você desinstalar, seus dados continuam lá.
+Depois disso o app **se atualiza sozinho**: ao abrir, procura uma versão nova, baixa em segundo plano e instala quando você o fecha. Dá para desligar isso em *Configurações*. Se você desinstalar, seus dados continuam lá.
 
 Requisitos: Windows 10 ou 11 de 64 bits.
 
@@ -39,7 +38,7 @@ Requisitos: Android 8 ou mais novo, com o Chrome (ou o Android System WebView) a
 
 ### Mostra o mapa da sua seed
 
-Biomas da Superfície, do Nether e do End, com as estruturas de cada dimensão: vilas, templos, iglus, monumentos oceânicos, mansões da mata, portais arruinados, câmaras da provação, cidades ancestrais, fortalezas, fortalezas do Nether, bastiões, cidades do End e mais. Você pode mover o mapa, aproximar, ir a uma coordenada ou pesquisar. Em *Filtros* você escolhe quais estruturas ver, seus marcadores, os chunks de slime e uma **grade com coordenadas**.
+Biomas da Superfície, do Nether e do End, com as estruturas de cada dimensão: vilas, templos, iglus, monumentos oceânicos, mansões da mata, portais arruinados, câmaras da provação, cidades ancestrais, fortalezas, fortalezas do Nether, bastiões, cidades do End e mais. Você pode mover o mapa, aproximar, ir a uma coordenada ou pesquisar. Em *Filtros* você escolhe quais estruturas ver, seus marcadores, os chunks de slime, uma **grade com coordenadas** e o **relevo**: montanhas e vales com sombras, costas mais exatas e a altura aproximada sob o cursor.
 
 ### Controla cada estrutura
 
@@ -57,17 +56,17 @@ Sua base, depósitos, portais e fazendas, com notas e o que você guarda em cada
 
 As ferramentas ficam no mapa, no botão da chave inglesa, e algumas também com o botão direito ou um toque longo.
 
-- **O mais próximo** (*Lo más cercano*): a vila, o bosque de cerejeiras ou o que você procurar, com a distância e a direção.
-- **Estou aqui** (*Estoy aquí*): digite seu X e seu Z, escolha para onde vai e ele diz quanto falta e para que lado. **Morri aqui** (*Morí aquí*) guarda o lugar para você voltar e buscar suas coisas.
-- **Atalho pelo Nether** (*Atajo por el Nether*): onde colocar cada portal, onde você sai e quantos blocos economiza.
-- **Conferir meus portais** (*Revisar mis portales*): para onde leva cada portal que você marcou, quais estão cruzados e onde colocar o que falta.
-- **Chunk de slime mais próximo** (*Chunk de slimes más cercano*) e **medir distância** (*Medir distancia*).
+- **O mais próximo**: a vila, o bosque de cerejeiras ou o que você procurar, com a distância e a direção.
+- **Estou aqui**: digite seu X e seu Z, escolha para onde vai e ele diz quanto falta e para que lado. **Morri aqui** guarda o lugar para você voltar e buscar suas coisas.
+- **Atalho pelo Nether**: onde colocar cada portal, onde você sai e quantos blocos economiza.
+- **Conferir meus portais**: para onde leva cada portal que você marcou, quais estão cruzados e onde colocar o que falta.
+- **Chunk de slime mais próximo** e **medir distância**.
 
 ### Encontra a ferramenta pelo que aconteceu com você
 
 ![Tela inicial com a busca e a barra rápida](docs/screenshots/inicio.png)
 
-*Inicio* tem uma busca que entende situações, como "me morí" (morri), e também coordenadas e itens. Abaixo ficam a barra rápida, o ponto onde você deixou o mapa e o que falta completar. A *Guía* explica passo a passo tudo o que o app faz, e o botão *Probar* (Testar) abre exatamente aquela função.
+*Início* tem uma busca que entende situações, como "morri", e também coordenadas e itens. Abaixo ficam a barra rápida, o ponto onde você deixou o mapa e o que falta completar. A *Guia* explica passo a passo tudo o que o app faz, e o botão *Testar* abre exatamente aquela função.
 
 ### Traz cinco guias do jogo
 
@@ -87,7 +86,7 @@ São do Bedrock e se ajustam à versão do seu mundo:
 
 - **Backup automático (Windows):** diário por padrão, na pasta que você escolher. Se o PC tiver OneDrive, usa essa pasta. Guarda as últimas 30 cópias, e você pode restaurar qualquer uma, também em outro PC.
 - **Um mundo em um arquivo (Windows):** exporte um mundo para um arquivo `.atlas.json` e envie a um amigo, que pode juntá-lo ao dele sem perder nada.
-- **PC e celular com os mesmos dados:** em *Ajustes → Sincronización*, toque em *Conectar con Google* e use a mesma conta nos dois. Se preferir outra nuvem, escolha nos dois a mesma pasta compartilhada, por exemplo uma do OneDrive. Os mundos, os marcadores e as estruturas conferidas passam de um para o outro, inclusive o que você apaga.
+- **PC e celular com os mesmos dados:** em *Configurações → Sincronização*, toque em *Conectar com o Google* e use a mesma conta nos dois. Se preferir outra nuvem, escolha nos dois a mesma pasta compartilhada, por exemplo uma do OneDrive. Os mundos, os marcadores e as estruturas conferidas passam de um para o outro, inclusive o que você apaga.
 
 Isso vale para o que você anota no app, não para os seus mundos do Minecraft.
 

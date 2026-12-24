@@ -104,6 +104,7 @@ export function createMemoryAtlas() {
     showUnreliable: false,
     showChunkGrid: true,
     showSlimeChunks: false,
+    showTerrain: false,
     checkUpdates: true,
   };
   const sameKey = (a, b) => a.worldId === b.worldId && a.dim === b.dim && a.type === b.type && a.predX === b.predX && a.predZ === b.predZ;

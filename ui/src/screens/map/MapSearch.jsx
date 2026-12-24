@@ -8,26 +8,36 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
 import { useBackHandler } from '../../components/back-button.js';
+import { usePhoneLayout } from '../../components/phone.js';
 import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { parseCoords, resultTitle, typeSections, withoutListed } from '../../map/map-search.mjs';
 import { DIM_LABELS, statusLabel } from '../../map/structure-types.mjs';
-import { axis, blocksText } from './ItemButton.jsx';
+import { isTouch } from './is-touch.js';
+import { axis } from './ItemButton.jsx';
 import { rescueFocus } from './rescue-focus.js';
+import { aroundMatch, orderResults } from './search-order.mjs';
+import { formatNumber, perLanguage, t, tn } from '../../../../core/i18n/index.mjs';
+
+/** Dónde queda lo que se escribe como coordenadas. */
+const HERE = perLanguage(() => ({
+  overworld: t('En la superficie, la dimensión que estás viendo'),
+  nether: t('En el Nether, la dimensión que estás viendo'),
+  end: t('En el End, la dimensión que estás viendo'),
+}));
 
 const SEARCH_DELAY_MS = 250;
 /** Lo que se recorre con las flechas. */
 const CHOICES = '.map-search-result, .map-search-action';
 
-const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches ?? false;
-
-function Result({ icon, title, meta, onClick }) {
+function Result({ icon, title, meta, note, onClick }) {
   return (
     <button type="button" className="map-search-result" onClick={onClick}>
       {icon}
       <span className="map-search-text">
         <span className="map-search-title">{title}</span>
         <span className="map-search-meta">{meta}</span>
+        {note && <span className="map-search-snippet">{note}</span>}
       </span>
     </button>
   );
@@ -51,7 +61,7 @@ function TypeSection({ section, onPick, onShowType }) {
               <Result
                 icon={<TypeIcon type={type} />}
                 title={`${axis('X', r.item.x)} · ${axis('Z', r.item.z)}`}
-                meta={`${r.item.orphan ? 'Huérfana' : statusLabel(r.item.status)} · ${blocksText(r.distance)} del centro`}
+                meta={`${r.item.orphan ? t('Huérfana') : statusLabel(r.item.status)} · ${tn(r.distance, 'a {n} bloque del centro', 'a {n} bloques del centro', { n: formatNumber(r.distance) })}`}
                 onClick={() => onPick(r)}
               />
             </li>
@@ -64,7 +74,7 @@ function TypeSection({ section, onPick, onShowType }) {
           <span>{note}</span>
           {action === 'show-type' && (
             <button type="button" className="map-btn-secondary map-search-action" onClick={() => onShowType(type)}>
-              Mostrar
+              {t('Mostrar')}
             </button>
           )}
         </p>
@@ -72,6 +82,22 @@ function TypeSection({ section, onPick, onShowType }) {
     </section>
   );
 }
+
+/** Un marcador o la nota de una estructura. `note`: lo que coincidió, en su propio renglón. */
+function SavedResult({ result: r, note = null, onPick }) {
+  const place = `${DIM_LABELS()[r.dim] ?? r.dim} · ${axis('X', r.x)} · ${axis('Z', r.z)}`;
+  return (
+    <Result
+      icon={r.kind === 'marker' ? <MarkerChip marker={r} size={28} /> : <TypeIcon type={r.type} />}
+      title={resultTitle(r)}
+      meta={note || !r.snippet ? place : `${place} · ${r.snippet}`}
+      note={note}
+      onClick={() => onPick(r)}
+    />
+  );
+}
+
+const savedKey = (r, i) => `${r.kind}-${r.markerId ?? r.type}-${r.x}-${r.z}-${i}`;
 
 /**
  * @param {{
@@ -89,14 +115,16 @@ function TypeSection({ section, onPick, onShowType }) {
 export default function MapSearch({ worldId, dim, scope, onPick, onShowType, ask = null }) {
   const id = useId();
   const [text, setText] = useState('');
-  /** Marcadores y notas que encontró la base de datos (null: todavía no se busca). */
+  /** Marcadores y notas que encontró la base de datos, y con qué texto (null: todavía no se busca). */
   const [found, setFound] = useState(null);
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState(null);
   const seqRef = useRef(0);
+  /** Enter antes de que llegue la respuesta: con qué texto. Al llegar, se abre el primero. */
+  const enterRef = useRef(null);
   const boxRef = useRef(null);
   const inputRef = useRef(null);
   const quietFocusRef = useRef(false);
+  const phone = usePhoneLayout();
 
   const askKey = ask?.key;
   useEffect(() => {
@@ -110,12 +138,12 @@ export default function MapSearch({ worldId, dim, scope, onPick, onShowType, ask
   const query = text.trim();
   useEffect(() => {
     const seq = ++seqRef.current;
+    enterRef.current = null;
     if (query.length < 2) {
       setFound(null);
-      setError(null);
       return undefined;
     }
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       let list = [];
       let failure = null;
       try {
@@ -123,11 +151,9 @@ export default function MapSearch({ worldId, dim, scope, onPick, onShowType, ask
       } catch (err) {
         failure = String(err?.message ?? err);
       }
-      if (seq !== seqRef.current) return;
-      setFound(list);
-      setError(failure);
+      if (seq === seqRef.current) setFound({ worldId, query, list, error: failure });
     }, SEARCH_DELAY_MS);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [query, worldId]);
 
   useEffect(() => {
@@ -141,10 +167,11 @@ export default function MapSearch({ worldId, dim, scope, onPick, onShowType, ask
 
   const coords = parseCoords(query);
   const sections = open && !coords ? typeSections(query, scope) : [];
-  const saved = found ? withoutListed(found, sections) : [];
-  const structures = sections.flatMap((s) => s.results);
-  const first = coords ? { kind: 'coords', ...coords } : saved[0] ?? structures[0] ?? null;
-  const total = (coords ? 1 : 0) + saved.length + structures.length;
+  const saved = found ? withoutListed(found.list, sections) : [];
+  // Mientras llega lo nuevo se ven los resultados de antes, ordenados con lo que los encontró.
+  const { blocks, notes, first: firstFound } = orderResults(found?.query ?? query, saved, sections);
+  const error = found?.error ?? null;
+  const total = (coords ? 1 : 0) + saved.length + sections.reduce((sum, s) => sum + s.results.length, 0);
   const showList = open && query.length >= 2 && (found !== null || Boolean(coords) || sections.length > 0);
   useBackHandler(showList, () => setOpen(false));
 
@@ -162,14 +189,29 @@ export default function MapSearch({ worldId, dim, scope, onPick, onShowType, ask
     onPick(r);
   }
 
+  // Enter abre lo primero, pero solo de lo que ya se buscó con este texto: si no, espera.
+  const upToDate = found?.query === query && found.worldId === worldId;
+  function openFirst() {
+    if (coords) pick({ kind: 'coords', ...coords });
+    else if (!upToDate) enterRef.current = query;
+    else if (firstFound) pick(firstFound);
+  }
+  useEffect(() => {
+    if (!upToDate || enterRef.current !== query) return;
+    enterRef.current = null;
+    if (open) openFirst();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [upToDate]);
+
   const choices = () => [...boxRef.current.querySelectorAll(CHOICES)];
 
   function onKeyDown(e) {
     if (e.key === 'Escape') {
       setOpen(false);
-    } else if (e.key === 'Enter' && first) {
+    } else if (e.key === 'Enter' && query.length >= 2) {
       e.preventDefault();
-      pick(first);
+      if (open) openFirst();
+      else setOpen(true);
     } else if (e.key === 'ArrowDown') {
       const list = choices();
       if (!list.length) return;
@@ -203,13 +245,13 @@ export default function MapSearch({ worldId, dim, scope, onPick, onShowType, ask
   return (
     <div className="map-search" ref={boxRef} onBlur={onBlur}>
       <label htmlFor={`${id}-q`} className="map-sr-only">
-        Buscar marcadores, estructuras o coordenadas
+        {t('Buscar marcadores, estructuras o coordenadas')}
       </label>
       <input
         ref={inputRef}
         id={`${id}-q`}
         type="search"
-        placeholder="Marcador, estructura o X Z"
+        placeholder={phone ? t('Buscar') : t('Marcador, estructura o X Z')}
         value={text}
         autoComplete="off"
         spellCheck={false}
@@ -227,7 +269,7 @@ export default function MapSearch({ worldId, dim, scope, onPick, onShowType, ask
         onKeyDown={onKeyDown}
       />
       <span className="map-sr-only" aria-live="polite">
-        {!showList ? '' : error && !total ? 'No se pudo buscar' : `${total} ${total === 1 ? 'resultado' : 'resultados'}`}
+        {!showList ? '' : error && !total ? t('No se pudo buscar') : tn(total, '{n} resultado', '{n} resultados')}
       </span>
       {showList && (
         <div className="map-search-popup" id={`${id}-list`} onKeyDown={onListKeyDown}>
@@ -238,31 +280,39 @@ export default function MapSearch({ worldId, dim, scope, onPick, onShowType, ask
                   <Icon name="target" size={18} />
                 </span>
               }
-              title={`Ir a ${axis('X', coords.x)} · ${axis('Z', coords.z)}`}
-              meta={`En ${DIM_LABELS[dim]}, la dimensión que estás viendo`}
+              title={t('Ir a {coords}', { coords: `${axis('X', coords.x)} · ${axis('Z', coords.z)}` })}
+              meta={HERE()[dim]}
               onClick={() => pick({ kind: 'coords', ...coords })}
             />
           )}
-          {error && <p className="map-search-empty">No se pudieron buscar tus marcadores y notas: {error}</p>}
-          {saved.length > 0 && (
-            <ul aria-label="Tus marcadores y notas">
-              {saved.map((r, i) => (
-                <li key={`${r.kind}-${r.markerId ?? r.type}-${r.x}-${r.z}-${i}`}>
-                  <Result
-                    icon={r.kind === 'marker' ? <MarkerChip marker={r} size={28} /> : <TypeIcon type={r.type} />}
-                    title={resultTitle(r)}
-                    meta={`${DIM_LABELS[r.dim] ?? r.dim} · ${axis('X', r.x)} · ${axis('Z', r.z)}${r.snippet ? ` · ${r.snippet}` : ''}`}
-                    onClick={() => pick(r)}
-                  />
-                </li>
-              ))}
-            </ul>
+          {error && <p className="map-search-empty">{t('No se pudieron buscar tus marcadores y notas: {error}', { error })}</p>}
+          {blocks.map((b) =>
+            b.kind === 'type' ? (
+              <TypeSection key={b.section.type} section={b.section} onPick={pick} onShowType={onShowType} />
+            ) : (
+              <ul key={savedKey(b.results[0], 0)} aria-label={t('Tus marcadores y notas')}>
+                {b.results.map((r, i) => (
+                  <li key={savedKey(r, i)}>
+                    <SavedResult result={r} onPick={pick} />
+                  </li>
+                ))}
+              </ul>
+            ),
           )}
-          {sections.map((s) => (
-            <TypeSection key={s.type} section={s} onPick={pick} onShowType={onShowType} />
-          ))}
+          {notes.length > 0 && (
+            <section className="map-search-section" aria-label={t('En tus notas')}>
+              <h3>{t('En tus notas')}</h3>
+              <ul>
+                {notes.map((r, i) => (
+                  <li key={savedKey(r, i)}>
+                    <SavedResult result={r} note={aroundMatch(r.snippet, found.query)} onPick={pick} />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {!error && !total && !sections.length && (
-            <p className="map-search-empty">Nada con “{query}”. Prueba con el nombre de un marcador, algo de tus notas, un tipo de estructura o unas coordenadas.</p>
+            <p className="map-search-empty">{t('Nada con “{query}”. Prueba con el nombre de un marcador, algo de tus notas, un tipo de estructura o unas coordenadas.', { query })}</p>
           )}
         </div>
       )}

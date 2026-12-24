@@ -7,6 +7,7 @@ import Modal from '../../components/Modal.jsx';
 import { formatBytes } from '../../components/format.js';
 import WorldFileIcon from './WorldFileIcon.jsx';
 import { WORLD_FILE_FILTERS, exportFileName, splitPath, worldFileContents } from './world-file-text.js';
+import { t } from '../../../../core/i18n/index.mjs';
 
 /**
  * Todo el flujo de exportar. El diálogo de la app solo aparece al final (o si algo falla):
@@ -27,9 +28,9 @@ export function useWorldExport() {
     setExportingId(world.id);
     try {
       const path = await atlas.dialog.saveFile({
-        title: 'Exportar mundo',
+        title: t('Exportar mundo'),
         defaultName: exportFileName(world.name),
-        filters: WORLD_FILE_FILTERS,
+        filters: WORLD_FILE_FILTERS(),
       });
       if (!path) return; // canceló el diálogo del sistema
       const result = await atlas.worlds.export(world.id, path);
@@ -69,8 +70,8 @@ export default function ExportWorldDialog({ outcome, onClose, onRetry }) {
       open={!!outcome}
       onClose={onClose}
       showClose
-      title={ok ? 'Mundo exportado' : 'No se pudo exportar'}
-      lead={outcome ? (ok ? `Guardamos ${outcome.world.name} con todo lo que anotaste en él.` : `No pudimos guardar el archivo de ${outcome.world.name}.`) : null}
+      title={ok ? t('Mundo exportado') : t('No se pudo exportar')}
+      lead={outcome ? (ok ? t('Guardamos {name} con todo lo que anotaste en él.', { name: outcome.world.name }) : t('No pudimos guardar el archivo de {name}.', { name: outcome.world.name })) : null}
       initialFocus=".btn-primary"
     >
       {outcome && (ok ? <Exported result={outcome.result} onClose={onClose} /> : <Failed error={outcome.error} onClose={onClose} onRetry={onRetry} />)}
@@ -106,27 +107,26 @@ function Exported({ result, onClose }) {
       </div>
 
       <div className="stack-6">
-        <span className="strong">Dónde quedó</span>
+        <span className="strong">{t('Dónde quedó')}</span>
         <span className="world-file-path">{folder || result.file}</span>
       </div>
 
       <p className="small muted">
-        Para pasarlo a otra PC, copia el archivo allá y usa «Importar mundo» en Mis mundos. Lo puedes agregar como mundo nuevo o unirlo con el
-        mismo mundo sin borrar nada.
+        {t('Para pasarlo a otra PC, copia el archivo allá y usa «Importar mundo» en Mis mundos. Lo puedes agregar como mundo nuevo o unirlo con el mismo mundo sin borrar nada.')}
       </p>
 
       {error && (
         <div className="notice notice-error" role="alert">
-          <span>No se pudo abrir la carpeta: {error}</span>
+          <span>{t('No se pudo abrir la carpeta: {error}', { error })}</span>
         </div>
       )}
 
       <div className="modal-actions">
         <button type="button" className="btn btn-outline" onClick={showInFolder}>
-          Mostrar en la carpeta
+          {t('Mostrar en la carpeta')}
         </button>
         <button type="button" className="btn btn-primary" onClick={onClose}>
-          Listo
+          {t('Listo')}
         </button>
       </div>
     </>
@@ -139,13 +139,13 @@ function Failed({ error, onClose, onRetry }) {
       <div className="notice notice-error" role="alert">
         <span>{error}</span>
       </div>
-      <p className="muted">Tus datos no cambiaron. Prueba en otra carpeta, por ejemplo Documentos o una memoria USB.</p>
+      <p className="muted">{t('Tus datos no cambiaron. Prueba en otra carpeta, por ejemplo Documentos o una memoria USB.')}</p>
       <div className="modal-actions">
         <button type="button" className="btn btn-outline" onClick={onClose}>
-          Cerrar
+          {t('Cerrar')}
         </button>
         <button type="button" className="btn btn-primary" onClick={onRetry}>
-          Elegir otro lugar
+          {t('Elegir otro lugar')}
         </button>
       </div>
     </>

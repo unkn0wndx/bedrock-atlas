@@ -1,5 +1,6 @@
 import { Icon, ToolIcon } from '../../map/icons.jsx';
 import { toolDef } from '../../map/map-tools.mjs';
+import { t } from '../../../../core/i18n/index.mjs';
 
 /**
  * Encabezado del panel de una herramienta: ícono, nombre, una frase y cerrar. El título recibe
@@ -17,7 +18,7 @@ export default function ToolPanelHead({ tool, onClose, children }) {
         <h2 tabIndex={-1}>{def.label}</h2>
         {children && <p>{children}</p>}
       </div>
-      <button type="button" className="map-icon-btn" aria-label={`Cerrar «${def.label}»`} title="Cerrar" onClick={onClose}>
+      <button type="button" className="map-icon-btn" aria-label={t('Cerrar «{label}»', { label: def.label })} title={t('Cerrar')} onClick={onClose}>
         <Icon name="close" size={18} />
       </button>
     </div>

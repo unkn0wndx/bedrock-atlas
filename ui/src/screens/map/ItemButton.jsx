@@ -1,14 +1,13 @@
 import { StructureIcon } from '../../map/icons.jsx';
 import { statusLabel, typeInfo } from '../../map/structure-types.mjs';
 import { distance } from '../../map/view.mjs';
-
-const nf = new Intl.NumberFormat('es-MX');
+import { formatNumber, t, tn } from '../../../../core/i18n/index.mjs';
 
 /** "X 136" sin que el número quede solo en otra línea. */
 export const axis = (name, v) => `${name}\u00a0${v}`;
 
 /** "a 1,240 bloques" sin que el número quede solo. */
-export const blocksText = (n) => `a\u00a0${nf.format(n)}\u00a0${n === 1 ? 'bloque' : 'bloques'}`;
+export const blocksText = (n) => tn(n, 'a {n} bloque', 'a {n} bloques', { n: formatNumber(n) }).replaceAll(' ', '\u00a0');
 
 /**
  * Una estructura en una lista: tocarla la muestra en el mapa y abre su detalle.
@@ -25,7 +24,7 @@ export const blocksText = (n) => `a\u00a0${nf.format(n)}\u00a0${n === 1 ? 'bloqu
 export default function ItemButton({ item, selected, onPick, center = null, inType = false }) {
   const label = typeInfo(item.type).label;
   const coords = `${axis('X', item.x)} · ${axis('Z', item.z)}`;
-  const status = item.orphan ? 'Huérfana' : statusLabel(item.status);
+  const status = item.orphan ? t('Huérfana') : statusLabel(item.status);
   const away = center ? ` · ${blocksText(distance(item.x, item.z, center.x, center.z))}` : '';
   return (
     <button type="button" className="map-zone-item" aria-pressed={selected} onClick={() => onPick(item)}>

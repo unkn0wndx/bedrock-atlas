@@ -37,7 +37,7 @@ export function drawMarkerPin(ctx, x, y, marker, tilt = 0) {
   ctx.fillStyle = s.face;
   ctx.fill();
   ctx.restore();
-  for (const r of iconRuns((MARKER_ICONS[s.icon] ?? MARKER_ICONS.flag).rows)) {
+  for (const r of iconRuns((MARKER_ICONS()[s.icon] ?? MARKER_ICONS().flag).rows)) {
     ctx.fillStyle = PALETTE[r.key];
     ctx.fillRect(icon.x + r.x, icon.y + r.y, r.w, 1);
   }

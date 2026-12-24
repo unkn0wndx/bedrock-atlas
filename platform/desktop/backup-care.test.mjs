@@ -188,7 +188,7 @@ test('restaurar con atlas.db abierta por otro programa falla sin dejar la app in
   const other = new DatabaseSync(join(dataDir, 'atlas.db'));
   other.prepare('SELECT count(*) FROM world').get();
   try {
-    await assert.rejects(services.backups.restore(backup.id), /otro programa tiene abierto.*Tus datos quedaron como estaban\.$/);
+    await assert.rejects(services.backups.restore(backup.id), /Otro programa tiene abierto.*Tus datos quedaron como estaban\.$/);
     // La base que sigue en el disco se vuelve a abrir, con todo.
     assert.deepEqual((await services.markers.list(w.id)).map((m) => m.name), ['Casa']);
     await services.markers.create(w.id, marker('Granja'));

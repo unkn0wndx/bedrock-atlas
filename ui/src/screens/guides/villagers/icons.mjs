@@ -3,6 +3,7 @@
 // con otros colores.
 
 import { MARKER_ICONS } from '../../../map/marker-icons.mjs';
+import { perLanguage } from '../../../../../core/i18n/index.mjs';
 
 /** El ícono de la guía: en su encabezado, en Inicio y en la Guía. Un aldeano. */
 export const GUIDE_ICON = [
@@ -657,7 +658,7 @@ const DIAL = [
 ];
 
 /** El dibujo de cada objeto (`icon` en core/guides/villagers/items.mjs). */
-export const ITEM_ICONS = {
+export const ITEM_ICONS = perLanguage(() => ({
   emerald: [
     '................',
     '......kkkk......',
@@ -873,7 +874,7 @@ export const ITEM_ICONS = {
     '................',
   ],
 
-  wheat: MARKER_ICONS.wheat.rows,
+  wheat: MARKER_ICONS().wheat.rows,
   potato: lump('y', 't', 'o'),
   carrot: root('G', 'O', 'r'),
   golden_carrot: root('y', 'G', 'O'),
@@ -1230,7 +1231,7 @@ export const ITEM_ICONS = {
     '................',
     '................',
   ],
-  shield: MARKER_ICONS.shield.rows,
+  shield: MARKER_ICONS().shield.rows,
   fishing_rod: [
     '................',
     '............kk..',
@@ -1418,7 +1419,7 @@ export const ITEM_ICONS = {
     '................',
     '................',
   ],
-  bed: MARKER_ICONS.bed.rows,
+  bed: MARKER_ICONS().bed.rows,
   banner: [
     '................',
     '...kkkkkkkkkk...',
@@ -1473,7 +1474,7 @@ export const ITEM_ICONS = {
     '.kkkkkkkkkkkkkk.',
     '................',
   ],
-  boat: MARKER_ICONS.boat.rows,
+  boat: MARKER_ICONS().boat.rows,
   log: block([
     'nbnnbnbnnbnn',
     'nbnnbnbnnbnn',
@@ -1542,7 +1543,7 @@ export const ITEM_ICONS = {
     '................',
     '................',
   ],
-};
+}));
 
 /** Los bloques de trabajo, por `block.id` de core/guides/villagers/jobs.mjs, y el comerciante errante. */
 export const JOB_ICONS = {

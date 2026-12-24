@@ -1,9 +1,10 @@
 // A qué altura minar: eliges un mineral y te dice la mejor Y según la versión, con el dibujo de
 // cuánto hay a cada altura. Las cuentas están en core/guides/mining/; aquí solo se dibujan.
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from '../../../components/Icon.jsx';
 import { keepFocus } from '../../../components/keep-focus.js';
+import { tRich } from '../../../components/rich-text.js';
 import { biomesFor } from '../../../map/biomes.mjs';
 import { PixelIcon } from '../../../map/icons.jsx';
 import { biomeText, cleanMining, dropText, enchantText, extraText, fortuneWorks, miningSteps, pickText, rangeText, startHeight, whyText, yText } from '../../../../../core/guides/mining/advice.mjs';
@@ -19,8 +20,10 @@ import HeightColumn from './HeightColumn.jsx';
 import { GUIDE_ICON, ORE_ICONS, PICKAXE_ICONS } from './icons.mjs';
 import { LEVELS, goodHereText, heightNote, missingText, oldWorldText, otherSpots, rangeRows } from './mining-text.mjs';
 import './mining.css';
+import { t } from '../../../../../core/i18n/index.mjs';
 
-const { title, summary } = gameGuide('mining');
+/** Desde este ancho la respuesta queda a la vista al elegir (mining.css). */
+const WIDE = '(min-width: 1000px)';
 const openWith = (saved, params) => (oreById(params.ore) ? { ...saved, ore: params.ore } : saved);
 
 /**
@@ -28,6 +31,7 @@ const openWith = (saved, params) => (oreById(params.ore) ? { ...saved, ore: para
  * @param {import('../registry.js').GuideProps} props
  */
 export default function MiningGuide({ world, params, back, onFind, onOpenGuide }) {
+  const { title, summary } = gameGuide('mining');
   const picker = useGuideVersion(world, MINING_MILESTONES);
   const { version } = picker;
   const [saved, setSaved] = useGuideMemory(world?.id, 'mining', cleanMining, params, openWith);
@@ -35,6 +39,8 @@ export default function MiningGuide({ world, params, back, onFind, onOpenGuide }
   const [inBiome, setInBiome] = useState(false);
   const [moved, setMoved] = useState({ key: null, y: 0 });
   const columnRef = useRef(null);
+  const answerRef = useRef(null);
+  const chosen = useRef(false);
 
   const special = ORE_BIOMES[ore.id];
   const biome = special?.changesHeights && inBiome ? special.biome : ore.home ?? null;
@@ -45,7 +51,14 @@ export default function MiningGuide({ world, params, back, onFind, onOpenGuide }
   const y = moved.key === key ? moved.y : start;
   const setY = (next) => setMoved({ key, y: next });
 
+  // En una ventana angosta la respuesta queda debajo de los diez minerales: se trae a la vista.
+  useEffect(() => {
+    if (chosen.current && !window.matchMedia?.(WIDE).matches) answerRef.current?.scrollIntoView({ block: 'start' });
+    chosen.current = false;
+  });
+
   function choose(next) {
+    chosen.current = true;
     setInBiome(false);
     setSaved({ ore: next.id });
   }
@@ -59,16 +72,16 @@ export default function MiningGuide({ world, params, back, onFind, onOpenGuide }
   return (
     <GuideFrame title={title} lead={summary} rows={GUIDE_ICON} version={picker} back={back}>
       <section className="guide-card" aria-labelledby="mining-pick">
-        <h2 id="mining-pick">¿Qué buscas?</h2>
+        <h2 id="mining-pick">{t('¿Qué buscas?')}</h2>
         <div className="slot-grid mining-ores">
-          {ORES.map((o) => {
+          {ORES().map((o) => {
             const here = inVersion(o, version);
             return (
               <Slot
                 key={o.id}
                 rows={ORE_ICONS[o.id]}
                 label={o.label}
-                note={here ? null : `Desde la ${o.since}`}
+                note={here ? null : t('Desde la {since}', { since: o.since })}
                 selected={o === ore}
                 disabled={!here}
                 onClick={() => choose(o)}
@@ -80,15 +93,15 @@ export default function MiningGuide({ world, params, back, onFind, onOpenGuide }
 
       {known ? (
         <div className="mining-layout">
-          <Best ore={ore} version={version} biome={biome} world={world} inBiome={inBiome} onBiome={setInBiome} onShow={show} onFind={onFind} onOpenGuide={onOpenGuide} />
+          <Best ref={answerRef} ore={ore} version={version} biome={biome} world={world} inBiome={inBiome} onBiome={setInBiome} onShow={show} onFind={onFind} onOpenGuide={onOpenGuide} />
           <section className="guide-card mining-heights" aria-labelledby="mining-heights" ref={columnRef}>
-            <h2 id="mining-heights">{ore.label} a cada altura</h2>
+            <h2 id="mining-heights">{t('{label} a cada altura', { label: ore.label })}</h2>
             <div className="mining-heights-row">
               <HeightColumn ore={ore} version={version} biome={biome} y={y} onChange={setY} />
               <Here ore={ore} version={version} biome={biome} y={y} start={start} onChange={setY} />
             </div>
             <details className="mining-ranges">
-              <summary>Las alturas en texto</summary>
+              <summary>{t('Las alturas en texto')}</summary>
               <dl>
                 {rangeRows(ore, version, biome).map((r) => (
                   <div key={r.level}>
@@ -100,7 +113,7 @@ export default function MiningGuide({ world, params, back, onFind, onOpenGuide }
             </details>
           </section>
           <section className="guide-card mining-how" aria-labelledby="mining-how">
-            <h2 id="mining-how">Cómo minar ahí</h2>
+            <h2 id="mining-how">{t('Cómo minar ahí')}</h2>
             <ol className="step-list">
               {miningSteps(ore, version, biome).map((step) => (
                 <li key={step}>
@@ -110,7 +123,7 @@ export default function MiningGuide({ world, params, back, onFind, onOpenGuide }
             </ol>
             {ore.dim === 'nether' && (
               <button type="button" className="btn btn-sm mining-link" onClick={() => onOpenGuide('potions', { effect: 'fire_resistance' })}>
-                Poción de resistencia al fuego
+                {t('Poción de resistencia al fuego')}
                 <Icon name="arrowRight" size={16} />
               </button>
             )}
@@ -118,15 +131,21 @@ export default function MiningGuide({ world, params, back, onFind, onOpenGuide }
         </div>
       ) : (
         <p className="guide-card" role="status">
-          {ore.label}: sale desde la versión {ore.since}. Elige otro mineral u otra versión arriba.
+          {t('{label}: sale desde la versión {since}. Elige otro mineral u otra versión arriba.', { label: ore.label, since: ore.since })}
         </p>
       )}
     </GuideFrame>
   );
 }
 
+/** El renglón chico y el número grande. */
+const ANSWER = {
+  label: (inner) => <span className="mining-answer-label">{inner}</span>,
+  y: (inner) => <span className="mining-answer-y">{inner}</span>,
+};
+
 /** La respuesta: la mejor altura, por qué, con qué pico y qué biomas ayudan. */
-function Best({ ore, version, biome, world, inBiome, onBiome, onShow, onFind, onOpenGuide }) {
+function Best({ ref, ore, version, biome, world, inBiome, onBiome, onShow, onFind, onOpenGuide }) {
   const { main } = bestHeights(ore, version, biome);
   const spots = otherSpots(ore, version, biome);
   const special = ORE_BIOMES[ore.id];
@@ -135,21 +154,20 @@ function Best({ ore, version, biome, world, inBiome, onBiome, onShow, onFind, on
   // Solo los biomas que el mapa de este mundo conoce: su generación puede ser más vieja que el juego.
   const places = about && world ? special.find.filter((id) => biomesFor(ore.dim, world.genVersion).includes(id)) : [];
   return (
-    <section className="guide-card mining-best" aria-labelledby="mining-best">
+    <section ref={ref} className="guide-card mining-best" aria-labelledby="mining-best">
       <div className="mining-answer">
         <span className="slot slot-lg" aria-hidden="true">
           <PixelIcon rows={ORE_ICONS[ore.id]} size={48} />
         </span>
         <h2 id="mining-best">
-          <span className="mining-answer-label">
-            {ore.label}: {main.wide ? 'da igual la altura de' : 'la mejor altura'}
-          </span>
-          <span className="mining-answer-y">{main.wide ? rangeText(main) : yText(main.y)}</span>
+          {main.wide
+            ? tRich('<label>{ore}: da igual la altura de</label> <y>{range}</y>', { ore: ore.label, range: rangeText(main) }, ANSWER)
+            : tRich('<label>{ore}: la mejor altura</label> <y>{height}</y>', { ore: ore.label, height: yText(main.y) }, ANSWER)}
         </h2>
       </div>
       <p>{whyText(ore, version, biome)}</p>
       {spots.length > 0 && (
-        <ul className="mining-spots" aria-label="Otras alturas que sirven">
+        <ul className="mining-spots" aria-label={t('Otras alturas que sirven')}>
           {spots.map((s) => (
             <li key={s.y}>
               <button type="button" onClick={() => onShow(s.y)}>
@@ -163,27 +181,27 @@ function Best({ ore, version, biome, world, inBiome, onBiome, onShow, onFind, on
 
       <dl className="mining-facts">
         <div>
-          <dt>Sale de</dt>
+          <dt>{t('Sale de')}</dt>
           <dd>{oreRanges(ore, version, biome).map(rangeText).join(', ')}</dd>
         </div>
         <div>
-          <dt>Pico</dt>
+          <dt>{t('Pico')}</dt>
           <dd className="mining-pickaxe">
             <PixelIcon rows={PICKAXE_ICONS[ore.pick]} size={32} />
             {pickText(ore, version)}
           </dd>
         </div>
         <div>
-          <dt>Suelta</dt>
+          <dt>{t('Suelta')}</dt>
           <dd>{dropText(ore, version)}</dd>
         </div>
         <div>
-          <dt>Encantar</dt>
+          <dt>{t('Encantar')}</dt>
           <dd>
             {enchantText(ore, version)}
             {fortuneWorks(ore, version) && (
               <button type="button" className="mining-inline" onClick={() => onOpenGuide('enchanting', { item: 'pickaxe' })}>
-                Encantamientos del pico
+                {t('Encantamientos del pico')}
               </button>
             )}
           </dd>
@@ -192,21 +210,21 @@ function Best({ ore, version, biome, world, inBiome, onBiome, onShow, onFind, on
 
       {about && (
         <div className="mining-biomes">
-          <h3>Biomas</h3>
+          <h3>{t('Biomas')}</h3>
           <p>{about}</p>
           {special.changesHeights && (
-            <div className="segmented" role="group" aria-label="Ver las alturas de">
+            <div className="segmented" role="group" aria-label={t('Ver las alturas de')}>
               <button type="button" aria-pressed={!inBiome} onClick={() => onBiome(false)}>
-                Cualquier bioma
+                {t('Cualquier bioma')}
               </button>
               <button type="button" aria-pressed={inBiome} onClick={() => onBiome(true)}>
-                Tierras baldías
+                {t('Tierras baldías')}
               </button>
             </div>
           )}
           {places.length > 0 && (
             <div className="mining-find">
-              <span className="mining-small">Buscar en mi mapa:</span>
+              <span className="mining-small">{t('Buscar en mi mapa:')}</span>
               {places.map((id) => (
                 <FindOnMap key={id} place={{ kind: 'biome', id, dim: ore.dim }} world={world} onFind={onFind} />
               ))}
@@ -229,18 +247,18 @@ function Here({ ore, version, biome, y, start, onChange }) {
   return (
     <div className="mining-here">
       <div className="mining-step">
-        <button type="button" className="btn-icon" aria-label="Bajar un bloque" disabled={y <= rockFrom} onClick={() => onChange(y - 1)}>
+        <button type="button" className="btn-icon" aria-label={t('Bajar un bloque')} disabled={y <= rockFrom} onClick={() => onChange(y - 1)}>
           −
         </button>
         <strong>{yText(y)}</strong>
-        <button type="button" className="btn-icon" aria-label="Subir un bloque" disabled={y >= rockTo} onClick={() => onChange(y + 1)}>
+        <button type="button" className="btn-icon" aria-label={t('Subir un bloque')} disabled={y >= rockTo} onClick={() => onChange(y + 1)}>
           +
         </button>
       </div>
       <p className="mining-good" aria-live="polite">
         {goodHereText(list)}
       </p>
-      <ul className="mining-list" aria-label={`Qué sale a ${yText(y)}`}>
+      <ul className="mining-list" aria-label={t('Qué sale a {y}', { y: yText(y) })}>
         {list
           .filter((o) => o.level !== 'none')
           .map(({ ore: o, level }) => (
@@ -249,10 +267,10 @@ function Here({ ore, version, biome, y, start, onChange }) {
               <span className="mining-list-text">
                 <span className="mining-list-name">{o.label}</span>
                 <span className="mining-list-level">
-                  <Meter blocks={LEVELS[level].blocks} />
-                  {LEVELS[level].label}
+                  <Meter blocks={LEVELS()[level].blocks} />
+                  {LEVELS()[level].label}
                 </span>
-                {o.home && <span className="mining-list-level">Solo en montañas</span>}
+                {o.home && <span className="mining-list-level">{t('Solo en montañas')}</span>}
               </span>
             </li>
           ))}
@@ -268,7 +286,7 @@ function Here({ ore, version, biome, y, start, onChange }) {
             onChange(start);
           }}
         >
-          Volver a {yText(start)}
+          {t('Volver a {start}', { start: yText(start) })}
         </button>
       )}
     </div>

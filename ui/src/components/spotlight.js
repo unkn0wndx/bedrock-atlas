@@ -2,6 +2,7 @@
 // La pantalla marca el lugar con data-spot="…" (uno o varios nombres, separados por espacios), y una ficha lo pide con open.spot
 // (core/guide/features.mjs). Estilos: [data-spotlight] en app.css.
 
+
 const LOOK_EVERY_MS = 80;
 /** Una pantalla puede tardar en tener sus datos; pasado esto, se deja como abrió. */
 const GIVE_UP_MS = 4000;

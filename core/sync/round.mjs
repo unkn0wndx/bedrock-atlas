@@ -3,6 +3,7 @@
 // escritorio y el teléfono leen y escriben la carpeta a su modo, pero deciden igual.
 
 import { genVersionsIn } from './format.mjs';
+import { listAnd, t } from '../i18n/index.mjs';
 
 /**
  * @typedef {object} FolderEntry          Lo que se leyó del archivo de otro dispositivo.
@@ -54,7 +55,7 @@ export function collectRemotes(entries, { knownGenVersions, previous = [] }) {
     if (entry.file) {
       const unknown = genVersionsIn(entry.file.state).find((v) => !knownGenVersions.has(v));
       if (unknown) {
-        problem = `Usa la generación ${unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas en este dispositivo.`;
+        problem = t('Usa la generación {unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas en este dispositivo.', { unknown });
       } else {
         remotes.push({ deviceId: entry.deviceId, state: entry.file.state });
       }
@@ -78,10 +79,13 @@ export function collectRemotes(entries, { knownGenVersions, previous = [] }) {
 export function withConflicts(devices, conflicts) {
   if (!conflicts.length) return devices;
   return devices.map((d) => {
-    const names = [...new Set(conflicts.filter((c) => c.deviceId === d.deviceId).map((c) => `«${c.name}»`))];
+    const names = [...new Set(conflicts.filter((c) => c.deviceId === d.deviceId).map((c) => t('«{name}»', { name: c.name })))];
     if (d.problem || !names.length) return d;
-    const what = names.length === 1 ? `El mundo ${names[0]} no se unió` : `Los mundos ${names.join(', ')} no se unieron`;
-    return { ...d, problem: `${what}: aquí ya hay uno con el mismo id y otra semilla. Lo demás sí se sincroniza.` };
+    const problem =
+      names.length === 1
+        ? t('El mundo {name} no se unió: aquí ya hay uno con el mismo id y otra semilla. Lo demás sí se sincroniza.', { name: names[0] })
+        : t('Los mundos {names} no se unieron: aquí ya hay otros con los mismos ids y otra semilla. Lo demás sí se sincroniza.', { names: listAnd(names) });
+    return { ...d, problem };
   });
 }
 
@@ -101,7 +105,7 @@ export function safetyKindFor(plan) {
 
 /** Mensaje cuando no se pudo hacer la copia de seguridad: no se aplica nada. */
 export function blockedMessage(error) {
-  const text = String(error?.message ?? error ?? '');
-  return `No se sincronizó para no arriesgar tus datos: ${text ? text.charAt(0).toLowerCase() + text.slice(1) : 'no se pudo hacer la copia de seguridad.'}`;
+  const problem = String(error?.message ?? error ?? '') || t('No se pudo hacer la copia de seguridad.');
+  return t('No se sincronizó para no arriesgar tus datos. {problem}', { problem });
 }
 

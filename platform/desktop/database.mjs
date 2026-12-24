@@ -5,6 +5,7 @@ import { closeSync, copyFileSync, existsSync, openSync, readSync, renameSync, rm
 import { DatabaseSync } from 'node:sqlite';
 import { readBackupSummary } from '../../core/backup/index.mjs';
 import { SQLITE, getSchemaVersion, sqliteErrorCode } from '../../core/db/index.mjs';
+import { t } from '../../core/i18n/index.mjs';
 
 /** Archivos que SQLite deja junto a una base mientras está abierta (o si no se cerró bien). */
 const SIDECARS = ['-wal', '-shm', '-journal'];
@@ -12,13 +13,15 @@ const SIDECARS = ['-wal', '-shm', '-journal'];
 /**
  * atlas.db está dañada. El proceso principal lo reconoce por `code` y ofrece restaurar un
  * respaldo (recovery.mjs). `openable`: el daño está en una parte y la app igual se puede abrir.
+ * `missing`: el archivo no está, aunque esta PC ya tenía datos.
  */
 export class DamagedDatabaseError extends Error {
-  constructor(message = 'El archivo de tus datos (atlas.db) está dañado.', { cause, openable = false } = {}) {
+  constructor(message = t('El archivo de tus datos (atlas.db) está dañado.'), { cause, openable = false, missing = false } = {}) {
     super(message, { cause });
     this.name = 'DamagedDatabaseError';
     this.code = 'ATLAS_DB_DAMAGED';
     this.openable = openable;
+    this.missing = missing;
   }
 }
 
@@ -108,6 +111,9 @@ export function copyDatabase(from, to) {
   }
 }
 
+/** ¿Hay algo de una base en `path`? Cuenta también lo que SQLite deja a su lado. */
+export const hasDatabaseFiles = (path) => [...SIDECARS, ''].some((suffix) => existsSync(`${path}${suffix}`));
+
 /** Mueve una base cerrada con todos sus archivos. Si uno no se puede mover, los devuelve todos. */
 export function moveDatabase(from, to) {
   const moved = [];
@@ -137,18 +143,18 @@ export function inspectDatabaseFile(path, { check = false } = {}) {
   try {
     db = new DatabaseSync(path, { readOnly: true });
   } catch (error) {
-    throw new Error(`No se pudo abrir el respaldo: ${error.message}`);
+    throw new Error(t('No se pudo abrir el respaldo: {message}', { message: error.message }));
   }
   try {
     let schemaVersion;
     try {
       schemaVersion = getSchemaVersion(db);
     } catch {
-      throw new Error('El archivo no es un respaldo de Bedrock Atlas o está dañado');
+      throw new Error(t('El archivo no es un respaldo de Bedrock Atlas o está dañado'));
     }
     if (check) {
       const result = db.prepare('PRAGMA quick_check').get();
-      if (!result || Object.values(result)[0] !== 'ok') throw new Error('El respaldo está dañado');
+      if (!result || Object.values(result)[0] !== 'ok') throw new Error(t('El respaldo está dañado'));
     }
     return { schemaVersion, summary: readBackupSummary(db) };
   } finally {

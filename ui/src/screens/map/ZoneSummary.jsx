@@ -15,8 +15,8 @@ import { markerIconId } from '../../map/marker-style.mjs';
 import { countByCategory, countByType, isUnreliable } from '../../map/type-filter.mjs';
 import { typeInfo } from '../../map/structure-types.mjs';
 import ItemButton from './ItemButton.jsx';
+import { compareText, listAnd, t, tn } from '../../../../core/i18n/index.mjs';
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const KEEP_MS = 2500;
 /** Estructuras de un tipo que se listan al desplegarlo. */
 const TYPE_LIST_LIMIT = 20;
@@ -28,7 +28,7 @@ const CHEVRON = 'M6 9l6 6 6-6';
 /** Un tipo: el renglón que se despliega y, aparte, el ojo que lo oculta o lo muestra. */
 function TypeRow({ type, label, count, on, open, onToggleOpen, onToggleVisible, items, center, selectedKey, onPick }) {
   const listId = useId();
-  const eyeLabel = `${on ? 'Ocultar' : 'Mostrar'} en el mapa: ${label}`;
+  const eyeLabel = on ? t('Ocultar en el mapa: {label}', { label }) : t('Mostrar en el mapa: {label}', { label });
   const listed = on && open ? visibleOfType(items, type, center) : [];
   return (
     <li className="map-type" data-off={on ? undefined : 'true'}>
@@ -39,7 +39,7 @@ function TypeRow({ type, label, count, on, open, onToggleOpen, onToggleVisible, 
           </span>
           <span className="map-toggle-text">
             <span className="map-toggle-label">{label}</span>
-            {!on && <span className="map-toggle-hint">Oculto en el mapa</span>}
+            {!on && <span className="map-toggle-hint">{t('Oculto en el mapa')}</span>}
           </span>
           {on && <span className="map-toggle-count">{count}</span>}
           {on && count > 0 && (
@@ -61,7 +61,7 @@ function TypeRow({ type, label, count, on, open, onToggleOpen, onToggleVisible, 
               </li>
             ))}
           </ul>
-          {listed.length > TYPE_LIST_LIMIT && <p className="map-zone-hint">Se muestran las {TYPE_LIST_LIMIT} más cercanas al centro. Acércate para ver el resto.</p>}
+          {listed.length > TYPE_LIST_LIMIT && <p className="map-zone-hint">{t('Se muestran las {max} más cercanas al centro. Acércate para ver el resto.', { max: TYPE_LIST_LIMIT })}</p>}
         </div>
       )}
     </li>
@@ -113,11 +113,11 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
   // Un tipo que volviste a mostrar y ya tiene sus números deja de necesitar su lugar guardado.
   useEffect(() => {
     if (!enabled || !kept.size) return;
-    const stale = [...kept.keys()].filter((t) => enabled.has(t) && counts.has(t));
+    const stale = [...kept.keys()].filter((type) => enabled.has(type) && counts.has(type));
     if (!stale.length) return;
     setKept((k) => {
       const next = new Map(k);
-      for (const t of stale) next.delete(t);
+      for (const type of stale) next.delete(type);
       return next;
     });
   });
@@ -126,11 +126,13 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
   for (const [type, last] of kept) {
     if (!counts.has(type)) rows.push({ type, label: typeInfo(type).label, count: 0, sortCount: last });
   }
-  rows.sort((a, b) => b.sortCount - a.sortCount || a.label.localeCompare(b.label, 'es'));
+  rows.sort((a, b) => b.sortCount - a.sortCount || compareText(a.label, b.label));
 
-  const hidden = typeFilter ? typeFilter.types.filter((t) => !enabled.has(t) && !kept.has(t)) : [];
-  const far = typeFilter ? typeFilter.types.filter((t) => typeFilter.farTypes.has(t)) : [];
+  const hidden = typeFilter ? typeFilter.types.filter((type) => !enabled.has(type) && !kept.has(type)) : [];
+  const far = typeFilter ? typeFilter.types.filter((type) => typeFilter.farTypes.has(type)) : [];
   const categories = countByCategory(markers);
+  const seen = [tn(items.length, '{n} estructura', '{n} estructuras')];
+  if (markers.length) seen.push(tn(markers.length, '{n} marcador', '{n} marcadores'));
 
   // Si el botón tocado desaparece, el foco se queda en el título de la zona.
   const keepFocus = () =>
@@ -168,14 +170,12 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
   return (
     <section className="map-zone" aria-labelledby={titleId}>
       <h3 id={titleId} ref={titleRef} tabIndex={-1} className="map-zone-title">
-        En esta zona: {plural(items.length, 'estructura', 'estructuras')}
-        {markers.length > 0 && ` y ${plural(markers.length, 'marcador', 'marcadores')}`}
-        {statusFiltered && ' (con filtro)'}
+        {statusFiltered ? t('En esta zona: {counts} (con filtro)', { counts: listAnd(seen) }) : t('En esta zona: {counts}', { counts: listAnd(seen) })}
       </h3>
-      {statusFiltered && <p className="map-zone-hint">Algunos estados están ocultos. Cámbialo en la leyenda, abajo del mapa.</p>}
+      {statusFiltered && <p className="map-zone-hint">{t('Algunos estados están ocultos. Cámbialo en la leyenda, abajo del mapa.')}</p>}
 
       {rows.length > 0 && (
-        <ul className="map-zone-types" aria-label="Por tipo">
+        <ul className="map-zone-types" aria-label={t('Por tipo')}>
           {rows.map((r) => (
             <TypeRow
               key={r.type}
@@ -196,7 +196,7 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
       )}
 
       {categories.length > 0 && (
-        <ul className="map-zone-cats" aria-label="Mis marcadores por categoría">
+        <ul className="map-zone-cats" aria-label={t('Mis marcadores por categoría')}>
           {categories.map((c) => (
             <li key={c.category} className="map-zone-cat">
               <MarkerIconArt icon={markerIconId(null, c.category)} size={16} />
@@ -209,11 +209,11 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
 
       {far.length > 0 && (
         <p className="map-zone-hint map-zone-icons">
-          <span>Acércate para ver:</span>
-          {far.map((t) => (
-            <span key={t} className="map-zone-mini" title={typeInfo(t).label}>
-              <StructureIcon type={t} size={16} />
-              <span className="map-sr-only">{typeInfo(t).label}</span>
+          <span>{t('Acércate para ver:')}</span>
+          {far.map((type) => (
+            <span key={type} className="map-zone-mini" title={typeInfo(type).label}>
+              <StructureIcon type={type} size={16} />
+              <span className="map-sr-only">{typeInfo(type).label}</span>
             </span>
           ))}
         </p>
@@ -222,22 +222,22 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
       {hidden.length > 0 && (
         <div className="map-zone-hidden">
           <span className="map-zone-hint" id={`${titleId}-hidden`}>
-            Ocultos en el mapa:
+            {t('Ocultos en el mapa:')}
           </span>
           <div className="map-zone-hidden-list" role="group" aria-labelledby={`${titleId}-hidden`}>
-            {hidden.map((t) => {
-              const label = typeInfo(t).label;
-              const warn = isUnreliable(t) ? ' (poco confiable)' : '';
+            {hidden.map((type) => {
+              const label = typeInfo(type).label;
+              const show = isUnreliable(type) ? t('Mostrar en el mapa: {label} (poco confiable)', { label }) : t('Mostrar en el mapa: {label}', { label });
               return (
                 <button
-                  key={t}
+                  key={type}
                   type="button"
                   className="map-zone-show"
-                  aria-label={`Mostrar en el mapa: ${label}${warn}`}
-                  title={`Mostrar en el mapa: ${label}${warn}`}
-                  onClick={() => showHidden(t)}
+                  aria-label={show}
+                  title={show}
+                  onClick={() => showHidden(type)}
                 >
-                  <StructureIcon type={t} size={16} />
+                  <StructureIcon type={type} size={16} />
                 </button>
               );
             })}
@@ -246,7 +246,7 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
       )}
 
       <details className="map-zone-more">
-        <summary>Ver la lista ({items.length + markers.length})</summary>
+        <summary>{t('Ver la lista ({count})', { count: items.length + markers.length })}</summary>
         {children}
       </details>
     </section>

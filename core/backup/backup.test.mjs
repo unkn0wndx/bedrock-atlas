@@ -108,14 +108,26 @@ test('ordena del más nuevo al más viejo, también dentro del mismo segundo', (
 test('la rotación solo borra automáticos de este dispositivo, los más viejos', () => {
   const day = (d, kind, device = PC) => parseBackupName(formatBackupName(new Date(2026, 11, d, 20, 0, 0), kind, 1, device));
   const backups = [day(1, 'auto'), day(2, 'manual'), day(3, 'auto'), day(4, 'pre-gen-change'), day(5, 'auto'), day(6, 'pre-restore'), day(7, 'auto')];
-  assert.deepEqual(backupsToRotate(backups, 2, PC.id), [day(3, 'auto').id, day(1, 'auto').id]);
-  assert.deepEqual(backupsToRotate(backups, 30, PC.id), []);
+  const made = day(7, 'auto').id;
+  assert.deepEqual(backupsToRotate(backups, 2, PC.id, made), [day(3, 'auto').id, day(1, 'auto').id]);
+  assert.deepEqual(backupsToRotate(backups, 30, PC.id, made), []);
   // Nunca se queda sin el último automático.
-  assert.deepEqual(backupsToRotate(backups, 0, PC.id), [day(5, 'auto').id, day(3, 'auto').id, day(1, 'auto').id]);
+  assert.deepEqual(backupsToRotate(backups, 0, PC.id, made), [day(5, 'auto').id, day(3, 'auto').id, day(1, 'auto').id]);
   // Los de otro dispositivo y los de nombre viejo (de no se sabe quién) ni se borran ni ocupan lugar.
   const shared = [...backups, day(8, 'auto', LAPTOP), day(9, 'auto', LAPTOP), day(10, 'auto', null), day(11, 'auto', null)];
-  assert.deepEqual(backupsToRotate(shared, 2, PC.id), [day(3, 'auto').id, day(1, 'auto').id]);
-  assert.deepEqual(backupsToRotate(shared, 1, LAPTOP.id), [day(8, 'auto', LAPTOP).id]);
+  assert.deepEqual(backupsToRotate(shared, 2, PC.id, made), [day(3, 'auto').id, day(1, 'auto').id]);
+  assert.deepEqual(backupsToRotate(shared, 1, LAPTOP.id, day(9, 'auto', LAPTOP).id), [day(8, 'auto', LAPTOP).id]);
+});
+
+test('con el reloj mal, la rotación no borra el respaldo recién hecho', () => {
+  const day = (d) => parseBackupName(formatBackupName(new Date(2026, 11, d, 20, 0, 0), 'auto', 1, PC));
+  const backups = [day(10), day(11), day(12), day(13)];
+  // Reloj atrasado: el nuevo parece el más viejo. Ni él ni los que parecen del futuro se borran.
+  assert.deepEqual(backupsToRotate([...backups, day(1)], 2, PC.id, day(1).id), []);
+  // Los que siguen se van turnando entre ellos.
+  assert.deepEqual(backupsToRotate([...backups, day(1), day(2), day(3)], 2, PC.id, day(3).id), [day(1).id]);
+  // Si el recién hecho no se ve en la carpeta, no se sabe qué sobra.
+  assert.deepEqual(backupsToRotate(backups, 1, PC.id, day(20).id), []);
 });
 
 test('el último automático es el de este dispositivo y nunca uno del futuro', () => {

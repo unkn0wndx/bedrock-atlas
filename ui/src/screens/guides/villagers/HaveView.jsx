@@ -8,6 +8,7 @@ import { keepFocus } from '../../../components/keep-focus.js';
 import Slot from '../kit/Slot.jsx';
 import SellerCard from './SellerCard.jsx';
 import { SearchField, itemRows } from './parts.jsx';
+import { t, tn } from '../../../../../core/i18n/index.mjs';
 
 export default function HaveView({ state, change, goTo, version }) {
   const [query, setQuery] = useState('');
@@ -29,26 +30,26 @@ export default function HaveView({ state, change, goTo, version }) {
   return (
     <div className="villagers-split">
       <section className="guide-card">
-        <h2>¿Qué te sobra?</h2>
-        <SearchField label="Escribe o elige todo lo que tengas" value={query} onChange={setQuery} onEnter={() => query.trim() && found[0] && toggle(found[0])} />
+        <h2>{t('¿Qué te sobra?')}</h2>
+        <SearchField label={t('Escribe o elige todo lo que tengas')} value={query} onChange={setQuery} onEnter={() => query.trim() && found[0] && toggle(found[0])} />
         {shown.length > 0 ? (
           <div className="slot-grid">
             {shown.map((id) => (
-              <Slot key={id} rows={itemRows(id)} label={ITEMS[id].name} selected={have.includes(id)} onClick={() => toggle(id)} />
+              <Slot key={id} rows={itemRows(id)} label={ITEMS()[id].name} selected={have.includes(id)} onClick={() => toggle(id)} />
             ))}
           </div>
         ) : (
-          <p className="muted">Ningún aldeano compra eso.</p>
+          <p className="muted">{t('Ningún aldeano compra eso.')}</p>
         )}
         <div className="villagers-actions">
           {sellers.length > 0 && (
             <button type="button" className="btn btn-sm btn-primary villagers-narrow" onClick={showResult}>
-              Ver a quién vendérselo
+              {t('Ver a quién vendérselo')}
             </button>
           )}
           {!query.trim() && found.length > COMMON_SPARES.length && (
             <button type="button" className="btn btn-sm" aria-expanded={all} onClick={() => setAll(!all)}>
-              {all ? 'Ver solo lo más común' : `Ver las ${found.length} cosas que compran`}
+              {all ? t('Ver solo lo más común') : t('Ver las {n} cosas que compran', { n: found.length })}
             </button>
           )}
           {have.length > 0 && (
@@ -60,7 +61,7 @@ export default function HaveView({ state, change, goTo, version }) {
                 change({ have: [] });
               }}
             >
-              Quitar todo
+              {t('Quitar todo')}
             </button>
           )}
         </div>
@@ -68,12 +69,12 @@ export default function HaveView({ state, change, goTo, version }) {
 
       <div className="villagers-result">
         <h2 className="guide-subtitle" ref={result} tabIndex={-1} aria-live="polite">
-          {sellers.length ? `A quién vendérselo: ${sellers.length === 1 ? '1 opción' : `${sellers.length} opciones`}` : 'A quién vendérselo'}
+          {sellers.length ? tn(sellers.length, 'A quién vendérselo: {n} opción', 'A quién vendérselo: {n} opciones') : t('A quién vendérselo')}
         </h2>
-        {have.length === 0 && <p className="muted">Elige lo que tengas de sobra. Primero sale quien te compra más cosas.</p>}
-        {have.length > 0 && sellers.length === 0 && <p className="muted">En la {version} nadie compra eso.</p>}
+        {have.length === 0 && <p className="muted">{t('Elige lo que tengas de sobra. Primero sale quien te compra más cosas.')}</p>}
+        {have.length > 0 && sellers.length === 0 && <p className="muted">{t('En la {version} nadie compra eso.', { version })}</p>}
         {sellers.map((s) => (
-          <SellerCard key={s.job} seller={s} tagOf={(t) => (cheapest.has(t) ? 'Pide menos' : null)} goTo={goTo} />
+          <SellerCard key={s.job} seller={s} tagOf={(trade) => (cheapest.has(trade) ? t('Pide menos') : null)} goTo={goTo} />
         ))}
       </div>
     </div>

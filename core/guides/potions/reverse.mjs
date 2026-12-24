@@ -30,7 +30,7 @@ export function whatCanIBrew(haveIds, version = null) {
   const forms = FORMS.filter((f) => FORM_STEPS[f].every((s) => have.has(s.ingredient)));
   const ready = [];
   const almost = [];
-  for (const { id } of EFFECTS) {
+  for (const { id } of EFFECTS()) {
     if (variantAvailability(id, 'normal', version) === 'no') continue;
     const ways = missingFor(id, 'normal', have, version);
     const now = ways.find((w) => !w.missing.length);

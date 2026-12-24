@@ -1,7 +1,12 @@
 // Textos de fechas, tamaños y cantidades, como los muestra el diseño. Sin DOM.
 
+import { SOURCE_LANGUAGE, currentLanguage, currentLocale, perLanguage, t, tn } from '../../../core/i18n/index.mjs';
+
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
-const NUMBER_WORDS = ['Ningún', 'Un', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis', 'Siete', 'Ocho', 'Nueve', 'Diez'];
+const dates = perLanguage(() => new Intl.DateTimeFormat(currentLocale(), { day: 'numeric', month: 'short', year: 'numeric' }));
+const times = perLanguage(() => new Intl.DateTimeFormat(currentLocale(), { hour: 'numeric', minute: '2-digit' }));
+const percents = perLanguage(() => new Intl.NumberFormat(currentLocale(), { style: 'percent' }));
+const decimals = perLanguage(() => new Intl.NumberFormat(currentLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 const DAY = 24 * 60 * 60 * 1000;
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -16,79 +21,81 @@ export function daysBetween(date, now = new Date()) {
   return Math.round((startOfDay(toDate(now)) - startOfDay(toDate(date))) / DAY);
 }
 
+// En español, la fecha y la hora van como en el diseño; en los demás idiomas, como se escriben ahí.
+const inSpanish = () => currentLanguage() === SOURCE_LANGUAGE;
+
 /** "22 dic 2026" */
 export function formatDate(value) {
   const d = toDate(value);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+  return inSpanish() ? `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}` : dates().format(d);
+}
+
+/** "13:05" */
+function formatTime(d) {
+  return inSpanish() ? `${pad(d.getHours())}:${pad(d.getMinutes())}` : times().format(d);
 }
 
 /** "Hoy, 13:05", "Ayer, 22:40" o "20 dic 2026, 21:14" */
 export function formatDateTime(value, now = new Date()) {
   const d = toDate(value);
-  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const time = formatTime(d);
   const days = daysBetween(d, now);
-  if (days === 0) return `Hoy, ${time}`;
-  if (days === 1) return `Ayer, ${time}`;
+  if (days === 0) return t('Hoy, {time}', { time });
+  if (days === 1) return t('Ayer, {time}', { time });
   return `${formatDate(d)}, ${time}`;
 }
 
 /** Para usar dentro de una frase: "hoy a las 13:05", "ayer a las 22:40", "el 20 dic 2026 a las 21:14" */
 export function formatWhen(value, now = new Date()) {
   const d = toDate(value);
-  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const time = formatTime(d);
   const days = daysBetween(d, now);
-  if (days === 0) return `hoy a las ${time}`;
-  if (days === 1) return `ayer a las ${time}`;
-  return `el ${formatDate(d)} a las ${time}`;
+  if (days === 0) return t('hoy a las {time}', { time });
+  if (days === 1) return t('ayer a las {time}', { time });
+  return t('el {date} a las {time}', { date: formatDate(d), time });
 }
 
 /** "hoy", "ayer", "hace 3 días", "hace 2 semanas", "hace 2 meses", "hace 1 año" */
 export function formatDaysAgo(value, now = new Date()) {
   const days = daysBetween(value, now);
-  if (days <= 0) return 'hoy';
-  if (days === 1) return 'ayer';
-  if (days < 7) return `hace ${days} días`;
-  if (days < 30) return plural(Math.floor(days / 7), 'semana', 'semanas', 'hace ');
-  if (days < 365) return plural(Math.floor(days / 30), 'mes', 'meses', 'hace ');
-  return plural(Math.floor(days / 365), 'año', 'años', 'hace ');
+  if (days <= 0) return t('hoy');
+  if (days === 1) return t('ayer');
+  if (days < 7) return t('hace {days} días', { days });
+  if (days < 30) return tn(Math.floor(days / 7), 'hace {n} semana', 'hace {n} semanas');
+  if (days < 365) return tn(Math.floor(days / 30), 'hace {n} mes', 'hace {n} meses');
+  return tn(Math.floor(days / 365), 'hace {n} año', 'hace {n} años');
 }
 
 /** "hace un momento", "hace 5 min", "hace 2 h" y luego como formatDaysAgo */
 export function formatTimeAgo(value, now = new Date()) {
   const ms = toDate(now).getTime() - toDate(value).getTime();
-  if (ms < 60_000) return 'hace un momento';
-  if (ms < 60 * 60_000) return `hace ${Math.floor(ms / 60_000)} min`;
-  if (ms < DAY) return `hace ${Math.floor(ms / (60 * 60_000))} h`;
+  if (ms < 60_000) return t('hace un momento');
+  if (ms < 60 * 60_000) return t('hace {minutes} min', { minutes: Math.floor(ms / 60_000) });
+  if (ms < DAY) return t('hace {hours} h', { hours: Math.floor(ms / (60 * 60_000)) });
   return formatDaysAgo(value, now);
 }
 
-/** "1.4 GB", "120 MB", "2.0 MB" */
+/** "1.4 GB", "120 MB", "2.0 MB" ("1,4 Go" en francés) */
 export function formatBytes(bytes) {
   if (!Number.isFinite(bytes) || bytes < 0) return '—';
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ['KB', 'MB', 'GB', 'TB'];
+  if (bytes < 1024) return t('{size} B', { size: bytes });
   let value = bytes / 1024;
-  let i = 0;
-  while (value >= 1024 && i < units.length - 1) {
+  let unit = 0;
+  while (value >= 1024 && unit < 3) {
     value /= 1024;
-    i++;
+    unit++;
   }
-  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[i]}`;
+  const size = value < 10 ? decimals().format(value) : Math.round(value);
+  return [t('{size} KB', { size }), t('{size} MB', { size }), t('{size} GB', { size }), t('{size} TB', { size })][unit];
 }
 
-/** "1 marcador", "4 marcadores" */
-export function plural(n, singular, pluralWord, prefix = '') {
-  return `${prefix}${n} ${n === 1 ? singular : pluralWord}`;
-}
-
-/** "Un mundo", "Tres mundos", "12 mundos" (para empezar una frase) */
-export function countInWords(n, singular, pluralWord) {
-  const word = n >= 0 && n < NUMBER_WORDS.length ? NUMBER_WORDS[n] : String(n);
-  return `${word} ${n === 1 ? singular : pluralWord}`;
+/** 40 → "40 %", con un espacio que no parte el renglón */
+export function formatPercent(n) {
+  return inSpanish() ? `${n}\u00a0%` : percents().format(n / 100);
 }
 
 export function capitalize(text) {
-  return text ? text[0].toUpperCase() + text.slice(1) : text;
+  return text ? text[0].toLocaleUpperCase() + text.slice(1) : text;
 }
 
 /**
@@ -132,47 +139,47 @@ export function isOnlyOnThisPc(path) {
 
 /** De qué PC es un respaldo: "Esta PC", el nombre de la otra, o que no se sabe (nombres de antes, ADR 0015). */
 export function backupOwner(backup) {
-  if (!backup.device) return 'No se sabe';
-  return backup.device.own ? 'Esta PC' : backup.device.name;
+  if (!backup.device) return t('No se sabe');
+  return backup.device.own ? t('Esta PC') : backup.device.name;
 }
 
-export const PLATFORM_LABELS = {
+export const PLATFORM_LABELS = perLanguage(() => ({
   pc: 'PC',
   xbox: 'Xbox',
   playstation: 'PlayStation',
   switch: 'Nintendo Switch',
-  mobile: 'Teléfono o tablet',
-  otro: 'Otro',
-};
+  mobile: t('Teléfono o tablet'),
+  otro: t('Otro'),
+}));
 
-export const BACKUP_KIND_LABELS = {
-  auto: 'Automático',
-  manual: 'Manual',
-  'pre-restore': 'Antes de restaurar',
-  'pre-migration': 'Antes de actualizar la app',
-  'pre-gen-change': 'Antes de cambiar la generación',
-  'pre-import': 'Antes de importar',
-  'pre-sync': 'Antes de sincronizar',
-  'pre-delete': 'Antes de borrar un mundo',
-};
+export const BACKUP_KIND_LABELS = perLanguage(() => ({
+  auto: t('Automático'),
+  manual: t('Manual'),
+  'pre-restore': t('Antes de restaurar'),
+  'pre-migration': t('Antes de actualizar la app'),
+  'pre-gen-change': t('Antes de cambiar la generación'),
+  'pre-import': t('Antes de importar'),
+  'pre-sync': t('Antes de sincronizar'),
+  'pre-delete': t('Antes de borrar un mundo'),
+}));
 
-export const SCHEDULE_LABELS = {
-  'daily-on-close': 'Cada día',
-  'on-change': 'Cada vez que cambie algo',
-  weekly: 'Cada semana',
-  manual: 'Nunca (solo manual)',
-};
+export const SCHEDULE_LABELS = perLanguage(() => ({
+  'daily-on-close': t('Cada día'),
+  'on-change': t('Cada vez que cambie algo'),
+  weekly: t('Cada semana'),
+  manual: t('Nunca (solo manual)'),
+}));
 
 /** "se guardan las últimas 30 copias" */
 export function keepText(keep) {
-  return keep === 1 ? 'se guarda la última copia' : `se guardan las últimas ${keep} copias`;
+  return keep === 1 ? t('se guarda la última copia') : t('se guardan las últimas {keep} copias', { keep });
 }
 
 /** "3 mundos · 41 marcadores · 1 foto" */
 export function backupContents(summary) {
   if (!summary) return '';
-  const parts = [plural(summary.worlds, 'mundo', 'mundos'), plural(summary.markers, 'marcador', 'marcadores')];
-  if (summary.snapshots > 0) parts.push(plural(summary.snapshots, 'foto', 'fotos'));
+  const parts = [tn(summary.worlds, '{n} mundo', '{n} mundos'), tn(summary.markers, '{n} marcador', '{n} marcadores')];
+  if (summary.snapshots > 0) parts.push(tn(summary.snapshots, '{n} foto', '{n} fotos'));
   return parts.join(' · ');
 }
 

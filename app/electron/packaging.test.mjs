@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { FALLBACK_LANGUAGE, LANGUAGES } from '../../core/i18n/index.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const builderConfig = read('../../electron-builder.yml');
@@ -14,6 +15,13 @@ test('el appId del instalador es el mismo que usa la app en la barra de tareas',
   const inMain = mainSource.match(/APP_USER_MODEL_ID = '([^']+)'/)?.[1];
   assert.ok(appId, 'falta appId en electron-builder.yml');
   assert.equal(inMain, appId);
+});
+
+test('el instalador sale en los idiomas de la app', () => {
+  const list = builderConfig.match(/^ {2}installerLanguages:\n((?: {4}- \S+\n)+)/m)?.[1] ?? '';
+  const languages = list.trim().split(/\s*- /).filter(Boolean).map((l) => l.trim());
+  assert.deepEqual(languages.map((l) => l.slice(0, 2)).sort(), LANGUAGES.map(({ id }) => id.slice(0, 2)).sort());
+  assert.ok(languages[0].startsWith(FALLBACK_LANGUAGE), 'el primero es el que sale si Windows está en otro idioma');
 });
 
 test('electron-updater va en dependencies: la app instalada lo necesita', () => {

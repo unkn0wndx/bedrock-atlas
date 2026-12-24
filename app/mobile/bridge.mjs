@@ -9,8 +9,9 @@
 
 import { serveHostRequest } from '../../platform/mobile/host.mjs';
 import { MOBILE_METHODS, WINDOW_METHODS } from '../../platform/mobile/methods.mjs';
+import { perLanguage, t } from '../../core/i18n/index.mjs';
 
-const WORKER_FAILED = 'No se pudo iniciar la parte de la app que guarda tus datos.';
+const WORKER_FAILED = perLanguage(() => t('No se pudo iniciar la parte de la app que guarda tus datos.'));
 
 /**
  * Arma un objeto con la forma de window.atlas que habla con `port` (un Worker o algo con
@@ -43,11 +44,11 @@ export function createWorkerAtlas(port, { host = null } = {}) {
     if (!call) return;
     pending.delete(msg.id);
     if (msg.ok) call.resolve(msg.value);
-    else call.reject(new Error(msg.error?.message || 'Algo falló en la app.'));
+    else call.reject(new Error(msg.error?.message || t('Algo falló en la app.')));
   };
   port.onerror = (event) => {
     event?.preventDefault?.();
-    failure = new Error(event?.message ? `${WORKER_FAILED} ${event.message}` : WORKER_FAILED);
+    failure = new Error(event?.message ? `${WORKER_FAILED()} ${event.message}` : WORKER_FAILED());
     for (const call of pending.values()) call.reject(failure);
     pending.clear();
   };
@@ -68,7 +69,7 @@ export function createWorkerAtlas(port, { host = null } = {}) {
         try {
           return await own(...args);
         } catch (error) {
-          throw new Error(error?.message || 'Algo falló en el teléfono.');
+          throw new Error(error?.message || t('Algo falló en el teléfono.'));
         }
       };
       continue;
@@ -86,7 +87,7 @@ export function createWorkerAtlas(port, { host = null } = {}) {
         } catch (error) {
           // Algo que no se puede clonar (una función, por ejemplo).
           pending.delete(id);
-          reject(new Error(`No se pudo enviar el pedido (${name}): ${error?.message ?? error}`));
+          reject(new Error(t('No se pudo enviar el pedido ({name}): {message}', { name, message: error?.message ?? error })));
         }
       });
   }

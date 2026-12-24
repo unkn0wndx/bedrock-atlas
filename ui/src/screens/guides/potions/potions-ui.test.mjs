@@ -18,13 +18,13 @@ test('cada lugar que se manda a buscar existe en el mapa y en esa dimensión', a
       }
     }),
   );
-  for (const [id, { places = [] }] of Object.entries(INGREDIENTS)) {
+  for (const [id, { places = [] }] of Object.entries(INGREDIENTS())) {
     for (const p of places) {
       const where = `${id}: ${p.id}`;
       if (p.kind === 'biome') {
-        assert.equal(BIOMES[p.id]?.dim, p.dim, where);
+        assert.equal(BIOMES()[p.id]?.dim, p.dim, where);
       } else {
-        assert.ok(STRUCTURE_TYPES[p.id] && isListedType(p.id), where);
+        assert.ok(STRUCTURE_TYPES()[p.id] && isListedType(p.id), where);
         assert.ok(here[p.dim].includes(p.id), where);
       }
     }
@@ -32,11 +32,11 @@ test('cada lugar que se manda a buscar existe en el mapa y en esa dimensión', a
 });
 
 test('todo tiene dibujo', () => {
-  for (const id of [...INGREDIENT_IDS, 'brewing_stand', 'glass_bottle', 'water']) assert.ok(ITEM_ICONS[id], id);
-  for (const id of [...Object.keys(BASES), ...EFFECTS.map((e) => e.id)]) for (const form of FORMS) assert.ok(bottleIcon(id, form), `${form} ${id}`);
+  for (const id of [...INGREDIENT_IDS(), 'brewing_stand', 'glass_bottle', 'water']) assert.ok(ITEM_ICONS[id], id);
+  for (const id of [...Object.keys(BASES()), ...EFFECTS().map((e) => e.id)]) for (const form of FORMS) assert.ok(bottleIcon(id, form), `${form} ${id}`);
 });
 
 test('dos efectos no comparten dibujo', () => {
-  const seen = new Set(EFFECTS.map((e) => bottleIcon(e.id).join('\n')));
-  assert.equal(seen.size, EFFECTS.length);
+  const seen = new Set(EFFECTS().map((e) => bottleIcon(e.id).join('\n')));
+  assert.equal(seen.size, EFFECTS().length);
 });

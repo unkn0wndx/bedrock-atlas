@@ -42,7 +42,7 @@ const args = [
   '-sALLOW_MEMORY_GROWTH=1',
   '-sSTACK_SIZE=1048576',
   `-sEXPORTED_FUNCTIONS=${[...exported, '_malloc', '_free'].join(',')}`,
-  '-sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToNewUTF8,HEAP32,HEAPU8',
+  '-sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToNewUTF8,HEAP32,HEAPF32,HEAPU8',
   '-o', join(out, 'cubiomes.mjs'),
 ];
 

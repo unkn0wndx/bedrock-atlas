@@ -13,14 +13,19 @@ import { rescueFocus } from './rescue-focus.js';
 import TargetPicker, { TargetIcon } from './TargetPicker.jsx';
 import ToolPanelHead from './ToolPanelHead.jsx';
 import ToolPointFields from './ToolPointFields.jsx';
+import { perLanguage, t } from '../../../../core/i18n/index.mjs';
 
-const OF_DIM = { overworld: 'de la superficie', nether: 'del Nether', end: 'del End' };
+const WHAT_IN_DIM = perLanguage(() => ({
+  overworld: t('Una estructura o un bioma de la superficie.'),
+  nether: t('Una estructura o un bioma del Nether.'),
+  end: t('Una estructura o un bioma del End.'),
+}));
 
 /** Lo que ya sabes de la estructura encontrada, o null si no la has revisado. */
 function knownText(item) {
-  if (item.orphan) return 'La marcaste con otra generación';
+  if (item.orphan) return t('La marcaste con otra generación');
   if (item.status === 'unchecked') return null;
-  return `${statusLabel(item.status)}${item.moved ? ': es la posición que corregiste' : ''}`;
+  return item.moved ? t('Movida: es la posición que corregiste') : statusLabel(item.status);
 }
 
 function Hit({ tool, result }) {
@@ -39,11 +44,11 @@ function Hit({ tool, result }) {
 
 /** Qué decir mientras no hay uno que mostrar. */
 function noHitText({ tool, result, finder, asked }) {
-  if (!asked) return 'Elige desde dónde buscar.';
-  if (finder.error) return `No se pudo buscar: ${finder.error}`;
+  if (!asked) return t('Elige desde dónde buscar.');
+  if (finder.error) return t('No se pudo buscar: {error}', { error: finder.error });
   if (result?.done) return nearestNoneText(tool, result);
-  if (finder.stopped) return result?.reach ? `Búsqueda detenida. Ya se vio hasta ${formatBlocks(result.reach)}.` : 'Búsqueda detenida.';
-  return tool.at ? 'Buscando el siguiente…' : 'Buscando…';
+  if (finder.stopped) return result?.reach ? t('Búsqueda detenida. Ya se vio hasta {reach}.', { reach: formatBlocks(result.reach) }) : t('Búsqueda detenida.');
+  return tool.at ? t('Buscando el siguiente…') : t('Buscando…');
 }
 
 /**
@@ -95,22 +100,32 @@ export default function NearestToolPanel({
   const waiting = Boolean(tool.waiting);
 
   function pick(next) {
-    setChanging(false);
     onTarget(next);
+    keep();
+  }
+
+  // Lo que se tocó ya no existe al pasar de una vista a la otra: el foco va al título.
+  function change() {
+    setChanging(true);
+    setTimeout(rescueFocus, 0);
+  }
+  function keep() {
+    setChanging(false);
     setTimeout(rescueFocus, 0);
   }
 
   if (!target || changing) {
     return (
-      <aside className="map-panel map-tool-panel" aria-label="Lo más cercano">
+      // Con `key`, cada vista empieza desde arriba aunque la otra se haya deslizado.
+      <aside key="pick" className="map-panel map-tool-panel" aria-label={t('Lo más cercano')}>
         <ToolPanelHead tool="nearest" onClose={onClose}>
-          Una estructura o un bioma {OF_DIM[dim]}.
+          {WHAT_IN_DIM()[dim]}
         </ToolPanelHead>
-        <TargetPicker options={options} colors={colors} dim={dim} onPick={pick} onCancel={target ? () => setChanging(false) : undefined} />
+        <TargetPicker options={options} colors={colors} dim={dim} onPick={pick} onCancel={target ? keep : undefined} />
         {target && (
           <div className="map-btn-row">
-            <button type="button" className="map-btn-secondary" onClick={() => setChanging(false)}>
-              Seguir con «{targetLabel(target)}»
+            <button type="button" className="map-btn-secondary" onClick={keep}>
+              {t('Seguir con «{target}»', { target: targetLabel(target) })}
             </button>
           </div>
         )}
@@ -125,7 +140,7 @@ export default function NearestToolPanel({
   const structure = target.kind === 'structure';
   const inList = places.some((p) => p.id === tool.originId);
   return (
-    <aside className="map-panel map-tool-panel" aria-label="Lo más cercano">
+    <aside key="result" className="map-panel map-tool-panel" aria-label={t('Lo más cercano')}>
       <ToolPanelHead tool="nearest" onClose={onClose} />
 
       {/* Lo primero es el resultado: en el teléfono cabe completo sin deslizar el panel. */}
@@ -134,15 +149,17 @@ export default function NearestToolPanel({
           <span className="map-near-target">
             <TargetIcon target={target} colors={colors} />
             <span className="map-target-name">{targetLabel(target)}</span>
-            {hit && <span className="map-label">{result.at === 0 ? 'El más cercano' : `${result.at + 1}.º más cercano`}</span>}
+            {hit && <span className="map-label">{result.at === 0 ? t('El más cercano') : t('{position}.º más cercano', { position: result.at + 1 })}</span>}
           </span>
           {hit ? <Hit tool={tool} result={result} /> : <span>{noHitText({ tool, result, finder, asked })}</span>}
         </div>
         {running && (
           <div className="map-near-progress">
-            <progress max={result?.limit ?? 1} value={result?.reach ?? 0} aria-label="Hasta dónde se buscó" />
+            <progress max={result?.limit ?? 1} value={result?.reach ?? 0} aria-label={t('Hasta dónde se buscó')} />
             <span className="map-measure-note">
-              {result?.reach ? `Ya se vio hasta ${formatBlocks(result.reach)}` : 'Empezando'} de {formatBlocks(result?.limit ?? 0)}
+              {result?.reach
+                ? t('Ya se vio hasta {reach} de {limit}', { reach: formatBlocks(result.reach), limit: formatBlocks(result.limit) })
+                : t('Se busca hasta {limit}', { limit: formatBlocks(result?.limit ?? 0) })}
             </span>
           </div>
         )}
@@ -150,22 +167,22 @@ export default function NearestToolPanel({
         <div className="map-btn-row">
           {running && (
             <button type="button" className="map-btn-secondary" onClick={finder.stop}>
-              Cancelar
+              {t('Cancelar')}
             </button>
           )}
           {asked && !hit && (finder.stopped || finder.error) && (
             <button type="button" className="map-btn-secondary" onClick={finder.resume}>
-              {finder.error ? 'Reintentar' : 'Seguir buscando'}
+              {finder.error ? t('Reintentar') : t('Seguir buscando')}
             </button>
           )}
           {asked && (hit || tool.at > 0) && (
             <>
               <button type="button" className="map-btn-secondary" disabled={!result || result.at === 0} onClick={() => onStep(-1)}>
                 <Icon name="back" size={18} />
-                Anterior
+                {t('Anterior')}
               </button>
               <button type="button" className="map-btn-secondary" disabled={!hit || last} onClick={() => onStep(1)}>
-                Siguiente
+                {t('Siguiente')}
                 <Icon name="next" size={18} />
               </button>
             </>
@@ -177,12 +194,12 @@ export default function NearestToolPanel({
         {structure && (
           <label className="map-tool-check">
             <input type="checkbox" checked={tool.onlyUnchecked} onChange={(e) => onOnlyUnchecked(e.target.checked)} />
-            Solo sin revisar
+            {t('Solo sin revisar')}
           </label>
         )}
-        <button type="button" className="map-btn-secondary" onClick={() => setChanging(true)}>
+        <button type="button" className="map-btn-secondary" onClick={change}>
           <Icon name="search" size={18} />
-          Buscar otra cosa
+          {t('Buscar otra cosa')}
         </button>
       </div>
 
@@ -190,21 +207,21 @@ export default function NearestToolPanel({
         <div className="map-btn-row">
           {structure ? (
             <button type="button" className="map-btn-primary" onClick={onDetail}>
-              Ver detalle
+              {t('Ver detalle')}
             </button>
           ) : (
             <button type="button" className="map-btn-primary" onClick={onSaveMarker}>
               <Icon name="pin" size={18} />
-              Guardar marcador
+              {t('Guardar marcador')}
             </button>
           )}
           <button type="button" className="map-btn-secondary" onClick={onFocus}>
             <Icon name="target" size={18} />
-            Centrar
+            {t('Centrar')}
           </button>
           <button type="button" className="map-btn-secondary" onClick={onCopy}>
             <Icon name="copy" size={18} />
-            Copiar
+            {t('Copiar')}
           </button>
         </div>
       )}
@@ -216,11 +233,11 @@ export default function NearestToolPanel({
       ))}
 
       <fieldset className="tools-point">
-        <legend>Desde</legend>
+        <legend>{t('Desde')}</legend>
         {places.length > 0 && (
-          <select className="tools-select" aria-label="Lugar de partida" value={inList ? tool.originId : ''} onChange={(e) => e.target.value && onPlace(e.target.value)}>
+          <select className="tools-select" aria-label={t('Lugar de partida')} value={inList ? tool.originId : ''} onChange={(e) => e.target.value && onPlace(e.target.value)}>
             <option value="" disabled>
-              {tool.originId === 'center' ? 'El centro del mapa' : tool.origin ? 'Un punto del mapa' : 'Elige un lugar…'}
+              {tool.originId === 'center' ? t('El centro del mapa') : tool.origin ? t('Un punto del mapa') : t('Elige un lugar…')}
             </option>
             {places.map((p) => (
               <option key={p.id} value={p.id}>
@@ -233,18 +250,18 @@ export default function NearestToolPanel({
         <div className="map-btn-row">
           <button type="button" className="map-btn-secondary map-tool-pick" aria-pressed={waiting} onClick={onWait}>
             <Icon name="target" size={18} />
-            {waiting ? 'Toca el mapa…' : 'Elegir en el mapa'}
+            {waiting ? t('Toca el mapa…') : t('Elegir en el mapa')}
           </button>
           <button type="button" className="map-btn-secondary map-tool-pick" onClick={() => onPlace('center')}>
             <Icon name="spawn" size={18} />
-            Centro del mapa
+            {t('Centro del mapa')}
           </button>
         </div>
       </fieldset>
 
       <div className="map-btn-row">
         <button type="button" className="map-btn-secondary" onClick={onClose}>
-          Terminar
+          {t('Terminar')}
         </button>
       </div>
     </aside>

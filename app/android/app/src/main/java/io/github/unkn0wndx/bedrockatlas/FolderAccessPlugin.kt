@@ -45,8 +45,9 @@ import org.json.JSONObject
  * proveedor en la nube puede tardar en bajar un archivo y eso no debe trabar la app.
  *
  * Errores: `code` NO_ACCESS (no hay permiso para la carpeta), NOT_FOUND, LOADING (la nube no terminó
- * de cargar la carpeta), PROVIDER (la nube avisó de un error), TOO_LARGE, NOT_TEXT, IO. Los mensajes
- * de los que ve el usuario están en platform/mobile/sync-folder.mjs.
+ * de cargar la carpeta), PROVIDER (la nube avisó de un error), WRITE (la carpeta no deja guardar),
+ * TOO_LARGE, NOT_TEXT, IO. El texto de aquí es solo para el registro: lo que ve el usuario, en su
+ * idioma, sale del código en core/sync/folder-port.mjs y app/mobile/folder-access.mjs.
  */
 @CapacitorPlugin(name = "FolderAccess")
 class FolderAccessPlugin : Plugin() {
@@ -61,7 +62,7 @@ class FolderAccessPlugin : Plugin() {
         val isDirectory: Boolean,
     )
 
-    /** Un problema con su código y un mensaje que puede ver el usuario. */
+    /** Un problema con su código. */
     private class FolderException(val code: String, message: String) : IOException(message)
 
     // ---------------------------------------------------------------- id del dispositivo
@@ -105,13 +106,14 @@ class FolderAccessPlugin : Plugin() {
         return id
     }
 
-    private fun deviceName(): String {
+    /** El nombre que le puso el usuario, o el modelo. Null si no hay ninguno: la app pone uno en su idioma. */
+    private fun deviceName(): String? {
         val name = try {
             Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME)
         } catch (_: Exception) {
             null
         }
-        return name?.trim()?.takeIf { it.isNotEmpty() } ?: Build.MODEL?.trim()?.takeIf { it.isNotEmpty() } ?: "Teléfono"
+        return name?.trim()?.takeIf { it.isNotEmpty() } ?: Build.MODEL?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     // ---------------------------------------------------------------- elegir la carpeta
@@ -128,7 +130,7 @@ class FolderAccessPlugin : Plugin() {
         try {
             startActivityForResult(call, intent, "folderPicked")
         } catch (e: Exception) {
-            call.reject("No se pudo abrir el selector de carpetas: ${e.message}", "IO")
+            call.reject(e.message ?: e.javaClass.simpleName, "IO")
         }
     }
 
@@ -341,11 +343,11 @@ class FolderAccessPlugin : Plugin() {
             DocumentsContract.buildDocumentUriUsingTree(tree, target.documentId)
         } else {
             val created = DocumentsContract.createDocument(context.contentResolver, parent, "application/json", name)
-                ?: throw FolderException("IO", "La carpeta no dejó crear el archivo. Elige otra.")
+                ?: throw FolderException("WRITE", "La carpeta no dejó crear el archivo")
             val got = describeDocument(created)?.name
             if (got != null && got != name) {
                 deleteQuietly(created)
-                throw FolderException("IO", "La carpeta le cambió el nombre al archivo. Elige otra.")
+                throw FolderException("WRITE", "La carpeta le cambió el nombre al archivo")
             }
             created
         }
@@ -484,7 +486,7 @@ class FolderAccessPlugin : Plugin() {
             null
         } catch (_: UnsupportedOperationException) {
             null
-        } ?: resolver.openOutputStream(uri, "w") ?: throw FolderException("IO", "La carpeta no dejó abrir el archivo para escribir.")
+        } ?: resolver.openOutputStream(uri, "w") ?: throw FolderException("WRITE", "La carpeta no dejó abrir el archivo para escribir")
         output.use {
             it.write(bytes)
             it.flush()
@@ -532,7 +534,7 @@ class FolderAccessPlugin : Plugin() {
 
     private fun providerLabel(authority: String?): String? {
         if (authority == null) return null
-        if (authority == EXTERNAL_STORAGE) return "Teléfono"
+        if (authority == EXTERNAL_STORAGE) return null // platform/mobile/sync-folder.mjs pone «Teléfono» o «Tarjeta SD»
         return try {
             val pm = context.packageManager
             val info = if (Build.VERSION.SDK_INT >= 33) {

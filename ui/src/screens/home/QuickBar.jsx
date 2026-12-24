@@ -4,14 +4,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { featureOf } from '../../../../core/guide/features.mjs';
 import FeatureIcon from '../guide/FeatureIcon.jsx';
+import { perLanguage, t } from '../../../../core/i18n/index.mjs';
 
 /** Lo que va en la barra, en orden: ids de core/guide/features.mjs. */
 export const QUICK_IDS = ['map', 'add-marker', 'died-here', 'here', 'nearest', 'nether-shortcut', 'check-portals', 'measure', 'guide'];
-const SEGUIR = { short: 'Seguir', summary: 'Vuelve al mapa, justo donde lo dejaste.' };
+const SEGUIR = perLanguage(() => ({ short: t('Seguir'), summary: t('Vuelve al mapa, justo donde lo dejaste.') }));
 
 const slotOf = (id) => {
   const feature = featureOf(id);
-  return { feature, ...(id === 'map' ? SEGUIR : { short: feature.short, summary: feature.summary }) };
+  return { feature, ...(id === 'map' ? SEGUIR() : { short: feature.short, summary: feature.summary }) };
 };
 
 /** Escribiendo, o con un diálogo o un menú abierto, los números no son de la barra. */
@@ -41,7 +42,7 @@ export default function QuickBar({ phone, onPick }) {
 
   const shown = slots[at] ?? slots[0];
   return (
-    <section aria-label="Barra rápida" className="home-quick">
+    <section aria-label={t('Barra rápida')} className="home-quick">
       <ul className="home-bar">
         {slots.map((s, i) => (
           <li key={s.feature.id}>

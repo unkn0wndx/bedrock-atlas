@@ -1,0 +1,363 @@
+// Datos, respaldos, sincronización y mensajes del sistema. Lo ordena `npm run i18n -- --fix`.
+
+export default {
+  // app/electron/main.mjs
+  "No existe dist-ui/index.html. Compila la interfaz con \"npm run build:ui\".": "dist-ui/index.html doesn’t exist. Build the interface with \"npm run build:ui\".",
+  "La ventana de Bedrock Atlas dejó de funcionar": "The Bedrock Atlas window stopped working",
+  "Lo que ya habías guardado está a salvo. Si vuelve a pasar, cierra otros programas o reinicia la PC.": "What you had already saved is safe. If it happens again, close other programs or restart the PC.",
+  "Volver a cargar": "Reload",
+  "Cerrar la app": "Close the app",
+  "Origen no permitido.": "Origin not allowed.",
+  "Algo falló en la app.": "Something went wrong in the app.",
+  "Las actualizaciones todavía no están listas.": "Updates aren’t ready yet.",
+  "Esta función todavía no está disponible ({name}).": "This feature isn’t available yet ({name}).",
+  "Elige una carpeta": "Choose a folder",
+  "Elegir carpeta": "Choose folder",
+  "Abrir": "Open",
+  "Falta la ruta del archivo": "The file path is missing",
+  "No se pudo abrir Bedrock Atlas": "Couldn’t open Bedrock Atlas",
+
+  // app/electron/recover-database.mjs
+  "Último respaldo sano: {when}, con {worlds} y {markers}.": "Latest healthy backup: {when}, with {worlds} and {markers}.",
+  "Es de esta PC.": "It’s from this PC.",
+  "Es de otra PC («{name}»).": "It’s from another PC (“{name}”).",
+  "Es de una versión anterior de la app, que no anotaba de qué PC era.": "It’s from an older version of the app, which didn’t record which PC it came from.",
+  "No está el archivo donde se guardan tus mundos y marcadores:\n{dbPath}": "The file that stores your worlds and markers is missing:\n{dbPath}",
+  "Puede pasar si un antivirus lo apartó, si alguien lo borró o si la PC se apagó de golpe. Si lo encuentras, cierra la app y vuelve a ponerlo ahí.": "This can happen if an antivirus set it aside, if someone deleted it or if the PC shut off suddenly. If you find it, close the app and put it back there.",
+  "Una parte del archivo donde se guardan tus mundos y marcadores está dañada:\n{dbPath}": "Part of the file that stores your worlds and markers is damaged:\n{dbPath}",
+  "El archivo donde se guardan tus mundos y marcadores está dañado:\n{dbPath}": "The file that stores your worlds and markers is damaged:\n{dbPath}",
+  "Puede pasar si la PC se apagó de golpe o si falla el disco. No hemos cambiado ni borrado nada.": "This can happen if the PC shut off suddenly or the disk is failing. We haven’t changed or deleted anything.",
+  "Si tienes respaldos en otra carpeta, elige «Empezar sin datos», pon esa carpeta en Ajustes y restaura uno desde Respaldos.": "If you have backups in another folder, choose “Start with no data”, set that folder in Settings and restore one from Backups.",
+  "Si lo restauras, tus datos vuelven a como estaban ese día. Si sincronizas con otros dispositivos, vuelve a elegir la carpeta en Ajustes.": "If you restore it, your data goes back to how it was that day. If you sync with other devices, choose the folder again in Settings.",
+  "Si lo restauras, tus datos vuelven a como estaban ese día.": "If you restore it, your data goes back to how it was that day.",
+  "No encontramos tus datos": "We couldn’t find your data",
+  "Una parte de tus datos está dañada": "Part of your data is damaged",
+  "Tus datos están dañados y no se pueden abrir": "Your data is damaged and can’t be opened",
+  "Restaurar ese respaldo": "Restore that backup",
+  "Abrir así por ahora": "Open it as is for now",
+  "Empezar sin datos": "Start with no data",
+  "No encontramos ningún respaldo que se pueda abrir. Buscamos en:\n{folders}": "We couldn’t find any backup that can be opened. We looked in:\n{folders}",
+  "Si restauras o empiezas sin datos, el archivo dañado no se borra: se guarda aparte en\n{aside}": "If you restore or start with no data, the damaged file isn’t deleted: it’s set aside in\n{aside}",
+
+  // app/electron/updater.mjs
+  "No se pudo abrir el instalador de la versión nueva. Vuelve a intentarlo más tarde.": "Couldn’t open the installer for the new version. Try again later.",
+  "Se cortó la descarga de la versión nueva. Revisa tu conexión a internet y vuelve a buscar.": "The download of the new version was interrupted. Check your internet connection and check again.",
+  "No se pudo descargar la versión nueva. Vuelve a intentarlo más tarde.": "Couldn’t download the new version. Try again later.",
+  "No se pudo revisar si hay versiones nuevas: parece que no hay conexión a internet.": "Couldn’t check for new versions: it looks like there’s no internet connection.",
+  "Esta instalación no puede buscar versiones nuevas sola. Descarga la última desde la página de versiones e instálala encima: tus datos se quedan.": "This installation can’t check for new versions on its own. Download the latest one from the releases page and install it on top: your data stays.",
+  "No se pudo revisar si hay versiones nuevas: no se encontraron versiones publicadas. Puede que la página de versiones todavía no sea pública.": "Couldn’t check for new versions: no published versions were found. The releases page may not be public yet.",
+  "No se pudo revisar si hay versiones nuevas. Vuelve a intentarlo más tarde.": "Couldn’t check for new versions. Try again later.",
+  "Las actualizaciones solo funcionan en la app instalada.": "Updates only work in the installed app.",
+  "Todavía no hay una versión nueva lista para instalar.": "There’s no new version ready to install yet.",
+
+  // app/mobile/bridge.mjs
+  "No se pudo iniciar la parte de la app que guarda tus datos.": "Couldn’t start the part of the app that saves your data.",
+  "Algo falló en el teléfono.": "Something went wrong on the phone.",
+  "No se pudo enviar el pedido ({name}): {message}": "Couldn’t send the request ({name}): {message}",
+
+  // app/mobile/folder-access.mjs
+  "Android no dejó guardar el permiso para esa carpeta. Elige otra.": "Android didn’t let the app save permission for that folder. Choose another one.",
+  "No se pudo abrir el selector de carpetas: {message}": "Couldn’t open the folder picker: {message}",
+
+  // app/mobile/google-access.mjs
+  "Este teléfono no tiene los servicios de Google, o hay que actualizarlos. Puedes sincronizar con una carpeta compartida.": "This phone doesn’t have Google services, or they need an update. You can sync with a shared folder.",
+  "No se pudo llegar a Google. Revisa tu conexión y vuelve a intentar.": "Couldn’t reach Google. Check your connection and try again.",
+  "Google no dio el permiso. Vuelve a intentar y acepta que Bedrock Atlas guarde sus datos en tu Drive.": "Google didn’t grant permission. Try again and allow Bedrock Atlas to save its data in your Drive.",
+  "La ventana de Google ya está abierta.": "The Google window is already open.",
+  "Google no dio el permiso ({message}).": "Google didn’t grant permission ({message}).",
+  "No se pudo conectar con Google.": "Couldn’t connect to Google.",
+
+  // core/backup/naming.mjs
+  "Id de dispositivo no válido": "Invalid device id",
+  "Tipo de respaldo no válido: \"{kind}\"": "Invalid backup type: \"{kind}\"",
+  "Fecha de respaldo no válida": "Invalid backup date",
+
+  // core/db/markers.mjs
+  "Nombre del marcador": "Marker name",
+  "Marcador": "Marker",
+  "No existe ese mundo": "That world doesn’t exist",
+  "Cambios del marcador": "Marker changes",
+  "No existe ese marcador": "That marker doesn’t exist",
+
+  // core/db/marks.mjs
+  "Tipo de estructura": "Structure type",
+  "X predicha": "Predicted X",
+  "Z predicha": "Predicted Z",
+  "X real": "Real X",
+  "Y real": "Real Y",
+  "Z real": "Real Z",
+  "Para una estructura movida escribe las coordenadas X y Z reales": "For a moved structure, enter the real X and Z coordinates",
+
+  // core/db/migrations.mjs
+  "La base de datos es de una versión más nueva de la app (esquema {from}; esta versión llega hasta el {latest}). Actualiza la app.": "The database is from a newer version of the app (schema {from}; this version goes up to {latest}). Update the app.",
+
+  // core/db/settings.mjs
+  "Falta la carpeta de respaldos": "The backup folder is missing",
+  "La ruta de la carpeta de respaldos es demasiado larga": "The backup folder path is too long",
+  "Las copias que se guardan deben ser entre 1 y 1000": "The number of copies to keep must be between 1 and 1000",
+  "Falta la carpeta de sincronización": "The sync folder is missing",
+  "La ruta de la carpeta de sincronización es demasiado larga": "The sync folder path is too long",
+  "Escribe un nombre para este dispositivo": "Enter a name for this device",
+  "El nombre del dispositivo es demasiado largo (máximo {max} letras)": "The device name is too long (max {max} characters)",
+  "Ajuste desconocido: \"{key}\"": "Unknown setting: \"{key}\"",
+
+  // core/db/snapshots.mjs
+  "La foto del mapa debe ser una imagen PNG": "The map snapshot must be a PNG image",
+  "La foto del mapa es demasiado grande (máximo 32 MB)": "The map snapshot is too big (max 32 MB)",
+  "La escala de la foto debe ser un número mayor que cero": "The snapshot scale must be a number greater than zero",
+  "No existe esa foto del mapa": "That map snapshot doesn’t exist",
+
+  // core/db/sql.mjs
+  "Otro programa está usando la base de datos de la app. Ciérralo y vuelve a intentarlo.": "Another program is using the app’s database. Close it and try again.",
+  "Una parte de tus datos está dañada y no se puede leer.": "Part of your data is damaged and can’t be read.",
+  "No queda espacio para guardar. Libera espacio y vuelve a intentarlo: lo que ya tenías sigue igual.": "There’s no space left to save. Free up some space and try again: what you already had is unchanged.",
+  "El archivo de tus datos está dañado y no se puede leer.": "Your data file is damaged and can’t be read.",
+  "transaction() no acepta funciones asíncronas": "transaction() doesn’t accept async functions",
+
+  // core/db/transfer.mjs
+  "Elige si el archivo se agrega como mundo nuevo o se une con uno tuyo": "Choose whether to add the file as a new world or merge it with one of yours",
+  "No existe el mundo con el que quieres unir el archivo": "The world you want to merge the file with doesn’t exist",
+  "No se puede unir con «{name}»: tiene otra semilla. Solo se unen mundos con la misma semilla.": "Can’t merge with “{name}”: it has a different seed. Only worlds with the same seed can be merged.",
+
+  // core/db/validate.mjs
+  "{label}: faltan los datos": "{label}: the data is missing",
+  "{label}: el campo \"{key}\" no se puede guardar": "{label}: the field \"{key}\" can’t be saved",
+  "{label}: \"{value}\" no es una opción válida (puede ser: {allowed})": "{label}: \"{value}\" isn’t a valid option (it can be: {allowed})",
+  "{label}: falta este dato": "{label}: this is missing",
+  "{label}: hay demasiado texto (máximo {max} caracteres)": "{label}: there’s too much text (max {max} characters)",
+  "{label}: debe ser texto": "{label}: must be text",
+  "{label}: debe ser un número entero": "{label}: must be a whole number",
+  "{label}: debe ser sí o no": "{label}: must be yes or no",
+  "La semilla debe ser un número entero": "The seed must be a whole number",
+  "La semilla no cabe en 64 bits": "The seed doesn’t fit in 64 bits",
+  "Versión del juego no válida: \"{value}\". Ejemplo: 1.21.132": "Invalid game version: \"{value}\". Example: 1.21.132",
+  "Falta la versión de generación": "The generation version is missing",
+  "Versión de generación no válida: \"{value}\"": "Invalid generation version: \"{value}\"",
+  "{label}: debe ser una fecha ISO 8601": "{label}: must be an ISO 8601 date",
+
+  // core/db/worlds.mjs
+  "Plataforma": "Platform",
+  "Carpeta del mundo": "World folder",
+  "Mapa descargado": "Downloaded map",
+  "Ese mundo de la PC ya está en tus mundos": "That world from this PC is already in your worlds",
+  "Cambios del mundo": "World changes",
+  "Fecha de apertura": "Date opened",
+
+  // core/sync/folder-port.mjs
+  "Bedrock Atlas ya no tiene permiso para usar la carpeta de sincronización. Elígela otra vez en Ajustes.": "Bedrock Atlas no longer has permission to use the sync folder. Choose it again in Settings.",
+  "No se encuentra la carpeta de sincronización. Si la moviste o le cambiaste el nombre, elígela otra vez en Ajustes.": "The sync folder can’t be found. If you moved or renamed it, choose it again in Settings.",
+  "La nube todavía está cargando la carpeta de sincronización. Se vuelve a intentar solo.": "The cloud is still loading the sync folder. It will retry on its own.",
+  "La nube no pudo mostrar la carpeta de sincronización completa. Revisa tu conexión: se vuelve a intentar solo.": "The cloud couldn’t show the whole sync folder. Check your connection: it will retry on its own.",
+  "La carpeta de sincronización tardó demasiado en responder. Se vuelve a intentar solo.": "The sync folder took too long to respond. It will retry on its own.",
+  "La carpeta no dejó guardar el archivo. Elige otra.": "The folder didn’t let the app save the file. Choose another one.",
+  "La app donde está la carpeta no respondió bien. Se vuelve a intentar solo.": "The app that holds the folder didn’t respond properly. It will retry on its own.",
+  "No se pudo usar la carpeta de sincronización.": "Couldn’t use the sync folder.",
+  "El archivo desapareció mientras se leía. Se vuelve a intentar solo.": "The file disappeared while being read. It will retry on its own.",
+  "El archivo tardó demasiado en abrirse (puede que la nube lo esté bajando). Se vuelve a intentar solo.": "The file took too long to open (the cloud may be downloading it). It will retry on its own.",
+  "El archivo es demasiado grande.": "The file is too big.",
+  "El archivo está dañado (no es texto).": "The file is damaged (it isn’t text).",
+  "No se pudo leer la carpeta de sincronización.": "Couldn’t read the sync folder.",
+  "No se pudo leer el archivo.": "Couldn’t read the file.",
+  "Todavía no se pudo leer lo que este dispositivo había guardado. {problem}": "What this device had saved couldn’t be read yet. {problem}",
+  "No se pudo guardar en la carpeta de sincronización.": "Couldn’t save to the sync folder.",
+
+  // core/sync/format.mjs
+  "El archivo es demasiado grande para ser de sincronización.": "The file is too big to be a sync file.",
+  "El archivo está dañado.": "The file is damaged.",
+  "El archivo está incompleto o dañado. Si todavía se está bajando, se arregla solo.": "The file is incomplete or damaged. If it’s still downloading, it fixes itself.",
+  "El archivo no es de sincronización de Bedrock Atlas.": "The file isn’t a Bedrock Atlas sync file.",
+  "Lo escribió una versión más nueva de la app (formato {format}). Actualiza Bedrock Atlas en este dispositivo.": "It was written by a newer version of the app (format {format}). Update Bedrock Atlas on this device.",
+  "El archivo no dice de qué dispositivo es.": "The file doesn’t say which device it’s from.",
+  "El archivo dice ser de otro dispositivo: puede ser una copia hecha a mano.": "The file says it’s from another device: it may be a copy made by hand.",
+  "El archivo está incompleto: falta la lista de borrados (\"deleted\").": "The file is incomplete: the list of deletions (\"deleted\") is missing.",
+  "El archivo tiene un error en el mundo {n} («{name}»)": "The file has an error in world {n} (“{name}”)",
+  "El archivo tiene un error en el mundo {n}": "The file has an error in world {n}",
+  "Hay dos mundos con el mismo id": "There are two worlds with the same id",
+  "Id del mundo": "World id",
+  "Hay dos marcas de la misma estructura": "There are two marks for the same structure",
+  "Hay dos marcadores con el mismo id": "There are two markers with the same id",
+  "Fecha de borrado": "Deletion date",
+  "El archivo tiene un error en el mundo borrado {n}": "The file has an error in deleted world {n}",
+  "Id del marcador": "Marker id",
+  "El archivo tiene un error en el marcador borrado {n}": "The file has an error in deleted marker {n}",
+  "El archivo tiene un error en la marca borrada {n}": "The file has an error in deleted mark {n}",
+  "Fecha del archivo": "File date",
+  "Los datos del archivo no son válidos": "The file’s data isn’t valid",
+  "Los otros ids del mundo deben ser una lista": "The world’s other ids must be a list",
+  "Otro id del mundo": "Another world id",
+  "El mundo tiene demasiados ids": "The world has too many ids",
+  "Fecha de la plataforma": "Platform date",
+  "Fecha de creación": "Creation date",
+  "Fecha de cambio": "Change date",
+  "{label}: no es un id válido": "{label}: not a valid id",
+
+  // core/sync/google-drive.mjs
+  "Bedrock Atlas ya no tiene permiso para usar tu Google Drive. Toca «Conectar con Google» otra vez en Ajustes.": "Bedrock Atlas no longer has permission to use your Google Drive. Tap “Connect with Google” again in Settings.",
+  "No se pudo llegar a Google Drive. Revisa tu conexión: se vuelve a intentar solo.": "Couldn’t reach Google Drive. Check your connection: it will retry on its own.",
+  "Google Drive no está respondiendo bien. Se vuelve a intentar solo.": "Google Drive isn’t responding properly. It will retry on its own.",
+  "Tu Google Drive está lleno. Libera espacio para que se guarden tus cambios.": "Your Google Drive is full. Free up space so your changes can be saved.",
+  "La sincronización con Google no está disponible por ahora. Mientras tanto, puedes usar una carpeta compartida.": "Sync with Google isn’t available right now. In the meantime, you can use a shared folder.",
+  "El archivo ya no está en Google Drive.": "The file is no longer in Google Drive.",
+
+  // core/sync/port-sync.mjs
+  "Aquí solo se puede sincronizar con Google.": "Here you can only sync with Google.",
+  "Elige la carpeta con el botón «Elegir carpeta…».": "Choose the folder with the “Choose folder…” button.",
+  "No se pudo revisar la carpeta.": "Couldn’t check the folder.",
+  "Bedrock Atlas no tiene permiso para usar esa carpeta. Elígela otra vez.": "Bedrock Atlas doesn’t have permission to use that folder. Choose it again.",
+  "No se pudo revisar la carpeta de sincronización.": "Couldn’t check the sync folder.",
+  "No se pudo hacer la copia de seguridad interna.": "Couldn’t make the internal safety copy.",
+  "La sincronización está apagada: primero conecta Google o elige una carpeta.": "Sync is off: first connect Google or choose a folder.",
+
+  // core/sync/round.mjs
+  "Usa la generación {unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas en este dispositivo.": "It uses generation {unknown}, which this version doesn’t know yet. Update Bedrock Atlas on this device.",
+  "«{name}»": "“{name}”",
+  "El mundo {name} no se unió: aquí ya hay uno con el mismo id y otra semilla. Lo demás sí se sincroniza.": "World {name} wasn’t merged: there’s already one here with the same id and a different seed. Everything else does sync.",
+  "Los mundos {names} no se unieron: aquí ya hay otros con los mismos ids y otra semilla. Lo demás sí se sincroniza.": "Worlds {names} weren’t merged: there are already others here with the same ids and a different seed. Everything else does sync.",
+  "No se pudo hacer la copia de seguridad.": "Couldn’t make the safety copy.",
+  "No se sincronizó para no arriesgar tus datos. {problem}": "Didn’t sync, to avoid risking your data. {problem}",
+
+  // core/worlds/atlas-file.mjs
+  "Este archivo no es de Bedrock Atlas.": "This isn’t a Bedrock Atlas file.",
+  "El archivo es demasiado grande para ser de Bedrock Atlas.": "The file is too big to be a Bedrock Atlas file.",
+  "Este archivo no es de Bedrock Atlas. No se pudo leer: o es otro tipo de archivo o está incompleto.": "This file isn’t from Bedrock Atlas. Couldn’t read it: it’s either another kind of file or it’s incomplete.",
+  "Lo hizo una versión más nueva de la app (formato {format}). Actualiza Bedrock Atlas para importarlo.": "It was made by a newer version of the app (format {format}). Update Bedrock Atlas to import it.",
+  "Fecha de exportación": "Export date",
+  "Los datos del mundo no son válidos": "The world data isn’t valid",
+  "El archivo tiene un error en la foto {n}": "The file has an error in snapshot {n}",
+  "El archivo tiene un error en la marca {n} ({type})": "The file has an error in mark {n} ({type})",
+  "El archivo tiene un error en la marca {n}": "The file has an error in mark {n}",
+  "El archivo tiene un error en el marcador {n} («{name}»)": "The file has an error in marker {n} (“{name}”)",
+  "El archivo tiene un error en el marcador {n}": "The file has an error in marker {n}",
+  "La semilla debe ser un número entero de 64 bits escrito como texto (por ejemplo \"-1835621934\").": "The seed must be a 64-bit whole number written as text (for example \"-1835621934\").",
+  "La semilla no cabe en 64 bits.": "The seed doesn’t fit in 64 bits.",
+  "Una estructura movida necesita sus coordenadas X y Z reales": "A moved structure needs its real X and Z coordinates",
+  "El id del marcador no es válido": "The marker id isn’t valid",
+  "La imagen de la foto está dañada": "The snapshot image is damaged",
+  "Fecha de la foto": "Snapshot date",
+  "El archivo está incompleto: falta la lista \"{key}\".": "The file is incomplete: the \"{key}\" list is missing.",
+  "Faltan los datos": "The data is missing",
+  "{label}: la fecha no es posible": "{label}: that date isn’t possible",
+  "{name} (importado)": "{name} (imported)",
+  "{name} (importado {n})": "{name} (imported {n})",
+
+  // core/worlds/leveldat.mjs
+  "level.dat truncado o dañado": "level.dat truncated or damaged",
+  "level.dat con un largo negativo": "level.dat with a negative length",
+  "Tipo NBT desconocido: {type}": "Unknown NBT type: {type}",
+  "level.dat no empieza con un compound NBT": "level.dat doesn’t start with an NBT compound",
+  "level.dat sin RandomSeed": "level.dat has no RandomSeed",
+
+  // platform/desktop/backups.mjs
+  "la copia quedó dañada": "the copy came out damaged",
+  "Ese respaldo no es válido": "That backup isn’t valid",
+  "Ese respaldo ya no está en la carpeta": "That backup is no longer in the folder",
+
+  // platform/desktop/bedrock-worlds.mjs
+  "No se pudo leer la carpeta de mundos del juego ({unreadable}). Revisa que tengas permiso para abrirla.": "Couldn’t read the game’s worlds folder ({unreadable}). Check that you have permission to open it.",
+
+  // platform/desktop/database.mjs
+  "El archivo de tus datos (atlas.db) está dañado.": "Your data file (atlas.db) is damaged.",
+  "No se pudo abrir el respaldo: {message}": "Couldn’t open the backup: {message}",
+  "El archivo no es un respaldo de Bedrock Atlas o está dañado": "The file isn’t a Bedrock Atlas backup or it’s damaged",
+  "El respaldo está dañado": "The backup is damaged",
+
+  // platform/desktop/folders.mjs
+  "No guardamos archivos en la carpeta de mundos del juego. Elige otra, por ejemplo una de OneDrive o Documentos.": "We don’t save files in the game’s worlds folder. Choose another one, for example one in OneDrive or Documents.",
+
+  // platform/desktop/google-auth.mjs
+  "Falta el permiso: en la página de Google, deja marcada la casilla para que Bedrock Atlas guarde sus datos en tu Drive.": "Permission is missing: on Google’s page, leave the box checked so Bedrock Atlas can save its data in your Drive.",
+  "Se acabó el tiempo para dar el permiso en el navegador. Vuelve a tocar «Conectar con Google».": "Time ran out to grant permission in the browser. Tap “Connect with Google” again.",
+  "Google no aceptó la conexión. Vuelve a intentar en un rato.": "Google didn’t accept the connection. Try again in a bit.",
+  "Tu sistema no puede guardar el permiso de forma segura, así que no se guardó. Puedes sincronizar con una carpeta compartida.": "Your system can’t store the permission securely, so it wasn’t saved. You can sync with a shared folder.",
+  "No se conectó": "Not connected",
+  "Puedes cerrar esta pestaña y volver a Bedrock Atlas.": "You can close this tab and go back to Bedrock Atlas.",
+  "Ya puedes cerrar esta pestaña y volver a Bedrock Atlas.": "You can now close this tab and go back to Bedrock Atlas.",
+  "No se pudo abrir el navegador. Vuelve a intentar.": "Couldn’t open the browser. Try again.",
+
+  // platform/desktop/recovery.mjs
+  "Otro programa tiene abierto {dbPath}. Ciérralo y vuelve a abrir Bedrock Atlas. No se cambió nada.": "Another program has {dbPath} open. Close it and open Bedrock Atlas again. Nothing was changed.",
+  "No se pudieron recuperar tus datos: {message}. No se cambió nada.": "Couldn’t recover your data: {message}. Nothing was changed.",
+
+  // platform/desktop/services.mjs
+  "Falta la carpeta de datos de la app": "The app’s data folder is missing",
+  "La base de datos está cerrada": "The database is closed",
+  "Una parte de tus datos está dañada y ya no se pueden respaldar. Cierra Bedrock Atlas y vuelve a abrirlo: te va a ofrecer restaurar el último respaldo sano.": "Part of your data is damaged and can no longer be backed up. Close Bedrock Atlas and open it again: it will offer to restore the latest healthy backup.",
+  "No se pudo hacer el respaldo en {target}: {why}": "Couldn’t save the backup to {target}: {why}",
+  "Cierra Bedrock Atlas y vuelve a abrirlo. Hay una copia de todo como estaba en {path}.": "Close Bedrock Atlas and open it again. There’s a copy of everything as it was at {path}.",
+  "Cierra Bedrock Atlas y vuelve a abrirlo.": "Close Bedrock Atlas and open it again.",
+  "Tus datos quedaron como estaban.": "Your data stayed as it was.",
+  "Lo que tenías antes está en el respaldo «Antes de restaurar».": "What you had before is in the “Before restoring” backup.",
+  "Ese archivo no es un respaldo de Bedrock Atlas": "That file isn’t a Bedrock Atlas backup",
+  "Ese respaldo es de una versión más nueva de la app. Actualízala para poder restaurarlo.": "That backup is from a newer version of the app. Update it to restore it.",
+  "Otro programa tiene abierto el archivo de tus datos (atlas.db). Ciérralo y vuelve a intentarlo.": "Another program has your data file (atlas.db) open. Close it and try again.",
+  "No se pudo restaurar el respaldo.": "Couldn’t restore the backup.",
+  "No está el archivo de tus datos (atlas.db).": "Your data file (atlas.db) is missing.",
+  "La generación \"{name}\" no existe. Elige una de la lista.": "Generation \"{name}\" doesn’t exist. Pick one from the list.",
+  "Lo hizo una versión más nueva de la app: usa la generación {unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas para importarlo.": "It was made by a newer version of the app: it uses generation {unknown}, which this version doesn’t know yet. Update Bedrock Atlas to import it.",
+  "Mundo: faltan los datos": "World: the data is missing",
+  "Falta la semilla": "The seed is missing",
+  "No se borró «{name}»: antes de borrar un mundo se guarda un respaldo y no se pudo. {message}": "“{name}” wasn’t deleted: a backup is saved before deleting a world and it couldn’t be. {message}",
+  "No se pudo importar el archivo ({message}). Tus datos quedaron como estaban.": "Couldn’t import the file ({message}). Your data stayed as it was.",
+  "Esta versión de la app no se puede conectar con Google. Usa una carpeta compartida.": "This version of the app can’t connect to Google. Use a shared folder.",
+  "Elige una carpeta completa para los respaldos": "Choose a full folder path for backups",
+  "No se pudo usar esa carpeta: {message}": "Couldn’t use that folder: {message}",
+  "Falta dónde guardar el archivo": "Where to save the file is missing",
+  "Elige la carpeta completa donde guardar el archivo": "Choose the full folder path where to save the file",
+  "No existe la carpeta {target}": "The folder {target} doesn’t exist",
+  "Elige una carpeta completa para sincronizar": "Choose a full folder path to sync",
+  "Elige una carpeta fuera de los datos de la app, por ejemplo una de OneDrive o Google Drive.": "Choose a folder outside the app’s data, for example one in OneDrive or Google Drive.",
+  "No se pudo usar esa carpeta. Elige otra donde puedas guardar archivos.": "Couldn’t use that folder. Choose another where you can save files.",
+  "Falta el archivo": "The file is missing",
+  "No se encontró el archivo. Puede que se haya movido o borrado.": "The file wasn’t found. It may have been moved or deleted.",
+  "Eso no es un archivo": "That isn’t a file",
+  "No se pudo leer el archivo: {message}": "Couldn’t read the file: {message}",
+
+  // platform/desktop/sync-folder.mjs
+  "No se encuentra la carpeta de sincronización. Si la moviste o le cambiaste el nombre, elígela otra vez. Si está en la nube o en otro disco, revisa que esté conectada.": "The sync folder can’t be found. If you moved or renamed it, choose it again. If it’s in the cloud or on another drive, check that it’s connected.",
+  "El archivo está ocupado: puede que la nube lo esté subiendo o bajando. Se vuelve a intentar solo.": "The file is busy: the cloud may be uploading or downloading it. It will retry on its own.",
+  "No se pudo leer la carpeta de sincronización. Se vuelve a intentar solo.": "Couldn’t read the sync folder. It will retry on its own.",
+  "No se pudo guardar en la carpeta de sincronización. Se vuelve a intentar solo.": "Couldn’t save to the sync folder. It will retry on its own.",
+  "No queda espacio para guardar en la carpeta de sincronización.": "There’s no space left to save in the sync folder.",
+  "En la carpeta de sincronización no se puede guardar: es de solo lectura.": "Can’t save to the sync folder: it’s read-only.",
+  "Windows no deja abrir la carpeta de sincronización. Revisa que tengas permiso o elige otra.": "Windows won’t let the sync folder open. Check that you have permission or choose another one.",
+  "No se pudo guardar en la carpeta de sincronización: otro programa tiene ocupado el archivo (casi siempre es la nube mientras lo sube). Se vuelve a intentar solo.": "Couldn’t save to the sync folder: another program is using the file (almost always the cloud while uploading it). It will retry on its own.",
+  "No se pudo guardar {target}: {message}": "Couldn’t save {target}: {message}",
+  "No se pudo leer el archivo. Se vuelve a intentar solo.": "Couldn’t read the file. It will retry on its own.",
+  "Todavía no se pudo leer lo que este dispositivo había guardado en la carpeta. {problem}": "What this device had saved in the folder couldn’t be read yet. {problem}",
+
+  // platform/mobile/db-worker.mjs
+  "Dentro de la app, en este teléfono": "Inside the app, on this phone",
+
+  // platform/mobile/host.mjs
+  "Operación desconocida: {op}": "Unknown operation: {op}",
+  "El teléfono tardó demasiado en responder. Se vuelve a intentar solo.": "The phone took too long to respond. It will retry on its own.",
+  "No se pudo enviar el pedido ({op}): {message}": "Couldn’t send the request ({op}): {message}",
+  "La carpeta de sincronización solo se puede usar en la app del teléfono.": "The sync folder can only be used in the phone app.",
+
+  // platform/mobile/services.mjs
+  "En el teléfono no se buscan mundos de la PC. Agrega el mundo escribiendo su semilla.": "The phone app doesn’t search for PC worlds. Add the world by entering its seed.",
+  "Exportar e importar archivos .atlas.json todavía no está en el teléfono. Hazlo desde la app de la PC.": "Exporting and importing .atlas.json files isn’t on the phone yet. Do it from the PC app.",
+  "Los respaldos en una carpeta solo están en la app de la PC. En el teléfono tus datos se guardan dentro de la app.": "Backups to a folder are only in the PC app. On the phone your data is saved inside the app.",
+  "En el teléfono solo se elige la carpeta de sincronización (Ajustes → Sincronización).": "On the phone you can only choose the sync folder (Settings → Sync).",
+  "En el teléfono no hay explorador de archivos.": "There’s no file explorer on the phone.",
+  "Conectar con Google solo funciona en la app del teléfono.": "Connect with Google only works in the phone app.",
+  "La app del teléfono se actualiza instalando la versión nueva.": "The phone app is updated by installing the new version.",
+  "Almacenamiento privado de la app": "App’s private storage",
+  "Falta la base de datos": "The database is missing",
+  "Teléfono": "Phone",
+  "Tus datos son de una versión más nueva de la app. Actualízala para abrirlos.": "Your data is from a newer version of the app. Update it to open it.",
+  "No se borró «{name}»: antes de borrar un mundo se guarda una copia y no se pudo. {message}": "“{name}” wasn’t deleted: a copy is saved before deleting a world and it couldn’t be. {message}",
+  "Esta función no está disponible ({name}).": "This feature isn’t available ({name}).",
+
+  // platform/mobile/sqlite.mjs
+  "No se puede guardar el valor {n} de la consulta ({type})": "Can’t save value {n} of the query ({type})",
+  "Bedrock Atlas ya está abierta en otra ventana o pestaña. Ciérrala y toca «Reintentar». Si no ves otra, cierra la app por completo y vuelve a abrirla.": "Bedrock Atlas is already open in another window or tab. Close it and tap “Retry”. If you don’t see another one, close the app completely and open it again.",
+  "No se pudo abrir el almacenamiento de la app: {message}": "Couldn’t open the app’s storage: {message}",
+  "Este teléfono no permite guardar la base de datos (falta OPFS en el WebView). Actualiza \"Android System WebView\" desde la Play Store.": "This phone can’t save the database (the WebView is missing OPFS). Update \"Android System WebView\" from the Play Store.",
+  "Copia de seguridad desconocida: \"{kind}\"": "Unknown safety copy: \"{kind}\"",
+  "No se pudo hacer la copia de seguridad interna: {message}": "Couldn’t make the internal safety copy: {message}",
+
+  // platform/mobile/sync-folder.mjs
+  "Tarjeta SD": "SD card",
+  "La sincronización solo funciona en la app del teléfono (aquí no está el selector de carpetas).": "Sync only works in the phone app (there’s no folder picker here).",
+};

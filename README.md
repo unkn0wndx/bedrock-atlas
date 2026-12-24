@@ -6,8 +6,7 @@ A seed map and world journal for **Minecraft Bedrock Edition**, whether you play
 
 **[⬇ Download for Windows](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · **[⬇ Download for Android](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · [All versions](https://github.com/unkn0wndx/bedrock-atlas/releases)
 
-> [!NOTE]
-> **The app itself is only in Spanish for now.** This page is translated, but the menus, buttons and in-app guides are not. The Spanish button names appear in *italics* below so you can find them.
+The app speaks **English, Spanish, Brazilian Portuguese and French**. It uses the language of your device, and you can change it in *Settings*.
 
 ![Seed map of a world with its structures](docs/screenshots/mapa.png)
 
@@ -21,7 +20,7 @@ It is free and it runs on your own PC and phone: no accounts, no servers and no 
 2. Run it. The installer is not signed, so Windows may show "Windows protected your PC": click **More info** → **Run anyway**.
 3. Pick a folder (or keep the suggested one). It does not ask for administrator rights: it installs only for your user.
 
-After that the app **updates itself**: when it opens it checks for a new version, downloads it in the background and installs it when you close the app. You can turn this off in *Ajustes* (Settings). If you uninstall it, your data stays.
+After that the app **updates itself**: when it opens it checks for a new version, downloads it in the background and installs it when you close the app. You can turn this off in *Settings*. If you uninstall it, your data stays.
 
 Requires 64-bit Windows 10 or 11.
 
@@ -39,7 +38,7 @@ Requires Android 8 or newer, with Chrome (or Android System WebView) up to date.
 
 ### Shows the map of your seed
 
-Biomes of the Overworld, the Nether and the End, with the structures of each one: villages, temples, igloos, ocean monuments, woodland mansions, ruined portals, trial chambers, ancient cities, strongholds, Nether fortresses, bastion remnants, end cities and more. Move around, zoom in, jump to coordinates or search. In *Filtros* (Filters) you choose which structures to show, your markers, slime chunks and a **coordinate grid**.
+Biomes of the Overworld, the Nether and the End, with the structures of each one: villages, temples, igloos, ocean monuments, woodland mansions, ruined portals, trial chambers, ancient cities, strongholds, Nether fortresses, bastion remnants, end cities and more. Move around, zoom in, jump to coordinates or search. In *Filters* you choose which structures to show, your markers, slime chunks, a **coordinate grid** and the **terrain**: mountains and valleys with shading, more accurate coastlines and the approximate height under the cursor.
 
 ### Keeps track of every structure
 
@@ -57,17 +56,17 @@ Your base, storage, portals and farms, with notes and a list of what you keep in
 
 The tools are on the map, under the wrench button, and some also with a right click or a long press.
 
-- **Nearest** (*Lo más cercano*): the closest village, cherry grove or anything else you look for, with its distance and direction.
-- **I'm here** (*Estoy aquí*): type your X and Z, choose where you are going, and it tells you how far and which way. **I died here** (*Morí aquí*) saves the spot so you can go back for your things.
-- **Nether shortcut** (*Atajo por el Nether*): where to build each portal, where you come out and how many blocks you save.
-- **Check my portals** (*Revisar mis portales*): where each portal you marked leads, which ones are crossed and where to put a missing one.
-- **Nearest slime chunk** (*Chunk de slimes más cercano*) and **measure distance** (*Medir distancia*).
+- **Nearest**: the closest village, cherry grove or anything else you look for, with its distance and direction.
+- **I'm here**: type your X and Z, choose where you are going, and it tells you how far and which way. **I died here** saves the spot so you can go back for your things.
+- **Nether shortcut**: where to build each portal, where you come out and how many blocks you save.
+- **Check my portals**: where each portal you marked leads, which ones are crossed and where to put a missing one.
+- **Nearest slime chunk** and **measure distance**.
 
 ### Finds the right tool by what happened to you
 
 ![Home screen with its search box and quick bar](docs/screenshots/inicio.png)
 
-*Inicio* (Home) has a search box that understands situations, such as "me morí" (I died), and also takes coordinates and items. Below it are a quick bar, the place where you left the map, and what you still have to finish. *Guía* (Guide) explains everything the app does step by step, and its *Probar* (Try it) button opens that exact feature.
+*Home* has a search box that understands situations, such as "I died", and also takes coordinates and items. Below it are a quick bar, the place where you left the map, and what you still have to finish. *Guide* explains everything the app does step by step, and its *Try it* button opens that exact feature.
 
 ### Includes five game guides
 
@@ -87,7 +86,7 @@ Made for Bedrock Edition and adjusted to the version of your world:
 
 - **Automatic backups (Windows):** daily by default, to the folder you choose. If the PC has OneDrive, it uses that folder. It keeps the last 30 copies, and you can restore any of them, also on another PC.
 - **One world in a file (Windows):** export a world to an `.atlas.json` file and share it with a friend, who can merge it with theirs without losing anything.
-- **PC and phone with the same data:** in *Ajustes → Sincronización* (Settings → Sync), tap *Conectar con Google* (Connect with Google) and use the same account on both. If you prefer another cloud, choose the same shared folder on both instead, for example one from OneDrive. Worlds, markers and checked structures travel between them, and so does what you delete.
+- **PC and phone with the same data:** in *Settings → Sync*, tap *Connect with Google* and use the same account on both. If you prefer another cloud, choose the same shared folder on both instead, for example one from OneDrive. Worlds, markers and checked structures travel between them, and so does what you delete.
 
 This covers what you write down in the app, not your Minecraft worlds themselves.
 

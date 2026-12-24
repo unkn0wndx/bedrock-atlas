@@ -9,6 +9,7 @@ import { StructureIcon } from '../../map/icons.jsx';
 import { MarkerPinShape } from '../../map/MarkerBadge.jsx';
 import { DIM_LABELS } from '../../map/structure-types.mjs';
 import { markPlace, placeText } from './home-data.mjs';
+import { t } from '../../../../core/i18n/index.mjs';
 
 /** Más grande que la tarjeta: lo que sobra queda recortado, y no hay que calcularlo al cambiar de tamaño. */
 const SIZE = { width: 860, height: 420 };
@@ -88,19 +89,19 @@ export default function ContinueCard({ world, place, notes, onOpen }) {
           ))}
         </div>
         <h2 id="inicio-seguir" className="home-map-title">
-          {opened ? 'Seguir donde te quedaste' : view ? 'Tu mapa está listo' : 'Tu mapa'}
+          {opened ? t('Seguir donde te quedaste') : view ? t('Tu mapa está listo') : t('Tu mapa')}
         </h2>
       </div>
       <div className="home-continue-foot">
         <p className="home-continue-text">
-          <span className="strong">{opened ? placeText(view, notes.markers) : 'Empieza en el spawn'}</span>
+          <span className="strong">{opened ? placeText(view, notes.markers) : t('Empieza en el spawn')}</span>
           <span className="muted">
-            {DIM_LABELS[view?.dim ?? 'overworld']}
+            {DIM_LABELS()[view?.dim ?? 'overworld']}
             {at ? `, ${formatTimeAgo(new Date(at))}` : ''}
           </span>
         </p>
         <button type="button" className="btn btn-primary" onClick={onOpen}>
-          {opened ? 'Seguir en el mapa' : 'Abrir el mapa'}
+          {opened ? t('Seguir en el mapa') : t('Abrir el mapa')}
           <Icon name="arrowRight" strokeWidth={2.2} />
         </button>
       </div>

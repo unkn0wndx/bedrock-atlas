@@ -6,8 +6,7 @@ Mapa de la semilla y bitácora para tus mundos de **Minecraft Bedrock**, juegues
 
 **[⬇ Descargar para Windows](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · **[⬇ Descargar para Android](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · [Todas las versiones](https://github.com/unkn0wndx/bedrock-atlas/releases)
 
-> [!NOTE]
-> **Por ahora la app está solo en español.** Esta página tiene traducciones, pero los menús, los botones y las guías de la app no.
+La app está en **español, inglés, portugués de Brasil y francés**. Usa el idioma de tu dispositivo y se cambia en *Ajustes*.
 
 ![Mapa de un mundo con sus estructuras](docs/screenshots/mapa.png)
 
@@ -39,7 +38,7 @@ Requisitos: Android 8 o más nuevo, con Chrome (o Android System WebView) al dí
 
 ### Muestra el mapa de tu semilla
 
-Biomas de la superficie, el Nether y el End, con las estructuras de cada dimensión: aldeas, templos, iglús, monumentos oceánicos, mansiones del bosque, portales en ruinas, cámaras de desafío, ciudades antiguas, fortalezas, fortalezas del Nether, bastiones, ciudades del End y más. Puedes moverte, acercarte, ir a unas coordenadas o buscar. En **Filtros** eliges qué estructuras ver, tus marcadores, los chunks de slimes y una **cuadrícula con coordenadas**.
+Biomas de la superficie, el Nether y el End, con las estructuras de cada dimensión: aldeas, templos, iglús, monumentos oceánicos, mansiones del bosque, portales en ruinas, cámaras de desafío, ciudades antiguas, fortalezas, fortalezas del Nether, bastiones, ciudades del End y más. Puedes moverte, acercarte, ir a unas coordenadas o buscar. En **Filtros** eliges qué estructuras ver, tus marcadores, los chunks de slimes, una **cuadrícula con coordenadas** y el **relieve**: montañas y valles con sombras, costas más exactas y la altura aproximada bajo el cursor.
 
 ### Lleva la cuenta de cada estructura
 

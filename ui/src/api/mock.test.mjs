@@ -271,12 +271,16 @@ test('respaldos: crear, listar y restaurar con copia de seguridad antes', async 
 
   await atlas.markers.create('world-principal', { dim: 'overworld', category: 'other', name: 'Nuevo', x: 1, z: 1 });
   assert.equal((await atlas.markers.list('world-principal')).length, 5);
+  const before = await atlas.settings.get();
+  await atlas.settings.set({ theme: 'light', deviceName: 'PC de prueba' });
 
   const { safetyBackupId } = await atlas.backups.restore(manual.id);
   const list = await atlas.backups.list();
   assert.equal(list[0].id, safetyBackupId);
   assert.equal(list[0].kind, 'pre-restore');
   assert.equal((await atlas.markers.list('world-principal')).length, 4, 'vuelve a como estaba');
+  const { theme, deviceName } = await atlas.settings.get();
+  assert.deepEqual([theme, deviceName], [before.theme, 'PC de prueba'], 'los ajustes vuelven, menos los de esta PC');
 
   // La copia de antes de restaurar sirve para deshacer.
   await atlas.backups.restore(safetyBackupId);

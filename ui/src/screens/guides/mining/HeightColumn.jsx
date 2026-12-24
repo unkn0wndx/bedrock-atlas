@@ -5,6 +5,7 @@ import { useMemo, useRef } from 'react';
 import { bestHeights, columnRows, worldShape } from '../../../../../core/guides/mining/distribution.mjs';
 import { yText } from '../../../../../core/guides/mining/advice.mjs';
 import { axisTicks, rowStep } from './mining-text.mjs';
+import { t } from '../../../../../core/i18n/index.mjs';
 
 const KEYS = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 };
 
@@ -30,9 +31,9 @@ export default function HeightColumn({ ore, version, biome, y, onChange }) {
   const at = (h) => `${((top - h) / total) * 100}%`;
   const span = (from, to) => ({ top: at(to), height: `${((to - from + 1) / total) * 100}%` });
   const zones = [
-    sea !== null && { className: 'mining-under', from: bottom, to: sea, label: 'Nivel del mar' },
-    deepslate !== null && { className: 'mining-deep', from: bottom, to: deepslate, label: 'Pizarra profunda' },
-    { className: 'mining-lava', from: rockFrom, to: lava, label: ore.dim === 'nether' ? 'Mar de lava' : 'Lava' },
+    sea !== null && { className: 'mining-under', from: bottom, to: sea, label: t('Nivel del mar') },
+    deepslate !== null && { className: 'mining-deep', from: bottom, to: deepslate, label: t('Pizarra profunda') },
+    { className: 'mining-lava', from: rockFrom, to: lava, label: ore.dim === 'nether' ? t('Mar de lava') : t('Lava') },
     { className: 'mining-floor', from: bottom, to: rockFrom - 1 },
     rockTo < top && { className: 'mining-roof', from: rockTo + 1, to: top },
   ].filter(Boolean);
@@ -50,10 +51,10 @@ export default function HeightColumn({ ore, version, biome, y, onChange }) {
     <div className="mining-column">
       <div className="mining-axis" aria-hidden="true">
         {axisTicks(shape)
-          .filter((t) => !near(t))
-          .map((t) => (
-            <span key={t} style={{ top: at(t) }}>
-              {t}
+          .filter((tick) => !near(tick))
+          .map((tick) => (
+            <span key={tick} style={{ top: at(tick) }}>
+              {tick}
             </span>
           ))}
         {marks
@@ -69,7 +70,7 @@ export default function HeightColumn({ ore, version, biome, y, onChange }) {
         className="mining-plot"
         role="slider"
         tabIndex={0}
-        aria-label="Altura"
+        aria-label={t('Altura')}
         aria-orientation="vertical"
         aria-valuemin={rockFrom}
         aria-valuemax={rockTo}

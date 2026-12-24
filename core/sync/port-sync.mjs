@@ -22,6 +22,7 @@ import { buildSyncFile, serializeSyncFile, syncFileDataKey, syncFileName } from 
 import { GOOGLE_LABEL, googleError, isGooglePlace } from './google-drive.mjs';
 import { parseReviveRecord, planSync } from './merge.mjs';
 import { blockedMessage, collectRemotes, safetyKindFor, withConflicts } from './round.mjs';
+import { t } from '../i18n/index.mjs';
 
 /** Tiempos de la sincronización en segundo plano (ms). */
 export const PORT_SYNC_TIMING = Object.freeze({
@@ -32,10 +33,16 @@ export const PORT_SYNC_TIMING = Object.freeze({
   retry: 30_000, // si algo falló (la nube seguía cargando la carpeta, por ejemplo)
 });
 
-const NO_FOLDER = Object.freeze({ accepts: () => false, label: () => '', unavailable: 'Aquí solo se puede sincronizar con Google.' });
+const NO_FOLDER = Object.freeze({
+  accepts: () => false,
+  label: () => '',
+  get unavailable() {
+    return t('Aquí solo se puede sincronizar con Google.');
+  },
+});
 
 /** El error de cuando se perdió el permiso para el lugar elegido. */
-const noAccess = (uri, message = NO_ACCESS_MESSAGE) => (isGooglePlace(uri) ? googleError('NO_ACCESS') : new Error(message));
+const noAccess = (uri, message = NO_ACCESS_MESSAGE()) => (isGooglePlace(uri) ? googleError('NO_ACCESS') : new Error(message));
 
 /**
  * @param {{
@@ -78,7 +85,8 @@ export function createPortSync({
     revision: 0,
     lastChanges: null,
     devices: [],
-    label: /** @type {string|null} */ (null),
+    /** Lo que se sabe de la carpeta, para mostrarla (el nombre se arma al pedirlo, en el idioma de ese momento). */
+    info: /** @type {any} */ (null),
     /** Mundos que se juntaron en otro desde que se abrió la app (ADR 0014). */
     joined: /** @type {Array<{ name: string, into: string }>} */ ([]),
     /**
@@ -111,17 +119,17 @@ export function createPortSync({
     sync.lastError = null;
     sync.lastChanges = null;
     sync.devices = [];
-    sync.label = null;
-    if (uri) refreshLabel(uri);
+    sync.info = null;
+    if (uri) refreshInfo(uri);
   }
 
-  function refreshLabel(uri) {
+  function refreshInfo(uri) {
     const folder = portFor(uri);
     if (!folder || isGooglePlace(uri)) return;
     folder
       .describe(uri)
       .then((info) => {
-        if (conf.folder === uri) sync.label = folderKind.label(uri, info);
+        if (conf.folder === uri) sync.info = info;
       })
       .catch(() => {});
   }
@@ -129,7 +137,7 @@ export function createPortSync({
   /** Ajustes al abrir. */
   function init(settings) {
     conf = { folder: settings.syncFolder ?? null, deviceName: settings.deviceName };
-    if (conf.folder) refreshLabel(conf.folder);
+    if (conf.folder) refreshInfo(conf.folder);
   }
 
   /** Después de guardar ajustes: si cambió la carpeta, empieza de cero; si cambió el nombre, reescribe el archivo. */
@@ -150,14 +158,14 @@ export function createPortSync({
   async function checkFolder(uri) {
     const folder = portFor(uri);
     if (!folder) throw missing(uri);
-    if (!isGooglePlace(uri) && !folderKind.accepts(uri)) throw new Error('Elige la carpeta con el botón «Elegir carpeta…».');
+    if (!isGooglePlace(uri) && !folderKind.accepts(uri)) throw new Error(t('Elige la carpeta con el botón «Elegir carpeta…».'));
     let ok = false;
     try {
       ok = await folder.access(uri);
     } catch (error) {
-      throw new Error(folderErrorMessage(error, 'No se pudo revisar la carpeta'));
+      throw new Error(folderErrorMessage(error, t('No se pudo revisar la carpeta.')));
     }
-    if (!ok) throw noAccess(uri, 'Bedrock Atlas no tiene permiso para usar esa carpeta. Elígela otra vez.');
+    if (!ok) throw noAccess(uri, t('Bedrock Atlas no tiene permiso para usar esa carpeta. Elígela otra vez.'));
   }
 
   // ---------------------------------------------------------------- archivo propio
@@ -219,7 +227,7 @@ export function createPortSync({
       try {
         ok = await folder.access(uri);
       } catch (error) {
-        throw new Error(folderErrorMessage(error, 'No se pudo revisar la carpeta de sincronización'));
+        throw new Error(folderErrorMessage(error, t('No se pudo revisar la carpeta de sincronización.')));
       }
       if (!ok) throw noAccess(uri);
       const { entries, own } = await readFolder(folder, uri, deviceId);
@@ -244,7 +252,7 @@ export function createPortSync({
         if (kind) {
           // Nunca se borra un mundo ni se cambia una generación sin una copia de antes.
           try {
-            if (!safetyCopy) throw new Error('No se pudo hacer la copia de seguridad interna.');
+            if (!safetyCopy) throw new Error(t('No se pudo hacer la copia de seguridad interna.'));
             await safetyCopy(kind);
           } catch (error) {
             blocked = blockedMessage(error);
@@ -289,7 +297,7 @@ export function createPortSync({
     return {
       state: !uri ? 'off' : sync.running ? 'syncing' : lastError ? 'error' : 'idle',
       folder: uri,
-      folderLabel: uri ? (isGooglePlace(uri) ? GOOGLE_LABEL : (sync.label ?? folderKind.label(uri))) : null,
+      folderLabel: uri ? (isGooglePlace(uri) ? GOOGLE_LABEL : folderKind.label(uri, sync.info)) : null,
       suggestedFolder: null,
       deviceId,
       deviceName: conf.deviceName,
@@ -352,7 +360,7 @@ export function createPortSync({
     /** "Sincronizar ahora". */
     now: async () => {
       if (!conf.folder && !shared && !google) throw missing(null);
-      if (!conf.folder) throw new Error('La sincronización está apagada: primero conecta Google o elige una carpeta.');
+      if (!conf.folder) throw new Error(t('La sincronización está apagada: primero conecta Google o elige una carpeta.'));
       await inLane(syncOnce);
       return status();
     },

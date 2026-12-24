@@ -27,5 +27,6 @@ test('los topes de los campos son los de la base de datos', () => {
 test('avisa cuando queda poco espacio', () => {
   assert.equal(limitHint(100), null);
   assert.equal(limitHint(4900), 'Te quedan 100 letras.');
-  assert.equal(limitHint(5000), 'Llegaste al máximo de 5,000 letras.');
+  assert.equal(limitHint(4999), 'Te queda 1 letra.');
+  assert.equal(limitHint(5000),'Llegaste al máximo de 5,000 letras.');
 });

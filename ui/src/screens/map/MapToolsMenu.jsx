@@ -4,6 +4,7 @@
 
 import { toolsForDim } from '../../map/map-tools.mjs';
 import MapMenu from './MapMenu.jsx';
+import { t } from '../../../../core/i18n/index.mjs';
 
 const toggle = () => document.querySelector('[data-tools-toggle]');
 
@@ -17,11 +18,11 @@ const toggle = () => document.querySelector('[data-tools-toggle]');
  * }} props
  */
 export default function MapToolsMenu({ anchor, dim, active, onStart, onClose }) {
-  const items = toolsForDim(dim).map((t) => ({ id: t.id, label: t.label, icon: t.icon, checked: active === t.id }));
+  const items = toolsForDim(dim).map((item) => ({ id: item.id, label: item.label, icon: item.icon, checked: active === item.id }));
   return (
     <MapMenu
       anchor={anchor}
-      title="Herramientas"
+      title={t('Herramientas')}
       items={items}
       onAction={onStart}
       onClose={onClose}

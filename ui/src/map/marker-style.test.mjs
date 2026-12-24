@@ -19,26 +19,26 @@ import {
 
 test('la paleta tiene llaves únicas, cortas y colores hexadecimales', () => {
   const ids = new Set();
-  for (const c of MARKER_COLORS) {
+  for (const c of MARKER_COLORS()) {
     assert.match(c.hex, /^#[0-9A-F]{6}$/, c.id);
     assert.ok(c.id.length <= 32, 'cabe en la columna color (32 letras)');
     assert.ok(!ids.has(c.id), `"${c.id}" repetido`);
     ids.add(c.id);
     assert.ok(c.label, `"${c.id}" sin nombre`);
   }
-  assert.ok(MARKER_COLORS.length >= 10 && MARKER_COLORS.length <= 14);
+  assert.ok(MARKER_COLORS().length >= 10 && MARKER_COLORS().length <= 14);
 });
 
 test('todos los colores se ven con el contorno oscuro del pin (ninguno casi negro)', () => {
-  for (const c of MARKER_COLORS) assert.ok(luminance(c.hex) > 0.12, `${c.id} es muy oscuro para el contorno`);
+  for (const c of MARKER_COLORS()) assert.ok(luminance(c.hex) > 0.12, `${c.id} es muy oscuro para el contorno`);
 });
 
 test('cada categoría tiene un color y un ícono por defecto que existen', () => {
   for (const cat of MARKER_CATEGORIES) {
     const s = CATEGORY_STYLE[cat];
     assert.ok(s, `falta "${cat}"`);
-    assert.ok(MARKER_COLORS.some((c) => c.id === s.color), `${cat}: color "${s.color}"`);
-    assert.ok(MARKER_ICONS[s.icon], `${cat}: ícono "${s.icon}"`);
+    assert.ok(MARKER_COLORS().some((c) => c.id === s.color), `${cat}: color "${s.color}"`);
+    assert.ok(MARKER_ICONS()[s.icon], `${cat}: ícono "${s.icon}"`);
   }
 });
 

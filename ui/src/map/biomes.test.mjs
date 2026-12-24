@@ -61,7 +61,7 @@ test('a qué altura se busca: superficie, cueva u Oscuridad profunda', () => {
 });
 
 test('los nombres no se repiten y uno desconocido no rompe nada', () => {
-  const labels = Object.values(BIOMES).map((b) => b.label);
+  const labels = Object.values(BIOMES()).map((b) => b.label);
   assert.equal(new Set(labels).size, labels.length);
   assert.equal(biomeLabel('bioma_del_futuro'), 'bioma_del_futuro');
 });

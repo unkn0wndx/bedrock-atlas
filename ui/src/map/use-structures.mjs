@@ -4,8 +4,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { LruCache } from './tile-cache.mjs';
 import { structureTilesForRect } from './view.mjs';
 
-/** Más cuadros de estructuras que esto en pantalla y no se piden (vista demasiado alejada). */
-const MAX_STRUCTURE_TILES = 120;
+/**
+ * Más cuadros de estructuras que esto en pantalla y no se piden (vista demasiado alejada). Una
+ * pantalla 4K completa ocupa hasta 198 a 8 bloques por pixel, lo más alejado en que se predicen.
+ */
+const MAX_STRUCTURE_TILES = 200;
 
 /**
  * Estructuras predichas del área, pedidas por cuadros de STRUCTURE_TILE bloques y

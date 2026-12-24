@@ -10,7 +10,7 @@ const plain = (text) => text.replaceAll('\u00a0', ' ');
 
 test('cada mineral tiene sus textos en todas las versiones donde existe', () => {
   for (const version of VERSIONS) {
-    for (const ore of ORES.filter((o) => inVersion(o, version))) {
+    for (const ore of ORES().filter((o) => inVersion(o, version))) {
       const where = `${ore.id} en ${version}`;
       for (const text of [whyText(ore, version), pickText(ore, version), dropText(ore, version), enchantText(ore, version)]) assert.ok(text, where);
       const steps = miningSteps(ore, version);

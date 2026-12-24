@@ -6,6 +6,7 @@ import { DIM } from '../../../engine/index.mjs';
 import { loadSharedEngine } from '../api/generations.js';
 import { buildPalette, paintIds } from '../map/palette.mjs';
 import { SCALES } from '../map/view.mjs';
+import { t } from '../../../core/i18n/index.mjs';
 
 // Misma paleta suavizada que el mapa interactivo, para que miniaturas y fotos se vean igual.
 let palette = null;
@@ -39,7 +40,7 @@ async function toPngBlob(rgba, width, height) {
   const canvas = makeCanvas(width, height);
   canvas.getContext('2d').putImageData(new ImageData(rgba, width, height), 0, 0);
   if (canvas.convertToBlob) return canvas.convertToBlob({ type: 'image/png' });
-  return new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error('No se pudo crear la imagen'))), 'image/png'));
+  return new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error(t('No se pudo crear la imagen')))), 'image/png'));
 }
 
 /** Deja respirar a la interfaz entre una imagen y otra. */

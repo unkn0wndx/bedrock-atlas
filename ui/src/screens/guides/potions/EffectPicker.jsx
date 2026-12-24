@@ -4,11 +4,12 @@
 import { EFFECTS, variantAvailability } from '../../../../../core/guides/potions/index.mjs';
 import Slot from '../kit/Slot.jsx';
 import { bottleIcon } from './icons.mjs';
+import { t } from '../../../../../core/i18n/index.mjs';
 
 /** Lo que se dice de algo según si está en esa versión. */
 export function versionNote(availability, since) {
-  if (availability === 'experiment') return 'Con experimento';
-  return availability === 'no' ? `Desde la ${since}` : null;
+  if (availability === 'experiment') return t('Con experimento');
+  return availability === 'no' ? t('Desde la {since}', { since }) : null;
 }
 
 /**
@@ -17,9 +18,9 @@ export function versionNote(availability, since) {
 export default function EffectPicker({ ref, open, selected, version, onPick }) {
   return (
     <section ref={ref} className="guide-card potions-picker" data-open={open || undefined} aria-labelledby="potions-pick">
-      <h2 id="potions-pick">¿Qué efecto quieres?</h2>
+      <h2 id="potions-pick">{t('¿Qué efecto quieres?')}</h2>
       <div className="slot-grid">
-        {EFFECTS.map((e) => {
+        {EFFECTS().map((e) => {
           const has = variantAvailability(e.id, 'normal', version);
           return (
             <Slot

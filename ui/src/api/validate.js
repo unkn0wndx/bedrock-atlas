@@ -2,6 +2,7 @@
 
 import { normalizeGameVersion } from '../../../core/worlds/game-version.mjs';
 import { seedFromInput } from '../../../core/worlds/seed.mjs';
+import { t } from '../../../core/i18n/index.mjs';
 
 const MIN_SEED = -(2n ** 63n);
 const MAX_SEED = 2n ** 63n - 1n;
@@ -14,13 +15,13 @@ const MAX_SEED = 2n ** 63n - 1n;
  */
 export function parseSeed(input) {
   const s = String(input ?? '').trim().replace(/\s+/g, '');
-  if (!s) return { ok: false, error: 'Escribe la semilla del mundo.' };
+  if (!s) return { ok: false, error: t('Escribe la semilla del mundo.') };
   if (!/^[-+]?\d+$/.test(s)) {
-    return { ok: false, error: 'La semilla solo lleva números (puede empezar con -).' };
+    return { ok: false, error: t('La semilla solo lleva números (puede empezar con -).') };
   }
   const value = BigInt(s);
   if (value < MIN_SEED || value > MAX_SEED) {
-    return { ok: false, error: 'La semilla es demasiado grande. Revisa que la copiaste completa y sin números de más.' };
+    return { ok: false, error: t('La semilla es demasiado grande. Revisa que la copiaste completa y sin números de más.') };
   }
   return { ok: true, seed: value.toString() };
 }
@@ -42,7 +43,7 @@ export function parseSeedInput(input) {
     return n.ok ? { ...n, kind: 'number' } : n;
   }
   const r = seedFromInput(raw);
-  if (!r) return { ok: false, error: 'Escribe la semilla del mundo.' };
+  if (!r) return { ok: false, error: t('Escribe la semilla del mundo.') };
   return { ok: true, seed: r.seed, kind: r.kind, text: r.text };
 }
 
@@ -56,7 +57,7 @@ export function parseGameVersion(input) {
   const s = String(input ?? '').trim().replace(/^v\s*(?=\d)/i, '').replace(/,/g, '.');
   if (!s) return { ok: true, version: null };
   if (!/^\d{1,4}(\.\d{1,4}){1,3}$/.test(s)) {
-    return { ok: false, error: 'Escribe la versión como sale en el juego, por ejemplo 26.60 o 1.21.132.' };
+    return { ok: false, error: t('Escribe la versión como sale en el juego, por ejemplo 26.60 o 1.21.132.') };
   }
   return { ok: true, version: normalizeGameVersion(s) };
 }
@@ -68,7 +69,7 @@ export function parseGameVersion(input) {
  */
 export function parseWorldName(input) {
   const name = String(input ?? '').trim().replace(/\s+/g, ' ');
-  if (!name) return { ok: false, error: 'Escribe un nombre para el mundo.' };
-  if (name.length > 80) return { ok: false, error: 'El nombre es muy largo (máximo 80 letras).' };
+  if (!name) return { ok: false, error: t('Escribe un nombre para el mundo.') };
+  if (name.length > 80) return { ok: false, error: t('El nombre es muy largo (máximo 80 letras).') };
   return { ok: true, name };
 }

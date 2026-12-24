@@ -17,12 +17,14 @@ test('los ajustes empiezan con los valores por defecto', () => {
   const { repos } = setup({ backupFolder: 'C:\\Usuarios\\test-user\\OneDrive\\Bedrock Atlas\\Respaldos' });
   assert.deepEqual(repos.settings.get(), {
     theme: 'dark',
+    language: 'system',
     backupFolder: 'C:\\Usuarios\\test-user\\OneDrive\\Bedrock Atlas\\Respaldos',
     backupSchedule: 'daily-on-close',
     backupKeep: 30,
     showUnreliable: false,
     showChunkGrid: true,
     showSlimeChunks: false,
+    showTerrain: false,
     checkUpdates: true,
     syncFolder: null,
     deviceName: 'Este dispositivo',
@@ -50,6 +52,14 @@ test('un ajuste no válido no guarda nada del cambio', () => {
   assert.throws(() => repos.settings.set({ idioma: 'es' }), /Ajuste desconocido/);
   assert.throws(() => repos.settings.set({ backupSchedule: 'hourly' }), /Respaldo automático: "hourly" no es una opción válida/);
   assert.throws(() => repos.settings.set({ showChunkGrid: 'sí' }), /sí o no/);
+});
+
+test('el idioma se guarda y se lee', () => {
+  const { repos } = setup({ backupFolder: '/respaldos' });
+  assert.equal(repos.settings.get().language, 'system');
+  repos.settings.set({ language: 'pt-BR' });
+  assert.equal(repos.settings.get().language, 'pt-BR');
+  assert.throws(() => repos.settings.set({ language: 'klingon' }), /no es una opción válida/);
 });
 
 test('un valor guardado dañado se ignora y se usa el valor por defecto', () => {

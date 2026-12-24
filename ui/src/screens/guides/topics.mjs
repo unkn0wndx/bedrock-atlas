@@ -1,15 +1,16 @@
-// Lo que hay dentro de las guías del juego, para llegar directo desde el buscador de Inicio:
+// Lo que hay dentro de las guías del juego, para llegar directo desde los buscadores de Inicio y de la Guía:
 // "hierro" abre la altura del hierro, y "curación", esa poción. Sale de los datos de cada guía:
 // no hay nada que mantener aquí cuando una guía crece (topics.test.mjs).
 
 import { TRIPS } from '../../../../core/guides/adventure/trips.mjs';
 import { ENCHANTMENTS, ITEMS } from '../../../../core/guides/enchanting/data.mjs';
+import { idWords, matchName } from '../../../../core/guides/search-text.mjs';
 import { ORES } from '../../../../core/guides/mining/ores.mjs';
 import { EFFECTS } from '../../../../core/guides/potions/index.mjs';
 import { gameGuide } from '../../../../core/guides/registry.mjs';
 import { JOBS, WANDERING_TRADER } from '../../../../core/guides/villagers/jobs.mjs';
 import { GOALS } from '../../../../core/guides/villagers/search.mjs';
-import { matchName } from '../../map/map-search.mjs';
+import { perLanguage, t } from '../../../../core/i18n/index.mjs';
 
 /**
  * @typedef {object} Topic
@@ -19,24 +20,40 @@ import { matchName } from '../../map/map-search.mjs';
  * @property {string} meta    qué es, debajo del título
  * @property {string} name    por lo que se busca
  * @property {string} words   otras palabras; cuentan menos
+ * @property {string} inside  lo que lleva adentro (los encantamientos de un objeto); cuenta todavía menos
  */
 
-const english = (id) => id.replaceAll('_', ' ');
-const topic = (guide, params, title, name, words, meta = gameGuide(guide).title) => ({ guide, params, title, meta, name, words });
+const topic = (guide, params, title, name, words, { meta = gameGuide(guide).title, inside = '' } = {}) => ({ guide, params, title, meta, name, words: words.filter(Boolean).join(' '), inside });
 
-/** @type {readonly Topic[]} */
-export const TOPICS = Object.freeze([
-  ...EFFECTS.map((e) => topic('potions', { effect: e.id }, e.potion, `${e.potion} ${e.label}`, english(e.id))),
-  ...ORES.map((o) => topic('mining', { ore: o.id }, `A qué altura hay ${o.noun}`, `${o.label} minar altura`, english(o.id))),
-  ...TRIPS.map((t) => topic('adventure', { trip: t.id }, t.title, t.title, `${t.gain} ${english(t.id)}`)),
-  ...Object.entries(ITEMS).map(([id, item]) =>
-    topic('enchanting', { item: id }, `Encantar ${item.piece}`, `Encantar ${item.name}`, `${item.accepts.map((e) => ENCHANTMENTS[e].name).join(' ')} ${english(id)}`),
-  ),
-  ...GOALS.map((g) => topic('villagers', { want: g.id }, g.label, g.label, g.other ?? '', g.id === 'emerald' ? 'Qué te compran los aldeanos' : 'Qué aldeano lo vende')),
-  ...[...JOBS, WANDERING_TRADER].map((j) => topic('villagers', { job: j.id }, `${j.name}, el oficio`, j.name, english(j.id))),
-]);
+/** Los libros que alguien vende; los demás solo salen en cofres. */
+const soldBooks = () => Object.entries(ENCHANTMENTS()).filter(([, e]) => e.source === 'common' || e.source === 'treasure');
+/** El nombre de esos encantamientos, también el que tienen en inglés. */
+const enchantWords = (list) => list.map(([id, e]) => `${e.name} ${idWords(id)}`).join(' ');
+const otherWords = (list) => list.map(([, e]) => e.other ?? '').join(' ');
+
+/** @type {() => readonly Topic[]} */
+export const TOPICS = perLanguage(() => Object.freeze([
+  ...EFFECTS().map((e) => topic('potions', { effect: e.id }, e.potion, `${e.potion} ${e.label}`, [idWords(e.id), e.other])),
+  ...ORES().map((o) => topic('mining', { ore: o.id }, t('A qué altura hay {noun}', { noun: o.noun }), `${o.label} ${t('minar altura')}`, [idWords(o.id), o.other])),
+  ...TRIPS().map((trip) => topic('adventure', { trip: trip.id }, trip.title, trip.title, [trip.gain, idWords(trip.id), trip.other])),
+  ...Object.entries(ITEMS()).map(([id, item]) => {
+    const accepts = item.accepts.map((e) => [e, ENCHANTMENTS()[e]]);
+    return topic('enchanting', { item: id }, t('Encantar {piece}', { piece: item.piece }), t('Encantar {name}', { name: item.name }), [idWords(id), item.other], { inside: `${enchantWords(accepts)} ${otherWords(accepts)}` });
+  }),
+  ...GOALS().map((g) => {
+    const books = g.items.includes('enchanted_book');
+    return topic('villagers', { want: g.id }, g.label, g.label, [idWords(g.id), g.other, books && enchantWords(soldBooks())], {
+      meta: g.id === 'emerald' ? t('Qué te compran los aldeanos') : t('Qué aldeano lo vende'),
+      inside: books ? otherWords(soldBooks()) : '',
+    });
+  }),
+  ...[...JOBS(), WANDERING_TRADER()].map((j) => topic('villagers', { job: j.id }, t('{name}, el oficio', { name: j.name }), j.name, [idWords(j.id)])),
+  topic('villagers', { view: 'how' }, t('Curar a un aldeano zombi'), t('Curar a un aldeano zombi'), ['zombie villager cure', t('precios baratos descuento')]),
+]));
 
 const MIN_LETTERS = 3;
+/** Lo que cuenta algo que solo va adentro: menos que cualquier palabra propia (matchName). */
+const INSIDE = 0.5;
 
 /**
  * Los temas que coinciden: primero por su nombre y, de esos, los que empiezan así y los más cortos.
@@ -48,11 +65,11 @@ const MIN_LETTERS = 3;
 export function searchTopics(words, max, wanted = () => true) {
   if (words.length < MIN_LETTERS) return [];
   const [first] = words.split(' ');
-  const scoreOf = (t) => {
-    const match = matchName(words, t.name, t.words);
-    return match && match * 2 + (matchName(first, t.name.split(' ')[0]) ? 1 : 0);
+  const scoreOf = (entry) => {
+    const match = matchName(words, entry.name, entry.words) || (matchName(words, entry.name, `${entry.words} ${entry.inside}`) ? INSIDE : 0);
+    return match && match * 2 + (matchName(first, entry.name.split(' ')[0]) ? 1 : 0);
   };
-  return TOPICS.map((t, i) => ({ t, i, score: scoreOf(t) }))
+  return TOPICS().map((entry, i) => ({ t: entry, i, score: scoreOf(entry) }))
     .filter((x) => x.score > 0 && wanted(x.t))
     .sort((a, b) => b.score - a.score || a.t.name.length - b.t.name.length || a.i - b.i)
     .slice(0, max)

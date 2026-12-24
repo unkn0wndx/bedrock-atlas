@@ -8,9 +8,11 @@ import { useCapabilities } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
 import Modal from '../../components/Modal.jsx';
 import { reviewProgress } from '../../components/format.js';
+import { tRich } from '../../components/rich-text.js';
 import { useSyncStatus } from '../../components/sync-status.js';
 import { countContents } from './remove-world.js';
 import { countsInWords } from './world-file-text.js';
+import { t } from '../../../../core/i18n/index.mjs';
 
 /**
  * @param {{
@@ -27,8 +29,8 @@ export default function RemoveWorldDialog({ world, onClose, onRemoved }) {
       onClose={onClose}
       busy={busy}
       showClose
-      title={world ? `¿Borrar ${world.name}?` : ''}
-      lead="Se quita de Bedrock Atlas con todo lo que anotaste en él. Tu mundo de Minecraft no se toca."
+      title={world ? t('¿Borrar {name}?', { name: world.name }) : ''}
+      lead={t('Se quita de Bedrock Atlas con todo lo que anotaste en él. Tu mundo de Minecraft no se toca.')}
       initialFocus=".btn-outline"
     >
       {world && <RemoveWorldBody world={world} onClose={onClose} onRemoved={onRemoved} busy={busy} setBusy={setBusy} />}
@@ -71,41 +73,39 @@ function RemoveWorldBody({ world, onClose, onRemoved, busy, setBusy }) {
     <>
       <p role="status">
         {!counts ? (
-          'Contando lo que anotaste…'
+          t('Contando lo que anotaste…')
         ) : lost ? (
-          <>
-            Se pierde: <strong>{lost}</strong>.
-          </>
+          tRich('Se pierde: <b>{contents}</b>.', { contents: lost })
         ) : (
-          'No anotaste nada en este mundo todavía.'
+          t('No anotaste nada en este mundo todavía.')
         )}
       </p>
 
       {synced && (
         <div className="notice notice-warn">
           <Icon name="warning" strokeWidth={2} color="var(--warn)" className="notice-icon" />
-          <span>Tienes la sincronización encendida: también se borra en tus otros dispositivos.</span>
+          <span>{t('Tienes la sincronización encendida: también se borra en tus otros dispositivos.')}</span>
         </div>
       )}
 
       <p className="muted">
         {caps.backups
-          ? 'Antes de borrarlo guardamos un respaldo de todo. Si te arrepientes, lo encuentras en Respaldos.'
-          : 'En el teléfono todavía no hay forma de deshacerlo.'}
+          ? t('Antes de borrarlo guardamos un respaldo de todo. Si te arrepientes, lo encuentras en Respaldos.')
+          : t('En el teléfono todavía no hay forma de deshacerlo.')}
       </p>
 
       {error && (
         <div className="notice notice-error" role="alert">
-          <span>No se pudo borrar: {error}</span>
+          <span>{t('No se pudo borrar: {error}', { error })}</span>
         </div>
       )}
 
       <div className="modal-actions">
         <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>
-          Cancelar
+          {t('Cancelar')}
         </button>
         <button type="button" className="btn btn-danger" onClick={confirm} disabled={busy}>
-          {busy ? 'Borrando…' : 'Borrar mundo'}
+          {busy ? t('Borrando…') : t('Borrar mundo')}
         </button>
       </div>
     </>

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { ANVIL_LIMIT, conflicts, mergeEnchants, searchOrders, usePenalty } from './anvil.mjs';
 import { ENCHANTMENTS } from './data.mjs';
 
-const value = (id, level = ENCHANTMENTS[id].max) => ENCHANTMENTS[id].book * level;
+const value = (id, level = ENCHANTMENTS()[id].max) => ENCHANTMENTS()[id].book * level;
 const leaves = (ids) => ids.map((id) => ({ value: value(id), uses: 0 }));
 
 /** Recorre un orden uniendo de verdad y suma lo que cobra cada paso. */
@@ -73,7 +73,7 @@ const PUBLISHED = [
 test('llega al mismo total que los órdenes publicados', () => {
   for (const [item, ids, total] of PUBLISHED) {
     const order = searchOrders(leaves(ids))();
-    const books = ids.map((id) => ({ enchants: { [id]: ENCHANTMENTS[id].max } }));
+    const books = ids.map((id) => ({ enchants: { [id]: ENCHANTMENTS()[id].max } }));
     const done = replay(order.tree, books, { id: item });
     assert.equal(order.total, total, `${item}: ${ids.join(', ')}`);
     assert.equal(done.total, total);

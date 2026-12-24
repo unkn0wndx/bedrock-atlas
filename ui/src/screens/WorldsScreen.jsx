@@ -13,7 +13,7 @@ import { copyText } from '../components/clipboard.js';
 import Icon from '../components/Icon.jsx';
 import MenuButton from '../components/MenuButton.jsx';
 import WorldThumbnail from '../components/WorldThumbnail.jsx';
-import { PLATFORM_LABELS, capitalize, countInWords, formatBytes, formatDaysAgo, plural, reviewProgress } from '../components/format.js';
+import { PLATFORM_LABELS, capitalize, formatBytes, formatDaysAgo, reviewProgress } from '../components/format.js';
 import { showSyncSection } from '../components/sync-status.js';
 import AddWorldDialog from './dialogs/AddWorldDialog.jsx';
 import EditWorldDialog from './dialogs/EditWorldDialog.jsx';
@@ -23,6 +23,7 @@ import { useWorldImport } from './dialogs/ImportWorldDialog.jsx';
 import RemoveWorldDialog from './dialogs/RemoveWorldDialog.jsx';
 import WorldFileIcon from './dialogs/WorldFileIcon.jsx';
 import './worlds.css';
+import { t, tn } from '../../../core/i18n/index.mjs';
 
 const sameFolder = (a, b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
 
@@ -46,7 +47,7 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
   const [scanning, setScanning] = useState(false);
   const [adding, setAdding] = useState({}); // sourceFolder → 'adding' | { error }
   const [addForm, setAddForm] = useState(null); // { from: World|null }: diálogo de agregar abierto
-  const [editing, setEditing] = useState(null); // { world, fromThisPc }
+  const [editing, setEditing] = useState(null);
   const [removing, setRemoving] = useState(null);
   const [genChange, setGenChange] = useState(null);
   const [changed, setChanged] = useState({}); // worldId → generación a la que se acaba de cambiar
@@ -60,7 +61,7 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
     worlds,
     onOpenWorld,
     onImported: async (result) => {
-      setMessage(result.mode === 'merge' ? `Unimos el archivo con ${result.world.name}.` : `Agregamos ${result.world.name} a tus mundos.`);
+      setMessage(result.mode === 'merge' ? t('Unimos el archivo con {name}.', { name: result.world.name }) : t('Agregamos {name} a tus mundos.', { name: result.world.name }));
       await onWorldsChanged?.();
     },
   });
@@ -114,6 +115,13 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
     return reaches && compareVersions(newestGen, world.genVersion) > 0 ? newestGen : null;
   }
 
+  /** ¿Es un mundo de esta PC? null mientras todavía se buscan. */
+  function isFromThisPc(world) {
+    if (!world.sourceFolder) return false;
+    if (!detected) return scanning ? null : false;
+    return detected.some((d) => !d.error && sameFolder(d.sourceFolder, world.sourceFolder));
+  }
+
   /** Avisa lo que se hizo: abajo de la pantalla y para el lector de pantalla. */
   function tell(text, worldId = null) {
     setMessage(text);
@@ -126,7 +134,7 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
     try {
       // Sin genVersion: el servicio la elige con el motor según la versión del juego.
       const world = await atlas.worlds.add({
-        name: d.name || 'Mundo sin nombre',
+        name: d.name || t('Mundo sin nombre'),
         seed: d.seed,
         platform: 'pc',
         gameVersion: d.gameVersion,
@@ -135,7 +143,7 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
       });
       await onWorldsChanged?.();
       done(null);
-      tell(`Agregamos ${world.name} a tus mundos.`, world.id); // el botón de la fila ya dice "Abrir mapa"
+      tell(t('Agregamos {name} a tus mundos.', { name: world.name }), world.id); // el botón de la fila ya dice "Abrir mapa"
     } catch (err) {
       done({ error: err.message });
     }
@@ -147,8 +155,8 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
     await onWorldsChanged?.();
     tell(
       corrected
-        ? `Agregamos ${world.name} con la otra semilla. El anterior sigue en tu lista: si ya no lo quieres, bórralo en «Más».`
-        : `Agregamos ${world.name} a tus mundos.`,
+        ? t('Agregamos {name} con la otra semilla. El anterior sigue en tu lista: si ya no lo quieres, bórralo en «Más».', { name: world.name })
+        : t('Agregamos {name} a tus mundos.', { name: world.name }),
       world.id,
     );
     requestAnimationFrame(() => openMapRef.current?.focus({ preventScroll: true }));
@@ -157,25 +165,24 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
   async function onSaved(world) {
     setEditing(null);
     await onWorldsChanged?.();
-    tell(`Guardamos los cambios de ${world.name}.`);
+    tell(t('Guardamos los cambios de {name}.', { name: world.name }));
   }
 
   async function onRemoved(world) {
     setRemoving(null);
     await onWorldsChanged?.();
-    tell(`Borramos ${world.name}.`);
+    tell(t('Borramos {name}.', { name: world.name }));
     titleRef.current?.focus({ preventScroll: true }); // su tarjeta ya no está
   }
 
   async function onGenChanged(world, target) {
     setGenChange(null);
     setChanged((c) => ({ ...c, [world.id]: target }));
-    setMessage(`Listo: ${world.name} ahora usa la generación ${target}.`);
+    setMessage(t('Listo: {name} ahora usa la generación {target}.', { name: world.name, target }));
     await onWorldsChanged?.();
   }
 
   const count = worlds.length;
-  const where = caps.localWorlds ? 'en esta PC' : 'en este teléfono';
   const firstSteps = !count && !caps.localWorlds;
 
   return (
@@ -184,14 +191,16 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
         <header className="page-header">
           <div className="page-intro">
             <h1 className="page-title" ref={titleRef} tabIndex={-1}>
-              Mis mundos
+              {t('Mis mundos')}
             </h1>
             <p className="page-lead">
               {count
-                ? `${countInWords(count, 'mundo', 'mundos')}. Los mapas se calculan ${where}, sin internet.`
+                ? caps.localWorlds
+                  ? tn(count, '{n} mundo. Los mapas se calculan en esta PC, sin internet.', '{n} mundos. Los mapas se calculan en esta PC, sin internet.')
+                  : tn(count, '{n} mundo. Los mapas se calculan en este teléfono, sin internet.', '{n} mundos. Los mapas se calculan en este teléfono, sin internet.')
                 : caps.localWorlds
-                  ? 'Todavía no tienes mundos. Agrega uno de los de esta PC, aquí abajo, o escribe la semilla de uno de consola o teléfono.'
-                  : 'Todavía no tienes mundos. Elige cómo empezar.'}
+                  ? t('Todavía no tienes mundos. Agrega uno de los de esta PC, aquí abajo, o escribe la semilla de uno de consola o teléfono.')
+                  : t('Todavía no tienes mundos. Elige cómo empezar.')}
             </p>
           </div>
           {!firstSteps && (
@@ -199,18 +208,18 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
               {caps.localWorlds && (
                 <button type="button" className="btn" onClick={() => scan(true)} disabled={scanning}>
                   <Icon name="monitor" size={16} strokeWidth={2} />
-                  {scanning ? 'Buscando…' : 'Buscar mundos en esta PC'}
+                  {scanning ? t('Buscando…') : t('Buscar mundos en esta PC')}
                 </button>
               )}
               {caps.worldFiles && (
                 <button type="button" className="btn" data-spot="import-world" onClick={importer.importWorld} disabled={importer.opening}>
                   <WorldFileIcon name="import" size={16} strokeWidth={2} />
-                  {importer.opening ? 'Abriendo…' : 'Importar mundo'}
+                  {importer.opening ? t('Abriendo…') : t('Importar mundo')}
                 </button>
               )}
               <button type="button" className="btn btn-primary" onClick={() => setAddForm({ from: null })}>
                 <Icon name="plus" size={16} strokeWidth={2.2} />
-                Agregar mundo
+                {t('Agregar mundo')}
               </button>
             </div>
           )}
@@ -245,9 +254,9 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
                 onExport={caps.worldFiles ? () => exporter.exportWorld(w) : null}
                 exporting={exporter.exportingId === w.id}
                 exportBusy={!!exporter.exportingId}
-                onEdit={() => setEditing({ world: w, fromThisPc: Boolean(detected?.some((d) => !d.error && sameFolder(d.sourceFolder, w.sourceFolder))) })}
+                onEdit={() => setEditing(w)}
                 onRemove={() => setRemoving(w)}
-                onCopied={(ok) => setMessage(ok ? `Copiamos la semilla de ${w.name}.` : 'No se pudo copiar la semilla.')}
+                onCopied={(ok) => setMessage(ok ? t('Copiamos la semilla de {name}.', { name: w.name }) : t('No se pudo copiar la semilla.'))}
               />
             ))}
           </div>
@@ -257,9 +266,9 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
           <section aria-labelledby="pc-titulo" className="section">
             <div className="section-head">
               <h2 id="pc-titulo" className="section-title" data-spot="local-worlds" ref={pcHeadingRef} tabIndex={-1}>
-                Encontrados en esta PC
+                {t('Encontrados en esta PC')}
               </h2>
-              <span className="section-note">Solo se leen el nombre, la semilla y la versión. La app nunca modifica la carpeta del juego.</span>
+              <span className="section-note">{t('Solo se leen el nombre, la semilla y la versión. La app nunca modifica la carpeta del juego.')}</span>
             </div>
             <DetectedTable
               detected={detected}
@@ -279,10 +288,10 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
             <span className="world-notice-text">{notice.text}</span>
             {notice.worldId && worlds.some((w) => w.id === notice.worldId) && (
               <button type="button" className="btn btn-primary" ref={openMapRef} onClick={() => onOpenWorld(notice.worldId)}>
-                Abrir mapa
+                {t('Abrir mapa')}
               </button>
             )}
-            <button type="button" className="btn-icon" aria-label="Cerrar el aviso" onClick={() => setNotice(null)}>
+            <button type="button" className="btn-icon" aria-label={t('Cerrar el aviso')} onClick={() => setNotice(null)}>
               <Icon name="close" strokeWidth={2} />
             </button>
           </div>
@@ -290,7 +299,8 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
       </div>
 
       <EditWorldDialog
-        editing={editing}
+        world={editing}
+        fromThisPc={editing ? isFromThisPc(editing) : false}
         onClose={() => setEditing(null)}
         onSaved={onSaved}
         onWrongSeed={(world) => {
@@ -330,8 +340,8 @@ function FirstSteps({ onAdd, onSync }) {
           <Icon name="plus" size={22} strokeWidth={2} />
         </span>
         <span className="first-step-text">
-          <span className="strong">Agregar mundo con su semilla</span>
-          <span className="small muted">Juegues donde juegues: PC, Xbox, PlayStation, Nintendo Switch o teléfono.</span>
+          <span className="strong">{t('Agregar mundo con su semilla')}</span>
+          <span className="small muted">{t('Juegues donde juegues: PC, Xbox, PlayStation, Nintendo Switch o teléfono.')}</span>
         </span>
       </button>
       <button type="button" className="first-step" onClick={onSync}>
@@ -339,8 +349,8 @@ function FirstSteps({ onAdd, onSync }) {
           <Icon name="monitor" size={22} strokeWidth={2} />
         </span>
         <span className="first-step-text">
-          <span className="strong">Traer mis mundos de la PC</span>
-          <span className="small muted">Si ya usas Bedrock Atlas en la PC: llegan con sus marcas y marcadores. Se configura en Ajustes, en Sincronización.</span>
+          <span className="strong">{t('Traer mis mundos de la PC')}</span>
+          <span className="small muted">{t('Si ya usas Bedrock Atlas en la PC: llegan con sus marcas y marcadores. Se configura en Ajustes, en Sincronización.')}</span>
         </span>
       </button>
     </div>
@@ -351,33 +361,33 @@ function WorldCard({ world, current, pending, justChanged, photos, onOpen, onRev
   const progress = reviewProgress(world.stats);
   const completed = Number(world.stats?.marks?.completed) || 0;
   const markers = world.stats?.markers ?? 0;
-  const opened = world.lastOpenedAt ? `abierto ${formatDaysAgo(world.lastOpenedAt)}` : 'todavía sin abrir';
+  const opened = world.lastOpenedAt ? t('abierto {when}', { when: formatDaysAgo(world.lastOpenedAt) }) : t('todavía sin abrir');
   const progressLabelId = `progreso-${world.id}`;
   const actions = [
-    { id: 'edit', label: 'Editar', icon: <Icon name="edit" strokeWidth={2} />, onSelect: onEdit },
-    onExport && { id: 'export', label: 'Exportar a un archivo', icon: <WorldFileIcon name="export" strokeWidth={2} />, onSelect: onExport },
-    { id: 'remove', label: 'Borrar', icon: <Icon name="trash" strokeWidth={2} />, danger: true, onSelect: onRemove },
+    { id: 'edit', label: t('Editar'), icon: <Icon name="edit" strokeWidth={2} />, onSelect: onEdit },
+    onExport && { id: 'export', label: t('Exportar a un archivo'), icon: <WorldFileIcon name="export" strokeWidth={2} />, onSelect: onExport },
+    { id: 'remove', label: t('Borrar'), icon: <Icon name="trash" strokeWidth={2} />, danger: true, onSelect: onRemove },
   ].filter(Boolean);
 
   return (
     <article className="world-card" data-current={current || undefined} aria-label={world.name}>
-      <WorldThumbnail world={world} alt={`Mapa de ${world.name}`} className="world-card-thumb" />
+      <WorldThumbnail world={world} alt={t('Mapa de {name}', { name: world.name })} className="world-card-thumb" />
       <div className="world-card-body">
         <div className="world-card-title-row">
           <h2 className="world-card-name">
             {world.name}
-            {current && <span className="visually-hidden"> (mundo actual)</span>}
+            {current && <span className="visually-hidden"> {t('(mundo actual)')}</span>}
           </h2>
-          <span className="badge">{PLATFORM_LABELS[world.platform] ?? world.platform}</span>
+          <span className="badge">{PLATFORM_LABELS()[world.platform] ?? world.platform}</span>
         </div>
 
         <div className="world-card-meta">
-          <span>{world.gameVersion ? `Bedrock ${world.gameVersion}` : 'Versión del juego sin anotar'}</span>
-          <span data-spot="generation">Mapa fijado a la generación {world.genVersion}</span>
+          <span>{world.gameVersion ? `Bedrock ${world.gameVersion}` : t('Versión del juego sin anotar')}</span>
+          <span data-spot="generation">{t('Mapa fijado a la generación {genVersion}', { genVersion: world.genVersion })}</span>
           <span>
-            {markers ? capitalize(plural(markers, 'marcador', 'marcadores')) : 'Sin marcadores'} · {opened}
+            {markers ? tn(markers, '{n} marcador', '{n} marcadores') : t('Sin marcadores')} · {opened}
           </span>
-          {world.isCustomMap && <span className="warn-text">Mapa descargado: las estructuras predichas pueden no coincidir</span>}
+          {world.isCustomMap && <span className="warn-text">{t('Mapa descargado: las estructuras predichas pueden no coincidir')}</span>}
         </div>
 
         <SeedRow world={world} onCopied={onCopied} />
@@ -386,23 +396,24 @@ function WorldCard({ world, current, pending, justChanged, photos, onOpen, onRev
           // El total de estructuras de un mundo no tiene fin, así que no hay barra de avance:
           // el avance por zona está en el mapa.
           <p className="progress-row" id={progressLabelId}>
-            <span>Estructuras revisadas</span>
+            <span>{t('Estructuras revisadas')}</span>
             <span>
               {progress.revised}
-              {completed > 0 && ` · ${completed} ${completed === 1 ? 'completada' : 'completadas'}`}
+              {completed > 0 && ` · ${tn(completed, '{n} completada', '{n} completadas')}`}
             </span>
           </p>
         )}
 
         {pending && (
           <div className="gen-notice">
-            <strong>Hay una generación más nueva</strong>
+            <strong>{t('Hay una generación más nueva')}</strong>
             <p>
-              El juego ya usa {pending} para los terrenos nuevos. Tu mapa no cambia hasta que tú lo decidas
-              {photos ? '; antes de cambiarlo guardamos una foto del mapa actual.' : '.'}
+              {photos
+                ? t('El juego ya usa {pending} para los terrenos nuevos. Tu mapa no cambia hasta que tú lo decidas; antes de cambiarlo guardamos una foto del mapa actual.', { pending })
+                : t('El juego ya usa {pending} para los terrenos nuevos. Tu mapa no cambia hasta que tú lo decidas.', { pending })}
             </p>
             <button type="button" className="btn btn-warn" onClick={() => onReview(pending)}>
-              Revisar el cambio
+              {t('Revisar el cambio')}
             </button>
           </div>
         )}
@@ -410,20 +421,20 @@ function WorldCard({ world, current, pending, justChanged, photos, onOpen, onRev
         {justChanged && (
           <div className="notice notice-ok">
             <Icon name="check" strokeWidth={2.2} color="var(--accent)" className="notice-icon" />
-            <span>{photos ? `Foto guardada · mapa en ${justChanged}` : `Listo: mapa en ${justChanged}`}</span>
+            <span>{photos ? t('Foto guardada · mapa en {justChanged}', { justChanged }) : t('Listo: mapa en {justChanged}', { justChanged })}</span>
           </div>
         )}
 
         <div className="world-card-actions">
           <button type="button" className="btn world-card-open" onClick={onOpen}>
-            Abrir mapa
+            {t('Abrir mapa')}
           </button>
           <MenuButton
             spot="world-more"
             className="btn-quiet"
             icon="more"
-            text={exporting ? 'Exportando…' : 'Más'}
-            label={exporting ? `Exportando… ${world.name}` : `Más opciones de ${world.name}`}
+            text={exporting ? t('Exportando…') : t('Más')}
+            label={exporting ? t('Exportando… {name}', { name: world.name }) : t('Más opciones de {name}', { name: world.name })}
             disabled={exportBusy}
             items={actions}
           />
@@ -450,10 +461,10 @@ function SeedRow({ world, onCopied }) {
   return (
     <div className="seed-row">
       <span className="seed-row-text">
-        <span className="small muted">Semilla</span>
+        <span className="small muted">{t('Semilla')}</span>
         <span className="input-mono seed-value">{world.seed}</span>
       </span>
-      <button type="button" className="btn-icon" data-spot="seed" onClick={copy} aria-label={`Copiar la semilla de ${world.name}`} title={copied ? 'Copiada' : 'Copiar la semilla'}>
+      <button type="button" className="btn-icon" data-spot="seed" onClick={copy} aria-label={t('Copiar la semilla de {name}', { name: world.name })} title={copied ? t('Copiada') : t('Copiar la semilla')}>
         {copied ? <Icon name="check" strokeWidth={2.2} color="var(--accent)" /> : <Icon name="copy" strokeWidth={2} />}
       </button>
     </div>
@@ -464,13 +475,13 @@ function DetectedTable({ detected, error, scanning, adding, worldOf, onAdd, onOp
   if (error) {
     return (
       <div className="notice notice-error" role="alert">
-        <span>No pudimos revisar la carpeta del juego: {error}</span>
+        <span>{t('No pudimos revisar la carpeta del juego: {error}', { error })}</span>
       </div>
     );
   }
-  if (!detected) return <p className="empty">{scanning ? 'Buscando mundos de Minecraft Bedrock…' : ''}</p>;
+  if (!detected) return <p className="empty">{scanning ? t('Buscando mundos de Minecraft Bedrock…') : ''}</p>;
   if (!detected.length) {
-    return <p className="empty">No encontramos mundos de Minecraft Bedrock en esta PC. Si juegas en consola o en el teléfono, usa «Agregar mundo» y escribe su semilla.</p>;
+    return <p className="empty">{t('No encontramos mundos de Minecraft Bedrock en esta PC. Si juegas en consola o en el teléfono, usa «Agregar mundo» y escribe su semilla.')}</p>;
   }
   return (
     <div className="table-wrap">
@@ -478,19 +489,19 @@ function DetectedTable({ detected, error, scanning, adding, worldOf, onAdd, onOp
         <thead>
           <tr>
             <th scope="col" style={{ width: '36%' }}>
-              Mundo
+              {t('Mundo')}
             </th>
             <th scope="col" style={{ width: '16%' }}>
-              Versión
+              {t('Versión')}
             </th>
             <th scope="col" style={{ width: '12%' }}>
-              Tamaño
+              {t('Tamaño')}
             </th>
             <th scope="col" style={{ width: '16%' }}>
-              Último uso
+              {t('Último uso')}
             </th>
             <th scope="col" style={{ width: '20%' }}>
-              <span className="visually-hidden">Acción</span>
+              <span className="visually-hidden">{t('Acción')}</span>
             </th>
           </tr>
         </thead>
@@ -501,18 +512,18 @@ function DetectedTable({ detected, error, scanning, adding, worldOf, onAdd, onOp
             const busy = state === 'adding';
             const failed = !added && state?.error;
             const unreadable = !!d.error || !d.seed;
-            const name = d.name || 'Mundo sin nombre';
+            const name = d.name || t('Mundo sin nombre');
             return (
               <tr key={d.sourceFolder}>
                 <th scope="row">
                   <span className="cell-stack">
                     {name}
-                    {added && <span className="small muted">Ya está en tus mundos{added.name === name ? '' : ` como ${added.name}`}</span>}
-                    {d.isCustomMap && <span className="small warn-text">Mapa descargado: las estructuras predichas pueden no coincidir</span>}
-                    {unreadable && <span className="small danger-text">No se pudo leer este mundo{d.error ? `: ${d.error}` : ''}</span>}
+                    {added && <span className="small muted">{added.name === name ? t('Ya está en tus mundos') : t('Ya está en tus mundos como {name}', { name: added.name })}</span>}
+                    {d.isCustomMap && <span className="small warn-text">{t('Mapa descargado: las estructuras predichas pueden no coincidir')}</span>}
+                    {unreadable && <span className="small danger-text">{d.error ? t('No se pudo leer este mundo: {error}', { error: d.error }) : t('No se pudo leer este mundo')}</span>}
                     {failed && (
                       <span className="small danger-text" role="alert">
-                        No se pudo agregar: {failed}
+                        {t('No se pudo agregar: {failed}', { failed })}
                       </span>
                     )}
                   </span>
@@ -528,9 +539,9 @@ function DetectedTable({ detected, error, scanning, adding, worldOf, onAdd, onOp
                     disabled={unreadable && !added}
                     aria-disabled={busy || undefined}
                     onClick={() => (added ? onOpenWorld(added.id) : busy ? null : onAdd(d))}
-                    aria-label={added ? `Abrir mapa de ${added.name}` : `Agregar ${name}`}
+                    aria-label={added ? t('Abrir mapa de {name}', { name: added.name }) : t('Agregar {name}', { name })}
                   >
-                    {added ? 'Abrir mapa' : busy ? 'Agregando…' : 'Agregar'}
+                    {added ? t('Abrir mapa') : busy ? t('Agregando…') : t('Agregar')}
                   </button>
                 </td>
               </tr>

@@ -4,6 +4,7 @@
 // hecha antes de cambiar: con la generación de hoy y con la nueva.
 
 import { DIMENSIONS } from '../../../../core/api/contract.mjs';
+import { t, tn } from '../../../../core/i18n/index.mjs';
 
 /**
  * @param {{
@@ -33,12 +34,21 @@ export async function countOrphans({ listMarks, check, from, to }) {
 
 /** El resultado en una frase. */
 export function orphansText({ total, orphans, already }) {
-  if (!total) return 'Todavía no tienes estructuras marcadas en este mundo: no hay nada que revisar.';
-  const one = total === 1;
-  if (!orphans) return one ? 'Tu marca se queda igual: su estructura sigue en el mismo lugar.' : `Tus ${total} marcas se quedan igual: sus estructuras siguen en el mismo lugar.`;
-  const some = orphans === total ? `Tus ${total} marcas` : `${orphans} de tus ${total} marcas`;
-  const head = one ? 'Tu marca quedaría sin estructura' : `${some} ${orphans === 1 ? 'quedaría' : 'quedarían'} sin estructura`;
-  if (!already) return `${head}.`;
-  if (already === orphans) return `${head}, igual que hoy.`;
-  return `${head} (${already} ya ${already === 1 ? 'está' : 'están'} así hoy).`;
+  if (!total) return t('Todavía no tienes estructuras marcadas en este mundo: no hay nada que revisar.');
+  if (!orphans) return tn(total, 'Tu marca se queda igual: su estructura sigue en el mismo lugar.', 'Tus {n} marcas se quedan igual: sus estructuras siguen en el mismo lugar.');
+  const all = orphans === total;
+  if (!already) {
+    return all
+      ? tn(total, 'Tu marca quedaría sin estructura.', 'Tus {n} marcas quedarían sin estructura.')
+      : tn(orphans, '{n} de tus {total} marcas quedaría sin estructura.', '{n} de tus {total} marcas quedarían sin estructura.', { total });
+  }
+  if (already === orphans) {
+    return all
+      ? tn(total, 'Tu marca quedaría sin estructura, igual que hoy.', 'Tus {n} marcas quedarían sin estructura, igual que hoy.')
+      : tn(orphans, '{n} de tus {total} marcas quedaría sin estructura, igual que hoy.', '{n} de tus {total} marcas quedarían sin estructura, igual que hoy.', { total });
+  }
+  // Aquí las que quedarían sin estructura son al menos dos.
+  return all
+    ? tn(already, 'Tus {total} marcas quedarían sin estructura ({n} ya está así hoy).', 'Tus {total} marcas quedarían sin estructura ({n} ya están así hoy).', { total })
+    : tn(already, '{orphans} de tus {total} marcas quedarían sin estructura ({n} ya está así hoy).', '{orphans} de tus {total} marcas quedarían sin estructura ({n} ya están así hoy).', { orphans, total });
 }

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
 import { LATEST_SCHEMA_VERSION, MIGRATIONS, getSchemaVersion } from '../../core/db/index.mjs';
+import { useLanguage } from '../../core/i18n/index.mjs';
 import { createRecovery } from '../../platform/desktop/recovery.mjs';
 import { createServices } from '../../platform/desktop/services.mjs';
 import { openWithRecovery } from './recover-database.mjs';
@@ -132,6 +133,46 @@ test('sin respaldos se puede empezar sin datos, y lo dañado queda aparte', asyn
   assert.equal(s.asked[0].buttons[s.asked[0].defaultId], 'Cerrar la app');
   assert.equal(s.asideFiles().length, 1);
   assert.equal((await services.settings.get()).backupFolder, join(s.root, 'Mis copias'), 'conserva la carpeta de respaldos');
+});
+
+test('si atlas.db desapareció, pregunta en vez de abrir vacía', async () => {
+  const s = await setup();
+  await s.services.worlds.add(world('Isla del norte'));
+  const good = await s.services.backups.create();
+  await s.services.close();
+  rmSync(s.dbPath);
+  assert.equal(await s.reopen('Cerrar'), null);
+  assert.equal(existsSync(s.dbPath), false, 'cerrar no crea una base vacía');
+  const [dialog] = s.asked;
+  assert.match(dialog.message, /No encontramos tus datos/);
+  assert.ok(dialog.detail.includes(s.dbPath) && dialog.detail.includes(good.id));
+  assert.doesNotMatch(dialog.detail, /dañado/, 'no hay ningún archivo dañado que guardar aparte');
+
+  const services = await s.reopen('Restaurar');
+  assert.deepEqual((await services.worlds.list()).map((w) => w.name), ['Isla del norte']);
+  assert.deepEqual(s.asideFiles(), []);
+  assert.equal(readdirSync(s.dataDir).some((f) => f.startsWith('Datos dañados')), false);
+
+  await services.close();
+  rmSync(s.dbPath);
+  assert.deepEqual(await (await s.reopen('Empezar')).worlds.list(), []);
+});
+
+test('los textos del diálogo siguen el idioma, también la fecha', async (t) => {
+  const s = await setup();
+  await s.services.backups.create();
+  await s.services.close();
+  damage(s.dbPath);
+  t.after(() => useLanguage('es'));
+  await useLanguage('en');
+  s.asked.length = 0;
+  await openWithRecovery({
+    create: s.create,
+    createRecovery: () => createRecovery({ dataDir: s.dataDir, env: s.env }),
+    ask: async (options) => (s.asked.push(options), { response: options.cancelId }),
+    log: { error: () => {} },
+  });
+  assert.match(s.asked[0].detail, /December 22, 2026/);
 });
 
 test('un respaldo de otra PC se ofrece solo si no hay propios, y no trae sus carpetas', async () => {

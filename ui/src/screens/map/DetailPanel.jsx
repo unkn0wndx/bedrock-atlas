@@ -2,9 +2,10 @@
 // coordenadas reales si está movida, notas, progreso de la zona, lo que hay en la zona
 // por tipo (cada tipo despliega sus estructuras y se puede ocultar: ZoneSummary), la lista de
 // una por una (alternativa en texto al mapa) y las marcas huérfanas.
-// El foco no se pierde: al elegir una de la lista o al borrar pasa al título del panel.
+// El foco no se pierde: al elegir una de la lista, al borrar o al elegir un ícono del mapa con el
+// teclado pasa al título del panel, y Esc regresa al ícono.
 
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useCapabilities } from '../../api/capabilities.js';
 import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
@@ -13,11 +14,12 @@ import { parseCoord } from '../../map/marks.mjs';
 import { MARKER_CATEGORY_LABELS, STATUS_INFO, typeInfo } from '../../map/structure-types.mjs';
 import { NOTE_MAX, limitHint } from '../../map/text-limits.mjs';
 import { distance } from '../../map/view.mjs';
-import ItemButton, { axis as c, blocksText } from './ItemButton.jsx';
+import ItemButton, { axis as c } from './ItemButton.jsx';
 import ZoneSummary from './ZoneSummary.jsx';
 import { ColorPicker } from './MarkerStylePicker.jsx';
-import { selectOnFocus } from './select-on-focus.js';
+import SignedNumberInput from './SignedNumberInput.jsx';
 import { useConfirm } from './use-confirm.js';
+import { formatNumber, t, tn } from '../../../../core/i18n/index.mjs';
 
 const ZONE_LIST_LIMIT = 80;
 const SAVE_DELAY_MS = 600;
@@ -47,39 +49,52 @@ function useDebouncedSave(onSave) {
   return { schedule, flush };
 }
 
-function CoordField({ label, value, onChange, invalid }) {
+/** "a 1,240 bloques del spawn": el número no queda solo en otro renglón. Null si no se sabe dónde es. */
+function spawnDistanceText(x, z, spawn) {
+  if (!spawn) return null;
+  const blocks = distance(x, z, spawn.x, spawn.z);
+  const values = { n: formatNumber(blocks) };
+  const text =
+    spawn.dim === 'end'
+      ? tn(blocks, 'a {n} bloque del centro del End', 'a {n} bloques del centro del End', values)
+      : tn(blocks, 'a {n} bloque del spawn', 'a {n} bloques del spawn', values);
+  return text.replace(/ (?=\d)|(?<=\d) /g, '\u00a0');
+}
+
+function CoordField({ axis, value, onChange, invalid, disabled }) {
   const id = useId();
   return (
-    <label className="map-moved-field" htmlFor={id}>
-      {label}
-      <input
-        id={id}
-        type="text"
-        inputMode="numeric"
-        value={value}
-        aria-invalid={invalid || undefined}
-        onFocus={selectOnFocus}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </label>
+    <div className="map-moved-field">
+      <label htmlFor={id}>{axis}</label>
+      <SignedNumberInput id={id} axis={axis} value={value} aria-invalid={invalid || undefined} disabled={disabled} onChange={onChange} />
+    </div>
   );
 }
 
-/** `unsaved`: lo que se escribió aquí y no se pudo guardar (MarkPatch de mark-saver.mjs), o null. */
-function StructureDetail({ item, unsaved, genVersion, spawn, titleRef, onSave, onRetry, onClearMark, onCopy, onMarkerHere, onClose }) {
-  const info = typeInfo(item.type);
-  const mark = item.mark;
-  const { schedule, flush } = useDebouncedSave(onSave);
+/**
+ * Lo que se edita de una estructura: estado, coordenadas reales y notas. Se vuelve a montar cuando
+ * llegan tus marcas (`ready`): antes no se sabe qué había, y guardar encima lo borraría.
+ */
+function StructureFields({ item, unsaved, ready, onSave, onRetry }) {
+  const lastNoteRef = useRef(null);
+  /** De la nota: 'saving' desde que se escribe, 'saved' ya guardada; null si no ha cambiado. */
+  const [noteState, setNoteState] = useState(null);
+  const { schedule, flush } = useDebouncedSave(async (target, patch) => {
+    const ok = await onSave(target, patch);
+    // Si ya se escribió algo más, lo que se guardó es lo de antes.
+    if ('note' in patch && patch.note === lastNoteRef.current) setNoteState(ok ? 'saved' : null);
+  });
   // Los campos empiezan con lo que se escribió, aunque no se haya podido guardar.
-  const written = { ...(mark ?? {}), ...(unsaved ?? {}) };
+  const written = { ...(item.mark ?? {}), ...(unsaved ?? {}) };
   const [note, setNote] = useState(written.note ?? '');
   const [rx, setRx] = useState(String(written.realX ?? item.predX));
   const [ry, setRy] = useState(written.realY == null ? '' : String(written.realY));
   const [rz, setRz] = useState(String(written.realZ ?? item.predZ));
-  const confirm = useConfirm();
   const noteId = useId();
   const noteUnsaved = Boolean(unsaved && 'note' in unsaved);
-  const noteHint = limitHint(note.length);
+  const noteHint = noteUnsaved
+    ? t('Esta nota todavía no se guarda.')
+    : limitHint(note.length) ?? (noteState === 'saving' ? t('Guardando…') : noteState === 'saved' ? t('Guardada||nota') : null);
 
   const px = parseCoord(rx);
   const py = parseCoord(ry);
@@ -108,7 +123,80 @@ function StructureDetail({ item, unsaved, genVersion, spawn, titleRef, onSave, o
     }
   }
 
-  const dist = spawn ? distance(item.predX, item.predZ, spawn.x, spawn.z) : null;
+  return (
+    <>
+      <div className="map-field">
+        <span className="map-label" id={`${noteId}-st`}>
+          {t('Estado')}
+        </span>
+        <div role="group" aria-labelledby={`${noteId}-st`} className="map-status-group">
+          {STATUS_INFO().map((s) => (
+            <button key={s.key} type="button" className="map-status-btn" aria-pressed={ready && item.status === s.key} data-status={s.key} disabled={!ready} onClick={() => pickStatus(s.key)}>
+              <span className="map-swatch map-swatch-lg" data-status={s.key} aria-hidden="true" />
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {item.status === 'moved' && (
+        <div className="map-moved-box">
+          <span className="map-moved-title">{t('Coordenadas reales')}</span>
+          <div className="map-moved-fields">
+            <CoordField axis="X" value={rx} invalid={badX} disabled={!ready} onChange={(v) => { setRx(v); setReal({ rx: v }); }} />
+            <CoordField axis="Y" value={ry} invalid={badY} disabled={!ready} onChange={(v) => { setRy(v); setReal({ ry: v }); }} />
+            <CoordField axis="Z" value={rz} invalid={badZ} disabled={!ready} onChange={(v) => { setRz(v); setReal({ rz: v }); }} />
+          </div>
+          {(badX || badZ || badY) && <span className="map-field-error">{t('Escribe números enteros. Y puede quedar vacía.')}</span>}
+          <span className="map-moved-help">{t('La predicción se conserva. El mapa dibuja la estructura donde realmente está.')}</span>
+        </div>
+      )}
+
+      <label className="map-field map-label" htmlFor={noteId}>
+        {t('Notas')}
+        <textarea
+          id={noteId}
+          rows={3}
+          value={note}
+          maxLength={NOTE_MAX}
+          disabled={!ready}
+          aria-label={t('Notas')}
+          aria-describedby={noteHint ? `${noteId}-hint` : undefined}
+          placeholder={t('Qué encontraste, qué falta, qué te llevaste…')}
+          onChange={(e) => {
+            const next = e.target.value === '' ? null : e.target.value;
+            setNote(e.target.value);
+            lastNoteRef.current = next;
+            setNoteState('saving');
+            schedule(item, { note: next });
+          }}
+          onBlur={flush}
+        />
+        {noteHint && (
+          <span id={`${noteId}-hint`} className={noteUnsaved ? 'map-note-hint map-field-error' : 'map-note-hint'}>
+            {noteHint}
+          </span>
+        )}
+      </label>
+      {noteUnsaved && (
+        <button type="button" className="map-btn-secondary" onClick={onRetry}>
+          {t('Reintentar')}
+        </button>
+      )}
+    </>
+  );
+}
+
+/**
+ * `unsaved`: lo que se escribió aquí y no se pudo guardar (MarkPatch de mark-saver.mjs), o null.
+ * `ready`: tus marcas ya llegaron; mientras no, `wait` dice por qué no se puede editar.
+ */
+function StructureDetail({ item, unsaved, ready, wait, genVersion, spawn, titleRef, onSave, onRetry, onClearMark, onCopy, onMarkerHere, onClose }) {
+  const info = typeInfo(item.type);
+  const mark = item.mark;
+  const confirm = useConfirm();
+  const askId = useId();
+  const away = spawnDistanceText(item.predX, item.predZ, spawn);
   const copyX = item.moved ? item.x : item.predX;
   const copyZ = item.moved ? item.z : item.predZ;
   const copyY = mark?.realY ?? null;
@@ -124,11 +212,11 @@ function StructureDetail({ item, unsaved, genVersion, spawn, titleRef, onSave, o
             {info.label}
           </h2>
           <p>
-            Predicha en {c('X', item.predX)} · {c('Z', item.predZ)}
-            {dist !== null && ` · ${blocksText(dist)} ${spawn.label}`}
+            {t('Predicha en {x} · {z}', { x: c('X', item.predX), z: c('Z', item.predZ) })}
+            {away && ` · ${away}`}
           </p>
         </div>
-        <button type="button" className="map-icon-btn" aria-label="Quitar selección" title="Quitar selección" onClick={onClose}>
+        <button type="button" className="map-icon-btn" aria-label={t('Quitar selección')} title={t('Quitar selección')} onClick={onClose}>
           <Icon name="close" size={18} />
         </button>
       </div>
@@ -137,26 +225,26 @@ function StructureDetail({ item, unsaved, genVersion, spawn, titleRef, onSave, o
         <div className="map-warn-box" role="note">
           <span className="map-warn-title">
             <Icon name="warning" size={16} />
-            Marca huérfana
+            {t('Marca huérfana')}
           </span>
           <span>
-            Con la generación {genVersion} el mapa ya no predice esta estructura aquí
-            {mark?.genVersion && mark.genVersion !== genVersion ? ` (la guardaste con la ${mark.genVersion})` : ''}. Tu marca
-            no se borra sola: decide si la conservas.
+            {mark?.genVersion && mark.genVersion !== genVersion
+              ? t('Con la generación {genVersion} el mapa ya no predice esta estructura aquí (la guardaste con la {savedVersion}). Tu marca no se borra sola: decide si la conservas.', { genVersion, savedVersion: mark.genVersion })
+              : t('Con la generación {genVersion} el mapa ya no predice esta estructura aquí. Tu marca no se borra sola: decide si la conservas.', { genVersion })}
           </span>
           {!confirm.open ? (
             <button type="button" ref={confirm.askRef} className="map-btn-secondary" onClick={confirm.ask}>
-              Borrar marca
+              {t('Borrar marca')}
             </button>
           ) : (
-            <div className="map-confirm" role="group" aria-labelledby={`${noteId}-clear`}>
-              <span id={`${noteId}-clear`}>¿Borrar esta marca y su nota? No se puede deshacer.</span>
+            <div className="map-confirm" role="group" aria-labelledby={askId}>
+              <span id={askId}>{t('¿Borrar esta marca y su nota? No se puede deshacer.')}</span>
               <div className="map-btn-row">
-                <button type="button" className="map-btn-danger" onClick={() => onClearMark(item)}>
-                  Sí, borrar
-                </button>
                 <button type="button" ref={confirm.cancelRef} className="map-btn-secondary" onClick={confirm.cancel}>
-                  Cancelar
+                  {t('Cancelar')}
+                </button>
+                <button type="button" className="map-btn-danger" onClick={() => onClearMark(item)}>
+                  {t('Sí, borrar')}
                 </button>
               </div>
             </div>
@@ -164,66 +252,19 @@ function StructureDetail({ item, unsaved, genVersion, spawn, titleRef, onSave, o
         </div>
       )}
 
-      <div className="map-field">
-        <span className="map-label" id={`${noteId}-st`}>
-          Estado
-        </span>
-        <div role="group" aria-labelledby={`${noteId}-st`} className="map-status-group">
-          {STATUS_INFO.map((s) => (
-            <button key={s.key} type="button" className="map-status-btn" aria-pressed={item.status === s.key} data-status={s.key} onClick={() => pickStatus(s.key)}>
-              <span className="map-swatch map-swatch-lg" data-status={s.key} aria-hidden="true" />
-              {s.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {item.status === 'moved' && (
-        <div className="map-moved-box">
-          <span className="map-moved-title">Coordenadas reales</span>
-          <div className="map-moved-fields">
-            <CoordField label="X" value={rx} invalid={badX} onChange={(v) => { setRx(v); setReal({ rx: v }); }} />
-            <CoordField label="Y" value={ry} invalid={badY} onChange={(v) => { setRy(v); setReal({ ry: v }); }} />
-            <CoordField label="Z" value={rz} invalid={badZ} onChange={(v) => { setRz(v); setReal({ rz: v }); }} />
-          </div>
-          {(badX || badZ || badY) && <span className="map-field-error">Escribe números enteros. Y puede quedar vacía.</span>}
-          <span className="map-moved-help">La predicción se conserva. El mapa dibuja la estructura donde realmente está.</span>
-        </div>
+      {wait && (
+        <p className="map-zone-hint" role="status">
+          {wait}
+        </p>
       )}
-
-      <label className="map-field map-label" htmlFor={noteId}>
-        Notas
-        <textarea
-          id={noteId}
-          rows={3}
-          value={note}
-          maxLength={NOTE_MAX}
-          aria-describedby={noteHint || noteUnsaved ? `${noteId}-hint` : undefined}
-          placeholder="Qué encontraste, qué falta, qué te llevaste…"
-          onChange={(e) => {
-            setNote(e.target.value);
-            schedule(item, { note: e.target.value === '' ? null : e.target.value });
-          }}
-          onBlur={flush}
-        />
-        {(noteHint || noteUnsaved) && (
-          <span id={`${noteId}-hint`} className={noteUnsaved ? 'map-note-hint map-field-error' : 'map-note-hint'}>
-            {noteUnsaved ? 'Esta nota todavía no se guarda.' : noteHint}
-          </span>
-        )}
-      </label>
-      {noteUnsaved && (
-        <button type="button" className="map-btn-secondary" onClick={onRetry}>
-          Reintentar
-        </button>
-      )}
+      <StructureFields key={String(ready)} item={item} unsaved={unsaved} ready={ready} onSave={onSave} onRetry={onRetry} />
 
       <div className="map-btn-row">
         <button type="button" className="map-btn-secondary" onClick={() => onCopy(copyX, copyY, copyZ)}>
-          Copiar coordenadas
+          {t('Copiar coordenadas')}
         </button>
         <button type="button" className="map-btn-ghost" onClick={() => onMarkerHere({ x: copyX, y: copyY, z: copyZ, name: info.label })}>
-          Marcador aquí
+          {t('Marcador aquí')}
         </button>
       </div>
     </>
@@ -231,10 +272,17 @@ function StructureDetail({ item, unsaved, genVersion, spawn, titleRef, onSave, o
 }
 
 function MarkerDetail({ marker, spawn, titleRef, onCopy, onEdit, onRemove, onRestyle, onClose }) {
-  const dist = spawn ? distance(marker.x, marker.z, spawn.x, spawn.z) : null;
   const { backups } = useCapabilities();
   const confirm = useConfirm();
   const askId = useId();
+  const facts = [
+    t('Mi marcador'),
+    MARKER_CATEGORY_LABELS()[marker.category] ?? marker.category,
+    c('X', marker.x),
+    marker.y == null ? null : c('Y', marker.y),
+    c('Z', marker.z),
+    spawnDistanceText(marker.x, marker.z, spawn),
+  ];
   return (
     <>
       <div className="map-detail-head">
@@ -243,57 +291,55 @@ function MarkerDetail({ marker, spawn, titleRef, onCopy, onEdit, onRemove, onRes
           <h2 ref={titleRef} tabIndex={-1}>
             {marker.name}
           </h2>
-          <p>
-            Mi marcador · {MARKER_CATEGORY_LABELS[marker.category] ?? marker.category} · {c('X', marker.x)}
-            {marker.y != null ? ` · ${c('Y', marker.y)}` : ''} · {c('Z', marker.z)}
-            {dist !== null && ` · ${blocksText(dist)} ${spawn.label}`}
-          </p>
+          <p>{facts.filter(Boolean).join(' · ')}</p>
         </div>
-        <button type="button" className="map-icon-btn" aria-label="Quitar selección" title="Quitar selección" onClick={onClose}>
+        <button type="button" className="map-icon-btn" aria-label={t('Quitar selección')} title={t('Quitar selección')} onClick={onClose}>
           <Icon name="close" size={18} />
         </button>
       </div>
       {marker.note && (
         <div className="map-field">
-          <span className="map-label">Nota</span>
+          <span className="map-label">{t('Nota')}</span>
           <p className="map-text-block">{marker.note}</p>
         </div>
       )}
       {marker.contents && (
         <div className="map-field">
-          <span className="map-label">Qué guardas aquí</span>
+          <span className="map-label">{t('Qué guardas aquí')}</span>
           <p className="map-text-block">{marker.contents}</p>
         </div>
       )}
       {onRestyle && (
-        <ColorPicker legend="Color del marcador" value={initialChoice(marker).color} category={marker.category} onChange={(color) => onRestyle(marker, { color })} />
+        <ColorPicker legend={t('Color del marcador')} value={initialChoice(marker).color} category={marker.category} onChange={(color) => onRestyle(marker, { color })} />
       )}
       <div className="map-btn-row">
         <button type="button" className="map-btn-secondary" onClick={() => onCopy(marker.x, marker.y, marker.z)}>
-          Copiar coordenadas
+          {t('Copiar coordenadas')}
         </button>
       </div>
       <div className="map-btn-row">
         <button type="button" className="map-btn-secondary" onClick={() => onEdit(marker)}>
-          Editar
+          {t('Editar')}
         </button>
         {!confirm.open && (
           <button type="button" ref={confirm.askRef} className="map-btn-secondary" onClick={confirm.ask}>
-            Borrar
+            {t('Borrar')}
           </button>
         )}
       </div>
       {confirm.open && (
         <div className="map-confirm" role="group" aria-labelledby={askId}>
           <span id={askId}>
-            ¿Borrar “{marker.name}” con su nota y lo que anotaste que guardas ahí? No se puede deshacer{backups ? ', salvo restaurando un respaldo' : ''}.
+            {backups
+              ? t('¿Borrar “{name}” con su nota y lo que anotaste que guardas ahí? No se puede deshacer, salvo restaurando un respaldo.', { name: marker.name })
+              : t('¿Borrar “{name}” con su nota y lo que anotaste que guardas ahí? No se puede deshacer.', { name: marker.name })}
           </span>
           <div className="map-btn-row">
-            <button type="button" className="map-btn-danger" onClick={() => onRemove(marker)}>
-              Sí, borrar
-            </button>
             <button type="button" ref={confirm.cancelRef} className="map-btn-secondary" onClick={confirm.cancel}>
-              Cancelar
+              {t('Cancelar')}
+            </button>
+            <button type="button" className="map-btn-danger" onClick={() => onRemove(marker)}>
+              {t('Sí, borrar')}
             </button>
           </div>
         </div>
@@ -302,10 +348,23 @@ function MarkerDetail({ marker, spawn, titleRef, onCopy, onEdit, onRemove, onRes
   );
 }
 
+/** Al elegir con el teclado, el panel puede tardar en abrirse: se intenta hasta que el título acepte el foco. */
+const FOCUS_TRIES = 12;
+const FOCUS_RETRY_MS = 40;
+
+/**
+ * takeFocus: lo elegido se eligió con el teclado en el mapa; el foco pasa al título y se avisa con
+ * onFocusTaken. onBackToMap: Esc en el panel regresa al ícono (sin esto, Esc no se atiende aquí).
+ */
 export default function DetailPanel({
   item,
   marker,
   unsaved = null,
+  ready = true,
+  wait = null,
+  takeFocus = false,
+  onFocusTaken,
+  onBackToMap,
   genVersion,
   spawn,
   center,
@@ -329,6 +388,7 @@ export default function DetailPanel({
   onFocusItem,
   before = null,
 }) {
+  const panelRef = useRef(null);
   const titleRef = useRef(null);
   /** El título recibe el foco cuando cambie lo elegido: lo que se tocó va a desaparecer o queda lejos. */
   const focusTitleRef = useRef(false);
@@ -338,6 +398,28 @@ export default function DetailPanel({
     focusTitleRef.current = false;
     titleRef.current?.focus();
   }, [selectedKey]);
+  // Otra cosa elegida se lee desde arriba, aunque el panel estuviera deslizado.
+  useLayoutEffect(() => {
+    panelRef.current.scrollTop = 0;
+  }, [selectedKey]);
+  useEffect(() => {
+    if (!takeFocus) return undefined;
+    let tries = 0;
+    let timer = 0;
+    const focusTitle = () => {
+      titleRef.current?.focus({ preventScroll: true });
+      if (document.activeElement === titleRef.current || ++tries >= FOCUS_TRIES) onFocusTaken?.();
+      else timer = setTimeout(focusTitle, FOCUS_RETRY_MS);
+    };
+    focusTitle();
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [takeFocus, selectedKey]);
+  const onKeyDown = (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !onBackToMap || !selectedKey) return;
+    e.preventDefault();
+    onBackToMap();
+  };
   /** Hace algo que cambia lo elegido desde el panel, y el foco va al título de lo que quede. */
   const thenFocusTitle = (fn) => async (arg) => {
     focusTitleRef.current = true;
@@ -352,13 +434,15 @@ export default function DetailPanel({
   const shown = sorted.slice(0, ZONE_LIST_LIMIT);
 
   return (
-    <aside className="map-panel" aria-label="Detalle de la estructura">
+    <aside ref={panelRef} className="map-panel" aria-label={t('Detalle de la estructura')} onKeyDown={onKeyDown}>
       {before}
       {item ? (
         <StructureDetail
           key={item.key}
           item={item}
           unsaved={unsaved}
+          ready={ready}
+          wait={wait}
           genVersion={genVersion}
           spawn={spawn}
           titleRef={titleRef}
@@ -384,9 +468,9 @@ export default function DetailPanel({
       ) : (
         <div className="map-empty-detail">
           <h2 ref={titleRef} tabIndex={-1}>
-            Elige una estructura
+            {t('Elige una estructura')}
           </h2>
-          <p>Toca un ícono del mapa, o abre un tipo de la lista de abajo y elige una. Verás su estado y podrás cambiarlo y escribir tus notas.</p>
+          <p>{t('Toca un ícono del mapa, o abre un tipo de la lista de abajo y elige una. Verás su estado y podrás cambiarlo y escribir tus notas.')}</p>
         </div>
       )}
 
@@ -394,11 +478,10 @@ export default function DetailPanel({
         <section className="map-warn-box" aria-labelledby="map-orphans-title">
           <h3 id="map-orphans-title" className="map-warn-title">
             <Icon name="warning" size={16} />
-            Marcas huérfanas ({orphans.length})
+            {t('Marcas huérfanas ({count})', { count: orphans.length })}
           </h3>
           <span>
-            Ya no coinciden con ninguna estructura que predice la generación {genVersion}. No se borran solas: revísalas y
-            decide qué hacer con cada una.
+            {t('Ya no coinciden con ninguna estructura que predice la generación {genVersion}. No se borran solas: revísalas y decide qué hacer con cada una.', { genVersion })}
           </span>
           <ul className="map-zone-list">
             {orphans.map((it) => (
@@ -434,9 +517,7 @@ export default function DetailPanel({
                   </span>
                   <span className="map-zone-text">
                     <span className="map-zone-name">{m.name}</span>
-                    <span className="map-zone-meta">
-                      Mi marcador · {c('X', m.x)} · {c('Z', m.z)}
-                    </span>
+                    <span className="map-zone-meta">{[t('Mi marcador'), c('X', m.x), c('Z', m.z)].join(' · ')}</span>
                   </span>
                 </button>
               </li>
@@ -452,31 +533,31 @@ export default function DetailPanel({
         </ul>
         {sorted.length > shown.length && (
           <p className="map-zone-hint">
-            Se muestran las {shown.length} más cercanas al centro. Acércate para ver el resto.
+            {t('Se muestran las {count} más cercanas al centro. Acércate para ver el resto.', { count: shown.length })}
           </p>
         )}
       </ZoneSummary>
 
       <div className="map-progress">
         <div className="map-progress-head">
-          <span className="map-progress-title">Progreso en esta zona</span>
+          <span className="map-progress-title">{t('Progreso en esta zona')}</span>
           <span className="map-progress-count">
-            {progress.checked} de {progress.total} revisadas
+            {t('{checked} de {total} revisadas', { checked: progress.checked, total: progress.total })}
           </span>
         </div>
         <div
           className="map-progress-bar"
           role="progressbar"
-          aria-label="Estructuras revisadas en esta zona"
+          aria-label={t('Estructuras revisadas en esta zona')}
           aria-valuemin={0}
           aria-valuemax={progress.total}
           aria-valuenow={progress.checked}
         >
           <div style={{ width: `${progress.pct}%` }} />
         </div>
-        {hiddenByZoom && <p className="map-zone-hint">Acércate para contar todas las estructuras de la zona.</p>}
+        {hiddenByZoom && <p className="map-zone-hint">{t('Acércate para contar todas las estructuras de la zona.')}</p>}
         <div className="map-progress-counts">
-          {STATUS_INFO.map((s) => (
+          {STATUS_INFO().map((s) => (
             <span key={s.key}>
               {s.label} <strong>{progress.counts[s.key] ?? 0}</strong>
             </span>

@@ -7,21 +7,23 @@
 // También corrige una semilla mal escrita (`from`): la semilla es la identidad del mapa y no se
 // edita, así que se agrega otro mundo con los mismos datos y la semilla buena.
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
 import { useCapabilities } from '../../api/capabilities.js';
 import { parseSeedInput } from '../../api/validate.js';
 import Icon from '../../components/Icon.jsx';
 import Modal from '../../components/Modal.jsx';
+import { tRich } from '../../components/rich-text.js';
 import { PlatformField, TextField, VersionField } from './WorldFields.jsx';
 import { ADD_FIELDS, generationNote, readAddForm, readLastPlatform, saveLastPlatform, versionOptions, versionValue } from './world-form.js';
+import { t } from '../../../../core/i18n/index.mjs';
 
 /**
  * @param {{
  *   open: boolean,
  *   from?: import('../../../../core/api/contract.mjs').World|null,   mundo con la semilla mal escrita: llena los datos
  *   onClose: () => void,
- *   onAdded: (world: import('../../../../core/api/contract.mjs').World) => void,
+ *   onAdded: (world: import('../../../../core/api/contract.mjs').World) => Promise<void>|void,
  *   onShowLocal: () => void,         ir a la lista "Encontrados en esta PC"
  *   genVersions: string[]|null,      generaciones del motor (null mientras carga)
  *   newestGenVersion: string|null,
@@ -29,21 +31,23 @@ import { ADD_FIELDS, generationNote, readAddForm, readLastPlatform, saveLastPlat
  */
 export default function AddWorldDialog({ open, from = null, onClose, onAdded, onShowLocal, genVersions, newestGenVersion }) {
   const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
   return (
     <Modal
       open={open}
       onClose={onClose}
       busy={busy}
+      dirty={dirty}
       showClose
-      title={from ? 'Agregar con otra semilla' : 'Agregar mundo'}
+      title={from ? t('Agregar con otra semilla') : t('Agregar mundo')}
       lead={
         from
-          ? `Corrige la semilla de ${from.name}. Se agrega como un mundo nuevo: lo que anotaste en el anterior se queda en el anterior.`
-          : 'Copia estos datos desde el juego. Con la semilla, el mapa sale igual en cualquier plataforma.'
+          ? t('Corrige la semilla de {name}. Se agrega como un mundo nuevo: lo que anotaste en el anterior se queda en el anterior.', { name: from.name })
+          : t('Copia estos datos desde el juego. Con la semilla, el mapa sale igual en cualquier plataforma.')
       }
       initialFocus={from ? '[data-field="seed"]' : readLastPlatform() ? 'input[type="radio"]:checked' : 'input[type="radio"]'}
     >
-      <AddWorldForm from={from} onClose={onClose} onAdded={onAdded} onShowLocal={onShowLocal} genVersions={genVersions} newestGenVersion={newestGenVersion} busy={busy} setBusy={setBusy} />
+      <AddWorldForm from={from} onClose={onClose} onAdded={onAdded} onShowLocal={onShowLocal} genVersions={genVersions} newestGenVersion={newestGenVersion} busy={busy} setBusy={setBusy} onDirty={setDirty} />
     </Modal>
   );
 }
@@ -52,7 +56,7 @@ export default function AddWorldDialog({ open, from = null, onClose, onAdded, on
  * El formulario, sin el diálogo: también va en la primera pantalla de Inicio, sin «Cancelar» y con
  * otro texto en el botón.
  */
-export function AddWorldForm({ from = null, onClose, onAdded, onShowLocal, genVersions, newestGenVersion, busy, setBusy, submitLabel = 'Agregar mundo' }) {
+export function AddWorldForm({ from = null, onClose, onAdded, onShowLocal, genVersions, newestGenVersion, busy, setBusy, onDirty, submitLabel = t('Agregar mundo') }) {
   const caps = useCapabilities();
   const options = versionOptions(genVersions, newestGenVersion);
   const [platform, setPlatform] = useState(() => from?.platform ?? readLastPlatform());
@@ -62,6 +66,13 @@ export function AddWorldForm({ from = null, onClose, onAdded, onShowLocal, genVe
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
   const refs = { platform: useRef(null), name: useRef(null), seed: useRef(null), version: useRef(null) };
+
+  // Lo escrito, no lo que se eligió de una lista: es lo que cuesta volver a poner.
+  const dirty = name !== (from?.name ?? '') || seed !== (from?.seed ?? '');
+  useEffect(() => {
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
+  }, [dirty, onDirty]);
 
   const note = generationNote(genVersions, version);
   // Se muestra mientras escribe, para que vea qué número se va a usar.
@@ -87,15 +98,21 @@ export function AddWorldForm({ from = null, onClose, onAdded, onShowLocal, genVe
     }
     setBusy(true);
     setSubmitError(null);
+    let world;
     try {
       // Sin genVersion: el servicio la calcula con el motor (la misma que se muestra abajo).
-      const world = await atlas.worlds.add(input);
-      saveLastPlatform(input.platform);
-      setBusy(false);
-      onAdded(world);
+      world = await atlas.worlds.add(input);
     } catch (err) {
       setBusy(false);
       setSubmitError(err.message);
+      return;
+    }
+    saveLastPlatform(input.platform);
+    // Sigue ocupado hasta que la lista lo tenga: así un segundo clic no lo agrega otra vez.
+    try {
+      await onAdded(world);
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -108,21 +125,20 @@ export function AddWorldForm({ from = null, onClose, onAdded, onShowLocal, genVe
           <Icon name="monitor" strokeWidth={2} color="var(--accent)" className="notice-icon" />
           <div className="notice-body">
             <span>
-              Los mundos de esta PC no hace falta escribirlos: salen en la lista «Encontrados en esta PC» con su semilla y su versión. Escribe aquí los
-              que tengas en otra PC.
+              {t('Los mundos de esta PC no hace falta escribirlos: salen en la lista «Encontrados en esta PC» con su semilla y su versión. Escribe aquí los que tengas en otra PC.')}
             </span>
             <button type="button" className="btn-link" onClick={onShowLocal} disabled={busy}>
-              Ver la lista
+              {t('Ver la lista')}
             </button>
           </div>
         </div>
       )}
 
-      <TextField label="Nombre del mundo" value={name} onChange={edit('name', setName)} error={errors.name} inputRef={refs.name} maxLength={120} />
+      <TextField label={t('Nombre del mundo')} value={name} onChange={edit('name', setName)} error={errors.name} inputRef={refs.name} maxLength={120} />
 
       <TextField
-        label="Semilla"
-        help="En el juego, en cualquier plataforma: Editar mundo → Juego → Semilla. Puede ser negativa (con el signo -), o el texto que escribiste al crear el mundo."
+        label={t('Semilla')}
+        help={t('En el juego, en cualquier plataforma: Editar mundo → Juego → Semilla. Puede ser negativa (con el signo -), o el texto que escribiste al crear el mundo.')}
         value={seed}
         onChange={edit('seed', setSeed)}
         error={errors.seed}
@@ -133,12 +149,11 @@ export function AddWorldForm({ from = null, onClose, onAdded, onShowLocal, genVe
         autoCapitalize="none"
       >
         <span className="field-help" role="status" hidden={!textSeed}>
-          {textSeed && (
-            <>
-              La semilla de texto “{textSeed.text}” equivale a <span className="input-mono">{textSeed.seed}</span>. Si el mundo se creó antes de la
-              versión 1.18.30, mejor copia el número que muestra el juego.
-            </>
-          )}
+          {textSeed &&
+            tRich('La semilla de texto “{text}” equivale a {seed}. Si el mundo se creó antes de la versión 1.18.30, mejor copia el número que muestra el juego.', {
+              text: textSeed.text,
+              seed: <span className="input-mono">{textSeed.seed}</span>,
+            })}
         </span>
       </TextField>
 
@@ -148,7 +163,7 @@ export function AddWorldForm({ from = null, onClose, onAdded, onShowLocal, genVe
         onChange={edit('version', setVersion)}
         error={errors.version}
         inputRef={refs.version}
-        help="Aparece en la pantalla de inicio del juego, abajo a la derecha."
+        help={t('Aparece en la pantalla de inicio del juego, abajo a la derecha.')}
       />
 
       {note && (
@@ -160,18 +175,18 @@ export function AddWorldForm({ from = null, onClose, onAdded, onShowLocal, genVe
 
       {submitError && (
         <div className="notice notice-error" role="alert">
-          <span>No se pudo agregar el mundo: {submitError}</span>
+          <span>{t('No se pudo agregar el mundo: {error}', { error: submitError })}</span>
         </div>
       )}
 
       <div className="modal-actions">
         {onClose && (
           <button type="button" className="btn btn-outline" onClick={onClose} disabled={busy}>
-            Cancelar
+            {t('Cancelar')}
           </button>
         )}
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          {busy ? 'Agregando…' : submitLabel}
+          {busy ? t('Agregando…') : submitLabel}
         </button>
       </div>
     </form>

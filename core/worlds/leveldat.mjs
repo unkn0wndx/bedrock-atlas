@@ -4,6 +4,7 @@
 // seguida de un compound NBT en little-endian.
 
 import { gameVersionFromParts } from './game-version.mjs';
+import { t } from '../i18n/index.mjs';
 
 const TAG = {
   End: 0, Byte: 1, Short: 2, Int: 3, Long: 4, Float: 5, Double: 6,
@@ -19,7 +20,7 @@ class Reader {
     this.decoder = new TextDecoder('utf-8');
   }
   need(n) {
-    if (this.pos + n > this.bytes.length) throw new Error('level.dat truncado o dañado');
+    if (this.pos + n > this.bytes.length) throw new Error(t('level.dat truncado o dañado'));
   }
   u8() { this.need(1); return this.view.getUint8(this.pos++); }
   i8() { this.need(1); return this.view.getInt8(this.pos++); }
@@ -38,7 +39,7 @@ class Reader {
   }
   count() {
     const n = this.i32();
-    if (n < 0) throw new Error('level.dat con un largo negativo');
+    if (n < 0) throw new Error(t('level.dat con un largo negativo'));
     return n;
   }
 
@@ -54,24 +55,24 @@ class Reader {
       case TAG.ByteArray: { const n = this.count(); this.need(n); const a = this.bytes.slice(this.pos, this.pos + n); this.pos += n; return a; }
       case TAG.String: return this.str();
       case TAG.List: {
-        const t = this.u8();
+        const tag = this.u8();
         const n = this.count();
         const out = [];
-        for (let i = 0; i < n; i++) out.push(this.payload(t, depth + 1));
+        for (let i = 0; i < n; i++) out.push(this.payload(tag, depth + 1));
         return out;
       }
       case TAG.Compound: {
         const obj = {};
         for (;;) {
-          const t = this.u8();
-          if (t === TAG.End) return obj;
+          const tag = this.u8();
+          if (tag === TAG.End) return obj;
           const name = this.str();
-          obj[name] = this.payload(t, depth + 1);
+          obj[name] = this.payload(tag, depth + 1);
         }
       }
       case TAG.IntArray: { const n = this.count(); const a = []; for (let i = 0; i < n; i++) a.push(this.i32()); return a; }
       case TAG.LongArray: { const n = this.count(); const a = []; for (let i = 0; i < n; i++) a.push(this.i64()); return a; }
-      default: throw new Error(`Tipo NBT desconocido: ${type}`);
+      default: throw new Error(t('Tipo NBT desconocido: {type}', { type }));
     }
   }
 }
@@ -86,7 +87,7 @@ export function parseLevelDat(bytes) {
   const formatVersion = r.i32();
   r.i32(); // largo del cuerpo; no se confía en él
   const type = r.u8();
-  if (type !== TAG.Compound) throw new Error('level.dat no empieza con un compound NBT');
+  if (type !== TAG.Compound) throw new Error(t('level.dat no empieza con un compound NBT'));
   r.str(); // nombre del compound raíz (vacío)
   return { formatVersion, root: r.payload(TAG.Compound) };
 }
@@ -99,7 +100,7 @@ export function parseLevelDat(bytes) {
  */
 export function readWorldInfo(bytes) {
   const { root } = parseLevelDat(bytes);
-  if (typeof root.RandomSeed !== 'bigint') throw new Error('level.dat sin RandomSeed');
+  if (typeof root.RandomSeed !== 'bigint') throw new Error(t('level.dat sin RandomSeed'));
   return {
     name: typeof root.LevelName === 'string' ? root.LevelName : null,
     seed: root.RandomSeed.toString(),

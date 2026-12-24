@@ -15,6 +15,7 @@ import { DIM_LABELS } from '../../map/structure-types.mjs';
 import FeatureIcon from '../guide/FeatureIcon.jsx';
 import { openFeature } from '../guide/open-feature.js';
 import { savedQuery, searchHome } from './home-search.mjs';
+import { t, tn } from '../../../../core/i18n/index.mjs';
 
 const SEARCH_DELAY_MS = 200;
 const MAX_SAVED = 6;
@@ -96,7 +97,7 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
 
   const toMap = (intent) => onNavigate('map', { intent });
   // Al regresar, lo escrito sigue ahí.
-  const here = { screen: 'home', label: 'Inicio', params: { text } };
+  const here = { screen: 'home', label: t('Inicio'), params: { text } };
   const readMore = (f) => onNavigate('guide', { page: f.id, returnTo: here });
   const pickFeature = (f) => {
     // Una guía del juego, la hoja de teclas y lo que aquí no existe se leen; lo demás, se hace.
@@ -126,13 +127,13 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
   }
 
   const nearestGroup = nearest.length > 0 && (
-    <Group title="Buscar lo más cercano en tu mapa">
+    <Group title={t('Buscar lo más cercano en tu mapa')}>
       {nearest.map((n) => (
         <Row
           key={`${n.kind}-${n.id}`}
           icon={n.kind === 'structure' ? <StructureIcon type={n.id} size={32} /> : <FeatureIcon icon="map" />}
           title={n.label}
-          meta={`${n.kind === 'biome' ? 'Bioma' : 'Estructura'}, ${DIM_LABELS[n.dim]}`}
+          meta={`${n.kind === 'biome' ? t('Bioma') : t('Estructura')}, ${DIM_LABELS()[n.dim]}`}
           onPick={() => toMap(findIntent(n))}
         />
       ))}
@@ -143,13 +144,13 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
     <div className="home-search" ref={boxRef} onKeyDown={onKeyDown} role="search">
       <label className="home-search-field">
         <Icon name="search" size={20} />
-        <span className="visually-hidden">Busca una función, un marcador o unas coordenadas</span>
+        <span className="visually-hidden">{t('Busca una función, un marcador o unas coordenadas')}</span>
         <input
           ref={inputRef}
           type="search"
           className="input"
           value={text}
-          placeholder={phone ? 'Me morí, hierro, 184 -96' : 'Escribe qué te pasó o qué buscas: me morí, hierro, 184 -96'}
+          placeholder={phone ? t('Me morí, hierro, 184 -96') : t('Escribe qué te pasó o qué buscas: me morí, hierro, 184 -96')}
           autoComplete="off"
           spellCheck={false}
           enterKeyHint="go"
@@ -157,42 +158,42 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
         />
       </label>
       <p className="visually-hidden" role="status">
-        {query && saved ? `${total} ${total === 1 ? 'resultado' : 'resultados'}` : ''}
+        {query && saved ? tn(total, '{n} resultado', '{n} resultados') : ''}
       </p>
       {query && (
         <div className="home-results">
           {nearestFirst && nearestGroup}
           {coords && (
-            <Group title="Coordenadas">
-              <Row icon={<FeatureIcon icon="pin" />} title={`Ir a X ${coords.x}, Z ${coords.z}`} meta={`En el mapa de ${world.name}, ${DIM_LABELS[dim]}`} onPick={() => toMap({ type: 'pick', pick: { kind: 'coords', ...coords } })} />
+            <Group title={t('Coordenadas')}>
+              <Row icon={<FeatureIcon icon="pin" />} title={t('Ir a X {x}, Z {z}', { x: coords.x, z: coords.z })} meta={t('En el mapa de {name}, {dimension}', { name: world.name, dimension: DIM_LABELS()[dim] })} onPick={() => toMap({ type: 'pick', pick: { kind: 'coords', ...coords } })} />
             </Group>
           )}
           {topics.length > 0 && (
-            <Group title="En las guías del juego">
-              {topics.map((t) => (
+            <Group title={t('En las guías del juego')}>
+              {topics.map((entry) => (
                 <Row
-                  key={`${t.guide}-${JSON.stringify(t.params)}`}
-                  icon={<FeatureIcon icon={`guide:${t.guide}`} />}
-                  title={t.title}
-                  meta={t.meta}
-                  onPick={() => onNavigate('guide', { page: t.guide, params: { ...t.params }, returnTo: here })}
+                  key={`${entry.guide}-${JSON.stringify(entry.params)}`}
+                  icon={<FeatureIcon icon={`guide:${entry.guide}`} />}
+                  title={entry.title}
+                  meta={entry.meta}
+                  onPick={() => onNavigate('guide', { page: entry.guide, params: { ...entry.params }, returnTo: here })}
                 />
               ))}
             </Group>
           )}
           {features.length > 0 && (
-            <Group title="Qué puedes hacer">
+            <Group title={t('Qué puedes hacer')}>
               {features.map((f) => (
                 <Row
                   key={f.id}
                   icon={<FeatureIcon icon={f.icon} />}
                   title={f.title}
-                  meta={featureAvailable(f, caps) ? f.summary : `Solo en la PC. ${f.summary}`}
+                  meta={featureAvailable(f, caps) ? f.summary : t('Solo en la PC. {summary}', { summary: f.summary })}
                   onPick={() => pickFeature(f)}
                   more={
                     f.steps.length > 0 && featureAvailable(f, caps) ? (
-                      <button type="button" className="btn-link home-how" aria-label={`Cómo se usa: ${f.title}`} onClick={() => readMore(f)}>
-                        Cómo se usa
+                      <button type="button" className="btn-link home-how" aria-label={t('Cómo se usa: {title}', { title: f.title })} onClick={() => readMore(f)}>
+                        {t('Cómo se usa')}
                       </button>
                     ) : null
                   }
@@ -201,22 +202,22 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
             </Group>
           )}
           {saved?.length > 0 && (
-            <Group title={`Lo que anotaste en ${world.name}`}>
+            <Group title={t('Lo que anotaste en {name}', { name: world.name })}>
               {saved.map((r) => (
                 <Row
                   key={`${r.kind}-${r.markerId ?? r.type}-${r.dim}-${r.x}-${r.z}`}
                   icon={r.kind === 'marker' ? <MarkerChip marker={r} size={32} /> : <StructureIcon type={r.type} size={32} />}
                   title={resultTitle(r)}
-                  meta={`${DIM_LABELS[r.dim] ?? r.dim}, X ${r.x}, Z ${r.z}${r.snippet ? `. ${r.snippet}` : ''}`}
+                  meta={`${DIM_LABELS()[r.dim] ?? r.dim}, X ${r.x}, Z ${r.z}${r.snippet ? `. ${r.snippet}` : ''}`}
                   onPick={() => toMap({ type: 'pick', pick: r })}
                 />
               ))}
             </Group>
           )}
           {!nearestFirst && nearestGroup}
-          {error && <p className="home-empty">No se pudo buscar en tus marcadores y notas: {error}</p>}
+          {error && <p className="home-empty">{t('No se pudo buscar en tus marcadores y notas: {error}', { error })}</p>}
           {!error && saved && !total && (
-            <p className="home-empty">Nada con «{query}». Prueba con otra palabra: algo que te pasó, el nombre de un marcador, una estructura o unas coordenadas.</p>
+            <p className="home-empty">{t('Nada con «{query}». Prueba con otra palabra: algo que te pasó, el nombre de un marcador, una estructura o unas coordenadas.', { query })}</p>
           )}
         </div>
       )}

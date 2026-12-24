@@ -324,7 +324,7 @@ test('el aro del grupo reparte los estados en el orden de la leyenda', () => {
 test('el aro del grupo usa los mismos colores de estado que los pines', () => {
   const tokens = readFileSync(new URL('../styles/tokens.css', import.meta.url), 'utf8');
   const pins = readFileSync(new URL('./pins.css', import.meta.url), 'utf8');
-  for (const { key } of STATUS_INFO) {
+  for (const { key } of STATUS_INFO()) {
     const pin = new RegExp(`\\[data-status='${key}'\\][^}]*--st-ring:\\s*(#[0-9a-f]{6})`, 'i').exec(tokens)?.[1];
     const ring = new RegExp(`--ring-${key}:\\s*(#[0-9a-f]{6})`, 'i').exec(pins)?.[1];
     assert.ok(pin && ring, key);

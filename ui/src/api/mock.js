@@ -10,6 +10,7 @@ import { BACKUP_KINDS, DIMENSIONS, MARKER_CATEGORIES, PLATFORMS, STRUCTURE_STATU
 import {
   buildWorldFile,
   importedWorldName,
+  isAnnotatedMark,
   isNewer,
   parseWorldFile,
   planImport,
@@ -37,6 +38,7 @@ import {
   syncFileName,
   withConflicts,
 } from '../../../core/sync/index.mjs';
+import { LANGUAGE_CHOICES } from '../../../core/i18n/languages.mjs';
 import { normalizeGameVersion } from '../../../core/worlds/game-version.mjs';
 import { genForGame, loadGenVersions } from './generations.js';
 import { encodePng } from './png.js';
@@ -531,7 +533,7 @@ export function createMockAtlas(options = {}) {
         return {
           world: withStats(target),
           mode,
-          added: { marks: plan.marks.insert.length, markers: plan.markers.insert.length, snapshots: plan.snapshots.insert.length },
+          added: { marks: plan.marks.insert.filter(isAnnotatedMark).length, markers: plan.markers.insert.length, snapshots: plan.snapshots.insert.length },
           updated: { marks: plan.marks.update.length, markers: plan.markers.update.length },
           safetyBackupId: safety.id,
         };
@@ -695,12 +697,12 @@ export function createMockAtlas(options = {}) {
         const target = backups.find((b) => b.id === id);
         if (!target) throw new Error('No encontramos ese respaldo.');
         const safety = makeBackup('pre-restore');
-        const keepSettings = state.settings; // los ajustes de esta PC no viajan en el respaldo
+        const { backupFolder, syncFolder, deviceName } = state.settings; // lo de esta PC no cambia al restaurar
         // Lo que ya estaba borrado no vuelve a borrar lo que trae el respaldo (ADR 0009).
         const revive = reviveRecord(state.deleted, sync.revive);
         state = { aliases: {}, ...clone(target.data) };
         state.deleted ??= emptyDeleted();
-        state.settings = keepSettings;
+        state.settings = { ...state.settings, backupFolder, syncFolder, deviceName };
         state.backupStatus = { lastBackupAt: safety.createdAt, lastResult: 'ok', lastError: null };
         sync.revive = revive;
         return { safetyBackupId: safety.id };
@@ -733,6 +735,9 @@ export function createMockAtlas(options = {}) {
             case 'theme':
               if (!THEMES.includes(value)) throw new Error(`Tema desconocido: "${value}".`);
               break;
+            case 'language':
+              if (!LANGUAGE_CHOICES.includes(value)) throw new Error(`Idioma desconocido: "${value}".`);
+              break;
             case 'backupSchedule':
               if (!SETTINGS_SCHEDULES.includes(value)) throw new Error(`Frecuencia desconocida: "${value}".`);
               break;
@@ -745,6 +750,7 @@ export function createMockAtlas(options = {}) {
             case 'showUnreliable':
             case 'showChunkGrid':
             case 'showSlimeChunks':
+            case 'showTerrain':
             case 'checkUpdates':
               if (typeof value !== 'boolean') throw new Error(`El ajuste "${key}" debe ser sí o no.`);
               break;
@@ -872,12 +878,14 @@ function emptyState() {
 function defaultSettings() {
   return {
     theme: 'dark',
+    language: 'system',
     backupFolder: 'C:\\Users\\Usuario\\OneDrive\\Bedrock Atlas\\Respaldos',
     backupSchedule: 'daily-on-close',
     backupKeep: 30,
     showUnreliable: false,
     showChunkGrid: true,
     showSlimeChunks: false,
+    showTerrain: false,
     checkUpdates: true,
     syncFolder: null,
     deviceName: 'Este dispositivo',

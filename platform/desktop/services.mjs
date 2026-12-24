@@ -73,7 +73,7 @@ import {
 } from './database.mjs';
 import { assertOutsideGameFolder, isInside } from './folders.mjs';
 import { detectLocalWorlds } from './local-worlds.mjs';
-import { DB_FILE, DEVICE_SETTINGS, LAST_SEQ_KEY, STATUS_KEYS, damagedFolder, localBackupFolder, saveDeviceSettings } from './recovery.mjs';
+import { DB_FILE, DEVICE_SETTINGS, LAST_SEQ_KEY, STATUS_KEYS, damagedFolder, hasDeviceSettings, localBackupFolder, saveDeviceSettings } from './recovery.mjs';
 import {
   WRITE_RETRIES,
   loadDeviceId,
@@ -86,6 +86,7 @@ import {
   writeOwnFile,
   writeTextAtomic,
 } from './sync-folder.mjs';
+import { t } from '../../core/i18n/index.mjs';
 
 export { DB_FILE };
 
@@ -163,7 +164,7 @@ export async function createServices({
   ignoreDamage = false,
   google = null,
 } = /** @type {any} */ ({})) {
-  if (!dataDir) throw new Error('Falta la carpeta de datos de la app');
+  if (!dataDir) throw new Error(t('Falta la carpeta de datos de la app'));
   const dir = resolve(dataDir);
   mkdirSync(dir, { recursive: true });
   const dbPath = join(dir, DB_FILE);
@@ -171,7 +172,7 @@ export async function createServices({
   const latestSchema = migrations[migrations.length - 1].version;
   const timing = { ...SYNC_TIMING, ...syncTiming };
   const deviceId = loadDeviceId(dir);
-  const settingsDefaults = { backupFolder: defaultFolder, deviceName: cleanDeviceName(hostName, 'Esta PC') };
+  const settingsDefaults = { backupFolder: defaultFolder, deviceName: cleanDeviceName(hostName, t('Esta PC')) };
 
   /** @type {import('node:sqlite').DatabaseSync|null} */
   let db = null;
@@ -206,7 +207,7 @@ export async function createServices({
   }
 
   const r = () => {
-    if (!repos) throw new Error('La base de datos está cerrada');
+    if (!repos) throw new Error(t('La base de datos está cerrada'));
     return repos;
   };
 
@@ -249,14 +250,14 @@ export async function createServices({
       const damaged = isDamagedError(error);
       if (damaged) noteDamage(rep);
       const why = damaged
-        ? 'Una parte de tus datos está dañada y ya no se pueden respaldar. Cierra Bedrock Atlas y vuelve a abrirlo: te va a ofrecer restaurar el último respaldo sano.'
+        ? t('Una parte de tus datos está dañada y ya no se pueden respaldar. Cierra Bedrock Atlas y vuelve a abrirlo: te va a ofrecer restaurar el último respaldo sano.')
         : readableDbError(error).message;
       try {
         rep.meta.setMany({ 'backup.last_result': 'error', 'backup.last_error': why });
       } catch {
         // sin espacio tampoco se puede anotar: lo que importa es el error de abajo
       }
-      throw new Error(damaged ? why : `No se pudo hacer el respaldo en ${target}: ${why}`, { cause: error });
+      throw new Error(damaged ? why : t('No se pudo hacer el respaldo en {target}: {why}', { target, why }), { cause: error });
     }
     summaryCache.set(file.path, { sizeBytes: file.sizeBytes, mtimeMs: file.mtimeMs, summary });
     rep.meta.setMany({
@@ -265,12 +266,13 @@ export async function createServices({
       'backup.last_error': null,
       [LAST_SEQ_KEY]: seq,
     });
-    if (kind === 'auto') rotate(target, settings.backupKeep);
+    if (kind === 'auto') rotate(target, settings.backupKeep, file.id);
     return toBackup(file, summary);
   }
 
-  function rotate(folder, keep) {
-    for (const id of backupsToRotate(listBackupFiles(folder), keep, deviceId)) {
+  /** Borra los automáticos que sobran. `made`: el que se acaba de hacer. */
+  function rotate(folder, keep, made) {
+    for (const id of backupsToRotate(listBackupFiles(folder), keep, deviceId, made)) {
       const path = join(folder, id);
       try {
         rmSync(path);
@@ -364,9 +366,11 @@ export async function createServices({
     try {
       openReplaced();
     } catch {
-      return `Cierra Bedrock Atlas y vuelve a abrirlo.${safetyPath ? ` Hay una copia de todo como estaba en ${safetyPath}.` : ''}`;
+      return safetyPath
+        ? t('Cierra Bedrock Atlas y vuelve a abrirlo. Hay una copia de todo como estaba en {path}.', { path: safetyPath })
+        : t('Cierra Bedrock Atlas y vuelve a abrirlo.');
     }
-    return same ? 'Tus datos quedaron como estaban.' : 'Lo que tenías antes está en el respaldo «Antes de restaurar».';
+    return same ? t('Tus datos quedaron como estaban.') : t('Lo que tenías antes está en el respaldo «Antes de restaurar».');
   }
 
   async function restore(id) {
@@ -374,9 +378,9 @@ export async function createServices({
     const folder = rep.settings.get().backupFolder;
     const source = backupFilePath(folder, id);
     const info = inspectDatabaseFile(source, { check: true });
-    if (info.schemaVersion < 1) throw new Error('Ese archivo no es un respaldo de Bedrock Atlas');
+    if (info.schemaVersion < 1) throw new Error(t('Ese archivo no es un respaldo de Bedrock Atlas'));
     if (info.schemaVersion > latestSchema) {
-      throw new Error('Ese respaldo es de una versión más nueva de la app. Actualízala para poder restaurarlo.');
+      throw new Error(t('Ese respaldo es de una versión más nueva de la app. Actualízala para poder restaurarlo.'));
     }
 
     const safety = await makeBackup('pre-restore');
@@ -396,9 +400,10 @@ export async function createServices({
       openReplaced();
     } catch (error) {
       const why = isFileBusy(error)
-        ? 'otro programa tiene abierto el archivo de tus datos (atlas.db). Ciérralo y vuelve a intentarlo'
-        : readableDbError(error).message;
-      throw new Error(`No se pudo restaurar el respaldo: ${why.replace(/\.$/, '')}. ${goBack(replaced ? safetyPath : null)}`, { cause: error });
+        ? t('Otro programa tiene abierto el archivo de tus datos (atlas.db). Ciérralo y vuelve a intentarlo.')
+        : readableDbError(error).message.replace(/[^.]$/, '$&.');
+      // Tres frases completas: qué falló, por qué y cómo quedaron los datos.
+      throw new Error([t('No se pudo restaurar el respaldo.'), why, goBack(replaced ? safetyPath : null)].join(' '), { cause: error });
     }
 
     const restored = r();
@@ -471,6 +476,9 @@ export async function createServices({
   async function open() {
     rmSync(`${dbPath}.restore`, { force: true }); // de una restauración que se cortó a la mitad
     discardTrial();
+    // Sin atlas.db pero con los ajustes de esta PC al lado, no es una instalación nueva: abrirla vacía
+    // escondería los respaldos y dejaría vacío su archivo de sincronización.
+    if (!existsSync(dbPath) && hasDeviceSettings(dir)) throw new DamagedDatabaseError(t('No está el archivo de tus datos (atlas.db).'), { missing: true });
     assertDatabaseHeader(dbPath);
     /** @type {import('node:sqlite').DatabaseSync|null} */
     let conn = null;
@@ -750,13 +758,15 @@ export async function createServices({
     const read = (w) => (w.sourceFolder ? seen.get(w.sourceFolder.toLowerCase()) : undefined);
     const isNewer = (w) => read(w) !== undefined && (!w.gameVersion || compareVersions(read(w), w.gameVersion) > 0);
     const outdated = () => r().worlds.list().filter(isNewer);
-    const waitsForGoogle = await exclusive(async () => background && onGoogle() && !cloud.status().lastSyncAt && outdated().length > 0);
+    const unsynced = () => background && (onGoogle() ? !cloud.status().lastSyncAt : Boolean(syncConf.folder) && !sync.lastSyncAt);
+    const waitsForGoogle = await exclusive(async () => onGoogle() && unsynced() && outdated().length > 0);
     if (waitsForGoogle) await cloud.now(); // fuera de la cola: la toma para unir
     return exclusive(async () => {
       if (!outdated().length) return;
       // Anotarla deja a este mundo como el editado más recientemente. Si todavía no llega lo de
       // los otros dispositivos, un nombre cambiado allá se perdería: primero se sincroniza.
-      if (background && syncConf.folder && !sync.lastSyncAt) await syncOnce();
+      if (!onGoogle() && unsynced()) await syncOnce();
+      if (unsynced()) return; // no se pudo (sin internet, por ejemplo): se anota la próxima vez que se busquen
       for (const w of outdated()) r().worlds.update(w.id, { gameVersion: read(w) });
       writeSoon();
     });
@@ -765,10 +775,10 @@ export async function createServices({
   // ---------------------------------------------------------------- motor
 
   async function assertGenVersion(name) {
-    if (typeof name !== 'string' || !name) throw new Error('Falta la versión de generación');
+    if (typeof name !== 'string' || !name) throw new Error(t('Falta la versión de generación'));
     const engine = await getEngine();
     if (!engine.versions.some((v) => v.name === name)) {
-      throw new Error(`La generación "${name}" no existe. Elige una de la lista.`);
+      throw new Error(t('La generación "{name}" no existe. Elige una de la lista.', { name }));
     }
   }
 
@@ -780,7 +790,7 @@ export async function createServices({
     const unknown = used.find((v) => !known.has(v));
     if (unknown) {
       throw new Error(
-        `Lo hizo una versión más nueva de la app: usa la generación ${unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas para importarlo.`,
+        t('Lo hizo una versión más nueva de la app: usa la generación {unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas para importarlo.', { unknown }),
       );
     }
   }
@@ -814,8 +824,8 @@ export async function createServices({
 
       add: (input) =>
         afterChange(exclusive(async () => {
-          if (!isObject(input)) throw new Error('Mundo: faltan los datos');
-          if (input.seed == null || String(input.seed).trim() === '') throw new Error('Falta la semilla');
+          if (!isObject(input)) throw new Error(t('Mundo: faltan los datos'));
+          if (input.seed == null || String(input.seed).trim() === '') throw new Error(t('Falta la semilla'));
           const engine = await getEngine();
           const seed = toSeed(input.seed).toString();
           let genVersion = input.genVersion;
@@ -834,7 +844,7 @@ export async function createServices({
         afterChange(exclusive(async () => {
           const rep = r();
           const world = rep.worlds.get(id);
-          if (!world) throw new Error('No existe ese mundo');
+          if (!world) throw new Error(t('No existe ese mundo'));
           if (isObject(patch) && patch.genVersion !== undefined && patch.genVersion !== world.genVersion) {
             await assertGenVersion(patch.genVersion);
             await makeBackup('pre-gen-change');
@@ -849,7 +859,7 @@ export async function createServices({
           try {
             await makeBackup('pre-delete');
           } catch (error) {
-            throw new Error(`No se borró «${world.name}»: antes de borrar un mundo se guarda un respaldo y no se pudo. ${error.message}`, { cause: error });
+            throw new Error(t('No se borró «{name}»: antes de borrar un mundo se guarda un respaldo y no se pudo. {message}', { name: world.name, message: error.message }), { cause: error });
           }
           r().worlds.remove(id);
         })),
@@ -887,16 +897,16 @@ export async function createServices({
         afterChange(exclusive(async () => {
           const rep = r();
           if (!isObject(options) || !['new', 'merge'].includes(options.mode)) {
-            throw new Error('Elige si el archivo se agrega como mundo nuevo o se une con uno tuyo');
+            throw new Error(t('Elige si el archivo se agrega como mundo nuevo o se une con uno tuyo'));
           }
           // Primero todo lo que puede fallar sin tocar nada: el archivo y el mundo destino.
           const file = readWorldFileAt(filePath);
           await assertKnownGenVersions(file);
           if (options.mode === 'merge') {
             const target = rep.worlds.get(options.targetWorldId);
-            if (!target) throw new Error('No existe el mundo con el que quieres unir el archivo');
+            if (!target) throw new Error(t('No existe el mundo con el que quieres unir el archivo'));
             if (target.seed !== file.world.seed) {
-              throw new Error(`No se puede unir con «${target.name}»: tiene otra semilla. Solo se unen mundos con la misma semilla.`);
+              throw new Error(t('No se puede unir con «{name}»: tiene otra semilla. Solo se unen mundos con la misma semilla.', { name: target.name }));
             }
           }
           // Respaldo de todo antes de cambiar nada; nunca se borra solo (no rota).
@@ -905,7 +915,7 @@ export async function createServices({
           try {
             result = rep.transfer.importFile(file, { mode: options.mode, targetWorldId: options.targetWorldId ?? null });
           } catch (error) {
-            throw new Error(`No se pudo importar el archivo (${lowerFirst(error.message)}). Tus datos quedaron como estaban.`);
+            throw new Error(t('No se pudo importar el archivo ({message}). Tus datos quedaron como estaban.', { message: error.message }));
           }
           return {
             world: rep.worlds.get(result.worldId),
@@ -969,7 +979,7 @@ export async function createServices({
       list: () => exclusive(async () => listBackups(r().settings.get().backupFolder)),
       create: (kind = 'manual') =>
         exclusive(async () => {
-          if (!BACKUP_KINDS.includes(kind)) throw new Error(`Tipo de respaldo no válido: "${kind}"`);
+          if (!BACKUP_KINDS.includes(kind)) throw new Error(t('Tipo de respaldo no válido: "{kind}"', { kind }));
           r();
           return makeBackup(kind);
         }),
@@ -989,14 +999,14 @@ export async function createServices({
         if (onGoogle()) await cloud.now();
         else {
           await exclusive(async () => {
-            if (!syncConf.folder) throw new Error('La sincronización está apagada: primero conecta Google o elige una carpeta.');
+            if (!syncConf.folder) throw new Error(t('La sincronización está apagada: primero conecta Google o elige una carpeta.'));
             await syncOnce();
           });
         }
         return syncStatus();
       },
       connectGoogle: async () => {
-        if (!google) throw new Error('Esta versión de la app no se puede conectar con Google. Usa una carpeta compartida.');
+        if (!google) throw new Error(t('Esta versión de la app no se puede conectar con Google. Usa una carpeta compartida.'));
         return (await google.connect()) ? GOOGLE_PLACE : null;
       },
     },
@@ -1011,12 +1021,12 @@ export async function createServices({
           }
           if (isObject(patch) && patch.backupFolder !== undefined) {
             const folder = typeof patch.backupFolder === 'string' ? patch.backupFolder.trim() : '';
-            if (!folder || !isAbsolute(folder)) throw new Error('Elige una carpeta completa para los respaldos');
+            if (!folder || !isAbsolute(folder)) throw new Error(t('Elige una carpeta completa para los respaldos'));
             assertOutsideGameFolder(folder, env);
             try {
               mkdirSync(folder, { recursive: true });
             } catch (error) {
-              throw new Error(`No se pudo usar esa carpeta: ${error.message}`);
+              throw new Error(t('No se pudo usar esa carpeta: {message}', { message: error.message }));
             }
           }
           const settings = r().settings.set(patch);
@@ -1104,20 +1114,18 @@ export async function createServices({
 
 // ---------------------------------------------------------------- archivos .atlas.json
 
-const lowerFirst = (text) => (text ? text.charAt(0).toLowerCase() + text.slice(1) : text);
-
 /**
  * Ruta final del archivo a exportar: completa, con la extensión y nunca dentro de la
  * carpeta del juego. Si al agregar la extensión el nombre choca con un archivo que ya
  * existe, se usa "nombre (2).atlas.json": el diálogo solo confirmó pisar el que se eligió.
  */
 function exportTarget(filePath, env) {
-  if (typeof filePath !== 'string' || !filePath.trim()) throw new Error('Falta dónde guardar el archivo');
+  if (typeof filePath !== 'string' || !filePath.trim()) throw new Error(t('Falta dónde guardar el archivo'));
   const chosen = filePath.trim();
-  if (!isAbsolute(chosen)) throw new Error('Elige la carpeta completa donde guardar el archivo');
+  if (!isAbsolute(chosen)) throw new Error(t('Elige la carpeta completa donde guardar el archivo'));
   let target = resolve(withWorldFileExtension(chosen));
   assertOutsideGameFolder(target, env);
-  if (!existsSync(dirname(target))) throw new Error(`No existe la carpeta ${dirname(target)}`);
+  if (!existsSync(dirname(target))) throw new Error(t('No existe la carpeta {target}', { target: dirname(target) }));
   if (target !== resolve(chosen)) {
     const base = target.slice(0, -WORLD_FILE_EXTENSION.length);
     for (let n = 2; existsSync(target); n++) target = `${base} (${n})${WORLD_FILE_EXTENSION}`;
@@ -1131,35 +1139,35 @@ function exportTarget(filePath, env) {
  */
 function syncFolderTarget(value, { env, dataDir }) {
   const chosen = value.trim();
-  if (!chosen || !isAbsolute(chosen)) throw new Error('Elige una carpeta completa para sincronizar');
+  if (!chosen || !isAbsolute(chosen)) throw new Error(t('Elige una carpeta completa para sincronizar'));
   const folder = resolve(chosen);
   assertOutsideGameFolder(folder, env);
-  if (isInside(folder, dataDir)) throw new Error('Elige una carpeta fuera de los datos de la app, por ejemplo una de OneDrive o Google Drive.');
+  if (isInside(folder, dataDir)) throw new Error(t('Elige una carpeta fuera de los datos de la app, por ejemplo una de OneDrive o Google Drive.'));
   try {
     mkdirSync(folder, { recursive: true }); // solo aquí se crea: si falta después, es que se movió (ADR 0014)
   } catch (error) {
-    throw new Error('No se pudo usar esa carpeta. Elige otra donde puedas guardar archivos.', { cause: error });
+    throw new Error(t('No se pudo usar esa carpeta. Elige otra donde puedas guardar archivos.'), { cause: error });
   }
   return folder;
 }
 
 /** Lee y valida un .atlas.json. Solo lee: nunca escribe ni mueve el archivo. */
 function readWorldFileAt(filePath) {
-  if (typeof filePath !== 'string' || !filePath.trim()) throw new Error('Falta el archivo');
+  if (typeof filePath !== 'string' || !filePath.trim()) throw new Error(t('Falta el archivo'));
   const path = resolve(filePath.trim());
   let st;
   try {
     st = statSync(path);
   } catch {
-    throw new Error('No se encontró el archivo. Puede que se haya movido o borrado.');
+    throw new Error(t('No se encontró el archivo. Puede que se haya movido o borrado.'));
   }
-  if (!st.isFile()) throw new Error('Eso no es un archivo');
-  if (st.size > WORLD_FILE_MAX_BYTES) throw new Error('El archivo es demasiado grande para ser de Bedrock Atlas.');
+  if (!st.isFile()) throw new Error(t('Eso no es un archivo'));
+  if (st.size > WORLD_FILE_MAX_BYTES) throw new Error(t('El archivo es demasiado grande para ser de Bedrock Atlas.'));
   let bytes;
   try {
     bytes = readFileSync(path);
   } catch (error) {
-    throw new Error(`No se pudo leer el archivo: ${error.message}`);
+    throw new Error(t('No se pudo leer el archivo: {message}', { message: error.message }));
   }
   return parseWorldFile(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
 }

@@ -10,6 +10,7 @@ import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { findIntent } from '../../map/map-intent.mjs';
 import FeatureIcon, { FeatureSlot } from '../guide/FeatureIcon.jsx';
 import { byDay, pendingStructures, recentActivity } from './home-data.mjs';
+import { perLanguage, t } from '../../../../core/i18n/index.mjs';
 
 const MAX_PENDING = 3;
 
@@ -71,8 +72,8 @@ export function PendingCard({ marks, place, onShow }) {
   return (
     <Card
       id="inicio-falta"
-      title="Te falta completar"
-      note={!list.length ? 'Cuando marques una estructura como Encontrada, sale aquí hasta que la completes.' : list.some((p) => p.travel) ? (me ? 'Desde donde dijiste que estás.' : 'Desde donde dejaste el mapa.') : null}
+      title={t('Te falta completar')}
+      note={!list.length ? t('Cuando marques una estructura como Encontrada, sale aquí hasta que la completes.') : list.some((p) => p.travel) ? (me ? t('Desde donde dijiste que estás.') : t('Desde donde dejaste el mapa.')) : null}
     >
       {list.length > 0 && (
         <ul className="home-rows">
@@ -90,7 +91,7 @@ export function PendingCard({ marks, place, onShow }) {
             setAll(true);
           }}
         >
-          Ver {rest} más
+          {t('Ver {rest} más', { rest })}
         </button>
       )}
     </Card>
@@ -101,7 +102,7 @@ export function PendingCard({ marks, place, onShow }) {
 export function RecentCard({ world, marks, markers, onShow }) {
   const days = byDay(recentActivity({ world, marks, markers }));
   return (
-    <Card id="inicio-ultimo" title="Lo último que hiciste">
+    <Card id="inicio-ultimo" title={t('Lo último que hiciste')}>
       {days.map((day) => (
         <div key={day.label} className="home-day">
           <h3 className="home-day-title">{day.label}</h3>
@@ -122,18 +123,18 @@ export function RecentCard({ world, marks, markers, onShow }) {
 }
 
 /** Lo primero que conviene hacer en un mundo sin nada anotado. */
-const FIRST_STEPS = [
-  { id: 'add-marker', title: 'Guarda dónde está tu casa', meta: 'Con un marcador no la pierdes.', intent: { type: 'marker', initial: { category: 'base' } } },
-  { id: 'nearest', title: 'Busca la aldea más cercana', meta: 'Desde el centro de tu mapa.', intent: findIntent({ kind: 'structure', id: 'village', dim: 'overworld' }) },
-  { id: 'here', title: 'Di dónde estás', meta: 'Te dice hacia dónde caminar.', intent: { type: 'tool', tool: 'here' } },
-];
+const FIRST_STEPS = perLanguage(() => [
+  { id: 'add-marker', title: t('Guarda dónde está tu casa'), meta: t('Con un marcador no la pierdes.'), intent: { type: 'marker', initial: { category: 'base' } } },
+  { id: 'nearest', title: t('Busca la aldea más cercana'), meta: t('Desde el centro de tu mapa.'), intent: findIntent({ kind: 'structure', id: 'village', dim: 'overworld' }) },
+  { id: 'here', title: t('Di dónde estás'), meta: t('Te dice hacia dónde caminar.'), intent: { type: 'tool', tool: 'here' } },
+]);
 
 /** @param {{ onIntent: (intent: object) => void }} props */
 export function StartCard({ onIntent }) {
   return (
-    <Card id="inicio-empezar" title="Para empezar">
+    <Card id="inicio-empezar" title={t('Para empezar')}>
       <ul className="home-rows">
-        {FIRST_STEPS.map((s) => (
+        {FIRST_STEPS().map((s) => (
           <Row key={s.id} icon={<FeatureIcon icon={featureOf(s.id).icon} />} title={s.title} meta={s.meta} onPick={() => onIntent(s.intent)} />
         ))}
       </ul>
@@ -141,20 +142,20 @@ export function StartCard({ onIntent }) {
   );
 }
 
-const GAME_GUIDES = featuresByCategory().find((c) => c.id === 'guides').features;
+const gameGuides = () => featuresByCategory().find((c) => c.id === 'guides').features;
 
 /** @param {{ onOpen: (id: string) => void, onAll: () => void }} props */
 export function GuidesCard({ onOpen, onAll }) {
   return (
     <section className="home-card" aria-labelledby="inicio-guias">
       <div className="home-card-head">
-        <h2 id="inicio-guias">Guías del juego</h2>
+        <h2 id="inicio-guias">{t('Guías del juego')}</h2>
         <button type="button" className="btn-link home-more" onClick={onAll}>
-          Ver toda la Guía
+          {t('Ver toda la Guía')}
         </button>
       </div>
       <ul className="home-guides">
-        {GAME_GUIDES.map((g) => (
+        {gameGuides().map((g) => (
           <li key={g.id}>
             <button type="button" className="slot-item" title={g.summary} data-feature={g.id} onClick={() => onOpen(g.id)}>
               <FeatureSlot icon={g.icon} />

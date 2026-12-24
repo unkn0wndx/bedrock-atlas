@@ -26,9 +26,10 @@ import {
   toggleNeed,
   whatCanIBrew,
 } from './index.mjs';
+import { perLanguage } from '../../i18n/index.mjs';
 
 /** Todo lo que se puede preparar: cada efecto con sus variantes y sus tres formas. */
-const EVERYTHING = EFFECTS.flatMap((e) => STRENGTHS.filter((s) => hasVariant(e.id, s)).flatMap((strength) => FORMS.map((form) => ({ effect: e.id, strength, form }))));
+const EVERYTHING = perLanguage(() => EFFECTS().flatMap((e) => STRENGTHS.filter((s) => hasVariant(e.id, s)).flatMap((strength) => FORMS.map((form) => ({ effect: e.id, strength, form })))));
 const nameOf = (w) => `${w.effect} ${w.strength} ${w.form}`;
 
 const IDS = [
@@ -37,7 +38,7 @@ const IDS = [
 ];
 
 test('están los veinte efectos, cada uno con lo que pide la otra guía', () => {
-  assert.deepEqual(EFFECTS.map((e) => e.id).sort(), [...IDS].sort());
+  assert.deepEqual(EFFECTS().map((e) => e.id).sort(), [...IDS].sort());
   for (const id of IDS) {
     const info = potionInfo(id);
     assert.equal(info.id, id);
@@ -50,29 +51,29 @@ test('están los veinte efectos, cada uno con lo que pide la otra guía', () => 
 
 test('cada receta usa ingredientes y pociones que existen, y no hay dos con la misma base e ingrediente', () => {
   const seen = new Set();
-  for (const [base, ingredient, result] of RECIPES) {
+  for (const [base, ingredient, result] of RECIPES()) {
     const where = `${base} + ${ingredient}`;
-    assert.ok(Object.hasOwn(INGREDIENTS, ingredient), where);
-    for (const p of [base, result]) assert.ok(Object.hasOwn(BASES, p) || parsePotionId(p), `${where}: ${p}`);
+    assert.ok(Object.hasOwn(INGREDIENTS(), ingredient), where);
+    for (const p of [base, result]) assert.ok(Object.hasOwn(BASES(), p) || parsePotionId(p), `${where}: ${p}`);
     assert.ok(!seen.has(where), `repetida: ${where}`);
     seen.add(where);
   }
   // Las 74 que publica Mojang en la 26.70, menos las dos que cambian la forma (pólvora y aliento
   // de dragón) y la de la mundana larga, que no se consigue en Supervivencia.
-  assert.equal(RECIPES.length, 71);
+  assert.equal(RECIPES().length, 71);
 });
 
 test('todo ingrediente sirve para algo y dice de dónde sale', () => {
-  const used = new Set([...RECIPES.map((r) => r[1]), 'gunpowder', 'dragon_breath']);
-  assert.deepEqual([...used].sort(), [...INGREDIENT_IDS].sort());
-  for (const [id, i] of Object.entries(INGREDIENTS)) {
+  const used = new Set([...RECIPES().map((r) => r[1]), 'gunpowder', 'dragon_breath']);
+  assert.deepEqual([...used].sort(), [...INGREDIENT_IDS()].sort());
+  for (const [id, i] of Object.entries(INGREDIENTS())) {
     assert.equal(i.id, id);
     assert.ok(i.label && i.from.endsWith('.'), id);
   }
 });
 
 test('todas las combinaciones se preparan desde agua, y los pasos van encadenados', () => {
-  for (const what of EVERYTHING) {
+  for (const what of EVERYTHING()) {
     const plan = potionNeeds({ ...what, version: '26.70' });
     const where = nameOf(what);
     assert.ok(plan, where);
@@ -84,14 +85,14 @@ test('todas las combinaciones se preparan desde agua, y los pasos van encadenado
       const known = formStep
         ? (s.ingredient === 'gunpowder' && s.base.form === 'drink' && s.result.form === 'splash') ||
           (s.ingredient === 'dragon_breath' && s.base.form === 'splash' && s.result.form === 'lingering')
-        : RECIPES.some(([b, i, r]) => b === s.base.potion && i === s.ingredient && r === s.result.potion);
+        : RECIPES().some(([b, i, r]) => b === s.base.potion && i === s.ingredient && r === s.result.potion);
       assert.ok(known, `${where}: ${s.base.potion} + ${s.ingredient}`);
     }
   }
 });
 
 test('las cantidades cuadran con las tandas para cualquier número de botellas', () => {
-  for (const what of EVERYTHING) {
+  for (const what of EVERYTHING()) {
     for (let bottles = 1; bottles <= 27; bottles++) {
       const plan = potionNeeds({ ...what, bottles, version: '26.70' });
       const where = `${nameOf(what)} × ${bottles}`;
@@ -143,7 +144,7 @@ test('lo que se arma en la mesa dice cuánto pide en total', () => {
 });
 
 test('Lentitud y Daño se preparan de dos formas; lo demás, de una', () => {
-  for (const { id } of EFFECTS) {
+  for (const { id } of EFFECTS()) {
     const plan = potionNeeds({ effect: id, version: '26.70' });
     const two = { slowness: ['sugar', 'rabbit_foot'], harming: ['spider_eye', 'glistering_melon_slice'] }[id];
     assert.deepEqual(two ? plan.ways.map((w) => w.via) : plan.ways.length, two ?? 1, id);
@@ -154,7 +155,7 @@ test('Lentitud y Daño se preparan de dos formas; lo demás, de una', () => {
 });
 
 test('en Bedrock la Fuerza se vuelve Debilidad y las bases también dan Debilidad', () => {
-  const eye = Object.fromEntries(RECIPES.filter((r) => r[1] === 'fermented_spider_eye').map(([b, , r]) => [b, r]));
+  const eye = Object.fromEntries(RECIPES().filter((r) => r[1] === 'fermented_spider_eye').map(([b, , r]) => [b, r]));
   for (const base of ['water', 'awkward', 'mundane', 'thick', 'strength', 'strong_strength']) assert.equal(eye[base], 'weakness', base);
   assert.equal(eye.long_strength, 'long_weakness');
   assert.equal(eye.strong_swiftness, undefined, 'la Rapidez II no se puede cambiar');
@@ -175,7 +176,7 @@ test('lo que no existe en esa versión no se puede preparar', () => {
   assert.equal(potionNeeds({ effect: 'freezing', strength: 'long', version: '1.26.70' }).experiment, false);
   assert.equal(potionNeeds({ effect: 'healing', strength: 'long' }), null);
   assert.equal(potionNeeds({ effect: 'luck' }), null);
-  assert.deepEqual([...POTION_MILESTONES], ['26.70', '26.60', '1.21', '1.16']);
+  assert.deepEqual([...POTION_MILESTONES()], ['26.70', '26.60', '1.21', '1.16']);
 });
 
 test('los lugares de cada renglón son los de esa versión', () => {
@@ -214,12 +215,12 @@ test('nombres', () => {
 
 test('"Al revés" da lo mismo que "Lo que necesitas"', () => {
   for (const version of ['1.16', '1.21', '26.60', '26.70']) {
-    for (const what of EVERYTHING) {
+    for (const what of EVERYTHING()) {
       const plan = potionNeeds({ ...what, version });
       if (!plan) continue;
       for (const { via } of plan.ways) {
         const { items } = potionNeeds({ ...what, version, via });
-        const ingredients = items.map((i) => i.id).filter((id) => Object.hasOwn(INGREDIENTS, id));
+        const ingredients = items.map((i) => i.id).filter((id) => Object.hasOwn(INGREDIENTS(), id));
         const where = `${nameOf(what)} (${via}) en ${version}`;
         const ready = whatCanIBrew(ingredients, version).ready.find((r) => r.effect === what.effect);
         assert.ok(ready?.strengths.includes(what.strength), where);
@@ -277,10 +278,10 @@ test('palomear anota la cantidad: con más botellas hay que volver a revisar', (
 });
 
 test('lo que llega con una versión no trae un ingrediente más nuevo que la poción', () => {
-  for (const [, ingredient, result] of RECIPES) {
+  for (const [, ingredient, result] of RECIPES()) {
     const p = parsePotionId(result);
     if (!p) continue;
-    const effect = EFFECTS.find((e) => e.id === p.effect);
-    if (effect.since) assert.equal(availability(INGREDIENTS[ingredient], effect.since), 'yes', `${result}: ${ingredient}`);
+    const effect = EFFECTS().find((e) => e.id === p.effect);
+    if (effect.since) assert.equal(availability(INGREDIENTS()[ingredient], effect.since), 'yes', `${result}: ${ingredient}`);
   }
 });

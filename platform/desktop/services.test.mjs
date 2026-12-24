@@ -1,7 +1,7 @@
 // Pruebas de punta a punta de los servicios: base real de SQLite en una carpeta temporal.
 
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -582,6 +582,13 @@ test('anotar la versión nueva al abrir no pisa un nombre que se cambió en otro
   pc = await openPc();
   t.after(() => pc.close());
   pc.startBackgroundSync();
+  // Mientras no se pueda sincronizar no se anota: dejaría a este mundo como el editado al último.
+  renameSync(shared, `${shared}-lejos`);
+  writeFileSync(shared, 'aquí no se puede abrir una carpeta');
+  await pc.worlds.detectLocal({ sizes: false });
+  assert.equal((await pc.worlds.get(world.id)).gameVersion, '1.21.132');
+  rmSync(shared);
+  renameSync(`${shared}-lejos`, shared);
   await pc.worlds.detectLocal({ sizes: false });
   const after = await pc.worlds.get(world.id);
   assert.deepEqual([after.name, after.gameVersion, after.genVersion], ['Casa nueva', '26.60', '1.21.60']);

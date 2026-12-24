@@ -52,7 +52,7 @@ export function slimeSeed(cx, cz) {
  */
 export function isSlimeChunk(cx, cz) {
   if (!Number.isInteger(cx) || !Number.isInteger(cz)) {
-    throw new TypeError('cx y cz deben ser enteros (coordenadas de chunk)');
+    throw new TypeError('cx y cz deben ser enteros (coordenadas de chunk)'); // i18n: no se ve
   }
   return mtFirstOutput(slimeSeed(cx, cz)) % 10 === 0;
 }
@@ -77,7 +77,7 @@ function chunkInfo(cx, cz) {
 export function slimeChunksAround(p, radiusChunks) {
   assertPoint(p);
   if (!Number.isInteger(radiusChunks) || radiusChunks < 0) {
-    throw new RangeError('radiusChunks debe ser un entero de 0 o más');
+    throw new RangeError('radiusChunks debe ser un entero de 0 o más'); // i18n: no se ve
   }
   const { cx, cz } = chunkOf(p);
   const found = [];
@@ -114,7 +114,7 @@ function distanceToChunk(p, cx, cz) {
 export function nearestSlimeChunk(p, maxRadiusChunks = 32) {
   assertPoint(p);
   if (!Number.isInteger(maxRadiusChunks) || maxRadiusChunks < 0) {
-    throw new RangeError('maxRadiusChunks debe ser un entero de 0 o más');
+    throw new RangeError('maxRadiusChunks debe ser un entero de 0 o más'); // i18n: no se ve
   }
   const { cx, cz } = chunkOf(p);
   const half = CHUNK_SIZE / 2;

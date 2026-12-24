@@ -78,7 +78,7 @@
   white-space: nowrap;
 }
 /* En un mapa muy angosto queda "17 de 21". */
-@container map-area (max-width: 300px) {
+@container map-area (max-width: 340px) {
   .map-filter-btn-unit {
     display: none;
   }
@@ -221,6 +221,8 @@
   font-size: 13px;
   font-weight: 500;
   line-height: 1.25;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 .map-toggle-hint {
   font-size: 11.5px;
@@ -455,10 +457,21 @@
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   }
   .map-toggle {
+    position: relative;
     gap: 8px;
   }
   .map-toggle-icon {
     width: 34px;
     height: 34px;
+  }
+  /* La palomita va en la esquina del ícono: el renglón queda para el nombre. Apagado, ya lo dicen
+     el borde punteado y el ícono tenue. */
+  .map-toggle-check {
+    position: absolute;
+    left: 27px;
+    top: calc(50% - 23px);
+  }
+  .map-toggle[aria-pressed='false'] .map-toggle-check {
+    display: none;
   }
 }

@@ -30,20 +30,20 @@ const isObject = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
 
 /** El id si es un objeto de la guía; si no, null. */
 export function knownItem(id) {
-  return typeof id === 'string' && Object.hasOwn(ITEMS, id) ? id : null;
+  return typeof id === 'string' && Object.hasOwn(ITEMS(), id) ? id : null;
 }
 
 /** Revisa lo guardado: lo que no se entiende, no va en ese objeto o choca, se quita. */
 export function cleanChoices(saved) {
   const from = isObject(saved) ? saved : {};
   const items = {};
-  for (const id of Object.keys(ITEMS)) {
+  for (const id of Object.keys(ITEMS())) {
     const was = isObject(from.items) && Object.hasOwn(from.items, id) ? from.items[id] : null;
     if (!isObject(was)) continue;
     const picks = {};
     for (const [e, level] of Object.entries(isObject(was.picks) ? was.picks : {})) {
-      const fits = ITEMS[id].accepts.includes(e) && !Object.keys(picks).some((other) => conflicts(e, other));
-      if (fits && Number.isInteger(level) && level >= 1) picks[e] = Math.min(level, ENCHANTMENTS[e].max);
+      const fits = ITEMS()[id].accepts.includes(e) && !Object.keys(picks).some((other) => conflicts(e, other));
+      if (fits && Number.isInteger(level) && level >= 1) picks[e] = Math.min(level, ENCHANTMENTS()[e].max);
     }
     const uses = Number.isInteger(was.uses) ? Math.min(Math.max(was.uses, 0), MAX_ITEM_USES) : 0;
     const made = {};
@@ -78,14 +78,14 @@ function withPicks(choices, item, picks) {
 export function togglePick(choices, item, id) {
   const { [id]: on, ...others } = choiceFor(choices, item).picks;
   if (on) return withPicks(choices, item, others);
-  if (!ITEMS[item].accepts.includes(id) || Object.keys(others).some((o) => conflicts(id, o))) return choices;
-  return withPicks(choices, item, { ...others, [id]: ENCHANTMENTS[id].max });
+  if (!ITEMS()[item].accepts.includes(id) || Object.keys(others).some((o) => conflicts(id, o))) return choices;
+  return withPicks(choices, item, { ...others, [id]: ENCHANTMENTS()[id].max });
 }
 
 export function setLevel(choices, item, id, level) {
   const { picks } = choiceFor(choices, item);
   if (!picks[id]) return choices;
-  return withPicks(choices, item, { ...picks, [id]: Math.min(Math.max(level, 1), ENCHANTMENTS[id].max) });
+  return withPicks(choices, item, { ...picks, [id]: Math.min(Math.max(level, 1), ENCHANTMENTS()[id].max) });
 }
 
 /** Cambia todo lo elegido por una combinación (o por nada, con {}). */
@@ -117,12 +117,12 @@ export function toggleHave(choices, item, id) {
 
 /** Solo lo que existe en esa versión. Lo demás no se borra: sigue ahí si cambias de versión. */
 export function picksIn(picks, version) {
-  return Object.fromEntries(Object.entries(picks).filter(([id]) => availability(ENCHANTMENTS[id], version) === 'yes'));
+  return Object.fromEntries(Object.entries(picks).filter(([id]) => availability(ENCHANTMENTS()[id], version) === 'yes'));
 }
 
 /** Las combinaciones recomendadas de un objeto, con lo que hay en esa versión. */
 export function combosFor(item, version) {
-  const combos = ITEMS[item].combos.map((c) => ({ ...c, picks: picksIn(c.picks, version) }));
+  const combos = ITEMS()[item].combos.map((c) => ({ ...c, picks: picksIn(c.picks, version) }));
   // En una versión vieja dos caminos pueden quedar iguales: basta uno.
   return combos.filter((c, i) => !combos.slice(0, i).some((other) => isCombo(c.picks, other.picks)));
 }
@@ -145,11 +145,11 @@ export function isCombo(picks, wanted) {
 /** Los encantamientos que acepta un objeto, con lo que se puede hacer con cada uno. */
 export function optionsFor(item, picks, version) {
   const chosen = picksIn(picks, version);
-  return ITEMS[item].accepts.map((id) => ({
+  return ITEMS()[item].accepts.map((id) => ({
     id,
     on: Object.hasOwn(chosen, id),
-    level: chosen[id] ?? ENCHANTMENTS[id].max,
+    level: chosen[id] ?? ENCHANTMENTS()[id].max,
     blockedBy: Object.keys(chosen).filter((other) => conflicts(id, other)),
-    exists: availability(ENCHANTMENTS[id], version) === 'yes',
+    exists: availability(ENCHANTMENTS()[id], version) === 'yes',
   }));
 }

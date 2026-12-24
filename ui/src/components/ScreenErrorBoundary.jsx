@@ -1,6 +1,7 @@
 // Si una pantalla falla al dibujarse, la barra lateral sigue funcionando y se puede reintentar.
 
 import { Component } from 'react';
+import { t } from '../../../core/i18n/index.mjs';
 
 export default class ScreenErrorBoundary extends Component {
   constructor(props) {
@@ -23,14 +24,14 @@ export default class ScreenErrorBoundary extends Component {
         <div className="page">
           <div className="notice notice-error" role="alert">
             <div className="notice-body">
-              <strong>Algo falló en {this.props.screenName}.</strong>
-              <span>Tus datos no se tocaron. Puedes reintentar o ir a otra sección.</span>
+              <strong>{t('Algo falló en {screenName}.', { screenName: this.props.screenName })}</strong>
+              <span>{t('Tus datos no se tocaron. Puedes reintentar o ir a otra sección.')}</span>
               <code className="error-detail">{String(this.state.error?.message ?? this.state.error)}</code>
             </div>
           </div>
           <div>
             <button type="button" className="btn" onClick={() => this.setState({ error: null })}>
-              Reintentar
+              {t('Reintentar')}
             </button>
           </div>
         </div>

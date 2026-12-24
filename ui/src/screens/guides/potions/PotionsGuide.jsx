@@ -11,8 +11,7 @@ import EffectPicker from './EffectPicker.jsx';
 import HaveView from './HaveView.jsx';
 import { GUIDE_ICON } from './icons.mjs';
 import './potions.css';
-
-const { title, summary } = gameGuide('potions');
+import { t } from '../../../../../core/i18n/index.mjs';
 
 /**
  * `params`: `{ effect }` la abre con ese efecto elegido; puede traer también `strength` ('normal',
@@ -20,7 +19,8 @@ const { title, summary } = gameGuide('potions');
  * @param {import('../registry.js').GuideProps} props
  */
 export default function PotionsGuide({ world, params, back, onFind }) {
-  const version = useGuideVersion(world, POTION_MILESTONES);
+  const { title, summary } = gameGuide('potions');
+  const version = useGuideVersion(world, POTION_MILESTONES());
   const [memory, setMemory] = useGuideMemory(world?.id, 'potions', cleanPotionsMemory, params, openPotionsWith);
   const change = (patch) => setMemory((prev) => ({ ...prev, ...patch }));
   const changeHave = (next) => setMemory((prev) => ({ ...prev, have: next(prev.have) }));
@@ -50,12 +50,12 @@ export default function PotionsGuide({ world, params, back, onFind }) {
 
   return (
     <GuideFrame title={title} lead={summary} rows={GUIDE_ICON} version={version} back={back}>
-      <div className="segmented potions-tabs" role="group" aria-label="Por dónde empezar">
+      <div className="segmented potions-tabs" role="group" aria-label={t('Por dónde empezar')}>
         <button type="button" aria-pressed={memory.view === 'brew'} onClick={() => change({ view: 'brew' })}>
-          Elegir una poción
+          {t('Elegir una poción')}
         </button>
         <button type="button" aria-pressed={memory.view === 'have'} onClick={() => change({ view: 'have' })}>
-          Con lo que tengo
+          {t('Con lo que tengo')}
         </button>
       </div>
 
@@ -86,7 +86,7 @@ export default function PotionsGuide({ world, params, back, onFind }) {
               onFind={onFind}
             />
           ) : (
-            <p className="empty potions-empty">Elige un efecto y aquí sale lo que necesitas y cómo se prepara.</p>
+            <p className="empty potions-empty">{t('Elige un efecto y aquí sale lo que necesitas y cómo se prepara.')}</p>
           )}
         </div>
       )}

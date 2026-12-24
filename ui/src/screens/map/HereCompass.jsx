@@ -4,14 +4,15 @@
 import { useRef } from 'react';
 import { bearing } from '../../../../core/tools/index.mjs';
 import { needleTurn } from '../../map/here-tool.mjs';
+import { perLanguage, t } from '../../../../core/i18n/index.mjs';
 import './HereCompass.css';
 
-const LETTERS = [
-  ['N', 48, 12],
-  ['E', 88.5, 52],
-  ['S', 48, 92],
-  ['O', 7.5, 52],
-];
+const LETTERS = perLanguage(() => [
+  ['north', t('N||norte, en la brújula'), 48, 12],
+  ['east', t('E||este, en la brújula'), 88.5, 52],
+  ['south', t('S||sur, en la brújula'), 48, 92],
+  ['west', t('O||oeste, en la brújula'), 7.5, 52],
+]);
 
 /** Una punta de la rosa, partida a lo largo: una mitad clara y una oscura. */
 function Point({ turn, reach, half }) {
@@ -35,14 +36,14 @@ export default function HereCompass({ from, to }) {
   return (
     <svg className="map-compass" viewBox="0 0 96 96" width="88" height="88" aria-hidden="true" focusable="false">
       <circle className="map-compass-ring" cx="48" cy="48" r="32" />
-      {[45, 135, 225, 315].map((t) => (
-        <Point key={t} turn={t} reach={20} half={5} />
+      {[45, 135, 225, 315].map((deg) => (
+        <Point key={deg} turn={deg} reach={20} half={5} />
       ))}
-      {[0, 90, 180, 270].map((t) => (
-        <Point key={t} turn={t} reach={29} half={6} />
+      {[0, 90, 180, 270].map((deg) => (
+        <Point key={deg} turn={deg} reach={29} half={6} />
       ))}
-      {LETTERS.map(([letter, x, y]) => (
-        <text key={letter} x={x} y={y} textAnchor="middle" className={letter === 'N' ? 'map-compass-north' : undefined}>
+      {LETTERS().map(([side, letter, x, y]) => (
+        <text key={side} x={x} y={y} textAnchor="middle" className={side === 'north' ? 'map-compass-north' : undefined}>
           {letter}
         </text>
       ))}

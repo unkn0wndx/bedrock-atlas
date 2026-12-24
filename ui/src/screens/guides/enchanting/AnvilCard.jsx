@@ -9,12 +9,13 @@ import { ANVIL_LIMIT } from '../../../../../core/guides/enchanting/anvil.mjs';
 import { MAX_ITEM_USES } from '../../../../../core/guides/enchanting/choices.mjs';
 import { enchantLabel, levelLabel, maxMade } from '../../../../../core/guides/enchanting/plan.mjs';
 import { BOOK_ICON, ITEM_ICONS } from './icons.mjs';
-import { enchantNames, joinOr, levels, resultText, stepText } from './text.js';
+import { enchantNames, levels, resultText, stepText, waysText } from './text.js';
+import { perLanguage, t, tn } from '../../../../../core/i18n/index.mjs';
 
-const USES = Array.from({ length: MAX_ITEM_USES + 1 }, (_, n) => ({
+const USES = perLanguage(() => Array.from({ length: MAX_ITEM_USES + 1 }, (_, n) => ({
   value: n,
-  label: n === 0 ? 'Ninguna, es nuevo' : n === 1 ? '1 vez' : n === MAX_ITEM_USES ? `${n} veces o más` : `${n} veces`,
-}));
+  label: n === 0 ? t('Ninguna, es nuevo') : n === MAX_ITEM_USES ? t('{n} veces o más', { n }) : tn(n, '{n} vez', '{n} veces'),
+})));
 
 /**
  * @param {{
@@ -32,12 +33,12 @@ export default function AnvilCard({ item, plan, picks, uses, made, onUses, onMad
   return (
     <section className="guide-card" aria-labelledby="enchanting-anvil">
       <h2 id="enchanting-anvil" className="guide-subtitle">
-        {possible ? 'En el yunque, en este orden' : 'En el yunque'}
+        {possible ? t('En el yunque, en este orden') : t('En el yunque')}
       </h2>
       <label className="field enchanting-uses">
-        <span className="field-label">Veces que el objeto ya pasó por el yunque</span>
+        <span className="field-label">{t('Veces que el objeto ya pasó por el yunque')}</span>
         <select className="select" value={uses} aria-describedby={usesHelp} onChange={(e) => onUses(Number(e.target.value))}>
-          {USES.map((u) => (
+          {USES().map((u) => (
             <option key={u.value} value={u.value}>
               {u.label}
             </option>
@@ -45,20 +46,20 @@ export default function AnvilCard({ item, plan, picks, uses, made, onUses, onMad
         </select>
       </label>
       <p id={usesHelp} className="enchanting-foot muted">
-        ¿Ya trae encantamientos? Lo que choque con ellos no se le pone, y si va en un libro con varios se pierde sin aviso.
+        {t('¿Ya trae encantamientos? Lo que choque con ellos no se le pone, y si va en un libro con varios se pierde sin aviso.')}
       </p>
       {books.length > 0 && <MadeBooks books={books} made={made} onMade={onMade} />}
 
       {possible ? (
         <>
           <dl className="enchanting-totals">
-            <Total label="En total" value={levels(total)} />
-            <Total label="El paso más caro" value={levels(maxStep)} />
-            <Total label={steps.length === 1 ? 'Paso' : 'Pasos'} value={steps.length} />
+            <Total label={t('En total')} value={levels(total)} />
+            <Total label={t('El paso más caro')} value={levels(maxStep)} />
+            <Total label={steps.length === 1 ? t('Paso') : t('Pasos')} value={steps.length} />
           </dl>
           {books.length > 0 && (
             <p className="enchanting-foot muted">
-              {anyMade ? 'Ya cuenta que juntaste libros, pero no los niveles que gastaste al juntarlos.' : 'Es con libros que no has juntado: si juntas dos iguales, ese libro sale más caro. Anótalo arriba.'}
+              {anyMade ? t('Ya cuenta que juntaste libros, pero no los niveles que gastaste al juntarlos.') : t('Es con libros que no has juntado: si juntas dos iguales, ese libro sale más caro. Anótalo arriba.')}
             </p>
           )}
           <ol className="step-list enchanting-steps">
@@ -66,7 +67,7 @@ export default function AnvilCard({ item, plan, picks, uses, made, onUses, onMad
               <Step key={i} step={s} item={item} />
             ))}
           </ol>
-          <p className="enchanting-foot muted">Es el orden más barato para estos libros. Los libros y el objeto cobran más cada vez que pasan por el yunque.</p>
+          <p className="enchanting-foot muted">{t('Es el orden más barato para estos libros. Los libros y el objeto cobran más cada vez que pasan por el yunque.')}</p>
         </>
       ) : (
         <TooExpensive plan={plan} picks={picks} uses={uses} anyMade={anyMade} onRemove={onRemove} />
@@ -84,21 +85,21 @@ function MadeBooks({ books, made, onMade }) {
     <details className="enchanting-more" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>
         <span>
-          ¿Hiciste algún libro juntando iguales?
-          {marked > 0 && <span className="enchanting-marked"> {marked === 1 ? '1 anotado' : `${marked} anotados`}</span>}
+          {t('¿Hiciste algún libro juntando iguales?')}
+          {marked > 0 && <span className="enchanting-marked"> {tn(marked, '{n} anotado', '{n} anotados')}</span>}
         </span>
       </summary>
-      <p className="muted">¿De qué nivel eran los que juntaste? Si eran de varios, elige el más bajo.</p>
+      <p className="muted">{t('¿De qué nivel eran los que juntaste? Si eran de varios, elige el más bajo.')}</p>
       <ul className="enchanting-made">
         {books.map(([id, level]) => (
           <li key={id}>
             <label>
               <span>{enchantLabel(id, level)}</span>
               <select className="select" value={made[id] ?? 0} onChange={(e) => onMade(id, Number(e.target.value))}>
-                <option value={0}>Ya venía así</option>
+                <option value={0}>{t('Ya venía así')}</option>
                 {Array.from({ length: maxMade(id, level) }, (_, i) => i + 1).map((times) => (
                   <option key={times} value={times}>
-                    De nivel {levelLabel(level - times)}
+                    {t('De nivel {levelLabel}', { levelLabel: levelLabel(level - times) })}
                   </option>
                 ))}
               </select>
@@ -122,11 +123,11 @@ function Total({ label, value }) {
 function Step({ step, item }) {
   const { left, right, result, cost } = step;
   const after = resultText(step);
-  const icon = (piece) => (piece.kind === 'item' ? ITEM_ICONS[item] : BOOK_ICON);
+  const icon = (piece) => (piece.kind === 'item' ? ITEM_ICONS()[item] : BOOK_ICON);
   const slots = [
-    ['Izquierda', left],
-    ['Derecha', right],
-    ['Queda', result],
+    [t('Izquierda'), left],
+    [t('Derecha'), right],
+    [t('Queda'), result],
   ];
   return (
     <li>
@@ -157,14 +158,14 @@ function Step({ step, item }) {
 /** Sin pasos: quien empieza a unir libros y se topa con el límite a la mitad, pierde los niveles. */
 function TooExpensive({ plan, picks, uses, anyMade, onRemove }) {
   const drop = plan.drop.slice(0, 3);
-  const ways = joinOr([...(uses ? ['empieza con un objeto nuevo'] : []), ...(anyMade ? ['usa libros que no hayas juntado'] : []), ...(drop.length ? ['quita algo'] : [])]);
+  const ways = waysText({ used: uses > 0, made: anyMade, drop: drop.length > 0 });
   if (uses >= MAX_ITEM_USES) {
     return (
       <div className="notice notice-warn" role="status">
         <Icon name="warning" className="notice-icon" />
         <div className="notice-body">
-          <strong>Ya no le cabe nada.</strong>
-          <p>Con {MAX_ITEM_USES} usos, cualquier paso pasa de {ANVIL_LIMIT} niveles y el juego no deja. Usa uno nuevo, o pásalo por la afiladora: le quita los usos, pero también los encantamientos (las maldiciones no).</p>
+          <strong>{t('Ya no le cabe nada.')}</strong>
+          <p>{t('Con {MAX_ITEM_USES} usos, cualquier paso pasa de {ANVIL_LIMIT} niveles y el juego no deja. Usa uno nuevo, o pásalo por la afiladora: le quita los usos, pero también los encantamientos (las maldiciones no).', { MAX_ITEM_USES, ANVIL_LIMIT })}</p>
         </div>
       </div>
     );
@@ -173,10 +174,9 @@ function TooExpensive({ plan, picks, uses, anyMade, onRemove }) {
     <div className="notice notice-warn" role="status">
       <Icon name="warning" className="notice-icon" />
       <div className="notice-body">
-        <strong>¡Demasiado caro!</strong>
+        <strong>{t('¡Demasiado caro!')}</strong>
         <p>
-          Con todo junto, el paso más caro pide {levels(plan.maxStep)} y el juego no deja pasar de {ANVIL_LIMIT}. {ways[0].toUpperCase() + ways.slice(1)}
-          {drop.length ? ':' : '.'}
+          {t('Con todo junto, el paso más caro pide {cost} y el juego no deja pasar de {limit}.', { cost: levels(plan.maxStep), limit: ANVIL_LIMIT })} {ways}
         </p>
         {drop.length > 0 && (
           <div className="enchanting-drop">
@@ -190,8 +190,8 @@ function TooExpensive({ plan, picks, uses, anyMade, onRemove }) {
                   onRemove(d.ids);
                 }}
               >
-                Quitar {enchantNames(d.ids.map((id) => [id, picks[id]]))}
-                <span className="muted">lo demás cuesta {levels(d.total)}</span>
+                {t('Quitar {enchants}', { enchants: enchantNames(d.ids.map((id) => [id, picks[id]])) })}
+                <span className="muted">{t('lo demás cuesta {total}', { total: levels(d.total) })}</span>
               </button>
             ))}
           </div>

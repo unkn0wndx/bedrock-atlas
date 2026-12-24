@@ -13,15 +13,24 @@ import { portalSaveHint } from '../../map/nether-tool.mjs';
 import { ShortcutStats, ShortcutSteps } from '../tools/ShortcutResult.jsx';
 import { markerName } from '../tools/text.js';
 import '../tools/tools.css';
+import { isTouch } from './is-touch.js';
 import ToolPointFields from './ToolPointFields.jsx';
+import { perLanguage, t } from '../../../../core/i18n/index.mjs';
 
-const SELECT_LABELS = { from: 'Lugar de salida', to: 'Lugar de destino' };
-const PICK_LABELS = { from: 'Elegir la salida en el mapa', to: 'Elegir el destino en el mapa' };
-const WAIT_HINTS = {
-  from: 'Toca el mapa, una estructura o un marcador para elegir desde dónde sales, o escribe X y Z.',
-  to: 'Toca el mapa, una estructura o un marcador para elegir hasta dónde vas, o escribe X y Z.',
-};
-const MENU_LABELS = { from: '«Ir por el Nether desde aquí»', to: '«Ir por el Nether hasta aquí»' };
+const SELECT_LABELS = perLanguage(() => ({ from: t('Lugar de salida'), to: t('Lugar de destino') }));
+const PICK_LABELS = perLanguage(() => ({ from: t('Elegir la salida en el mapa'), to: t('Elegir el destino en el mapa') }));
+const WAIT_HINTS = perLanguage(() => ({
+  from: t('Toca el mapa, una estructura o un marcador para elegir desde dónde sales, o escribe X y Z.'),
+  to: t('Toca el mapa, una estructura o un marcador para elegir hasta dónde vas, o escribe X y Z.'),
+}));
+const MENU_HINTS = perLanguage(() => ({
+  from: t('También con clic derecho (o manteniendo el dedo): «Ir por el Nether desde aquí».'),
+  to: t('También con clic derecho (o manteniendo el dedo): «Ir por el Nether hasta aquí».'),
+}));
+const TOUCH_MENU_HINTS = perLanguage(() => ({
+  from: t('También manteniendo el dedo en el mapa: «Ir por el Nether desde aquí».'),
+  to: t('También manteniendo el dedo en el mapa: «Ir por el Nether hasta aquí».'),
+}));
 
 function PointRow({ label, pointKey, point, marker, structureType, name, places, waiting, hintId, onSetPoint, onTypePoint, onWait }) {
   const inList = marker && places.some((m) => m.id === marker.id);
@@ -35,7 +44,7 @@ function PointRow({ label, pointKey, point, marker, structureType, name, places,
         {structureType && <StructureIcon type={structureType} size={16} />}
         <select
           className="tools-select"
-          aria-label={SELECT_LABELS[pointKey]}
+          aria-label={SELECT_LABELS()[pointKey]}
           value={inList ? marker.id : ''}
           onChange={(e) => {
             const m = places.find((p) => p.id === e.target.value);
@@ -43,7 +52,7 @@ function PointRow({ label, pointKey, point, marker, structureType, name, places,
           }}
         >
           <option value="" disabled>
-            {name ?? (point ? 'Un punto del mapa' : 'Elige un lugar…')}
+            {name ?? (point ? t('Un punto del mapa') : t('Elige un lugar…'))}
           </option>
           {places.map((m) => (
             <option key={m.id} value={m.id}>
@@ -54,8 +63,8 @@ function PointRow({ label, pointKey, point, marker, structureType, name, places,
         <button
           type="button"
           className="map-btn-secondary map-tool-pick map-tool-pick-icon"
-          aria-label={PICK_LABELS[pointKey]}
-          title={PICK_LABELS[pointKey]}
+          aria-label={PICK_LABELS()[pointKey]}
+          title={PICK_LABELS()[pointKey]}
           aria-pressed={waiting === pointKey}
           onClick={() => onWait(pointKey)}
         >
@@ -116,9 +125,9 @@ export default function NetherToolPanel({
         </span>
         <div className="map-detail-title">
           <h2 tabIndex={-1}>{def.label}</h2>
-          <p>Un bloque en el Nether son 8 en la superficie.</p>
+          <p>{t('Un bloque en el Nether son 8 en la superficie.')}</p>
         </div>
-        <button type="button" className="map-icon-btn" aria-label="Cerrar el atajo por el Nether" title="Cerrar" onClick={onClose}>
+        <button type="button" className="map-icon-btn" aria-label={t('Cerrar el atajo por el Nether')} title={t('Cerrar')} onClick={onClose}>
           <Icon name="close" size={18} />
         </button>
       </div>
@@ -131,7 +140,7 @@ export default function NetherToolPanel({
               <>
                 <button type="button" className="map-btn-primary" disabled={saving} onClick={onSavePortals}>
                   <Icon name="pin" size={18} />
-                  {saving ? 'Guardando…' : 'Guardar los portales'}
+                  {saving ? t('Guardando…') : t('Guardar los portales')}
                 </button>
                 <p className="map-zone-hint">{portalSaveHint(toSave)}</p>
               </>
@@ -146,10 +155,10 @@ export default function NetherToolPanel({
           <p className="map-tool-wait">
             {tool.waiting ? (
               <>
-                {WAIT_HINTS[tool.waiting]} También con clic derecho (o manteniendo el dedo): {MENU_LABELS[tool.waiting]}.
+                {WAIT_HINTS()[tool.waiting]} {(isTouch() ? TOUCH_MENU_HINTS() : MENU_HINTS())[tool.waiting]}
               </>
             ) : (
-              'Elige o escribe los dos puntos para ver cuánto te ahorras y dónde va cada portal.'
+              t('Elige o escribe los dos puntos para ver cuánto te ahorras y dónde va cada portal.')
             )}
           </p>
         )}
@@ -174,21 +183,21 @@ export default function NetherToolPanel({
           />
         ))}
         <p id={hintId} className="map-tool-coords">
-          {result && tool.waiting ? WAIT_HINTS[tool.waiting] : 'X y Z de la superficie, aunque estés viendo el Nether.'}
+          {result && tool.waiting ? WAIT_HINTS()[tool.waiting] : t('X y Z de la superficie, aunque estés viendo el Nether.')}
         </p>
       </div>
 
-      {result && <ShortcutSteps plan={result.plan} matches={result.matches} from={tool.from} to={tool.to} fromName={fromName ?? 'ese punto'} toName={toName ?? 'ese punto'} />}
+      {result && <ShortcutSteps plan={result.plan} matches={result.matches} from={tool.from} to={tool.to} fromName={fromName} toName={toName} />}
 
       <div className="map-btn-row">
         {result && (
           <button type="button" className="map-btn-secondary" onClick={onCopy}>
             <Icon name="copy" size={18} />
-            Copiar coordenadas
+            {t('Copiar coordenadas')}
           </button>
         )}
         <button type="button" className="map-btn-secondary" onClick={onClose}>
-          Terminar
+          {t('Terminar')}
         </button>
       </div>
     </aside>

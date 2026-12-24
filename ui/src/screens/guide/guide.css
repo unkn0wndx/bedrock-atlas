@@ -110,6 +110,49 @@
   flex: 1 1 auto;
 }
 
+/* Los temas de adentro de las guías del juego: llevan un renglón más, así que no caben en espacios. */
+.fguide-topics {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fguide-topics > li {
+  display: flex;
+}
+
+.fguide-topic {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: var(--control-h);
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.fguide-topic:hover {
+  background: var(--hover);
+}
+
+.fguide-topic > .structure-icon {
+  flex: none;
+}
+
+.fguide-topic-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 /* ---------- ficha ---------- */
 
 .ficha-head {
@@ -160,8 +203,10 @@
   gap: 12px;
 }
 
+/* Si los nombres no caben en un renglón, lo que sigue baja: las palabras no se parten. */
 .ficha-recipe {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   align-items: flex-start;
   gap: clamp(8px, 3vw, 28px);
@@ -194,7 +239,9 @@
 .ficha-part-label {
   font-weight: 600;
   line-height: 1.3;
-  overflow-wrap: anywhere;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .ficha-step {
@@ -344,9 +391,18 @@
     flex: 1 1 100%;
   }
 
+  /* Cada parte mide por lo menos su palabra más larga y crece hasta donde haya lugar. */
+  .ficha-recipe-step {
+    flex: 1 1 min-content;
+    justify-content: center;
+    max-width: 136px;
+  }
+
   .ficha-part {
+    flex: 1 1 min-content;
     width: auto;
-    max-width: 104px;
+    min-width: 76px;
+    max-width: 112px;
   }
 
   .ficha-recipe,

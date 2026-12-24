@@ -12,14 +12,14 @@ import { amount, levelsText, mergeLevels, partText, priceText, recipeText, trade
 import { TRADES, isSale } from './trades.mjs';
 
 const VERSIONS = [NEWEST_GUIDE_VERSION, ...MILESTONES, '26.0', '1.21.60', '1.20.10', '1.18.30', '1.11'];
-const inTable = (t) => TRADES.includes(t);
-const usable = (id) => Object.hasOwn(ITEMS, id) && Boolean(ITEMS[id].name) && Boolean(ITEMS[id].icon);
+const inTable = (t) => TRADES().includes(t);
+const usable = (id) => Object.hasOwn(ITEMS(), id) && Boolean(ITEMS()[id].name) && Boolean(ITEMS()[id].icon);
 
 test('cada intercambio usa objetos con nombre e ícono, un oficio que existe y cantidades válidas', () => {
-  for (const t of TRADES) {
+  for (const t of TRADES()) {
     const where = `${t.job} ${t.level} ${t.get.item}`;
     assert.ok(sellerName(t.job), where);
-    assert.ok(t.job === WANDERING_TRADER.id ? t.level === null : LEVELS.some((l) => l.level === t.level), where);
+    assert.ok(t.job === WANDERING_TRADER().id ? t.level === null : LEVELS().some((l) => l.level === t.level), where);
     for (const part of [...t.give, t.get]) {
       assert.ok(usable(part.item), `${where}: ${part.item}`);
       assert.ok(Number.isInteger(part.n) && part.n > 0 && part.n <= 64, where);
@@ -27,15 +27,15 @@ test('cada intercambio usa objetos con nombre e ícono, un oficio que existe y c
     }
     assert.ok([...t.give, t.get].some((p) => p.item === 'emerald'), where);
     if (t.odds) assert.ok(t.odds[0] > 0 && t.odds[0] < t.odds[1], where);
-    for (const type of t.types ?? []) assert.ok(Object.hasOwn(VILLAGER_TYPES, type), `${where}: ${type}`);
+    for (const type of t.types ?? []) assert.ok(Object.hasOwn(VILLAGER_TYPES(), type), `${where}: ${type}`);
     for (const v of [t.since, t.until]) if (v !== undefined) assert.ok(guideVersion(v), `${where}: ${v}`);
   }
 });
 
 test('hay 13 oficios, cada uno con su bloque y sus cinco niveles en todas las versiones', () => {
-  assert.equal(JOBS.length, 13);
-  assert.equal(new Set(JOBS.map((j) => j.block.id)).size, 13);
-  for (const job of JOBS) {
+  assert.equal(JOBS().length, 13);
+  assert.equal(new Set(JOBS().map((j) => j.block.id)).size, 13);
+  for (const job of JOBS()) {
     assert.ok(job.outfit && job.block.name, job.id);
     assert.ok(job.block.recipe.length > 0, job.id);
     for (const part of job.block.recipe) assert.ok(usable(part.item) && part.n > 0, `${job.id}: ${part.item}`);
@@ -53,7 +53,7 @@ test('en una versión no sale dos veces el mismo intercambio', () => {
 
 test('lo que se busca sale de la tabla y dice quién lo vende', () => {
   for (const v of VERSIONS) {
-    for (const id of [...GOALS.map((g) => g.id), ...TRADES.filter(isSale).map((t) => t.get.item)]) {
+    for (const id of [...GOALS().map((g) => g.id), ...TRADES().filter(isSale).map((t) => t.get.item)]) {
       for (const seller of findSellers(id, v)) {
         assert.ok(seller.trades.length > 0);
         for (const t of seller.trades) {
@@ -66,7 +66,7 @@ test('lo que se busca sale de la tabla y dice quién lo vende', () => {
 });
 
 test('cada meta la vende alguien en la versión más nueva y tiene nombre e ícono', () => {
-  for (const g of GOALS) {
+  for (const g of GOALS()) {
     assert.ok(findSellers(g.id, null).length > 0, g.id);
     assert.ok(g.label && g.icon, g.id);
     for (const item of g.items) assert.ok(usable(item), `${g.id}: ${item}`);
@@ -83,7 +83,7 @@ test('ejemplos conocidos: libros, perlas y etiquetas', () => {
   assert.deepEqual([pearls.job, pearls.trades[0].level, pearls.trades[0].give[0].n], ['cleric', 4, 5]);
 
   assert.deepEqual(findSellers('name_tag', '26.0').map((s) => s.job), ['librarian']);
-  assert.deepEqual(findSellers('name_tag', '26.10').map((s) => s.job), [WANDERING_TRADER.id]);
+  assert.deepEqual(findSellers('name_tag', '26.10').map((s) => s.job), [WANDERING_TRADER().id]);
   assert.deepEqual(findSellers('map_trial_chambers', '1.20.30'), []);
 });
 
@@ -112,7 +112,7 @@ test('lo que más sobra sale primero', () => {
 });
 
 test('cada intercambio se dice completo', () => {
-  for (const t of TRADES) {
+  for (const t of TRADES()) {
     const text = [priceText(t), tradeText(t), ...tradeNotes(t)].join(' ');
     assert.doesNotMatch(text, /undefined|null|NaN/, text);
   }
@@ -151,7 +151,7 @@ test('avisa quién pide menos por cada esmeralda, solo si hay de dónde elegir',
 
 test('la búsqueda entiende acentos, plurales y otros nombres', () => {
   const ids = (q) => searchWants(q, null).map((w) => w.id);
-  assert.deepEqual(ids(''), GOALS.map((g) => g.id));
+  assert.deepEqual(ids(''), GOALS().map((g) => g.id));
   assert.ok(ids('vidrio').includes('glass'));
   assert.ok(ids('lapislazuli').includes('lapis_lazuli'));
   assert.deepEqual(ids('relojes'), ['clock']);
@@ -164,6 +164,22 @@ test('la búsqueda entiende acentos, plurales y otros nombres', () => {
   assert.equal(searchSpares('', null).length, spareItems(null).length);
 });
 
+test('un encantamiento lleva a los libros, si alguien los vende', () => {
+  const ids = (q, version = null) => searchWants(q, version).map((w) => w.id);
+  for (const q of ['filo', 'Filo V', 'mending', 'reparación', 'silk touch', 'fortuna', 'toque de seda']) assert.equal(ids(q)[0], 'enchanted_book', q);
+  for (const e of Object.values(ENCHANTMENTS()).filter((e) => ['common', 'treasure'].includes(e.source))) assert.ok(ids(e.name).includes('enchanted_book'), e.name);
+  for (const e of Object.values(ENCHANTMENTS()).filter((e) => ['nether', 'ancient', 'ominous'].includes(e.source))) assert.ok(!ids(e.name).includes('enchanted_book'), e.name);
+  // El que ya se llama así va primero.
+  assert.equal(ids('flecha')[0], 'arrow');
+});
+
+test('las cantidades se dicen en singular o en plural', () => {
+  const emerald = (n) => ({ item: 'emerald', n });
+  assert.equal(priceText({ give: [emerald(1)], get: { item: 'bread', n: 6 } }), 'Cuesta 1 esmeralda');
+  assert.equal(priceText({ give: [emerald(3), { item: 'cod', n: 6 }], get: { item: 'cooked_cod', n: 6 } }), 'Cuesta 3 esmeraldas y 6 bacalaos crudos');
+  assert.equal(priceText({ give: [{ item: 'stick', n: 32 }], get: emerald(1) }), 'Te da 1 esmeralda');
+});
+
 test('la tabla sirve desde la 1.11 y es exacta desde la 1.18.30', () => {
   assert.equal(tradesFit('1.10'), 'no');
   assert.equal(tradesFit('1.16'), 'approx');
@@ -173,13 +189,13 @@ test('la tabla sirve desde la 1.11 y es exacta desde la 1.18.30', () => {
 });
 
 test('los pasos y la lista salen completos para cada oficio', () => {
-  for (const { id, block } of JOBS) {
+  for (const { id, block } of JOBS()) {
     const needs = jobNeeds(id);
     assert.deepEqual(needs.map((n) => n.item), ['bed', ...block.recipe.map((r) => r.item)]);
     for (const s of jobSteps(id)) assert.ok(s.title && s.text && !/undefined|null/.test(s.title + s.text), id);
   }
-  for (const n of CURE_NEEDS) assert.ok(usable(n.item), n.item);
-  for (const s of CHEAPER) assert.ok(s.title && s.text);
+  for (const n of CURE_NEEDS()) assert.ok(usable(n.item), n.item);
+  for (const s of CHEAPER()) assert.ok(s.title && s.text);
 });
 
 test('la cura cambia con la versión', () => {
@@ -196,7 +212,7 @@ test('el experimento sale solo donde toca', () => {
   assert.ok(experimentNote('cartographer', '1.21'));
   assert.equal(experimentNote('cartographer', '1.21.70'), null);
   assert.equal(experimentNote('farmer', null), null);
-  assert.deepEqual(EXPERIMENT_BOOKS.map((b) => b.type).sort(), Object.keys(VILLAGER_TYPES).sort());
+  assert.deepEqual(EXPERIMENT_BOOKS().map((b) => b.type).sort(), Object.keys(VILLAGER_TYPES()).sort());
 });
 
 test('lo guardado aguanta datos dañados o viejos', () => {
@@ -214,15 +230,16 @@ test('se abre con lo que pide otra guía, y lo que no conoce se ignora', () => {
     assert.deepEqual(openWith(start, { want }), { ...start, view: 'want', want });
     assert.ok(wantInfo(want).name);
   }
-  for (const { id } of JOBS) assert.deepEqual(openWith(start, { job: id }), { ...start, view: 'jobs', job: id });
-  for (const params of [{}, null, { want: 'toString' }, { job: 'nitwit' }]) assert.equal(openWith(start, params), start);
+  assert.deepEqual(openWith(start, { view: 'how' }), { ...start, view: 'how' });
+  for (const { id } of JOBS()) assert.deepEqual(openWith(start, { job: id }), { ...start, view: 'jobs', job: id });
+  for (const params of [{}, null, { want: 'toString' }, { job: 'nitwit' }, { view: 'x' }]) assert.equal(openWith(start, params), start);
   assert.equal(jobInfo('nitwit'), null);
 });
 
 test('los libros que nadie vende son los que solo salen en cofres', () => {
-  const chestOnly = Object.values(ENCHANTMENTS).filter((e) => ['nether', 'ancient', 'ominous'].includes(e.source));
+  const chestOnly = Object.values(ENCHANTMENTS()).filter((e) => ['nether', 'ancient', 'ominous'].includes(e.source));
   assert.equal(chestOnly.length, 3);
-  for (const e of chestOnly) assert.ok(BOOKS_NEVER_SOLD.includes(e.name), e.name);
+  for (const e of chestOnly) assert.ok(BOOKS_NEVER_SOLD().includes(e.name), e.name);
 });
 
 test('desde la 1.21.70 el marco del cartógrafo no es seguro', () => {

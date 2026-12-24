@@ -6,12 +6,13 @@ import { featureOf } from '../../../../core/guide/features.mjs';
 import Icon from '../../components/Icon.jsx';
 import { usePhoneLayout } from '../../components/phone.js';
 import { FeatureSlot } from './FeatureIcon.jsx';
+import { t } from '../../../../core/i18n/index.mjs';
 
 export default function KeyboardPage({ back }) {
   const phone = usePhoneLayout();
   const feature = featureOf('keyboard');
   const order = (g) => (Boolean(g.touch) === phone ? 0 : 1);
-  const groups = [...CONTROL_GROUPS].sort((a, b) => order(a) - order(b));
+  const groups = [...CONTROL_GROUPS()].sort((a, b) => order(a) - order(b));
   return (
     <div className="screen">
       <div className="page guide-page">
@@ -34,7 +35,7 @@ export default function KeyboardPage({ back }) {
               <dl className="ficha-controls">
                 {g.items.map((item) => (
                   <div key={item.does}>
-                    <dt>{item.keys ? item.keys.map((k) => (k === '…' ? <span key={k}>a</span> : <kbd key={k}>{k}</kbd>)) : item.on}</dt>
+                    <dt>{item.keys ? item.keys.map((k) => (k === '…' ? <span key={k}>{t('a||entre dos teclas: del 1 al 9')}</span> : <kbd key={k}>{k}</kbd>)) : item.on}</dt>
                     <dd>{item.does}</dd>
                   </div>
                 ))}

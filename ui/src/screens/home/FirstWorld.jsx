@@ -9,9 +9,10 @@ import Icon from '../../components/Icon.jsx';
 import WorldThumbnail from '../../components/WorldThumbnail.jsx';
 import { AddWorldForm } from '../dialogs/AddWorldDialog.jsx';
 import FeatureIcon from '../guide/FeatureIcon.jsx';
+import { perLanguage, t } from '../../../../core/i18n/index.mjs';
 
 const MAX_FOUND = 4;
-const HERE = { screen: 'home', label: 'Inicio' };
+const HERE = perLanguage(() => ({ screen: 'home', label: t('Inicio') }));
 
 /** La rosa de los vientos del mapa: decoración propia, en los colores del tema. */
 function CompassRose() {
@@ -24,14 +25,15 @@ function CompassRose() {
   return (
     <svg className="home-rose" viewBox="0 0 200 200" aria-hidden="true" focusable="false">
       <circle cx="100" cy="100" r="82" fill="none" stroke="var(--line)" strokeWidth="2" />
-      {[45, 135, 225, 315].map((t) => point(t, 58, 9))}
-      {[0, 90, 180, 270].map((t) => point(t, 92, 13))}
+      {[45, 135, 225, 315].map((turn) => point(turn, 58, 9))}
+      {[0, 90, 180, 270].map((turn) => point(turn, 92, 13))}
       <path d="M100 8 L113 87 L100 100 Z" fill="var(--danger)" />
     </svg>
   );
 }
 
-function FoundWorlds({ headingRef, genVersions, onAdded }) {
+/** `busy` es de los dos, de esta lista y del formulario: solo se agrega un mundo a la vez. */
+function FoundWorlds({ headingRef, genVersions, busy, setBusy, onAdded }) {
   const [found, setFound] = useState(null);
   const [error, setError] = useState(null);
   const [adding, setAdding] = useState(null);
@@ -48,11 +50,12 @@ function FoundWorlds({ headingRef, genVersions, onAdded }) {
   }, []);
 
   async function add(d) {
+    setBusy(true);
     setAdding(d.sourceFolder);
     setError(null);
     try {
       const world = await atlas.worlds.add({
-        name: d.name || 'Mundo sin nombre',
+        name: d.name || t('Mundo sin nombre'),
         seed: d.seed,
         platform: 'pc',
         gameVersion: d.gameVersion,
@@ -61,23 +64,24 @@ function FoundWorlds({ headingRef, genVersions, onAdded }) {
       });
       await onAdded(world);
     } catch (err) {
-      setError(`No se pudo agregar: ${err.message}`);
+      setError(t('No se pudo agregar: {message}', { message: err.message }));
       setAdding(null);
+      setBusy(false);
     }
   }
 
   return (
     <section className="home-found" aria-labelledby="inicio-encontrados">
       <h2 id="inicio-encontrados" className="guide-subtitle" ref={headingRef} tabIndex={-1}>
-        Encontrados en esta PC
+        {t('Encontrados en esta PC')}
       </h2>
       {error && (
         <p className="danger-text" role="alert">
           {error}
         </p>
       )}
-      {!found && !error && <p className="muted">Buscando mundos del juego…</p>}
-      {found?.length === 0 && <p className="muted">No hay mundos del juego en esta PC. Si juegas en consola o teléfono, escribe tu semilla.</p>}
+      {!found && !error && <p className="muted">{t('Buscando mundos del juego…')}</p>}
+      {found?.length === 0 && <p className="muted">{t('No hay mundos del juego en esta PC. Si juegas en consola o teléfono, escribe tu semilla.')}</p>}
       {found?.length > 0 && (
         <ul>
           {found.slice(0, MAX_FOUND).map((d) => (
@@ -88,17 +92,17 @@ function FoundWorlds({ headingRef, genVersions, onAdded }) {
                 <span className="home-found-thumb" />
               )}
               <span className="home-row-text">
-                <span className="strong">{d.name || 'Mundo sin nombre'}</span>
-                <span className="home-row-meta">{d.gameVersion ? `Bedrock ${d.gameVersion}` : `Semilla ${d.seed}`}</span>
+                <span className="strong">{d.name || t('Mundo sin nombre')}</span>
+                <span className="home-row-meta">{d.gameVersion ? `Bedrock ${d.gameVersion}` : t('Semilla {seed}', { seed: d.seed })}</span>
               </span>
-              <button type="button" className="btn" aria-label={`Agregar ${d.name || 'Mundo sin nombre'}`} disabled={adding !== null} onClick={() => add(d)}>
-                {adding === d.sourceFolder ? 'Agregando…' : 'Agregar'}
+              <button type="button" className="btn" aria-label={t('Agregar {name}', { name: d.name || t('Mundo sin nombre') })} disabled={busy} onClick={() => add(d)}>
+                {adding === d.sourceFolder ? t('Agregando…') : t('Agregar')}
               </button>
             </li>
           ))}
         </ul>
       )}
-      {found?.length > MAX_FOUND && <p className="muted">Y {found.length - MAX_FOUND} más, en Mis mundos.</p>}
+      {found?.length > MAX_FOUND && <p className="muted">{t('Y {count} más, en Mis mundos.', { count: found.length - MAX_FOUND })}</p>}
     </section>
   );
 }
@@ -131,14 +135,14 @@ export default function FirstWorld({ onNavigate, onOpenWorld, onWorldsChanged })
     <div className="screen home-first">
       <div className="home-sheet">
         <div className="home-sheet-main">
-          <h1 className="page-title">Aquí va tu mundo</h1>
-          <p className="page-lead">El mapa está en blanco hasta que le des una semilla.</p>
+          <h1 className="page-title">{t('Aquí va tu mundo')}</h1>
+          <p className="page-lead">{t('El mapa está en blanco hasta que le des una semilla.')}</p>
           <AddWorldForm
             genVersions={genVersions}
             newestGenVersion={genVersions?.at(-1) ?? null}
             busy={busy}
             setBusy={setBusy}
-            submitLabel="Dibujar mi mapa"
+            submitLabel={t('Dibujar mi mapa')}
             onAdded={onAdded}
             onShowLocal={() => {
               foundRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -148,26 +152,26 @@ export default function FirstWorld({ onNavigate, onOpenWorld, onWorldsChanged })
         </div>
         <div className="home-sheet-side">
           {caps.localWorlds ? (
-            <FoundWorlds headingRef={foundRef} genVersions={genVersions} onAdded={onAdded} />
+            <FoundWorlds headingRef={foundRef} genVersions={genVersions} busy={busy} setBusy={setBusy} onAdded={onAdded} />
           ) : (
-            <button type="button" className="home-row home-first-link" onClick={() => onNavigate('settings', { spot: 'syncFolder', returnTo: HERE })}>
+            <button type="button" className="home-row home-first-link" onClick={() => onNavigate('settings', { spot: 'syncFolder', returnTo: HERE() })}>
               <span className="home-row-icon" aria-hidden="true">
                 <FeatureIcon icon="devices" />
               </span>
               <span className="home-row-text">
-                <span className="strong">¿Ya la usas en la PC?</span>
-                <span className="home-row-meta">Une este teléfono con tu PC y llegan tus mundos.</span>
+                <span className="strong">{t('¿Ya la usas en la PC?')}</span>
+                <span className="home-row-meta">{t('Une este teléfono con tu PC y llegan tus mundos.')}</span>
               </span>
               <Icon name="arrowRight" size={16} color="var(--muted)" />
             </button>
           )}
-          <button type="button" className="home-row home-first-link" onClick={() => onNavigate('guide', { returnTo: HERE })}>
+          <button type="button" className="home-row home-first-link" onClick={() => onNavigate('guide', { returnTo: HERE() })}>
             <span className="home-row-icon" aria-hidden="true">
               <FeatureIcon icon="book" />
             </span>
             <span className="home-row-text">
-              <span className="strong">Primero quiero ver qué hace la app</span>
-              <span className="home-row-meta">La Guía, con todo paso por paso.</span>
+              <span className="strong">{t('Primero quiero ver qué hace la app')}</span>
+              <span className="home-row-meta">{t('La Guía, con todo paso por paso.')}</span>
             </span>
             <Icon name="arrowRight" size={16} color="var(--muted)" />
           </button>
