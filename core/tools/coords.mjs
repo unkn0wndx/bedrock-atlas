@@ -69,7 +69,9 @@ const NUMBER = /^[-+]?\d+(\.\d+)?$/;
  */
 export function parseCoords(text) {
   if (typeof text !== 'string') return null;
-  const parts = withoutThousands(plainMinus(text))
+  const written = plainMinus(text).trim();
+  // "100,200" y "100,64,-200" son coordenadas separadas por comas: solo hay miles si algo más las separa.
+  const parts = (/^[-+\d.,]+$/.test(written) ? written : withoutThousands(written))
     .replace(/^[^\d:~+-]*:/, '')
     .replace(/\b[xyz]\s*[:=]?\s*(?=[-+~\d])/gi, ' ')
     .split(/[\s,;·/()[\]]+/)

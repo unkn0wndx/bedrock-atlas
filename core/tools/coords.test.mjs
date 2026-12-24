@@ -32,7 +32,7 @@ test('una coma con tres cifras y sin espacio separa miles', () => {
   assert.deepEqual(parseCoords('184,70,250'), { x: 184, y: 70, z: 250 });
   assert.deepEqual(parseCoords('1840,-960'), { x: 1840, y: null, z: -960 });
   assert.deepEqual(parseCoords('100, 200'), { x: 100, y: null, z: 200 });
-  assert.equal(parseCoords('1,240'), null, 'un solo número: antes llevaba a X 1, Z 240');
+  assert.deepEqual(parseCoords('1,240'), { x: 1, y: null, z: 240 }, 'sin nada más que las separe son dos coordenadas');
 });
 
 test('readCoordinate: dice por qué no sirve', () => {
@@ -133,4 +133,11 @@ test('rechaza puntos sin x o z numéricos', () => {
   assert.throws(() => toOverworld(null), TypeError);
   assert.throws(() => distance({ x: 0, z: 0 }, { x: '5', z: 0 }), TypeError);
   assert.throws(() => direction({ x: 0, z: 0 }, { x: Infinity, z: 0 }), TypeError);
+});
+
+test('parseCoords: sin espacios, las comas separan coordenadas y no miles', () => {
+  assert.deepEqual(parseCoords('100,200'), { x: 100, y: null, z: 200 });
+  assert.deepEqual(parseCoords('100,64,-200'), { x: 100, y: 64, z: -200 });
+  assert.deepEqual(parseCoords('100,200,-300'), { x: 100, y: 200, z: -300 });
+  assert.deepEqual(parseCoords('1,240, -500'), { x: 1240, y: null, z: -500 });
 });
