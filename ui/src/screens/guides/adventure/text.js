@@ -28,5 +28,5 @@ export function partyNote(plan, stage, party) {
   if (party === 'solo') return null;
   const shared = [...stage.must, ...stage.help].some((r) => r.forAll);
   if (plan.team) return plan.team;
-  return shared ? t('Lo que dice “para todos” va una sola vez.') : t('Cada quien lleva lo mismo que si fuera solo.');
+  return shared ? t('Lo que dice «para todos» va una sola vez.') : t('Cada quien lleva lo mismo que si fuera solo.');
 }

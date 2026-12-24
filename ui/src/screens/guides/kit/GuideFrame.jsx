@@ -78,7 +78,7 @@ function VersionPicker({ version, own, options, setVersion, worldName }) {
           </option>
         ))}
       </select>
-      {!own && worldName && <span className="field-help">{t('“{worldName}” no tiene versión anotada.', { worldName })}</span>}
+      {!own && worldName && <span className="field-help">{t('«{worldName}» no tiene versión anotada.', { worldName })}</span>}
     </label>
   );
 }

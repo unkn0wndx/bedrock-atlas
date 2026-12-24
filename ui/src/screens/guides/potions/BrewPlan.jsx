@@ -123,7 +123,7 @@ export default function BrewPlan({ memory, version, world, headingRef, picking, 
         {plan.experiment && (
           <p className="notice notice-warn">
             <Icon name="warning" className="notice-icon" />
-            {t('En la {version} solo sale con el experimento “Drop 4 of 2026”, que se prende al crear o editar el mundo. Prenderlo quita los logros y ya no se apaga. Desde la {since} viene en el juego.', { version, since: info.since })}
+            {t('En la {version} solo sale con el experimento «Drop 4 of 2026», que se prende al crear o editar el mundo. Prenderlo quita los logros y ya no se apaga. Desde la {since} viene en el juego.', { version, since: info.since })}
           </p>
         )}
         <Options memory={memory} strength={strength} plan={plan} version={version} onChange={onChange} />

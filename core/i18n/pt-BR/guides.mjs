@@ -1284,7 +1284,7 @@ export default {
   "Minar {ore}": "Minerar {ore}",
   "A qué altura minar {ore}, para: {item}": "Em que altura minerar {ore}, para: {item}",
   "Qué encantamientos ponerle a: {item}": "Quais encantamentos colocar em: {item}",
-  "Lo que dice “para todos” va una sola vez.": "O que diz “para todos” só precisa ir uma vez.",
+  "Lo que dice «para todos» va una sola vez.": "O que diz “para todos” só precisa ir uma vez.",
   "Cada quien lleva lo mismo que si fuera solo.": "Cada um leva o mesmo que levaria sozinho.",
 
   // ui/src/screens/guides/enchanting/AnvilCard.jsx
@@ -1397,7 +1397,7 @@ export default {
   // ui/src/screens/guides/kit/GuideFrame.jsx
   "Bedrock {version} · {world}": "Bedrock {version} · {world}",
   "Bedrock {version}": "Bedrock {version}",
-  "“{worldName}” no tiene versión anotada.": "“{worldName}” não tem versão anotada.",
+  "«{worldName}» no tiene versión anotada.": "“{worldName}” não tem versão anotada.",
 
   // ui/src/screens/guides/mining/HeightColumn.jsx
   "Nivel del mar": "Nível do mar",
@@ -1488,7 +1488,7 @@ export default {
   "Dura {time}": "Dura {time}",
   "Cambiar efecto": "Mudar efeito",
   "Llega en la {since}. En la {version} todavía no se puede preparar.": "Chega na {since}. Na {version} ainda não dá para preparar.",
-  "En la {version} solo sale con el experimento “Drop 4 of 2026”, que se prende al crear o editar el mundo. Prenderlo quita los logros y ya no se apaga. Desde la {since} viene en el juego.": "Na {version} só existe com o experimento “Drop 4 of 2026”, que se ativa ao criar ou editar o mundo. Ativar desliga as conquistas e não dá mais para desativar. A partir da {since} vem no jogo.",
+  "En la {version} solo sale con el experimento «Drop 4 of 2026», que se prende al crear o editar el mundo. Prenderlo quita los logros y ya no se apaga. Desde la {since} viene en el juego.": "Na {version} só existe com o experimento “Drop 4 of 2026”, que se ativa ao criar ou editar o mundo. Ativar desliga as conquistas e não dá mais para desativar. A partir da {since} vem no jogo.",
   "Ya tienes todo": "Você já tem tudo",
   "Tienes {done} de {total}": "Você já tem {done} de {total}",
   "Duración y nivel": "Duração e nível",

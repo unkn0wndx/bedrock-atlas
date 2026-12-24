@@ -1284,7 +1284,7 @@ export default {
   "Minar {ore}": "Mining {ore}",
   "A qué altura minar {ore}, para: {item}": "Height to mine {ore}, for: {item}",
   "Qué encantamientos ponerle a: {item}": "Which enchantments to put on: {item}",
-  "Lo que dice “para todos” va una sola vez.": "Anything marked “for everyone” only needs to be brought once.",
+  "Lo que dice «para todos» va una sola vez.": "Anything marked “for everyone” only needs to be brought once.",
   "Cada quien lleva lo mismo que si fuera solo.": "Each player brings the same as if they were going solo.",
 
   // ui/src/screens/guides/enchanting/AnvilCard.jsx
@@ -1397,7 +1397,7 @@ export default {
   // ui/src/screens/guides/kit/GuideFrame.jsx
   "Bedrock {version} · {world}": "Bedrock {version} · {world}",
   "Bedrock {version}": "Bedrock {version}",
-  "“{worldName}” no tiene versión anotada.": "“{worldName}” has no version saved.",
+  "«{worldName}» no tiene versión anotada.": "“{worldName}” has no version saved.",
 
   // ui/src/screens/guides/mining/HeightColumn.jsx
   "Nivel del mar": "Sea level",
@@ -1488,7 +1488,7 @@ export default {
   "Dura {time}": "Lasts {time}",
   "Cambiar efecto": "Change effect",
   "Llega en la {since}. En la {version} todavía no se puede preparar.": "Arrives in {since}. You can't brew it in {version} yet.",
-  "En la {version} solo sale con el experimento “Drop 4 of 2026”, que se prende al crear o editar el mundo. Prenderlo quita los logros y ya no se apaga. Desde la {since} viene en el juego.": "In {version} it only shows up with the “Drop 4 of 2026” experiment, turned on when you create or edit the world. Turning it on disables achievements and it can't be turned off. From {since} it's part of the game.",
+  "En la {version} solo sale con el experimento «Drop 4 of 2026», que se prende al crear o editar el mundo. Prenderlo quita los logros y ya no se apaga. Desde la {since} viene en el juego.": "In {version} it only shows up with the “Drop 4 of 2026” experiment, turned on when you create or edit the world. Turning it on disables achievements and it can't be turned off. From {since} it's part of the game.",
   "Ya tienes todo": "You have everything",
   "Tienes {done} de {total}": "You have {done} of {total}",
   "Duración y nivel": "Duration and level",

@@ -158,7 +158,7 @@ export function AddWorldForm({ from = null, draft = null, onAdded, onShowLocal, 
       >
         <span className="field-help" role="status" hidden={!textSeed && !groupedSeed}>
           {textSeed &&
-            tRich('La semilla de texto “{text}” equivale a {seed}. Si el mundo se creó antes de la versión 1.18.30, mejor copia el número que muestra el juego.', {
+            tRich('La semilla de texto «{text}» equivale a {seed}. Si el mundo se creó antes de la versión 1.18.30, mejor copia el número que muestra el juego.', {
               text: textSeed.text,
               seed: <span className="input-mono">{textSeed.seed}</span>,
             })}

@@ -1284,7 +1284,7 @@ export default {
   "Minar {ore}": "Miner : {ore}",
   "A qué altura minar {ore}, para: {item}": "À quelle hauteur miner ({ore}), pour : {item}",
   "Qué encantamientos ponerle a: {item}": "Quels enchantements mettre sur : {item}",
-  "Lo que dice “para todos” va una sola vez.": "Ce qui dit « pour tous » ne compte qu’une fois.",
+  "Lo que dice «para todos» va una sola vez.": "Ce qui dit « pour tous » ne compte qu’une fois.",
   "Cada quien lleva lo mismo que si fuera solo.": "Chacun emporte la même chose que s’il partait seul.",
 
   // ui/src/screens/guides/enchanting/AnvilCard.jsx
@@ -1397,7 +1397,7 @@ export default {
   // ui/src/screens/guides/kit/GuideFrame.jsx
   "Bedrock {version} · {world}": "Bedrock {version} · {world}",
   "Bedrock {version}": "Bedrock {version}",
-  "“{worldName}” no tiene versión anotada.": "Aucune version n’est notée pour “{worldName}”.",
+  "«{worldName}» no tiene versión anotada.": "Aucune version n’est notée pour « {worldName} ».",
 
   // ui/src/screens/guides/mining/HeightColumn.jsx
   "Nivel del mar": "Niveau de la mer",
@@ -1488,7 +1488,7 @@ export default {
   "Dura {time}": "Dure {time}",
   "Cambiar efecto": "Changer d’effet",
   "Llega en la {since}. En la {version} todavía no se puede preparar.": "Arrive avec la {since}. En {version}, impossible de la préparer pour l’instant.",
-  "En la {version} solo sale con el experimento “Drop 4 of 2026”, que se prende al crear o editar el mundo. Prenderlo quita los logros y ya no se apaga. Desde la {since} viene en el juego.": "En {version}, elle n’existe qu’avec l’expérimentation “Drop 4 of 2026”, à activer en créant ou modifiant le monde. L’activer désactive les succès et c’est définitif. Depuis la {since}, elle fait partie du jeu.",
+  "En la {version} solo sale con el experimento «Drop 4 of 2026», que se prende al crear o editar el mundo. Prenderlo quita los logros y ya no se apaga. Desde la {since} viene en el juego.": "En {version}, elle n’existe qu’avec l’expérimentation « Drop 4 of 2026 », à activer en créant ou modifiant le monde. L’activer désactive les succès et c’est définitif. Depuis la {since}, elle fait partie du jeu.",
   "Ya tienes todo": "Vous avez tout",
   "Tienes {done} de {total}": "Vous avez {done} sur {total}",
   "Duración y nivel": "Durée et niveau",
