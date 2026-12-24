@@ -6,7 +6,6 @@ import {
   CATEGORY_STYLE,
   MARKER_COLORS,
   PIN_BOX,
-  colorLabel,
   initialChoice,
   luminance,
   markerColorHex,
@@ -98,11 +97,6 @@ test('al editar solo se manda lo que cambió: un valor de una versión más nuev
   assert.deepEqual(stylePatch({}, { color: null, icon: null }, true), { color: null, icon: null }, 'al crear se manda todo');
 });
 
-test('nombre del color', () => {
-  assert.equal(colorLabel('green'), 'Verde');
-  assert.equal(colorLabel('#123456'), 'Personalizado');
-  assert.equal(colorLabel(null), 'Automático');
-});
 
 test('el ícono de un pin inclinado sigue a la cara, en pixeles enteros', () => {
   assert.deepEqual(tiltedIcon(), { x: PIN_BOX.iconX, y: PIN_BOX.iconY });

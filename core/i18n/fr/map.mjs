@@ -300,7 +300,6 @@ export default {
   "Lima": "Citron vert",
   "Café": "Marron",
   "Blanco": "Blanc",
-  "Personalizado": "Perso.",
 
   // ui/src/map/measure.mjs
   "Por el Nether": "Par le Nether",
@@ -462,6 +461,21 @@ export default {
   "Llegaste al máximo de {max} letras.": "Vous avez atteint le maximum de {max} caractères.",
   "Te queda {n} letra.": "Il vous reste {n} caractère.",
   "Te quedan {n} letras.": "Il vous reste {n} caractères.",
+
+  // ui/src/map/tool-text.js
+  "hacia el norte": "vers le nord",
+  "hacia el noreste": "vers le nord-est",
+  "hacia el este": "vers l’est",
+  "hacia el sureste": "vers le sud-est",
+  "hacia el sur": "vers le sud",
+  "hacia el suroeste": "vers le sud-ouest",
+  "hacia el oeste": "vers l’ouest",
+  "hacia el noroeste": "vers le nord-ouest",
+  "menos de 1 min": "moins de 1 min",
+  "{time} caminando": "{time} en marchant",
+  "a menos de 1 bloque": "à moins de 1 bloc",
+  "a 1 bloque": "à 1 bloc",
+  "a unos {blocks} bloques": "à environ {blocks} blocs",
 
   // ui/src/map/type-filter.mjs
   "Las ciudades del End están a más de {blocks} bloques del centro: aléjate o muévete": "Les villes de l’End sont à plus de {blocks} blocs du centre : dézoomez ou déplacez-vous",
@@ -789,19 +803,4 @@ export default {
   "En el Nether, {portal} está {distance} de donde construirías el nuevo. Puede que te sirva ese, o que los dos se mezclen.": "Dans le Nether, {portal} est {distance} de l’endroit où vous construiriez le nouveau. Celui-là peut vous suffire, sinon les deux risquent de se mélanger.",
   "Deja los portales separados para que no se mezclen.": "Gardez les portails éloignés pour qu’ils ne se mélangent pas.",
   "Si ya hay otro portal cerca del punto de salida, el juego puede mandarte a ese. Deja los portales separados para que no se mezclen.": "S’il y a déjà un autre portail près du point de sortie, le jeu peut vous y envoyer. Gardez les portails éloignés pour qu’ils ne se mélangent pas.",
-
-  // ui/src/map/tool-text.js
-  "hacia el norte": "vers le nord",
-  "hacia el noreste": "vers le nord-est",
-  "hacia el este": "vers l’est",
-  "hacia el sureste": "vers le sud-est",
-  "hacia el sur": "vers le sud",
-  "hacia el suroeste": "vers le sud-ouest",
-  "hacia el oeste": "vers l’ouest",
-  "hacia el noroeste": "vers le nord-ouest",
-  "menos de 1 min": "moins de 1 min",
-  "{time} caminando": "{time} en marchant",
-  "a menos de 1 bloque": "à moins de 1 bloc",
-  "a 1 bloque": "à 1 bloc",
-  "a unos {blocks} bloques": "à environ {blocks} blocs",
 };

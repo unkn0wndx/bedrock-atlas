@@ -300,7 +300,6 @@ export default {
   "Lima": "Verde-limão",
   "Café": "Marrom",
   "Blanco": "Branco",
-  "Personalizado": "Personalizado",
 
   // ui/src/map/measure.mjs
   "Por el Nether": "Pelo Nether",
@@ -462,6 +461,21 @@ export default {
   "Llegaste al máximo de {max} letras.": "Você chegou ao máximo de {max} letras.",
   "Te queda {n} letra.": "Resta {n} letra.",
   "Te quedan {n} letras.": "Restam {n} letras.",
+
+  // ui/src/map/tool-text.js
+  "hacia el norte": "para o norte",
+  "hacia el noreste": "para o nordeste",
+  "hacia el este": "para o leste",
+  "hacia el sureste": "para o sudeste",
+  "hacia el sur": "para o sul",
+  "hacia el suroeste": "para o sudoeste",
+  "hacia el oeste": "para o oeste",
+  "hacia el noroeste": "para o noroeste",
+  "menos de 1 min": "menos de 1 min",
+  "{time} caminando": "{time} andando",
+  "a menos de 1 bloque": "a menos de 1 bloco",
+  "a 1 bloque": "a 1 bloco",
+  "a unos {blocks} bloques": "a uns {blocks} blocos",
 
   // ui/src/map/type-filter.mjs
   "Las ciudades del End están a más de {blocks} bloques del centro: aléjate o muévete": "As cidades do End ficam a mais de {blocks} blocos do centro: diminua o zoom ou mova o mapa",
@@ -789,19 +803,4 @@ export default {
   "En el Nether, {portal} está {distance} de donde construirías el nuevo. Puede que te sirva ese, o que los dos se mezclen.": "No Nether, {portal} está {distance} de onde você construiria o novo. Talvez esse sirva para você, ou os dois se misturem.",
   "Deja los portales separados para que no se mezclen.": "Deixe os portais separados para não se misturarem.",
   "Si ya hay otro portal cerca del punto de salida, el juego puede mandarte a ese. Deja los portales separados para que no se mezclen.": "Se já houver outro portal perto do ponto de saída, o jogo pode te mandar para ele. Deixe os portais separados para não se misturarem.",
-
-  // ui/src/map/tool-text.js
-  "hacia el norte": "para o norte",
-  "hacia el noreste": "para o nordeste",
-  "hacia el este": "para o leste",
-  "hacia el sureste": "para o sudeste",
-  "hacia el sur": "para o sul",
-  "hacia el suroeste": "para o sudoeste",
-  "hacia el oeste": "para o oeste",
-  "hacia el noroeste": "para o noroeste",
-  "menos de 1 min": "menos de 1 min",
-  "{time} caminando": "{time} andando",
-  "a menos de 1 bloque": "a menos de 1 bloco",
-  "a 1 bloque": "a 1 bloco",
-  "a unos {blocks} bloques": "a uns {blocks} blocos",
 };

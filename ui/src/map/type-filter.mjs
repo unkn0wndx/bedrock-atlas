@@ -37,11 +37,6 @@ export function isTypeOn(choices, type, settings) {
   return typeof c === 'boolean' ? c : defaultTypeOn(type, settings);
 }
 
-/** Tipos de la lista que se ven. */
-export function enabledTypes(types, choices, settings) {
-  return new Set(types.filter((type) => isTypeOn(choices, type, settings)));
-}
-
 /** Elecciones con un tipo prendido o apagado. Si queda igual que el valor por defecto, se quita. */
 export function setType(choices, type, on, settings) {
   const next = { ...choices };
@@ -178,11 +173,6 @@ export function filterSections(types) {
     });
   }
   return out;
-}
-
-/** Cuántos tipos se ven de los que hay en la dimensión. */
-export function filterSummary(types, enabled) {
-  return { shown: types.filter((type) => enabled.has(type)).length, total: types.length };
 }
 
 /**

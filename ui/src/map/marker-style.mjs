@@ -144,12 +144,6 @@ export function initialChoice(marker) {
   };
 }
 
-/** Nombre del color para leer en voz alta o en un título. */
-export function colorLabel(color) {
-  return COLOR_BY_ID().get(color)?.label ?? (HEX_RE.test(color ?? '') ? t('Personalizado') : t('Automático'));
-}
-
-
 /** Pin del mapa en una caja de 30×38: gota con la punta (15, 37) en el bloque y la cara del ícono. */
 export const PIN_BOX = Object.freeze({ width: 30, height: 38, tipX: 15, tipY: 37, faceX: 15, faceY: 14, faceR: 10.25, iconX: 7, iconY: 6 });
 export const PIN_PATH = 'M15 37C15 37 2 24.6 2 14A13 13 0 0 1 28 14C28 24.6 15 37 15 37Z';

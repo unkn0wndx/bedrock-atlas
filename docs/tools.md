@@ -121,7 +121,6 @@ La altura a la que se lee cada bioma está en [`ui/src/map/biomes.mjs`](../ui/sr
 | Función | Qué hace |
 |---|---|
 | `isSlimeChunk(cx, cz)` | `true` si el chunk es de slimes en Bedrock. |
-| `slimeChunksAround({x, z}, r)` | Chunks de slimes en el cuadrado de (2r + 1) × (2r + 1) chunks alrededor del chunk del punto, de norte a sur y de oeste a este. `x, z` es la esquina noroeste del chunk en bloques. |
 | `nearestSlimeChunk({x, z}, maxRadiusChunks = 32)` | El más cercano dentro de ese cuadrado. `distance` es lo que hay que caminar hasta su borde (0 si ya estás adentro). En empate gana el de centro más cercano. `null` si no hay ninguno. |
 | `SLIME_MAX_Y` | `40`: aparecen solo debajo de Y 40 (hasta Y 39). |
 

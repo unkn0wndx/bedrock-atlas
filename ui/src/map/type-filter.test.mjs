@@ -9,9 +9,7 @@ import {
   countByType,
   defaultTypeOn,
   emptyViewHint,
-  enabledTypes,
   filterSections,
-  filterSummary,
   hideAllTypes,
   isTypeOn,
   parseMapLayers,
@@ -55,15 +53,15 @@ test('prender y apagar un tipo guarda solo lo que difiere del valor por defecto'
   c = setType(c, 'mineshaft', true, OFF);
   assert.deepEqual(c, { mineshaft: true });
   assert.equal(isTypeOn(c, 'mineshaft', OFF), true);
-  assert.deepEqual([...enabledTypes(['village', 'mineshaft', 'dungeon'], c, OFF)], ['village', 'mineshaft']);
+  assert.deepEqual(['village', 'mineshaft', 'dungeon'].filter((type) => isTypeOn(c, type, OFF)), ['village', 'mineshaft']);
 });
 
 test('"Mostrar todas" no prende las poco confiables; "Ocultar todas" apaga todo', () => {
   const types = ['village', 'mineshaft', 'amethyst_geode'];
   const all = showAllTypes({ village: false }, types, OFF);
-  assert.deepEqual([...enabledTypes(types, all, OFF)], ['village', 'mineshaft']);
+  assert.deepEqual(types.filter((type) => isTypeOn(all, type, OFF)), ['village', 'mineshaft']);
   const none = hideAllTypes(all, types, ON);
-  assert.equal(enabledTypes(types, none, ON).size, 0);
+  assert.ok(types.every((type) => !isTypeOn(none, type, ON)));
 });
 
 test('las elecciones de poco confiables no se guardan y se olvidan al cambiar el ajuste', () => {
@@ -145,10 +143,6 @@ test('cada dimensión tiene en el panel exactamente sus tipos, sin repetir', () 
       w.dispose();
     }
   }
-});
-
-test('el resumen cuenta cuántos tipos se ven', () => {
-  assert.deepEqual(filterSummary(['village', 'monument', 'mineshaft'], new Set(['village', 'monument'])), { shown: 2, total: 3 });
 });
 
 test('la zona cuenta por tipo (de más a menos) y los marcadores por categoría', () => {

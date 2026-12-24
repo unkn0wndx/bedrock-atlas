@@ -300,7 +300,6 @@ export default {
   "Lima": "Lime",
   "Café": "Brown",
   "Blanco": "White",
-  "Personalizado": "Custom",
 
   // ui/src/map/measure.mjs
   "Por el Nether": "Through the Nether",
@@ -462,6 +461,21 @@ export default {
   "Llegaste al máximo de {max} letras.": "You’ve reached the {max}-character limit.",
   "Te queda {n} letra.": "You have {n} character left.",
   "Te quedan {n} letras.": "You have {n} characters left.",
+
+  // ui/src/map/tool-text.js
+  "hacia el norte": "to the north",
+  "hacia el noreste": "to the northeast",
+  "hacia el este": "to the east",
+  "hacia el sureste": "to the southeast",
+  "hacia el sur": "to the south",
+  "hacia el suroeste": "to the southwest",
+  "hacia el oeste": "to the west",
+  "hacia el noroeste": "to the northwest",
+  "menos de 1 min": "less than 1 min",
+  "{time} caminando": "{time} walking",
+  "a menos de 1 bloque": "less than 1 block",
+  "a 1 bloque": "1 block",
+  "a unos {blocks} bloques": "about {blocks} blocks",
 
   // ui/src/map/type-filter.mjs
   "Las ciudades del End están a más de {blocks} bloques del centro: aléjate o muévete": "End cities are more than {blocks} blocks from the center: zoom out or move",
@@ -789,19 +803,4 @@ export default {
   "En el Nether, {portal} está {distance} de donde construirías el nuevo. Puede que te sirva ese, o que los dos se mezclen.": "In the Nether, {portal} is {distance} from where you’d build the new one. That one might work for you, or the two might get mixed up.",
   "Deja los portales separados para que no se mezclen.": "Keep the portals apart so they don’t get mixed up.",
   "Si ya hay otro portal cerca del punto de salida, el juego puede mandarte a ese. Deja los portales separados para que no se mezclen.": "If there’s already another portal near the exit point, the game may send you to that one. Keep the portals apart so they don’t get mixed up.",
-
-  // ui/src/map/tool-text.js
-  "hacia el norte": "to the north",
-  "hacia el noreste": "to the northeast",
-  "hacia el este": "to the east",
-  "hacia el sureste": "to the southeast",
-  "hacia el sur": "to the south",
-  "hacia el suroeste": "to the southwest",
-  "hacia el oeste": "to the west",
-  "hacia el noroeste": "to the northwest",
-  "menos de 1 min": "less than 1 min",
-  "{time} caminando": "{time} walking",
-  "a menos de 1 bloque": "less than 1 block",
-  "a 1 bloque": "1 block",
-  "a unos {blocks} bloques": "about {blocks} blocks",
 };
