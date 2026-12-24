@@ -82,12 +82,12 @@ Los nombres de estructuras y biomas son los del motor (`"fortress"`, `"cherry_gr
 | `use-view-memory.js` | Dónde estabas en cada mundo: dimensión, centro y acercamiento (`localStorage`, `atlas.map.views`; `view-memory.mjs`) y, mientras la app está abierta, lo elegido. |
 | `use-map-camera.js` | `centerOn`, `fit` y `reveal`, contando lo que tapa el panel. |
 | `use-map-filters.js` | Tipos, estados y capas que se ven. |
-| `use-notices.js` | Avisos cortos y los de algo que falló, que se quedan hasta cerrarlos o reintentar (`MapAlerts.jsx`). |
+| `use-notices.js` | Avisos cortos (con **Deshacer** por unos segundos si se pasa `undo` a `setNotice`) y los de algo que falló, que se quedan hasta cerrarlos o reintentar (`MapAlerts.jsx`). |
 | `layout.js` | Dónde va el detalle: `wide` (al lado), `sheet` (sube desde abajo: teléfono parado o ventana angosta y alta) o `drawer` (se abre al lado con una barra abajo: ventana chica y teléfono acostado). Las condiciones están también en `map.css`. |
 
 **Agregar una herramienta al mapa:** su definición y cómo cambia con cada clic en `ui/src/map/map-tools.mjs` (`MAP_TOOLS`, `startTool`, `pickPoint`, `toolAfterMenu`); lo que calcula, dibuja y resume en `ui/src/map/tool-views.mjs` (`TOOL_VIEWS`); su panel en `PANELS` de `map/ToolPanel.jsx`, con `ToolPanelHead` de encabezado. Si le pregunta al motor por partes, agrega `search` en `TOOL_VIEWS` y su panel recibe `finder`. `MapView` no cambia; `MapScreen`, solo si el panel necesita algo del mundo que no esté en `data`.
 
-**Agregar algo a la búsqueda:** `typeSections` de `ui/src/map/map-search.mjs` arma la sección de cada tipo (`results` y un botón `action`); `map/MapSearch.jsx` la dibuja y `onPick` recibe el resultado según su `kind`.
+**Agregar algo a la búsqueda:** `typeSections` de `ui/src/map/map-search.mjs` arma la sección de cada tipo (`results` y un botón `action`) y `map-finds.mjs` encuentra biomas, spawn y herramientas; `map/MapSearch.jsx` la dibuja y `onPick` recibe el resultado según su `kind`.
 
 Las partes con props que conviene conocer:
 

@@ -22,7 +22,7 @@
 - **core** define las interfaces que cada plataforma implementa (`Storage`, `BackupTarget`, `WorldSource`) y toda la lógica que no depende de dónde corre.
 - **platform/desktop** (Electron): el proceso principal abre la base SQLite, lee mundos de la carpeta del juego y escribe respaldos. El renderer (UI) le habla por IPC con una API tipada y limitada (`contextIsolation`, sin `nodeIntegration`).
 - **platform/mobile** (Android con Capacitor): la base es sqlite-wasm en OPFS, dentro de un Web Worker. La ventana le habla por `postMessage` con el mismo contrato. Lo que el teléfono no tiene (mundos de la PC, respaldos en carpeta, archivos, actualizaciones) lo dice `app.info().capabilities` y la interfaz lo esconde. La sincronización usa un plugin propio para la carpeta compartida. Detalles: [ADR 0010](decisions/0010-app-de-android.md), [ADR 0011](decisions/0011-sincronizacion-en-el-telefono.md) y [`android.md`](android.md).
-- El motor corre en un **Web Worker** del renderer para generar los cuadros del mapa sin trabar la interfaz.
+- El motor corre en **Web Workers** del renderer para no trabar la interfaz (`ui/src/map/shared-engines.js`): un grupo para el mapa, con sus cachés, y uno solo para imágenes fijas y cuentas sueltas (miniaturas, Inicio y la foto antes de cambiar la generación). Se comparten entre pantallas y se cierran tras un minuto sin usarse o al irse la app al fondo: volver al mapa no lo calcula otra vez.
 
 Esta separación es la que permite usar `engine/`, `core/` y `ui/` sin cambios en el teléfono.
 
@@ -40,7 +40,7 @@ Decisiones y porqués: [ADR 0021](decisions/0021-idiomas.md).
 
 `ui/src/map/MapView.jsx` tiene la vista (centro y acercamiento) y los gestos. De abajo hacia arriba, sobre el mapa van (ADR [0017](decisions/0017-dibujo-de-los-iconos-del-mapa.md)):
 
-1. **Biomas, chunks de slimes y cuadrícula**, en un lienzo (`map-canvas`). Los cuadros los calculan los workers del motor (`engine-client.mjs`, hasta 6 en la PC y 4 en el teléfono) y se guardan en una caché. Los chunks de slimes se recuerdan por regiones con un límite (`slime-chunks.mjs`). Con "Relieve" prendido, el worker calcula también la altura de cada celda y devuelve el cuadro con sombras y costas corregidas (`terrain.mjs`, ADR [0022](decisions/0022-relieve-del-terreno.md)).
+1. **Biomas, chunks de slimes y cuadrícula**, en un lienzo (`map-canvas`). Los cuadros los calculan los workers del motor (`engine-client.mjs`, hasta 6 en la PC y 4 en el teléfono) y se guardan en una caché. Si un cuadro no se pudo calcular, el mapa lo avisa y deja reintentar (`tile-failures.mjs`). Los chunks de slimes se recuerdan por regiones con un límite (`slime-chunks.mjs`). Con "Relieve" prendido, el worker calcula también la altura de cada celda y devuelve el cuadro con sombras y costas corregidas (`terrain.mjs`, ADR [0022](decisions/0022-relieve-del-terreno.md)).
 2. **Líneas de las estructuras movidas y spawn.**
 3. **Estructuras** (`PinLayer.jsx`): botones cuando hay pocas a la vista; cuando hay muchas, un segundo lienzo (`PinCanvas.jsx`) y solo son botones la que está bajo el cursor, la elegida y la que tiene el foco.
 4. **Mis marcadores**: siempre botones y siempre encima de las estructuras.
