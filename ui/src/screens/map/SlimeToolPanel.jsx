@@ -1,5 +1,5 @@
-// Panel de "Chunk de slimes más cercano" en el mapa: desde qué punto (X y Z escritas o un
-// punto elegido en el mapa), los bloques del chunk, cuánto caminar y hacia dónde, y que los
+// Panel de "Chunk de slimes más cercano" en el mapa: desde qué punto ("Tú", un marcador, X y Z
+// escritas o un punto elegido en el mapa), los bloques del chunk, cuánto caminar y hacia dónde, y que los
 // slimes aparecen debajo de Y 40. Va en lugar del detalle (al lado del mapa o en el panel de
 // abajo). Cálculos en ui/src/map/slime-tool.mjs.
 
@@ -19,15 +19,17 @@ const c = (axis, v) => `${axis}\u00a0${v}`;
  * @param {{
  *   tool: import('../../map/map-tools.mjs').SlimeTool,
  *   result: import('../../map/slime-tool.mjs').SlimeResult|null,
+ *   places: { id: string, label: string }[],
+ *   onPlace: (id: string) => void,
  *   onTypePoint: (point: { x: number, z: number }|null) => void,
  *   onWait: () => void,
  *   onFocus: () => void,
  *   onCopy: () => void,
  *   onClose: () => void,
  * }} props
- *   onTypePoint: X y Z escritas (null si no sirven). onWait: "Elegir otro punto" (un clic en el mapa lo elige). onFocus: centra el mapa en el chunk.
+ *   places: "Tú" y los marcadores de la superficie. onTypePoint: X y Z escritas (null si no sirven). onWait: "Elegir otro punto" (un clic en el mapa lo elige). onFocus: centra el mapa en el chunk.
  */
-export default function SlimeToolPanel({ tool, result, onTypePoint, onWait, onFocus, onCopy, onClose }) {
+export default function SlimeToolPanel({ tool, result, places, onPlace, onTypePoint, onWait, onFocus, onCopy, onClose }) {
   const def = toolDef('slime');
   const waiting = Boolean(tool.waiting);
   return (
@@ -47,6 +49,23 @@ export default function SlimeToolPanel({ tool, result, onTypePoint, onWait, onFo
 
       <fieldset className="tools-point">
         <legend>{t('Desde')}</legend>
+        {places.length > 0 && (
+          <select
+            className="tools-select"
+            aria-label={t('Lugar de partida')}
+            value={places.some((p) => p.id === tool.originId) ? tool.originId : ''}
+            onChange={(e) => e.target.value && onPlace(e.target.value)}
+          >
+            <option value="" disabled>
+              {tool.origin ? t('Un punto del mapa') : t('Elige un lugar…')}
+            </option>
+            {places.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        )}
         <ToolPointFields point={tool.origin} onType={onTypePoint} />
         <button type="button" className="map-btn-secondary map-tool-pick" aria-pressed={waiting} onClick={onWait}>
           <Icon name="target" size={18} />

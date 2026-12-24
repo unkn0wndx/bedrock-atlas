@@ -158,7 +158,7 @@ Las herramientas están en el mapa: todas en el botón de la llave y algunas tam
 | [`ui/src/map/nether-tool.mjs`](../ui/src/map/nether-tool.mjs) | `planShortcut` (el mismo portal, arriba), los portales para guardar, el texto para copiar y lo que se dibuja en la superficie y en el Nether. |
 | [`ui/src/map/tool-views.mjs`](../ui/src/map/tool-views.mjs) | Lo que cada herramienta calcula, dibuja, resume y muestra en el mapa, con la misma forma para todas (`TOOL_VIEWS`). |
 | [`ui/src/map/slime-tool.mjs`](../ui/src/map/slime-tool.mjs) | `slimeResult(origen)`: el chunk de `nearestSlimeChunk`, sus bloques (de `x0` a `x1`, bordes incluidos), el bloque más cercano, la distancia redondeada y el rumbo hasta él. |
-| [`ui/src/map/nearest-tool.mjs`](../ui/src/map/nearest-tool.mjs) | "Lo más cercano": qué se puede buscar, qué cuenta según tus marcas ("no existe" nunca, "movida" en su lugar real, las huérfanas que sí revisaste), lo que se dibuja y los textos. |
+| [`ui/src/map/nearest-tool.mjs`](../ui/src/map/nearest-tool.mjs) | "Lo más cercano": qué se puede buscar, qué cuenta según tus marcas ("no existe" nunca, las que corregiste en su lugar real, las huérfanas que sí revisaste), lo que se dibuja y los textos. |
 | [`ui/src/map/nearest-search.mjs`](../ui/src/map/nearest-search.mjs) y [`biome-scan.mjs`](../ui/src/map/biome-scan.mjs) | La búsqueda por anillos y lo que el worker lee de los biomas. |
 | [`ui/src/map/here-tool.mjs`](../ui/src/map/here-tool.mjs) y [`here-memory.mjs`](../ui/src/map/here-memory.mjs) | "Estoy aquí": el camino al destino, el marcador de "Morí aquí" y lo que se recuerda de cada mundo en este equipo. |
 | [`ui/src/screens/map/HereCompass.jsx`](../ui/src/screens/map/HereCompass.jsx) | La brújula de "Estoy aquí": una rosa de los vientos con el norte arriba y la aguja hacia el destino. Solo es un apoyo: el rumbo también está escrito. |
@@ -166,5 +166,9 @@ Las herramientas están en el mapa: todas en el botón de la llave y algunas tam
 | [`ui/src/screens/map/ToolPointFields.jsx`](../ui/src/screens/map/ToolPointFields.jsx) | Los campos X y Z de cada punto. Lo escrito se lee con `parseCoordinate`: en bloques de la superficie en el atajo y los slimes, y de la dimensión que se ve en "Lo más cercano". |
 
 **Puntos del Nether.** El atajo guarda sus dos puntos en bloques de la superficie. Si eliges un punto en la vista del Nether, el bloque del Nether `(x, z)` se toma como `(x × 8 + 4, z × 8 + 4)` de la superficie, el centro de los 8 × 8 bloques que le tocan: así `toNether` devuelve el mismo bloque del Nether, y el resultado y el dibujo no se corren. Elegir un marcador del Nether hace lo mismo.
+
+**Desde dónde empiezan.** Si dijiste dónde estás ("Estoy aquí"), "Lo más cercano", el atajo y los slimes empiezan en "Tú", que también sale primero en sus listas de lugares. El atajo sirve igual con "Tú" en el Nether (con la conversión de arriba); "Lo más cercano" solo si estás en la dimensión que se ve, y los slimes solo si estás en la superficie. Los portales que se guardan no llevan "Tú" en el nombre: ese lugar cambia.
+
+**"Morí aquí"** sale en Herramientas y en el menú del punto (`toolMenuItems` y `pointMenuItems`), pero no es una herramienta: abre el diálogo del marcador.
 
 Un chunk de slimes en el mapa se resalta aunque la capa "Chunks de slimes" esté apagada, y el mapa se centra en él.

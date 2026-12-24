@@ -43,12 +43,14 @@ export function intentNotice(intent) {
 
 /**
  * Con qué abre el diálogo de "Morí aquí". X y Z son tu última posición de "Estoy aquí", si hay
- * una: puede ser vieja, así que `hint` pide revisarla.
+ * una: puede ser vieja, así que `hint` pide revisarla. Con `point` (del menú del punto) son las suyas.
  * @param {import('./map-tools.mjs').Place|null} me
  * @param {Dim} dim  la que se ve
  * @param {Date} now
+ * @param {{ x: number, z: number }|null} [point]  bloque de `dim`
  */
-export function deathDraft(me, dim, now) {
+export function deathDraft(me, dim, now, point = null) {
+  if (point) return { ...DEATH_STYLE, death: true, dim, name: deathName(now), x: point.x, y: null, z: point.z, hint: null };
   return {
     ...DEATH_STYLE,
     death: true,

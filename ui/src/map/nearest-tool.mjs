@@ -12,6 +12,7 @@ import { markerName, toward } from './tool-text.js';
 import { BIOMES, DEEP_DARK_Y,biomeLabel, biomeSearchY, biomesFor } from './biomes.mjs';
 import { foldText, matchName, otherTypeNames } from './map-search.mjs';
 import { markKey, toItem } from './marks.mjs';
+import { ME_ID } from './map-tools.mjs';
 import { formatBlocks } from './measure.mjs';
 import { FINE_BLOCKS } from './nearest-search.mjs';
 import { GROUP_MIN_BPP } from './pin-layout.mjs';
@@ -96,7 +97,7 @@ export function matchOptions(options, text) {
  */
 export function originPlaces(me, worldMarkers, dim) {
   const markers = worldMarkers.filter((m) => m.dim === dim).map((m) => ({ id: m.id, label: markerName(m), x: m.x, z: m.z }));
-  return me?.dim === dim ? [{ id: 'me', label: t('Tú'), x: me.x, z: me.z }, ...markers] : markers;
+  return me?.dim === dim ? [{ id: ME_ID, label: t('Tú'), x: me.x, z: me.z }, ...markers] : markers;
 }
 
 /**
@@ -107,7 +108,7 @@ export function originPlaces(me, worldMarkers, dim) {
  * @param {{ x: number, z: number }} center
  */
 export function nearestStart(me, dim, center) {
-  return me?.dim === dim ? { origin: { x: me.x, z: me.z }, originId: 'me' } : { origin: center, originId: 'center' };
+  return me?.dim === dim ? { origin: { x: me.x, z: me.z }, originId: ME_ID } : { origin: center, originId: 'center' };
 }
 
 /**

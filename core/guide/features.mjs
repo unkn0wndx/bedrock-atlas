@@ -212,12 +212,12 @@ export const FEATURES = perLanguage(() => Object.freeze([
     short: t('Morí aquí'),
     icon: 'marker:skull',
     summary: t('Guarda dónde moriste y te lleva de regreso por tus cosas.'),
-    where: t('Inicio, o Mapa en «Estoy aquí»'),
+    where: t('Inicio, o Mapa en Herramientas'),
     needs: [{ icon: 'marker:skull', label: t('X y Z donde moriste') }],
     gives: { icon: 'marker:chest', label: t('El camino de regreso') },
     when: [t('Acabas de morir y quieres recuperar tus cosas.'), t('Quieres recordar un lugar peligroso.')],
     steps: [
-      [t('Toca «Morí aquí»'), t('Se abre un marcador rojo con una calavera, listo para guardar.')],
+      [t('Toca «Morí aquí»'), t('En Inicio, en Herramientas o en el menú de un punto. Se abre un marcador rojo con una calavera.')],
       [t('Escribe X y Z'), t('Las de donde moriste. Si ya habías usado «Estoy aquí», salen puestas.')],
       [t('Guárdalo'), t('Con «Guardar marcador» queda en tu mapa y como destino.')],
       [t('Regresa'), t('Al reaparecer, escribe tu nueva posición en «Estoy aquí»: te dice hacia dónde ir y cuánto falta.')],
@@ -227,7 +227,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     asks: [t('me morí'), t('perdí mis cosas'), t('dónde morí'), t('se me cayó todo')],
     open: { screen: 'map', intent: { type: 'death' } },
     requires: null,
-    covers: [],
+    covers: ['menu:death'],
   },
   {
     id: 'nether-shortcut',
@@ -245,7 +245,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     when: [t('Tu granja queda lejos y vas seguido.'), t('Quieres saber si vale la pena hacer otro portal.')],
     steps: [
       [t('Abre la herramienta'), t('En el mapa, toca Herramientas y luego «Atajo por el Nether».')],
-      [t('Di de dónde sales'), t('En «Desde», elige un marcador, escribe X y Z o toca el mapa.')],
+      [t('Di de dónde sales'), t('En «Desde», elige un marcador, escribe X y Z o toca el mapa. Si usas «Estoy aquí», empieza en «Tú».')],
       [t('Di a dónde vas'), t('Haz lo mismo en «Hasta». Las dos posiciones son de la superficie.')],
       [t('Haz los portales'), t('Entra por el primero, camina en el Nether hasta el punto que te da y construye ahí el segundo.')],
       [t('Guárdalos'), t('Con «Guardar los portales» quedan como marcadores en tu mapa. «Deshacer», en el aviso, los quita.')],
@@ -318,7 +318,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     when: [t('Vas a hacer una granja de slimes.'), t('Necesitas bolas de slime para pistones o correas.')],
     steps: [
       [t('Abre la herramienta'), t('En la superficie, toca Herramientas y luego «Chunk de slimes más cercano».')],
-      [t('Di desde dónde'), t('Toca un punto del mapa o escribe X y Z en «Desde».')],
+      [t('Di desde dónde'), t('En «Desde», elige «Tú» o un marcador, escribe X y Z o toca el mapa. Si usas «Estoy aquí», empieza en «Tú».')],
       [t('Ve al chunk'), t('«Centrar en el chunk» lo muestra, y «Copiar coordenadas» te da sus números.')],
       [t('Cava hondo'), t('Ahí salen debajo de la capa Y 40, no en la superficie.')],
     ],
@@ -479,7 +479,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     when: [t('Quieres hacer algo en un punto exacto sin escribir sus coordenadas.')],
     steps: [
       [t('Ábrelo'), t('Clic derecho en el mapa, o deja el dedo quieto un momento.')],
-      [t('Elige'), t('Agregar un marcador, «Estoy aquí», medir, ir por el Nether, buscar slimes o copiar coordenadas.')],
+      [t('Elige'), t('Agregar un marcador, «Estoy aquí», «Morí aquí», medir, ir por el Nether, buscar slimes o copiar coordenadas.')],
     ],
     note: t('Las opciones cambian con la dimensión: los slimes solo salen en la superficie.'),
     words: t('clic derecho mantener dedo opciones presionar'),

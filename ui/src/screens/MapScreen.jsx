@@ -25,7 +25,7 @@ import { screenAvailable, useCapabilities } from '../api/capabilities.js';
 import { useBackHandler } from '../components/back-button.js';
 import { Icon, MarkerShape, PixelIcon } from '../map/icons.jsx';
 import { deathDraft, intentDim, intentNotice, intentStart, targetProblem } from '../map/map-intent.mjs';
-import { pointMenuItems, setDestination, toolDef } from '../map/map-tools.mjs';
+import { netherStart, pointMenuItems, setDestination, slimeStart, toolDef } from '../map/map-tools.mjs';
 import MapView, { SLIME_MAX_BPP } from '../map/MapView.jsx';
 import { buildItems, coordsText, filterByStatus, markKey, progressOf, toItem } from '../map/marks.mjs';
 import { meShape } from '../map/here-tool.mjs';
@@ -351,7 +351,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     dim,
     client,
     world: toolWorld,
-    saved: () => ({ nearest: nearestStart(here.me, dim, centerOfView()), here }),
+    saved: () => ({ nearest: nearestStart(here.me, dim, centerOfView()), here, nether: netherStart(here.me), slime: slimeStart(here.me) }),
     camera,
     viewRect,
     covered: layout === 'sheet',
@@ -911,6 +911,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
                 onAction={(id, p) => {
                   setPointMenu(null);
                   if (id === 'marker') setMarkerDialog({ x: p.x, y: null, z: p.z });
+                  else if (id === 'death') setMarkerDialog(deathDraft(here.me, dim, new Date(), p));
                   else if (id === 'copy') copyCoords(p.x, null, p.z);
                   else toolSession.fromMenu(id, p);
                 }}
@@ -924,7 +925,8 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
                 active={tool?.id ?? null}
                 onStart={(id) => {
                   setToolsMenu(null);
-                  if (tool?.id !== id) toolSession.begin(id);
+                  if (id === 'death') runIntent({ type: 'death' });
+                  else if (tool?.id !== id) toolSession.begin(id);
                 }}
                 onClose={closeToolsMenu}
               />

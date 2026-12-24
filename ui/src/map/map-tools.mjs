@@ -16,16 +16,17 @@
 // Solo hay una herramienta abierta a la vez. Su estado:
 //   { id: 'measure', points, waiting: 'next' }   bloques de la dimensión que se ve
 //   { id: 'nether', from, to, fromId, toId, fromType, toType, waiting: 'from'|'to'|null }
-//   { id: 'slime', origin, waiting: 'origin'|null }
+//   { id: 'slime', origin, originId, waiting: 'origin'|null }
 //   { id: 'nearest', target, origin, originId, onlyUnchecked, at, waiting: 'origin'|null }
 //   { id: 'here', me, dest, waiting: 'dest'|null }       me y dest llevan su dimensión
 //   { id: 'portals', waiting: null }                     usa los portales que marcaste
-// "Lo más cercano" y "Estoy aquí" abren con algo puesto (`saved` en startTool): el centro del
-// mapa, y dónde dijiste que estabas la última vez.
+// Casi todas abren con algo puesto (`saved` en startTool): "Tú", si dijiste dónde estás, y en "Lo
+// más cercano", si no, el centro del mapa. "Tú" es el lugar con id ME_ID.
+// "Morí aquí" sale en los menús pero no es una herramienta: abre el diálogo del marcador.
 // `waiting` dice qué punto espera: mientras no es null, un clic o toque en el mapa elige ese
 // punto en lugar de elegir una estructura. Con null, un clic elige como siempre.
 // Los puntos del atajo por el Nether se guardan en bloques de la superficie aunque se elijan
-// en la vista del Nether (pointFromView); fromId y toId son el marcador de donde salieron, y
+// en la vista del Nether (pointFromView); fromId y toId son el marcador de donde salieron (o ME_ID), y
 // fromType y toType, el tipo de la estructura (para decir su nombre).
 // Un punto también se puede escribir en el panel (typePoint): en bloques de la superficie en el
 // atajo y los slimes; en los de la dimensión que se ve, en las demás.
@@ -40,7 +41,7 @@ import { perLanguage, t } from '../../../core/i18n/index.mjs';
  * @typedef {{ id: 'measure', points: Point[], waiting: 'next' }} MeasureTool
  * @typedef {{ id: 'nether', from: Point|null, to: Point|null, fromId: string|null, toId: string|null, fromType: string|null, toType: string|null, waiting: 'from'|'to'|null }} NetherTool
  * @typedef {{ markerId?: string|null, type?: string|null }} PlaceInfo  de dónde salió un punto: un marcador o el tipo de una estructura
- * @typedef {{ id: 'slime', origin: Point|null, waiting: 'origin'|null }} SlimeTool
+ * @typedef {{ id: 'slime', origin: Point|null, originId: string|null, waiting: 'origin'|null }} SlimeTool
  * @typedef {{ kind: 'structure'|'biome', id: string }} NearestTarget
  * @typedef {{ id: 'nearest', target: NearestTarget|null, origin: Point|null, originId: string|null, onlyUnchecked: boolean, at: number, waiting: 'origin'|null }} NearestTool
  *   originId: 'center' (el centro del mapa al abrirla), 'me' ("Tú") o el id de un marcador; null
@@ -52,6 +53,9 @@ import { perLanguage, t } from '../../../core/i18n/index.mjs';
  * @typedef {{ id: 'portals', waiting: null }} PortalsTool
  * @typedef {MeasureTool|NetherTool|SlimeTool|NearestTool|HereTool|PortalsTool} MapTool
  */
+
+/** El id de "Tú" entre los lugares para elegir; los demás son marcadores. */
+export const ME_ID = 'me';
 
 /** En el orden del menú: buscar y ubicarse, medir, los portales y al final los slimes. */
 export const MAP_TOOLS = perLanguage(() => Object.freeze([
@@ -135,6 +139,18 @@ export function toolsForDim(dim) {
   return MAP_TOOLS().filter((tool) => tool.dims.includes(dim));
 }
 
+/** "Morí aquí" va después de "Estoy aquí": de ahí sale el camino de regreso. */
+const deathItem = () => ({ id: 'death', label: t('Morí aquí'), icon: 'skull' });
+
+/**
+ * Lo que sale en el botón "Herramientas".
+ * @param {Dim} dim
+ * @returns {{ id: string, label: string, icon: string }[]}
+ */
+export function toolMenuItems(dim) {
+  return toolsForDim(dim).flatMap(({ id, label, icon }) => (id === 'here' ? [{ id, label, icon }, deathItem()] : [{ id, label, icon }]));
+}
+
 /**
  * Opciones del menú del punto, en orden: agregar marcador, lo de cada herramienta que sirve
  * aquí y copiar coordenadas.
@@ -149,6 +165,7 @@ export function pointMenuItems(dim, tool = null) {
       const label = tool?.id === def.id && m.activeLabel ? m.activeLabel : m.label;
       items.push({ id: m.id, label, icon: def.icon, tool: def.id });
     }
+    if (def.id === 'here') items.push(deathItem());
   }
   items.push({ id: 'copy', label: t('Copiar coordenadas'), icon: 'copy' });
   return items;
@@ -175,8 +192,8 @@ export function pointFromView(p, dim) {
  * Herramienta recién abierta. Las que se usan tocando el mapa esperan su primer punto; las que
  * se usan desde su panel, no (en el teléfono, esperar un punto lo baja).
  * @param {string} id
- * @param {object} [saved]  con lo que abre: { origin, originId } en "Lo más cercano"; { me, dest }
- *   en "Estoy aquí"
+ * @param {object} [saved]  con lo que abre: { origin, originId } en "Lo más cercano" y los slimes;
+ *   { me, dest } en "Estoy aquí"; { from, fromId } en el atajo por el Nether
  * @returns {MapTool|null}
  */
 export function startTool(id, saved = {}) {
@@ -190,12 +207,23 @@ export function startTool(id, saved = {}) {
     case 'measure':
       return { id, points: [], waiting: 'next' };
     case 'nether':
-      return { id, from: null, to: null, fromId: null, toId: null, fromType: null, toType: null, waiting: 'from' };
+      return { id, from: saved?.from ?? null, to: null, fromId: saved?.fromId ?? null, toId: null, fromType: null, toType: null, waiting: saved?.from ? 'to' : 'from' };
     case 'slime':
-      return { id, origin: null, waiting: 'origin' };
+      return { id, origin: saved?.origin ?? null, originId: saved?.originId ?? null, waiting: saved?.origin ? null : 'origin' };
     default:
       return null;
   }
+}
+
+/** El atajo por el Nether empieza en "Tú", también si estás en el Nether. */
+export function netherStart(me) {
+  const from = me ? pointFromView(me, me.dim) : null;
+  return from ? { from, fromId: ME_ID } : {};
+}
+
+/** Los slimes, en "Tú" si estás en la superficie. */
+export function slimeStart(me) {
+  return me?.dim === 'overworld' ? { origin: { x: me.x, z: me.z }, originId: ME_ID } : {};
 }
 
 /** Qué punto le falta al atajo por el Nether (el de salida primero). */
@@ -288,7 +316,7 @@ export function pickPoint(tool, p, dim, info = {}) {
     const other = tool.waiting === 'from' ? tool.to : tool.from;
     return q && !samePoint(other, q) ? setNetherPoint(tool, tool.waiting, q, info) : tool;
   }
-  if (tool.id === 'slime') return dim === 'overworld' ? { ...tool, origin: toBlock(p), waiting: null } : tool;
+  if (tool.id === 'slime') return dim === 'overworld' ? { ...tool, origin: toBlock(p), originId: info.markerId ?? null, waiting: null } : tool;
   if (tool.id === 'nearest') return setNearest(tool, { origin: toBlock(p), originId: info.markerId ?? null });
   if (tool.id === 'here') return setDestination(tool, p, dim, info);
   return tool;
@@ -328,7 +356,7 @@ export function typePoint(tool, key, point, dim = 'overworld') {
     return tool.waiting ? next : { ...next, waiting: null };
   }
   if (tool?.id === 'slime' && key === 'origin') {
-    return { ...tool, origin: point ? toBlock(point) : null, waiting: point ? null : tool.waiting };
+    return { ...tool, origin: point ? toBlock(point) : null, originId: null, waiting: point ? null : tool.waiting };
   }
   if (tool?.id === 'nearest' && key === 'origin') return setNearest(tool, { origin: point ? toBlock(point) : null, originId: null });
   if (tool?.id === 'here' && key === 'me') return setMe(tool, point, dim);
@@ -365,11 +393,11 @@ export function toolAfterMenu(tool, itemId, p, dim, info = {}, saved = {}) {
     case 'nether-from':
     case 'nether-to': {
       if (!toolAvailable('nether', dim)) return tool;
-      const base = tool?.id === 'nether' ? tool : startTool('nether');
+      const base = tool?.id === 'nether' ? tool : startTool('nether', saved.nether);
       return setNetherPoint(base, itemId === 'nether-from' ? 'from' : 'to', pointFromView(p, dim), info);
     }
     case 'slime':
-      return toolAvailable('slime', dim) ? { id: 'slime', origin: toBlock(p), waiting: null } : tool;
+      return toolAvailable('slime', dim) ? { id: 'slime', origin: toBlock(p), originId: info.markerId ?? null, waiting: null } : tool;
     default:
       return tool;
   }

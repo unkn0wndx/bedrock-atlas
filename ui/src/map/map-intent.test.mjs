@@ -42,4 +42,7 @@ test('"Morí aquí" abre con tu última posición y pide revisarla; sin ella, X 
   assert.match(known.hint, /cámbialas/);
   const unknown = deathDraft(null, 'overworld', now);
   assert.deepEqual([unknown.dim, unknown.x, unknown.z], ['overworld', null, null]);
+  // Desde el menú de un punto: ese punto, aunque "Tú" esté en otro lado.
+  const point = deathDraft({ dim: 'nether', x: 20, z: -8 }, 'overworld', now, { x: 5, z: 6 });
+  assert.deepEqual([point.dim, point.x, point.z, point.hint], ['overworld', 5, 6, null]);
 });
