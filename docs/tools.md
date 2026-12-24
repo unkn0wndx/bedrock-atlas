@@ -1,6 +1,6 @@
 # Herramientas
 
-Las cuentas detrás de las herramientas del mapa: coordenadas, viajes, atajo por el Nether, conexiones de portales, chunks de slimes y la búsqueda de lo más cercano. No dependen del motor; la búsqueda le pregunta desde `ui/src/map/`.
+Las cuentas detrás de las herramientas del mapa: coordenadas, listas pegadas, viajes, atajo por el Nether, conexiones de portales, chunks de slimes y la búsqueda de lo más cercano. No dependen del motor; la búsqueda le pregunta desde `ui/src/map/`.
 
 - Código: [`core/tools/`](../core/tools/) (funciones puras, sin DOM ni Node; se importan desde `core/tools/index.mjs`).
 - Pruebas: `core/tools/*.test.mjs` (corren con `npm test`).
@@ -26,6 +26,20 @@ Ejes del juego: **−Z es el norte**, +Z el sur, +X el este y −X el oeste.
 Todas devuelven `0` en lugar de `−0`.
 
 **Conversión superficie ↔ Nether (confirmado).** La [wiki, Nether portal](https://minecraft.wiki/w/Nether_portal) da la proporción 1:8 en X y Z (Y no cambia), con la superficie → Nether como `piso(X ÷ 8)`. Redondea hacia −∞: −29.9 queda en −30. No marca ninguna diferencia para Bedrock.
+
+## Listas pegadas (`coord-list.mjs`)
+
+`readPlaceList(texto, { dim, max })` lee lo que alguien pega de una libreta, un lugar por renglón, y da `{ places, pending }`. Nada se descarta en silencio: lo que no entiende sale en `pending`, tal cual y con el porqué, y lo que se pudo leer de otra forma lleva `doubt`.
+
+- **Números.** Dos son X y Z; tres, X, Y y Z, con el orden que digan las letras X, Y y Z si las hay. Lee comas, diagonales, paréntesis, tablas, viñetas, numeración y el menos tipográfico. Las comas de miles van como en `parseCoords`; "1.240" se toma como 1240, con `doubt: 'thousands'`.
+- **Nombre.** Va antes o después de los números, o en el renglón de arriba. Un número junto al nombre es del nombre si sobran ("Aldea 2 120 64 -340"). "Aldea 2 120 -340" se decide con los demás renglones; si no alcanza, `doubt: 'name'`.
+- **Dimensión.** La dice un título ("== NETHER ==", "Dans l'End"), que vale para los renglones que siguen, o el mismo renglón ("Fortaleza (Nether)"), en los cuatro idiomas. "Portal al Nether" no cuenta: ese portal puede estar en la superficie.
+- **Varios lugares en un renglón** solo se separan con `;`, `|`, una flecha o una diagonal entre espacios. Si no, queda pendiente.
+- **Altura.** Fuera de lo que mide la dimensión (−64 a 320 en la superficie, 0 a 256 en el Nether y el End) se guarda igual, con `doubt: 'height'`.
+
+La vista previa es [`PasteListDialog.jsx`](../ui/src/screens/map/PasteListDialog.jsx) y lo que decide está en [`paste-list.mjs`](../ui/src/map/paste-list.mjs): lo que ya existe en el mismo X y Z de su dimensión, o se repite en la lista, queda sin la marca y no se guarda si no se elige. Se guardan con `markers.createMany`, que es una sola transacción: todos o ninguno, hasta `MARKER_BATCH_MAX` (200). `markers.removeMany` hace lo mismo para "Deshacer". Lo que queda sin leer se recuerda por mundo hasta cerrar la app.
+
+Se abre en "Agregar marcador", en "Para empezar" de Inicio, buscando "Pegar una lista" o al pegar una lista en el buscador de Inicio o del mapa.
 
 ## Viajes (`travel.mjs`)
 

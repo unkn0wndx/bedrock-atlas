@@ -6,6 +6,7 @@ import * as enchanting from './enchanting/icons.mjs';
 import * as mining from './mining/icons.mjs';
 import * as potions from './potions/icons.mjs';
 import * as villagers from './villagers/icons.mjs';
+import * as whatsnew from './whatsnew/icons.mjs';
 
 const isRows = (v) => Array.isArray(v) && v.every((r) => typeof r === 'string');
 
@@ -15,7 +16,7 @@ function drawings(module) {
 }
 
 test('los íconos de las guías son de 16×16 y usan solo colores de PALETTE', () => {
-  for (const [guide, module] of Object.entries({ adventure, enchanting, mining, potions, villagers })) {
+  for (const [guide, module] of Object.entries({ adventure, enchanting, mining, potions, villagers, whatsnew })) {
     for (const [name, rows] of drawings(module)) {
       const where = `${guide}: ${name}`;
       assert.ok(isRows(rows), where);

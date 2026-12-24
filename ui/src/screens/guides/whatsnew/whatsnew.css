@@ -1,0 +1,39 @@
+/* Lo nuevo de tu versión (WhatsNewGuide.jsx). */
+
+.new-from {
+  max-width: 420px;
+}
+
+.new-things {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr));
+  gap: 0 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.new-thing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.new-text {
+  flex: 1 1 140px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.new-biome {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--overlay-line);
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+}

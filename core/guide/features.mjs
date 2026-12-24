@@ -127,6 +127,11 @@ const GUIDE_SEARCH = perLanguage(() => ({
     words: t('aldeano oficio comercio intercambio esmeraldas bibliotecario granjero bloque trabajo'),
     asks: [t('quiero comerciar'), t('mi aldeano no trabaja'), t('dónde consigo libros')],
   },
+  whatsnew: {
+    short: t('Lo nuevo'),
+    words: t('actualizar actualizacion version novedades nuevo mundo viejo biomas estructuras'),
+    asks: [t('actualicé mi mundo'), t('qué hay de nuevo'), t('mi mundo es viejo')],
+  },
 }));
 
 const guideFeature = ({ id, title, summary }) =>

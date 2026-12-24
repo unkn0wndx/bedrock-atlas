@@ -68,7 +68,7 @@ Les outils sont sur la carte, sous le bouton en forme de clé, et certains aussi
 
 *Accueil* a une recherche qui comprend les situations, comme « je suis mort », ainsi que les coordonnées et les objets. En dessous se trouvent la barre rapide, l'endroit où vous avez laissé la carte et ce qu'il vous reste à terminer. La *Guide* explique pas à pas tout ce que fait l'application, et son bouton *Essayer* ouvre exactement cette fonction.
 
-### Contient cinq guides du jeu
+### Contient six guides du jeu
 
 ![Guide de minage avec la meilleure hauteur pour le diamant](docs/screenshots/guia-minar.png)
 
@@ -79,6 +79,7 @@ Ils sont faits pour Bedrock et s'adaptent à la version de votre monde :
 - **Enchantements :** lesquels vont ensemble et dans quel ordre les combiner sur l'enclume pour dépenser moins de niveaux.
 - **Minage :** la meilleure hauteur pour chaque minerai, la pioche nécessaire et ce qu'on trouve d'autre à cet endroit.
 - **Villageois :** quel métier propose ce que vous cherchez et de quel bloc il a besoin.
+- **Les nouveautés de votre version :** quels biomes et structures sont arrivés depuis la création de votre monde, et où se trouve le plus proche.
 
 ### Sauvegarde et synchronise vos notes
 

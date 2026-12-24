@@ -49,6 +49,7 @@ export const TOPICS = perLanguage(() => Object.freeze([
   }),
   ...[...JOBS(), WANDERING_TRADER()].map((j) => topic('villagers', { job: j.id }, t('{name}, el oficio', { name: j.name }), j.name, [idWords(j.id)])),
   topic('villagers', { view: 'how' }, t('Curar a un aldeano zombi'), t('Curar a un aldeano zombi'), ['zombie villager cure', t('precios baratos descuento')]),
+  topic('whatsnew', {}, t('Qué trajo cada versión'), t('Qué trajo cada versión'), [t('actualizar novedades')]),
 ]));
 
 const MIN_LETTERS = 3;

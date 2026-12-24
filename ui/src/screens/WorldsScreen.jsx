@@ -32,12 +32,13 @@ const sameFolder = (a, b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCas
  * @param {{
  *   worlds: import('../../../core/api/contract.mjs').World[],
  *   currentWorldId: string|null,
- *   params?: { open?: 'add' }|null,
+ *   params?: { open?: 'add' }|{ open: 'generation', worldId: string }|null,
  *   onOpenWorld: (id: string) => void,
  *   onNavigate: (screen: string) => void,
  *   onWorldsChanged: () => Promise<unknown>|void,
  * }} props
- *   params.open 'add': abre el diálogo de agregar (lo pide otra pantalla).
+ *   params.open 'add': abre el diálogo de agregar (lo pide otra pantalla); 'generation': el de cambiar la
+ *   generación de ese mundo, si hay una más nueva.
  */
 export default function WorldsScreen({ worlds, currentWorldId, params = null, onOpenWorld, onNavigate, onWorldsChanged }) {
   const caps = useCapabilities();
@@ -81,6 +82,16 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
   useEffect(() => {
     if (params?.open === 'add') setAddForm({ from: null });
   }, [params]);
+  // Espera a saber qué generaciones hay, y se abre una sola vez.
+  const reviewedRef = useRef(null);
+  useEffect(() => {
+    if (params?.open !== 'generation' || !genVersions || reviewedRef.current === params) return;
+    reviewedRef.current = params;
+    const world = worlds.find((w) => w.id === params.worldId);
+    const target = world && pendingGen(world);
+    if (target) setGenChange({ world, target });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params, genVersions]);
 
   // Un aviso sin nada que tocar se quita solo; el de "Abrir mapa" espera a que lo cierren.
   useEffect(() => {

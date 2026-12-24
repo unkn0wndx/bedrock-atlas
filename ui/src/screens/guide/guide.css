@@ -15,6 +15,7 @@
 [data-plate='enchanting'] { --plate: #1f4e7a; }
 [data-plate='mining'] { --plate: #4a4f57; }
 [data-plate='villagers'] { --plate: #3f6b34; }
+[data-plate='whatsnew'] { --plate: #8a3f63; }
 
 .plate {
   flex: none;
@@ -134,7 +135,7 @@
 
 .fguide-cards {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 

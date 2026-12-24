@@ -68,7 +68,7 @@ The tools are on the map, under the wrench button, and some also with a right cl
 
 *Home* has a search box that understands situations, such as "I died", and also takes coordinates and items. Below it are a quick bar, the place where you left the map, and what you still have to finish. *Guide* explains everything the app does step by step, and its *Try it* button opens that exact feature.
 
-### Includes five game guides
+### Includes six game guides
 
 ![Mining guide with the best height for diamonds](docs/screenshots/guia-minar.png)
 
@@ -79,6 +79,7 @@ Made for Bedrock Edition and adjusted to the version of your world:
 - **Enchantments:** which ones go together and in which order to combine them on the anvil to spend fewer levels.
 - **Mining:** the best height for each ore, the pickaxe you need and what else is found there.
 - **Villagers:** which profession gives you what you want and which block it needs.
+- **What’s new in your version:** which biomes and structures have arrived since you made your world, and where the nearest one is.
 
 ### Backs up and syncs your notes
 

@@ -3,7 +3,7 @@
 
 import { perLanguage, t } from '../i18n/index.mjs';
 
-/** @typedef {'potions'|'adventure'|'enchanting'|'mining'|'villagers'} GuideId */
+/** @typedef {'potions'|'adventure'|'enchanting'|'mining'|'villagers'|'whatsnew'} GuideId */
 
 /** @type {() => readonly { id: GuideId, title: string, summary: string }[]} */
 export const GAME_GUIDES = perLanguage(() => Object.freeze([
@@ -12,6 +12,7 @@ export const GAME_GUIDES = perLanguage(() => Object.freeze([
   { id: 'enchanting', title: t('Encantamientos'), summary: t('Qué encantamientos van juntos y en qué orden unirlos en el yunque.') },
   { id: 'mining', title: t('A qué altura minar'), summary: t('La mejor altura para cada mineral, según la versión de tu mundo.') },
   { id: 'villagers', title: t('Aldeanos'), summary: t('Qué oficio te da lo que buscas y qué bloque necesita.') },
+  { id: 'whatsnew', title: t('Lo nuevo de tu versión'), summary: t('Qué biomas y estructuras llegaron desde que hiciste tu mundo, y cómo encontrarlos.') },
 ]));
 
 export function gameGuide(id) {

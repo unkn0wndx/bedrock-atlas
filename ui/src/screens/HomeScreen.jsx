@@ -10,7 +10,7 @@ import { openFeature } from './guide/open-feature.js';
 import ContinueCard from './home/ContinueCard.jsx';
 import DataCareNotice from './home/DataCareNotice.jsx';
 import FirstWorld from './home/FirstWorld.jsx';
-import { GuidesCard, PendingCard, RecentCard, StartCard } from './home/HomeCards.jsx';
+import { GuidesCard, NewsCard, PendingCard, RecentCard, StartCard } from './home/HomeCards.jsx';
 import HomeSearch from './home/HomeSearch.jsx';
 import QuickBar from './home/QuickBar.jsx';
 import { useLastPlace, useWorldNotes } from './home/use-world-notes.js';
@@ -91,6 +91,7 @@ function WorldHome({ world, startText, syncFolder, dataVersion, onNavigate }) {
           <div className="home-columns">
             <div className="home-column">
               {!phone && seguir}
+              <NewsCard world={world} onOpen={() => onNavigate('guide', { page: 'whatsnew', returnTo: HERE() })} />
               {guides}
             </div>
             <div className="home-column">{activity}</div>

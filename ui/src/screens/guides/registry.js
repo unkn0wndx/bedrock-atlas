@@ -5,11 +5,13 @@ import { GUIDE_ICON as enchanting } from './enchanting/icons.mjs';
 import { GUIDE_ICON as mining } from './mining/icons.mjs';
 import { GUIDE_ICON as potions } from './potions/icons.mjs';
 import { GUIDE_ICON as villagers } from './villagers/icons.mjs';
+import { GUIDE_ICON as whatsnew } from './whatsnew/icons.mjs';
 import AdventureGuide from './adventure/AdventureGuide.jsx';
 import EnchantingGuide from './enchanting/EnchantingGuide.jsx';
 import MiningGuide from './mining/MiningGuide.jsx';
 import PotionsGuide from './potions/PotionsGuide.jsx';
 import VillagersGuide from './villagers/VillagersGuide.jsx';
+import WhatsNewGuide from './whatsnew/WhatsNewGuide.jsx';
 
 /**
  * @typedef {object} GuideProps
@@ -19,6 +21,7 @@ import VillagersGuide from './villagers/VillagersGuide.jsx';
  * @property {(place: import('./kit/FindOnMap.jsx').MapPlace) => void} onFind  "Buscar en mi mapa"
  * @property {(id: import('../../../../core/guides/registry.mjs').GuideId, params?: object, label?: string) => void} onOpenGuide  `label`:
  *   cómo se llama lo que se deja, para el botón de regreso; si no, el título de la guía
+ * @property {() => void} onReviewGeneration  abre "Revisar el cambio" de este mundo, en Mis mundos
  */
 
 /** @type {Record<import('../../../../core/guides/registry.mjs').GuideId, import('react').ComponentType<GuideProps>>} */
@@ -28,7 +31,8 @@ export const GUIDE_SCREENS = {
   enchanting: EnchantingGuide,
   mining: MiningGuide,
   villagers: VillagersGuide,
+  whatsnew: WhatsNewGuide,
 };
 
 /** El ícono de cada guía, para Inicio y la lista de la Guía. */
-export const GUIDE_ICONS = { potions, adventure, enchanting, mining, villagers };
+export const GUIDE_ICONS = { potions, adventure, enchanting, mining, villagers, whatsnew };

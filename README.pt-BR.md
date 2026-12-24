@@ -68,7 +68,7 @@ As ferramentas ficam no mapa, no botão da chave inglesa, e algumas também com 
 
 *Início* tem uma busca que entende situações, como "morri", e também coordenadas e itens. Abaixo ficam a barra rápida, o ponto onde você deixou o mapa e o que falta completar. A *Guia* explica passo a passo tudo o que o app faz, e o botão *Testar* abre exatamente aquela função.
 
-### Traz cinco guias do jogo
+### Traz seis guias do jogo
 
 ![Guia de mineração com a melhor altura para o diamante](docs/screenshots/guia-minar.png)
 
@@ -79,6 +79,7 @@ São do Bedrock e se ajustam à versão do seu mundo:
 - **Encantamentos:** quais combinam e em que ordem juntá-los na bigorna para gastar menos níveis.
 - **Mineração:** a melhor altura para cada minério, a picareta necessária e o que mais aparece ali.
 - **Aldeões:** qual profissão oferece o que você procura e de qual bloco ela precisa.
+- **As novidades da sua versão:** quais biomas e estruturas chegaram desde que você criou seu mundo, e onde está o mais próximo.
 
 ### Faz backup e sincroniza as suas anotações
 

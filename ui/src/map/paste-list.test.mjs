@@ -87,3 +87,13 @@ test('lo pendiente se recuerda por mundo hasta que se termina', () => {
   rememberLeftover('m1', ' ');
   assert.equal(leftoverOf('m1'), '');
 });
+
+test('el ejemplo del campo se entiende en los cuatro idiomas', async () => {
+  const { useLanguage, t } = await import('../../../core/i18n/index.mjs');
+  for (const lang of ['es', 'en', 'pt-BR', 'fr']) {
+    await useLanguage(lang);
+    const { rows, pending } = readRows([t('Base 120 64 -340'), 'Nether', t('Portal: 15, 64, -42')].join('\n'), { dim });
+    assert.deepEqual([rows.map((r) => [r.dim, r.category]), pending], [[['overworld', 'base'], ['nether', 'portal']], []], lang);
+  }
+  await useLanguage('es');
+});
