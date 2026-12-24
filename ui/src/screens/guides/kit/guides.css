@@ -38,10 +38,10 @@
 }
 
 .guide-version {
-  flex: 0 1 240px;
+  flex: 0 1 300px;
 }
 
-/* La lista nombra el mundo: con un nombre largo se recorta en lugar de empujar la página. */
+/* La lista nombra el mundo: con un nombre muy largo se recorta en lugar de empujar la página. */
 .guide-version,
 .guide-version .select {
   min-width: 0;
