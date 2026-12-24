@@ -573,7 +573,7 @@ export default {
   "Toca «Agregar mundo»": "Touchez « Ajouter un monde »",
   "En Mis mundos. Elige dónde juegas y ponle nombre.": "Dans Mes mondes. Choisissez où vous jouez et donnez-lui un nom.",
   "Escribe la semilla": "Écrivez la graine",
-  "Con su signo menos, si lo tiene. También sirve el texto con el que creaste el mundo.": "Avec son signe moins s’il y en a un. Le texte utilisé pour créer le monde marche aussi.",
+  "Con su signo menos, si lo tiene; las comas o puntos entre miles se quitan solos. También sirve el texto con el que creaste el mundo.": "Avec son signe moins s’il y en a un ; les virgules ou points entre milliers sont retirés tout seuls. Le texte utilisé pour créer le monde marche aussi.",
   "Elige la versión": "Choisissez la version",
   "Sale en la pantalla de inicio del juego, abajo a la derecha.": "Elle s’affiche sur l’écran d’accueil du jeu, en bas à droite.",
   "nuevo seed xbox playstation switch consola telefono celular texto numero crear": "nouveau seed xbox playstation switch console téléphone portable texte numéro créer",

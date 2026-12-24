@@ -573,7 +573,7 @@ export default {
   "Toca «Agregar mundo»": "Tap “Add world”",
   "En Mis mundos. Elige dónde juegas y ponle nombre.": "In My worlds. Choose where you play and give it a name.",
   "Escribe la semilla": "Enter the seed",
-  "Con su signo menos, si lo tiene. También sirve el texto con el que creaste el mundo.": "With its minus sign, if it has one. The text you created the world with works too.",
+  "Con su signo menos, si lo tiene; las comas o puntos entre miles se quitan solos. También sirve el texto con el que creaste el mundo.": "With its minus sign, if it has one; thousands separators are removed for you. The text you created the world with works too.",
   "Elige la versión": "Choose the version",
   "Sale en la pantalla de inicio del juego, abajo a la derecha.": "It’s on the game’s start screen, at the bottom right.",
   "nuevo seed xbox playstation switch consola telefono celular texto numero crear": "new seed xbox playstation switch console phone cell text number create",

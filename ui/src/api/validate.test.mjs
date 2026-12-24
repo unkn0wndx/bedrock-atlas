@@ -19,6 +19,20 @@ test('parseSeedInput convierte el texto como lo hace Bedrock', () => {
   assert.equal(parseSeedInput('1.5').kind, 'text');
 });
 
+test('una semilla copiada de una página es el mismo número', () => {
+  // Con el signo menos tipográfico, el texto daría otro mundo.
+  for (const minus of ['\u2212', '\u2013', '\u2010', '\uff0d']) {
+    assert.deepEqual(parseSeedInput(`${minus}42`), { ok: true, seed: '-42', kind: 'number' }, minus);
+  }
+  assert.equal(parseSeedInput('mi \u2212 mundo').kind, 'text', 'en un texto se queda como está');
+  // Con separadores de miles se avisa qué número se leyó.
+  for (const [input, seed] of [['1,234', '1234'], ['-4,172,144,997', '-4172144997'], ['\u22124.172.144', '-4172144'], ['899,768,065,723,880,815', '899768065723880815']]) {
+    assert.deepEqual(parseSeedInput(input), { ok: true, seed, kind: 'number', grouped: true }, input);
+  }
+  for (const input of ['1,23', '12,3456', '1,234.567', '1.21.132', '1,234,']) assert.equal(parseSeedInput(input).kind, 'text', input);
+  assert.match(parseSeedInput('99,999,999,999,999,999,999').error, /demasiado grande/);
+});
+
 test('parseSeedInput pide la semilla si está vacía', () => {
   for (const input of ['', '   ', null, undefined]) {
     assert.deepEqual(parseSeedInput(input), { ok: false, error: 'Escribe la semilla del mundo.' });

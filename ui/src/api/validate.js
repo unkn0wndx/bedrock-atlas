@@ -7,6 +7,23 @@ import { t } from '../../../core/i18n/index.mjs';
 const MIN_SEED = -(2n ** 63n);
 const MAX_SEED = 2n ** 63n - 1n;
 
+/** Los guiones que ponen las páginas y los teclados en lugar del signo menos: −, – y otros. */
+const MINUS = /^[\u2010-\u2015\u2212\ufe63\uff0d]/;
+/** Un número con separador de miles, el mismo en todos: "1,234" o "-4.172.144". */
+const GROUPED = /^[-+]?\d{1,3}([.,])\d{3}(?:\1\d{3})*$/;
+
+/**
+ * Lo escrito como lo escribiría el juego, si es un número: sin espacios, con el signo menos del
+ * teclado y sin separadores de miles. Copiado de una página suele traerlos, y tomarlo como texto
+ * daría otro mundo. null si no es un número.
+ * @param {string} raw
+ */
+function plainNumber(raw) {
+  const s = raw.replace(/\s+/g, '').replace(MINUS, '-');
+  if (/^[-+]?\d+$/.test(s)) return { digits: s, grouped: false };
+  return GROUPED.test(s) ? { digits: s.replace(/[.,]/g, ''), grouped: true } : null;
+}
+
 /**
  * Revisa una seed escrita a mano. Debe ser un entero de 64 bits con signo.
  * @param {string} input
@@ -14,12 +31,13 @@ const MAX_SEED = 2n ** 63n - 1n;
  *   seed va normalizada como texto ("-0012" → "-12"); nunca como Number.
  */
 export function parseSeed(input) {
-  const s = String(input ?? '').trim().replace(/\s+/g, '');
-  if (!s) return { ok: false, error: t('Escribe la semilla del mundo.') };
-  if (!/^[-+]?\d+$/.test(s)) {
+  const raw = String(input ?? '');
+  if (!raw.trim()) return { ok: false, error: t('Escribe la semilla del mundo.') };
+  const number = plainNumber(raw);
+  if (!number) {
     return { ok: false, error: t('La semilla solo lleva números (puede empezar con -).') };
   }
-  const value = BigInt(s);
+  const value = BigInt(number.digits);
   if (value < MIN_SEED || value > MAX_SEED) {
     return { ok: false, error: t('La semilla es demasiado grande. Revisa que la copiaste completa y sin números de más.') };
   }
@@ -32,15 +50,19 @@ export function parseSeed(input) {
  * igual que Java (core/worlds/seed.mjs); aquí se hace lo mismo.
  * Lo que parece un número sigue las reglas de parseSeed(): se le quitan los espacios
  * de en medio y, si no cabe en 64 bits, es un error (lo más probable es que esté mal copiado).
+ * "1,234" se toma como 1234: quien lo escribe casi siempre lo copió de una página. Va con
+ * `grouped` para que el formulario diga qué número leyó.
  * @param {string} input
- * @returns {{ ok: true, seed: string, kind: 'number'|'text', text?: string } | { ok: false, error: string }}
+ * @returns {{ ok: true, seed: string, kind: 'number'|'text', text?: string, grouped?: true } | { ok: false, error: string }}
  *   text: el texto que se convirtió (solo si kind es 'text').
+ *   grouped: el número traía separadores de miles, que se quitaron.
  */
 export function parseSeedInput(input) {
   const raw = String(input ?? '');
-  if (/^[-+]?\d+$/.test(raw.replace(/\s+/g, ''))) {
+  const number = plainNumber(raw);
+  if (number) {
     const n = parseSeed(raw);
-    return n.ok ? { ...n, kind: 'number' } : n;
+    return n.ok ? { ...n, kind: 'number', ...(number.grouped ? { grouped: true } : {}) } : n;
   }
   const r = seedFromInput(raw);
   if (!r) return { ok: false, error: t('Escribe la semilla del mundo.') };

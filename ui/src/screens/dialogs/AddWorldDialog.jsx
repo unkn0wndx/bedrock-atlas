@@ -78,6 +78,7 @@ export function AddWorldForm({ from = null, onClose, onAdded, onShowLocal, genVe
   // Se muestra mientras escribe, para que vea qué número se va a usar.
   const typedSeed = seed.trim() ? parseSeedInput(seed) : null;
   const textSeed = typedSeed?.ok && typedSeed.kind === 'text' ? typedSeed : null;
+  const groupedSeed = typedSeed?.ok && typedSeed.grouped ? typedSeed : null;
 
   /** Cambia un campo y quita su error: se vuelve a revisar al agregar. */
   const edit = (field, set) => (value) => {
@@ -148,12 +149,13 @@ export function AddWorldForm({ from = null, onClose, onAdded, onShowLocal, genVe
         spellCheck={false}
         autoCapitalize="none"
       >
-        <span className="field-help" role="status" hidden={!textSeed}>
+        <span className="field-help" role="status" hidden={!textSeed && !groupedSeed}>
           {textSeed &&
             tRich('La semilla de texto “{text}” equivale a {seed}. Si el mundo se creó antes de la versión 1.18.30, mejor copia el número que muestra el juego.', {
               text: textSeed.text,
               seed: <span className="input-mono">{textSeed.seed}</span>,
             })}
+          {groupedSeed && tRich('Se usa el número {seed}, sin los separadores de miles.', { seed: <span className="input-mono">{groupedSeed.seed}</span> })}
         </span>
       </TextField>
 

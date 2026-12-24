@@ -897,7 +897,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     steps: [
       [t('Busca la semilla'), t('En el juego: Editar mundo, Juego, Semilla. Es igual en cualquier plataforma.')],
       [t('Toca «Agregar mundo»'), t('En Mis mundos. Elige dónde juegas y ponle nombre.')],
-      [t('Escribe la semilla'), t('Con su signo menos, si lo tiene. También sirve el texto con el que creaste el mundo.')],
+      [t('Escribe la semilla'), t('Con su signo menos, si lo tiene; las comas o puntos entre miles se quitan solos. También sirve el texto con el que creaste el mundo.')],
       [t('Elige la versión'), t('Sale en la pantalla de inicio del juego, abajo a la derecha.')],
     ],
     words: t('nuevo seed xbox playstation switch consola telefono celular texto numero crear'),
