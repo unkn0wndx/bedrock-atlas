@@ -22,6 +22,7 @@
 - **core** define el contrato que cada plataforma implementa (`core/api/contract.mjs`) y toda la lógica que no depende de dónde corre. `core/layers.test.mjs` revisa que ni él ni el motor importen algo de fuera.
 - **platform/desktop** (Electron): el proceso principal abre la base SQLite, lee mundos de la carpeta del juego y escribe respaldos. El renderer (UI) le habla por IPC con una API tipada y limitada (`contextIsolation`, sin `nodeIntegration`).
 - **platform/mobile** (Android con Capacitor): la base es sqlite-wasm en OPFS, dentro de un Web Worker. La ventana le habla por `postMessage` con el mismo contrato. Lo que el teléfono no tiene (mundos de la PC, respaldos en carpeta, archivos, actualizaciones) lo dice `app.info().capabilities` y la interfaz lo esconde. La sincronización usa un plugin propio para la carpeta compartida. Detalles: [ADR 0010](decisions/0010-app-de-android.md), [ADR 0011](decisions/0011-sincronizacion-en-el-telefono.md) y [`android.md`](android.md).
+- **platform/web** (página instalable, apagada): los servicios del teléfono sin plugins, con archivos `.atlas.json` y un service worker. Detalles: [ADR 0028](decisions/0028-version-web-instalable.md) y [`web.md`](web.md).
 - El motor corre en **Web Workers** del renderer para no trabar la interfaz (`ui/src/map/shared-engines.js`): un grupo para el mapa, con sus cachés, y uno solo para imágenes fijas y cuentas sueltas (miniaturas, Inicio y la foto antes de cambiar la generación). Se comparten entre pantallas y se cierran tras un minuto sin usarse o al irse la app al fondo: volver al mapa no lo calcula otra vez.
 
 Esta separación es la que permite usar `engine/`, `core/` y `ui/` sin cambios en el teléfono.
@@ -32,7 +33,7 @@ El texto en español va en el código y es la llave de los diccionarios de `core
 
 - **Ventana**: `ui/src/components/language.js`. Arranca con el último que usó (`localStorage`) y se corrige al leer los ajustes.
 - **Proceso principal**: `followLanguage()` en `app/electron/main.mjs`, antes de abrir la base (por si hay que preguntar algo) y cada vez que cambia el ajuste.
-- **Worker del teléfono**: `followLanguage()` en `platform/mobile/db-worker.mjs`.
+- **Worker del teléfono y de la web**: `followLanguage()` en `platform/mobile/data-worker.mjs`.
 
 Decisiones y porqués: [ADR 0021](decisions/0021-idiomas.md).
 

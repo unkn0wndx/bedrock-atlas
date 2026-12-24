@@ -37,6 +37,7 @@ app/electron/           Proceso principal, preload (expone window.atlas) y lanza
   csp.mjs, zoom.mjs     Qué puede cargar la ventana; Ctrl +, Ctrl - y Ctrl 0
   smoke.mjs             La prueba de humo: pantallas, mapa, una marca y el tamaño de la app
 app/mobile/             Entrada del teléfono: window.atlas sobre un Worker, botón Atrás, Vite y comandos android:*
+app/web/                Versión web instalable, apagada (docs/web.md): entrada, archivos, service worker y servidor de prueba
 app/android/            Proyecto nativo de Android (Capacitor). Sus carpetas build/ no se suben
 capacitor.config.json   Id, nombre y carpeta de la UI del teléfono (dist-android/)
 ui/                     Interfaz en React (Vite). Solo usa window.atlas, el motor y core/tools
@@ -47,7 +48,7 @@ ui/                     Interfaz en React (Vite). Solo usa window.atlas, el moto
     home/, guide/       Las partes de Inicio y de la Guía; guides/, las pantallas de las guías del juego
   src/styles/tokens.css Colores y tipos del diseño (tema oscuro y claro)
 platform/
-  contract.test.mjs     Las mismas pruebas del contrato contra el escritorio, el teléfono y la API en memoria
+  contract.test.mjs     Las mismas pruebas del contrato contra el escritorio, el teléfono, la web y la API en memoria
   desktop/              Adaptadores de Node/Electron
     services.mjs        Implementa el contrato: abre la base, respaldos, mundos de la PC
     bedrock-worlds.mjs  Busca los mundos de Bedrock en esta PC (solo lectura)
@@ -58,8 +59,10 @@ platform/
   mobile/               Adaptadores del teléfono (ADR 0010)
     services.mjs        Implementa el contrato sobre core/db; lo que no hay falla con un mensaje en español
     sqlite.mjs          sqlite-wasm en OPFS con la forma de node:sqlite
-    db-worker.mjs       Worker que abre la base y responde cada método
+    data-worker.mjs     Lo que hace el Worker de los datos: abre la base y responde cada método
+    db-worker.mjs       La entrada de ese Worker en Android
     host.mjs            El Worker le pide a la ventana leer y escribir en la carpeta y el acceso a Google (plugins de Android)
+  web/                  Lo propio de la web: su Worker y el almacenamiento del navegador (ADR 0028)
 README.md               Presentación en inglés; README.es.md, README.pt-BR.md y README.fr.md son sus traducciones (regla 8)
 site/                   Página pública en inglés y español, con la política de privacidad. La publica .github/workflows/pages.yml
 scripts/
@@ -75,6 +78,7 @@ docs/
   roadmap.md            Fases y criterios de "terminado"
   release.md            Instalador, actualizaciones y cómo publicar una versión
   android.md            App de Android: compilar, probar, datos y lo que falta (sincronización, APK en CI)
+  web.md                Versión web: probarla en un iPhone, encenderla y lo que falta
   decisions/            Registro de decisiones (ADR). Agrega uno por cada decisión grande
   design/               Pantallas del prototipo (canvas/) y guía de estilo
 ```
@@ -90,6 +94,7 @@ npm start                    # compila la UI y abre la app como la usará el usu
 npm run dist                 # instalador de Windows en release/; publicar una versión: tag v* (docs/release.md)
 npm run build:engine         # requiere Emscripten activo (docs/engine-update.md)
 npm run probe -- --seed=<seed> --game=<versión del juego> [--dim=nether] [--radius=1500] [--png=out.png]
+npm run build:web            # la versión web en dist-web/; npm run serve:web la sirve como GitHub Pages (docs/web.md)
 npm run android:run          # compila la UI del teléfono, arma el APK y lo abre en el emulador o teléfono (docs/android.md)
 ```
 

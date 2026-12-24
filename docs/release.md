@@ -103,6 +103,8 @@ La app instalada confía en lo que haya en las versiones de este repositorio y l
 
    No abras el borrador escribiendo la dirección `/releases/edit/v<versión>`: como el borrador todavía no tiene ese nombre, GitHub crea otra versión, vacía y publicada, y las apps instaladas dicen "no se encontraron versiones publicadas" hasta que se borra (pasó en v0.2.0).
 
+4. Si la versión web está encendida, cambia la variable `WEB_APP_VERSION` y corre el flujo «Página» ([`web.md`](web.md)).
+
 ### Las acciones de GitHub
 
 Los tres workflows usan cada acción por el SHA de su commit, con la versión en un comentario: un tag se puede mover a otro código. `scripts/workflows.test.mjs` lo revisa, junto con los permisos. Para actualizar una, toma el SHA del tag nuevo en el repositorio oficial de la acción y cambia los dos:
