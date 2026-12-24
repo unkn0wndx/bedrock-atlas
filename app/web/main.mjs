@@ -28,6 +28,7 @@ const updates = createWebUpdates({
   currentVersion: __ATLAS_APP_VERSION__,
   entry: /** @type {HTMLScriptElement|null} */ (document.querySelector('script[type="module"][src]'))?.src ?? null,
   settle: () => window.atlas.settings.get().catch(() => {}), // el Worker responde en orden
+  holdsData: () => window.atlas.settings.get().then(() => true, () => false),
   reload: () => window.location.reload(),
   visible: () => document.visibilityState === 'visible',
 });

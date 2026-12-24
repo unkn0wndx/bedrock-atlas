@@ -12,6 +12,8 @@ const PREFIX = 'bedrock-atlas-app-';
 const CACHE = PREFIX + BUILD.id;
 const BASE = new URL('./', self.location.href);
 const PAGE = 'index.html';
+/** Dentro de la caché, qué versión está en uso. No es un archivo de la app: nunca se sirve. */
+const IN_USE = new URL('.version-en-uso', BASE).href;
 
 const urlOf = (file) => new URL(file, BASE).href;
 
@@ -29,43 +31,100 @@ async function keep(cache, file, response) {
   return true;
 }
 
-async function install() {
-  const cache = await caches.open(CACHE);
-  const old = (await caches.keys()).filter((name) => name.startsWith(PREFIX) && name !== CACHE);
-  const get = async (file) => {
-    if (await keep(cache, file, await cache.match(urlOf(file)))) return;
-    // Lo que no cambió no se descarga otra vez.
-    for (const name of old) if (await keep(cache, file, await (await caches.open(name)).match(urlOf(file)))) return;
-    for (const mode of ['no-cache', 'reload']) if (await keep(cache, file, await fetch(urlOf(file), { cache: mode }))) return;
-    throw new Error(`No coincide con esta versión: ${file}`);
-  };
+/** Consigue un archivo de esta versión: de otra caché si no cambió, o de la red. */
+async function fetchFile(cache, file, others) {
+  for (const name of others) if (await keep(cache, file, await (await caches.open(name)).match(urlOf(file)))) return;
+  for (const mode of ['no-cache', 'reload']) if (await keep(cache, file, await fetch(urlOf(file), { cache: mode }))) return;
+  throw new Error(`No coincide con esta versión: ${file}`);
+}
+
+/** Corre `work` con cada archivo, de a seis. */
+async function eachFile(work) {
   const pending = Object.keys(BUILD.files);
   const lane = async () => {
-    while (pending.length) await get(pending.shift());
+    while (pending.length) await work(pending.shift());
   };
   try {
     await Promise.all(Array.from({ length: 6 }, lane));
   } catch (error) {
     pending.length = 0;
+    throw error;
+  }
+}
+
+const otherCaches = async () => (await caches.keys()).filter((name) => name.startsWith(PREFIX) && name !== CACHE);
+
+/** ¿La versión `a` es anterior a la `b`? */
+function isOlder(a, b) {
+  const [x, y] = [a, b].map((version) => version.split('.').map((n) => parseInt(n, 10) || 0));
+  const at = [0, 1, 2].find((i) => (x[i] ?? 0) !== (y[i] ?? 0));
+  return at !== undefined && (x[at] ?? 0) < (y[at] ?? 0);
+}
+
+/** Anota en su caché qué versión está en uso. */
+const markInUse = async () => (await caches.open(CACHE)).put(IN_USE, new Response(BUILD.version));
+
+/** ¿Ya se usa una versión más nueva que esta? Regresar podría dejar los datos sin abrir. */
+async function newerInUse(others) {
+  for (const name of others) {
+    const version = await (await (await caches.open(name)).match(IN_USE))?.text();
+    if (version && isOlder(BUILD.version, version)) return true;
+  }
+  return false;
+}
+
+async function install() {
+  const others = await otherCaches();
+  if (await newerInUse(others)) {
+    for (const page of await self.clients.matchAll({ type: 'window', includeUncontrolled: true })) if (page.url.startsWith(BASE.href)) page.postMessage({ type: 'older' });
+    throw new Error(`Es una versión anterior: ${BUILD.version}`);
+  }
+  const cache = await caches.open(CACHE);
+  try {
+    await eachFile(async (file) => {
+      if (!(await keep(cache, file, await cache.match(urlOf(file))))) await fetchFile(cache, file, others);
+    });
+  } catch (error) {
     await caches.delete(CACHE);
     throw error;
   }
 }
 
+/**
+ * El navegador puede borrar la caché y dejar el service worker, que no se instala otra vez hasta la versión
+ * siguiente. Descarga lo que falte de esta misma versión; lo que ya está no se toca. true si quedó completa.
+ */
+async function repair() {
+  try {
+    const cache = await caches.open(CACHE);
+    const others = await otherCaches();
+    await eachFile(async (file) => {
+      if (!(await cache.match(urlOf(file)))) await fetchFile(cache, file, others);
+    });
+    await markInUse();
+    return true;
+  } catch {
+    return false; // sin internet, o la página ya sirve otra versión
+  }
+}
+
 self.addEventListener('install', (event) => event.waitUntil(install()));
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((names) => Promise.all(names.filter((name) => name.startsWith(PREFIX) && name !== CACHE).map((name) => caches.delete(name)))),
-  );
-});
+async function activate() {
+  for (const name of await otherCaches()) await caches.delete(name);
+  await markInUse().catch(() => {}); // sin espacio: se anota al revisar los archivos
+}
+
+self.addEventListener('activate', (event) => event.waitUntil(activate()));
 
 self.addEventListener('message', (event) => {
   const { type, entry } = event.data ?? {};
-  if (type === 'version') event.ports[0]?.postMessage({ version: BUILD.version });
-  // Solo cuando el usuario lo pide (app/web/updates.mjs).
+  // `mine`: ¿la página que pregunta es de esta misma versión?
+  if (type === 'version') event.ports[0]?.postMessage({ version: BUILD.version, mine: fileOf(entry) in BUILD.files });
+  if (type === 'repair') event.waitUntil(repair().then((ok) => event.ports[0]?.postMessage({ ok })));
+  // Solo cuando el usuario lo pide, o si la página ya es de esta versión (app/web/updates.mjs).
   if (type === 'activate') self.skipWaiting();
-  // La página que se abrió antes de que hubiera service worker, si es de esta misma versión.
+  // La página que se abrió sin pasar por este service worker, si es de esta misma versión.
   if (type === 'claim' && fileOf(entry) in BUILD.files) event.waitUntil(self.clients.claim());
 });
 
