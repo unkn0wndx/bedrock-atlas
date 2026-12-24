@@ -69,7 +69,7 @@ test('ediciones y borrados viajan; un mundo borrado deja un respaldo pre-sync', 
   const { pc, phone } = await pair();
   const world = await pc.worlds.add({ name: 'Isla', seed: '4242', platform: 'xbox', genVersion: '26.60' });
   const casa = await pc.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 1, z: 2 });
-  await pc.marks.set(world.id, { dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'found' });
+  await pc.marks.set(world.id, { dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'found', genVersion: '26.60' });
   await pc.sync.now();
   await phone.sync.now();
 
@@ -138,7 +138,7 @@ test('un cambio sobre datos de un reloj adelantado gana, y lo restaurado no se v
   const world = await pc.worlds.add({ name: 'Isla', seed: '4242', platform: 'xbox', genVersion: '26.60' });
   const casa = await pc.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 1, z: 2 });
   const pozo = await pc.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Pozo', x: 5, z: 6 });
-  await pc.marks.set(world.id, { dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'found' });
+  await pc.marks.set(world.id, { dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'found', genVersion: '26.60' });
   await pc.sync.now();
   await late.sync.now();
   const backup = await late.backups.create();

@@ -30,6 +30,18 @@
   flex: none;
 }
 
+/* ---------- aviso de los datos del teléfono ---------- */
+
+.data-care {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
 /* ---------- buscador ---------- */
 
 .home-search {

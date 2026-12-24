@@ -35,3 +35,5 @@ Opciones para la base en el teléfono:
 - El APK de depuración pesa unos 6 MB (sqlite3.wasm suma unos 0.9 MB y el motor, 0.8 MB). En el emulador, la interfaz aparece en 1 a 1.5 s y el mapa con estructuras, en unos 6.5 s desde que se abre la app.
 - Una migración nueva de `core/db` corre igual en el teléfono. Las pruebas de `platform/mobile/` usan sqlite-wasm en memoria con Node y revisan que el teléfono implemente cada método del contrato que expone. Si se agrega un método, hay que decidir qué hace el teléfono.
 - La sincronización en el teléfono va a necesitar un plugin propio para leer y escribir la carpeta compartida con el selector de carpetas de Android. El plan está en `docs/android.md`.
+
+**Nota (2026-12-24):** la respuesta a `navigator.storage.persist()` se ignoraba. Ahora se anota, se pide otra vez cuando ya hay datos y llega a la interfaz (`app.info().dataProtected`), que propone encender la sincronización una sola vez. No se avisa si no se sabe la respuesta: sería asustar sin motivo. Detalles en `docs/android.md`.

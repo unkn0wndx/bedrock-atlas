@@ -2,6 +2,16 @@
 
 const MAX_TERMS = 12;
 
+/** Las palabras de lo que escribe el usuario: letras y números, sin signos. */
+export function searchTerms(text) {
+  if (typeof text !== 'string') return [];
+  return text
+    .normalize('NFC')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .slice(0, MAX_TERMS);
+}
+
 /**
  * Convierte lo que escribe el usuario en una consulta FTS5 segura: cada palabra
  * entre comillas y como prefijo ("diam" encuentra "diamantes"), todas obligatorias.
@@ -9,17 +19,12 @@ const MAX_TERMS = 12;
  * @returns {string|null} null si no hay nada que buscar.
  */
 export function buildFtsQuery(text) {
-  if (typeof text !== 'string') return null;
-  const terms = text
-    .normalize('NFC')
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter(Boolean)
-    .slice(0, MAX_TERMS);
+  const terms = searchTerms(text);
   if (!terms.length) return null;
   return terms.map((t) => `"${t}"*`).join(' ');
 }
 
-function shorten(text, max = 120) {
+export function shorten(text, max = 120) {
   if (!text) return null;
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }

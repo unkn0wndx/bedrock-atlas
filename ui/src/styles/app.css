@@ -314,6 +314,10 @@ a:hover {
   background: var(--accent);
 }
 
+.status-dot[data-state='warn'] {
+  background: var(--warn);
+}
+
 .status-dot[data-state='error'] {
   background: var(--danger);
 }
@@ -562,6 +566,13 @@ textarea,
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+
+.notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
 }
 
 .notice-ok {

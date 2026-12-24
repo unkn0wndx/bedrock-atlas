@@ -155,6 +155,8 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {'ok'|'error'|null} lastResult
  * @property {string|null} lastError      También si la carpeta que ya se usaba no está: la app no crea otra vacía.
  * @property {string} folder
+ * @property {boolean} [folderMissing]    Solo viene (true) si la carpeta que ya se usaba no está: `list()` sale vacía y no se puede respaldar
+ *   hasta que vuelva o se elija otra. `lastBackupAt` sigue diciendo cuándo fue el último.
  *
  * @typedef {object} Settings
  * @property {'dark'|'light'|'system'} theme
@@ -231,7 +233,7 @@ export const SYNC_FILE_FORMAT = 2;
  * @type {Record<string, string>}  nombre → firma (documentación)
  */
 export const API = {
-  'app.info': '() => { version, newestGenVersion, dataDir, platform?, capabilities? }  // platform y capabilities: core/api/capabilities.mjs (sin ellos, es el escritorio)',
+  'app.info': '() => { version, newestGenVersion, dataDir, platform?, capabilities?, dataProtected? }  // platform y capabilities: core/api/capabilities.mjs (sin ellos, es el escritorio). dataProtected, solo en el teléfono: ¿el sistema prometió no borrar los datos si falta espacio? (null: no se sabe)',
   'app.showInFolder': '(filePath) => void  // abre el Explorador con el archivo seleccionado; solo escritorio',
 
   'updates.status': '() => UpdateStatus',

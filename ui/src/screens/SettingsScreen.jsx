@@ -259,7 +259,7 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
           <h2 id="s-app" className="eyebrow settings-title">
             {t('App')}
           </h2>
-          {!caps.backups && <PhoneDataRow version={info?.version} />}
+          {!caps.backups && <PhoneDataRow version={info?.version} atRisk={info?.dataProtected === false && !current.syncFolder} />}
           <div className="setting-row" data-spot="copy-all" hidden={!caps.backups}>
             <div className="setting-label">
               <span className="strong">{t('Tus datos')}</span>
@@ -298,8 +298,11 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
   );
 }
 
-/** En el teléfono: dónde quedan los datos (no hay respaldos en carpeta; la sincronización guarda una copia fuera). */
-function PhoneDataRow({ version }) {
+/**
+ * En el teléfono: dónde quedan los datos (no hay respaldos en carpeta; la sincronización guarda una copia fuera).
+ * atRisk: el sistema no prometió conservarlos y no hay sincronización.
+ */
+function PhoneDataRow({ version, atRisk }) {
   return (
     <div className="setting-row">
       <div className="setting-label">
@@ -307,6 +310,11 @@ function PhoneDataRow({ version }) {
         <span className="setting-help">
           {t('Se guardan dentro de la app, en este teléfono. Si desinstalas la app o borras sus datos desde los ajustes del teléfono, se pierden, salvo lo que ya se pasó a tus otros dispositivos con la sincronización.')}
         </span>
+        {atRisk && (
+          <span className="setting-help">
+            {t('El sistema también podría borrarlos si al teléfono le falta espacio. Enciende la sincronización y queda una copia fuera.')}
+          </span>
+        )}
         {version && <span className="setting-help small">{t('Bedrock Atlas {version}', { version })}</span>}
       </div>
     </div>

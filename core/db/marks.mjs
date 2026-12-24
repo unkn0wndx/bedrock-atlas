@@ -51,6 +51,32 @@ export function markKey(input) {
 }
 
 /**
+ * La marca como se guarda, sin su fecha. Los campos opcionales que no vienen (`undefined`) conservan
+ * lo que tenía `previous`; `null` los borra. Así cambiar solo el estado no borra la nota ni las
+ * coordenadas reales.
+ * @param {any} input
+ * @param {import('../api/contract.mjs').StructureMark|null} previous  lo guardado con esa llave
+ */
+export function mergeMark(input, previous) {
+  requireObject(input, t('Estructura'));
+  checkKeys(input, SET_FIELDS, t('Estructura'));
+  const field = (name, parse) => (input[name] === undefined ? (previous?.[name] ?? null) : parse(input[name]));
+  const mark = {
+    ...markKey(input),
+    status: oneOf(input.status, STRUCTURE_STATUS, t('Estado')),
+    realX: field('realX', (v) => optionalInt(v, t('X real'))),
+    realY: field('realY', (v) => optionalInt(v, t('Y real'))),
+    realZ: field('realZ', (v) => optionalInt(v, t('Z real'))),
+    note: field('note', (v) => optionalText(v, t('Nota'))),
+    genVersion: genVersionText(input.genVersion),
+  };
+  if (mark.status === 'moved' && (mark.realX == null || mark.realZ == null)) {
+    throw new Error(t('Para una estructura movida escribe las coordenadas X y Z reales'));
+  }
+  return mark;
+}
+
+/**
  * @param {(sql: string) => any} q
  * @param {{ now: (...seen: Array<string|null|undefined>) => string, worldExists: (id: string) => boolean,
  *   tombstones: ReturnType<typeof import('./tombstones.mjs').createTombstones> }} ctx
@@ -81,28 +107,12 @@ export function createMarkRepository(q, { now, worldExists, tombstones }) {
       return get(worldId, markKey(key));
     },
 
-    /**
-     * Crea o cambia la marca de una estructura.
-     * Los campos opcionales que no vienen (`undefined`) conservan lo guardado; `null` los borra.
-     * Así cambiar solo el estado no borra la nota ni las coordenadas reales.
-     */
+    /** Crea o cambia la marca de una estructura (ver mergeMark). */
     set(worldId, input) {
-      requireObject(input, t('Estructura'));
-      checkKeys(input, SET_FIELDS, t('Estructura'));
       if (!worldExists(worldId)) throw new Error(t('No existe ese mundo'));
       const key = markKey(input);
       const previous = get(worldId, key);
-      const field = (name, parse) => (input[name] === undefined ? (previous?.[name] ?? null) : parse(input[name]));
-
-      const status = oneOf(input.status, STRUCTURE_STATUS, t('Estado'));
-      const realX = field('realX', (v) => optionalInt(v, t('X real')));
-      const realY = field('realY', (v) => optionalInt(v, t('Y real')));
-      const realZ = field('realZ', (v) => optionalInt(v, t('Z real')));
-      const note = field('note', (v) => optionalText(v, t('Nota')));
-      const genVersion = genVersionText(input.genVersion);
-      if (status === 'moved' && (realX == null || realZ == null)) {
-        throw new Error(t('Para una estructura movida escribe las coordenadas X y Z reales'));
-      }
+      const mark = mergeMark(input, previous);
 
       // Más nueva que lo que reemplaza: la marca de antes, o su lápida si se había quitado.
       const at = now(previous?.updatedAt, tombstones.markAt(worldId, key));
@@ -111,7 +121,7 @@ export function createMarkRepository(q, { now, worldExists, tombstones }) {
          ON CONFLICT (world_id, dim, type, pred_x, pred_z) DO UPDATE SET
            status = excluded.status, real_x = excluded.real_x, real_y = excluded.real_y, real_z = excluded.real_z,
            note = excluded.note, gen_version = excluded.gen_version, updated_at = excluded.updated_at`,
-      ).run(worldId, key.dim, key.type, key.predX, key.predZ, status, realX, realY, realZ, note, genVersion, at);
+      ).run(worldId, key.dim, key.type, key.predX, key.predZ, mark.status, mark.realX, mark.realY, mark.realZ, mark.note, mark.genVersion, at);
       // Si se había borrado antes, esta marca es más nueva: la lápida ya no sirve.
       tombstones.removeMark(worldId, key);
       return get(worldId, key);

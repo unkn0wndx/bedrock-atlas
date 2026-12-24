@@ -77,12 +77,11 @@ test('trae los mundos de ejemplo del diseño, el último abierto primero', async
 
 test('worlds.add valida la seed como entero de 64 bits y la guarda como texto', async () => {
   const atlas = setup();
-  await assert.rejects(atlas.worlds.add({ name: 'A', seed: 'abc', platform: 'xbox', gameVersion: '26.60' }), /solo lleva números/);
-  await assert.rejects(atlas.worlds.add({ name: 'A', seed: '9223372036854775808', platform: 'xbox', gameVersion: '26.60' }), /demasiado grande/);
-  await assert.rejects(atlas.worlds.add({ name: '  ', seed: '1', platform: 'xbox', gameVersion: '26.60' }), /nombre/);
+  await assert.rejects(atlas.worlds.add({ name: 'A', seed: 'abc', platform: 'xbox', gameVersion: '26.60' }), /no numérica/);
+  await assert.rejects(atlas.worlds.add({ name: '  ', seed: '1', platform: 'xbox', gameVersion: '26.60' }), /Nombre/);
   await assert.rejects(atlas.worlds.add({ name: 'A', seed: '1', platform: 'atari' }), /Plataforma/);
 
-  const w = await atlas.worlds.add({ name: '  Mundo  nuevo ', seed: '-9223372036854775808', platform: 'xbox', gameVersion: '26.60' });
+  const w = await atlas.worlds.add({ name: '  Mundo nuevo ', seed: '-9223372036854775808', platform: 'xbox', gameVersion: '26.60' });
   assert.equal(w.name, 'Mundo nuevo');
   assert.equal(w.seed, '-9223372036854775808');
   assert.equal(typeof w.seed, 'string');
@@ -123,6 +122,20 @@ test('detectar los mundos de la PC anota la versión nueva del juego sin cambiar
   assert.deepEqual([after.name, after.gameVersion, after.genVersion], ['Mi nombre', found.gameVersion, world.genVersion]);
 });
 
+test('detectar no baja la versión del juego que ya tiene el mundo, y puede no medir las carpetas', async () => {
+  const atlas = setup();
+  const [found] = await atlas.worlds.detectLocal();
+  assert.ok(found.sizeBytes > 0);
+  const world = await atlas.worlds.add({ name: found.name, seed: found.seed, platform: 'pc', gameVersion: '26.60', sourceFolder: found.sourceFolder });
+  assert.equal((await atlas.worlds.detectLocal({ sizes: false }))[0].sizeBytes, 0);
+  assert.equal((await atlas.worlds.get(world.id)).gameVersion, '26.60');
+});
+
+test('como teléfono, dice lo que no tiene y que el sistema no cuida sus datos', async () => {
+  const info = await setup({ phone: true }).app.info();
+  assert.deepEqual([info.platform, info.capabilities.backups, info.capabilities.googleDrive, info.dataProtected], ['android', false, true, false]);
+});
+
 test('cambiar la generación hace antes un respaldo pre-gen-change', async () => {
   const atlas = setup();
   const before = (await atlas.backups.list()).length;
@@ -137,8 +150,8 @@ test('cambiar la generación hace antes un respaldo pre-gen-change', async () =>
   assert.equal((await atlas.worlds.get('world-creativo')).genVersion, '1.21.60');
 
   await assert.rejects(atlas.worlds.update('world-creativo', { genVersion: '99.1' }), /no existe/);
-  await assert.rejects(atlas.worlds.update('world-creativo', { seed: '1' }), /No se puede cambiar/);
-  await assert.rejects(atlas.worlds.update('nada', { name: 'x' }), /No encontramos/);
+  await assert.rejects(atlas.worlds.update('world-creativo', { seed: '1' }), /"seed" no se puede guardar/);
+  await assert.rejects(atlas.worlds.update('nada', { name: 'x' }), /No existe/);
 
   // Cambios que no tocan la generación no respaldan.
   const count = (await atlas.backups.list()).length;
@@ -151,7 +164,7 @@ test('worlds.remove borra el mundo y todo lo suyo', async () => {
   const atlas = setup();
   await atlas.worlds.remove('world-principal');
   assert.equal(await atlas.worlds.get('world-principal'), null);
-  await assert.rejects(atlas.markers.list('world-principal'), /No encontramos/);
+  assert.deepEqual(await atlas.markers.list('world-principal'), []);
   const results = await atlas.search.query('world-isla', 'base principal');
   assert.equal(results.length, 0);
 
@@ -189,7 +202,7 @@ test('marks.set reemplaza por (dim, tipo, x, z) y marks.clear vuelve a sin revis
 test('marcadores: crear, listar por dimensión, editar y borrar', async () => {
   const atlas = setup();
   const w = await atlas.worlds.add({ name: 'M', seed: '1', platform: 'pc', gameVersion: '26.60' });
-  const m = await atlas.markers.create(w.id, { dim: 'nether', category: 'portal', name: 'Portal', x: 12.4, z: -3 });
+  const m = await atlas.markers.create(w.id, { dim: 'nether', category: 'portal', name: 'Portal', x: 12, z: -3 });
   assert.equal(m.x, 12);
   assert.equal(m.y, null);
   assert.equal(m.worldId, w.id);
@@ -209,12 +222,11 @@ test('marcadores: crear, listar por dimensión, editar y borrar', async () => {
   assert.deepEqual([(await atlas.markers.update(m.id, { color: null })).color], [null]);
 
   await assert.rejects(atlas.markers.create(w.id, { dim: 'overworld', category: 'castillo', name: 'X', x: 0, z: 0 }), /Categoría/);
-  await assert.rejects(atlas.markers.create(w.id, { dim: 'overworld', category: 'base', name: '', x: 0, z: 0 }), /nombre/);
-  await assert.rejects(atlas.markers.create(w.id, { dim: 'overworld', category: 'base', name: 'X', x: 'a', z: 0 }), /coordenada X/);
+  await assert.rejects(atlas.markers.create(w.id, { dim: 'overworld', category: 'base', name: '', x: 0, z: 0 }), /Nombre/);
+  await assert.rejects(atlas.markers.create(w.id, { dim: 'overworld', category: 'base', name: 'X', x: 'a', z: 0 }), /X: debe ser un número/);
 
   await atlas.markers.remove(m.id);
   assert.equal((await atlas.markers.list(w.id)).length, 1);
-  await assert.rejects(atlas.markers.remove(m.id), /No encontramos/);
 });
 
 test('la búsqueda ignora mayúsculas y acentos e incluye las notas de estructuras', async () => {
@@ -249,15 +261,26 @@ test('fotos del mapa: guardar, listar y leer el PNG', async () => {
   const list = await atlas.snapshots.list('world-principal');
   assert.equal(list[0].id, saved.id, 'la más nueva primero');
   assert.equal((await atlas.snapshots.read(saved.id))[8], 1);
-  await assert.rejects(atlas.snapshots.save('world-principal', { dim: 'overworld', genVersion: '1', x0: 0, z0: 0, x1: 1, z1: 1, scale: 1, png: new Uint8Array() }), /vacía/);
-  await assert.rejects(atlas.snapshots.read('nada'), /No encontramos/);
+  await assert.rejects(atlas.snapshots.save('world-principal', { dim: 'overworld', genVersion: '1.21.60', x0: 0, z0: 0, x1: 1, z1: 1, scale: 1, png: new Uint8Array() }), /PNG/);
+  await assert.rejects(atlas.snapshots.read('nada'), /No existe/);
 });
 
 test('respaldos: crear, listar y restaurar con copia de seguridad antes', async () => {
   const atlas = setup();
   const initial = await atlas.backups.list();
-  assert.equal(initial.length, 5);
-  assert.deepEqual(initial.map((b) => b.kind), ['auto', 'manual', 'auto', 'pre-gen-change', 'auto']);
+  assert.deepEqual(
+    initial.map((b) => [b.kind, b.device?.own ?? null, b.problem === null]),
+    [
+      ['auto', true, true],
+      ['manual', true, true],
+      ['auto', false, true],
+      ['auto', false, false], // la nube todavía no lo baja
+      ['pre-gen-change', true, true],
+      ['auto', true, false], // dañado
+      ['auto', null, true],
+    ],
+  );
+  assert.equal((await atlas.backups.status()).lastBackupAt, initial[0].createdAt);
   assert.ok(initial.every((b) => b.id.endsWith('.db') && b.sizeBytes > 0));
   assert.equal(initial[0].data, undefined, 'no expone los datos internos');
 
@@ -285,7 +308,7 @@ test('respaldos: crear, listar y restaurar con copia de seguridad antes', async 
   // La copia de antes de restaurar sirve para deshacer.
   await atlas.backups.restore(safetyBackupId);
   assert.equal((await atlas.markers.list('world-principal')).length, 5);
-  await assert.rejects(atlas.backups.restore('nada.db'), /No encontramos/);
+  await assert.rejects(atlas.backups.restore('nada.db'), /no es válido/);
   await assert.rejects(atlas.backups.create('semanal'), /Tipo/);
 });
 

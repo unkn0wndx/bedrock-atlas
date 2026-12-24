@@ -65,6 +65,18 @@ const VALIDATORS = {
 
 export const SETTING_KEYS = Object.freeze(Object.keys(DEFAULT_SETTINGS));
 
+/** Un cambio parcial de ajustes, validado y normalizado. Lanza si algún valor no es válido. */
+export function parseSettings(patch) {
+  requireObject(patch, t('Ajustes'));
+  const clean = {};
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) continue;
+    if (!Object.hasOwn(VALIDATORS, key)) throw new Error(t('Ajuste desconocido: "{key}"', { key }));
+    clean[key] = VALIDATORS[key](value);
+  }
+  return clean;
+}
+
 /**
  * @param {(sql: string) => any} q
  * @param {any} db
@@ -94,13 +106,7 @@ export function createSettingsRepository(q, db, defaults = {}) {
 
     /** Aplica un cambio parcial. Si un valor no es válido no se guarda nada. */
     set(patch) {
-      requireObject(patch, t('Ajustes'));
-      const clean = {};
-      for (const [key, value] of Object.entries(patch)) {
-        if (value === undefined) continue;
-        if (!(key in VALIDATORS)) throw new Error(t('Ajuste desconocido: "{key}"', { key }));
-        clean[key] = VALIDATORS[key](value);
-      }
+      const clean = parseSettings(patch);
       transaction(db, () => {
         for (const [key, value] of Object.entries(clean)) this.setStored(key, value);
       });

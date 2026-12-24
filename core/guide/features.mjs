@@ -1080,7 +1080,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     steps: [
       [t('Ve a Ajustes'), t('Baja a Respaldos.')],
       [t('Elige cada cuándo'), t('En «Respaldo automático»: cada día, cada vez que cambie algo, cada semana o nunca. En la pantalla Respaldos, «Cambiar cada cuándo» te trae aquí.')],
-      [t('Revisa que funcione'), t('En Respaldos ves cuándo fue el último y si salió bien.')],
+      [t('Revisa que funcione'), t('En Respaldos ves cuándo fue el último y si salió bien. Si la carpeta no está, ahí te dice qué hacer.')],
     ],
     note: t('Guarda lo que anotaste en la app, no tu mundo del juego.'),
     words: t('copia nube onedrive perder seguridad programar'),
@@ -1123,7 +1123,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     when: [t('Borraste algo por error.'), t('Instalaste la app en otra PC.')],
     steps: [
       [t('Abre Respaldos'), t('Baja al Historial.')],
-      [t('Toca «Restaurar»'), t('En la copia del día que quieras.')],
+      [t('Toca «Restaurar»'), t('En la copia del día que quieras. Las que dicen «No se puede leer» no sirven por ahora: elige otra.')],
       [t('Confirma'), t('Antes se guarda cómo está todo ahora, por si quieres deshacerlo.')],
     ],
     note: t('Con la sincronización encendida, lo que tus otros dispositivos ya tenían regresa en la siguiente.'),
@@ -1143,14 +1143,14 @@ export const FEATURES = perLanguage(() => Object.freeze([
     where: t('Ajustes, Respaldos'),
     needs: [{ icon: 'folder', label: t('Una carpeta') }],
     gives: { icon: 'cloud', label: t('Copias fuera de la PC') },
-    when: [t('Quieres tus copias en OneDrive o Google Drive.')],
+    when: [t('Quieres tus copias en OneDrive o Google Drive.'), t('Moviste la carpeta y la app ya no la encuentra.')],
     steps: [
       [t('Ve a Ajustes'), t('En Respaldos, junto a «Carpeta», toca «Cambiar…».')],
       [t('Elige una de tu nube'), t('Así las copias siguen ahí aunque la PC falle.')],
       [t('Elige cuántas'), t('En «Copias que se guardan». Las automáticas más viejas se borran solas.')],
     ],
     words: t('lugar numero nube onedrive drive dropbox'),
-    asks: [t('dónde se guardan mis copias')],
+    asks: [t('dónde se guardan mis copias'), t('no encuentra mis respaldos')],
     open: { screen: 'settings', spot: 'backupFolder' },
     requires: 'backups',
     covers: ['setting:backupFolder', 'setting:backupKeep', 'cap:folderPaths'],
@@ -1192,7 +1192,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
       { icon: 'folder', label: t('La misma cuenta o carpeta') },
     ],
     gives: { icon: 'sync', label: t('Lo mismo en los dos') },
-    when: [t('Anotas en la PC y quieres verlo en el teléfono mientras juegas.')],
+    when: [t('Anotas en la PC y quieres verlo en el teléfono mientras juegas.'), t('Usas solo el teléfono y quieres una copia fuera de él.')],
     steps: [
       [t('Ve a Ajustes'), t('Baja a Sincronización.')],
       [t('Conecta tu cuenta'), t('Toca «Conectar con Google», elige tu cuenta y acepta. Con otra nube, usa «Elegir carpeta…».')],

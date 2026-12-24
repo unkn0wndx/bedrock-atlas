@@ -1015,6 +1015,7 @@ export async function createServices({
             lastResult: /** @type {'ok'|'error'|null} */ (missing ? 'error' : s['backup.last_result']),
             lastError: missing ?? s['backup.last_error'],
             folder: rep.settings.get().backupFolder,
+            ...(missing !== null && { folderMissing: true }),
           };
         }),
       list: () => exclusive(async () => listBackups(r().settings.get().backupFolder)),

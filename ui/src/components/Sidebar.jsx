@@ -108,7 +108,10 @@ function BackupCard({ status, settings, onOpen }) {
   let state = 'none';
   let headline = t('Revisando respaldos…');
   if (status) {
-    if (status.lastResult === 'error') {
+    if (status.folderMissing) {
+      state = 'error';
+      headline = t('No está la carpeta de respaldos');
+    } else if (status.lastResult === 'error') {
       state = 'error';
       headline = t('El último respaldo falló');
     } else if (status.lastBackupAt) {
@@ -121,7 +124,8 @@ function BackupCard({ status, settings, onOpen }) {
 
   const place = folderPlace(status?.folder ?? settings?.backupFolder);
   let detail = '';
-  if (state === 'error' && status?.lastError) detail = status.lastError;
+  if (status?.folderMissing) detail = t('Elígela otra vez o revisa que esté conectada.');
+  else if (state === 'error' && status?.lastError) detail = status.lastError;
   else if (settings?.backupSchedule === 'manual') detail = `${place} · ${t('solo respaldos manuales')}`;
   else if (settings) detail = `${place} · ${keepText(settings.backupKeep)}`;
 

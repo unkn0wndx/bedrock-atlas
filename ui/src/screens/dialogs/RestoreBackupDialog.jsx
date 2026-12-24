@@ -18,7 +18,7 @@ import { t } from '../../../../core/i18n/index.mjs';
 export default function RestoreBackupDialog({ backup, syncOn = false, onClose, onRestored }) {
   const [busy, setBusy] = useState(false);
   return (
-    <Modal open={!!backup} onClose={onClose} busy={busy} title={t('¿Restaurar este respaldo?')} initialFocus=".btn-outline">
+    <Modal open={!!backup} onClose={onClose} busy={busy} title={backup?.problem ? t('Este respaldo no se puede restaurar') : t('¿Restaurar este respaldo?')} initialFocus=".btn-outline">
       {backup && <RestoreBody backup={backup} syncOn={syncOn} onClose={onClose} onRestored={onRestored} busy={busy} setBusy={setBusy} />}
     </Modal>
   );
@@ -41,22 +41,42 @@ function RestoreBody({ backup, syncOn, onClose, onRestored, busy, setBusy }) {
   }
 
   const other = backup.device && !backup.device.own ? backup.device.name : null;
+  const summary = (
+    <div className="backup-summary">
+      <span className="backup-summary-icon">
+        <Icon name="backups" size={22} />
+      </span>
+      <div className="backup-summary-text">
+        <span className="strong">
+          {formatDateTime(backup.createdAt)} · {BACKUP_KIND_LABELS()[backup.kind] ?? backup.kind}
+        </span>
+        <span className="small muted">
+          {[backupContents(backup.summary), formatBytes(backup.sizeBytes), backup.device && backupOwner(backup)].filter(Boolean).join(' · ')}
+        </span>
+      </div>
+    </div>
+  );
+
+  // Se podía leer al abrir el diálogo y ya no: la lista se revisa sola.
+  if (backup.problem) {
+    return (
+      <>
+        {summary}
+        <div className="notice notice-error" role="alert">
+          <span>{backup.problem}</span>
+        </div>
+        <div className="modal-actions">
+          <button type="button" className="btn btn-outline" onClick={onClose}>
+            {t('Cerrar')}
+          </button>
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
-      <div className="backup-summary">
-        <span className="backup-summary-icon">
-          <Icon name="backups" size={22} />
-        </span>
-        <div className="backup-summary-text">
-          <span className="strong">
-            {formatDateTime(backup.createdAt)} · {BACKUP_KIND_LABELS()[backup.kind] ?? backup.kind}
-          </span>
-          <span className="small muted">
-            {backupContents(backup.summary)} · {formatBytes(backup.sizeBytes)}
-            {backup.device ? ` · ${backupOwner(backup)}` : ''}
-          </span>
-        </div>
-      </div>
+      {summary}
 
       {(other || !backup.device) && (
         <div className="notice notice-warn">

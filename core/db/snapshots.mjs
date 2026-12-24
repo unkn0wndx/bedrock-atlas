@@ -34,6 +34,26 @@ function pngBytes(value) {
   return bytes;
 }
 
+/** Una foto nueva, con todos sus campos validados. */
+export function parseSnapshot(input) {
+  requireObject(input, t('Foto del mapa'));
+  checkKeys(input, ['dim', 'genVersion', 'x0', 'z0', 'x1', 'z1', 'scale', 'png'], t('Foto del mapa'));
+  const scale = input.scale;
+  if (typeof scale !== 'number' || !Number.isFinite(scale) || scale <= 0) {
+    throw new Error(t('La escala de la foto debe ser un número mayor que cero'));
+  }
+  return {
+    dim: oneOf(input.dim, DIMENSIONS, t('Dimensión')),
+    genVersion: genVersionText(input.genVersion),
+    x0: int(input.x0, 'x0'),
+    z0: int(input.z0, 'z0'),
+    x1: int(input.x1, 'x1'),
+    z1: int(input.z1, 'z1'),
+    scale,
+    png: pngBytes(input.png),
+  };
+}
+
 /**
  * @param {(sql: string) => any} q
  * @param {{ now: () => string, newId: () => string, worldExists: (id: string) => boolean }} ctx
@@ -53,22 +73,8 @@ export function createSnapshotRepository(q, { now, newId, worldExists }) {
     },
 
     save(worldId, input) {
-      requireObject(input, t('Foto del mapa'));
-      checkKeys(input, ['dim', 'genVersion', 'x0', 'z0', 'x1', 'z1', 'scale', 'png'], t('Foto del mapa'));
       if (!worldExists(worldId)) throw new Error(t('No existe ese mundo'));
-      const scale = input.scale;
-      if (typeof scale !== 'number' || !Number.isFinite(scale) || scale <= 0) {
-        throw new Error(t('La escala de la foto debe ser un número mayor que cero'));
-      }
-      const snap = {
-        dim: oneOf(input.dim, DIMENSIONS, t('Dimensión')),
-        genVersion: genVersionText(input.genVersion),
-        x0: int(input.x0, 'x0'),
-        z0: int(input.z0, 'z0'),
-        x1: int(input.x1, 'x1'),
-        z1: int(input.z1, 'z1'),
-        png: pngBytes(input.png),
-      };
+      const snap = parseSnapshot(input);
       const id = newId();
       q(`INSERT INTO snapshot (${COLUMNS}, png) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
         id,
@@ -79,7 +85,7 @@ export function createSnapshotRepository(q, { now, newId, worldExists }) {
         snap.z0,
         snap.x1,
         snap.z1,
-        scale,
+        snap.scale,
         now(),
         snap.png,
       );
