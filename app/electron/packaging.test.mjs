@@ -50,3 +50,35 @@ test('lo de la app de Android no entra en el instalador', () => {
     assert.equal(/^@capacitor\/|^@sqlite\.org\//.test(dep), false, `${dep} debería ir en devDependencies`);
   }
 });
+
+// ---------- lo que no puede cambiar ----------
+// De estos nombres cuelgan los datos de quien ya tiene la app: con otro, la versión nueva abriría vacía
+// o Android no la instalaría encima. Aquí van escritos a mano a propósito.
+
+const APP_ID = 'io.github.unkn0wndx.bedrockatlas';
+
+test('la carpeta de datos de la PC sigue siendo %APPDATA%\\bedrock-atlas', () => {
+  assert.equal(pkg.name, 'bedrock-atlas');
+  assert.equal(pkg.productName, undefined, 'con productName en package.json, Electron usaría otra carpeta');
+  assert.match(read('../../platform/desktop/recovery.mjs'), /DB_FILE = 'atlas\.db'/);
+  assert.match(builderConfig, /^ {2}deleteAppDataOnUninstall: false$/m, 'desinstalar no borra los datos');
+});
+
+test('la base del teléfono sigue en el mismo lugar', () => {
+  const sqlite = read('../../platform/mobile/sqlite.mjs');
+  assert.match(sqlite, /DB_FILE = '\/atlas\.db'/);
+  assert.match(sqlite, /POOL_DIRECTORY = '\.bedrock-atlas'/);
+});
+
+test('el id de la app es el de siempre en Windows y en Android', () => {
+  const gradle = read('../android/app/build.gradle');
+  assert.equal(builderConfig.match(/^appId:\s*(\S+)\s*$/m)?.[1], APP_ID);
+  assert.equal(gradle.match(/applicationId "([^"]+)"/)?.[1], APP_ID);
+  assert.equal(JSON.parse(read('../../capacitor.config.json')).appId, APP_ID);
+});
+
+test('cada versión tiene su versionCode en Android', () => {
+  const [, minor, patch] = pkg.version.split('.').map(Number);
+  assert.match(read('../android/app/build.gradle'), /\* 10000 \+ appVersionParts\[2\]\.toInteger\(\) \* 100 \+/);
+  assert.ok(minor < 100 && patch < 100, 'con 100 o más, el versionCode choca con el de otra versión (app/android/app/build.gradle)');
+});
