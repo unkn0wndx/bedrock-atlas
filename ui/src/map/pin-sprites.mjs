@@ -21,6 +21,9 @@ const STATUS_MARKS = {
   moved: { d: 'M1.3 4h5M4.3 1.8L6.5 4 4.3 6.2', color: '#2a1f08' },
 };
 
+/** Marca de una ciudad con barco, en la esquina de abajo: un velero (igual en pins.css, .map-ship-mark). */
+const SHIP_MARK = 'M1 5.4h6L6 7.2H2zM4.4 0.8v4L7 4.8zM3.6 1.8v3H1.6z';
+
 /** Colores de cada estado leídos de tokens.css ([data-status]). */
 export function readStatusColors(host) {
   const out = {};
@@ -81,7 +84,7 @@ function drawPlate(ctx, type, missing) {
  * contorno punteado.
  * @param {CanvasRenderingContext2D} ctx
  * @param {Record<string, {ring: string}>} colors  de readStatusColors
- * @param {{ status: string, type: string, orphan?: boolean }} item
+ * @param {{ status: string, type: string, orphan?: boolean, ship?: boolean }} item
  */
 export function drawPin(ctx, x, y, colors, item) {
   const status = colors[item.status] ? item.status : 'unchecked';
@@ -110,6 +113,21 @@ export function drawPin(ctx, x, y, colors, item) {
     ctx.setLineDash([0.01, 4]);
     ctx.stroke();
     ctx.setLineDash([]);
+  }
+
+  if (item.ship && status !== 'missing') {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(PIN_PX - 2.5, PIN_PX - 2.5, 5.75, 0, Math.PI * 2);
+    ctx.fillStyle = '#f0e6ff';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#0b0f0d';
+    ctx.stroke();
+    ctx.translate(PIN_PX - 6.5, PIN_PX - 6.5);
+    ctx.fillStyle = '#3b2456';
+    ctx.fill(new Path2D(SHIP_MARK));
+    ctx.restore();
   }
 
   const mark = STATUS_MARKS[status];

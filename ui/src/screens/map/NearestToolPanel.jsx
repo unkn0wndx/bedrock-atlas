@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Icon } from '../../map/icons.jsx';
 import { statusLabel } from '../../map/structure-types.mjs';
 import { formatBlocks } from '../../map/measure.mjs';
-import { biomeNotes, nearestNoneText, targetLabel, travelText } from '../../map/nearest-tool.mjs';
+import { biomeNotes, nearestNoneText, targetLabel, travelText, wantNotes } from '../../map/nearest-tool.mjs';
 import '../tools/tools.css';
 import { axis } from './ItemButton.jsx';
 import { rescueFocus } from './rescue-focus.js';
@@ -56,7 +56,7 @@ function noHitText({ tool, result, finder, asked }) {
  * @param {{
  *   tool: import('../../map/map-tools.mjs').NearestTool,
  *   result: import('../../map/nearest-tool.mjs').NearestResult|null,
- *   finder: { running: boolean, stopped: boolean, error: string|null, stop: () => void, resume: () => void },
+ *   finder: { search: import('../../map/nearest-search.mjs').NearestSearch|null, running: boolean, stopped: boolean, error: string|null, stop: () => void, resume: () => void },
  *   options: import('../../map/nearest-tool.mjs').NearestOption[],
  *   colors: Record<string, string>|null,
  *   dim: 'overworld'|'nether'|'end',
@@ -165,6 +165,11 @@ export default function NearestToolPanel({
           </div>
         )}
         {hit && last && <span className="map-measure-note">{nearestNoneText(tool, result)}</span>}
+        {wantNotes(target, finder.search).map((note) => (
+          <span key={note} className="map-measure-note">
+            {note}
+          </span>
+        ))}
         <div className="map-btn-row">
           {running && (
             <button type="button" className="map-btn-secondary" onClick={finder.stop}>

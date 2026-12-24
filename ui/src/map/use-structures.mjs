@@ -19,7 +19,7 @@ const MAX_STRUCTURE_TILES = 200;
  * @param {import('./view.mjs').Rect|null} rect
  * @param {import('./tile-cache.mjs').LruCache|null} cache
  * @param {(err: Error, retry: () => void) => void} [onError]  no se pudieron calcular; `retry` las pide otra vez
- * @returns {{ type: string, x: number, z: number }[]}
+ * @returns {{ type: string, x: number, z: number, ship?: true }[]}  ship: una ciudad del End con barco
  */
 export function useStructurePredictions(client, world, dim, types, rect, cache, onError) {
   const [version, setVersion] = useState(0);
@@ -43,7 +43,7 @@ export function useStructurePredictions(client, world, dim, types, rect, cache, 
       if (!missing.length) continue;
       const rectArg = { x0: t.x0, z0: t.z0, x1: t.x1, z1: t.z1 };
       client
-        .call('structures', { world: worldArg, dim, types: missing, rect: rectArg }, {
+        .call('structures', { world: worldArg, dim, types: missing, rect: rectArg, ships: missing.includes('end_city') }, {
           priority: -100,
           key: `s|${worldKey}|${dim}|${t.sx}|${t.sz}|${missing.join(',')}`,
         })
@@ -66,7 +66,7 @@ export function useStructurePredictions(client, world, dim, types, rect, cache, 
     for (const t of tiles) {
       for (const type of typeList) {
         const list = cache.get(`${worldKey}|${dim}|${type}|${t.sx}|${t.sz}`);
-        if (list) for (const p of list) out.push({ type, x: p.x, z: p.z });
+        if (list) for (const p of list) out.push({ type, ...p });
       }
     }
     return out;

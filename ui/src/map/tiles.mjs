@@ -63,11 +63,17 @@ function areaBiomes(gen, { scale, x, z, w, h }) {
 
 /**
  * Estructuras de varios tipos dentro de un rectángulo de bloques (bordes incluidos).
- * @returns {Record<string, {x: number, z: number}[]>}
+ * @param {{ ships?: boolean }} [opts]  ships: también cuáles ciudades del End tienen barco
+ * @returns {Record<string, {x: number, z: number, ship?: true}[]>}
  */
-export function computeStructures(gen, types, rect) {
+export function computeStructures(gen, types, rect, { ships = false } = {}) {
   const out = {};
   for (const type of types) out[type] = gen.structures(type, rect).map(({ x, z }) => ({ x, z }));
+  if (ships && out.end_city) {
+    gen.structureDetails('end_city', out.end_city).forEach((d, i) => {
+      if (d?.ship) out.end_city[i].ship = true;
+    });
+  }
   return out;
 }
 
@@ -152,8 +158,12 @@ export function createMapService(engine, { maxGenerators = 6 } = {}) {
       const pixels = paintIds(ids, palette);
       return { result: { pixels, width, height }, transfer: [pixels.buffer] };
     },
-    structures({ world, dim, types, rect }) {
-      return computeStructures(gen(world, dim), types, rect);
+    structures({ world, dim, types, rect, ships }) {
+      return computeStructures(gen(world, dim), types, rect, { ships });
+    },
+    /** Qué hay adentro de unas estructuras de un tipo (ADR 0024), en el mismo orden. */
+    details({ world, dim, type, positions }) {
+      return gen(world, dim).structureDetails(type, positions);
     },
     typesHere({ world, dim }) {
       return gen(world, dim).structureTypesHere();

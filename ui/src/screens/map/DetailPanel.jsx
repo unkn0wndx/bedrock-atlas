@@ -233,7 +233,7 @@ function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect })
  * `unsaved`: lo que se escribió aquí y no se pudo guardar (MarkPatch de mark-saver.mjs), o null.
  * `ready`: tus marcas ya llegaron; mientras no, `wait` dice por qué no se puede editar.
  */
-function StructureDetail({ item, unsaved, ready, wait, genVersion, spawn, titleRef, onSave, onRetry, onUncorrect, onClearMark, onCopy, onMarkerHere, onClose }) {
+function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn, titleRef, onSave, onRetry, onUncorrect, onClearMark, onCopy, onMarkerHere, onClose }) {
   const info = typeInfo(item.type);
   const mark = item.mark;
   const confirm = useConfirm();
@@ -292,6 +292,8 @@ function StructureDetail({ item, unsaved, ready, wait, genVersion, spawn, titleR
           )}
         </div>
       )}
+
+      {inside}
 
       {wait && (
         <p className="map-zone-hint" role="status">
@@ -392,7 +394,7 @@ const FOCUS_RETRY_MS = 40;
 
 /**
  * takeFocus: lo elegido se eligió con el teclado en el mapa; el foco pasa al título y se avisa con
- * onFocusTaken. onBackToMap: Esc en el panel regresa al ícono (sin esto, Esc no se atiende aquí).
+ * onFocusTaken. inside: qué hay adentro de la estructura (InsideSection.jsx). onBackToMap: Esc en el panel regresa al ícono (sin esto, Esc no se atiende aquí).
  */
 export default function DetailPanel({
   item,
@@ -426,6 +428,7 @@ export default function DetailPanel({
   onSelect,
   onFocusItem,
   before = null,
+  inside = null,
 }) {
   const panelRef = useRef(null);
   const titleRef = useRef(null);
@@ -479,6 +482,7 @@ export default function DetailPanel({
         <StructureDetail
           key={item.key}
           item={item}
+          inside={inside}
           unsaved={unsaved}
           ready={ready}
           wait={wait}

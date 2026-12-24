@@ -118,3 +118,14 @@ test('el mapa se calcula con la generación pedida, no con la más nueva', () =>
   assert.ok(Array.isArray(types) && types.includes('village'));
   assert.throws(() => service.handle('tile', { world: { seed: '4242', genVersion: '0.0.1' }, dim: 'overworld', scale: 4, tx: 0, tz: 0 }), /no conoce la versión/);
 });
+
+test('las ciudades con barco solo se calculan si se piden, y son las que dice el motor', () => {
+  const world = { seed: '4242', genVersion: '1.21.60' };
+  const args = { world, dim: 'end', types: ['end_city'], rect: { x0: -4000, z0: -4000, x1: 4000, z1: 4000 } };
+  const plain = service.handle('structures', args).result.end_city;
+  const marked = service.handle('structures', { ...args, ships: true }).result.end_city;
+  const details = service.handle('details', { world, dim: 'end', type: 'end_city', positions: plain }).result;
+  assert.ok(plain.length > 5 && plain.every((p) => !('ship' in p)));
+  assert.deepEqual(marked.map((p) => Boolean(p.ship)), details.map((d) => Boolean(d.ship)));
+  assert.ok(marked.some((p) => p.ship) && marked.some((p) => !p.ship));
+});

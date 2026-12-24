@@ -13,7 +13,7 @@ const sprites = new LruCache(300);
 
 /** Dos puntos con la misma llave se ven igual y comparten dibujo. */
 function lookOf(o) {
-  if (o.kind === 'pin') return `p|${o.item.type}|${o.item.status}|${o.item.orphan ? 1 : 0}`;
+  if (o.kind === 'pin') return `p|${o.item.type}|${o.item.status}|${o.item.orphan ? 1 : 0}|${o.item.ship ? 1 : 0}`;
   const counts = {};
   let orphan = 0;
   for (const m of o.members) {

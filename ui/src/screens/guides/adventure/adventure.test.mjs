@@ -5,6 +5,7 @@ import { ITEMS } from '../../../../../core/guides/adventure/items.mjs';
 import { tripPlan } from '../../../../../core/guides/adventure/plan.mjs';
 import { TRIPS } from '../../../../../core/guides/adventure/trips.mjs';
 import { BIOMES } from '../../../map/biomes.mjs';
+import { WANTS } from '../../../map/inside.mjs';
 import { STRUCTURE_TYPES, isListedType } from '../../../map/structure-types.mjs';
 import { ITEM_ICONS, TRIP_ICONS } from './icons.mjs';
 import { linkText, partyNote } from './text.js';
@@ -23,6 +24,7 @@ test('cada lugar existe en el motor y en esa dimensión', async () => {
     } else {
       assert.ok(STRUCTURE_TYPES()[p.id] && isListedType(p.id), `${p.trip}: ${p.id}`);
       assert.ok(here[p.dim].includes(p.id), `${p.trip}: ${p.id} no está en ${p.dim}`);
+      if (p.want) assert.equal(WANTS()[p.want]?.type, p.id, `${p.trip}: ${p.want}`);
     }
   }
 });

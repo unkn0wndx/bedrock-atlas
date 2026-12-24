@@ -10,6 +10,24 @@
   pointer-events: none;
 }
 
+/* Una ciudad del End con barco: un velero en la esquina de abajo (el mismo dibujo está en
+   pin-sprites.mjs, SHIP_MARK). También va en el panel, junto a "Tiene barco". */
+.map-ship-mark {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid #0b0f0d;
+  background: #f0e6ff center / 8px 8px no-repeat;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath d='M1 5.4h6L6 7.2H2zM4.4 0.8v4L7 4.8zM3.6 1.8v3H1.6z' fill='%233b2456'/%3E%3C/svg%3E");
+}
+.map-pin-face .map-ship-mark {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+}
+
 /* Las estructuras en su propia capa: al pasar el cursor una sube sobre sus vecinas, pero nunca
    sobre los marcadores, que van después. */
 .map-pins-structures {

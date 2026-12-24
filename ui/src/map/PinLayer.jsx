@@ -46,6 +46,7 @@ const StructurePin = memo(
       >
         <span className="map-pin-face" data-status={item.status}>
           <StructureIcon type={item.type} size={PIN_ICON_PX} tight />
+          {item.ship && item.status !== 'missing' && <span className="map-ship-mark" />}
         </span>
       </button>
     );
@@ -59,7 +60,8 @@ const StructurePin = memo(
     a.item.x === b.item.x &&
     a.item.z === b.item.z &&
     a.item.status === b.item.status &&
-    a.item.orphan === b.item.orphan,
+    a.item.orphan === b.item.orphan &&
+    a.item.ship === b.item.ship,
 );
 
 /** Aro del grupo repartido por estado, igual que drawGroup en pin-sprites.mjs. */

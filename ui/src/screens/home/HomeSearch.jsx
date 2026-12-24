@@ -153,7 +153,7 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
     <Group title={t('Buscar lo más cercano en tu mapa')}>
       {nearest.map((n) => (
         <Row
-          key={`${n.kind}-${n.id}`}
+          key={`${n.kind}-${n.id}-${n.want ?? ''}`}
           icon={n.kind === 'structure' ? <StructureIcon type={n.id} size={32} /> : <FeatureIcon icon="map" />}
           title={n.label}
           meta={`${n.kind === 'biome' ? t('Bioma') : t('Estructura')}, ${DIM_LABELS()[n.dim]}`}

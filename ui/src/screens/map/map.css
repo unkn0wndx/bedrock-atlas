@@ -1798,3 +1798,48 @@
     bottom: calc(var(--sheet-peek, 0px) + var(--map-info-h, 44px) + 72px);
   }
 }
+
+/* Qué hay adentro de la estructura elegida (InsideSection.jsx). */
+.map-inside {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.map-inside h3,
+.map-inside p {
+  margin: 0;
+}
+.map-inside-fact {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+}
+.map-inside-places {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.map-inside-place {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid var(--line);
+}
+.map-inside-place-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+}
+.map-inside-coords,
+.map-inside-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+.map-inside-coords {
+  font-variant-numeric: tabular-nums;
+}
+.map-inside-more {
+  align-self: flex-start;
+}

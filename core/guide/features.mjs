@@ -172,6 +172,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
       [t('Di desde dónde'), t('En «Desde», elige un lugar, escribe X y Z o toca «Elegir en el mapa». Si no, empieza en «Tú» si estás en esa dimensión, o en el centro del mapa.')],
       [t('Recórrelos'), t('Pasa de uno a otro con «Siguiente» y «Anterior». «Solo sin revisar» salta los que ya marcaste.')],
     ],
+    note: t('También puedes pedir una por lo que tiene adentro: escribe «Ciudad del End con barco» o «Iglú con sótano».'),
     words: t('encontrar cerca buscar aldea bioma mansion templo fortaleza bastion'),
     asks: [t('dónde hay una aldea'), t('necesito un bioma'), t('dónde está la fortaleza'), t('busco un templo')],
     open: { screen: 'map', intent: { type: 'tool', tool: 'nearest' } },
@@ -456,7 +457,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
     gives: { icon: 'magnifier', label: t('Dónde está') },
     when: [t('No recuerdas en qué cofre guardaste algo.'), t('Quieres ver las aldeas que tienes a la vista.')],
     steps: [
-      [t('Escribe arriba del mapa'), t('El nombre de un marcador, algo de tus notas, un tipo de estructura o X y Z.')],
+      [t('Escribe arriba del mapa'), t('El nombre de un marcador, algo de tus notas, un tipo de estructura, lo que tiene adentro («elytra») o X y Z.')],
       [t('Elige un resultado'), t('El mapa va hasta ahí. Con Enter eliges el primero.')],
       [t('¿No está a la vista?'), t('«Buscar lo más cercano» lo busca lejos, y si es de otra dimensión te lleva a ella.')],
     ],
@@ -647,6 +648,29 @@ export const FEATURES = perLanguage(() => Object.freeze([
   },
 
   // ---------- Estructuras ----------
+  {
+    id: 'inside',
+    category: 'structures',
+    title: t('Ver qué hay adentro'),
+    short: t('Qué hay adentro'),
+    icon: 'structure:end_city',
+    summary: t('Antes de ir, mira si la ciudad del End tiene barco, la aldea un herrero o el iglú un sótano.'),
+    where: t('Mapa, al tocar una estructura'),
+    needs: [{ icon: 'structure:village', label: t('Una estructura') }],
+    gives: { icon: 'spyglass', label: t('Si vale el viaje') },
+    when: [t('Quieres una Elytra y no todas las ciudades del End tienen barco.'), t('Buscas un bastión del tesoro o los generadores de Blazes.')],
+    steps: [
+      [t('Toca su ícono'), t('«Qué hay adentro» sale en aldeas, iglús, fortalezas, bastiones y ciudades del End. Una ciudad con barco lleva un velero en su esquina.')],
+      [t('Ve al lugar'), t('Si se sabe dónde está algo, «Ver en el mapa» lo señala y «Copiar coordenadas» lo copia.')],
+      [t('Busca una que lo tenga'), t('En «Lo más cercano», elige «Ciudad del End con barco» o «Bastión del tesoro». Busca cada vez más lejos hasta encontrar una; lo puedes cancelar.')],
+    ],
+    note: t('Sale del cálculo, no de tu partida: puede fallar. Los generadores de Blazes y las verrugas nadie los ha comparado con el juego. Con generaciones anteriores a la 1.18 no se sabe.'),
+    words: t('elytra barco herrero cofre sotano blaze verrugas bastion tesoro ojos portal zombis contenido'),
+    asks: [t('dónde hay una elytra'), t('qué ciudad del End tiene barco'), t('dónde hay un herrero')],
+    open: { screen: 'map', intent: { type: 'tool', tool: 'nearest', dim: 'end', target: { kind: 'structure', id: 'end_city', want: 'ship' } } },
+    requires: null,
+    covers: [],
+  },
   {
     id: 'mark-status',
     category: 'structures',

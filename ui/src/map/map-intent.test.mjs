@@ -46,3 +46,12 @@ test('"Morí aquí" abre con tu última posición y pide revisarla; sin ella, X 
   const point = deathDraft({ dim: 'nether', x: 20, z: -8 }, 'overworld', now, { x: 5, z: 6 });
   assert.deepEqual([point.dim, point.x, point.z, point.hint], ['overworld', 5, 6, null]);
 });
+
+test('una condición que esa generación no sabe se quita, y se avisa', () => {
+  const ship = findIntent({ kind: 'structure', id: 'end_city', dim: 'end', want: 'ship' });
+  const open = startTool('nearest', { origin: { x: 0, z: 0 } });
+  assert.deepEqual(intentStart(ship, '1.21.60')(open).target, { kind: 'structure', id: 'end_city', want: 'ship' });
+  assert.equal(intentNotice(ship, '1.21.60'), null);
+  assert.deepEqual(intentStart(ship, '1.17')(open).target, { kind: 'structure', id: 'end_city' });
+  assert.match(intentNotice(ship, '1.17'), /generación 1\.17/);
+});

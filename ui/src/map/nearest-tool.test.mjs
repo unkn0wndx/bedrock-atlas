@@ -18,6 +18,7 @@ import {
   nearestWantsMore,
   originPlaces,
   travelText,
+  wantNotes,
 } from './nearest-tool.mjs';
 import { startSearch } from './nearest-search.mjs';
 import { GROUP_MIN_BPP } from './pin-layout.mjs';
@@ -40,7 +41,7 @@ const coords = (r) => r.hits.map((h) => `${h.x},${h.z}`);
 
 test('se ofrecen las estructuras y los biomas de la dimensión, por nombre', () => {
   const options = nearestOptions({ dim: 'overworld', genVersion: '1.21.60', types: TYPES, enabled });
-  assert.deepEqual(options.filter((o) => o.kind === 'structure').map((o) => o.id), ['village', 'igloo', 'mineshaft']);
+  assert.deepEqual(options.filter((o) => o.kind === 'structure' && !o.want).map((o) => o.id), ['village', 'igloo', 'mineshaft']);
   assert.ok(options.some((o) => o.id === 'cherry_grove'));
   assert.ok(!options.some((o) => o.id === 'warped_forest'));
   assert.ok(options.findIndex((o) => o.kind === 'biome') > options.findLastIndex((o) => o.kind === 'structure'));
@@ -197,4 +198,22 @@ test('de dónde partir: "Tú" y los marcadores de esta dimensión', () => {
   assert.deepEqual(originPlaces(me, markers, 'overworld').map((p) => p.label), ['Tú', 'Base']);
   assert.deepEqual(originPlaces(me, markers, 'nether').map((p) => p.label), ['Sin nombre']);
   assert.deepEqual(originPlaces(null, markers, 'end'), []);
+});
+
+test('con una condición: se piden aparte las que corregiste y solo cuentan las que se vieron por dentro', () => {
+  const tool = setNearest(villages(), { target: { kind: 'structure', id: 'village', want: 'weaponsmith' } });
+  const marks = indexMarks([mark(5000, 0, 'moved', { realX: 100, realZ: 0 }), mark(300, 0, 'found'), mark(700, 0, 'moved', { realX: 50, realZ: 0 })]);
+  const orphanKeys = new Set([markKey('village', 700, 0)]);
+  const request = nearestRequest(tool, { world, dim: 'overworld', marks, orphanKeys });
+  assert.deepEqual([request.want, request.extra], ['weaponsmith', [{ x: 5000, z: 0 }]]);
+  const search = { ...startSearch(request), reach: 2000, structures: [{ x: 5000, z: 0 }, { x: 900, z: 0 }], unknown: 1 };
+  assert.deepEqual(coords(nearestResult(tool, { search, marks, orphanKeys })), ['100,0', '900,0']);
+  assert.equal(wantNotes(tool.target, search).length, 2);
+  assert.deepEqual(wantNotes({ kind: 'structure', id: 'village' }, search), []);
+});
+
+test('las condiciones se ofrecen junto a su tipo, y no con generaciones viejas', () => {
+  const wants = (genVersion) => nearestOptions({ dim: 'overworld', genVersion, types: TYPES, enabled }).filter((o) => o.want).map((o) => o.want);
+  assert.deepEqual(wants('1.21.60').sort(), ['basement', 'weaponsmith', 'zombie']);
+  assert.deepEqual(wants('1.17'), []);
 });

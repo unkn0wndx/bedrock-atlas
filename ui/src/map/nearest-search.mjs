@@ -6,7 +6,10 @@
 // - Estructuras: la operación 'structures' del worker, la misma del mapa.
 // - Biomas: 'biomeCells' por celdas de 64 bloques ('fine' cerca: 16 puntos por celda; lejos,
 //   uno), agrupadas en manchas, y 'biomeSpot' para el punto más cercano de cada una.
+// - Estructuras con una condición (`want`, inside.mjs): además 'details', de la más cercana a la más
+//   lejana y por tandas, porque ver adentro de una aldea tarda. Se para en cuanto una cumple.
 
+import { WANTS } from './inside.mjs';
 import { cellKey, compareNear, distance, nearestPatches, squareRing } from '../../../core/tools/index.mjs';
 import { PATCH_CELL } from './biome-scan.mjs';
 
@@ -19,6 +22,12 @@ export const FINE_BLOCKS = 2048;
 const STRUCTURE_RINGS = [500, 1000, 2000, 4000, 6000, 8000, 10_000, 13_000, 16_000, SEARCH_LIMIT.structure];
 const BIOME_RINGS = [8, 16, 32, 64, 96, 128, 160];
 
+/** Cuántas se ven por dentro en cada petición al worker: unos 50 ms, para no atrasar el mapa. */
+const DETAIL_BATCH = 24;
+const VILLAGE_BATCH = 8;
+/** Tandas por paso. La pantalla se actualiza una vez por paso, no por tanda. */
+const BATCHES_PER_STEP = 4;
+
 /**
  * @typedef {{ x: number, z: number }} Point
  * @typedef {object} SearchRequest
@@ -28,6 +37,9 @@ const BIOME_RINGS = [8, 16, 32, 64, 96, 128, 160];
  * @property {'overworld'|'nether'|'end'} dim
  * @property {Point} origin
  * @property {number} [y]             altura a la que se lee el bioma
+ * @property {import('./inside.mjs').WantId} [want]  lo que la estructura tiene que tener adentro
+ * @property {Point[]} [extra]        con `want`: otras posiciones predichas que se ven primero (las
+ *   que corregiste pueden estar más cerca de lo que dice el mapa)
  *
  * @typedef {object} NearestSearch
  * @property {SearchRequest} request
@@ -40,16 +52,18 @@ const BIOME_RINGS = [8, 16, 32, 64, 96, 128, 160];
  *   bioma, de la más cercana a la más lejana. Solo se agregan al final.
  * @property {import('../../../core/tools/nearest.mjs').Cell[]} cells
  * @property {Set<number>} taken
+ * @property {(Point & { distance: number })[]} pending  con `want`: las que falta ver por dentro
+ * @property {number} unknown         con `want`: de cuántas no se sabe qué hay adentro
  */
 
 /** @param {SearchRequest} request @returns {NearestSearch} */
 export function startSearch(request) {
-  return { request, step: 0, reach: 0, limit: SEARCH_LIMIT[request.kind], done: false, structures: [], patches: [], cells: [], taken: new Set() };
+  return { request, step: 0, reach: 0, limit: SEARCH_LIMIT[request.kind], done: false, structures: [], patches: [], cells: [], taken: new Set(), pending: [], unknown: 0 };
 }
 
 /** Llave de una búsqueda: si cambia, se empieza de nuevo. */
 export function requestKey(r) {
-  return r ? [r.kind, r.id, r.world.genVersion, r.world.seed, r.dim, r.origin.x, r.origin.z, r.y ?? ''].join('|') : null;
+  return r ? [r.kind, r.id, r.world.genVersion, r.world.seed, r.dim, r.origin.x, r.origin.z, r.y ?? '', r.want ?? '', (r.extra ?? []).map((p) => `${p.x},${p.z}`).join(';')].join('|') : null;
 }
 
 /**
@@ -60,21 +74,65 @@ export function requestKey(r) {
  */
 export function advance(search, call) {
   if (search.done) return Promise.resolve(search);
-  return search.request.kind === 'biome' ? advanceBiome(search, call) : advanceStructure(search, call);
+  if (search.request.kind === 'biome') return advanceBiome(search, call);
+  return search.request.want ? advanceInside(search, call) : advanceStructure(search, call);
+}
+
+/** Las posiciones predichas de un anillo; null si se canceló. */
+async function structureRing({ id, world, dim, origin }, step, call) {
+  const inner = step ? STRUCTURE_RINGS[step - 1] : -1;
+  const found = [];
+  for (const rect of squareRing(origin, inner, STRUCTURE_RINGS[step])) {
+    const res = await call('structures', { world, dim, types: [id], rect });
+    if (!res) return null;
+    found.push(...(res[id] ?? []));
+  }
+  return found;
 }
 
 async function advanceStructure(search, call) {
-  const { id, world, dim, origin } = search.request;
-  const inner = search.step ? STRUCTURE_RINGS[search.step - 1] : -1;
-  const outer = STRUCTURE_RINGS[search.step];
-  const structures = [...search.structures];
-  for (const rect of squareRing(origin, inner, outer)) {
-    const res = await call('structures', { world, dim, types: [id], rect });
-    if (!res) return null;
-    structures.push(...(res[id] ?? []));
-  }
+  const found = await structureRing(search.request, search.step, call);
+  if (!found) return null;
   const step = search.step + 1;
-  return { ...search, step, reach: outer, structures, done: step >= STRUCTURE_RINGS.length };
+  return { ...search, step, reach: STRUCTURE_RINGS[search.step], structures: [...search.structures, ...found], done: step >= STRUCTURE_RINGS.length };
+}
+
+/**
+ * Ve por dentro las que siguen, de la más cercana a la más lejana, hasta que una cumple o se acaban
+ * las tandas de este paso. Lo que queda más lejos que el anillo espera al siguiente: ahí puede haber
+ * otra más cerca.
+ */
+async function advanceInside(search, call) {
+  const { id, world, dim, origin, want, extra = [] } = search.request;
+  let { step, pending } = search;
+  const ready = (p) => p.distance <= STRUCTURE_RINGS[step - 1];
+  if (!pending.length || !ready(pending[0])) {
+    const found = await structureRing(search.request, step, call);
+    if (!found) return null;
+    const known = new Set(extra.map((p) => `${p.x},${p.z}`));
+    const fresh = found.filter((p) => !known.has(`${p.x},${p.z}`)).map((p) => ({ x: p.x, z: p.z, distance: distance(origin, p) }));
+    // Las de `extra` van primero, como si estuvieran en el origen.
+    pending = [...(step ? pending : extra.map((p) => ({ x: p.x, z: p.z, distance: 0 }))), ...fresh].sort((a, b) => a.distance - b.distance);
+    step += 1;
+  }
+  const { matches } = WANTS()[want];
+  const size = id === 'village' ? VILLAGE_BATCH : DETAIL_BATCH;
+  const structures = [...search.structures];
+  let { unknown } = search;
+  for (let i = 0; i < BATCHES_PER_STEP && structures.length === search.structures.length; i++) {
+    const batch = pending.slice(0, size).filter(ready);
+    if (!batch.length) break;
+    const details = await call('details', { world, dim, type: id, positions: batch.map(({ x, z }) => ({ x, z })) });
+    if (!details) return null;
+    details.forEach((d, j) => {
+      if (!d || (want === 'eyes' && d.eyes === null)) unknown += 1;
+      else if (matches(d)) structures.push({ x: batch[j].x, z: batch[j].z });
+    });
+    pending = pending.slice(batch.length);
+  }
+  const ringDone = !pending.length || !ready(pending[0]);
+  const seen = ringDone ? STRUCTURE_RINGS[step - 1] : Math.floor(pending[0].distance) - 1;
+  return { ...search, step, pending, structures, unknown, reach: Math.max(search.reach, seen), done: ringDone && step >= STRUCTURE_RINGS.length };
 }
 
 async function advanceBiome(search, call) {

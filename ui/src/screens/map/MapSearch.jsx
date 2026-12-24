@@ -10,7 +10,7 @@ import { useBackHandler } from '../../components/back-button.js';
 import { usePhoneLayout } from '../../components/phone.js';
 import { Icon, StructureIcon, ToolIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
-import { findBiomes, findCommands } from '../../map/map-finds.mjs';
+import { findBiomes, findCommands, findInside } from '../../map/map-finds.mjs';
 import { findIntent } from '../../map/map-intent.mjs';
 import { parseCoords, resultTitle, typeSections, withoutListed } from '../../map/map-search.mjs';
 import { DIM_LABELS, statusLabel } from '../../map/structure-types.mjs';
@@ -184,11 +184,12 @@ export default function MapSearch({ worldId, genVersion, dim, scope, onPick, onS
   const { blocks, notes, first: firstFound } = orderResults(found?.query ?? query, saved, sections);
   const error = found?.error ?? null;
   const searching = open && !coords;
-  const biomes = searching ? findBiomes(query, { dim, genVersion }) : [];
-  const nothing = !saved.length && !sections.length && !biomes.length;
+  // Lo que se busca con "Lo más cercano": por lo que hay adentro ("elytra") y los biomas.
+  const places = searching ? [...findInside(query, genVersion), ...findBiomes(query, { dim, genVersion })] : [];
+  const nothing = !saved.length && !sections.length && !places.length;
   const commands = searching ? findCommands(query, { byWords: nothing && found !== null }) : [];
-  const total = (coords ? 1 : 0) + saved.length + sections.reduce((sum, s) => sum + s.results.length, 0) + biomes.length + commands.length;
-  const showList = open && query.length >= 2 && (found !== null || Boolean(coords) || sections.length > 0 || biomes.length > 0 || commands.length > 0);
+  const total = (coords ? 1 : 0) + saved.length + sections.reduce((sum, s) => sum + s.results.length, 0) + places.length + commands.length;
+  const showList = open && query.length >= 2 && (found !== null || Boolean(coords) || sections.length > 0 || places.length > 0 || commands.length > 0);
   useBackHandler(showList, () => setOpen(false));
 
   /** Cierra la lista y hace lo que se eligió. */
@@ -214,7 +215,7 @@ export default function MapSearch({ worldId, genVersion, dim, scope, onPick, onS
     if (coords) pick({ kind: 'coords', ...coords });
     else if (!upToDate) enterRef.current = query;
     else if (firstFound) pick(firstFound);
-    else if (!sections.length && (biomes[0] ?? commands[0])) doIt((biomes[0] ?? commands[0]).intent);
+    else if (!sections.length && (places[0] ?? commands[0])) doIt((places[0] ?? commands[0]).intent);
   }
   useEffect(() => {
     if (!upToDate || enterRef.current !== query) return;
@@ -331,10 +332,10 @@ export default function MapSearch({ worldId, genVersion, dim, scope, onPick, onS
               </ul>
             </section>
           )}
-          {(biomes.length > 0 || commands.length > 0) && (
+          {(places.length > 0 || commands.length > 0) && (
             <ul aria-label={t('También puedes')}>
-              {biomes.map((b) => (
-                <li key={b.id}>
+              {places.map((b) => (
+                <li key={`${b.id}|${b.want ?? ''}`}>
                   <Result
                     icon={
                       <span className="map-search-icon" aria-hidden="true">

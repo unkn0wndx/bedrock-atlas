@@ -331,3 +331,9 @@ test('el aro del grupo usa los mismos colores de estado que los pines', () => {
     assert.equal(ring.toLowerCase(), pin.toLowerCase(), key);
   }
 });
+
+test('el nombre dice si la ciudad tiene barco, menos si marcaste que no existe', () => {
+  const city = { ...toItem('end_city', 0, 0, null), ship: true };
+  assert.match(pinName(city), /con barco/);
+  assert.doesNotMatch(pinName({ ...city, status: 'missing' }), /con barco/);
+});

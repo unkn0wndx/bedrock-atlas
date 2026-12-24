@@ -10,7 +10,8 @@
 /**
  * @typedef {import('../version.mjs').InVersions} InVersions
  * @typedef {string|(InVersions & { text: string })} Line
- * @typedef {InVersions & { kind: 'structure'|'biome', id: string, dim: 'overworld'|'nether'|'end' }} Place
+ * @typedef {InVersions & { kind: 'structure'|'biome', id: string, dim: 'overworld'|'nether'|'end', want?: string }} Place
+ *   want: lo que tiene que haber adentro (WANTS de ui/src/map/inside.mjs)
  *
  * @typedef {InVersions & {
  *   item: keyof typeof import('./items.mjs').ITEMS,
@@ -586,7 +587,7 @@ export const TRIPS = perLanguage(() => Object.freeze([
         id: 'city',
         title: t('La ciudad'),
         after: 'end',
-        places: [place('end', 'end_city')],
+        places: [place('end', 'end_city', { want: 'ship' })],
         pack: [
           { item: 'ender_pearl', amount: 16, why: t('Una abre el paso; las demás, para saltar entre islas.') },
           { item: 'cobblestone', amount: 128, why: t('Para puentes.') },
