@@ -27,6 +27,10 @@ files:
   - "!**/*.test.mjs"
   - "!**/*.test-helper.mjs"
 
+# Los avisos de las licencias de lo que usa la app, junto a los de Electron y Chromium.
+extraFiles:
+  - THIRD_PARTY_NOTICES.md
+
 # Sin módulos nativos: SQLite es node:sqlite, que viene con Electron.
 npmRebuild: false
 
@@ -36,6 +40,16 @@ electronLanguages:
   - en-US
   - pt-BR
   - fr
+
+# Lo que Electron trae prendido y la app no usa: con esto, el .exe instalado no sirve para correr otro
+# código con el nombre de la app, y no abre si alguien cambió app.asar. release.yml los revisa en el
+# .exe ya armado. (cookieEncryption se queda apagado: la app no guarda cookies.)
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
 
 win:
   icon: build/icon.ico
