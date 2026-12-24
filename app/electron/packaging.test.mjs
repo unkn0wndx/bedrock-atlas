@@ -82,3 +82,12 @@ test('cada versión tiene su versionCode en Android', () => {
   assert.match(read('../android/app/build.gradle'), /\* 10000 \+ appVersionParts\[2\]\.toInteger\(\) \* 100 \+/);
   assert.ok(minor < 100 && patch < 100, 'con 100 o más, el versionCode choca con el de otra versión (app/android/app/build.gradle)');
 });
+
+// ---------- lo que arranca solo ----------
+
+test('main.mjs usa lifecycle.mjs: respaldo al cerrar, sincronización, respaldos y versiones', () => {
+  assert.match(mainSource, /^ {2}lifecycle\.wireQuit\(\);$/m);
+  assert.match(mainSource, /^ {2}lifecycle\.startBackground\(mainWindow\);$/m);
+  // Y no lo hace por su cuenta, donde no hay pruebas.
+  assert.doesNotMatch(mainSource, /startBackgroundSync|startBackgroundBackups|scheduleStartupCheck|'before-quit'/);
+});
