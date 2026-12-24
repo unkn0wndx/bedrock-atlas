@@ -127,6 +127,16 @@ const GUIDE_SEARCH = perLanguage(() => ({
     words: t('aldeano oficio comercio intercambio esmeraldas bibliotecario granjero bloque trabajo'),
     asks: [t('quiero comerciar'), t('mi aldeano no trabaja'), t('dónde consigo libros')],
   },
+  loot: {
+    short: t('¿Dónde consigo…?'),
+    words: t('botin cofre probabilidad estructura tesoro disco plantilla armadura objeto encontrar'),
+    asks: [t('dónde sale un tótem'), t('cómo consigo una elytra'), t('qué trae ese cofre')],
+  },
+  achievements: {
+    short: t('Logros'),
+    words: t('logro trofeo biomas explorar visitar platino'),
+    asks: [t('qué logros me faltan'), t('visitar 17 biomas'), t('visitar todos los océanos')],
+  },
 }));
 
 const guideFeature = ({ id, title, summary }) =>

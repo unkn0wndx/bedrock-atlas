@@ -1,0 +1,193 @@
+/* "Logros de lugares". Lo común de las guías está en ../kit/guides.css. */
+
+.goals,
+.goals-section,
+.goal-many-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.goals {
+  gap: 20px;
+}
+
+.goals-section,
+.goal-many-body {
+  gap: 12px;
+}
+
+.goals-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.goals-next {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.goals-next .goal-name {
+  font-size: 18px;
+}
+
+.goals-actions,
+.goal-following {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Debajo del texto, alineado con él: varios botones no caben a un lado. */
+.goal-row-actions {
+  flex-basis: 100%;
+  padding-left: 88px;
+}
+
+.goals [data-goal] {
+  scroll-margin-top: 16px;
+}
+
+.goal-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+.goal-name .check-label {
+  font-weight: 600;
+}
+
+.goal-en {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.goal-how {
+  color: var(--text-2);
+}
+
+/* ---------- los que piden varios ---------- */
+
+.goal-many {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.goal-many summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: var(--control-h);
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+}
+
+.goal-many summary::-webkit-details-marker {
+  display: none;
+}
+
+.goal-many summary::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+}
+
+.goal-many[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.goal-many summary:hover {
+  background: var(--hover);
+}
+
+.goal-many-text {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.goal-count {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.goal-many[data-done] .goal-count {
+  color: var(--accent);
+}
+
+.goal-many-body {
+  padding: 0 16px 16px;
+}
+
+.goal-many-body h3 {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.goal-have {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--control-h);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.goal-have input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+
+/* Nombres cortos: el botón cabe a un lado también en el teléfono. */
+.goal-many-body .check-main {
+  flex-basis: 120px;
+}
+
+.goal-following {
+  padding: 8px 8px 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.goal-following p {
+  flex: 1 1 160px;
+  font-weight: 600;
+}
+
+.goal-guide {
+  align-self: flex-start;
+}
+
+/* Con lugar de sobra, a la derecha: la lista queda más corta. */
+@media (min-width: 1200px) {
+  .goal-row-actions {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    max-width: 48%;
+    padding-left: 0;
+  }
+}
+
+@media (max-width: 599px) {
+  .goal-row-actions {
+    padding-left: 32px;
+  }
+}

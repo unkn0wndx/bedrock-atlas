@@ -1,12 +1,16 @@
 // La pantalla de cada guía del juego (sus datos están en core/guides/registry.mjs).
 
+import { GUIDE_ICON as achievements } from './achievements/icons.mjs';
 import { GUIDE_ICON as adventure } from './adventure/icons.mjs';
 import { GUIDE_ICON as enchanting } from './enchanting/icons.mjs';
+import { GUIDE_ICON as loot } from './loot/icons.mjs';
 import { GUIDE_ICON as mining } from './mining/icons.mjs';
 import { GUIDE_ICON as potions } from './potions/icons.mjs';
 import { GUIDE_ICON as villagers } from './villagers/icons.mjs';
+import AchievementsGuide from './achievements/AchievementsGuide.jsx';
 import AdventureGuide from './adventure/AdventureGuide.jsx';
 import EnchantingGuide from './enchanting/EnchantingGuide.jsx';
+import LootGuide from './loot/LootGuide.jsx';
 import MiningGuide from './mining/MiningGuide.jsx';
 import PotionsGuide from './potions/PotionsGuide.jsx';
 import VillagersGuide from './villagers/VillagersGuide.jsx';
@@ -28,7 +32,9 @@ export const GUIDE_SCREENS = {
   enchanting: EnchantingGuide,
   mining: MiningGuide,
   villagers: VillagersGuide,
+  loot: LootGuide,
+  achievements: AchievementsGuide,
 };
 
 /** El ícono de cada guía, para Inicio y la lista de la Guía. */
-export const GUIDE_ICONS = { potions, adventure, enchanting, mining, villagers };
+export const GUIDE_ICONS = { potions, adventure, enchanting, mining, villagers, loot, achievements };

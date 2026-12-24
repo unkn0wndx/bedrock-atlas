@@ -15,6 +15,8 @@
 [data-plate='enchanting'] { --plate: #1f4e7a; }
 [data-plate='mining'] { --plate: #4a4f57; }
 [data-plate='villagers'] { --plate: #3f6b34; }
+[data-plate='loot'] { --plate: #7a5a12; }
+[data-plate='achievements'] { --plate: #7a2f4a; }
 
 .plate {
   flex: none;

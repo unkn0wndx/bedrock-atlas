@@ -2,8 +2,10 @@
 // "hierro" abre la altura del hierro, y "curación", esa poción. Sale de los datos de cada guía:
 // no hay nada que mantener aquí cuando una guía crece (topics.test.mjs).
 
+import { COLLECTIONS, SINGLES } from '../../../../core/guides/achievements/goals.mjs';
 import { TRIPS } from '../../../../core/guides/adventure/trips.mjs';
 import { ENCHANTMENTS, ITEMS } from '../../../../core/guides/enchanting/data.mjs';
+import { LOOT_ITEMS } from '../../../../core/guides/loot/items.mjs';
 import { idWords, matchName } from '../../../../core/guides/search-text.mjs';
 import { ORES } from '../../../../core/guides/mining/ores.mjs';
 import { EFFECTS } from '../../../../core/guides/potions/index.mjs';
@@ -49,11 +51,17 @@ export const TOPICS = perLanguage(() => Object.freeze([
   }),
   ...[...JOBS(), WANDERING_TRADER()].map((j) => topic('villagers', { job: j.id }, t('{name}, el oficio', { name: j.name }), j.name, [idWords(j.id)])),
   topic('villagers', { view: 'how' }, t('Curar a un aldeano zombi'), t('Curar a un aldeano zombi'), ['zombie villager cure', t('precios baratos descuento')]),
+  // De un libro cuenta más que es un libro: "velocidad" es primero la poción.
+  ...LOOT_ITEMS().map((i) => topic('loot', { item: i.id }, i.name, i.match.enchant ? t('Libro de encantamientos') : i.name, [idWords(i.id), i.words], { meta: t('En qué cofres o criaturas sale'), inside: i.name })),
+  topic('loot', { view: 'trims' }, t('Plantillas de armadura'), t('Plantillas de armadura'), ['armor trim smithing template', t('acabados coleccion')]),
+  ...[...COLLECTIONS(), ...SINGLES()].map((g) => topic('achievements', { goal: g.id }, g.title, `${t('Logro')} ${g.title}`, [g.en, g.words], { meta: t('Logro que depende de un lugar') })),
 ]));
 
 const MIN_LETTERS = 3;
 /** Lo que cuenta algo que solo va adentro: menos que cualquier palabra propia (matchName). */
 const INSIDE = 0.5;
+/** Si empatan, primero la guía que lo explica completo y luego dónde encontrarlo. */
+const LOOT_LAST = 0.1;
 
 /**
  * Los temas que coinciden: primero por su nombre y, de esos, los que empiezan así y los más cortos.
@@ -67,7 +75,7 @@ export function searchTopics(words, max, wanted = () => true) {
   const [first] = words.split(' ');
   const scoreOf = (entry) => {
     const match = matchName(words, entry.name, entry.words) || (matchName(words, entry.name, `${entry.words} ${entry.inside}`) ? INSIDE : 0);
-    return match && match * 2 + (matchName(first, entry.name.split(' ')[0]) ? 1 : 0);
+    return match && match * 2 + (matchName(first, entry.name.split(' ')[0]) ? 1 : 0) - (entry.guide === 'loot' ? LOOT_LAST : 0);
   };
   return TOPICS().map((entry, i) => ({ t: entry, i, score: scoreOf(entry) }))
     .filter((x) => x.score > 0 && wanted(x.t))

@@ -54,6 +54,23 @@ export default {
   "hielo": "glace",
   "Herramientas": "Outils",
 
+  // core/guides/loot/sources.mjs
+  "Fortaleza": "Fort",
+  "Templo del desierto": "Temple du désert",
+  "Templo de la selva": "Temple de la jungle",
+  "Iglú": "Igloo",
+  "Puesto de saqueadores": "Avant-poste de pillards",
+  "Aldea": "Village",
+  "Mina abandonada": "Mine abandonnée",
+  "Naufragio": "Épave",
+  "Ruinas oceánicas": "Ruines aquatiques",
+  "Tesoro enterrado": "Trésor enfoui",
+  "Ruinas de un camino": "Ruines du sentier",
+  "Campamento abandonado": "Campement abandonné",
+  "Portal en ruinas": "Portail en ruines",
+  "Mazmorra": "Donjon",
+  "Cofre": "Coffre",
+
   // core/guides/villagers/items.mjs
   "Trigo": "Blé",
 
@@ -272,7 +289,6 @@ export default {
 
   // ui/src/map/marker-icons.mjs
   "Casa": "Maison",
-  "Cofre": "Coffre",
   "Puerta": "Porte",
   "Portal": "Portail",
   "Árbol": "Arbre",
@@ -421,22 +437,8 @@ export default {
   "Chunk de slimes: a unos {n} bloques {toward}": "Chunk à slimes : à environ {n} blocs {toward}",
 
   // ui/src/map/structure-types.mjs
-  "Aldea": "Village",
-  "Iglú": "Igloo",
-  "Puesto de saqueadores": "Avant-poste de pillards",
-  "Ruinas de un camino": "Ruines du sentier",
-  "Portal en ruinas": "Portail en ruines",
-  "Naufragio": "Épave",
-  "Ruinas oceánicas": "Ruines aquatiques",
-  "Templo del desierto": "Temple du désert",
-  "Templo de la selva": "Temple de la jungle",
   "Cabaña de bruja": "Cabane de sorcière",
-  "Fortaleza": "Fort",
   "Pozo del desierto": "Puits du désert",
-  "Campamento abandonado": "Campement abandonné",
-  "Tesoro enterrado": "Trésor enfoui",
-  "Mina abandonada": "Mine abandonnée",
-  "Mazmorra": "Donjon",
   "Geoda de amatista": "Géode d’améthyste",
   "Lago de lava": "Lac de lave",
   "Barranco": "Ravin",
@@ -510,11 +512,11 @@ export default {
   "No se pudo borrar la marca de {place}: {error}": "Impossible de supprimer le marquage de {place} : {error}",
   "No se guardó el cambio en {place}: {error}": "Le changement sur {place} n’a pas été enregistré : {error}",
 
+  // ui/src/screens/guides/loot/FindView.jsx
+  "Buscar otra cosa": "Chercher autre chose",
+
   // ui/src/screens/guides/mining/MiningGuide.jsx
   "Biomas": "Biomes",
-
-  // ui/src/screens/guides/villagers/WantView.jsx
-  "Buscar otra cosa": "Chercher autre chose",
 
   // ui/src/screens/map/DetailPanel.jsx
   "a {n} bloque del centro del End": "à {n} bloc du centre de l’End",

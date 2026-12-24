@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_WORLDS, guideData, parseGuides, rememberGuide } from './memory.mjs';
+import { DEVICE, MAX_WORLDS, guideData, parseGuides, rememberGuide } from './memory.mjs';
 
 test('cada mundo y cada guía guardan lo suyo', () => {
   let all = rememberGuide({}, 'a', 'potions', { have: ['x'] }, 1);
@@ -24,4 +24,11 @@ test('lo dañado se ignora y no se pasa del máximo de mundos', () => {
   for (let i = 0; i <= MAX_WORLDS; i++) all = rememberGuide(all, `w${i}`, 'potions', {}, i);
   assert.equal(Object.keys(all).length, MAX_WORLDS);
   assert.equal(guideData(all, 'w0', 'potions'), null);
+});
+
+test('lo del dispositivo no se olvida por tener muchos mundos, ni le quita lugar a uno', () => {
+  let all = rememberGuide({}, DEVICE, 'achievements', { done: ['ahoy'] }, 0);
+  for (let i = 1; i <= MAX_WORLDS + 5; i += 1) all = rememberGuide(all, `w${i}`, 'potions', { n: i }, i);
+  assert.deepEqual(guideData(all, DEVICE, 'achievements'), { done: ['ahoy'] });
+  assert.equal(Object.keys(all).length, MAX_WORLDS + 1);
 });
