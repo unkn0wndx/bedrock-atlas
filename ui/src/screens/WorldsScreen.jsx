@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { atlas } from '../api/atlas.js';
 import { useCapabilities } from '../api/capabilities.js';
 import { compareVersions, loadGenVersions, newerGenFor } from '../api/generations.js';
+import { calmBehavior } from '../components/calm-scroll.js';
 import { copyText } from '../components/clipboard.js';
 import Icon from '../components/Icon.jsx';
 import MenuButton from '../components/MenuButton.jsx';
@@ -103,7 +104,7 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
   }
 
   function showLocalList() {
-    pcHeadingRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    pcHeadingRef.current?.scrollIntoView({ block: 'start', behavior: calmBehavior() });
     pcHeadingRef.current?.focus({ preventScroll: true });
   }
 
