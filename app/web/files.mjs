@@ -28,20 +28,30 @@ export function createWebFiles({ document, navigator, touch = () => false, links
   /** @type {{ name: string, file: File }|null} */
   let ready = null;
   let count = 0;
+  /** El selector abierto, o el último si el navegador no avisó que se canceló. @type {HTMLInputElement|null} */
+  let input = null;
 
   /** Abre el selector del sistema. Hay que llamarla al tocar un botón. */
   function openFile() {
     return new Promise((resolve) => {
-      const input = document.createElement('input');
+      input?.remove();
+      input = document.createElement('input');
       input.type = 'file';
+      input.hidden = true;
       input.accept = `.json,${TYPE}`;
       input.addEventListener('change', () => {
         const file = input.files?.[0];
+        input.remove();
         if (!file) return resolve(null);
         picked = { name: `${++count}/${file.name}`, file };
         resolve(picked.name);
       });
-      input.addEventListener('cancel', () => resolve(null));
+      input.addEventListener('cancel', () => {
+        input.remove();
+        resolve(null);
+      });
+      // Dentro de la página: Safari puede olvidar uno suelto antes de que se elija el archivo.
+      document.body.append(input);
       input.click();
     });
   }

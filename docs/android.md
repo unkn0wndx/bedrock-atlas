@@ -66,6 +66,7 @@ Los dos dedos se probaron con eventos táctiles de Chrome DevTools: el emulador 
 | `app/mobile/google-access.mjs` | Ese plugin visto desde la ventana, con sus mensajes. |
 | `platform/mobile/host.mjs` | Los pedidos del Worker a la ventana (`device`, `access`, `list`, `read`, `write`...). |
 | `platform/mobile/sqlite.mjs` | sqlite-wasm con la forma de `node:sqlite`, en OPFS, y las copias internas de la base. |
+| `platform/mobile/sqlite-patch.mjs` | Arreglo a sqlite-wasm al compilar, para cuando el sistema cierra los archivos ([ADR 0028](decisions/0028-version-web-instalable.md)). |
 | `ui/src/components/phone.js` | `PHONE_QUERY` y `usePhoneLayout()`. |
 | `ui/src/components/back-button.js` | El botón Atrás como evento `atlas:back` y `useBackHandler()`. |
 | `ui/src/map/gestures.mjs` | Cálculos de los gestos y del panel de abajo (con pruebas). |

@@ -43,7 +43,7 @@ test('una sola pestaña tiene los datos; al cerrarse la otra, se puede reintenta
   const second = createDataLock(locks, { delays: [1, 1] });
   await first();
   await first(); // ya lo tiene
-  await assert.rejects(second(), /otra pestaña/);
+  await assert.rejects(second(), { message: /otra pestaña/, code: 'OTHER_TAB' });
   locks.release();
   await second();
 });
@@ -64,7 +64,7 @@ test('revisa que se pueda guardar de verdad, y no deja su archivo de prueba', as
   const secret = fakeStorage({ access: async () => { throw named('UnknownError'); } });
   await assert.rejects(assertStorage(secret), /ventana privada/);
   assert.equal(secret.files.size, 0);
-  await assert.rejects(assertStorage(fakeStorage({ access: async () => { throw named('QuotaExceededError'); } })), /No queda espacio/);
+  await assert.rejects(assertStorage(fakeStorage({ access: async () => { throw named('QuotaExceededError'); } })), /necesita un poco para abrir/);
 });
 
 test('sabe si queda espacio escribiendo', async () => {
@@ -86,6 +86,12 @@ test('si el sistema cerró los archivos, los abre otra vez: repite lo que lee y 
   assert.deepEqual(calls, ['abre', 'abre']);
   await assert.rejects(createStorageRescue(async () => false)(broken, context('markers.create')), /No queda espacio/);
   await assert.rejects(rescue(broken, { ...context('markers.list'), reopen: async () => { throw new Error('no'); } }), /No se borró nada/);
+
+  // Al abrir sin espacio nadie guardaba nada: el mensaje no dice que algo no se guardó.
+  const full = named('QuotaExceededError');
+  const stuck = (method) => ({ ...context(method), reopen: async () => { throw full; } });
+  await assert.rejects(rescue(full, stuck('settings.get')), /necesita un poco para abrir/);
+  await assert.rejects(rescue(full, stuck('markers.create')), /esto no se guardó/);
 
   const other = new Error('No existe ese mundo');
   await assert.rejects(rescue(other, context('markers.create')), other);

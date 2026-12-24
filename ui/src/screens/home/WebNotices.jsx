@@ -1,7 +1,7 @@
-// Los avisos de Inicio en la versión web (ADR 0028), de a uno: hay una versión nueva, conviene instalarla,
-// o ya hay bastante anotado sin una copia fuera del navegador.
+// Los avisos de Inicio en la versión web (ADR 0028), de a uno y primero el de los datos: ya hay bastante
+// anotado sin una copia fuera del navegador, hay una versión nueva, o conviene instalarla.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
 import { installReason, installSteps } from '../../components/install-hint.js';
 import { usePhoneLayout } from '../../components/phone.js';
@@ -71,7 +71,7 @@ export function FirstInstallNotice() {
 /**
  * @param {{
  *   world: import('../../../../core/api/contract.mjs').World,
- *   notes: { marks: any[], markers: any[] },
+ *   notes: { marks: any[], markers: any[], ready: boolean },
  * }} props
  */
 export default function WebNotices({ world, notes }) {
@@ -86,8 +86,27 @@ export default function WebNotices({ world, notes }) {
     setNote(copyNoteOf(world.id));
   }
 
+  const wantsCopy = useMemo(() => needsWorldCopy({ ...notes, note }), [notes, note]);
+
   let notice = null;
-  if (status?.state === 'ready' && phone) {
+  if (!notes.ready) {
+    // Todavía no se sabe si el de la copia va primero: así no sale otro y se cambia enseguida.
+  } else if (wantsCopy) {
+    notice = (
+      <Notice
+        id="copy-title"
+        title={note.copied ? t('Hay cambios sin copia') : t('Guarda una copia de este mundo')}
+        text={[t('Lo que anotas solo está en este navegador. Guarda un archivo en otro lado, como Archivos o tu correo: si algo se borra, lo traes con «Importar mundo».')]}
+      >
+        <button type="button" className="btn btn-sm" onClick={() => exporter.exportWorld(world)} disabled={!!exporter.exportingId}>
+          {exporter.exportingId ? t('Exportando…') : t('Guardar una copia')}
+        </button>
+        <button type="button" className="btn btn-sm" onClick={later}>
+          {t('Ahora no')}
+        </button>
+      </Notice>
+    );
+  } else if (status?.state === 'ready' && phone) {
     // En una pantalla ancha ya lo dice la barra lateral.
     notice = (
       <Notice
@@ -102,21 +121,6 @@ export default function WebNotices({ world, notes }) {
     );
   } else if (offer) {
     notice = <InstallNotice onClose={dismiss} />;
-  } else if (needsWorldCopy({ ...notes, note })) {
-    notice = (
-      <Notice
-        id="copy-title"
-        title={note.copiedAt ? t('Hay cambios sin copia') : t('Guarda una copia de este mundo')}
-        text={[t('Lo que anotas solo está en este navegador. Guarda un archivo en otro lado, como Archivos o tu correo: si algo se borra, lo traes con «Importar mundo».')]}
-      >
-        <button type="button" className="btn btn-sm" onClick={() => exporter.exportWorld(world)} disabled={!!exporter.exportingId}>
-          {exporter.exportingId ? t('Exportando…') : t('Guardar una copia')}
-        </button>
-        <button type="button" className="btn btn-sm" onClick={later}>
-          {t('Ahora no')}
-        </button>
-      </Notice>
-    );
   }
 
   return (

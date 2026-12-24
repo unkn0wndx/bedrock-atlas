@@ -6,10 +6,17 @@ import { atlas } from '../../api/atlas.js';
 import { useCapabilities } from '../../api/capabilities.js';
 import Modal from '../../components/Modal.jsx';
 import { formatBytes } from '../../components/format.js';
-import { saveCopyNote } from '../home/world-copies.js';
+import { saveCopyNote, worldPrint } from '../home/world-copies.js';
 import WorldFileIcon from './WorldFileIcon.jsx';
 import { WORLD_FILE_FILTERS, exportFileName, splitPath, worldFileContents } from './world-file-text.js';
+import { DIMENSIONS } from '../../../../core/api/contract.mjs';
 import { t } from '../../../../core/i18n/index.mjs';
+
+/** Lo anotado en un mundo en este momento, para saber después qué cambió desde la copia. */
+async function printOf(worldId) {
+  const [markers, ...marks] = await Promise.all([atlas.markers.list(worldId), ...DIMENSIONS.map((dim) => atlas.marks.list(worldId, dim))]);
+  return worldPrint({ marks: marks.flat(), markers });
+}
 
 /**
  * Todo el flujo de exportar. El diálogo de la app solo aparece al final (o si algo falla):
@@ -23,6 +30,7 @@ import { t } from '../../../../core/i18n/index.mjs';
  * }}
  */
 export function useWorldExport({ onDelivered } = {}) {
+  const { fileDialogs } = useCapabilities();
   const [exportingId, setExportingId] = useState(null);
   const [outcome, setOutcome] = useState(null); // { world, result } | { world, error }
 
@@ -30,7 +38,7 @@ export function useWorldExport({ onDelivered } = {}) {
     if (!world || exportingId) return;
     setOutcome(null);
     setExportingId(world.id);
-    const startedAt = new Date().toISOString(); // lo que se anote desde aquí ya no va en el archivo
+    const startedAt = new Date().toISOString();
     try {
       const path = await atlas.dialog.saveFile({
         title: t('Exportar mundo'),
@@ -38,8 +46,10 @@ export function useWorldExport({ onDelivered } = {}) {
         filters: WORLD_FILE_FILTERS(),
       });
       if (!path) return; // canceló el diálogo del sistema
+      // Antes de armar el archivo: lo que se anote desde aquí cuenta como cambio. Solo le sirve a la web.
+      const copied = fileDialogs ? null : await printOf(world.id);
       const result = await atlas.worlds.export(world.id, path);
-      setOutcome({ world, result, startedAt });
+      setOutcome({ world, result, startedAt, copied });
     } catch (err) {
       setOutcome({ world, error: err.message });
     } finally {
@@ -51,7 +61,7 @@ export function useWorldExport({ onDelivered } = {}) {
     <ExportWorldDialog
       outcome={outcome}
       onDelivered={() => {
-        saveCopyNote(outcome.world.id, { copiedAt: outcome.startedAt });
+        if (outcome.copied) saveCopyNote(outcome.world.id, { copied: outcome.copied });
         onDelivered?.();
       }}
       onClose={() => setOutcome(null)}

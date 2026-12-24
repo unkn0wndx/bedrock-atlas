@@ -18,6 +18,7 @@ const NOT_SAVED = perLanguage(() => t('No se pudo guardar la app para usarla sin
  *   currentVersion: string,
  *   entry: string|null,
  *   settle?: () => Promise<any>,
+ *   holdsData?: () => Promise<boolean>,
  *   reload: () => void,
  *   visible?: () => boolean,
  *   now?: () => Date,
@@ -25,9 +26,10 @@ const NOT_SAVED = perLanguage(() => t('No se pudo guardar la app para usarla sin
  *   clearTimer?: typeof clearTimeout,
  * }} options
  *   - entry: la dirección del archivo principal de esta página: dice de qué versión es.
+ *   - holdsData: ¿esta página tiene los datos abiertos? Solo una a la vez los tiene.
  *   - settle: espera a que se guarde lo que ya se mandó a guardar, antes de recargar.
  */
-export function createWebUpdates({ serviceWorker, currentVersion, entry, settle = async () => {}, reload, visible = () => true, now = () => new Date(), setTimer = setTimeout, clearTimer = clearTimeout }) {
+export function createWebUpdates({ serviceWorker, currentVersion, entry, settle = async () => {}, holdsData = async () => true, reload, visible = () => true, now = () => new Date(), setTimer = setTimeout, clearTimer = clearTimeout }) {
   /** @type {ServiceWorkerRegistration|null} */
   let registration = null;
   let script = '';
@@ -35,15 +37,20 @@ export function createWebUpdates({ serviceWorker, currentVersion, entry, settle 
   let lastCheck = 0;
   let error = null;
   let switching = false;
+  /** Esta página ya es de la versión nueva y le está cediendo el lugar: no hace falta recargar. */
+  let adopting = false;
+  /** La página sirve una versión anterior a la que está en uso, y el service worker no la aceptó. */
+  let older = false;
   let stale = false;
   let controlled = Boolean(serviceWorker?.controller);
-  /** La versión de cada service worker que espera, para no preguntarla otra vez. */
-  const versions = new WeakMap();
+  /** Lo que contestó cada service worker, para no preguntarle otra vez. */
+  const answers = new WeakMap();
 
   serviceWorker?.addEventListener('controllerchange', () => {
     if (switching) return reload();
-    if (!controlled) {
-      controlled = true; // la primera vez: es la misma versión que ya estaba abierta
+    if (!controlled || adopting) {
+      controlled = true; // es la misma versión que ya estaba abierta
+      adopting = false;
       return;
     }
     // Se actualizó desde otra pestaña. Esta no tiene los datos (solo una los abre a la vez), así que no hay
@@ -52,33 +59,44 @@ export function createWebUpdates({ serviceWorker, currentVersion, entry, settle 
     if (visible()) setTimer(reload, 3_000);
   });
 
-  /** Le pregunta al service worker qué versión trae. */
-  function versionOf(worker) {
-    if (!versions.has(worker)) {
-      versions.set(
-        worker,
-        new Promise((resolve) => {
-          const { port1, port2 } = new MessageChannel();
-          const timer = setTimer(() => done(null), 1_500);
-          const done = (version) => {
-            clearTimer(timer);
-            port1.close();
-            if (!version) versions.delete(worker); // no contestó a tiempo: se pregunta otra vez
-            resolve(version);
-          };
-          port1.onmessage = (event) => done(event.data?.version ?? null);
-          worker.postMessage({ type: 'version' }, [port2]);
-        }),
-      );
+  serviceWorker?.addEventListener('message', (event) => {
+    if (event.data?.type !== 'older') return;
+    older = true;
+    event.ports?.[0]?.postMessage(true); // sw.js lo espera
+  });
+
+  /** Le pregunta algo a un service worker. null si no contesta a tiempo. */
+  function ask(worker, message, limit) {
+    return new Promise((resolve) => {
+      const { port1, port2 } = new MessageChannel();
+      const done = (answer) => {
+        clearTimer(timer);
+        port1.close();
+        resolve(answer);
+      };
+      const timer = setTimer(() => done(null), limit);
+      port1.onmessage = (event) => done(event.data ?? null);
+      worker.postMessage(message, [port2]);
+    });
+  }
+
+  /** Qué versión trae y si es la de esta página. @returns {Promise<{ version: string, mine: boolean }|null>} */
+  function about(worker) {
+    if (!answers.has(worker)) {
+      const answer = ask(worker, { type: 'version', entry }, 1_500);
+      answers.set(worker, answer);
+      answer.then((known) => known || answers.delete(worker)); // no contestó a tiempo: se pregunta otra vez
     }
-    return versions.get(worker);
+    return answers.get(worker);
   }
 
   async function status() {
     const base = { currentVersion, version: null, progress: null, checkedAt, error: null };
     if (!registration) return { ...base, state: /** @type {const} */ (error ? 'error' : serviceWorker ? 'idle' : 'unsupported'), error };
-    if (registration.waiting) {
-      const version = await versionOf(registration.waiting);
+    const next = registration.waiting && (await about(registration.waiting));
+    // Si es la misma que ya está abierta, no hay nada que instalar.
+    if (registration.waiting && !next?.mine) {
+      const version = next?.version ?? null;
       return { ...base, state: /** @type {const} */ ('ready'), version: version === currentVersion ? null : version };
     }
     // La primera descarga guarda la versión que ya se está usando: no es una actualización.
@@ -87,18 +105,54 @@ export function createWebUpdates({ serviceWorker, currentVersion, entry, settle 
     return { ...base, state: checkedAt ? /** @type {const} */ ('none') : /** @type {const} */ ('idle') };
   }
 
-  /** Espera a que termine de descargarse lo que se encontró. */
-  function installed(worker) {
+  /** Espera a que un service worker llegue a uno de esos estados. */
+  function reaches(worker, states, limit) {
     return new Promise((resolve) => {
-      const timer = setTimer(resolve, INSTALL_LIMIT);
+      const timer = setTimer(resolve, limit);
       const look = () => {
-        if (!['installed', 'activated', 'redundant'].includes(worker.state)) return;
+        if (!states.includes(worker.state)) return;
         clearTimer(timer);
         resolve(undefined);
       };
       worker.addEventListener('statechange', look);
       look();
     });
+  }
+
+  /** Espera a que termine de descargarse lo que se encontró. */
+  const installed = (worker) => reaches(worker, ['installed', 'activated', 'redundant'], INSTALL_LIMIT);
+
+  /**
+   * Una recarga forzada abre la versión nueva desde la red aunque la de antes siga en uso: la recarga
+   * siguiente regresaría a la de antes, con los datos ya abiertos por la nueva. Si la que espera es la de esta
+   * página, toma su lugar sin recargar. Solo si esta página tiene los datos: así ninguna otra pierde nada.
+   */
+  async function adopt() {
+    const next = registration?.waiting;
+    if (!next || switching || adopting || !(await about(next))?.mine) return;
+    const { controller } = serviceWorker;
+    if (controller && (await about(controller))?.mine) return;
+    if (!(await holdsData()) || switching || adopting) return;
+    adopting = true;
+    setTimer(() => (adopting = false), SWITCH_LIMIT);
+    next.postMessage({ type: 'activate' });
+    await reaches(next, ['activated', 'redundant'], SWITCH_LIMIT);
+    if (!controller && next.state === 'activated') next.postMessage({ type: 'claim', entry });
+  }
+
+  /** Lo que se esté descargando, ahora o después. */
+  function follow() {
+    const watch = () => registration.installing && installed(registration.installing).then(adopt);
+    registration.addEventListener('updatefound', watch);
+    watch();
+    return adopt();
+  }
+
+  /** Que no falte ningún archivo para abrir sin internet (sw.js, repair). Con otra versión en camino, da igual. */
+  async function complete() {
+    if (!registration?.active) return;
+    const answer = await ask(registration.active, { type: 'repair' }, INSTALL_LIMIT);
+    if (answer?.ok === false && !registration.waiting && !registration.installing) error = NOT_SAVED();
   }
 
   /**
@@ -134,9 +188,12 @@ export function createWebUpdates({ serviceWorker, currentVersion, entry, settle 
       return;
     }
     const worker = registration.installing;
-    if (!worker) return;
-    await installed(worker);
-    if (worker.state === 'redundant') error = t('No se pudo descargar completa la versión nueva. Se vuelve a intentar más tarde; mientras, sigues con la que tienes.');
+    if (worker) await installed(worker);
+    // El aviso pudo llegar antes de buscar: el navegador ya la estaba revisando. Por eso se olvida aquí.
+    const rejected = worker?.state === 'redundant' && !older;
+    older = false;
+    if (!rejected) await complete();
+    else error = t('No se pudo descargar completa la versión nueva. Se vuelve a intentar más tarde; mientras, sigues con la que tienes.');
   }
 
   return {
@@ -146,6 +203,10 @@ export function createWebUpdates({ serviceWorker, currentVersion, entry, settle 
       script = url;
       try {
         await save();
+        // El navegador busca versiones al abrir una página, pero no si la abrió sin pasar por el service worker
+        // (recarga forzada), y register() tampoco lo hace.
+        if (registration.active && !serviceWorker.controller) await registration.update().catch(() => {});
+        await Promise.all([follow(), complete()]);
       } catch (cause) {
         error = NOT_SAVED();
         console.warn('[atlas] Service worker:', cause);

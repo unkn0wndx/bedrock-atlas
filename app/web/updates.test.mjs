@@ -2,15 +2,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createWebUpdates } from './updates.mjs';
 
-/** Un service worker de mentira que contesta su versión. */
-function worker(version, state = 'installed') {
+/** Un service worker de mentira que contesta su versión. `mine`: ¿es la de esta página?; `complete`: ¿pudo descargar lo que faltaba? */
+function worker(version, state = 'installed', { mine = false, complete = true } = {}) {
   const target = new EventTarget();
   return Object.assign(target, {
     state,
     received: [],
     postMessage(message, [port] = []) {
       this.received.push(message.type);
-      if (message.type === 'version') port.postMessage({ version });
+      if (message.type === 'version') port.postMessage({ version, mine });
+      if (message.type === 'repair') port.postMessage({ ok: complete });
     },
     become(next) {
       this.state = next;
@@ -19,9 +20,9 @@ function worker(version, state = 'installed') {
   });
 }
 
-function setup({ controller = {}, active = worker('1.0.0', 'activated'), first = null, visible = true } = {}) {
+function setup({ controller = {}, active = worker('1.0.0', 'activated'), first = null, waiting = null, visible = true, holdsData = true } = {}) {
   const container = new EventTarget();
-  const registration = { active, installing: first, waiting: null, onUpdate: async () => {}, update: () => registration.onUpdate() };
+  const registration = Object.assign(new EventTarget(), { active, installing: first, waiting, onUpdate: async () => {}, update: () => registration.onUpdate() });
   const calls = [];
   let time = Date.parse('2026-12-24T10:00:00.000Z');
   Object.assign(container, {
@@ -34,10 +35,11 @@ function setup({ controller = {}, active = worker('1.0.0', 'activated'), first =
     currentVersion: '1.0.0',
     entry: 'https://ejemplo.test/app/assets/index-1.js',
     settle: async () => void calls.push('guarda'),
+    holdsData: async () => holdsData,
     reload: () => void calls.push('recarga'),
     visible: () => visible,
     now: () => new Date(time),
-    setTimer: /** @type {any} */ ((fn, ms) => setTimeout(fn, ms / 1000)),
+    setTimer: /** @type {any} */ ((fn, ms) => setTimeout(fn, ms / 20)),
   });
   return { updates, own: updates.own, registration, calls, container, later: (ms) => (time += ms) };
 }
@@ -138,4 +140,66 @@ test('si se actualizó desde otra pestaña, esta espera a que se vuelva a ver', 
   assert.ok(!calls.includes('recarga'));
   await updates.foreground();
   assert.ok(calls.includes('recarga'));
+});
+
+test('al abrir y al buscar se descarga lo que falte, y si no se puede lo dice', async () => {
+  const active = worker('1.0.0', 'activated');
+  const { updates, own } = setup({ active });
+  await updates.start('./sw.js');
+  assert.deepEqual(active.received, ['repair']);
+  assert.equal((await own['updates.check']()).state, 'none');
+  assert.deepEqual(active.received, ['repair', 'repair']);
+
+  const broken = setup({ active: worker('1.0.0', 'activated', { complete: false }) });
+  await broken.updates.start('./sw.js');
+  assert.match((await broken.own['updates.status']()).error, /sin internet/);
+  assert.equal((await broken.own['updates.check']()).state, 'error', 'no dice que está al día');
+});
+
+test('si la página ya es de la versión que espera, esta toma su lugar sin recargar', async () => {
+  const next = worker('1.0.0', 'installed', { mine: true });
+  const { updates, own, registration, calls, container } = setup({ controller: null, active: worker('0.9.0', 'activated') });
+  registration.onUpdate = async () => void (registration.waiting = next);
+  const starting = updates.start('./sw.js');
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.ok(next.received.includes('activate'));
+  assert.ok(!next.received.includes('claim'), 'todavía no');
+  assert.notEqual((await own['updates.status']()).state, 'ready', 'no hay nada que instalar');
+  Object.assign(registration, { active: next, waiting: null });
+  next.become('activated');
+  await starting;
+  assert.ok(next.received.includes('claim'));
+  container.dispatchEvent(new Event('controllerchange'));
+  assert.deepEqual(calls, ['registra'], 'no recarga');
+});
+
+test('una página sin los datos no le quita el lugar a la que los tiene', async () => {
+  const next = worker('1.0.0', 'installed', { mine: true });
+  const { updates } = setup({ controller: null, waiting: next, holdsData: false });
+  await updates.start('./sw.js');
+  assert.ok(!next.received.includes('activate'));
+});
+
+test('una versión anterior a la que se usa no es una actualización ni un error', async () => {
+  const { updates, own, registration, container } = setup();
+  await updates.start('./sw.js');
+  const say = () => container.dispatchEvent(Object.assign(new Event('message'), { data: { type: 'older' } }));
+  const reject = (notice) => async () => {
+    const past = worker('0.9.0', 'installing');
+    registration.installing = past;
+    setTimeout(() => {
+      notice();
+      registration.installing = null;
+      past.become('redundant');
+    }, 5);
+  };
+  registration.onUpdate = reject(say);
+  const status = await own['updates.check']();
+  assert.deepEqual([status.state, status.error], ['none', null]);
+
+  // El navegador ya la estaba revisando cuando se buscó: el aviso llegó antes.
+  registration.onUpdate = reject(() => {});
+  say();
+  assert.equal((await own['updates.check']()).state, 'none');
+  assert.equal((await own['updates.check']()).state, 'error', 'solo vale para esa búsqueda');
 });

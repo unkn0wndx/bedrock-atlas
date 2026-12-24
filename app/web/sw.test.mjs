@@ -34,7 +34,10 @@ function load({ version, files, site, caches }) {
     location: { href: `${BASE}sw.js` },
     addEventListener: (name, fn) => (listeners[name] = fn),
     skipWaiting: () => calls.push('skipWaiting'),
-    clients: { claim: async () => void calls.push('claim') },
+    clients: {
+      claim: async () => void calls.push('claim'),
+      matchAll: async () => [{ url: BASE, postMessage: (m, [port]) => setTimeout(() => (calls.push(m.type), port.postMessage(true)), 20) }],
+    },
   };
   const fetch = async (request) => {
     const url = typeof request === 'string' ? request : request.url;
@@ -43,7 +46,7 @@ function load({ version, files, site, caches }) {
     return new Response(body ?? '404', { status: body === undefined ? 404 : 200, headers: { 'content-type': 'text/plain' } });
   };
   const code = fillServiceWorker(SOURCE, Object.fromEntries(Object.entries(files).map(([name, text]) => [name, hash(text)])), version);
-  vm.runInNewContext(code, { self, caches, fetch, crypto, URL, Response, Uint8Array, Array, Object, Promise, Error });
+  vm.runInNewContext(code, { self, caches, fetch, crypto, URL, Response, Uint8Array, Array, Object, Promise, Error, MessageChannel, setTimeout, clearTimeout });
   const run = async (name, event = {}) => {
     let done;
     listeners[name]({ waitUntil: (p) => (done = p), respondWith: (p) => (done = p), ...event });
@@ -96,6 +99,53 @@ test('si un archivo no coincide o falta, no se instala nada', async () => {
   }
 });
 
+/** Le pide al service worker que descargue lo que falte. */
+async function repair(sw) {
+  const replies = [];
+  await sw.run('message', { data: { type: 'repair' }, ports: [{ postMessage: (m) => replies.push(m.ok) }] });
+  return replies[0];
+}
+
+test('si el navegador borró la caché, descarga lo que falta de su versión y nada más', async () => {
+  const caches = fakeCaches();
+  const site = { ...V1 };
+  const sw = load({ version: '1', files: V1, site, caches });
+  await sw.run('install');
+  await sw.run('activate');
+  sw.fetched.length = 0;
+  assert.equal(await repair(sw), true);
+  assert.deepEqual(sw.fetched, [], 'completa: no descarga nada');
+
+  caches.stores.clear();
+  assert.equal(await repair(sw), true);
+  assert.deepEqual(sw.fetched.sort(), Object.keys(V1).sort());
+  sw.fetched.length = 0;
+  assert.equal(await (await sw.get('', 'navigate')).text(), 'página 1');
+  assert.deepEqual(sw.fetched, []);
+
+  // La página ya sirve otra versión: no se mezclan.
+  caches.stores.clear();
+  for (const file of Object.keys(site)) delete site[file];
+  Object.assign(site, V2);
+  assert.equal(await repair(sw), false);
+  const texts = await Promise.all([...caches.stores.values()].flatMap((store) => [...store.values()]).map((r) => r.clone().text()));
+  assert.ok(!texts.includes('página 2'));
+});
+
+test('no se instala una versión anterior a la que se usa, y la misma publicada otra vez sí', async () => {
+  const caches = fakeCaches();
+  const used = load({ version: '0.10.0', files: V2, site: V2, caches });
+  await used.run('install');
+  await used.run('activate');
+  const past = load({ version: '0.9.1', files: V1, site: V1, caches });
+  await assert.rejects(past.run('install'), /versión anterior/);
+  assert.deepEqual(past.calls, ['older'], 'se lo dice a la página');
+  assert.deepEqual(past.fetched, []);
+  assert.equal(caches.stores.size, 1);
+  await load({ version: '0.10.0', files: V1, site: V1, caches }).run('install');
+  assert.equal(caches.stores.size, 2);
+});
+
 test('solo activa la nueva si se le pide, y solo toma una página de su versión', async () => {
   const sw = load({ version: '2', files: V2, site: V2, caches: fakeCaches() });
   await sw.run('message', { data: { type: 'claim', entry: `${BASE}assets/b-1.js` } });
@@ -104,8 +154,9 @@ test('solo activa la nueva si se le pide, y solo toma una página de su versión
   await sw.run('message', { data: { type: 'activate' } });
   assert.deepEqual(sw.calls, ['claim', 'skipWaiting']);
   const replies = [];
-  await sw.run('message', { data: { type: 'version' }, ports: [{ postMessage: (m) => replies.push(m.version) }] });
-  assert.deepEqual(replies, ['2']);
+  await sw.run('message', { data: { type: 'version', entry: `${BASE}assets/b-2.js` }, ports: [{ postMessage: (m) => replies.push(m) }] });
+  await sw.run('message', { data: { type: 'version', entry: `${BASE}assets/b-1.js` }, ports: [{ postMessage: (m) => replies.push(m) }] });
+  assert.deepEqual(replies.map((m) => [m.version, m.mine]), [['2', true], ['2', false]]);
 });
 
 test('la página de la web sale de la de ui/, y avisa si esa cambió', () => {

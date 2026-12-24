@@ -61,8 +61,6 @@ export default {
   "Carpeta elegida": "Pasta escolhida",
 
   // ui/src/App.jsx
-  "No se pudieron abrir tus datos.": "Não foi possível abrir seus dados.",
-  "Reintentar": "Tentar de novo",
   "Abriendo Bedrock Atlas…": "Abrindo o Bedrock Atlas…",
   "Volver a «{label}»": "Voltar para “{label}”",
 
@@ -73,6 +71,13 @@ export default {
   "Escribe la versión como sale en el juego, por ejemplo 26.60 o 1.21.132.": "Digite a versão como aparece no jogo, por exemplo 26.60 ou 1.21.132.",
   "Escribe un nombre para el mundo.": "Digite um nome para o mundo.",
   "El nombre es muy largo (máximo 80 letras).": "O nome é longo demais (máximo de 80 letras).",
+
+  // ui/src/components/LoadError.jsx
+  "Hay una versión nueva lista, y quizá con ella abran. Instalarla no borra nada.": "Há uma versão nova pronta, e talvez com ela seus dados abram. Instalá-la não apaga nada.",
+  "Abriendo…": "Abrindo…",
+  "Reiniciar e instalar": "Reiniciar e instalar",
+  "No se pudieron abrir tus datos.": "Não foi possível abrir seus dados.",
+  "Reintentar": "Tentar de novo",
 
   // ui/src/components/Modal.jsx
   "¿Descartar lo que escribiste?": "Descartar o que você escreveu?",
@@ -91,7 +96,6 @@ export default {
   "Actualización lista": "Atualização pronta",
   "Versión {version}": "Versão {version}",
   "Cerrando…": "Fechando…",
-  "Reiniciar e instalar": "Reiniciar e instalar",
   "Ver en Ajustes": "Ver em Configurações",
   "Revisando respaldos…": "Conferindo backups…",
   "No está la carpeta de respaldos": "A pasta de backups não está lá",
@@ -340,7 +344,6 @@ export default {
   "Todavía no tienes mundos. Agrega uno de los de esta PC, aquí abajo, o escribe la semilla de uno de consola o teléfono.": "Você ainda não tem mundos. Adicione um deste PC, aqui embaixo, ou digite a seed de um de console ou celular.",
   "Todavía no tienes mundos. Elige cómo empezar.": "Você ainda não tem mundos. Escolha como começar.",
   "Buscar mundos en esta PC": "Procurar mundos neste PC",
-  "Abriendo…": "Abrindo…",
   "Importar mundo": "Importar mundo",
   "Copiamos la semilla de {name}.": "Copiamos a seed de {name}.",
   "No se pudo copiar la semilla.": "Não foi possível copiar a seed.",

@@ -11,8 +11,9 @@ const takeTurn = createDataLock(self.navigator.locks);
 
 serveData({
   async beforeOpen() {
-    await assertStorage(self.navigator.storage);
+    // Primero el turno: cualquier otro error es de la única pestaña que tiene los datos (App.jsx, LoadError).
     await takeTurn();
+    await assertStorage(self.navigator.storage);
   },
   options: async (call) => ({
     platform: 'web',

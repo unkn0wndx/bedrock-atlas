@@ -55,7 +55,7 @@ export function createWorkerAtlas(port, { host = null, storageCare = null, metho
     if (!call) return;
     pending.delete(msg.id);
     if (msg.ok) call.resolve(msg.value);
-    else call.reject(new Error(msg.error?.message || t('Algo falló en la app.')));
+    else call.reject(Object.assign(new Error(msg.error?.message || t('Algo falló en la app.')), msg.error?.code && { code: msg.error.code }));
   };
   port.onerror = (event) => {
     event?.preventDefault?.();

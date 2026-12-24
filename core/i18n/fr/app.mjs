@@ -61,8 +61,6 @@ export default {
   "Carpeta elegida": "Dossier choisi",
 
   // ui/src/App.jsx
-  "No se pudieron abrir tus datos.": "Impossible d’ouvrir vos données.",
-  "Reintentar": "Réessayer",
   "Abriendo Bedrock Atlas…": "Ouverture de Bedrock Atlas…",
   "Volver a «{label}»": "Retour à « {label} »",
 
@@ -73,6 +71,13 @@ export default {
   "Escribe la versión como sale en el juego, por ejemplo 26.60 o 1.21.132.": "Saisissez la version telle qu’affichée dans le jeu, par exemple 26.60 ou 1.21.132.",
   "Escribe un nombre para el mundo.": "Saisissez un nom pour le monde.",
   "El nombre es muy largo (máximo 80 letras).": "Le nom est trop long (80 caractères maximum).",
+
+  // ui/src/components/LoadError.jsx
+  "Hay una versión nueva lista, y quizá con ella abran. Instalarla no borra nada.": "Une nouvelle version est prête, et vos données s’ouvriront peut-être avec elle. L’installer ne supprime rien.",
+  "Abriendo…": "Ouverture…",
+  "Reiniciar e instalar": "Redémarrer et installer",
+  "No se pudieron abrir tus datos.": "Impossible d’ouvrir vos données.",
+  "Reintentar": "Réessayer",
 
   // ui/src/components/Modal.jsx
   "¿Descartar lo que escribiste?": "Abandonner ce que vous avez écrit ?",
@@ -91,7 +96,6 @@ export default {
   "Actualización lista": "Mise à jour prête",
   "Versión {version}": "Version {version}",
   "Cerrando…": "Fermeture…",
-  "Reiniciar e instalar": "Redémarrer et installer",
   "Ver en Ajustes": "Voir dans Paramètres",
   "Revisando respaldos…": "Examen des sauvegardes…",
   "No está la carpeta de respaldos": "Dossier des sauvegardes introuvable",
@@ -340,7 +344,6 @@ export default {
   "Todavía no tienes mundos. Agrega uno de los de esta PC, aquí abajo, o escribe la semilla de uno de consola o teléfono.": "Vous n’avez pas encore de monde. Ajoutez-en un de ceux de ce PC, ci-dessous, ou saisissez la graine d’un monde console ou téléphone.",
   "Todavía no tienes mundos. Elige cómo empezar.": "Vous n’avez pas encore de monde. Choisissez par où commencer.",
   "Buscar mundos en esta PC": "Chercher des mondes sur ce PC",
-  "Abriendo…": "Ouverture…",
   "Importar mundo": "Importer un monde",
   "Copiamos la semilla de {name}.": "Graine de {name} copiée.",
   "No se pudo copiar la semilla.": "Impossible de copier la graine.",

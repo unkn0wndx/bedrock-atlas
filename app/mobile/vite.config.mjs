@@ -13,6 +13,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, mergeConfig } from 'vite';
+import { sqlitePatch } from '../../platform/mobile/sqlite-patch.mjs';
 import base from '../../ui/vite.config.mjs';
 
 export const OUT_DIR = fileURLToPath(new URL('../../dist-android', import.meta.url));
@@ -43,7 +44,8 @@ const notices = {
 export default mergeConfig(
   base,
   defineConfig({
-    plugins: [{ name: 'atlas-mobile-html', transformIndexHtml: { order: 'pre', handler: mobileHtml } }, notices],
+    plugins: [{ name: 'atlas-mobile-html', transformIndexHtml: { order: 'pre', handler: mobileHtml } }, notices, sqlitePatch()],
+    worker: { plugins: () => [sqlitePatch()] },
     define: { __ATLAS_APP_VERSION__: JSON.stringify(pkg.version) },
     // sqlite-wasm busca su .wasm junto a su módulo: no se pre-empaqueta en desarrollo.
     optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
