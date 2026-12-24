@@ -8,11 +8,13 @@ import WorldSwitch from '../components/WorldSwitch.jsx';
 import { usePhoneLayout } from '../components/phone.js';
 import { openFeature } from './guide/open-feature.js';
 import ContinueCard from './home/ContinueCard.jsx';
+import { usePlatform } from '../api/capabilities.js';
 import DataCareNotice from './home/DataCareNotice.jsx';
 import FirstWorld from './home/FirstWorld.jsx';
 import { GuidesCard, PendingCard, RecentCard, StartCard } from './home/HomeCards.jsx';
 import HomeSearch from './home/HomeSearch.jsx';
 import QuickBar from './home/QuickBar.jsx';
+import WebNotices from './home/WebNotices.jsx';
 import { useLastPlace, useWorldNotes } from './home/use-world-notes.js';
 import './guides/kit/guides.css';
 import './home/home.css';
@@ -40,6 +42,7 @@ const HERE = perLanguage(() => ({ screen: 'home', label: t('Inicio') }));
 
 function WorldHome({ world, startText, syncFolder, dataVersion, onNavigate }) {
   const phone = usePhoneLayout();
+  const platform = usePlatform();
   const [text, setText] = useState(startText);
   const notes = useWorldNotes(world.id, dataVersion);
   const place = useLastPlace(world);
@@ -86,7 +89,7 @@ function WorldHome({ world, startText, syncFolder, dataVersion, onNavigate }) {
             <span>{t('No se pudieron leer tus marcas y marcadores: {error}', { error: notes.error })}</span>
           </div>
         )}
-        {!searching && <DataCareNotice notes={notes} syncFolder={syncFolder} onNavigate={onNavigate} />}
+        {!searching && (platform === 'web' ? <WebNotices world={world} notes={notes} /> : <DataCareNotice notes={notes} syncFolder={syncFolder} onNavigate={onNavigate} />)}
         {!searching && (
           <div className="home-columns">
             <div className="home-column">

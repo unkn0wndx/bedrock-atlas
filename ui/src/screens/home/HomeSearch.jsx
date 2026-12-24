@@ -5,7 +5,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { featureAvailable } from '../../../../core/guide/features.mjs';
 import { atlas } from '../../api/atlas.js';
-import { useCapabilities } from '../../api/capabilities.js';
+import { useCapabilities, usePlatform } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
 import { StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
@@ -212,7 +212,13 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
                   key={f.id}
                   icon={<FeatureIcon icon={f.icon} />}
                   title={f.title}
-                  meta={featureAvailable(f, caps) ? f.summary : t('Solo en la PC. {summary}', { summary: f.summary })}
+                  meta={
+                    featureAvailable(f, caps)
+                      ? f.summary
+                      : f.requires === 'sync'
+                        ? t('Solo en PC y Android. {summary}', { summary: f.summary })
+                        : t('Solo en la PC. {summary}', { summary: f.summary })
+                  }
                   onPick={() => pickFeature(f)}
                   more={
                     f.steps.length > 0 && featureAvailable(f, caps) ? (

@@ -2,7 +2,7 @@
 // que abre justo eso, y el paso a la ficha de al lado. Los textos son de core/guide/features.mjs.
 
 import { featureAvailable, needsWorld } from '../../../../core/guide/features.mjs';
-import { useCapabilities } from '../../api/capabilities.js';
+import { useCapabilities, usePlatform } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
 import FeatureIcon, { FeaturePlate, plateOf } from './FeatureIcon.jsx';
 import MapButtonText from './MapButtonText.jsx';
@@ -16,6 +16,18 @@ const INSTEAD = perLanguage(() => ({
   localWorlds: t('Aquí puedes agregar tu mundo con su semilla.'),
   worldFiles: t('Aquí, los mundos de la PC llegan con la sincronización.'),
   backups: t('Aquí, lo que anotas se copia a tus otros dispositivos con la sincronización.'),
+}));
+
+/** Lo mismo en la web, que no tiene sincronización pero sí archivos. */
+const INSTEAD_WEB = perLanguage(() => ({
+  backups: t('Aquí, guarda una copia de cada mundo con «Exportar a un archivo», en Mis mundos.'),
+  sync: t('Aquí, pasa tus mundos de un dispositivo a otro con «Exportar a un archivo» e «Importar mundo».'),
+}));
+
+/** Lo que en la web se hace distinto que en los pasos de la ficha. */
+const ON_WEB = perLanguage(() => ({
+  'export-world': t('Aquí, cuando el archivo esté listo, toca «Guardar archivo». También te sirve de copia, por si el navegador borra tus datos.'),
+  updates: t('Aquí la versión nueva se descarga sola y se pone la próxima vez que abras la app.'),
 }));
 
 /** sign: el + o la flecha de antes. Van juntos, para que en el teléfono no se quede solo en un renglón. */
@@ -57,6 +69,7 @@ function Recipe({ needs, gives }) {
  */
 export default function FeaturePage({ feature, world, back, onStep, onNavigate }) {
   const caps = useCapabilities();
+  const platform = usePlatform();
   const available = featureAvailable(feature, caps);
   const onMap = needsWorld(feature);
   const here = { screen: 'guide', page: feature.id, label: feature.title };
@@ -72,7 +85,7 @@ export default function FeaturePage({ feature, world, back, onStep, onNavigate }
           <FeaturePlate feature={feature} size={48} />
           <div className="guide-head-text">
             <h1 className="page-title">{feature.title}</h1>
-            {feature.requires && <PcOnly />}
+            <PcOnly feature={feature} />
             <p className="page-lead">{feature.summary}</p>
           </div>
           {available && (
@@ -87,8 +100,16 @@ export default function FeaturePage({ feature, world, back, onStep, onNavigate }
           <div className="notice notice-ok ficha-missing" role="note">
             <Icon name="monitor" className="notice-icon" />
             <span>
-              <strong>{t('Esto es de la app de PC.')}</strong> {INSTEAD()[feature.requires] ?? ''}
+              <strong>{feature.requires === 'sync' ? t('Esto es de la app de PC y de Android.') : t('Esto es de la app de PC.')}</strong>{' '}
+              {(platform === 'web' && INSTEAD_WEB()[feature.requires]) || INSTEAD()[feature.requires] || ''}
             </span>
+          </div>
+        )}
+
+        {available && platform === 'web' && ON_WEB()[feature.id] && (
+          <div className="notice notice-ok ficha-missing" role="note">
+            <Icon name="guide" className="notice-icon" />
+            <span>{ON_WEB()[feature.id]}</span>
           </div>
         )}
 

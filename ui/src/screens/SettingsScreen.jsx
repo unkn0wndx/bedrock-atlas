@@ -4,10 +4,11 @@
 
 import { useEffect, useId, useState } from 'react';
 import { atlas } from '../api/atlas.js';
-import { useCapabilities } from '../api/capabilities.js';
+import { useCapabilities, usePlatform } from '../api/capabilities.js';
 import Icon from '../components/Icon.jsx';
 import Switch from '../components/Switch.jsx';
 import { SCHEDULE_LABELS, friendlyFolder } from '../components/format.js';
+import { installReason, installSteps } from '../components/install-hint.js';
 import { applyLanguage } from '../components/language.js';
 import { describeUpdate, useUpdateStatus } from '../components/update-status.js';
 import SyncSection from './settings/SyncSection.jsx';
@@ -36,11 +37,13 @@ const NEXT_UNSUPPORTED = perLanguage(() => ({ '26.60': { version: '26.70', missi
  *   settings: import('../../../core/api/contract.mjs').Settings,
  *   onSettingsChanged: (settings: object) => void,
  *   onBackupsChanged?: () => void,   se guardó una copia desde aquí
+ *   onNavigate?: (screen: string, to?: object) => void,
  * }} props
  */
-export default function SettingsScreen({ settings, onSettingsChanged, onBackupsChanged }) {
+export default function SettingsScreen({ settings, onSettingsChanged, onBackupsChanged, onNavigate }) {
   const [info, setInfo] = useState(null);
   const caps = useCapabilities(); // en el teléfono no hay respaldos ni actualizaciones
+  const platform = usePlatform();
   const [pending, setPending] = useState({}); // lo cambiado que todavía se está guardando
   const [error, setError] = useState(null);
   const [retry, setRetry] = useState(/** @type {(() => void)|null} */ (null));
@@ -259,7 +262,8 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
           <h2 id="s-app" className="eyebrow settings-title">
             {t('App')}
           </h2>
-          {!caps.backups && <PhoneDataRow version={info?.version} atRisk={info?.dataProtected === false && !current.syncFolder} />}
+          {platform === 'web' && <WebDataRow info={info} onOpenWorlds={() => onNavigate?.('worlds', { spot: 'world-more' })} />}
+          {platform === 'android' && <PhoneDataRow version={info?.version} atRisk={info?.dataProtected === false && !current.syncFolder} />}
           <div className="setting-row" data-spot="copy-all" hidden={!caps.backups}>
             <div className="setting-label">
               <span className="strong">{t('Tus datos')}</span>
@@ -321,6 +325,38 @@ function PhoneDataRow({ version, atRisk }) {
   );
 }
 
+/** En la web: dónde quedan los datos, qué los puede borrar y cómo tener una copia fuera (ADR 0028). */
+function WebDataRow({ info, onOpenWorlds }) {
+  return (
+    <>
+      <div className="setting-row">
+        <div className="setting-label">
+          <span className="strong">{t('Tus datos')}</span>
+          <span className="setting-help">
+            {t('Se guardan solo en este navegador, en este dispositivo. Si borras los datos del sitio o quitas la app, se pierden. Guarda de vez en cuando una copia de cada mundo con «Exportar a un archivo», en Mis mundos.')}
+          </span>
+          {info?.dataProtected === false && (
+            <span className="setting-help">{t('El navegador no prometió conservarlos: podría borrarlos si falta espacio o si pasas mucho tiempo sin abrir la app.')}</span>
+          )}
+          {info?.version && <span className="setting-help small">{t('Bedrock Atlas {version}', { version: info.version })}</span>}
+        </div>
+        <button type="button" className="btn" onClick={onOpenWorlds}>
+          {t('Ir a Mis mundos')}
+        </button>
+      </div>
+      {info?.installed === false && (
+        <div className="setting-row">
+          <div className="setting-label">
+            <span className="strong">{t('Instalarla')}</span>
+            <span className="setting-help">{installReason()}</span>
+            <span className="setting-help">{installSteps()}</span>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 const UPDATE_BUSY = new Set(['checking', 'available', 'downloading']);
 
 /**
@@ -331,6 +367,7 @@ const UPDATE_BUSY = new Set(['checking', 'available', 'downloading']);
  */
 function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
   const { status, check, install } = useUpdateStatus();
+  const web = usePlatform() === 'web'; // ahí se descargan solas: no hay nada que prender
   const versionId = useId();
   const resultId = useId();
   const autoId = useId();
@@ -350,7 +387,7 @@ function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
             {status?.currentVersion ? t('Versión {version}', { version: status.currentVersion }) : t('Versión')}
           </span>
           <span id={resultId} className="setting-help update-result" data-tone={summary.tone} role="status">
-            {summary.text}
+            {web && status?.installing ? t('Abriendo la versión nueva…') : summary.text}
           </span>
           {downloading && (
             <span
@@ -365,7 +402,11 @@ function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
             </span>
           )}
           {state === 'ready' && !status.installing && (
-            <span className="setting-help">{t('La app se cierra, guarda su respaldo y se abre ya actualizada. Si no reinicias ahora, se instala sola al cerrarla.')}</span>
+            <span className="setting-help">
+              {web
+                ? t('Se pone sola la próxima vez que abras la app, o ahora si quieres. Lo que anotaste no cambia.')
+                : t('La app se cierra, guarda su respaldo y se abre ya actualizada. Si no reinicias ahora, se instala sola al cerrarla.')}
+            </span>
           )}
         </div>
         {state === 'ready' ? (
@@ -380,7 +421,7 @@ function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
           )
         )}
       </div>
-      <div className="setting-row">
+      <div className="setting-row" hidden={web}>
         <div className="setting-label">
           <span className="strong" id={autoId}>
             {t('Buscar al abrir')}

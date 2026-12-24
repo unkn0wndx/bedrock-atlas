@@ -3,8 +3,10 @@
 
 import { useState } from 'react';
 import { atlas } from '../../api/atlas.js';
+import { useCapabilities } from '../../api/capabilities.js';
 import Modal from '../../components/Modal.jsx';
 import { formatBytes } from '../../components/format.js';
+import { saveCopyNote } from '../home/world-copies.js';
 import WorldFileIcon from './WorldFileIcon.jsx';
 import { WORLD_FILE_FILTERS, exportFileName, splitPath, worldFileContents } from './world-file-text.js';
 import { t } from '../../../../core/i18n/index.mjs';
@@ -12,13 +14,15 @@ import { t } from '../../../../core/i18n/index.mjs';
 /**
  * Todo el flujo de exportar. El diálogo de la app solo aparece al final (o si algo falla):
  * mientras se elige el lugar está el del sistema, y mientras se escribe el botón dice "Exportando…".
+ * En la web no se elige un lugar: el archivo se arma y el diálogo tiene el botón para guardarlo.
+ * @param {{ onDelivered?: () => void }} [options]  en la web, cuando ya se entregó el archivo
  * @returns {{
  *   exportWorld: (world: import('../../../../core/api/contract.mjs').World) => Promise<void>,
  *   exportingId: string|null,     id del mundo que se está exportando
  *   dialog: import('react').ReactNode,
  * }}
  */
-export function useWorldExport() {
+export function useWorldExport({ onDelivered } = {}) {
   const [exportingId, setExportingId] = useState(null);
   const [outcome, setOutcome] = useState(null); // { world, result } | { world, error }
 
@@ -26,6 +30,7 @@ export function useWorldExport() {
     if (!world || exportingId) return;
     setOutcome(null);
     setExportingId(world.id);
+    const startedAt = new Date().toISOString(); // lo que se anote desde aquí ya no va en el archivo
     try {
       const path = await atlas.dialog.saveFile({
         title: t('Exportar mundo'),
@@ -34,7 +39,7 @@ export function useWorldExport() {
       });
       if (!path) return; // canceló el diálogo del sistema
       const result = await atlas.worlds.export(world.id, path);
-      setOutcome({ world, result });
+      setOutcome({ world, result, startedAt });
     } catch (err) {
       setOutcome({ world, error: err.message });
     } finally {
@@ -45,6 +50,10 @@ export function useWorldExport() {
   const dialog = (
     <ExportWorldDialog
       outcome={outcome}
+      onDelivered={() => {
+        saveCopyNote(outcome.world.id, { copiedAt: outcome.startedAt });
+        onDelivered?.();
+      }}
       onClose={() => setOutcome(null)}
       onRetry={() => {
         const world = outcome?.world;
@@ -58,30 +67,99 @@ export function useWorldExport() {
 
 /**
  * @param {{
- *   outcome: { world: { name: string }, result?: import('../../../../core/api/contract.mjs').WorldExport, error?: string }|null,
+ *   outcome: { world: { id: string, name: string }, startedAt?: string, result?: import('../../../../core/api/contract.mjs').WorldExport, error?: string }|null,
  *   onClose: () => void,
  *   onRetry: () => void,
+ *   onDelivered: () => void,
  * }} props
  */
-export default function ExportWorldDialog({ outcome, onClose, onRetry }) {
+export default function ExportWorldDialog({ outcome, onClose, onRetry, onDelivered }) {
+  const caps = useCapabilities();
   const ok = !!outcome?.result;
+  const handOver = !caps.fileDialogs; // la web
   return (
     <Modal
       open={!!outcome}
       onClose={onClose}
       showClose
-      title={ok ? t('Mundo exportado') : t('No se pudo exportar')}
-      lead={outcome ? (ok ? t('Guardamos {name} con todo lo que anotaste en él.', { name: outcome.world.name }) : t('No pudimos guardar el archivo de {name}.', { name: outcome.world.name })) : null}
+      title={ok ? (handOver ? t('Tu archivo está listo') : t('Mundo exportado')) : t('No se pudo exportar')}
+      lead={outcome ? (ok ? (handOver ? t('Lleva {name} con todo lo que anotaste en él.', { name: outcome.world.name }) : t('Guardamos {name} con todo lo que anotaste en él.', { name: outcome.world.name })) : t('No pudimos guardar el archivo de {name}.', { name: outcome.world.name })) : null}
       initialFocus=".btn-primary"
     >
-      {outcome && (ok ? <Exported result={outcome.result} onClose={onClose} /> : <Failed error={outcome.error} onClose={onClose} onRetry={onRetry} />)}
+      {outcome && (ok ? <Exported key={outcome.startedAt} result={outcome.result} handOver={handOver} onDelivered={onDelivered} onClose={onClose} /> : <Failed error={outcome.error} onClose={onClose} onRetry={onRetry} />)}
     </Modal>
   );
 }
 
-function Exported({ result, onClose }) {
+function FileCard({ name, result }) {
+  return (
+    <div className="backup-summary">
+      <span className="backup-summary-icon">
+        <WorldFileIcon name="file" size={22} />
+      </span>
+      <div className="backup-summary-text">
+        <span className="strong world-file-name">{name}</span>
+        <span className="small muted">
+          {worldFileContents(result.counts)} · {formatBytes(result.sizeBytes)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** La web: el archivo está en la memoria del navegador hasta que se toca «Guardar archivo». */
+function HandOver({ result, onDelivered, onClose }) {
+  const [busy, setBusy] = useState(false);
+  const [delivered, setDelivered] = useState(null); // 'shared' | 'downloaded'
+  const [error, setError] = useState(null);
+
+  async function deliver() {
+    setBusy(true);
+    setError(null);
+    try {
+      const how = await atlas.dialog.deliverFile(result.file);
+      if (!how) return; // cerró el menú sin elegir
+      setDelivered(how);
+      onDelivered();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <FileCard name={result.file} result={result} />
+      <p className="muted" role="status">
+        {delivered === 'downloaded'
+          ? t('Se descargó: lo encuentras en las descargas de tu navegador.')
+          : delivered === 'shared'
+            ? t('Listo. Está en la app o la carpeta que elegiste.')
+            : t('Todavía no está guardado. Toca «Guardar archivo» y elige dónde: en Archivos, en tu nube o en un mensaje para ti.')}
+      </p>
+      <p className="small muted">{t('Para traerlo de vuelta, o abrirlo en la PC, usa «Importar mundo» en Mis mundos.')}</p>
+      {error && (
+        <div className="notice notice-error" role="alert">
+          <span>{error}</span>
+        </div>
+      )}
+      <div className="modal-actions">
+        <button type="button" className={delivered ? 'btn btn-outline' : 'btn btn-primary'} onClick={deliver} disabled={busy}>
+          {delivered ? t('Guardar otra vez') : t('Guardar archivo')}
+        </button>
+        <button type="button" className={delivered ? 'btn btn-primary' : 'btn btn-outline'} onClick={onClose} disabled={busy}>
+          {delivered ? t('Listo') : t('Cerrar')}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function Exported({ result, handOver, onDelivered, onClose }) {
   const [error, setError] = useState(null);
   const { folder, name } = splitPath(result.file);
+  if (handOver) return <HandOver result={result} onDelivered={onDelivered} onClose={onClose} />;
 
   async function showInFolder() {
     setError(null);
@@ -94,17 +172,7 @@ function Exported({ result, onClose }) {
 
   return (
     <>
-      <div className="backup-summary">
-        <span className="backup-summary-icon">
-          <WorldFileIcon name="file" size={22} />
-        </span>
-        <div className="backup-summary-text">
-          <span className="strong world-file-name">{name}</span>
-          <span className="small muted">
-            {worldFileContents(result.counts)} · {formatBytes(result.sizeBytes)}
-          </span>
-        </div>
-      </div>
+      <FileCard name={name} result={result} />
 
       <div className="stack-6">
         <span className="strong">{t('Dónde quedó')}</span>
@@ -134,18 +202,21 @@ function Exported({ result, onClose }) {
 }
 
 function Failed({ error, onClose, onRetry }) {
+  const caps = useCapabilities();
   return (
     <>
       <div className="notice notice-error" role="alert">
         <span>{error}</span>
       </div>
-      <p className="muted">{t('Tus datos no cambiaron. Prueba en otra carpeta, por ejemplo Documentos o una memoria USB.')}</p>
+      <p className="muted">
+        {caps.fileDialogs ? t('Tus datos no cambiaron. Prueba en otra carpeta, por ejemplo Documentos o una memoria USB.') : t('Tus datos no cambiaron.')}
+      </p>
       <div className="modal-actions">
         <button type="button" className="btn btn-outline" onClick={onClose}>
           {t('Cerrar')}
         </button>
         <button type="button" className="btn btn-primary" onClick={onRetry}>
-          {t('Elegir otro lugar')}
+          {caps.fileDialogs ? t('Elegir otro lugar') : t('Reintentar')}
         </button>
       </div>
     </>

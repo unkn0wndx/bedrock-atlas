@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { atlas } from './api/atlas.js';
-import { CapabilitiesContext, capabilitiesOf, screenAvailable } from './api/capabilities.js';
+import { CapabilitiesContext, PlatformContext, capabilitiesOf, platformOf, screenAvailable } from './api/capabilities.js';
 import { useBackHandler } from './components/back-button.js';
 import ScreenErrorBoundary from './components/ScreenErrorBoundary.jsx';
 import Icon from './components/Icon.jsx';
@@ -67,6 +67,7 @@ export default function App() {
   const [language, setLanguage] = useState(currentLanguage); // el que ya está puesto
   const [backupStatus, setBackupStatus] = useState(null);
   const [caps, setCaps] = useState(null);
+  const [platform, setPlatform] = useState(() => platformOf(null));
   const [loadError, setLoadError] = useState(null);
   const [attempt, setAttempt] = useState(0);
   // Sube cuando una sincronización trae cambios: las pantallas abiertas vuelven a pedir sus datos.
@@ -101,6 +102,7 @@ export default function App() {
       .then(([s, list, info]) => {
         if (!alive) return;
         setCaps(capabilitiesOf(info));
+        setPlatform(platformOf(info));
         setSettings(s);
         setWorlds(list);
         setScreen((prev) => prev ?? (list.length ? 'map' : 'home'));
@@ -338,22 +340,24 @@ export default function App() {
   }
 
   return (
-    <CapabilitiesContext.Provider value={caps}>
-      <div className="app">
-        <Sidebar screen={screen} world={currentWorld} backupStatus={backupStatus} settings={settings} onNavigate={navigate} />
-        <main ref={mainRef} className="app-main" tabIndex={-1} data-return={returnTo && !OWN_RETURN.has(screen) ? '' : undefined}>
-          {returnTo && !OWN_RETURN.has(screen) && (
-            <button type="button" className="app-return" onClick={goBack}>
-              <Icon name="back" />
-              {t('Volver a «{label}»', { label: returnTo.label })}
-            </button>
-          )}
-          {/* Con otro idioma, la pantalla se dibuja de nuevo; donde se cambia no, para no perder el lugar ni el aviso. */}
-          <ScreenErrorBoundary key={KEEPS_PLACE.has(screen) ? screen : `${screen} ${language}`} screenName={TITLES()[screen]}>
-            {renderScreen()}
-          </ScreenErrorBoundary>
-        </main>
-      </div>
-    </CapabilitiesContext.Provider>
+    <PlatformContext.Provider value={platform}>
+      <CapabilitiesContext.Provider value={caps}>
+        <div className="app">
+          <Sidebar screen={screen} world={currentWorld} backupStatus={backupStatus} settings={settings} onNavigate={navigate} />
+          <main ref={mainRef} className="app-main" tabIndex={-1} data-return={returnTo && !OWN_RETURN.has(screen) ? '' : undefined}>
+            {returnTo && !OWN_RETURN.has(screen) && (
+              <button type="button" className="app-return" onClick={goBack}>
+                <Icon name="back" />
+                {t('Volver a «{label}»', { label: returnTo.label })}
+              </button>
+            )}
+            {/* Con otro idioma, la pantalla se dibuja de nuevo; donde se cambia no, para no perder el lugar ni el aviso. */}
+            <ScreenErrorBoundary key={KEEPS_PLACE.has(screen) ? screen : `${screen} ${language}`} screenName={TITLES()[screen]}>
+              {renderScreen()}
+            </ScreenErrorBoundary>
+          </main>
+        </div>
+      </CapabilitiesContext.Provider>
+    </PlatformContext.Provider>
   );
 }

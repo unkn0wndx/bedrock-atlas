@@ -29,7 +29,7 @@ function Rows({ features, onOpen }) {
             <FeaturePlate feature={f} />
             <span className="fguide-row-text">
               <span className="strong">
-                {f.title} {f.requires && <PcOnly />}
+                {f.title} <PcOnly feature={f} />
               </span>
               <span className="small muted">{f.summary}</span>
             </span>
