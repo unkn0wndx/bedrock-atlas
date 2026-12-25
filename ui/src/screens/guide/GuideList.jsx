@@ -7,6 +7,7 @@ import { featuresByTheme, gameGuideFeatures } from '../../../../core/guide/featu
 import { useCapabilities } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
 import FeatureIcon, { FeaturePlate } from './FeatureIcon.jsx';
+import { topicMeta } from '../guides/topics.mjs';
 import PcOnly from './PcOnly.jsx';
 import { searchGuide } from './feature-search.mjs';
 import { SITUATIONS } from './situations.mjs';

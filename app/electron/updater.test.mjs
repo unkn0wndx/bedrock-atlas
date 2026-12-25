@@ -230,7 +230,8 @@ describe('buscar ahora', () => {
 
 describe('una conexión que se queda colgada', () => {
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-  const stallLimits = { check: 20, download: 40 };
+  // Con margen: en una PC ocupada, una espera de 20 ms puede tardar varias veces más.
+  const stallLimits = { check: 20, download: 400 };
 
   it('al buscar da un error y se puede volver a buscar', async () => {
     const { updater, fake } = setup({}, { fake: new HungAutoUpdater({ hang: 'check' }), stallLimits });
@@ -252,14 +253,14 @@ describe('una conexión que se queda colgada', () => {
       fake.emit('download-progress', { percent });
     }
     assert.equal((await updater.status()).state, 'downloading');
-    await wait(80);
+    await wait(800);
     assert.equal((await updater.status()).state, 'error');
     assert.equal(fake.cancelled, 1);
     fake.scenario = { version: '0.2.0' };
     await updater.check();
     await tick();
     assert.equal((await updater.status()).state, 'ready');
-    await wait(60);
+    await wait(600);
     assert.equal((await updater.status()).state, 'ready', 'ya descargada, el límite no cuenta');
   });
 });
