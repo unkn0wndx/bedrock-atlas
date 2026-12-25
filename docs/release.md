@@ -103,7 +103,7 @@ La app instalada confía en lo que haya en las versiones de este repositorio y l
 
    No abras el borrador escribiendo la dirección `/releases/edit/v<versión>`: como el borrador todavía no tiene ese nombre, GitHub crea otra versión, vacía y publicada, y las apps instaladas dicen "no se encontraron versiones publicadas" hasta que se borra (pasó en v0.2.0).
 
-4. Si la versión web está encendida, cambia la variable `WEB_APP_VERSION` y corre el flujo «Página» ([`web.md`](web.md)).
+4. Para la versión web, cambia la variable `WEB_APP_VERSION` y corre el flujo «Página» ([`web.md`](web.md)).
 
 ### Las acciones de GitHub
 

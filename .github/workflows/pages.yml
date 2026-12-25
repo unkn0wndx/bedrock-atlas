@@ -5,7 +5,7 @@ name: Página
 #
 # Antes de la primera vez: Settings › Pages › Source › GitHub Actions.
 #
-# La versión web de la app (docs/web.md) está apagada. Se enciende con la variable del repositorio
+# La versión web de la app (docs/web.md) se publica con la variable del repositorio
 # WEB_APP_VERSION, que dice qué versión publicada se pone en /app/ (por ejemplo v0.9.0). Sin ella, el
 # trabajo `web-app` no corre y se publica solo la página, como siempre. Con ella, si la app no compila
 # no se publica nada: en línea queda todo como estaba.

@@ -1,6 +1,6 @@
 # Versión web
 
-La app como página instalable, pensada para el iPhone. **Está apagada: no se publica.** El porqué de cada cosa está en el [ADR 0028](decisions/0028-version-web-instalable.md).
+La app como página instalable, pensada para el iPhone. **Se publica desde la 0.11.0, sin anunciar:** está en `https://unkn0wndx.github.io/bedrock-atlas/app/`, con `noindex` y sin enlaces. El porqué de cada cosa está en el [ADR 0028](decisions/0028-version-web-instalable.md).
 
 ## Comandos
 
@@ -23,7 +23,7 @@ npm run serve:web      # la sirve como GitHub Pages: http://localhost:4180/bedro
 | `platform/web/storage.mjs` | Una pestaña a la vez, navegador que no deja guardar y falta de espacio. |
 | `ui/src/screens/home/WebNotices.jsx` | Los avisos, de a uno: guardar una copia, versión lista e instalarla. |
 
-## Probarla en un iPhone antes de publicarla
+## Probar en un iPhone un cambio sin publicar
 
 Hace falta https: sin él, Safari no da ni service worker ni almacenamiento. Con la PC y el iPhone en la misma red:
 
@@ -38,7 +38,7 @@ Hace falta https: sin él, Safari no da ni service worker ni almacenamiento. Con
 
 4. Al terminar, quita el certificado del iPhone.
 
-Qué revisar ahí, porque no se pudo probar sin un iPhone:
+Qué revisar en el iPhone, porque no se pudo probar sin uno:
 
 - [ ] Se agrega a la pantalla de inicio, con su ícono, y nada queda bajo la cámara ni la barra de abajo.
 - [ ] Agregar un mundo, mover el mapa con uno y dos dedos, marcar, cerrar del todo y volver a abrir.
@@ -50,44 +50,22 @@ Qué revisar ahí, porque no se pudo probar sin un iPhone:
 
 Para probar el paso de versión: `$env:ATLAS_WEB_VERSION = "9.9.9"; npm run build:web`, y en la app «Buscar ahora». Quita la variable después.
 
-## Encenderla
+## Publicarla
 
-Desde una versión publicada que ya la incluya:
+Con cada versión nueva de la app:
 
-1. Cambia la política de privacidad con el texto de abajo, en los dos idiomas, y su fecha.
-2. En GitHub: **Settings › Secrets and variables › Actions › Variables › New repository variable**, nombre `WEB_APP_VERSION`, valor el tag, por ejemplo `v0.9.0`.
-3. **Actions › Página › Run workflow**, en `main`. Queda en `https://unkn0wndx.github.io/bedrock-atlas/app/`.
-4. Cuando se quiera anunciar: enlázala desde `site/` y los cuatro README, y quita el `noindex` de `app/web/vite.config.mjs`.
+1. En GitHub, **Settings › Secrets and variables › Actions › Variables**, cambia `WEB_APP_VERSION` al tag de esa versión, ya publicada (por ejemplo `v0.11.0`).
+2. **Actions › Página › Run workflow**, en `main`.
 
-Con cada versión nueva se cambia la variable y se vuelve a correr. Si la app falla no se publica nada, tampoco cambios de la página: corrige o borra la variable.
+Si la app falla no se publica nada, tampoco cambios de la página: corrige o borra la variable.
+
+**Para anunciarla:** enlázala desde `site/` y los cuatro README, y quita el `noindex` de `app/web/vite.config.mjs`. La política de privacidad ya la incluye, en los dos idiomas: si la web guarda o manda algo distinto, se corrige ahí.
 
 **Apagarla** (borrar la variable y correr el flujo) quita la página, pero a quien ya la instaló le sigue abriendo con sus datos. No cambies la dirección: los datos no se pasan solos a otra. **No regreses a una versión anterior:** quien ya usa la nueva no la instala, porque podría no abrir sus datos. Para deshacer un cambio, publica el código corregido con un número de versión mayor.
 
 El origen `unkn0wndx.github.io` se comparte con los demás sitios de esa cuenta: cualquiera de ellos podría leer estos datos. No publiques ahí páginas con código en el que no confíes, ni una copia de prueba de la app.
 
-## Texto para la política de privacidad
-
-No se publica todavía porque habla de una versión que no existe para la gente.
-
-**Español** (`site/es/privacidad/`). En la línea de la fecha: «Bedrock Atlas para Windows, Android y la web». Al final de «Qué guarda la app»:
-
-> En la versión web, todo está en el espacio que tu navegador le da a la página, en ese dispositivo. No hay respaldos automáticos ni sincronización: solo sale de ahí si exportas un mundo a un archivo. El navegador puede borrarlo si falta espacio o si pasas mucho tiempo sin abrirla.
-
-En «Conexiones a internet»:
-
-> **Versión web:** la página y sus versiones nuevas se descargan de GitHub Pages, y GitHub recibe tu dirección IP. Después funciona sin internet. Lo que anotas no se manda.
-
-En «Borrar tus datos»:
-
-> En la versión web, borra los datos del sitio en tu navegador, o quita la app de tu pantalla de inicio.
-
-**Inglés** (`site/privacy/`). En la línea de la fecha: “Bedrock Atlas for Windows, Android and the web”.
-
-> In the web version, everything is in the space your browser gives the page, on that device. There are no automatic backups or sync: it only leaves the device if you export a world to a file. The browser may delete it if space runs low or if you go a long time without opening it.
-
-> **Web version:** the page and its new versions are downloaded from GitHub Pages, and GitHub receives your IP address. After that it works without internet. What you note is never sent.
-
-> In the web version, clear the site's data in your browser, or remove the app from your Home Screen.
+No tiene sincronización, así que no le llega el mapa real de un mundo (ADR 0031).
 
 ## Google Drive
 

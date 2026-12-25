@@ -78,8 +78,8 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] Sacar la versión con el botón (0.7.0) y publicar la app en la consola de Google (ADR 0019).
 - [ ] Probar la sincronización por carpeta en un teléfono de verdad. El plan A no sirvió (2026-12-22: OneDrive no apareció en el selector); falta el plan C (Google Drive en la PC y en el teléfono) o, si Drive no deja, el plan B con FolderSync o Autosync. Ver docs/android.md.
 - [ ] Pantalla para volver a una copia interna del teléfono (`atlas-pre-sync-…`). Hoy se vuelve atrás desde un respaldo de la PC.
-- [x] Versión web instalable, para el iPhone: compila, funciona sin internet y pasa mundos con archivos. Apagada. (ADR 0028)
-- [ ] Probarla en un iPhone y decidir si se publica (`docs/web.md`).
+- [x] Versión web instalable, para el iPhone: compila, funciona sin internet y pasa mundos con archivos. Publicada sin anunciar desde la 0.11.0. (ADR 0028)
+- [ ] Probarla en un iPhone y decidir si se anuncia (`docs/web.md`).
 
 ## Fase 6: Inicio, Guía y guías del juego
 
@@ -99,6 +99,15 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] La app en español, inglés, portugués de Brasil y francés, con el idioma del dispositivo por defecto. Una prueba avisa si falta una traducción. (ADR 0021)
 - [x] Capa de relieve: sombras, costas según la altura y Y aproximada junto a las coordenadas. (ADR 0022)
 - [ ] Que alguien que hable cada idioma lea la app y corrija lo que suene raro.
+
+## Fase 8: mundos hechos a mano
+
+- [x] Leer cómo se ve de verdad un mundo desde una copia en la PC (carpeta o `.mcworld`), ligarlo a cualquier mundo y dibujarlo. (ADR 0031)
+- [x] Pasar ese mapa a los demás dispositivos con la sincronización.
+- [x] Avisar solo cuando un mundo de la PC no coincide con su semilla.
+- [ ] Probarlo con un mundo de Xbox en la PC y en un teléfono de verdad.
+
+**Terminado cuando:** un mundo de WorldPainter que se juega en Xbox se ve en la PC y en el teléfono como es en el juego.
 
 ## Pendientes del motor
 
