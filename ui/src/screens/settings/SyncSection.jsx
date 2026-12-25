@@ -12,10 +12,13 @@ import { useCapabilities } from '../../api/capabilities.js';
 import { friendlyFolder } from '../../components/format.js';
 import { tRich } from '../../components/rich-text.js';
 import { describeSync, useSyncStatus } from '../../components/sync-status.js';
+import { describeRealMaps } from './real-map-sync.mjs';
 import { isGooglePlace } from '../../../../core/sync/google-drive.mjs';
 import { t } from '../../../../core/i18n/index.mjs';
 
 const NAME_MAX = 40;
+/** Mientras pasa un mapa real, cada cuánto se vuelve a preguntar cuánto falta (ms). */
+const REAL_MAPS_POLL_MS = 2_000;
 
 /**
  * @param {{
@@ -39,6 +42,7 @@ export default function SyncSection({ settings, save, onError }) {
   const folderText = folder ? (status?.folder === folder && status?.folderLabel) || (phone ? t('Carpeta elegida') : friendlyFolder(folder)) : null;
   const syncing = status?.state === 'syncing';
   const summary = describeSync(folder ? status : { ...(status ?? {}), state: 'off' }, now);
+  const realMaps = describeRealMaps(folder ? status : null);
 
   useEffect(() => setName(settings.deviceName ?? ''), [settings.deviceName]);
   // "Sincronizado hace 2 min" se mueve solo.
@@ -47,6 +51,12 @@ export default function SyncSection({ settings, save, onError }) {
     return () => clearInterval(timer);
   }, []);
   useEffect(() => setNow(new Date()), [status]);
+  const moving = Boolean(realMaps.progress);
+  useEffect(() => {
+    if (!moving) return undefined;
+    const timer = setInterval(refresh, REAL_MAPS_POLL_MS);
+    return () => clearInterval(timer);
+  }, [moving, refresh]);
 
   if (!available) return null;
 
@@ -105,7 +115,7 @@ export default function SyncSection({ settings, save, onError }) {
             </span>
             {google ? (
               <span className="setting-help">
-                {t('Conectado. Tus mundos, marcadores y estructuras revisadas se guardan en una carpeta oculta de tu Google Drive. «Desconectar» solo apaga la sincronización aquí: no borra nada.')}
+                {t('Conectado. Tus mundos con su mapa real, marcadores y estructuras revisadas se guardan en una carpeta oculta de tu Google Drive. «Desconectar» solo apaga la sincronización aquí: no borra nada.')}
               </span>
             ) : (
               <span className="setting-help">
@@ -192,6 +202,8 @@ export default function SyncSection({ settings, save, onError }) {
             <span className="setting-help update-result" data-tone={summary.tone} role="status">
               {summary.text}
             </span>
+            {realMaps.progress && <span className="setting-help">{realMaps.progress}</span>}
+            {realMaps.error && <span className="setting-help warn-text">{realMaps.error}</span>}
             {summary.devices.length > 0 && (
               <ul className="setting-help sync-devices" aria-label={t('Otros dispositivos')}>
                 {summary.devices.map((d) => (
@@ -226,7 +238,7 @@ function DesktopFolderHelp({ canUseOneDrive }) {
   return (
     <>
       <span className="setting-help">
-        {t('Elige una carpeta de tu nube que también vean tus otros dispositivos, como una de Google Drive u OneDrive. Se pasan tus mundos, marcadores y estructuras revisadas. Las fotos del mapa, los ajustes y los respaldos se quedan en cada dispositivo.')}
+        {t('Elige una carpeta de tu nube que también vean tus otros dispositivos, como una de Google Drive u OneDrive. Se pasan tus mundos con su mapa real, marcadores y estructuras revisadas. Las fotos del mapa, los ajustes y los respaldos se quedan en cada dispositivo.')}
       </span>
       <details className="sync-help">
         <summary className="setting-help">{t('¿Cómo lo configuro?')}</summary>
@@ -253,7 +265,7 @@ function PhoneFolderHelp() {
   return (
     <>
       <span className="setting-help">
-        {t('Elige la misma carpeta de tu nube (Google Drive, OneDrive u otra) que elegiste en la app de la PC. Se pasan tus mundos, marcadores y estructuras revisadas. Las fotos del mapa y los ajustes se quedan en cada dispositivo.')}
+        {t('Elige la misma carpeta de tu nube (Google Drive, OneDrive u otra) que elegiste en la app de la PC. Se pasan tus mundos con su mapa real, marcadores y estructuras revisadas. Las fotos del mapa y los ajustes se quedan en cada dispositivo.')}
       </span>
       <details className="sync-help">
         <summary className="setting-help">{t('¿Cómo la encuentro?')}</summary>

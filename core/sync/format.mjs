@@ -6,14 +6,15 @@
 //
 // Formato 1 (texto UTF-8, JSON):
 //   { kind: "bedrock-atlas-sync", format: 1, app: { version }, device: { id, name }, writtenAt,
-//     worlds:  [{ id, aliases, name, seed, platform, platformAt, gameVersion, genVersion, isCustomMap, createdAt, updatedAt }],
+//     worlds:  [{ id, aliases, name, seed, platform, platformAt, gameVersion, genVersion, isCustomMap, realMap, realMapAt, createdAt, updatedAt }],
 //     marks:   [{ worldId, dim, type, predX, predZ, status, realX, realY, realZ, note, genVersion, updatedAt }],
 //     markers: [{ id, worldId, dim, category, name, x, y, z, color, icon, note, contents, createdAt, updatedAt }],
 //     deleted: { worlds: [{ id, deletedAt }], markers: [{ id, worldId, deletedAt }],
 //                marks: [{ worldId, dim, type, predX, predZ, deletedAt }] } }
 //
 // `platformAt` y el `worldId` de los marcadores borrados llegaron con el ADR 0014: la versión
-// 0.5.0 no los escribe (se leen como null) y los ignora si vienen.
+// 0.5.0 no los escribe (se leen como null) y los ignora si vienen. Lo mismo `realMap` y `realMapAt`,
+// que llegaron con el mapa real (ADR 0031): es solo la referencia; los datos van en archivos aparte.
 //
 // No lleva fotos del mapa, ajustes, respaldos, la carpeta del juego ni la última vez que
 // se abrió un mundo: son de cada dispositivo. Los campos que no se conocen se ignoran;
@@ -22,6 +23,7 @@
 import { DIMENSIONS, PLATFORMS, SYNC_FILE_FORMAT, platformFileFormat } from '../api/contract.mjs';
 import { bool, gameVersionText, genVersionText, int, oneOf, requiredText } from '../db/validate.mjs';
 import { badMark, badMarker, inFile, isPlainObject, isoText, markKeyOf, parseList, parseMark, parseMarker, seedFromFile } from '../worlds/atlas-file.mjs';
+import { cleanReference } from '../real-map/format.mjs';
 import { t } from '../i18n/index.mjs';
 
 export const SYNC_FILE_KIND = 'bedrock-atlas-sync';
@@ -50,6 +52,9 @@ const MAX_ALIASES = 100;
  * @property {string|null} gameVersion
  * @property {string} genVersion
  * @property {boolean} isCustomMap
+ * @property {import('../api/contract.mjs').WorldRealMap|null} [realMap]   Su mapa real (ADR 0031).
+ * @property {string|null} [realMapAt]   Cuándo se ligó o se quitó; null si nunca tuvo uno.
+ * @property {boolean} [realMapUnread]   Tiene uno que esta versión no entiende. Solo al leer: no se escribe.
  * @property {string} createdAt
  * @property {string} updatedAt
  *
@@ -130,6 +135,9 @@ export function canonicalState(state) {
         gameVersion: w.gameVersion ?? null,
         genVersion: w.genVersion,
         isCustomMap: !!w.isCustomMap,
+        realMap: w.realMap ? { id: w.realMap.id, name: w.realMap.name, readAt: w.realMap.readAt, parts: w.realMap.parts, sizeBytes: w.realMap.sizeBytes } : null,
+        realMapAt: w.realMapAt ?? null,
+        ...(w.realMapUnread && { realMapUnread: true }),
         createdAt: w.createdAt,
         updatedAt: w.updatedAt,
       }))
@@ -342,9 +350,23 @@ function parseWorldRecord(w) {
     gameVersion: gameVersionText(w.gameVersion),
     genVersion: genVersionText(w.genVersion),
     isCustomMap: w.isCustomMap == null ? false : bool(w.isCustomMap, t('Mapa descargado')),
+    ...parseRealMap(w),
     createdAt: isoText(w.createdAt, t('Fecha de creación')),
     updatedAt: isoText(w.updatedAt, t('Fecha de cambio')),
   };
+}
+
+/**
+ * El mapa real de un mundo. Uno que no se entiende es como si no viniera: no le gana al de aquí, y el resto
+ * del archivo sirve igual. `realMapUnread` lo dice: sin saber qué mapa usa, no se borra ninguno de la nube.
+ */
+function parseRealMap(w) {
+  if (w.realMapAt == null) return { realMap: null, realMapAt: null };
+  try {
+    return { realMap: cleanReference(w.realMap), realMapAt: isoText(w.realMapAt, 'realMapAt') };
+  } catch {
+    return { realMap: null, realMapAt: null, realMapUnread: true }; // dañado, o de una versión más nueva
+  }
 }
 
 function idText(value, label) {

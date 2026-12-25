@@ -1,6 +1,7 @@
 // Qué archivos y carpetas puede pedir la ventana: solo los que el usuario eligió en un diálogo del
 // sistema o los que dio la propia app (el archivo que acaba de exportar, la carpeta de OneDrive que
-// sugiere). Si algo raro llegara a correr en la ventana, no podría leer ni escribir donde quisiera.
+// sugiere, los mundos que encontró en la PC). Si algo raro llegara a correr en la ventana, no podría leer
+// ni escribir donde quisiera.
 //
 // Vale mientras la app está abierta: al abrirla otra vez se vuelve a elegir. Este archivo no importa Electron.
 
@@ -17,12 +18,12 @@ const keyOf = (path) => {
 };
 
 export function createPathGuard() {
-  const allowed = { save: new Set(), open: new Set(), folder: new Set(), show: new Set() };
+  const allowed = { save: new Set(), open: new Set(), folder: new Set(), show: new Set(), world: new Set() };
   const allow = (kind, path) => {
     if (typeof path === 'string' && path.trim()) allowed[kind].add(keyOf(path));
   };
-  const demand = (kind, path) => {
-    if (typeof path === 'string' && path.trim() && allowed[kind].has(keyOf(path))) return;
+  const demand = (kinds, path) => {
+    if (typeof path === 'string' && path.trim() && [kinds].flat().some((kind) => allowed[kind].has(keyOf(path)))) return;
     throw new Error(t('Elige otra vez el archivo o la carpeta: la app solo usa los que tú eliges.'));
   };
 
@@ -35,6 +36,8 @@ export function createPathGuard() {
         case 'worlds.previewImport':
         case 'worlds.import':
           return demand('open', args[0]);
+        case 'realMaps.read':
+          return demand(['world', 'folder', 'open'], args[0]);
         case 'app.showInFolder':
           return demand('show', args[0]);
         case 'settings.set':
@@ -57,6 +60,9 @@ export function createPathGuard() {
           return allow('folder', value);
         case 'worlds.export':
           return allow('show', value?.file);
+        case 'worlds.detectLocal':
+          for (const world of Array.isArray(value) ? value : []) allow('world', world?.sourceFolder);
+          return;
         case 'sync.status':
         case 'sync.now':
           return allow('folder', value?.suggestedFolder);

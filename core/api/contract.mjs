@@ -63,11 +63,58 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {string|null} gameVersion   Versión del juego, p. ej. "1.21.132". Informativa.
  * @property {string} genVersion         Versión del motor fijada para este mundo, p. ej. "1.21.60".
  * @property {string|null} sourceFolder  Carpeta del juego si vino de la PC.
- * @property {boolean} isCustomMap       Mapa descargado: las predicciones pueden no aplicar.
+ * @property {boolean} isCustomMap       Hecho a mano o descargado: la semilla no dice cómo es la superficie.
+ * @property {WorldRealMap|null} realMap El mapa real que usa (ADR 0031), o null: se dibuja con la semilla.
  * @property {string} createdAt
  * @property {string} updatedAt
  * @property {string|null} lastOpenedAt
  * @property {{ marks: Record<StructureStatus, number>, markers: number }} stats
+ *
+ * @typedef {object} WorldRealMap        Referencia a un mapa real. Es lo que se guarda en la base y se sincroniza; los datos van aparte.
+ * @property {string} id                 UUID. Los datos de un mapa nunca cambian: volver a leer la copia da otro id.
+ * @property {string} name               Cómo se llama el mundo del que se leyó.
+ * @property {string} readAt             Cuándo se leyó.
+ * @property {number} parts              Cuántos archivos de datos tiene, sin contar el índice.
+ * @property {number} sizeBytes
+ *
+ * @typedef {object} RealMapInfo         Lo que se acaba de leer de una copia, antes de ligarlo a un mundo.
+ * @property {string} id
+ * @property {string} name
+ * @property {string|null} seed
+ * @property {string|null} gameVersion
+ * @property {string} readAt
+ * @property {number} parts
+ * @property {number} sizeBytes
+ * @property {number} chunks             Chunks de la superficie que se leyeron.
+ * @property {{ x0: number, z0: number, x1: number, z1: number }} bounds   En bloques; x1 y z1 ya no son parte.
+ * @property {boolean|null} custom       ¿La superficie no sale de su semilla? Null si no se pudo comparar.
+ *
+ * @typedef {object} RealMapArea         Dónde está un cuadro: [tx, tz, archivo (1, 2…), desde qué byte, cuántos bytes].
+ *
+ * @typedef {object} RealMapDimension
+ * @property {number} x0                 En bloques; x1 y z1 ya no son parte.
+ * @property {number} z0
+ * @property {number} x1
+ * @property {number} z1
+ * @property {number} chunks
+ * @property {Array<[number, number, number, number, number]>} near   Cuadros de 512 bloques (core/real-map/format.mjs).
+ * @property {Array<[number, number, number, number, number]>} far    Cuadros de 512 píxeles de 16 bloques.
+ *
+ * @typedef {object} RealMapIndex        El índice de un mapa real (`index.json`).
+ * @property {number} format
+ * @property {string} id
+ * @property {string} name
+ * @property {string|null} seed
+ * @property {string|null} gameVersion
+ * @property {string} readAt
+ * @property {boolean|null} custom
+ * @property {string[]} surfaces         Los números de los cuadros de cerca son lugares de esta lista; el 0 es «nada».
+ * @property {string[]} biomes           Igual para los biomas, con los nombres del motor; el 0 es «no se sabe».
+ * @property {{ overworld?: RealMapDimension, end?: RealMapDimension }} dims
+ *
+ * @typedef {object} RealMapProgress     Cómo va la lectura de una copia.
+ * @property {'unpacking'|'reading'|'saving'} step   unpacking: se está abriendo un .mcworld.
+ * @property {number} done               De 0 a 1, en ese paso.
  *
  * @typedef {object} DetectedWorld       Mundo encontrado en la carpeta del juego (solo lectura).
  * @property {string} sourceFolder
@@ -77,7 +124,7 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {number} sizeBytes           0 si se pidió sin tamaños.
  * @property {string|null} lastPlayedAt
  * @property {boolean} alreadyAdded
- * @property {boolean} [isCustomMap]     Mapa descargado (plantilla o aventura): la UI lo avisa y lo pasa a worlds.add.
+ * @property {boolean} [isCustomMap]     Hecho a mano o descargado: trae la marca de plantilla, o lo guardado no se parece a su semilla. La UI lo avisa y lo pasa a worlds.add.
  * @property {string|null} error         Si no se pudo leer level.dat.
  *
  * @typedef {object} StructureMark       Lo que el usuario sabe de una estructura predicha.
@@ -170,6 +217,7 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {boolean} showChunkGrid
  * @property {boolean} showSlimeChunks
  * @property {boolean} showTerrain        Sombras y costas según la altura del terreno (ADR 0022).
+ * @property {boolean} showRealMap        Dibujar el mapa real en los mundos que tienen uno (ADR 0031). Encendido por defecto; le gana a showTerrain.
  * @property {boolean} checkUpdates
  * @property {string|null} syncFolder    Carpeta compartida para sincronizar, o Google Drive (GOOGLE_PLACE de core/sync; null = apagada). Es de este dispositivo: no viaja en los respaldos.
  *   En el teléfono es el permiso (content://…/tree/…) que dio el selector de carpetas de Android.
@@ -215,6 +263,9 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {{ worlds: number, marks: number, markers: number, removed: number }|null} lastChanges
  *   Qué trajo la última sincronización que cambió algo.
  * @property {SyncDevice[]} devices       Los otros dispositivos de la carpeta.
+ * @property {{ direction: 'up'|'down', done: number, total: number }|null} realMaps   Los mapas reales que se están
+ *   mandando (up) o trayendo (down), en archivos; null si no hay nada pendiente. Al terminar de llegar uno sube `revision`.
+ * @property {string|null} realMapsError  Por qué no se pudo pasar un mapa real la última vez, o null. No detiene lo demás.
  * @property {Array<{ name: string, into: string }>} joined   Mundos de aquí que se juntaron en otro desde que se abrió
  *   la app, porque en los otros dispositivos eran el mismo (ADR 0014). Antes se hace un respaldo.
  *
@@ -251,6 +302,15 @@ export const API = {
   'worlds.export': '(id, filePath) => WorldExport  // escribe un .atlas.json con el mundo, sus marcas, marcadores y fotos. En la web no hay rutas: filePath es lo que dio dialog.saveFile, y el archivo queda listo para dialog.deliverFile',
   'worlds.previewImport': '(filePath) => WorldFilePreview  // lee y valida el archivo sin cambiar nada',
   'worlds.import': '(filePath, { mode: "new"|"merge", targetWorldId? }) => WorldImport  // nunca borra marcas ni marcadores; antes respalda (pre-import)',
+
+  // Mapa real (ADR 0031). Leer una copia, solo en la PC; ligar, dibujar y sincronizar, en todos.
+  'realMaps.read': '(path) => RealMapInfo  // lee una copia del mundo: una carpeta de worlds.detectLocal, una elegida con dialog.pickFolder o un .mcworld de dialog.openFile. Queda guardado en este dispositivo sin ligar. De a una: si ya hay otra en curso, falla',
+  'realMaps.progress': '() => RealMapProgress|null  // null si no se está leyendo nada',
+  'realMaps.cancel': '() => void  // detiene la lectura en curso: realMaps.read falla con el mensaje «Se canceló…»',
+  'realMaps.discard': '(mapId) => void  // borra lo que se leyó y no se ligó a ningún mundo; si alguno lo usa, no hace nada',
+  'realMaps.link': '(worldId, mapId|null) => World  // el mundo usa ese mapa (y toma de él isCustomMap, si se sabe); null lo quita',
+  'realMaps.index': '(mapId) => RealMapIndex|null  // null si los datos no están completos en este dispositivo',
+  'realMaps.tile': '(mapId, { dim, level: "near"|"far", tx, tz }) => Uint8Array|null  // un cuadro comprimido (core/real-map/format.mjs); null si ahí no hay nada',
 
   'marks.list': '(worldId, dim) => StructureMark[]',
   'marks.set': '(worldId, { dim, type, predX, predZ, status, realX?, realY?, realZ?, note?, genVersion }) => StructureMark  // lo opcional que no viene se conserva; null lo borra',

@@ -69,7 +69,7 @@ function TypeRow({ type, label, count, on, open, onToggleOpen, onToggleVisible, 
  * @param {{
  *   items: import('../../map/marks.mjs').StructureItem[],
  *   markers: { category: string }[],
- *   typeFilter: { types: string[], enabled: Set<string>, farTypes: Set<string>, onToggle: (type: string) => void } | null,
+ *   typeFilter: { types: string[], enabled: Set<string>, farTypes: Set<string>, onlyMarked?: boolean, onToggle: (type: string) => void } | null,
  *   statusFiltered: boolean,
  *   center: { x: number, z: number }|null,
  *   selectedKey: string|null,
@@ -77,6 +77,7 @@ function TypeRow({ type, label, count, on, open, onToggleOpen, onToggleVisible, 
  *   children: import('react').ReactNode,
  * }} props
  *   selectedKey: la estructura elegida (StructureItem.key). onPick: ir a una de la lista.
+ *   typeFilter.onlyMarked: un mundo hecho a mano, donde solo se ven las que ya marcaste.
  */
 export default function ZoneSummary({ items, markers, typeFilter, statusFiltered, center, selectedKey, onPick, children }) {
   const titleId = useId();
@@ -128,6 +129,7 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
   const hidden = typeFilter ? typeFilter.types.filter((type) => !enabled.has(type) && !kept.has(type)) : [];
   const far = typeFilter ? typeFilter.types.filter((type) => typeFilter.farTypes.has(type)) : [];
   const categories = countByCategory(markers);
+  const onlyMarked = Boolean(typeFilter?.onlyMarked);
 
   // Si el botón tocado desaparece, el foco se queda en el título de la zona.
   const keepFocus = () =>
@@ -165,8 +167,9 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
   return (
     <section className="map-zone" aria-labelledby={titleId}>
       <h3 id={titleId} ref={titleRef} tabIndex={-1} className="map-zone-title">
-        {zoneTitle({ items, markers, farTypes: typeFilter?.farTypes ?? null, filtered: statusFiltered })}
+        {zoneTitle({ items, markers, farTypes: typeFilter?.farTypes ?? null, filtered: statusFiltered, onlyMarked })}
       </h3>
+      {onlyMarked && <p className="map-zone-hint">{t('Este mundo no salió de su semilla, así que las estructuras que se calculan con ella no se muestran. Se prenden en Filtros.')}</p>}
       {statusFiltered && <p className="map-zone-hint">{t('Algunos estados están ocultos. Cámbialo en la leyenda, abajo del mapa.')}</p>}
 
       {rows.length > 0 && (

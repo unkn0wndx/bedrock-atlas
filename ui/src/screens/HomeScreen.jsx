@@ -35,12 +35,12 @@ import { perLanguage, t } from '../../../core/i18n/index.mjs';
  */
 export default function HomeScreen({ world, params, settings, dataVersion, onNavigate, onOpenWorld, onWorldsChanged }) {
   if (!world) return <FirstWorld onNavigate={onNavigate} onOpenWorld={onOpenWorld} onWorldsChanged={onWorldsChanged} />;
-  return <WorldHome key={world.id} world={world} startText={params?.text ?? ''} syncFolder={settings?.syncFolder} dataVersion={dataVersion} onNavigate={onNavigate} />;
+  return <WorldHome key={world.id} world={world} startText={params?.text ?? ''} settings={settings} dataVersion={dataVersion} onNavigate={onNavigate} />;
 }
 
 const HERE = perLanguage(() => ({ screen: 'home', label: t('Inicio') }));
 
-function WorldHome({ world, startText, syncFolder, dataVersion, onNavigate }) {
+function WorldHome({ world, startText, settings, dataVersion, onNavigate }) {
   const phone = usePhoneLayout();
   const platform = usePlatform();
   const [text, setText] = useState(startText);
@@ -62,11 +62,11 @@ function WorldHome({ world, startText, syncFolder, dataVersion, onNavigate }) {
     />
   );
   const web = platform === 'web' && <WebNotices world={world} notes={notes} />;
-  const seguir = <ContinueCard world={world} place={place} notes={notes} onOpen={() => toMap()} />;
+  const seguir = <ContinueCard world={world} settings={settings} dataVersion={dataVersion} place={place} notes={notes} onOpen={() => toMap()} />;
   const guides = <GuidesCard onOpen={(id) => onNavigate('guide', { page: id, returnTo: HERE() })} onAll={openGuide} />;
   const activity = notes.ready && !notes.error && (
     <>
-      {empty ? <StartCard onIntent={toMap} /> : <PendingCard marks={notes.marks} place={place} onShow={show} />}
+      {empty ? <StartCard world={world} onIntent={toMap} /> : <PendingCard marks={notes.marks} place={place} onShow={show} />}
       <RecentCard world={world} marks={notes.marks} markers={notes.markers} onShow={show} />
     </>
   );
@@ -91,7 +91,7 @@ function WorldHome({ world, startText, syncFolder, dataVersion, onNavigate }) {
             <span>{t('No se pudieron leer tus marcas y marcadores: {error}', { error: notes.error })}</span>
           </div>
         )}
-        {!searching && (platform === 'web' ? !phone && web : <DataCareNotice notes={notes} syncFolder={syncFolder} onNavigate={onNavigate} />)}
+        {!searching && (platform === 'web' ? !phone && web : <DataCareNotice notes={notes} syncFolder={settings?.syncFolder} onNavigate={onNavigate} />)}
         {!searching && (
           <div className="home-columns">
             <div className="home-column">

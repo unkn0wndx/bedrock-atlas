@@ -85,6 +85,7 @@ function noPlace({ result, finder, asked }) {
  *   colors: Record<string, string>|null,
  *   places: { id: string, label: string }[],
  *   saved: boolean,
+ *   doubt?: string|null,
  *   onIdea: (wishes: import('../../map/map-tools.mjs').NearestTarget[]) => void,
  *   onAdd: (wish: import('../../map/map-tools.mjs').NearestTarget) => void,
  *   onRemove: (wish: import('../../map/map-tools.mjs').NearestTarget) => void,
@@ -99,7 +100,8 @@ function noPlace({ result, finder, asked }) {
  *   onCopy: () => void,
  *   onClose: () => void,
  * }} props
- *   saved: ya hay un marcador en ese lugar. onShow: pasa a otro de los lugares.
+ *   saved: ya hay un marcador en ese lugar. doubt: por qué lo encontrado puede no existir en este
+ *   mundo. onShow: pasa a otro de los lugares.
  */
 export default function BaseToolPanel({
   tool,
@@ -110,6 +112,7 @@ export default function BaseToolPanel({
   colors,
   places,
   saved,
+  doubt = null,
   onIdea,
   onAdd,
   onRemove,
@@ -141,6 +144,7 @@ export default function BaseToolPanel({
         <ToolPanelHead tool="base" onClose={onClose}>
           {t('Elige qué quieres tener cerca y el mapa busca los mejores lugares.')}
         </ToolPanelHead>
+        {doubt && <p className="map-tool-note map-tool-doubt">{doubt}</p>}
         {!wishes.length && ideas.length > 0 && (
           <div className="map-base-ideas" role="group" aria-label={t('Ideas para empezar')}>
             <span className="map-label" aria-hidden="true">
@@ -198,6 +202,7 @@ export default function BaseToolPanel({
   return (
     <aside key="result" className="map-panel map-tool-panel" aria-label={t('Dónde hacer mi base')}>
       <ToolPanelHead tool="base" onClose={onClose} />
+      {doubt && <p className="map-tool-note map-tool-doubt">{doubt}</p>}
 
       {/* Lo primero es el resultado: en el teléfono se ve sin deslizar el panel. */}
       <div className="map-measure-total map-tool-box map-near-box map-base-box">

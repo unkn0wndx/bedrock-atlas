@@ -4,6 +4,7 @@
 // Un mundo de cualquier plataforma se agrega con su semilla. En el teléfono no hay mundos de la
 // PC ni archivos: los de la PC llegan con la sincronización. En la web, con un archivo.
 // Agregar un mundo, de la lista o a mano, hace siempre lo mismo: se queda aquí y ofrece abrir su mapa.
+// Si es uno de la PC hecho a mano, además lee enseguida su mapa real (ADR 0031): el de la semilla no le sirve.
 
 import { useEffect, useRef, useState } from 'react';
 import { atlas } from '../api/atlas.js';
@@ -12,6 +13,7 @@ import { compareVersions, loadGenVersions, newerGenFor } from '../api/generation
 import { calmBehavior } from '../components/calm-scroll.js';
 import { copyText } from '../components/clipboard.js';
 import Icon from '../components/Icon.jsx';
+import { keepFocus } from '../components/keep-focus.js';
 import MenuButton from '../components/MenuButton.jsx';
 import WorldThumbnail from '../components/WorldThumbnail.jsx';
 import { PLATFORM_LABELS, capitalize, formatBytes, formatDaysAgo, reviewProgress } from '../components/format.js';
@@ -21,11 +23,13 @@ import EditWorldDialog from './dialogs/EditWorldDialog.jsx';
 import { useWorldExport } from './dialogs/ExportWorldDialog.jsx';
 import GenChangeDialog from './dialogs/GenChangeDialog.jsx';
 import { useWorldImport } from './dialogs/ImportWorldDialog.jsx';
+import RealMapDialog from './dialogs/RealMapDialog.jsx';
+import RealMapImage, { useCardMap } from './dialogs/RealMapImage.jsx';
 import RemoveWorldDialog from './dialogs/RemoveWorldDialog.jsx';
+import { sameFolder } from './dialogs/real-map-copies.mjs';
+import { offersRealMap, readFineWorlds, saveFineWorld } from './dialogs/real-map-offer.mjs';
 import './worlds.css';
 import { t, tn } from '../../../core/i18n/index.mjs';
-
-const sameFolder = (a, b) => Boolean(a && b) && a.toLowerCase() === b.toLowerCase();
 
 /**
  * @param {{
@@ -52,6 +56,8 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
   const [editing, setEditing] = useState(null);
   const [removing, setRemoving] = useState(null);
   const [genChange, setGenChange] = useState(null);
+  const [realMapOf, setRealMapOf] = useState(null); // { world, path? }: diálogo del mapa real abierto
+  const [fine, setFine] = useState(readFineWorlds); // los que se dejaron sin mapa real a propósito
   const [changed, setChanged] = useState({}); // worldId → generación a la que se acaba de cambiar
   const [message, setMessage] = useState('');
   const [notice, setNotice] = useState(null); // { text, worldId? }: lo último que se hizo, abajo de la pantalla
@@ -99,10 +105,16 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
     const timer = setTimeout(() => setNotice(null), 8000);
     return () => clearTimeout(timer);
   }, [notice]);
+  // Lo que se tocó pudo desaparecer (el aviso del mapa real en la tarjeta): el foco sigue en "Abrir mapa".
+  useEffect(() => {
+    if (notice?.worldId && document.activeElement === document.body) openMapRef.current?.focus({ preventScroll: true });
+  }, [notice]);
 
   async function scan(focusSection) {
     setScanning(true);
     try {
+      // Enseguida, la lista; medirlos y ver cuáles están hechos a mano tarda unos segundos más.
+      if (!detected) setDetected(await atlas.worlds.detectLocal({ sizes: false }));
       setDetected(await atlas.worlds.detectLocal());
       setDetectError(null);
       await onWorldsChanged?.(); // buscar también anota la versión nueva del juego en los ya agregados
@@ -156,6 +168,7 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
       await onWorldsChanged?.();
       done(null);
       tell(t('Agregamos {name} a tus mundos.', { name: world.name }), world.id); // el botón de la fila ya dice "Abrir mapa"
+      if (d.isCustomMap && !world.realMap) setRealMapOf({ world, path: d.sourceFolder });
     } catch (err) {
       done({ error: err.message });
     }
@@ -176,8 +189,16 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
 
   async function onSaved(world) {
     setEditing(null);
+    setFine(readFineWorlds()); // desmarcar «hecho a mano» también cuenta como «Está bien así»
     await onWorldsChanged?.();
     tell(t('Guardamos los cambios de {name}.', { name: world.name }));
+  }
+
+  async function onRealMapLinked(world) {
+    setRealMapOf(null);
+    await onWorldsChanged?.();
+    if (world.realMap) tell(t('{name} ya usa su mapa real.', { name: world.name }), world.id);
+    else tell(t('Quitamos el mapa real de {name}.', { name: world.name }));
   }
 
   async function onRemoved(world) {
@@ -274,6 +295,13 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
                   onExport={caps.worldFiles ? () => exporter.exportWorld(w) : null}
                   exporting={exporter.exportingId === w.id}
                   exportBusy={!!exporter.exportingId}
+                  hereFolder={isFromThisPc(w) ? w.sourceFolder : null}
+                  offerRealMap={offersRealMap(w, detected, fine)}
+                  onRealMap={caps.localWorlds && caps.fileDialogs ? (path = null) => setRealMapOf({ world: w, path }) : null}
+                  onFine={() => {
+                    setFine(saveFineWorld(w.id));
+                    setMessage(t('Listo: {name} se queda con el mapa de su semilla.', { name: w.name }));
+                  }}
                   onEdit={() => setEditing(w)}
                   onRemove={() => setRemoving(w)}
                   onCopied={(ok) => setMessage(ok ? t('Copiamos la semilla de {name}.', { name: w.name }) : t('No se pudo copiar la semilla.'))}
@@ -288,7 +316,7 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
                 <h2 id="pc-titulo" className="section-title" data-spot="local-worlds" ref={pcHeadingRef} tabIndex={-1}>
                   {t('Encontrados en esta PC')}
                 </h2>
-                <span className="section-note">{t('Solo se leen el nombre, la semilla y la versión. La app nunca modifica la carpeta del juego.')}</span>
+                <span className="section-note">{t('Solo se leen, para saber su semilla, su versión y cómo es su terreno. La app nunca modifica la carpeta del juego.')}</span>
               </div>
               <DetectedTable
                 detected={detected}
@@ -328,10 +356,17 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
           setEditing(null);
           setAddForm({ from: world });
         }}
+        onRealMap={(world) => {
+          setEditing(null);
+          setFine(readFineWorlds());
+          onWorldsChanged?.();
+          setRealMapOf({ world });
+        }}
         genVersions={genVersions}
         newestGenVersion={newestGen}
       />
-      {/* Después del de editar: al pasar de uno al otro, este guarda a dónde regresa el foco. */}
+      {/* Después del de editar: al pasar de uno al otro, estos guardan a dónde regresa el foco. */}
+      <RealMapDialog world={realMapOf?.world ?? null} path={realMapOf?.path} onClose={() => setRealMapOf(null)} onLinked={onRealMapLinked} />
       <AddWorldDialog
         open={!!addForm}
         from={addForm?.from ?? null}
@@ -391,7 +426,8 @@ function FirstSteps({ onAdd, onSync, onImport }) {
   );
 }
 
-function WorldCard({ world, current, pending, justChanged, photos, onOpen, onReview, onExport, exporting, exportBusy, onEdit, onRemove, onCopied }) {
+function WorldCard({ world, current, pending, justChanged, photos, hereFolder, offerRealMap, onOpen, onReview, onRealMap, onFine, onExport, exporting, exportBusy, onEdit, onRemove, onCopied }) {
+  const cardMap = useCardMap(world);
   const progress = reviewProgress(world.stats);
   const completed = Number(world.stats?.marks?.completed) || 0;
   const markers = world.stats?.markers ?? 0;
@@ -399,13 +435,18 @@ function WorldCard({ world, current, pending, justChanged, photos, onOpen, onRev
   const progressLabelId = `progreso-${world.id}`;
   const actions = [
     { id: 'edit', label: t('Editar'), icon: <Icon name="edit" />, onSelect: onEdit },
+    onRealMap && { id: 'real-map', label: world.realMap ? t('Actualizar mapa real') : t('Usar el mapa de una copia'), icon: <Icon name="map" />, onSelect: () => onRealMap() },
     onExport && { id: 'export', label: t('Exportar a un archivo'), icon: <Icon name="export" />, onSelect: onExport },
     { id: 'remove', label: t('Borrar'), icon: <Icon name="trash" />, danger: true, onSelect: onRemove },
   ].filter(Boolean);
 
   return (
     <article className="world-card" data-current={current || undefined} aria-label={world.name}>
-      <WorldThumbnail world={world} alt={t('Mapa de {name}', { name: world.name })} className="world-card-thumb" />
+      {cardMap?.pixels ? (
+        <RealMapImage image={cardMap} label={t('Mapa real de {name}', { name: world.name })} className="thumb world-card-thumb world-card-map" />
+      ) : (
+        <WorldThumbnail world={world} alt={t('Mapa de {name}', { name: world.name })} className="world-card-thumb" />
+      )}
       <div className="world-card-body">
         <div className="world-card-title-row">
           <h2 className="world-card-name">
@@ -421,7 +462,7 @@ function WorldCard({ world, current, pending, justChanged, photos, onOpen, onRev
           <span>
             {markers ? tn(markers, '{n} marcador', '{n} marcadores') : t('Sin marcadores')} · {opened}
           </span>
-          {world.isCustomMap && <span className="warn-text">{t('Mapa descargado: las estructuras predichas pueden no coincidir')}</span>}
+          <RealMapLine world={world} missing={cardMap === 'missing'} hereFolder={hereFolder} onRealMap={onRealMap} />
         </div>
 
         <SeedRow world={world} onCopied={onCopied} />
@@ -452,6 +493,28 @@ function WorldCard({ world, current, pending, justChanged, photos, onOpen, onRev
           </div>
         )}
 
+        {offerRealMap && onRealMap && (
+          <div className="gen-notice">
+            <strong>{t('Parece un mundo hecho a mano')}</strong>
+            <p>{t('El terreno guardado en esta PC no se parece al de su semilla, así que el mapa no lo muestra como es de verdad.')}</p>
+            <div className="real-map-offer-actions">
+              <button type="button" className="btn btn-warn" onClick={() => onRealMap(hereFolder)}>
+                {t('Usar su mapa real')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-quiet"
+                onClick={(e) => {
+                  keepFocus(e, '.world-card', '.world-card-open');
+                  onFine();
+                }}
+              >
+                {t('Está bien así')}
+              </button>
+            </div>
+          </div>
+        )}
+
         {justChanged && (
           <div className="notice notice-ok">
             <Icon name="check" color="var(--accent)" className="notice-icon" />
@@ -475,6 +538,34 @@ function WorldCard({ world, current, pending, justChanged, photos, onOpen, onRev
         </div>
       </div>
     </article>
+  );
+}
+
+/** Si usa un mapa real o le hace falta uno, y qué se puede hacer desde este dispositivo. */
+function RealMapLine({ world, missing, hereFolder, onRealMap }) {
+  const caps = useCapabilities();
+  if (world.realMap) {
+    if (!missing) return <span>{t('Mapa real, leído {when}', { when: formatDaysAgo(world.realMap.readAt) })}</span>;
+    return (
+      <span className="warn-text">
+        {onRealMap
+          ? t('Tiene mapa real, pero no está en esta PC. Llega con la sincronización, o puedes volver a leer la copia en «Más».')
+          : t('Tiene mapa real, pero todavía no llega a este dispositivo. Viene con la sincronización.')}
+      </span>
+    );
+  }
+  if (!world.isCustomMap) return null;
+  return (
+    <>
+      <span className="warn-text">{t('Mundo hecho a mano: el mapa de su semilla no se parece al del juego.')}</span>
+      {onRealMap ? (
+        <button type="button" className="btn-link" onClick={() => onRealMap(hereFolder)}>
+          {hereFolder ? t('Usar su mapa real') : t('Usar el mapa de una copia')}
+        </button>
+      ) : (
+        caps.sync && <span>{t('Su mapa real se agrega desde la app en la PC y llega aquí con la sincronización.')}</span>
+      )}
+    </>
   );
 }
 
@@ -553,7 +644,10 @@ function DetectedTable({ detected, error, scanning, adding, worldOf, onAdd, onOp
                   <span className="cell-stack">
                     {name}
                     {added && <span className="small muted">{added.name === name ? t('Ya está en tus mundos') : t('Ya está en tus mundos como {name}', { name: added.name })}</span>}
-                    {d.isCustomMap && <span className="small warn-text">{t('Mapa descargado: las estructuras predichas pueden no coincidir')}</span>}
+                    {d.isCustomMap && !d.error && !added && (
+                      <span className="small warn-text">{t('Mundo hecho a mano: el mapa de su semilla no se parece al del juego. Al agregarlo, la app lee también su mapa real.')}</span>
+                    )}
+                    {d.isCustomMap && added && <span className="small muted">{added.realMap ? t('Mundo hecho a mano, con su mapa real') : t('Mundo hecho a mano')}</span>}
                     {unreadable && <span className="small danger-text">{d.error ? t('No se pudo leer este mundo: {error}', { error: d.error }) : t('No se pudo leer este mundo')}</span>}
                     {failed && (
                       <span className="small danger-text" role="alert">
@@ -563,7 +657,7 @@ function DetectedTable({ detected, error, scanning, adding, worldOf, onAdd, onOp
                   </span>
                 </th>
                 <td>{d.gameVersion ?? '—'}</td>
-                <td>{formatBytes(d.sizeBytes)}</td>
+                <td>{d.sizeBytes || !scanning ? formatBytes(d.sizeBytes) : '…'}</td>
                 <td>{d.lastPlayedAt ? capitalize(formatDaysAgo(d.lastPlayedAt)) : '—'}</td>
                 <td className="cell-action">
                   {/* El mismo botón pasa de "Agregar" a "Abrir mapa": así no pierde el foco. */}

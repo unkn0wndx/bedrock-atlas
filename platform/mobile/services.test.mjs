@@ -7,7 +7,9 @@ import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { CAPABILITY_KEYS } from '../../core/api/capabilities.mjs';
 import { API_METHODS } from '../../core/api/contract.mjs';
 import { LATEST_SCHEMA_VERSION, MIGRATIONS, getSchemaVersion, migrate } from '../../core/db/index.mjs';
+import { SIZE, TILE, TILE_BYTES, saveSmallMap } from '../../core/db/real-map.test-helper.mjs';
 import { currentLanguage, useLanguage } from '../../core/i18n/index.mjs';
+import { createMemoryStore } from '../../core/real-map/store.mjs';
 import { loadEngine } from '../../engine/index.mjs';
 import { openMemoryDatabase, wrapDatabase } from './sqlite.mjs';
 import { MOBILE_HIDDEN_GROUPS, MOBILE_METHODS } from './methods.mjs';
@@ -147,6 +149,7 @@ test('lo que no está en el teléfono falla con un mensaje en español, sin romp
   const { services } = await setup();
   const cases = [
     [() => services.worlds.detectLocal(), UNAVAILABLE().localWorlds],
+    [() => services.realMaps.read('/sdcard/mundo.mcworld'), UNAVAILABLE().worldCopies],
     [() => services.worlds.export('x', '/a.atlas.json'), UNAVAILABLE().worldFiles],
     [() => services.worlds.previewImport('/a.atlas.json'), UNAVAILABLE().worldFiles],
     [() => services.worlds.import('/a.atlas.json', { mode: 'new' }), UNAVAILABLE().worldFiles],
@@ -259,4 +262,40 @@ test('sin copia interna no se borra un mundo ni se cambia su generación', async
   await assert.rejects(services.worlds.update(w.id, { genVersion: '1.21.50' }), /copia de seguridad interna/);
   assert.equal((await services.worlds.get(w.id)).genVersion, w.genVersion);
   assert.equal((await services.worlds.update(w.id, { name: 'Otro nombre' })).name, 'Otro nombre');
+});
+
+test('un mapa real que llegó se liga y se dibuja; al abrir se borra el que nadie usa desde hace más de 30 días', async () => {
+  let time = Date.parse('2026-12-22T21:05:00Z');
+  const now = () => new Date(time);
+  const mapStore = createMemoryStore();
+  const used = await saveSmallMap(mapStore);
+  await saveSmallMap(mapStore); // sin ligar
+  const file = `/mapas-${Date.now()}.db`;
+  const first = await setup({ db: wrapDatabase(new sqlite3.oo1.DB(file, 'c')), mapStore, now });
+  const world = await first.services.worlds.add(xboxWorld());
+  assert.deepEqual((await first.services.realMaps.link(world.id, used.id)).realMap, { id: used.id, name: used.name, readAt: used.readAt, parts: 2, sizeBytes: SIZE });
+  assert.deepEqual(await first.services.realMaps.tile(used.id, TILE), TILE_BYTES);
+  assert.equal(await first.services.realMaps.progress(), null);
+  await first.services.close();
+  assert.equal((await mapStore.list()).length, 2);
+
+  // Al abrir se anota que nadie usa el segundo; 31 días después se borra.
+  for (const left of [2, 1]) {
+    const { services } = await setup({ db: wrapDatabase(new sqlite3.oo1.DB(file, 'w')), mapStore, now });
+    await services.close(); // espera la limpieza
+    assert.equal((await mapStore.list()).length, left);
+    time += 31 * 24 * 3600_000;
+  }
+  assert.deepEqual(await mapStore.list(), [used.id]);
+});
+
+test('un almacén de mapas reales que falla no impide abrir la app', async () => {
+  const fail = async () => {
+    throw new Error('sin permiso');
+  };
+  const { services } = await setup({ mapStore: { ...createMemoryStore(), list: fail, files: fail } });
+  const world = await services.worlds.add(xboxWorld());
+  await assert.rejects(services.realMaps.link(world.id, '5a3c1d10-0000-4000-8000-000000000001'), /sin permiso/);
+  assert.deepEqual(await services.worlds.list(), [world]);
+  await services.close();
 });

@@ -40,6 +40,10 @@ Configuration requise : Android 8 ou plus récent, avec Chrome (ou Android Syste
 
 Les biomes de la Surface, du Nether et de l'End, avec les structures de chaque dimension : villages, temples, igloos, monuments sous-marins, manoirs des bois, portails en ruines, salles d'épreuve, villes antiques, forts, forteresses du Nether, vestiges de bastion, villes de l'End et plus encore. Vous pouvez déplacer la carte, zoomer, aller à des coordonnées ou faire une recherche. Dans *Filtres*, vous choisissez les structures à afficher, vos repères, les chunks à slimes, une **grille avec les coordonnées** et le **relief** : montagnes et vallées ombrées, côtes plus exactes et hauteur approximative sous le curseur.
 
+### Montre à quoi ressemble vraiment un monde personnalisé
+
+Dans un monde créé avec WorldPainter ou téléchargé sur Internet, la graine ne dit pas à quoi ressemble le terrain. Si vous en avez une copie sur le PC (celle du jeu, un autre dossier ou un fichier `.mcworld`), l'application lit son apparence vue d'en haut, bloc par bloc et avec ses constructions, et utilise cette **carte réelle** dans le monde de votre choix, même si vous y jouez sur Xbox ou dans un Realm. Vous pouvez ensuite supprimer la copie, et la carte arrive toute seule sur votre téléphone grâce à la synchronisation. L'application vous prévient quand un monde de votre PC est dans ce cas.
+
 ### Garde la trace de chaque structure
 
 ![Panneau d'un village avec son état et ses notes](docs/screenshots/estructura.png)
@@ -90,7 +94,7 @@ Ils sont faits pour Bedrock et s'adaptent à la version de votre monde :
 
 - **Sauvegarde automatique (Windows) :** quotidienne par défaut, dans le dossier de votre choix. Si le PC a OneDrive, elle utilise ce dossier. Elle garde les 30 dernières copies, et vous pouvez restaurer n'importe laquelle, y compris sur un autre PC.
 - **Un monde dans un fichier (Windows) :** exportez un monde dans un fichier `.atlas.json` et envoyez-le à un ami, qui peut le fusionner avec le sien sans rien perdre.
-- **Les mêmes données sur PC et téléphone :** dans *Paramètres → Synchronisation*, touchez *Connecter à Google* et utilisez le même compte sur les deux. Si vous préférez un autre cloud, choisissez sur les deux le même dossier partagé, par exemple un dossier OneDrive. Les mondes, les repères et les structures vérifiées passent de l'un à l'autre, y compris ce que vous supprimez.
+- **Les mêmes données sur PC et téléphone :** dans *Paramètres → Synchronisation*, touchez *Connecter à Google* et utilisez le même compte sur les deux. Si vous préférez un autre cloud, choisissez sur les deux le même dossier partagé, par exemple un dossier OneDrive. Les mondes avec leur carte réelle, les repères et les structures vérifiées passent de l'un à l'autre, y compris ce que vous supprimez.
 
 Cela concerne ce que vous notez dans l'application, pas vos mondes Minecraft eux-mêmes.
 
@@ -103,7 +107,7 @@ Chaque monde reste fixé à la version avec laquelle sa carte est calculée : me
 
 ### Ce que l'application du téléphone n'a pas
 
-L'application Android a la même carte, les outils, les repères, les guides et la synchronisation. Les sauvegardes dans un dossier, les photos de la carte, la recherche des mondes de l'appareil, les fichiers `.atlas.json` et la mise à jour automatique sont réservés à Windows.
+L'application Android a la même carte, les outils, les repères, les guides et la synchronisation. Les sauvegardes dans un dossier, les photos de la carte, la recherche des mondes de l'appareil, la lecture de la carte réelle d'une copie, les fichiers `.atlas.json` et la mise à jour automatique sont réservés à Windows.
 
 ## Fiabilité de la carte
 

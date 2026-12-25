@@ -2,14 +2,14 @@
 
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
-import { estimateSpawn } from '../../components/map-image.js';
+import { firstView } from '../../components/map-image.js';
 import { HERE_KEY, parseHere } from '../../map/here-memory.mjs';
 import { VIEWS_KEY, parseViews, seenView } from '../../map/view-memory.mjs';
 import { readStorage } from '../map/storage.js';
 
 const DIMS = ['overworld', 'nether', 'end'];
-/** Cómo se ve el spawn de un mundo que todavía no se abre: lo mismo que al abrir su mapa. */
-const FIRST_BPP = 2;
+/** Lo que se ve en un teléfono: en una tarjeta más grande queda más mapa alrededor. */
+const FIRST_SIZE = { width: 360, height: 300 };
 const EMPTY = { ready: false, marks: [], markers: [], error: null };
 
 /**
@@ -32,9 +32,9 @@ export function useWorldNotes(worldId, dataVersion) {
 }
 
 /**
- * Dónde se quedó el mapa de un mundo en este equipo. Si nunca se ha abierto, el spawn (en cuanto
- * el motor lo calcula).
- * @returns {{ view: { dim: string, cx: number, cz: number, bpp: number }|null, at: number|null, opened: boolean, me: import('../../map/map-tools.mjs').Place|null }}
+ * Dónde se quedó el mapa de un mundo en este equipo. Si nunca se ha abierto, lo que se verá al abrirlo (en
+ * cuanto se calcula).
+ * @returns {{ view: { dim: string, cx: number, cz: number, bpp: number }|null, at: number|null, opened: boolean, start: 'spawn'|'map'|'origin', me: import('../../map/map-tools.mjs').Place|null }}
  */
 export function useLastPlace(world) {
   // Se lee ya montado (y antes de pintar): el mapa guarda dónde quedó justo al cerrarse, después
@@ -44,21 +44,24 @@ export function useLastPlace(world) {
     const w = parseViews(readStorage(VIEWS_KEY))[world.id];
     setSaved({
       place: w ? { view: { dim: w.dim, ...seenView(w.views[w.dim]) }, at: w.at || null } : null,
+      sawReal: Boolean(w?.sawReal),
       me: parseHere(readStorage(HERE_KEY))[world.id]?.me ?? null,
     });
   }, [world.id]);
-  const place = saved?.place ?? null;
-  const [spawn, setSpawn] = useState(null);
+  const [first, setFirst] = useState(null);
+  // Uno hecho a mano que todavía no se ve con su mapa real: el mapa lo va a mostrar todo, y no donde estaba.
+  const newMap = Boolean(world.isCustomMap && world.realMap && !saved?.sawReal);
+  const place = newMap && first?.start === 'map' ? null : (saved?.place ?? null);
   useEffect(() => {
-    if (!saved || place) return undefined;
+    if (!saved || (saved.place && !newMap)) return undefined;
     let alive = true;
-    estimateSpawn(world)
-      .then((p) => alive && setSpawn({ dim: 'overworld', cx: p.x + 0.5, cz: p.z + 0.5, bpp: FIRST_BPP }))
+    firstView(world, FIRST_SIZE)
+      .then((found) => alive && setFirst(found))
       .catch(() => {}); // sin motor, el pedazo de mapa se queda vacío
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [saved, world.seed, world.genVersion]);
-  return { view: place?.view ?? spawn, at: place?.at ?? null, opened: Boolean(place), me: saved?.me ?? null };
+  }, [saved, newMap, world.seed, world.genVersion, world.isCustomMap, world.realMap?.id]);
+  return { view: place?.view ?? first?.view ?? null, at: place?.at ?? null, opened: Boolean(place), start: first?.start ?? 'spawn', me: saved?.me ?? null };
 }

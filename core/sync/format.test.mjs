@@ -101,6 +101,33 @@ test('la fecha de la plataforma y el mundo de cada lápida van en el archivo; si
   assert.equal(read.deleted.markers[0].worldId, null);
 });
 
+test('el mapa real va en el archivo; sin él, o si no se entiende, lo demás se lee igual', () => {
+  const realMap = { id: '5a3c1d10-0000-4000-8000-000000000001', name: 'Copia', readAt: AT, parts: 3, sizeBytes: 5_000_000 };
+  const state = sampleState();
+  Object.assign(state.worlds[0], { realMap: { sizeBytes: 5_000_000, extra: 1, ...realMap }, realMapAt: AT });
+  const file = build(state);
+  const raw = JSON.parse(serializeSyncFile(file));
+  assert.equal(raw.format, 1, 'las versiones de antes lo leen y lo ignoran');
+  const back = parseSyncFile(JSON.stringify(raw)).state.worlds[0];
+  assert.deepEqual([back.realMap, back.realMapAt], [realMap, AT]);
+  assert.notEqual(syncFileDataKey(file), syncFileDataKey(build()));
+
+  const readWith = (changes) => {
+    const world = { ...raw.worlds[0], ...changes };
+    const [w, ...more] = parseSyncFile(JSON.stringify({ ...raw, worlds: [world] })).state.worlds;
+    assert.deepEqual([w.name, more.length], [raw.worlds[0].name, 0]);
+    return [w.realMap, w.realMapAt, w.realMapUnread ?? false];
+  };
+  // Así lo escribe la 0.10.0.
+  assert.deepEqual(readWith({ realMap: undefined, realMapAt: undefined }), [null, null, false]);
+  assert.deepEqual(readWith({ realMap: null }), [null, AT, false], 'se quitó');
+  assert.deepEqual(readWith({ realMapAt: null }), [null, null, false]);
+  // Uno que no sirve tampoco trae su fecha: si no, borraría el que hay aquí. Y se dice, para no limpiar la nube.
+  for (const bad of [{ realMap: 'texto' }, { realMap: { ...realMap, id: '../otro' } }, { realMap: { ...realMap, parts: 9999 } }, { realMapAt: 'ayer' }, { realMapAt: 7 }]) {
+    assert.deepEqual(readWith(bad), [null, null, true], JSON.stringify(bad));
+  }
+});
+
 test('nombres de archivo: solo los de la app; las copias de conflicto de OneDrive no cuentan', () => {
   assert.equal(syncFileName(DEVICE), `atlas-sync-${DEVICE}.json`);
   assert.equal(deviceIdFromFileName(`atlas-sync-${DEVICE}.json`), DEVICE);

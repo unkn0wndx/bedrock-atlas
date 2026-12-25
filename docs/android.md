@@ -4,8 +4,8 @@ La misma interfaz de React, `core/` y el motor en WebAssembly, empaquetados con 
 
 ## Qué tiene
 
-- **Sí:** el mapa (superficie, Nether y End), los estados y notas de las estructuras, los marcadores con su búsqueda, las herramientas, los mundos de cualquier plataforma, también los de la PC, escritos con su semilla y su versión (agregar, editar y borrar), Inicio con su buscador, la Guía y las guías del juego (ADR 0020), y la sincronización con la PC por Google Drive (ADR 0019) o por una carpeta (ADR 0009).
-- **No:** buscar mundos de la PC, respaldos en una carpeta, exportar o importar `.atlas.json`, diálogos de archivos (salvo el selector de la carpeta de sincronización) y actualizaciones automáticas. La interfaz los esconde (ver `core/api/capabilities.mjs`) y, si algo los llama, falla con un mensaje en español.
+- **Sí:** el mapa (superficie, Nether y End), los estados y notas de las estructuras, los marcadores con su búsqueda, las herramientas, el [mapa real](decisions/0031-mapa-real-de-una-copia.md) de los mundos hechos a mano que se leyó en la PC, los mundos de cualquier plataforma, también los de la PC, escritos con su semilla y su versión (agregar, editar y borrar), Inicio con su buscador, la Guía y las guías del juego (ADR 0020), y la sincronización con la PC por Google Drive (ADR 0019) o por una carpeta (ADR 0009).
+- **No:** buscar mundos de la PC, leer el mapa real de una copia, respaldos en una carpeta, exportar o importar `.atlas.json`, diálogos de archivos (salvo el selector de la carpeta de sincronización) y actualizaciones automáticas. La interfaz los esconde (ver `core/api/capabilities.mjs`) y, si algo los llama, falla con un mensaje en español.
 
 ## Requisitos
 
@@ -66,6 +66,7 @@ Los dos dedos se probaron con eventos táctiles de Chrome DevTools: el emulador 
 | `app/mobile/google-access.mjs` | Ese plugin visto desde la ventana, con sus mensajes. |
 | `platform/mobile/host.mjs` | Los pedidos del Worker a la ventana (`device`, `access`, `list`, `read`, `write`...). |
 | `platform/mobile/sqlite.mjs` | sqlite-wasm con la forma de `node:sqlite`, en OPFS, y las copias internas de la base. |
+| `platform/mobile/real-map-store.mjs` | Los archivos de los mapas reales, en OPFS. |
 | `platform/mobile/sqlite-patch.mjs` | Arreglo a sqlite-wasm al compilar, para cuando el sistema cierra los archivos ([ADR 0028](decisions/0028-version-web-instalable.md)). |
 | `ui/src/components/phone.js` | `PHONE_QUERY` y `usePhoneLayout()`. |
 | `ui/src/components/back-button.js` | El botón Atrás como evento `atlas:back` y `useBackHandler()`. |

@@ -7,7 +7,8 @@
 //   data     lo que necesita del mundo y del mapa (MapScreen.jsx):
 //     dim, genVersion, client, typesHere, enabled, worldMarkers
 //     me                       "Tú", o null
-//     spawn                    el spawn del mundo, o null si todavía no se sabe
+//     spawn                    el spawn del mundo, o null si no se sabe
+//     doubt                    en un mundo hecho a mano, por qué lo que se busca puede no existir
 //     centerOfView()           el bloque del centro del mapa
 //     onDim(dim, point?)       pasa a otra dimensión, centrada en ese punto
 //     onShowPoints(dim, points) muestra esos puntos
@@ -143,6 +144,7 @@ function NearestTool({ session, data }) {
       colors={colors.value}
       dim={dim}
       places={places}
+      doubt={data.doubt}
       onTarget={(target) => {
         setTool((prev) => setNearest(prev, { target }));
         data.onShowMap();
@@ -200,6 +202,7 @@ function BaseTool({ session, data }) {
       ideas={ideas}
       colors={colors.value}
       places={places}
+      doubt={data.doubt}
       saved={Boolean(place) && worldMarkers.some((m) => m.dim === 'overworld' && m.x === place.x && m.z === place.z)}
       onIdea={(wishes) => {
         setTool((prev) => setBase(prev, { wishes }));

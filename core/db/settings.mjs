@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   showChunkGrid: true,
   showSlimeChunks: false,
   showTerrain: false,
+  showRealMap: true, // solo cuenta en los mundos que tienen uno (ADR 0031)
   checkUpdates: true,
   syncFolder: null, // sincronización apagada (ADR 0009)
   deviceName: 'Este dispositivo', // i18n: no se ve; la plataforma lo reemplaza por el nombre de la PC o del teléfono
@@ -48,6 +49,7 @@ const VALIDATORS = {
   showChunkGrid: (v) => bool(v, 'showChunkGrid'),
   showSlimeChunks: (v) => bool(v, 'showSlimeChunks'),
   showTerrain: (v) => bool(v, 'showTerrain'),
+  showRealMap: (v) => bool(v, 'showRealMap'),
   checkUpdates: (v) => bool(v, 'checkUpdates'),
   syncFolder: (v) => {
     if (v === null) return null;

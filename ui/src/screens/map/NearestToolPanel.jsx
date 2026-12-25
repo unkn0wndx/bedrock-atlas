@@ -61,6 +61,7 @@ function noHitText({ tool, result, finder, asked }) {
  *   colors: Record<string, string>|null,
  *   dim: 'overworld'|'nether'|'end',
  *   places: { id: string, label: string }[],
+ *   doubt?: string|null,
  *   onTarget: (target: import('../../map/map-tools.mjs').NearestTarget) => void,
  *   onOnlyUnchecked: (on: boolean) => void,
  *   onStep: (delta: number) => void,
@@ -74,7 +75,8 @@ function noHitText({ tool, result, finder, asked }) {
  *   onClose: () => void,
  * }} props
  *   places: de dónde se puede partir, además de un punto: "Tú" y los marcadores de esta
- *   dimensión. onDetail: abre el detalle de la estructura encontrada.
+ *   dimensión. doubt: por qué lo encontrado puede no existir en este mundo. onDetail: abre el
+ *   detalle de la estructura encontrada.
  */
 export default function NearestToolPanel({
   tool,
@@ -84,6 +86,7 @@ export default function NearestToolPanel({
   colors,
   dim,
   places,
+  doubt = null,
   onTarget,
   onOnlyUnchecked,
   onStep,
@@ -122,6 +125,7 @@ export default function NearestToolPanel({
         <ToolPanelHead tool="nearest" onClose={onClose}>
           {WHAT_IN_DIM()[dim]}
         </ToolPanelHead>
+        {doubt && <p className="map-tool-note map-tool-doubt">{doubt}</p>}
         <TargetPicker options={options} colors={colors} dim={dim} onPick={pick} onCancel={target ? keep : undefined} />
         {target && (
           <div className="map-btn-row">
@@ -142,6 +146,7 @@ export default function NearestToolPanel({
   return (
     <aside key="result" className="map-panel map-tool-panel" aria-label={t('Lo más cercano')}>
       <ToolPanelHead tool="nearest" onClose={onClose} />
+      {doubt && <p className="map-tool-note map-tool-doubt">{doubt}</p>}
 
       {/* Lo primero es el resultado: en el teléfono cabe completo sin deslizar el panel. */}
       <div className="map-measure-total map-tool-box map-near-box">

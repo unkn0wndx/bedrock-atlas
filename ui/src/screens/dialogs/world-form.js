@@ -116,17 +116,18 @@ export function readAddForm({ platform, name, seed, version }, { wrongSeed = nul
 
 /**
  * Revisa el formulario de editar y arma solo lo que cambió. `platform` y `version` pueden no venir
- * (en un mundo de esta PC los da el juego).
+ * (en un mundo de esta PC los da el juego); si está hecho a mano lo decide siempre el usuario.
  * @param {import('../../../../core/api/contract.mjs').World} world
- * @param {{ name: string, platform?: string, version?: { choice: string, custom: string } }} values
- * @returns {{ errors: Record<string, string>, patch: { name?: string, platform?: string, gameVersion?: string|null }|null }}
+ * @param {{ name: string, isCustomMap?: boolean, platform?: string, version?: { choice: string, custom: string } }} values
+ * @returns {{ errors: Record<string, string>, patch: { name?: string, isCustomMap?: boolean, platform?: string, gameVersion?: string|null }|null }}
  */
-export function readEditForm(world, { name, platform, version }) {
+export function readEditForm(world, { name, isCustomMap, platform, version }) {
   const errors = /** @type {Record<string, string>} */ ({});
-  const patch = /** @type {{ name?: string, platform?: string, gameVersion?: string|null }} */ ({});
+  const patch = /** @type {{ name?: string, isCustomMap?: boolean, platform?: string, gameVersion?: string|null }} */ ({});
   const n = parseWorldName(name);
   if (!n.ok) errors.name = n.error;
   else if (n.name !== world.name) patch.name = n.name;
+  if (isCustomMap !== undefined && isCustomMap !== Boolean(world.isCustomMap)) patch.isCustomMap = isCustomMap;
   if (platform !== undefined && platform !== world.platform) patch.platform = platform;
   if (version !== undefined) {
     const v = readVersion(version);

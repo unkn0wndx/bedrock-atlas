@@ -21,8 +21,10 @@ const lastSelection = new Map();
  *   lastRef: { current: (() => { dim: string, view: object }|null)|null },
  *   remember: (dim: string, view: object) => void,
  *   rememberSelection: (dim: string, selection: object|null) => void,
+ *   seeReal: () => boolean,
  * }} dim, view y selection: lo que había al abrir (view es null la primera vez). lastRef: se
- *   llama al salir del mapa para guardar la última vista (null si todavía no hay que guardarla)
+ *   llama al salir del mapa para guardar la última vista (null si todavía no hay que guardarla).
+ *   seeReal: el mapa real ya se ve; dice si es la primera vez en este equipo
  */
 export function useViewMemory(worldId, worldKey) {
   const [start] = useState(() => {
@@ -40,16 +42,26 @@ export function useViewMemory(worldId, worldKey) {
     writeStorage(VIEWS_KEY, JSON.stringify(rememberViews(parseViews(readStorage(VIEWS_KEY)), worldId, placeRef.current, Date.now())));
   }, [worldId]);
 
-  const remember = useCallback(
-    (dim, view) => {
-      const v = cleanView(view);
-      if (!v) return;
-      placeRef.current = { dim, views: { ...placeRef.current.views, [dim]: v } };
+  const saveSoon = useCallback(
+    (changes) => {
+      placeRef.current = { ...placeRef.current, ...changes };
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(flush, SAVE_DELAY_MS);
     },
     [flush],
   );
+  const remember = useCallback(
+    (dim, view) => {
+      const v = cleanView(view);
+      if (v) saveSoon({ dim, views: { ...placeRef.current.views, [dim]: v } });
+    },
+    [saveSoon],
+  );
+  const seeReal = useCallback(() => {
+    if (placeRef.current.sawReal) return false;
+    saveSoon({ sawReal: true });
+    return true;
+  }, [saveSoon]);
 
   const viewOf = useCallback((dim) => placeRef.current.views[dim] ?? null, []);
   const rememberSelection = useCallback(
@@ -73,5 +85,5 @@ export function useViewMemory(worldId, worldKey) {
   }, [leave]);
 
   const { dim, views } = start.place;
-  return { dim, view: views[dim] ?? null, selection: start.selection, viewOf, lastRef, remember, rememberSelection };
+  return { dim, view: views[dim] ?? null, selection: start.selection, viewOf, lastRef, remember, rememberSelection, seeReal };
 }

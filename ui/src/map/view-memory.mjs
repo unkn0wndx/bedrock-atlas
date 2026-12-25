@@ -17,7 +17,8 @@ const MAX_COORD = 60_000_000;
 /**
  * @typedef {{ cx: number, cz: number, bpp: number, seenCz?: number }} SavedView
  *   seenCz: el Z del centro de lo que se veía, si el panel del teléfono tapaba una parte
- * @typedef {{ dim: 'overworld'|'nether'|'end', views: Record<string, SavedView>, at: number }} WorldViews
+ * @typedef {{ dim: 'overworld'|'nether'|'end', views: Record<string, SavedView>, at: number, sawReal?: true }} WorldViews
+ *   sawReal: en este equipo ya se abrió con su mapa real (la primera vez se muestra todo)
  */
 
 /** Una vista guardada, o null si no sirve. El centro va a décimas de bloque (el texto queda corto). */
@@ -42,7 +43,7 @@ function cleanWorld(w) {
     const v = cleanView(w.views?.[dim]);
     if (v) views[dim] = v;
   }
-  return views[w.dim] ? { dim: w.dim, views, at: Number.isFinite(w.at) ? w.at : 0 } : null;
+  return views[w.dim] ? { dim: w.dim, views, at: Number.isFinite(w.at) ? w.at : 0, ...(w.sawReal === true && { sawReal: true }) } : null;
 }
 
 /**
@@ -69,7 +70,7 @@ export function parseViews(text) {
  * Anota dónde quedó un mundo, sin tocar los demás.
  * @param {Record<string, WorldViews>} all
  * @param {string} worldId
- * @param {{ dim: string, views: Record<string, SavedView> }} place
+ * @param {{ dim: string, views: Record<string, SavedView>, sawReal?: true }} place
  * @param {number} at  Date.now()
  */
 export function rememberViews(all, worldId, place, at) {

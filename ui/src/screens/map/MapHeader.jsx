@@ -1,5 +1,6 @@
 // Encabezado del mapa: nombre del mundo, seed, spawn, generación fijada,
 // cambio de dimensión, búsqueda (`search`: MapSearch) y "Agregar marcador".
+// En un mundo hecho a mano no hay spawn: el que da la semilla no es el suyo.
 
 import { Icon } from '../../map/icons.jsx';
 import { DIM_LABELS } from '../../map/structure-types.mjs';
@@ -14,7 +15,7 @@ export default function MapHeader({ world, spawn, dim, onDim, search, onAddMarke
         <h1>{world.name}</h1>
         <div className="map-meta">
           <span>{t('Semilla {seed}', { seed: world.seed })}</span>
-          <span>{spawn ? t('Spawn {x}, {z}', { x: spawn.x, z: spawn.z }) : t('Spawn…')}</span>
+          {!world.isCustomMap && <span>{spawn ? t('Spawn {x}, {z}', { x: spawn.x, z: spawn.z }) : t('Spawn…')}</span>}
           <span className="map-meta-lock">
             <Icon name="lock" size={12} />
             {t('Mapa fijado a la generación {genVersion}', { genVersion: world.genVersion })}

@@ -109,3 +109,37 @@ test('readFolder separa lo propio de lo de los demás y salta lo que no es de la
   assert.equal(entries[0].deviceId, B);
   assert.ok(entries[0].problem);
 });
+
+test('un archivo grande tiene su propio límite de tiempo; lo demás, el de siempre', async () => {
+  const drive = fakeGoogleDrive();
+  drive.add('grande.json', 'x');
+  /** Internet lento para el contenido, no para la lista. */
+  const slow = async (url, init) => {
+    if (/alt=media|upload/.test(String(url))) {
+      await new Promise((done, fail) => {
+        const timer = setTimeout(done, 80);
+        init.signal.addEventListener('abort', () => (clearTimeout(timer), fail(init.signal.reason)));
+      });
+    }
+    return drive.fetch(url, init);
+  };
+  const { port } = connect({ fetch: slow }, { timeoutMs: 20 });
+  await assert.rejects(port.read(GOOGLE_PLACE, 'grande.json'), { code: 'OFFLINE' });
+  assert.equal(await port.read(GOOGLE_PLACE, 'grande.json', null, { timeoutMs: 5000 }), 'x');
+  await assert.rejects(port.write(GOOGLE_PLACE, 'nuevo.json', 'y'), { code: 'OFFLINE' });
+  assert.equal((await port.write(GOOGLE_PLACE, 'nuevo.json', 'y', { timeoutMs: 5000 })).mode, 'created');
+  assert.equal((await port.write(GOOGLE_PLACE, 'nuevo.json', 'z', { timeoutMs: 5000 })).mode, 'replaced');
+});
+
+test('borra justo ese archivo; si ya no está, es lo mismo', async () => {
+  const drive = fakeGoogleDrive();
+  const old = drive.add('a.json', '1');
+  const other = drive.add('a.json', '2');
+  const { port } = connect(drive);
+  const file = { id: old.id, name: 'a.json', size: 1, lastModified: 1 };
+  await port.remove?.(GOOGLE_PLACE, file);
+  await port.remove?.(GOOGLE_PLACE, file);
+  assert.deepEqual(drive.files.map((f) => f.id), [other.id]);
+  drive.failNext(500, 'backendError');
+  await assert.rejects(async () => port.remove?.(GOOGLE_PLACE, { ...file, id: other.id }), { code: 'BUSY' });
+});

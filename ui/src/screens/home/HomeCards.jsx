@@ -126,12 +126,14 @@ const FIRST_STEPS = perLanguage(() => [
   { id: 'here', title: t('Di dónde estás'), meta: t('Te dice hacia dónde caminar.'), intent: { type: 'tool', tool: 'here' } },
 ]);
 
-/** @param {{ onIntent: (intent: object) => void }} props */
-export function StartCard({ onIntent }) {
+/** @param {{ world: { isCustomMap?: boolean }, onIntent: (intent: object) => void }} props */
+export function StartCard({ world, onIntent }) {
+  // En un mundo hecho a mano, la aldea que se calcula con la semilla puede no existir.
+  const steps = FIRST_STEPS().filter((s) => s.id !== 'nearest' || !world.isCustomMap);
   return (
     <Card id="inicio-empezar" title={t('Para empezar')}>
       <ul className="home-rows">
-        {FIRST_STEPS().map((s) => (
+        {steps.map((s) => (
           <Row key={s.id} icon={<FeatureIcon icon={featureOf(s.id).icon} />} title={s.title} meta={s.meta} onPick={() => onIntent(s.intent)} />
         ))}
       </ul>

@@ -12,6 +12,7 @@
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { resolveLanguage, useLanguage } from '../../core/i18n/index.mjs';
 import { HOST_EVENTS, createHostClient } from './host.mjs';
+import { createOpfsStore } from './real-map-store.mjs';
 import { openPersistentDatabase } from './sqlite.mjs';
 import { createMobileServices, dispatch } from './services.mjs';
 
@@ -72,6 +73,7 @@ export function serveData({ beforeOpen, options, onError }) {
         db: store.conn,
         appVersion: APP_VERSION,
         safetyCopy: store.safetyCopy,
+        mapStore: createOpfsStore(() => self.navigator.storage.getDirectory()),
         ...own,
       });
       await followLanguage(services.settings);

@@ -584,7 +584,7 @@ export default function DetailPanel({
         )}
       </ZoneSummary>
 
-      {canCount(progress, typeFilter?.farTypes) && (
+      {canCount(progress, typeFilter?.farTypes, typeFilter?.onlyMarked) && (
         <div className="map-progress">
           <div className="map-progress-head">
             <span className="map-progress-title">{t('Progreso en esta zona')}</span>

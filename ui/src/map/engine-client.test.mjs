@@ -145,6 +145,63 @@ test('dispose cierra los workers y resuelve lo pendiente con null', async () => 
   assert.equal(workers[0].terminated, true);
 });
 
+test('con load, lo que falta se trae hasta que toca su turno', async () => {
+  const { workers, create } = fakePool();
+  const c = new EngineClient({ createWorker: create, size: 1 });
+  const loaded = [];
+  const load = (name) => async () => {
+    loaded.push(name);
+    return { bytes: name };
+  };
+  const a = c.call('realTile', { n: 'a' }, { key: 't|a', load: load('a') });
+  const b = c.call('realTile', { n: 'b' }, { key: 't|b', load: load('b') });
+  const late = c.call('realTile', { n: 'c' }, { key: 't|c', load: load('c') });
+  assert.deepEqual(loaded, ['a']);
+  await tick();
+  assert.deepEqual(workers[0].received.at(-1).args, { n: 'a', bytes: 'a' });
+  c.retain('t|', new Set(['t|b']));
+  assert.equal(await late, null, 'salió de la cola');
+  workers[0].reply('ra');
+  assert.equal(await a, 'ra');
+  await tick();
+  workers[0].reply('rb');
+  assert.equal(await b, 'rb');
+  assert.deepEqual(loaded, ['a', 'b'], 'lo que salió de la cola no se leyó');
+});
+
+test('si load no trae nada o falla, el worker queda libre para el que sigue', async () => {
+  const { workers, create } = fakePool();
+  const c = new EngineClient({ createWorker: create, size: 1 });
+  const empty = c.call('realTile', {}, { key: 'k', load: async () => null });
+  const broken = c.call('realTile', {}, { key: 'b', load: async () => Promise.reject(new Error('sin permiso')) });
+  const next = c.call('tile', { n: 1 });
+  assert.equal(await empty, null);
+  await assert.rejects(broken, /sin permiso/);
+  await tick();
+  assert.equal(c.has('k') || c.has('b'), false, 'se pueden volver a pedir');
+  assert.equal(workers[0].received.length, 1);
+  workers[0].reply('listo');
+  assert.equal(await next, 'listo');
+});
+
+test('si el worker muere mientras se trae lo que falta, el pedido pasa a otro y se atiende una vez', async () => {
+  const { workers, create } = fakePool();
+  const c = new EngineClient({ createWorker: create, size: 2 });
+  const gates = [];
+  const load = () => new Promise((resolve) => gates.push(resolve));
+  const p = c.call('realTile', {}, { load });
+  workers[0].onerror({ message: 'no cargó' });
+  await tick();
+  assert.equal(gates.length, 2);
+  gates[0]({ bytes: 1 });
+  gates[1]({ bytes: 2 });
+  await tick();
+  assert.equal(workers[0].received.length, 0);
+  assert.deepEqual(workers[1].received.map((m) => m.args), [{ bytes: 2 }]);
+  workers[1].reply('bien');
+  assert.equal(await p, 'bien');
+});
+
 test('defaultPoolSize: un worker por núcleo libre, hasta 6 en la PC y 4 en el teléfono', () => {
   const pc = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36';
   const phone = 'Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 Mobile';

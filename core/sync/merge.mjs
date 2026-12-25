@@ -15,7 +15,7 @@
 //   Entre registros con la misma fecha (la misma edición) se queda la versión del juego más alta:
 //   la PC la anota sola al leer el level.dat, sin contar como edición (ADR 0023).
 //   La plataforma lleva su propia fecha (`platformAt`): la versión 0.5.0 no la conoce, y sin
-//   ella regresaría la de antes cada vez que edita el mundo.
+//   ella regresaría la de antes cada vez que edita el mundo. El mapa real igual (`realMapAt`, ADR 0031).
 // - Marcas: (mundo, dimensión, tipo, X y Z predichas), como la regla 5. Marcadores: su mundo y
 //   su id. Se queda la versión con el `updatedAt` más nuevo; cada marca conserva su generación.
 // - Un mismo id de marcador en dos mundos distintos (el mismo .atlas.json importado en dos PC)
@@ -129,6 +129,18 @@ function pickPlatform(records) {
     return dt > 0 || (dt === 0 && b.platform > a.platform) ? b : a;
   });
   return { platform: best.platform, platformAt: best.platformAt ?? null };
+}
+
+/** Para comparar mapas reales; vacío si no hay. */
+const realMapText = ({ realMap: m }) => (m ? JSON.stringify([m.id, m.name, m.readAt, m.parts, m.sizeBytes]) : '');
+
+/** El mapa real que se ligó o se quitó al último; con la misma fecha, el de texto "mayor" (igual en todos). */
+function pickRealMap(records) {
+  const best = records.reduce((a, b) => {
+    const dt = time(b.realMapAt) - time(a.realMapAt) || 0;
+    return dt > 0 || (dt === 0 && realMapText(b) > realMapText(a)) ? b : a;
+  });
+  return { realMap: best.realMap ?? null, realMapAt: best.realMapAt ?? null };
 }
 
 /**
@@ -335,7 +347,7 @@ export function planSync({ local, remotes = [], now, revive = null, removed = nu
         .map((id) => worldTomb.get(id)),
     );
   const activityOf = (g) =>
-    latest([...g.members.flatMap(({ rec }) => [rec.updatedAt, rec.platformAt]), ...[...g.ids].map((id) => insideAt.get(id))]);
+    latest([...g.members.flatMap(({ rec }) => [rec.updatedAt, rec.platformAt, rec.realMapAt]), ...[...g.ids].map((id) => insideAt.get(id))]);
   /** Todas las lápidas del mundo ya se conocían al restaurar: el mundo del respaldo se queda. */
   const revivesWorld = (g) =>
     revive != null &&
@@ -410,6 +422,7 @@ export function planSync({ local, remotes = [], now, revive = null, removed = nu
     const tomb = allTombs(g);
     const winner = pickWinner(g.members, worldContent, (m) => m.rec).rec;
     const { platform, platformAt } = pickPlatform(g.members.map((m) => m.rec));
+    const { realMap, realMapAt } = pickRealMap(g.members.map((m) => m.rec));
     const sameEdit = g.members.map((m) => m.rec).filter((rec) => time(rec.updatedAt) === time(winner.updatedAt));
     let updatedAt = winner.updatedAt;
     if (revived) updatedAt = laterThan(now, latest([tomb, updatedAt]));
@@ -421,6 +434,8 @@ export function planSync({ local, remotes = [], now, revive = null, removed = nu
       gameVersion: newestGameVersion(sameEdit),
       genVersion: winner.genVersion,
       isCustomMap: !!winner.isCustomMap,
+      realMap,
+      realMapAt,
       updatedAt,
     };
     const [own, ...extra] = here;
@@ -433,7 +448,8 @@ export function planSync({ local, remotes = [], now, revive = null, removed = nu
         plan.worlds.join.push({ from: w.id, into: own.id, name: w.name, intoName: meta.name, dropMarks: joined.dropMarks });
       }
       const samePlatform = own.platform === platform && (own.platformAt ?? null) === platformAt;
-      if (worldContent(own) !== worldContent(meta) || !samePlatform) {
+      const sameRealMap = realMapText(own) === realMapText(meta) && (own.realMapAt ?? null) === realMapAt;
+      if (worldContent(own) !== worldContent(meta) || !samePlatform || !sameRealMap) {
         plan.worlds.update.push({ id: own.id, ...meta });
         if (meta.genVersion !== own.genVersion) {
           plan.genChanges.push({ worldId: own.id, name: meta.name, from: own.genVersion, to: meta.genVersion });
@@ -743,7 +759,7 @@ function putReplaced({ replaced, restored }, put) {
   for (const [id, at] of newerNow(restored.markers, replaced.markers, (m) => m.id)) put('markers', id, at);
   // Un mundo cuenta como editado también por lo de adentro, y se recuerda con todos sus ids.
   const activity = (state) => [
-    ...state.worlds.flatMap((w) => [w.updatedAt, w.platformAt].map((updatedAt) => ({ worldId: w.id, updatedAt }))),
+    ...state.worlds.flatMap((w) => [w.updatedAt, w.platformAt, w.realMapAt].map((updatedAt) => ({ worldId: w.id, updatedAt }))),
     ...state.marks,
     ...state.markers,
     ...[...state.deleted.marks, ...state.deleted.markers].map((t) => ({ worldId: t.worldId, updatedAt: t.deletedAt })),
@@ -801,7 +817,7 @@ export function applySyncPlan(state, plan) {
       if (!u && !more) return w;
       const next = { ...w, aliases: [...new Set([...(w.aliases ?? []), ...(more ?? [])])] };
       if ('sourceFolder' in w) next.sourceFolder = inherited(w, 'sourceFolder');
-      if (u) Object.assign(next, { name: u.name, platform: u.platform, platformAt: u.platformAt, gameVersion: u.gameVersion, genVersion: u.genVersion, isCustomMap: u.isCustomMap, updatedAt: u.updatedAt });
+      if (u) Object.assign(next, { name: u.name, platform: u.platform, platformAt: u.platformAt, gameVersion: u.gameVersion, genVersion: u.genVersion, isCustomMap: u.isCustomMap, realMap: u.realMap, realMapAt: u.realMapAt, updatedAt: u.updatedAt });
       return next;
     });
   for (const w of plan.worlds.insert) worlds.push({ sourceFolder: null, lastOpenedAt: null, ...w, aliases: [...w.aliases] });

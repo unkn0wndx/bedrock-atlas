@@ -1,5 +1,5 @@
-// Vista del mapa: lienzo con los cuadros de biomas, pines de estructuras y de
-// marcadores, arrastre, rueda, teclado, coordenadas bajo el cursor y barra de escala.
+// Vista del mapa: lienzo con los cuadros de biomas y los del mapa real, pines de estructuras y
+// de marcadores, arrastre, rueda, teclado, coordenadas bajo el cursor y barra de escala.
 // Con el dedo (teléfono): un dedo mueve, dos dedos acercan, doble toque acerca y un toque
 // elige; las coordenadas son las del centro (la mira).
 // Clic derecho (o mantener el dedo quieto) abre el menú de ese punto (onPointMenu). Mientras
@@ -22,8 +22,10 @@ import { HIT_HALF_PX, bppToSplit, centerOfItems, groupingOrder, isFar, layoutPin
 import { StatusBadge } from './PinImage.jsx';
 import { drawPin, lookOf } from './pin-sprites.mjs';
 import PinLayer from './PinLayer.jsx';
+import { blockHeight, levelOf, pickRealScale, realDrawList, realTileKey, realTileRect, realTilesToAsk } from './real-tiles.mjs';
 import { createSlimeChunks } from './slime-chunks.mjs';
 import { STATUS_INFO } from './structure-types.mjs';
+import { LruCache } from './tile-cache.mjs';
 import { createTileFailures, tileProgress } from './tile-failures.mjs';
 import {
   SCALES,
@@ -35,6 +37,7 @@ import {
   niceScaleBar,
   panBy,
   pickScale,
+  rectOnScreen,
   tileKey,
   tileScreenRect,
   tileSpan,
@@ -45,6 +48,7 @@ import {
   worldToScreen,
   zoomAt,
 } from './view.mjs';
+import { NEAR_BLOCKS, findTile } from '../../../core/real-map/index.mjs';
 import { t } from '../../../core/i18n/index.mjs';
 
 const MAX_SCALE = SCALES[SCALES.length - 1];
@@ -63,6 +67,13 @@ const slimeChunks = createSlimeChunks();
 const tileHeights = new WeakMap();
 /** Los cuadros con relieve se guardan aparte de los de siempre. */
 const tileWorldKey = (world, terrain) => (terrain ? `${worldKeyOf(world)}|terrain` : worldKeyOf(world));
+
+/** Cuadros con la altura exacta de cada bloque del mapa real, los últimos por donde pasó el cursor (medio MB cada uno). */
+const REAL_HEIGHTS = 6;
+/** De lo que cabe en la caché del mapa real, cuánto puede ocupar lo de una vista con su orilla. */
+const REAL_ROOM = 0.6;
+/** Una celda del mapa real que en pantalla no mide pixeles enteros se suaviza si es más chica que esto. */
+const SMOOTH_BELOW_PX = 3;
 
 /** Altura aproximada del terreno en un bloque, o null si no se ve el relieve o su cuadro no ha llegado. */
 function heightAt({ world, dim, tileStore, showTerrain }, bpp, { x, z }) {
@@ -104,12 +115,20 @@ function nextMarkerAt(clientX, clientY, id) {
  * @param {{ seed: string, genVersion: string }} props.world
  * @param {'overworld'|'nether'|'end'} props.dim
  * @param {LruCache} props.tileStore
+ * @param {LruCache} [props.realStore]  las imágenes del mapa real
+ * @param {import('../../../core/api/contract.mjs').RealMapIndex|null} [props.realMap]
+ *   el índice del mapa real, si se dibuja en esta dimensión (real-tiles.mjs)
+ * @param {(mapId: string, tile: object) => Promise<Uint8Array|null>} [props.readRealTile]  sus bytes (realMaps.tile)
+ * @param {boolean} [props.showSeed]  dibujar lo que se calcula con la semilla. Con el mapa real va debajo; en un
+ *   mundo hecho a mano se apaga, y donde no hay nada guardado se ve el fondo
  * @param {{cx: number, cz: number, bpp: number}} [props.initialView]
  * @param {import('./marks.mjs').StructureItem[]} props.items
  * @param {import('../../../core/api/contract.mjs').Marker[]} props.markers
  * @param {{x: number, z: number, label: string}|null} props.spawn
  * @param {{kind: 'structure', key: string}|{kind: 'marker', id: string}|null} props.selection
  * @param {(sel: object|null, info?: { keyboard: boolean }) => void} [props.onSelect]  keyboard: se eligió con el teclado
+ * @param {(err: Error, layer: 'seed'|'real') => void} [props.onTileError]  no se pudo dibujar una parte
+ * @param {string} [props.homeLabel]  qué centra el botón de la brújula (y la tecla Inicio): onCenterSpawn
  * @param {{ points: {x: number, z: number}[], onMove: Function }|null} [props.measure]
  *   la ruta de "Medir": se dibuja y sus puntos se arrastran (ver MeasureLayer.jsx).
  * @param {{ onPick: (p: {x: number, z: number}, info: {markerId?: string}) => void }|null} [props.pick]
@@ -134,6 +153,10 @@ export default function MapView({
   world,
   dim,
   tileStore,
+  realStore = null,
+  realMap = null,
+  readRealTile,
+  showSeed = true,
   initialView,
   items,
   markers,
@@ -147,6 +170,7 @@ export default function MapView({
   statusFilter = null,
   onViewChange,
   onCenterSpawn,
+  homeLabel = t('Centrar en el spawn'),
   onGoTo,
   onSnapshot,
   measure = null,
@@ -174,20 +198,22 @@ export default function MapView({
     cz: initialView?.cz ?? 0,
     bpp: clampBpp(initialView?.bpp ?? 2),
   }));
-  const [loading, setLoading] = useState(false);
+  /** Qué se está esperando para llenar la vista. @type {['seed'|'real'|null, Function]} */
+  const [loading, setLoading] = useState(/** @type {'seed'|'real'|null} */ (null));
 
   const fullView = useMemo(() => ({ ...view, ...size }), [view, size]);
   const viewRef = useRef(fullView);
   const sizeRef = useRef(size);
   const propsRef = useRef(null);
-  propsRef.current = { client, world, dim, tileStore, showChunkGrid, showGridLines, showSlimeChunks, showTerrain, items, markers, measure, pick, onPointMenu, menuPoint, selection };
+  propsRef.current = { client, world, dim, tileStore, realStore, realMap, readRealTile, showSeed, showChunkGrid, showGridLines, showSlimeChunks, showTerrain, items, markers, measure, pick, onPointMenu, menuPoint, selection };
   const onViewChangeRef = useRef(onViewChange);
   onViewChangeRef.current = onViewChange;
   const onTileErrorRef = useRef(onTileError);
   onTileErrorRef.current = onTileError;
   const [failures] = useState(() => createTileFailures());
   const disposedRef = useRef(false);
-  const loadingRef = useRef(false);
+  const loadingRef = useRef(/** @type {'seed'|'real'|null} */ (null));
+  const [realHeights] = useState(() => new LruCache(REAL_HEIGHTS));
   const rafRef = useRef(0);
   const panRef = useRef({ dx: 0, dy: 0, raf: 0 });
   const cursorRafRef = useRef({ raf: 0, pos: null, onMap: false });
@@ -251,12 +277,11 @@ export default function MapView({
 
   // --- Dibujo -----------------------------------------------------------------
 
-  const requestTiles = useCallback((v, scale, targets, missing) => {
+  /** Pide los cuadros que se calculan con la semilla. `keep`: aquí se anotan los pedidos que siguen haciendo falta. */
+  const requestTiles = useCallback((v, scale, targets, missing, keep) => {
     const { client: c, world: w, dim: d, tileStore: store, showTerrain: terrain } = propsRef.current;
-    if (!c || !w) return;
     const wk = tileWorldKey(w, terrain);
     const worldArg = { seed: w.seed, genVersion: w.genVersion };
-    const keep = new Set();
     const ask = (s, tx, tz, priority) => {
       const key = tileKey(wk, d, s, tx, tz);
       const jobKey = `t|${key}`;
@@ -284,7 +309,7 @@ export default function MapView({
         .catch((err) => {
           // Si el motor no arrancó, ya lo avisa client.onFailure.
           if (c.failure || disposedRef.current) return;
-          if (failures.add(key)) onTileErrorRef.current?.(err);
+          if (failures.add(key)) onTileErrorRef.current?.(err, 'seed');
           requestDrawRef.current(); // pide otra vez el cuadro, o quita "Calculando el mapa…"
         });
     };
@@ -298,30 +323,59 @@ export default function MapView({
     const span = tileSpan(scale);
     const ring = { x0: rect.x0 - span, z0: rect.z0 - span, x1: rect.x1 + span, z1: rect.z1 + span };
     for (const tile of tilesForRect(ring, scale)) ask(scale, tile.tx, tile.tz, 1000 + tile.d);
-    c.retain('t|', keep);
   }, [failures]);
 
-  const draw = useCallback(() => {
-    const canvas = canvasRef.current;
-    const v = viewRef.current;
-    if (!canvas || !v.width || !v.height) return;
-    const { world: w, dim: d, tileStore: store, showChunkGrid: grid, showGridLines: coordGrid, showSlimeChunks: slimes, showTerrain: terrain } = propsRef.current;
-    const dpr = window.devicePixelRatio || 1;
-    const W = Math.round(v.width * dpr);
-    const H = Math.round(v.height * dpr);
-    if (canvas.width !== W || canvas.height !== H) {
-      canvas.width = W;
-      canvas.height = H;
+  /**
+   * Le pide al worker algo de un cuadro del mapa real; sus bytes se leen cuando le toca el turno.
+   * Null: ahí no hay nada. Undefined: salió de la cola antes de su turno.
+   */
+  const callReal = useCallback(async (op, args, tile, options) => {
+    const { client: c, realMap: map, readRealTile: read } = propsRef.current;
+    let bytes;
+    const load = async () => {
+      bytes = (await read(map.id, tile)) ?? null;
+      return bytes && { bytes };
+    };
+    try {
+      return (await c.call(op, args, { ...options, load })) ?? (bytes === null ? null : undefined);
+    } catch (err) {
+      // Si ya los tenía, no los pudo abrir. El worker no sabe en qué idioma está la app.
+      throw bytes && !c.failure ? new Error(t('El mapa real está dañado.'), { cause: err }) : err;
     }
-    const ctx = canvas.getContext('2d');
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = MAP_BG;
-    ctx.fillRect(0, 0, W, H);
-    if (!w) return;
+  }, []);
+
+  const requestRealTiles = useCallback((v, keep) => {
+    const { client: c, dim: d, realMap: map, realStore: store } = propsRef.current;
+    const real = { index: map, dim: d };
+    const names = { id: map.id, surfaces: map.surfaces, biomes: map.biomes };
+    for (const { scale, tx, tz, priority } of realTilesToAsk(real, v.bpp, visibleRect(v), store.capacity * REAL_ROOM)) {
+      const key = realTileKey(real, scale, tx, tz);
+      const jobKey = `t|${key}`;
+      keep.add(jobKey);
+      if (store.has(key) || failures.has(key)) continue;
+      if (c.has(jobKey)) {
+        c.reprioritize(jobKey, priority);
+        continue;
+      }
+      callReal('realTile', { map: names, dim: d, scale, tx, tz }, { dim: d, level: levelOf(scale), tx, tz }, { priority, key: jobKey })
+        .then(async (res) => {
+          if (res === undefined) return;
+          store.set(key, res && (await toBitmap(res))); // null también: no se vuelve a pedir
+          if (!disposedRef.current) requestDrawRef.current();
+        })
+        .catch((err) => {
+          if (c.failure || disposedRef.current) return;
+          if (failures.add(key)) onTileErrorRef.current?.(err, 'real');
+          requestDrawRef.current();
+        });
+    }
+  }, [failures, callReal]);
+
+  /** Dibuja los biomas (o el relieve) y pide lo que falta. @returns {boolean} true si algo viene en camino */
+  const drawSeedTiles = useCallback((ctx, v, rect, dpr, keep) => {
+    const { client: c, world: w, dim: d, tileStore: store, showTerrain: terrain } = propsRef.current;
     const wk = tileWorldKey(w, terrain);
     const scale = pickScale(v.bpp);
-    const rect = visibleRect(v);
     const targets = tilesForRect(rect, scale);
     const { missing, loading: isLoading } = tileProgress(targets.map((tile) => tileKey(wk, d, scale, tile.tx, tile.tz)), store, failures);
 
@@ -364,6 +418,51 @@ export default function MapView({
       const r = tileScreenRect(v, scale, tile.tx, tile.tz, dpr);
       ctx.drawImage(bmp, r.x, r.y, r.w, r.h);
     }
+    if (c) requestTiles(v, scale, targets, missing, keep);
+    return isLoading;
+  }, [requestTiles, failures]);
+
+  /** Lo mismo con el mapa real. */
+  const drawRealTiles = useCallback((ctx, v, rect, dpr, keep) => {
+    const { client: c, dim: d, realMap: map, realStore: store } = propsRef.current;
+    const { keys, draw: list } = realDrawList({ index: map, dim: d }, v.bpp, rect, (key) => store.has(key));
+    const cell = (pickRealScale(v.bpp, rect) / v.bpp) * dpr;
+    ctx.imageSmoothingEnabled = cell < SMOOTH_BELOW_PX && Math.abs(cell - Math.round(cell)) > 0.001;
+    for (const { key, level, tx, tz } of list) {
+      const bmp = store.get(key);
+      if (!bmp) continue; // ahí no hay nada
+      const r = rectOnScreen(v, realTileRect(level, tx, tz), dpr);
+      ctx.drawImage(bmp, r.x, r.y, r.w, r.h);
+    }
+    if (c) requestRealTiles(v, keep);
+    return tileProgress(keys, store, failures).loading;
+  }, [requestRealTiles, failures]);
+
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current;
+    const v = viewRef.current;
+    if (!canvas || !v.width || !v.height) return;
+    const { client: c, world: w, realMap: map, showSeed: seed, showChunkGrid: grid, showGridLines: coordGrid, showSlimeChunks: slimes } = propsRef.current;
+    const dpr = window.devicePixelRatio || 1;
+    const W = Math.round(v.width * dpr);
+    const H = Math.round(v.height * dpr);
+    if (canvas.width !== W || canvas.height !== H) {
+      canvas.width = W;
+      canvas.height = H;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.fillStyle = MAP_BG;
+    ctx.fillRect(0, 0, W, H);
+    if (!w) return;
+    const rect = visibleRect(v);
+    const keep = new Set();
+    // Debajo, lo que se calcula con la semilla; encima, el mapa real donde lo hay.
+    const seedLoading = seed && drawSeedTiles(ctx, v, rect, dpr, keep);
+    const realLoading = map && drawRealTiles(ctx, v, rect, dpr, keep);
+    c?.retain('t|', keep);
+    ctx.imageSmoothingEnabled = false;
 
     // Chunks de slimes (iguales en todos los mundos de Bedrock) cuando cada chunk se ve.
     if (slimes && v.bpp <= SLIME_MAX_BPP) {
@@ -408,12 +507,12 @@ export default function MapView({
     // así que también sale en la foto del mapa.
     if (coordGrid) drawGrid(ctx, v, dpr, gridColorsFrom(sectionRef.current && getComputedStyle(sectionRef.current)));
 
-    if (isLoading !== loadingRef.current) {
-      loadingRef.current = isLoading;
-      setLoading(isLoading);
+    const waiting = realLoading ? 'real' : seedLoading ? 'seed' : null;
+    if (waiting !== loadingRef.current) {
+      loadingRef.current = waiting;
+      setLoading(waiting);
     }
-    requestTiles(v, scale, targets, missing);
-  }, [requestTiles, failures]);
+  }, [drawSeedTiles, drawRealTiles]);
 
   const requestDrawRef = useRef(() => {});
   requestDrawRef.current = () => {
@@ -427,7 +526,7 @@ export default function MapView({
   useLayoutEffect(() => {
     viewRef.current = fullView;
     draw();
-  }, [fullView, world?.seed, world?.genVersion, dim, showChunkGrid, showGridLines, showSlimeChunks, showTerrain, client, draw]);
+  }, [fullView, world?.seed, world?.genVersion, dim, realMap, showSeed, showChunkGrid, showGridLines, showSlimeChunks, showTerrain, client, draw]);
 
   /** El bloque del centro de lo que se ve. */
   const centerBlock = () => {
@@ -435,17 +534,43 @@ export default function MapView({
     return { x: Math.floor(cx), z: Math.floor(cz) };
   };
 
+  /**
+   * La altura exacta de un bloque en el mapa real: null si ahí no hay nada guardado, undefined si todavía no se
+   * sabe (se pide su cuadro).
+   */
+  const realHeightAt = useCallback(({ x, z }) => {
+    const { client: c, dim: d, realMap: map } = propsRef.current;
+    if (!map) return null;
+    const tile = { dim: d, level: 'near', tx: Math.floor(x / NEAR_BLOCKS), tz: Math.floor(z / NEAR_BLOCKS) };
+    const jobKey = `h|${map.id}|${d}|${tile.tx}|${tile.tz}`;
+    c?.retain('h|', new Set([jobKey])); // el cursor ya pasó de largo por los demás
+    if (!findTile(map, tile)) return null;
+    const heights = realHeights.get(jobKey);
+    if (heights !== undefined) return heights && blockHeight(heights, x, z);
+    if (c && !c.has(jobKey)) {
+      const got = (value) => {
+        realHeights.set(jobKey, value);
+        if (!disposedRef.current) showCoordsRef.current();
+      };
+      // Después de lo que se ve y antes de la orilla. Si falla no se dice: el dibujo ya avisa.
+      callReal('realHeights', {}, tile, { priority: 500, key: jobKey }).then((res) => res !== undefined && got(res), () => got(null));
+    }
+    return undefined;
+  }, [callReal, realHeights]);
+
   // Las coordenadas de abajo: el bloque bajo el cursor o, sin cursor, el del centro.
   const showCoords = useCallback(() => {
     const v = viewRef.current;
     const p = cursorPxRef.current;
     const b = p && v.width ? blockAt(v, p.x, p.y) : centerBlock();
-    const y = heightAt(propsRef.current, v.bpp, b);
-    const text = `X ${b.x} · Z ${b.z}${y === null ? '' : ` · Y ~${y}`}`;
+    const exact = realHeightAt(b);
+    const guess = exact === null && propsRef.current.showSeed ? heightAt(propsRef.current, v.bpp, b) : null;
+    const y = exact != null ? ` · Y ${exact}` : guess !== null ? ` · Y ~${guess}` : '';
+    const text = `X ${b.x} · Z ${b.z}${y}`;
     if (coordsRef.current && coordsRef.current.textContent !== text) coordsRef.current.textContent = text;
-  }, []);
+  }, [realHeightAt]);
   const showCoordsRef = useRef(showCoords);
-  useLayoutEffect(showCoords, [fullView, covered, showTerrain, showCoords]);
+  useLayoutEffect(showCoords, [fullView, covered, showTerrain, realMap, showSeed, dim, showCoords]);
 
   // Avisa afuera qué área se ve (para pedir estructuras y contar el progreso).
   const notifyRef = useRef({ last: 0, timer: 0 });
@@ -517,6 +642,8 @@ export default function MapView({
   useImperativeHandle(
     ref,
     () => ({
+      /** El área que se ve, en bloques, o null si el mapa todavía no se mide. */
+      getRect: () => (viewRef.current.width ? visibleRect(viewRef.current) : null),
       // seenCz: dónde queda en Z el centro de lo que se ve (view-memory.mjs).
       getView: () => ({ ...pickView(viewRef.current), seenCz: visibleCenter(viewRef.current, coveredRef.current).cz }),
       /** El centro de lo que se ve: el bloque y su pixel. */
@@ -527,9 +654,9 @@ export default function MapView({
       setView: (v) => setView({ cx: v.cx, cz: v.cz, bpp: clampBpp(v.bpp) }),
       centerOn: (x, z, bpp) => setView((v) => pickView(centerOn(v, x, z, bpp ?? v.bpp))),
       // Muestra todos esos bloques (lo de una herramienta); coverBottom: lo que tapa el panel de abajo.
-      fit: (points, { coverBottom = 0, minBpp, maxBpp } = {}) => {
+      fit: (points, { coverBottom = 0, padding, minBpp, maxBpp } = {}) => {
         const { width, height } = sizeRef.current;
-        const v = width && height ? viewToFit(points, width, height, { coverBottom, minBpp, maxBpp }) : null;
+        const v = width && height ? viewToFit(points, width, height, { coverBottom, padding, minBpp, maxBpp }) : null;
         if (v) setView(v);
       },
       zoomBy: (factor) => zoomAround(factor),
@@ -1089,8 +1216,8 @@ export default function MapView({
         role="img"
         aria-label={
           touch
-            ? t('Mapa de biomas. Arrastra con un dedo para moverte y separa dos dedos para acercar. Mantén el dedo en un punto para agregar un marcador, medir o usar una herramienta desde ahí. Las estructuras de esta zona están en el panel.')
-            : t('Mapa de biomas. Arrastra para moverte y usa la rueda para acercar. Con el teclado: flechas para moverte, más y menos para acercar o alejar, Inicio para volver al spawn. Clic derecho en un punto para agregar un marcador, medir o usar una herramienta desde ahí. Las estructuras de esta zona están en el panel.')
+            ? t('Mapa del mundo. Arrastra con un dedo para moverte y separa dos dedos para acercar. Mantén el dedo en un punto para agregar un marcador, medir o usar una herramienta desde ahí. Las estructuras de esta zona están en el panel.')
+            : t('Mapa del mundo. Arrastra para moverte y usa la rueda para acercar. Con el teclado: flechas para moverte, más y menos para acercar o alejar, Inicio para volver al punto de partida. Clic derecho en un punto para agregar un marcador, medir o usar una herramienta desde ahí. Las estructuras de esta zona están en el panel.')
         }
         onKeyDown={onKeyDown}
       />
@@ -1163,7 +1290,7 @@ export default function MapView({
           ))
         )}
       </div>
-      {loading && <span className="map-loading">{t('Calculando el mapa…')}</span>}
+      {loading && <span className="map-loading">{loading === 'real' ? t('Cargando el mapa…') : t('Calculando el mapa…')}</span>}
 
       <div className="map-controls" data-map-overlay ref={controlsRef}>
         <button type="button" data-spot="zoom" aria-label={t('Acercar')} title={t('Acercar')} onClick={() => zoomAround(2)}>
@@ -1172,7 +1299,7 @@ export default function MapView({
         <button type="button" aria-label={t('Alejar')} title={t('Alejar')} onClick={() => zoomAround(0.5)}>
           <Icon name="minus" size={20} />
         </button>
-        <button type="button" data-spot="spawn" aria-label={t('Centrar en el spawn')} title={t('Centrar en el spawn')} onClick={onCenterSpawn}>
+        <button type="button" data-spot="spawn" aria-label={homeLabel} title={homeLabel} onClick={onCenterSpawn}>
           <Icon name="spawn" size={18} art={32} />
         </button>
         <button type="button" aria-label={t('Ir a coordenadas')} title={t('Ir a coordenadas')} onClick={onGoTo}>

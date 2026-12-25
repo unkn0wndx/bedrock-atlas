@@ -332,6 +332,14 @@
   color: var(--warn);
   flex: none;
 }
+.map-banner p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.map-banner .map-btn-secondary {
+  flex: none;
+}
 
 /* Algo no se pudo guardar (MapAlerts.jsx): entre el encabezado y el mapa, así nada lo tapa. */
 .map-alerts {
@@ -1364,6 +1372,7 @@
   }
 
   .map-banner {
+    flex-wrap: wrap;
     padding: 6px 12px;
     font-size: 12px;
   }

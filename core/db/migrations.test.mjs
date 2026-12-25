@@ -134,7 +134,23 @@ test('la migración 4 conserva las lápidas de antes, que no dicen de qué mundo
   assert.deepEqual(migrate(db, MIGRATIONS.filter((m) => m.version <= 4)).applied, [4]);
   const repos = createRepositories(db);
   assert.equal(String(repos.meta.changeSeq()), String(seq ?? 0));
+  migrate(db); // los repositorios leen el esquema de hoy
   const state = repos.sync.exportState();
   assert.deepEqual(state.deleted.markers, [{ id: 'm', deletedAt: '2026-12-22T12:00:00.000Z', worldId: null }]);
   assert.deepEqual(state.worlds.map((w) => [w.platform, w.platformAt]), [['switch', null]]);
+});
+
+test('la migración 5 deja los mundos sin mapa real, y ligar uno cuenta para el próximo respaldo', () => {
+  const db = new DatabaseSync(':memory:');
+  migrate(db, MIGRATIONS.filter((m) => m.version <= 4));
+  db.exec("INSERT INTO world (id, name, seed, platform, gen_version, created_at, updated_at) VALUES ('a', 'Isla', '4242', 'xbox', '26.60', 't0', 't0')");
+  const seq = createRepositories(db).meta.changeSeq();
+  assert.deepEqual(migrate(db, MIGRATIONS.filter((m) => m.version <= 5)).applied, [5]);
+  const repos = createRepositories(db);
+  assert.equal(repos.meta.changeSeq(), seq);
+  assert.equal(repos.worlds.get('a').realMap, null);
+  repos.worlds.update('a', { lastOpenedAt: '2026-12-24T10:00:00.000Z' });
+  assert.equal(repos.meta.changeSeq(), seq, 'abrirlo sigue sin contar');
+  repos.worlds.setRealMap('a', { id: '5a3c1d10-0000-4000-8000-000000000001', name: 'Copia', readAt: '2026-12-24T10:00:00.000Z', parts: 1, sizeBytes: 10 });
+  assert.ok(repos.meta.changeSeq() > seq);
 });

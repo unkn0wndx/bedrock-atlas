@@ -5,6 +5,9 @@
 // - useMapLayers: marcadores, spawn y cuadrícula con coordenadas. También en localStorage.
 // - useSettingSwitch: un ajuste de sí o no (los chunks de slimes) que también se cambia desde
 //   el mapa. Se guarda en los ajustes, así el mapa y Ajustes siempre dicen lo mismo.
+// - useMapStyle: Biomas, Relieve o Real. También son ajustes (map-style.mjs).
+// - useSeedStructures: en un mundo hecho a mano, si se ven las estructuras que se calculan con la
+//   semilla. Solo se recuerda mientras la app está abierta.
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -20,6 +23,7 @@ import {
   toggleType,
   withoutUnreliable,
 } from '../../map/type-filter.mjs';
+import { stylePatch, styleOf } from '../../map/map-style.mjs';
 import { onlyUnchecked, parseHiddenStatuses, toggleStatus } from '../../map/marks.mjs';
 import { atlas } from '../../api/atlas.js';
 import { readStorage, writeStorage } from './storage.js';
@@ -106,4 +110,44 @@ export function useSettingSwitch(settings, key, onSettingsChanged, onError) {
     }
   }, [value, key, onSettingsChanged, onError]);
   return [value, toggle];
+}
+
+/**
+ * El estilo del mapa. Igual que useSettingSwitch: se ve al momento, y si no se pudo guardar regresa y avisa.
+ * @param {import('../../../../core/api/contract.mjs').Settings|null} settings
+ * @param {import('../../map/map-style.mjs').StylePlace} place
+ * @returns {[import('../../map/map-style.mjs').MapStyle, (style: import('../../map/map-style.mjs').MapStyle) => Promise<void>, boolean]}
+ *   lo último: si lo que se calcula con la semilla va con relieve (debajo del mapa real, también)
+ */
+export function useMapStyle(settings, { dim, real }, onSettingsChanged, onError) {
+  const [local, setLocal] = useState(null);
+  useEffect(() => setLocal(null), [settings?.showTerrain, settings?.showRealMap]);
+  const now = { ...settings, ...local };
+  const setStyle = useCallback(
+    async (style) => {
+      const patch = stylePatch(style, { dim, real });
+      setLocal(patch);
+      try {
+        onSettingsChanged?.(await atlas.settings.set(patch));
+      } catch (err) {
+        setLocal(null);
+        onError?.(err, () => setStyle(style));
+      }
+    },
+    [dim, real, onSettingsChanged, onError],
+  );
+  return [styleOf(now, { dim, real }), setStyle, Boolean(now.showTerrain) && dim === 'overworld'];
+}
+
+/** Los mundos hechos a mano donde se pidió ver lo que se calcula con la semilla. */
+const seedShown = new Set();
+
+/** @returns {[boolean, () => void]} */
+export function useSeedStructures(worldId) {
+  const [on, setOn] = useState(() => seedShown.has(worldId));
+  const toggle = useCallback(() => {
+    if (!seedShown.delete(worldId)) seedShown.add(worldId);
+    setOn(seedShown.has(worldId));
+  }, [worldId]);
+  return [on, toggle];
 }

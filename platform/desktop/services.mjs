@@ -12,7 +12,8 @@
 // La sincronización en segundo plano (ADR 0009) solo corre si se llama a `startBackgroundSync()`.
 //
 // Todas las llamadas pasan por una cola, una a la vez: ninguna ve la base a medio
-// restaurar y ningún cambio se pierde mientras se copia un respaldo.
+// restaurar y ningún cambio se pierde mientras se copia un respaldo. Quedan fuera las que no usan la base:
+// leer una copia de un mundo, que tarda, y los cuadros del mapa real, que se piden muchas veces por segundo.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { hostname } from 'node:os';
@@ -30,6 +31,7 @@ import {
   shouldAutoBackupWhileOpen,
 } from '../../core/backup/index.mjs';
 import { MIGRATIONS, createRepositories, getSchemaVersion, migrate, readableDbError } from '../../core/db/index.mjs';
+import { UNUSED_MAPS_KEY, createRealMaps } from '../../core/db/real-maps.mjs';
 import { SYNC_RECOVERED_KEY, SYNC_REVIVE_KEY } from '../../core/db/sync.mjs';
 import { gameVersionText } from '../../core/db/validate.mjs';
 import {
@@ -38,6 +40,7 @@ import {
   cleanDeviceName,
   collectRemotes,
   createGoogleDrivePort,
+  createRealMapSync,
   GOOGLE_PLACE,
   isGooglePlace,
   parseReviveRecord,
@@ -72,9 +75,12 @@ import {
   replaceDatabase,
 } from './database.mjs';
 import { assertOutsideGameFolder, isInside } from './folders.mjs';
-import { detectLocalWorlds } from './local-worlds.mjs';
+import { createCopyChecks, detectLocalWorlds } from './local-worlds.mjs';
+import { TEMP_FOLDER, createCopyReading } from './real-map/reading.mjs';
+import { MAPS_FOLDER, createDiskStore } from './real-map/store.mjs';
 import { DB_FILE, DEVICE_SETTINGS, LAST_SEQ_KEY, STATUS_KEYS, USED_FOLDER_KEY, damagedFolder, hasDeviceSettings, localBackupFolder, saveDeviceSettings } from './recovery.mjs';
 import {
+  createMapFolder,
   WRITE_RETRIES,
   loadDeviceId,
   ownFileStamp,
@@ -112,6 +118,9 @@ const SYNC_TIMING = Object.freeze({
 /** Cuánto se espera a Google al cerrar la app (ms). */
 const GOOGLE_QUIT_MS = 4_000;
 
+/** Cuánto se espera al cerrar a que se detenga la lectura de una copia y borre lo que llevaba (ms). */
+const READING_QUIT_MS = 2_000;
+
 /** Espera a `promise`, pero no más de `ms`. */
 function withinTime(promise, ms) {
   let timer;
@@ -140,6 +149,9 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  *   backupTiming?: Partial<typeof BACKUP_TIMING>,
  *   ignoreDamage?: boolean,
  *   google?: { connect: () => Promise<boolean>, getToken: (options?: { rejected?: string }) => Promise<string>, forget: () => Promise<void>, fetch?: typeof globalThis.fetch }|null,
+ *   readWorldCopy?: typeof import('./real-map/read.mjs').readWorldCopy|null,
+ *   checkWorldCopy?: typeof import('./real-map/read.mjs').checkWorldCopy|null,
+ *   checkTiming?: Parameters<typeof createCopyChecks>[1],
  * }} options
  *   - dataDir: carpeta de datos de la app (en Electron, `app.getPath('userData')`). Ahí vive atlas.db.
  *   - env: variables de entorno de donde salen OneDrive, Documentos y la carpeta del juego.
@@ -150,6 +162,8 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  *   - syncTiming: tiempos de la sincronización en segundo plano (para pruebas).
  *   - backupTiming: tiempos de la revisión de respaldos con la app abierta (para pruebas).
  *   - google: el permiso para Google Drive (platform/desktop/google-auth.mjs); null: la app no trae sus credenciales.
+ *   - readWorldCopy, checkWorldCopy: leen una copia de un mundo (para pruebas; por defecto, las de real-map/read.mjs).
+ *   - checkTiming: cuánto se espera al comparar los mundos de la PC con su semilla (para pruebas).
  *   - ignoreDamage: abre aunque se sepa que una parte de la base está dañada (lo pidió el usuario).
  */
 export async function createServices({
@@ -163,6 +177,9 @@ export async function createServices({
   backupTiming = {},
   ignoreDamage = false,
   google = null,
+  readWorldCopy = null,
+  checkWorldCopy = null,
+  checkTiming = {},
 } = /** @type {any} */ ({})) {
   if (!dataDir) throw new Error(t('Falta la carpeta de datos de la app'));
   const dir = resolve(dataDir);
@@ -446,6 +463,8 @@ export async function createServices({
     restored.meta.set(SYNC_REVIVE_KEY, JSON.stringify(revive));
     // Quien restaura quiere lo del respaldo, no lo que quedó en su archivo de sincronización.
     restored.meta.set(SYNC_RECOVERED_KEY, null);
+    // Los 30 días de los mapas reales que ya nadie usa se cuentan desde hoy, no desde el respaldo.
+    restored.meta.set(UNUSED_MAPS_KEY, null);
     // Lo restaurado ya está en un respaldo: no cuenta como cambio pendiente.
     restored.meta.set(LAST_SEQ_KEY, restored.meta.changeSeq());
     return { safetyBackupId: safety.id };
@@ -562,6 +581,15 @@ export async function createServices({
 
   await open();
 
+  // ---------------------------------------------------------------- mapas reales (ADR 0031)
+
+  const mapStore = createDiskStore(join(dir, MAPS_FOLDER));
+  const maps = createRealMaps({ store: mapStore, repos: r, exclusive, now });
+  const reading = createCopyReading({ store: mapStore, tempRoot: join(dir, TEMP_FOLDER), now, readWorldCopy, onSaved: maps.keep });
+  const findCustom = createCopyChecks(checkWorldCopy ?? (async (folder, options) => (await import('./real-map/read.mjs')).checkWorldCopy(folder, options)), checkTiming);
+  /** Borra lo que ya no se usa, sin retrasar el arranque. Si no se puede, se intenta la próxima vez. */
+  const tidying = Promise.allSettled([reading.cleanTemp(), maps.cleanUp()]);
+
   // ---------------------------------------------------------------- sincronización (ADR 0009)
 
   const suggestedFolder = suggestedSyncFolder(env);
@@ -581,7 +609,10 @@ export async function createServices({
    * Con Google Drive (ADR 0019) todo va por aquí, fuera de la cola de la base: internet puede
    * tardar. Con una carpeta, por lo de abajo. Es una cosa o la otra: cada parte solo ve su ajuste.
    */
+  /** Los datos de los mapas reales, por Google o por la carpeta. */
+  const mapSync = createRealMapSync({ store: mapStore, onArrived: (id) => maps.forget(id), now });
   const cloud = createPortSync({
+    realMaps: mapSync,
     google: google && createGoogleDrivePort({ getToken: google.getToken, forget: google.forget, ...(google.fetch && { fetch: google.fetch }) }),
     deviceId,
     appVersion,
@@ -604,6 +635,7 @@ export async function createServices({
     const changed = folder !== syncConf.folder;
     syncConf = { folder, deviceName: s.deviceName };
     if (changed) {
+      mapSync.reset();
       sync.lastSyncAt = null;
       sync.lastError = null;
       sync.lastChanges = null;
@@ -645,10 +677,26 @@ export async function createServices({
   }
 
   /**
+   * Pasa por la carpeta los datos de los mapas reales que falten, sin esperarlos. Siempre después de escribir el
+   * archivo propio: así los demás ya saben que se usan.
+   * @param {Partial<import('../../core/sync/real-map-sync.mjs').MapRound>} [round] lo que se leyó en esta vuelta
+   */
+  function passMaps(round = {}) {
+    if (!syncConf.folder || !repos) return;
+    mapSync.run(createMapFolder(syncConf.folder), {
+      ...round,
+      deviceId,
+      wanted: () => exclusive(async () => r().worlds.realMapIds()),
+      onArrived: () => sync.revision++,
+    });
+  }
+
+  /**
    * Lee los archivos de los otros dispositivos, une lo de ellos con la base y escribe el
    * archivo propio. Supone que ya se tiene la cola. Nunca lanza: el error queda en el estado.
+   * @param {{ force?: boolean }} [options]  force: lo pidió el usuario
    */
-  async function syncOnce() {
+  async function syncOnce({ force = false } = {}) {
     const folder = syncConf.folder;
     if (!folder || !repos) return;
     sync.running = true;
@@ -691,6 +739,7 @@ export async function createServices({
 
       sync.lastError = blocked;
       if (!blocked) sync.lastSyncAt = now().toISOString();
+      passMaps({ remotes: blocked ? null : remotes, force });
       rewatch(); // si la carpeta no estaba y volvió, se vuelve a mirar
     } catch (error) {
       if (isDamagedError(error)) noteDamage();
@@ -711,6 +760,7 @@ export async function createServices({
     const joined = [...sync.joined, ...drive.joined].map((j) => ({ ...j }));
     if (drive.folder) return { ...drive, suggestedFolder, revision, joined };
     return {
+      ...(folder ? mapSync.status() : { realMaps: null, realMapsError: null }),
       state: !folder ? 'off' : sync.running ? 'syncing' : sync.lastError ? 'error' : 'idle',
       folder,
       suggestedFolder,
@@ -747,6 +797,7 @@ export async function createServices({
         exclusive(async () => {
           try {
             await writeOwn();
+            passMaps();
           } catch (error) {
             sync.lastError = readableDbError(error).message;
             syncSoon(timing.retry);
@@ -846,7 +897,7 @@ export async function createServices({
 
       detectLocal: async (options) => {
         const added = await exclusive(async () => new Set(r().worlds.sourceFolders().map((f) => f.toLowerCase())));
-        const found = await detectLocalWorlds(env, (folder) => added.has(folder.toLowerCase()), { sizes: options?.sizes !== false });
+        const found = await detectLocalWorlds(env, (folder) => added.has(folder.toLowerCase()), { sizes: options?.sizes !== false, findCustom });
         await noteGameVersions(found);
         return found;
       },
@@ -919,6 +970,19 @@ export async function createServices({
           // Respaldo de todo antes de cambiar nada; nunca se borra solo (no rota).
           return importWorldFile(r(), file, options, async () => (await makeBackup('pre-import')).id);
         })),
+    },
+
+    realMaps: {
+      read: async (path) => {
+        r(); // con la app cerrándose no se empieza otra
+        return reading.read(path);
+      },
+      progress: async () => reading.progress(),
+      cancel: async () => reading.cancel(),
+      discard: (mapId) => maps.discard(mapId),
+      link: (worldId, mapId) => afterChange(maps.link(worldId, mapId)),
+      index: (mapId) => maps.index(mapId),
+      tile: (mapId, tile) => maps.tile(mapId, tile),
     },
 
     marks: {
@@ -1001,7 +1065,7 @@ export async function createServices({
         else {
           await exclusive(async () => {
             if (!syncConf.folder) throw new Error(t('La sincronización está apagada: primero conecta Google o elige una carpeta.'));
-            await syncOnce();
+            await syncOnce({ force: true });
           });
         }
         return syncStatus();
@@ -1089,9 +1153,10 @@ export async function createServices({
      * @returns {Promise<import('../../core/api/contract.mjs').Backup|null>}
      */
     onQuit: async () => {
+      const stopped = reading.stop(); // nadie va a ver el mapa que se estaba leyendo
       // Con Google puede no haber internet: se espera poco, para que quede tiempo para el respaldo.
       if (repos) await withinTime(cloud.flush(), GOOGLE_QUIT_MS);
-      return exclusive(async () => {
+      const backup = await exclusive(async () => {
         if (!repos) return null;
         // Primero el archivo de sincronización: lo último que se cambió llega a los otros dispositivos.
         clearTimeout(timers.write);
@@ -1102,13 +1167,16 @@ export async function createServices({
         }
         return autoBackup({ quitting: true });
       });
+      await withinTime(stopped, READING_QUIT_MS);
+      return backup;
     },
 
     /** Detiene lo que corre en segundo plano y cierra la base. Después de esto cualquier llamada falla. */
-    close: () => {
+    close: async () => {
       stopBackground();
       cloud.stop();
       for (const timer of backupTimers.splice(0)) clearTimeout(timer);
+      await withinTime(Promise.all([reading.stop(), tidying]), READING_QUIT_MS);
       return exclusive(async () => closeDb());
     },
   };

@@ -9,6 +9,7 @@
 //   { kind: 'marker'|'mark', ... }           un SearchResult del contrato
 // Los biomas y las herramientas que también salen están en map-finds.mjs.
 
+import { seedDoubt } from './real-text.mjs';
 import { STRUCTURE_TYPES, isListedType, typeInfo } from './structure-types.mjs';
 import { distance } from './view.mjs';
 import { foldText, wordForms } from '../../../core/guides/search-text.mjs';
@@ -111,15 +112,15 @@ export function visibleOfType(items, type, center) {
  * @param {string} text
  * @param {{
  *   types: string[], enabled: Set<string>, farTypes: Set<string>,
- *   items: import('./marks.mjs').StructureItem[], center: { x: number, z: number }|null,
+ *   items: import('./marks.mjs').StructureItem[], center: { x: number, z: number }|null, onlyMarked?: boolean,
  * }} map  lo que hay en el mapa: tipos de la dimensión, los prendidos, los que se ven solo de
- *   cerca y las estructuras a la vista
+ *   cerca y las estructuras a la vista. onlyMarked: un mundo hecho a mano, solo se ven las marcadas
  * @returns {{ type: string, dim: 'overworld'|'nether'|'end', label: string,
  *   state: 'visible'|'none'|'far'|'hidden'|'elsewhere', note: string|null,
  *   action: 'show-type'|'find'|null, results: object[], total: number }[]}
  *   action 'find': buscar el más cercano, en `dim`
  */
-export function typeSections(text, { types, enabled, farTypes, items, center }) {
+export function typeSections(text, { types, enabled, farTypes, items, center, onlyMarked = false }) {
   const here = new Set(types);
   const others = types.length ? matchTypes(text, Object.keys(STRUCTURE_TYPES()).filter((type) => !here.has(type) && isListedType(type))) : [];
   // El de otra dimensión puede llamarse igual que uno de aquí (los portales en ruinas): se dice el
@@ -135,6 +136,7 @@ export function typeSections(text, { types, enabled, farTypes, items, center }) 
       return { ...base, state: /** @type {const} */ ('visible'), note: extra ? t('Y {extra} más en esta parte del mapa.', { extra }) : null };
     }
     if (!enabled.has(type)) return { ...base, state: /** @type {const} */ ('hidden'), note: t('Está oculto en el mapa.'), action: /** @type {const} */ ('show-type') };
+    if (onlyMarked) return { ...base, state: /** @type {const} */ ('none'), note: seedDoubt(), action: /** @type {const} */ ('find') };
     if (farTypes.has(type)) return { ...base, state: /** @type {const} */ ('far'), note: t('Acércate para ver dónde hay.'), action: /** @type {const} */ ('find') };
     return { ...base, state: /** @type {const} */ ('none'), note: t('No hay en esta parte del mapa: aléjate o muévete.'), action: /** @type {const} */ ('find') };
   });

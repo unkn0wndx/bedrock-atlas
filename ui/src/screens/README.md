@@ -7,7 +7,7 @@ Props que recibe cada pantalla:
 | Pantalla | Archivo | Props |
 |---|---|---|
 | Inicio | `HomeScreen.jsx` | `{ world, params, worlds, settings, backupStatus, dataVersion, onNavigate, onOpenWorld, onWorldsChanged }` |
-| Mapa | `MapScreen.jsx` | `{ world, settings, onNavigate, onSettingsChanged, dataVersion, intent, onIntentDone, returnTo }` |
+| Mapa | `MapScreen.jsx` | `{ world, settings, onNavigate, onSettingsChanged, onWorldsChanged, dataVersion, intent, onIntentDone, returnTo }` |
 | Mis mundos | `WorldsScreen.jsx` | `{ worlds, currentWorldId, params, onOpenWorld, onNavigate, onWorldsChanged }` |
 | Respaldos | `BackupsScreen.jsx` | `{ world, settings, onNavigate, onBackupsChanged, onDataRestored, dataVersion }` |
 | Guía | `GuideScreen.jsx` | `{ world, page, params, returnTo, onNavigate, dataVersion }` |
@@ -15,8 +15,10 @@ Props que recibe cada pantalla:
 
 - `world` es un `World` de `core/api/contract.mjs` (o `null` si todavía no hay mundos).
 - `dataVersion` es un número que sube cuando una sincronización con otros dispositivos trajo cambios (ADR 0009): la pantalla vuelve a pedir sus datos sin vaciarse. Es opcional.
-- `onSettingsChanged(settings)` (Mapa y Ajustes): avisa al armazón que un ajuste cambió. El mapa lo usa para "Chunks de slimes" y "Relieve", que se pueden prender desde sus filtros. Es opcional.
+- `onSettingsChanged(settings)` (Mapa y Ajustes): avisa al armazón que un ajuste cambió. El mapa lo usa para "Chunks de slimes" y el "Estilo del mapa" (`showTerrain` y `showRealMap`), que se eligen en sus filtros. Es opcional.
+- `onWorldsChanged()` (Inicio, Mapa y Mis mundos): los mundos cambiaron y hay que volver a pedir la lista. El mapa lo llama al ponerle un mapa real a un mundo.
 - Los diálogos de Mis mundos están en `dialogs/`: agregar y editar comparten los campos (`WorldFields.jsx`) y la revisión (`world-form.js`, sin DOM). Un botón que abre un menú corto se hace con `MenuButton` (`ui/src/components/MenuButton.jsx`): `{ label, text, icon, items: [{ id, label, icon, danger?, onSelect }] }`.
+- El mapa real (ADR 0031) se elige en `dialogs/RealMapDialog.jsx`: la lista de copias de la PC (`real-map-copies.mjs`), la vista previa (`real-map-preview.mjs`) y ligarlo a un mundo. Lo abren Mis mundos, "Editar mundo" y el mapa, solo donde hay `localWorlds` y `fileDialogs`. A qué mundos se les ofrece, en `real-map-offer.mjs`.
 - En los textos se dice "semilla", como en el juego. Todos pasan por `t()`, `tn()` o, si llevan negritas o enlaces adentro, `tRich()` (`ui/src/components/rich-text.js`), en frases completas (ADR 0021). Al cambiar de idioma, `App.jsx` vuelve a montar la pantalla, salvo Ajustes y Respaldos.
 - `onNavigate(screen, to?)` cambia de pantalla: `'home' | 'map' | 'worlds' | 'backups' | 'guide' | 'settings'`. `to` es opcional:
   - `page` y `params`: qué se abre dentro de la Guía (`{ page: 'potions', params: { effect: 'fire_resistance' } }`). En Mis mundos, `params: { open: 'add' }` abre "Agregar mundo", y `{ open: 'generation', worldId }`, "Revisar el cambio" de la generación de ese mundo.
@@ -37,7 +39,7 @@ Props que recibe cada pantalla:
 - `home-data.mjs`: "Lo último que hiciste" y "Te falta completar", solo con las fechas de marcas y marcadores. No hay un historial aparte.
 - `home-search.mjs`: qué encuentra el buscador (coordenadas, funciones y situaciones, temas de las guías con `guides/topics.mjs`, estructuras y biomas); los marcadores y notas salen de `atlas.search.query`. Lo dibuja `HomeSearch.jsx`.
 - `QuickBar.jsx`: `QUICK_IDS`, los nueve espacios de la barra (ids de fichas) y las teclas 1 a 9, que no hacen nada mientras se escribe o hay un diálogo o un menú abierto.
-- `ContinueCard.jsx`: el pedazo de mapa donde te quedaste (`mapPreview` de `ui/src/components/map-image.js`), con `useLastPlace` y `useWorldNotes` de `use-world-notes.js`.
+- `ContinueCard.jsx`: el pedazo de mapa donde te quedaste (`mapPreview` de `ui/src/components/map-image.js`, con el mapa real si se ve en el mapa), con `useLastPlace` y `useWorldNotes` de `use-world-notes.js`.
 
 ## La Guía
 
@@ -81,9 +83,10 @@ Los nombres de estructuras y biomas son los del motor (`"fortress"`, `"cherry_gr
 | `use-map-tool.js` | La herramienta abierta: cómo cambia con cada clic, lo que calcula y lo que mueve el mapa. |
 | `use-tool-search.js` | La búsqueda por partes de una herramienta: pide un anillo a la vez al worker y se para al cancelar, al cambiar lo que se busca o al cerrar. |
 | `use-here.js` | "Tú" y a dónde vas, por mundo y en este equipo (`localStorage`, `atlas.map.here`; `here-memory.mjs`). |
-| `use-view-memory.js` | Dónde estabas en cada mundo: dimensión, centro y acercamiento (`localStorage`, `atlas.map.views`; `view-memory.mjs`) y, mientras la app está abierta, lo elegido. |
-| `use-map-camera.js` | `centerOn`, `fit` y `reveal`, contando lo que tapa el panel. |
-| `use-map-filters.js` | Tipos, estados y capas que se ven. |
+| `use-view-memory.js` | Dónde estabas en cada mundo: dimensión, centro, acercamiento y si ya se vio con su mapa real (`localStorage`, `atlas.map.views`; `view-memory.mjs`) y, mientras la app está abierta, lo elegido. |
+| `use-map-camera.js` | `centerOn`, `fit` y `reveal`, contando lo que tapa el panel. `fit` acepta `padding`. |
+| `use-real-map.js` | El mapa real del mundo: `none`, `loading`, `missing` (sus datos no están en este dispositivo), `ready` con su índice o `error`. |
+| `use-map-filters.js` | Estilo del mapa, tipos, estados y capas que se ven. |
 | `use-notices.js` | Avisos cortos (con **Deshacer** por unos segundos si se pasa `undo` a `setNotice`) y los de algo que falló, que se quedan hasta cerrarlos o reintentar (`MapAlerts.jsx`). |
 | `layout.js` | Dónde va el detalle: `wide` (al lado), `sheet` (sube desde abajo: teléfono parado o ventana angosta y alta) o `drawer` (se abre al lado con una barra abajo: ventana chica y teléfono acostado). Las condiciones están también en `map.css`. |
 

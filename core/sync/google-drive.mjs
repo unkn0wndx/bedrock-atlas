@@ -19,7 +19,7 @@ export const GOOGLE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const API = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 const SPACE = 'appDataFolder';
-/** Cuánto se espera cada pedido a Google (ms). */
+/** Cuánto se espera cada pedido a Google (ms). Un archivo grande trae su propio límite. */
 export const GOOGLE_TIMEOUT_MS = 30_000;
 
 /** ¿Este valor de `syncFolder` es Google, y no una carpeta? */
@@ -78,7 +78,7 @@ async function errorFor(res) {
  */
 export function createGoogleDrivePort({ getToken, forget = async () => {}, fetch = globalThis.fetch, timeoutMs = GOOGLE_TIMEOUT_MS }) {
   /** Hace un pedido con el acceso; si Google no lo acepta, prueba una vez con uno nuevo. */
-  async function request(url, init = {}) {
+  async function request(url, init = {}, limitMs = timeoutMs) {
     let token = await getToken();
     for (let attempt = 0; ; attempt++) {
       let res;
@@ -86,7 +86,7 @@ export function createGoogleDrivePort({ getToken, forget = async () => {}, fetch
         res = await fetch(url, {
           ...init,
           headers: { ...init.headers, authorization: `Bearer ${token}` },
-          signal: AbortSignal.timeout(timeoutMs),
+          signal: AbortSignal.timeout(limitMs),
         });
       } catch (error) {
         throw googleError('OFFLINE', error);
@@ -132,6 +132,13 @@ export function createGoogleDrivePort({ getToken, forget = async () => {}, fetch
 
   const named = async (name) => (await list()).filter((f) => f.name === name);
 
+  /** Lo borra del todo (la carpeta oculta no tiene papelera a la vista). Si ya no está, es lo mismo. */
+  async function remove({ id }) {
+    await request(`${API}/${encodeURIComponent(id)}`, { method: 'DELETE' }).catch((error) => {
+      if (error?.code !== 'NOT_FOUND') throw error;
+    });
+  }
+
   return {
     access: async () => {
       try {
@@ -147,33 +154,36 @@ export function createGoogleDrivePort({ getToken, forget = async () => {}, fetch
 
     list,
 
-    read: async (_place, name, id = null) => {
+    read: async (_place, name, id = null, { timeoutMs: limitMs } = {}) => {
       const fileId = id ?? (await named(name))[0]?.id;
       if (!fileId) throw googleError('NOT_FOUND');
-      return body(await request(`${API}/${encodeURIComponent(fileId)}?alt=media`), 'text');
+      return body(await request(`${API}/${encodeURIComponent(fileId)}?alt=media`, {}, limitMs), 'text');
     },
 
     // Google cambia el contenido de una vez: los demás ven el archivo viejo o el nuevo, nunca a medias.
-    write: async (_place, name, text) => {
+    write: async (_place, name, text, { timeoutMs: limitMs } = {}) => {
       const [current, ...copies] = await named(name);
       let saved;
       if (current) {
         const url = `${UPLOAD}/${encodeURIComponent(current.id)}?uploadType=media&fields=id,size`;
-        saved = await request(url, { method: 'PATCH', headers: { 'content-type': 'application/json; charset=UTF-8' }, body: text });
+        saved = await request(url, { method: 'PATCH', headers: { 'content-type': 'application/json; charset=UTF-8' }, body: text }, limitMs);
       } else {
         const boundary = `atlas-${globalThis.crypto.randomUUID()}`;
         const part = (content) => `--${boundary}\r\ncontent-type: application/json; charset=UTF-8\r\n\r\n${content}\r\n`;
-        saved = await request(`${UPLOAD}?uploadType=multipart&fields=id,size`, {
+        const init = {
           method: 'POST',
           headers: { 'content-type': `multipart/related; boundary=${boundary}` },
           body: `${part(JSON.stringify({ name, parents: [SPACE] }))}${part(text)}--${boundary}--`,
-        });
+        };
+        saved = await request(`${UPLOAD}?uploadType=multipart&fields=id,size`, init, limitMs);
       }
       // Dos escrituras a la vez pueden dejar dos archivos con el mismo nombre: queda el que se acaba de escribir.
-      for (const copy of copies) await request(`${API}/${encodeURIComponent(copy.id)}`, { method: 'DELETE' }).catch(() => {});
+      for (const copy of copies) await remove(copy).catch(() => {});
       const { size } = await body(saved, 'json');
       return { size: Number(size) || 0, mode: current ? 'replaced' : 'created' };
     },
+
+    remove: (_place, file) => remove(file),
 
     forget: async () => {
       await forget();

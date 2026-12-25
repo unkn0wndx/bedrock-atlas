@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { describeRealMaps } from './real-map-sync.mjs';
+
+const NOTHING = { progress: null, error: null };
+const status = (extra) => /** @type {any} */ ({ state: 'idle', realMaps: null, realMapsError: null, ...extra });
+
+test('sin mapas reales pendientes no dice nada', () => {
+  assert.deepEqual(describeRealMaps(null), NOTHING);
+  assert.deepEqual(describeRealMaps(status({})), NOTHING);
+  assert.deepEqual(describeRealMaps(/** @type {any} */ ({ state: 'idle' })), NOTHING, 'un servicio que todavía no los informa');
+  assert.deepEqual(describeRealMaps(status({ state: 'off', realMapsError: 'No hay carpeta.' })), NOTHING);
+});
+
+test('dice cuántos archivos van, para mandar y para traer', () => {
+  assert.equal(describeRealMaps(status({ realMaps: { direction: 'up', done: 3, total: 6 } })).progress, 'Mandando el mapa real: 3 de 6');
+  assert.equal(describeRealMaps(status({ state: 'syncing', realMaps: { direction: 'down', done: 0, total: 9 } })).progress, 'Trayendo el mapa real: 0 de 9');
+});
+
+test('un mapa que no pasó no parece que falló todo, salvo que sí haya fallado', () => {
+  assert.equal(describeRealMaps(status({ realMapsError: 'No hay espacio en la nube.' })).error, 'Falta pasar un mapa real: No hay espacio en la nube. Lo demás sí se sincroniza.');
+  assert.equal(describeRealMaps(status({ state: 'error', realMapsError: 'No hay espacio en la nube.' })).error, 'Tampoco se pudo pasar un mapa real: No hay espacio en la nube.');
+});

@@ -50,10 +50,12 @@ import {
   syncFileName,
   withConflicts,
 } from '../../../core/sync/index.mjs';
+import { infoOf, referenceOf } from '../../../core/real-map/index.mjs';
 import { t } from '../../../core/i18n/index.mjs';
 import { normalizeGameVersion } from '../../../core/worlds/game-version.mjs';
 import { toSeed } from '../../../engine/index.mjs';
 import { compareVersions, genForGame, loadGenVersions } from './generations.js';
+import { sampleRealMap } from './mock-real-map.mjs';
 import { encodePng } from './png.js';
 
 const DEFAULT_NEWEST_GEN = '26.60';
@@ -75,6 +77,7 @@ const FULL_PATH = /^([a-z]:[\\/]|\\\\|\/)/i;
  * @property {string} [deviceId]              Id de este "dispositivo" para la sincronización (UUID).
  * @property {string} [deviceName]            Nombre del dispositivo por defecto.
  * @property {boolean} [missingBackupFolder]  La carpeta de respaldos que ya se usaba no está.
+ * @property {number} [realMapDelay]           Cuánto tarda cada paso al «leer» una copia del mundo, en ms (20 pasos).
  * @property {boolean} [phone]                Se presenta como el teléfono: sin respaldos ni archivos, y sin
  *                                             la promesa del sistema de cuidar los datos.
  */
@@ -116,6 +119,11 @@ export function createMockAtlas(options = {}) {
   // Sincronización (ADR 0009): el archivo de cada dispositivo vive en `files`, en la carpeta elegida.
   const sync = { lastSyncAt: null, lastError: null, revision: 0, lastChanges: null, devices: [], joined: [], written: null, revive: null };
 
+  /** Los mapas reales que hay «en este dispositivo»: id → índice. */
+  const realMaps = new Map();
+  /** La lectura en curso. @type {{ canceled: boolean, step: 'reading'|'saving', done: number }|null} */
+  let reading = null;
+
   // ---------- utilidades internas ----------
 
   const clone = (v) => structuredClone(v);
@@ -135,8 +143,8 @@ export function createMockAtlas(options = {}) {
     const marks = Object.fromEntries(STRUCTURE_STATUS.map((s) => [s, 0]));
     for (const m of state.marks) if (m.worldId === w.id) marks[m.status]++;
     const markers = state.markers.filter((m) => m.worldId === w.id).length;
-    const { platformAt, ...world } = w; // la fecha de la plataforma es solo de la sincronización
-    return clone({ ...world, gameVersion: normalizeGameVersion(world.gameVersion), stats: { marks, markers } });
+    const { platformAt, realMapAt, ...world } = w; // esas dos fechas son solo de la sincronización
+    return clone({ ...world, realMap: world.realMap ?? null, gameVersion: normalizeGameVersion(world.gameVersion), stats: { marks, markers } });
   }
 
   function publicMark(m) {
@@ -308,6 +316,8 @@ export function createMockAtlas(options = {}) {
       revision: sync.revision,
       lastChanges: sync.lastChanges,
       devices: folder ? sync.devices : [],
+      realMaps: null,
+      realMapsError: null,
       joined: sync.joined,
     });
   }
@@ -427,7 +437,7 @@ export function createMockAtlas(options = {}) {
         const ids = [id, ...(state.aliases[id] ?? [])];
         // Más nueva que todo lo que se conoce del mundo, también lo que se borró adentro.
         const inside = [...state.marks, ...state.markers, ...state.deleted.marks, ...state.deleted.markers].filter((x) => ids.includes(x.worldId));
-        const deletedAt = nowIso(w.updatedAt, w.platformAt, ...inside.map((x) => x.updatedAt ?? x.deletedAt));
+        const deletedAt = nowIso(w.updatedAt, w.platformAt, w.realMapAt, ...inside.map((x) => x.updatedAt ?? x.deletedAt));
         for (const wid of ids) putTomb(state.deleted.worlds, (t) => t.id === wid, { id: wid, deletedAt });
         delete state.aliases[id];
         state.worlds = state.worlds.filter((w) => w.id !== id);
@@ -535,6 +545,52 @@ export function createMockAtlas(options = {}) {
           updated: { marks: plan.marks.update.length, markers: plan.markers.update.length },
           safetyBackupId: safety.id,
         };
+      },
+    },
+
+    // Mapa real: siempre se «lee» la isla de mock-real-map.mjs, con su espera y su avance.
+    realMaps: {
+      async read(path) {
+        if (typeof path !== 'string' || !path.trim()) throw new Error(t('Falta la carpeta o el archivo del mundo'));
+        if (reading) throw new Error(t('Ya se está leyendo otra copia. Espera a que termine.'));
+        const mine = (reading = { canceled: false, step: /** @type {'reading'|'saving'} */ ('reading'), done: 0 });
+        try {
+          const { index } = await sampleRealMap();
+          for (let i = 0; i < 20; i++) {
+            if (options.realMapDelay !== 0) await new Promise((resolve) => setTimeout(resolve, options.realMapDelay ?? 100));
+            if (mine.canceled) throw new Error(t('Se canceló la lectura de la copia.'));
+            Object.assign(mine, { step: i < 17 ? 'reading' : 'saving', done: i < 17 ? i / 17 : (i - 17) / 3 });
+          }
+          const own = { ...index, id: globalThis.crypto.randomUUID(), readAt: nowIso() };
+          realMaps.set(own.id, own);
+          return infoOf(own, 900_000);
+        } finally {
+          reading = null;
+        }
+      },
+      async progress() {
+        return reading && { step: reading.step, done: reading.done };
+      },
+      async cancel() {
+        if (reading) reading.canceled = true;
+      },
+      async discard(mapId) {
+        if (!state.worlds.some((w) => w.realMap?.id === mapId)) realMaps.delete(mapId);
+      },
+      async link(worldId, mapId) {
+        const w = findWorld(worldId);
+        const index = mapId === null ? null : realMaps.get(mapId);
+        if (index === undefined) throw new Error(t('Ese mapa real ya no está en este dispositivo. Vuelve a leer la copia.'));
+        const custom = index?.custom ?? null;
+        Object.assign(w, { realMap: index && referenceOf(index, 900_000), realMapAt: nowIso(w.realMapAt) }, custom !== null && custom !== w.isCustomMap && { isCustomMap: custom, updatedAt: nowIso(w.updatedAt) });
+        return withStats(w);
+      },
+      async index(mapId) {
+        return clone(realMaps.get(mapId) ?? null);
+      },
+      async tile(mapId, { dim, level, tx, tz }) {
+        if (!realMaps.has(mapId)) return null;
+        return (await sampleRealMap()).tiles.get(`${dim}|${level}|${tx}|${tz}`)?.slice() ?? null;
       },
     },
 

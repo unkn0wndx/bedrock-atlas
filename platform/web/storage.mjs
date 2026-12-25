@@ -115,7 +115,7 @@ function* causes(error) {
 }
 
 /** Lo que se puede repetir sin miedo a hacerlo dos veces. */
-const ONLY_READS = /\.(list|get|status|query|read|info|previewImport)$/;
+const ONLY_READS = /\.(list|get|status|query|read|info|previewImport|index|tile)$/;
 
 /**
  * Una llamada falló. Si fue el almacenamiento (falta espacio, o el sistema cerró los archivos mientras la

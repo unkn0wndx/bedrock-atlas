@@ -1,5 +1,6 @@
 // Mundos y sus estadísticas (marcas por estado y número de marcadores).
 
+import { cleanReference } from '../real-map/format.mjs';
 import { normalizeGameVersion } from '../worlds/game-version.mjs';
 import { normalizeWorldName } from '../sync/merge.mjs';
 import { transaction } from './sql.mjs';
@@ -23,6 +24,19 @@ import { t } from '../i18n/index.mjs';
 const COLUMNS =
   'id, name, seed, platform, game_version, gen_version, source_folder, is_custom_map, created_at, updated_at, last_opened_at';
 
+/**
+ * La referencia al mapa real como está en la base. Si no se entiende es como si no hubiera: se vuelve a ligar.
+ * @param {string|null|undefined} text
+ */
+export function storedReference(text) {
+  if (!text) return null;
+  try {
+    return cleanReference(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
+
 function emptyStats() {
   return {
     marks: /** @type {Record<import('../api/contract.mjs').StructureStatus, number>} */ (
@@ -43,6 +57,7 @@ function toWorld(row, stats = emptyStats()) {
     genVersion: row.gen_version,
     sourceFolder: row.source_folder,
     isCustomMap: row.is_custom_map === 1,
+    realMap: storedReference(row.real_map),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     lastOpenedAt: row.last_opened_at,
@@ -134,14 +149,14 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
   return {
     /** Mundos del más reciente al más viejo (por última vez abierto o por creación). */
     list() {
-      const rows = q(`SELECT ${COLUMNS} FROM world ORDER BY coalesce(last_opened_at, created_at) DESC, name`).all();
+      const rows = q(`SELECT ${COLUMNS}, real_map FROM world ORDER BY coalesce(last_opened_at, created_at) DESC, name`).all();
       const stats = statsFor(null);
       return rows.map((row) => toWorld(row, stats.get(row.id)));
     },
 
     get(id) {
       if (typeof id !== 'string') return null;
-      const row = q(`SELECT ${COLUMNS} FROM world WHERE id = ?`).get(id);
+      const row = q(`SELECT ${COLUMNS}, real_map FROM world WHERE id = ?`).get(id);
       return row ? toWorld(row, statsFor(id).get(id)) : null;
     },
 
@@ -242,6 +257,36 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
       q('UPDATE world SET game_version = ? WHERE id = ?').run(gameVersionText(gameVersion), id);
     },
 
+    /** Los mapas reales que usa algún mundo. @returns {Set<string>} */
+    realMapIds() {
+      const rows = q('SELECT real_map FROM world WHERE real_map IS NOT NULL').all();
+      return new Set(rows.flatMap((row) => storedReference(row.real_map)?.id ?? []));
+    },
+
+    /**
+     * Liga un mapa real al mundo, o lo quita con null (ADR 0031). Lleva su propia fecha, como la plataforma: no
+     * cuenta como edición del mundo salvo que también cambie `isCustomMap`.
+     * @param {string} id
+     * @param {import('../api/contract.mjs').WorldRealMap|null} reference
+     * @param {{ isCustomMap?: boolean }} [also]
+     */
+    setRealMap(id, reference, { isCustomMap } = {}) {
+      const row = q('SELECT real_map, real_map_at, is_custom_map, updated_at FROM world WHERE id = ?').get(id);
+      if (!row) throw new Error(t('No existe ese mundo'));
+      const next = cleanReference(reference);
+      const text = next && JSON.stringify(next);
+      const current = storedReference(row.real_map);
+      transaction(db, () => {
+        if (text !== (current && JSON.stringify(current))) {
+          q('UPDATE world SET real_map = ?, real_map_at = ? WHERE id = ?').run(text, now(row.real_map_at), id);
+        }
+        if (isCustomMap !== undefined && isCustomMap !== (row.is_custom_map === 1)) {
+          q('UPDATE world SET is_custom_map = ?, updated_at = ? WHERE id = ?').run(isCustomMap ? 1 : 0, now(row.updated_at), id);
+        }
+      });
+      return this.get(id);
+    },
+
     /** Otros ids con los que otros dispositivos conocen a este mundo (sincronización). */
     aliases(id) {
       return q('SELECT alias FROM world_alias WHERE world_id = ? ORDER BY alias')
@@ -259,12 +304,12 @@ export function createWorldRepository(q, db, { now, newId, tombstones }) {
         if (!this.exists(id)) return;
         const ids = [id, ...this.aliases(id)];
         const last = q(
-          `SELECT updated_at, platform_at,
+          `SELECT updated_at, platform_at, real_map_at,
              (SELECT max(updated_at) FROM structure_mark WHERE world_id = world.id) AS mark_at,
              (SELECT max(updated_at) FROM marker WHERE world_id = world.id) AS marker_at
            FROM world WHERE id = ?`,
         ).get(id);
-        const at = now(last.updated_at, last.platform_at, last.mark_at, last.marker_at, ...ids.map((w) => tombstones.lastInWorld(w)));
+        const at = now(last.updated_at, last.platform_at, last.real_map_at, last.mark_at, last.marker_at, ...ids.map((w) => tombstones.lastInWorld(w)));
         for (const worldId of ids) tombstones.putWorld(worldId, at);
         q('DELETE FROM world WHERE id = ?').run(id);
       });

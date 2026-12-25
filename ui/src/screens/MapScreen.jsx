@@ -1,6 +1,9 @@
 // Pantalla del mapa (diseño: docs/design/canvas/Main.dc.html).
 //
-// Props: { world, settings, onNavigate, onSettingsChanged, dataVersion } (ver ui/src/screens/README.md).
+// Props: { world, settings, onNavigate, onSettingsChanged, onWorldsChanged, dataVersion } (ver ui/src/screens/README.md).
+// - Con mapa real (ADR 0031) se dibuja lo que se leyó de una copia del mundo, encima de lo que se calcula con
+//   la semilla. En un mundo hecho a mano, que no salió de su semilla, no se muestra nada calculado con ella
+//   sin que se pida: ni debajo del mapa real, ni el spawn, ni las estructuras.
 // - El mapa se calcula siempre con world.genVersion, nunca con la versión más nueva
 //   del motor (AGENTS.md, regla 4).
 // - Aquí se junta todo; cada parte está en screens/map/:
@@ -10,8 +13,10 @@
 //     use-view-memory.js  dónde estabas en cada mundo (dimensión, centro, acercamiento)
 //     use-here.js         "Tú": dónde dijiste que está tu personaje en cada mundo
 //     use-map-camera.js   mover el mapa contando lo que tapa el panel
-//     use-map-filters.js  qué se ve: tipos, estados, capas y los chunks de slimes (un ajuste:
-//                         cambiarlos aquí también los cambia en Ajustes, con onSettingsChanged)
+//     use-real-map.js     el mapa real del mundo: si tiene y si sus datos están en este dispositivo
+//     use-map-filters.js  qué se ve: estilo, tipos, estados, capas y los chunks de slimes (el estilo
+//                         y los slimes son ajustes: cambiarlos aquí también los cambia en Ajustes,
+//                         con onSettingsChanged)
 //     use-notices.js      avisos cortos (map-toast) y de lo que falló (MapAlerts.jsx)
 //     layout.js           dónde va el detalle según la ventana (MapSheet.jsx)
 // - Una herramienta abierta pone su panel en lugar del detalle. Mientras espera un punto, un
@@ -33,10 +38,14 @@ import { buildItems, coordsText, filterByStatus, markKey, progressOf, toItem } f
 import { meShape } from '../map/here-tool.mjs';
 import { markerCopy, withMarkerId } from '../map/marker-undo.mjs';
 import { nearestStart } from '../map/nearest-tool.mjs';
+import { stylesFor } from '../map/map-style.mjs';
 import { portalsPartlySavedNotice, portalsRemovedNotice, portalsSavedNotice } from '../map/nether-tool.mjs';
 import { LAYER_PIXEL_ICONS } from '../map/pixel-icons.mjs';
 import { leftoverOf, pastedNotice, pastedUndoneNotice, rememberLeftover } from '../map/paste-list.mjs';
 import { portalsOf } from '../map/portals-tool.mjs';
+import { readRealTile } from '../map/real-index.js';
+import { seedDoubt } from '../map/real-text.mjs';
+import { realCorners, realIsAt } from '../map/real-tiles.mjs';
 import { DIM_LABELS, isListedType, statusLabel, typeInfo } from '../map/structure-types.mjs';
 import { forgetOrigin, rememberTool, toolChoice } from '../map/tool-memory.mjs';
 import { activeTypesFor, emptyViewHint, filterSections } from '../map/type-filter.mjs';
@@ -44,6 +53,7 @@ import { useEngineValue, useStructurePredictions } from '../map/use-structures.m
 import { inRect } from '../map/view.mjs';
 import { zoneSummary } from '../map/zone-text.mjs';
 import { copyText } from '../components/clipboard.js';
+import RealMapDialog from './dialogs/RealMapDialog.jsx';
 import DetailPanel from './map/DetailPanel.jsx';
 import InsideSection from './map/InsideSection.jsx';
 import { GoToDialog, MarkerDialog } from './map/Dialogs.jsx';
@@ -51,10 +61,12 @@ import { axis } from './map/ItemButton.jsx';
 import { isTouch } from './map/is-touch.js';
 import { useMapLayout } from './map/layout.js';
 import MapAlerts from './map/MapAlerts.jsx';
+import MapBanner from './map/MapBanner.jsx';
 import MapContextMenu from './map/MapContextMenu.jsx';
 import MapHeader from './map/MapHeader.jsx';
 import MapSearch from './map/MapSearch.jsx';
 import MapSheet, { SHEET_HALF_SHOWN } from './map/MapSheet.jsx';
+import MapStylePicker from './map/MapStylePicker.jsx';
 import MapToolsMenu from './map/MapToolsMenu.jsx';
 import StructureFilter from './map/StructureFilter.jsx';
 import PasteListDialog from './map/PasteListDialog.jsx';
@@ -62,9 +74,10 @@ import ToolPanel from './map/ToolPanel.jsx';
 import { useEngineClient } from './map/use-engine-client.js';
 import { useHere } from './map/use-here.js';
 import { useMapCamera } from './map/use-map-camera.js';
-import { useMapLayers, useSettingSwitch, useStatusFilter, useTypeChoices } from './map/use-map-filters.js';
+import { useMapLayers, useMapStyle, useSeedStructures, useSettingSwitch, useStatusFilter, useTypeChoices } from './map/use-map-filters.js';
 import { useMapTool } from './map/use-map-tool.js';
 import { useNotices } from './map/use-notices.js';
+import { useRealMap } from './map/use-real-map.js';
 import { useViewMemory } from './map/use-view-memory.js';
 import { useWorldData } from './map/use-world-data.js';
 import './map/map.css';
@@ -82,6 +95,8 @@ const EMPTY_HINT_DELAY_MS = 900;
 const INSIDE_BPP = 0.5;
 /** Con los marcadores apagados: siempre el mismo arreglo, para que el mapa no rehaga sus cálculos. */
 const NO_MARKERS = [];
+/** En un mundo hecho a mano, lo que se calcula con la semilla: nada. */
+const NO_TYPES = new Set();
 
 /** El punto de partida de cada dimensión. `dim` dice cómo se llama: en el End es su centro. */
 function spawnForDim(spawn, dim) {
@@ -129,7 +144,7 @@ function EmptyState({ onNavigate }) {
 
 const worldKeyOf = (world) => `${world.id}|${world.genVersion}|${world.seed}`;
 
-export default function MapScreen({ world, settings, onNavigate, onSettingsChanged, dataVersion = 0, intent = null, onIntentDone, returnTo = null }) {
+export default function MapScreen({ world, settings, onNavigate, onSettingsChanged, onWorldsChanged, dataVersion = 0, intent = null, onIntentDone, returnTo = null }) {
   const engine = useEngineClient(Boolean(world));
   if (!world) return <EmptyState onNavigate={onNavigate} />;
   return (
@@ -138,8 +153,10 @@ export default function MapScreen({ world, settings, onNavigate, onSettingsChang
       world={world}
       settings={settings}
       onSettingsChanged={onSettingsChanged}
+      onWorldsChanged={onWorldsChanged}
       client={engine.client}
       tileStore={engine.tileStore}
+      realStore={engine.realStore}
       structures={engine.structures}
       engineError={engine.error}
       dataVersion={dataVersion}
@@ -150,8 +167,11 @@ export default function MapScreen({ world, settings, onNavigate, onSettingsChang
   );
 }
 
-function WorldMap({ world, settings, onSettingsChanged, client, tileStore, structures, engineError, dataVersion, intent: asked, onIntentDone: onAskedDone, returnTo }) {
+function WorldMap({ world: given, settings, onSettingsChanged, onWorldsChanged, client, tileStore, realStore, structures, engineError, dataVersion, intent: asked, onIntentDone: onAskedDone, returnTo }) {
   const caps = useCapabilities();
+  // Al ligar un mapa real se usa el mundo nuevo desde ya, hasta que llega el de la lista.
+  const [linked, setLinked] = useState(null);
+  const world = linked?.from === given ? linked.world : given;
   const mapRef = useRef(null);
   const bodyRef = useRef(null);
   const worldArg = useMemo(() => ({ seed: world.seed, genVersion: world.genVersion }), [world.seed, world.genVersion]);
@@ -174,8 +194,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
   const statusFilter = useStatusFilter();
   const [layers, setLayer] = useMapLayers();
   const onSlimeError = useCallback((err, retry) => fail('slimes', t('No se pudo cambiar el ajuste'), err, retry), [fail]);
-  const onTerrainError = useCallback((err, retry) => fail('terrain', t('No se pudo cambiar el ajuste'), err, retry), [fail]);
-  const [terrain, toggleTerrain] = useSettingSwitch(settings, 'showTerrain', onSettingsChanged, onTerrainError);
+  const onStyleError = useCallback((err, retry) => fail('style', t('No se pudo cambiar el ajuste'), err, retry), [fail]);
   const [slimes, toggleSlimes] = useSettingSwitch(settings, 'showSlimeChunks', onSettingsChanged, onSlimeError);
 
   const layout = useMapLayout();
@@ -197,9 +216,38 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
   /** Lugar al que se llegó por coordenadas: se señala en el mapa hasta que se elige otra cosa. */
   const [foundPoint, setFoundPoint] = useState(null);
 
+  // --- Mapa real y estilo ---------------------------------------------------------
+
+  const custom = Boolean(world.isCustomMap);
+  const real = useRealMap(world, dataVersion);
+  /** Si el mapa real trae esta dimensión. Mientras se lee su índice, se cuenta con que trae la superficie. */
+  const hasReal = real.status === 'loading' ? dim === 'overworld' : Boolean(real.index?.dims[dim]);
+  const stylePlace = { dim, real: hasReal };
+  const [style, setStyle, terrain] = useMapStyle(settings, stylePlace, onSettingsChanged, onStyleError);
+  const styles = stylesFor(stylePlace);
+  const shownReal = style === 'real' && hasReal ? real.index : null;
+  /** En un mundo hecho a mano, con el mapa real no va nada calculado debajo. */
+  const showSeed = !(custom && style === 'real');
+  /** Aquí la semilla no dice cómo es el mundo. El Nether y el End la siguen usando si no hay mapa real de ellos. */
+  const seedLies = custom && (dim === 'overworld' || hasReal);
+  const [seedStructures, toggleSeedStructures] = useSeedStructures(world.id);
+  const onlyMarked = seedLies && !seedStructures;
+  /** Donde existe el diálogo que lee una copia del mundo (RealMapDialog). */
+  const canLink = caps.localWorlds && caps.fileDialogs;
+  const [linking, setLinking] = useState(false);
+  const justLinkedRef = useRef(false);
+  const openLink = () => setLinking(true);
+  const onLinked = (updated) => {
+    setLinking(false);
+    setLinked({ from: given, world: updated });
+    justLinkedRef.current = Boolean(updated.realMap);
+    if (updated.realMap && settings?.showRealMap === false) setStyle('real');
+    onWorldsChanged?.();
+  };
+
   // --- Datos del motor ------------------------------------------------------------
 
-  const spawnState = useEngineValue(() => client?.call('spawn', { world: worldArg }, { priority: -200 }) ?? null, [client, worldArg]);
+  const spawnState = useEngineValue(() => (custom ? null : (client?.call('spawn', { world: worldArg }, { priority: -200 }) ?? null)), [client, worldArg, custom]);
   const spawnOverworld = spawnState.value;
   const spawn = useMemo(() => spawnForDim(spawnOverworld, dim), [spawnOverworld, dim]);
 
@@ -214,12 +262,42 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
 
   // La primera vez que se abre un mundo, el mapa se centra en el spawn en cuanto se conoce.
   // Después, donde lo dejaste. Mientras no se sepa dónde empezar no se guarda la vista.
-  const placedRef = useRef(Boolean(memory.view));
+  const placedRef = useRef(Boolean(memory.view) && !custom);
   useEffect(() => {
     if (!spawnOverworld || placedRef.current) return;
     placedRef.current = true;
     if (dim === 'overworld') camera.centerOn(spawnOverworld.x, spawnOverworld.z);
   }, [spawnOverworld, dim, camera]);
+
+  // Uno hecho a mano no tiene spawn: la primera vez que se ve con su mapa real se muestra todo; después se
+  // abre donde lo dejaste, si ahí hay algo. Al acabar de ponerle uno a cualquier mundo, también todo.
+  const realHere = real.index?.dims[dim] ? { index: real.index, dim } : null;
+  const showWholeMap = () => camera.fit(realCorners(realHere), { padding: 24, ...(sheet === 'peek' && { coverBottom: 0 }) });
+  /** Lo mismo, si en el centro de la vista no hay nada de él: puede asomarse apenas por una esquina. */
+  const findRealMap = () => {
+    const rect = mapRef.current?.getRect();
+    if (rect && !realIsAt(realHere, { x: (rect.x0 + rect.x1) / 2, z: (rect.z0 + rect.z1) / 2 })) showWholeMap();
+  };
+  const measured = Boolean(viewInfo);
+  const checkedMapRef = useRef(null);
+  useEffect(() => {
+    if (!measured || real.status === 'loading') return;
+    if (custom) placedRef.current = true;
+    if (!realHere || checkedMapRef.current === realHere.index.id) return;
+    checkedMapRef.current = realHere.index.id;
+    const firstTime = memory.seeReal();
+    if (justLinkedRef.current || (custom && firstTime)) showWholeMap();
+    else if (custom) findRealMap();
+    justLinkedRef.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [custom, measured, real]);
+
+  const goHome = () => {
+    if (custom && realHere) showWholeMap();
+    else if (spawn) camera.centerOn(spawn.x, spawn.z);
+    else if (custom) camera.centerOn(0, 0);
+  };
+  const homeLabel = !custom ? undefined : realHere ? t('Centrar en el mapa') : t('Centrar en el origen');
   const onViewChange = (view) => {
     setViewInfo(view);
     if (placedRef.current) memory.remember(dim, view);
@@ -242,7 +320,10 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
   // --- Lo que se dibuja ---------------------------------------------------------------
 
   const bpp = viewInfo?.bpp ?? DEFAULT_BPP;
-  const active = useMemo(() => activeTypesFor(typesHere, enabled, bpp), [typesHere, enabled, bpp]);
+  const active = useMemo(() => {
+    const types = activeTypesFor(typesHere, enabled, bpp);
+    return onlyMarked ? { ...types, predicted: NO_TYPES, farTypes: NO_TYPES, tooFar: false } : types;
+  }, [typesHere, enabled, bpp, onlyMarked]);
   const onStructuresError = useCallback(
     (err, retry) =>
       fail('structures', t('No se pudieron calcular las estructuras de una parte del mapa'), err, () => {
@@ -252,8 +333,8 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     [fail, closeAlert],
   );
   const onTileError = useCallback(
-    (err) =>
-      fail('tiles', t('No se pudo calcular una parte del mapa'), err, () => {
+    (err, layer) =>
+      fail('tiles', layer === 'real' ? t('No se pudo dibujar una parte del mapa real') : t('No se pudo calcular una parte del mapa'), err, () => {
         closeAlert('tiles');
         mapRef.current?.retryTiles();
       }),
@@ -519,7 +600,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
         ? `${typeInfo(selectedItem.type).label} · ${selectedItem.orphan ? t('Huérfana') : statusLabel(selectedItem.status)}`
         : selectedMarker
           ? t('Mi marcador · {name}', { name: selectedMarker.name })
-          : zoneSummary({ items: zoneItems, farTypes: active.farTypes, progress });
+          : zoneSummary({ items: zoneItems, farTypes: active.farTypes, progress, onlyMarked });
 
   // --- Guardar ------------------------------------------------------------------------
 
@@ -650,6 +731,9 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
           const s = spawnForDim(spawnOverworld, next);
           v = { cx: (s?.x ?? 0) + 0.5, cz: (s?.z ?? 0) + 0.5, bpp: cur.bpp };
         }
+        // La primera vez en una dimensión de un mundo hecho a mano: el centro de lo que hay.
+        const saved = custom ? real.index?.dims[next] : null;
+        if (saved) v = { cx: (saved.x0 + saved.x1) / 2, cz: (saved.z0 + saved.z1) / 2, bpp: cur.bpp };
       }
       if (v) camera.setView(v);
       if (next !== dim) {
@@ -660,7 +744,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dim, spawnOverworld, camera, select, closeMenus, changeToolDim],
+    [dim, spawnOverworld, custom, real.index, camera, select, closeMenus, changeToolDim],
   );
 
   const showType = (type) => {
@@ -705,7 +789,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
 
   // Lo que pidió otra pantalla al abrir el mapa, o la búsqueda (map-intent.mjs). Se hace una vez, cuando ya se
   // sabe dónde está la vista y, para buscar una estructura, cuáles calcula el motor aquí.
-  const placed = Boolean(viewInfo) && Boolean(memory.view || spawnOverworld || spawnState.error);
+  const placed = measured && (custom ? real.status !== 'loading' : Boolean(memory.view || spawnOverworld || spawnState.error));
   const typesReady = typesState.value?.dim === dim;
   // Con el motor o la base caídos no se puede: se suelta. Si se quedara esperando, regresaría a
   // su dimensión a cada rato o se haría solo mucho después.
@@ -734,11 +818,23 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
       }
     }
     onIntentDone?.();
+    if (intent.type === 'layer' && intent.layer === 'real' && !hasReal) {
+      askForReal();
+      return;
+    }
     runIntent(intent);
     const said = intentNotice(intent, world.genVersion);
     if (said) setNotice(said);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [intent, intentStuck, placed, data.ready, dim, typesReady]);
+
+  /** Se pidió ver el mapa real y este mundo no tiene, o no está en este dispositivo. */
+  function askForReal() {
+    if (canLink) openLink();
+    else if (world.realMap) setNotice(t('El mapa real de este mundo todavía no está en este dispositivo.'));
+    else if (caps.sync) setNotice(t('El mapa real se agrega con la app de la PC y llega aquí solo, con la sincronización.'));
+    else setNotice(t('El mapa real no se puede ver en la versión web, solo en la app de la PC y en la de Android.'));
+  }
 
   function runIntent(asked) {
     switch (asked.type) {
@@ -762,7 +858,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
         setGoTo(centerOfView());
         break;
       case 'spawn':
-        if (spawn) camera.centerOn(spawn.x, spawn.z);
+        goHome();
         break;
       case 'search':
         setSearchAsk({ text: asked.text ?? '', key: Date.now() });
@@ -771,8 +867,9 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
         setFilterKey((n) => n + 1);
         break;
       case 'layer':
-        if (asked.layer === 'terrain') {
-          if (!terrain) toggleTerrain();
+        if (asked.layer === 'terrain' || asked.layer === 'real') {
+          if (style !== asked.layer) setStyle(asked.layer);
+          if (asked.layer === 'real' && realHere) findRealMap();
         } else if (asked.layer !== 'slimes') setLayer(asked.layer, true);
         else {
           if (!slimes) toggleSlimes();
@@ -813,6 +910,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     worldMarkers,
     me: here.me,
     spawn: spawnOverworld,
+    doubt: seedLies ? seedDoubt() : null,
     centerOfView,
     onDim: (next, p) => switchDim(next, p && viewAt(p)),
     onShowPoints: (next, points) => {
@@ -840,23 +938,18 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
   const closeMarkerDialog = useCallback(() => setMarkerDialog(null), []);
   const closePasteList = useCallback(() => setPasteList(null), []);
   const closeGoTo = useCallback(() => setGoTo(null), []);
+  const closeLink = useCallback(() => setLinking(false), []);
   const closePointMenu = useCallback(() => setPointMenu(null), []);
   const closeToolsMenu = useCallback(() => setToolsMenu(null), []);
 
   // Capas que no son estructuras, en el mismo panel de filtros.
   const filterExtras = [
     { key: 'markers', label: t('Mis marcadores'), on: layers.markers, icon: <MarkerShape width={22} height={26} />, onToggle: () => setLayer('markers') },
-    { key: 'spawn', label: dim === 'end' ? t('Centro del End') : t('Spawn'), on: layers.spawn, icon: <Icon name="spawn" size={24} />, onToggle: () => setLayer('spawn') },
+    ...(custom && dim !== 'end'
+      ? []
+      : [{ key: 'spawn', label: dim === 'end' ? t('Centro del End') : t('Spawn'), on: layers.spawn, icon: <Icon name="spawn" size={24} />, onToggle: () => setLayer('spawn') }]),
     ...(dim === 'overworld'
       ? [
-          {
-            key: 'terrain',
-            label: t('Relieve'),
-            on: terrain,
-            icon: <PixelIcon rows={LAYER_PIXEL_ICONS.terrain} size={32} />,
-            hint: t('Montañas y costas'),
-            onToggle: toggleTerrain,
-          },
           {
             key: 'slimes',
             label: t('Chunks de slimes'),
@@ -870,8 +963,8 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
     { key: 'grid', label: t('Cuadrícula'), on: layers.grid, icon: <Icon name="grid" size={24} />, hint: t('Con coordenadas'), onToggle: () => setLayer('grid') },
   ];
   const zoneTypeFilter = useMemo(
-    () => ({ types: typesHere, enabled, farTypes: active.farTypes, onToggle: typeChoices.toggle }),
-    [typesHere, enabled, active.farTypes, typeChoices.toggle],
+    () => ({ types: typesHere, enabled, farTypes: active.farTypes, onlyMarked, onToggle: typeChoices.toggle }),
+    [typesHere, enabled, active.farTypes, onlyMarked, typeChoices.toggle],
   );
 
   // Con el panel de abajo va fuera del mapa: adentro, el panel lo taparía (map.css).
@@ -901,7 +994,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
             worldId={world.id}
             genVersion={world.genVersion}
             dim={dim}
-            scope={{ types: typesHere, enabled, farTypes: active.farTypes, items: zoneItems, center }}
+            scope={{ types: typesHere, enabled, farTypes: active.farTypes, items: zoneItems, center, onlyMarked }}
             onPick={onSearchPick}
             onShowType={showType}
             onDo={setFound}
@@ -911,12 +1004,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
         }
         onAddMarker={() => setMarkerDialog({ ...centerOfView(), y: null })}
       />
-      {world.isCustomMap && (
-        <p className="map-banner" role="note">
-          <Icon name="warning" size={16} />
-          {t('Este mundo viene de un mapa descargado: las estructuras predichas pueden no estar donde dice el mapa.')}
-        </p>
-      )}
+      <MapBanner custom={custom} real={real} on={settings?.showRealMap !== false} canLink={canLink} onLink={openLink} />
       <MapAlerts alerts={[...(markAlert ? [markAlert] : []), ...alerts.map((a) => ({ ...a, onClose: () => closeAlert(a.id) }))]} />
       {returnTo && (
         <button type="button" className="map-return" onClick={returnTo.onReturn}>
@@ -932,6 +1020,10 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
             world={worldArg}
             dim={dim}
             tileStore={tileStore}
+            realStore={realStore}
+            realMap={shownReal}
+            readRealTile={readRealTile}
+            showSeed={showSeed}
             initialView={memory.view ?? { cx: 0.5, cz: 0.5, bpp: DEFAULT_BPP }}
             items={shownItems}
             markers={shownMarkers}
@@ -942,10 +1034,11 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
             showChunkGrid={Boolean(settings?.showChunkGrid)}
             showGridLines={layers.grid}
             showSlimeChunks={slimes && dim === 'overworld'}
-            showTerrain={terrain && dim === 'overworld'}
+            showTerrain={terrain}
             onViewChange={onViewChange}
             onTileError={onTileError}
-            onCenterSpawn={() => spawn && camera.centerOn(spawn.x, spawn.z)}
+            onCenterSpawn={goHome}
+            homeLabel={homeLabel}
             onGoTo={() => setGoTo(centerOfView())}
             onSnapshot={canSnapshot ? saveSnapshot : undefined}
             measure={toolSession.measure}
@@ -965,7 +1058,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
             }}
             menuPoint={pointMenu}
             touch={isTouch()}
-            label={t('Mapa de la semilla · {dimension}', { dimension: DIM_LABELS()[dim] })}
+            label={shownReal ? t('Mapa real · {dimension}', { dimension: DIM_LABELS()[dim] }) : t('Mapa de la semilla · {dimension}', { dimension: DIM_LABELS()[dim] })}
           >
             <StructureFilter
               sections={sections}
@@ -976,6 +1069,12 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
               onHideAll={typeChoices.hideAll}
               extras={filterExtras}
               gridOn={layers.grid}
+              stylePicker={
+                styles.length > 1 && (
+                  <MapStylePicker styles={styles} value={style} onChange={setStyle} readAt={hasReal ? world.realMap.readAt : null} onUpdate={canLink ? openLink : undefined} />
+                )
+              }
+              seed={seedLies ? { on: seedStructures, onToggle: toggleSeedStructures } : null}
               openKey={filterKey}
               emptyHint={nothingInView && center ? emptyViewHint({ dim, bpp, center }) : null}
               onFind={(type) => setFound(findIntent({ kind: 'structure', id: type, dim }))}
@@ -1087,6 +1186,7 @@ function WorldMap({ world, settings, onSettingsChanged, client, tileStore, struc
           onClose={closeGoTo}
         />
       )}
+      <RealMapDialog world={linking ? world : null} onClose={closeLink} onLinked={onLinked} />
       {pasteList && <PasteListDialog text={pasteList.text} dim={dim} markers={worldMarkers} onSave={savePasted} onClose={closePasteList} />}
     </div>
   );

@@ -181,17 +181,19 @@ export function tileKey(worldKey, dim, scale, tx, tz) {
 }
 
 /**
- * Rectángulo del cuadro en píxeles del dispositivo, redondeado por borde para que
+ * Un área de bloques en píxeles del dispositivo, redondeada por borde para que
  * cuadros vecinos compartan el mismo borde y no queden rayas entre ellos.
  */
-export function tileScreenRect(view, scale, tx, tz, dpr = 1) {
-  const r = tileRect(scale, tx, tz);
-  const a = worldToScreen(view, r.x0, r.z0);
-  const b = worldToScreen(view, r.x1, r.z1);
+export function rectOnScreen(view, rect, dpr = 1) {
+  const a = worldToScreen(view, rect.x0, rect.z0);
+  const b = worldToScreen(view, rect.x1, rect.z1);
   const x = Math.round(a.sx * dpr);
   const y = Math.round(a.sy * dpr);
   return { x, y, w: Math.round(b.sx * dpr) - x, h: Math.round(b.sy * dpr) - y };
 }
+
+/** Lo mismo, para un cuadro. */
+export const tileScreenRect = (view, scale, tx, tz, dpr = 1) => rectOnScreen(view, tileRect(scale, tx, tz), dpr);
 
 /**
  * Más cuadros de estructuras que esto en pantalla y no se piden. Una pantalla 4K completa ocupa

@@ -40,6 +40,10 @@ Requires Android 8 or newer, with Chrome (or Android System WebView) up to date.
 
 Biomes of the Overworld, the Nether and the End, with the structures of each one: villages, temples, igloos, ocean monuments, woodland mansions, ruined portals, trial chambers, ancient cities, strongholds, Nether fortresses, bastion remnants, end cities and more. Move around, zoom in, jump to coordinates or search. In *Filters* you choose which structures to show, your markers, slime chunks, a **coordinate grid** and the **terrain**: mountains and valleys with shading, more accurate coastlines and the approximate height under the cursor.
 
+### Shows what a custom world really looks like
+
+In a world made with WorldPainter or downloaded from the internet, the seed does not tell what the terrain is like. If you have a copy on your PC (the one in the game, another folder or an `.mcworld` file), the app reads how it looks from above, block by block and with its buildings, and uses that **real map** in the world you choose, even if you play it on Xbox or in a Realm. You can delete the copy afterwards, and the map reaches your phone by itself through sync. The app tells you when a world on your PC is one of these.
+
 ### Keeps track of every structure
 
 ![Panel of a village with its status and notes](docs/screenshots/estructura.png)
@@ -90,7 +94,7 @@ Made for Bedrock Edition and adjusted to the version of your world:
 
 - **Automatic backups (Windows):** daily by default, to the folder you choose. If the PC has OneDrive, it uses that folder. It keeps the last 30 copies, and you can restore any of them, also on another PC.
 - **One world in a file (Windows):** export a world to an `.atlas.json` file and share it with a friend, who can merge it with theirs without losing anything.
-- **PC and phone with the same data:** in *Settings → Sync*, tap *Connect with Google* and use the same account on both. If you prefer another cloud, choose the same shared folder on both instead, for example one from OneDrive. Worlds, markers and checked structures travel between them, and so does what you delete.
+- **PC and phone with the same data:** in *Settings → Sync*, tap *Connect with Google* and use the same account on both. If you prefer another cloud, choose the same shared folder on both instead, for example one from OneDrive. Worlds with their real map, markers and checked structures travel between them, and so does what you delete.
 
 This covers what you write down in the app, not your Minecraft worlds themselves.
 
@@ -103,7 +107,7 @@ Each world stays pinned to the version its map is calculated with: updating the 
 
 ### What the phone app does not have
 
-The Android app has the same map, tools, markers, guides and sync. Backups to a folder, map snapshots, finding worlds on the device, `.atlas.json` files and automatic updates are only on Windows.
+The Android app has the same map, tools, markers, guides and sync. Backups to a folder, map snapshots, finding worlds on the device, reading the real map from a copy, `.atlas.json` files and automatic updates are only on Windows.
 
 ## How reliable the map is
 

@@ -1,6 +1,7 @@
 // Filtros del mapa: un botón arriba a la izquierda ("Filtros · 14 de 18 tipos") que
-// abre un panel con un botón por tipo de estructura de esta dimensión (ícono y nombre) y
-// otros para mis marcadores, el spawn, los chunks de slimes y la cuadrícula.
+// abre un panel con el estilo del mapa (MapStylePicker), un botón por tipo de estructura de esta
+// dimensión (ícono y nombre) y otros para mis marcadores, el spawn, los chunks de slimes y la
+// cuadrícula. En un mundo hecho a mano, uno más prende las estructuras que se calculan con la semilla.
 // El panel no tapa el mapa todo el tiempo: se cierra con Esc, con la X, tocando afuera o con
 // el botón Atrás del teléfono. Estilos en map-filters.css.
 
@@ -55,16 +56,19 @@ export function ToggleTile({ icon, label, on, hint, count, title, warn, onClick,
  *   onHideAll: (types: string[]) => void,
  *   extras: { key: string, label: string, on: boolean, icon: import('react').ReactNode, hint?: string|null, onToggle: () => void }[],
  *   gridOn?: boolean,
+ *   stylePicker?: import('react').ReactNode,
+ *   seed?: { on: boolean, onToggle: () => void }|null,
  *   emptyHint?: ReturnType<typeof import('../../map/type-filter.mjs').emptyViewHint>|null,
  *   onFind?: (type: string) => void,
  *   openKey?: number,
  * }} props
  * openKey: al subir, abre el panel (lo pide otra pantalla: map-intent.mjs).
+ * seed: en un mundo hecho a mano, si se ven las estructuras que se calculan con la semilla.
  * emptyHint: qué hacer si no hay ninguna estructura a la vista (se dice junto al botón).
  * onFind: busca el más cercano de un tipo.
  * Con la cuadrícula prendida (gridOn) el botón se corre para no tapar sus etiquetas.
  */
-export default function StructureFilter({ sections, enabled, farTypes, onToggleType, onShowAll, onHideAll, extras, gridOn = false, emptyHint = null, onFind, openKey = 0 }) {
+export default function StructureFilter({ sections, enabled, farTypes, onToggleType, onShowAll, onHideAll, extras, gridOn = false, stylePicker = null, seed = null, emptyHint = null, onFind, openKey = 0 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const buttonRef = useRef(null);
@@ -125,7 +129,7 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
         >
           <Icon name="filter" size={26} art={32} />
           <span className="map-filter-btn-label">{t('Filtros')}</span>
-          {types.length > 0 && (
+          {types.length > 0 && !(seed && !seed.on) && (
             <span className="map-filter-btn-count">
               {tnRich(types.length, '{shown} de {n}<unit> tipo</unit>', '{shown} de {n}<unit> tipos</unit>', { shown }, { unit: (inner) => <span className="map-filter-btn-unit">{inner}</span> })}
             </span>
@@ -151,6 +155,19 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
               <Icon name="close" size={18} />
             </button>
           </div>
+
+          {stylePicker}
+
+          {seed && (
+            <ToggleTile
+              icon={<StructureIcon type="village" size={32} />}
+              label={t('Estructuras calculadas con la semilla')}
+              on={seed.on}
+              hint={seed.on ? t('Este mundo no salió de su semilla: pueden no existir.') : t('Este mundo no salió de su semilla: solo se ven las que ya marcaste.')}
+              warn
+              onClick={seed.onToggle}
+            />
+          )}
 
           {types.length > 0 ? (
             <div className="map-filter-actions">

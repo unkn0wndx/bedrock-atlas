@@ -29,3 +29,12 @@ test('si unas se cuentan y otras no, no se suman', () => {
   assert.equal(zoneTitle(z), 'En esta zona: 2 estructuras, 1 estructura que ya marcaste y 1 marcador');
   assert.equal(zoneSummary({ ...z, progress: { checked: 1, total: 2 } }), 'En esta zona: 2 estructuras · 1 de 2 revisadas');
 });
+
+test('en un mundo hecho a mano solo cuentan las que ya marcaste, sin progreso', () => {
+  const z = { ...zone(items('village', 2), [], 1), onlyMarked: true };
+  assert.equal(zoneTitle(z), 'En esta zona: 2 estructuras que ya marcaste y 1 marcador');
+  assert.equal(zoneSummary({ ...z, progress: none }), 'En esta zona: 2 estructuras que ya marcaste');
+  assert.equal(zoneTitle({ ...z, items: [], markers: [] }), 'En esta zona: todavía no marcas nada');
+  assert.equal(zoneSummary({ ...z, items: [], progress: none }), 'En esta zona: todavía no marcas nada');
+  assert.equal(canCount(none, new Set(), true), false);
+});

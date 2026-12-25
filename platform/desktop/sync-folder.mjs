@@ -6,13 +6,16 @@
 
 import { randomUUID } from 'node:crypto';
 import { readFileSync, readdirSync, renameSync, statSync, unlinkSync, watch, writeFileSync } from 'node:fs';
+import { open, readFile, readdir, rename, stat, unlink } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import {
+  MAP_FILE_TIMEOUT_MS,
   NEWER_FORMAT,
   SYNC_FILE_MAX_BYTES,
   deviceIdFromFileName,
   isDeviceId,
+  isMapIndexName,
   onePerDevice,
   parseSyncFile,
   syncFileName,
@@ -212,17 +215,118 @@ export async function writeOwnFile(folder, deviceId, text, { retries = WRITE_RET
   }
 }
 
+// ---------------------------------------------------------------- datos de los mapas reales
+
+const mapFolderError = (message, code, cause) => Object.assign(new Error(message, { cause }), { friendly: true, code });
+
+/** El error de un archivo de un mapa real, con los códigos que entiende core/sync/real-map-sync.mjs. */
+function mapFileError(error, action) {
+  if (isLocked(error)) return mapFolderError(BUSY(), 'LOCKED', error);
+  if (action === 'write') return mapFolderError(folderError(error, 'write').message, null, error);
+  return mapFolderError(t('No se pudo leer el archivo. Se vuelve a intentar solo.'), isGone(error) ? 'NOT_FOUND' : null, error);
+}
+
+/** Una carpeta de red o de la nube puede no contestar nunca: se deja de esperar, para intentar otra vez después. */
+async function inTime(promise, limitMs) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(mapFolderError(t('La carpeta de sincronización tardó demasiado en responder. Se vuelve a intentar solo.'), 'TIMEOUT')), limitMs);
+    timer.unref();
+  });
+  try {
+    return await Promise.race([promise, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Como replaceFile, sin detener la app mientras el disco trabaja: estos archivos pesan casi 3 MB. */
+async function replaceLargeFile(target, text) {
+  const tmp = `${target}.tmp`;
+  try {
+    const file = await open(tmp, 'w');
+    try {
+      await file.writeFile(text, 'utf8');
+      await file.sync().catch((error) => {
+        if (['EIO', 'ENOSPC'].includes(error?.code)) throw error; // en algunas carpetas de red no se puede (flush.mjs)
+      });
+    } finally {
+      await file.close();
+    }
+    await rename(tmp, target);
+  } catch (error) {
+    await unlink(tmp).catch(() => {});
+    throw error;
+  }
+}
+
 /**
- * Avisa cuando cambia el archivo de otro dispositivo. Es solo una pista (en carpetas de red o
- * de la nube puede no avisar): la revisión cada pocos minutos sigue igual.
+ * La carpeta, para pasar los datos de los mapas reales (core/sync/real-map-sync.mjs). Con lecturas y escrituras
+ * que no detienen la app. No crea la carpeta: si falta, es un error.
+ * @param {string} folder
+ * @param {{ retries?: readonly number[], limitMs?: number }} [options] esperas entre intentos de escribir, y cuánto esperar cada archivo (ms)
+ * @returns {import('../../core/sync/real-map-sync.mjs').MapPlace}
+ */
+export function createMapFolder(folder, { retries = WRITE_RETRIES.normal, limitMs = MAP_FILE_TIMEOUT_MS } = {}) {
+  /** Uno vacío es como si no estuviera: así se manda otra vez. */
+  async function describe(name) {
+    try {
+      const st = await stat(join(folder, name));
+      return st.isFile() && st.size > 0 ? { name, size: st.size, lastModified: st.mtimeMs } : null;
+    } catch (error) {
+      return isGone(error) ? null : { name, size: 0, lastModified: 0 }; // está, pero no se sabe más
+    }
+  }
+
+  async function write(target, text) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await replaceLargeFile(target, text);
+      } catch (error) {
+        if (!isLocked(error) || attempt >= retries.length) throw mapFileError(error, 'write');
+        await sleep(retries[attempt]);
+      }
+    }
+  }
+
+  return {
+    mayLag: true,
+    list: async () => {
+      const names = await inTime(readdir(folder), limitMs).catch((error) => {
+        throw error.friendly ? error : mapFolderError(folderError(error, 'read').message, null, error);
+      });
+      // De los archivos de los dispositivos basta con el nombre: es para saber de quién hay.
+      const devices = names.filter((name) => name.startsWith('atlas-sync-')).map((name) => ({ name, size: 0, lastModified: 0 }));
+      const maps = await Promise.all(names.filter((name) => name.startsWith('atlas-map-')).map(describe));
+      return [...devices, ...maps.filter((f) => f !== null)];
+    },
+    read: (name) =>
+      inTime(readFile(join(folder, name), 'utf8'), limitMs).catch((error) => {
+        throw error.friendly ? error : mapFileError(error, 'read');
+      }),
+    write: (name, text) => inTime(write(join(folder, name), text), limitMs),
+    remove: async ({ name }) => {
+      await unlink(join(folder, name)).catch((error) => {
+        if (!isGone(error)) throw mapFileError(error, 'write');
+      });
+    },
+  };
+}
+
+// ---------------------------------------------------------------- mirar la carpeta
+
+/**
+ * Avisa cuando cambia el archivo de otro dispositivo o termina de llegar un mapa real. Es solo una pista (en
+ * carpetas de red o de la nube puede no avisar): la revisión cada pocos minutos sigue igual.
  * @returns {{ stop: () => void }|null} null si no se pudo mirar (la carpeta no está)
  */
 export function watchOtherDevices(folder, ownDeviceId, onChange, onLost = () => {}) {
   let watcher;
   try {
     watcher = watch(folder, { persistent: false }, (_event, name) => {
-      const id = deviceIdFromFileName(name ? String(name) : '');
-      if (id && id !== ownDeviceId) onChange();
+      const file = name ? String(name) : '';
+      const id = deviceIdFromFileName(file);
+      if (id ? id !== ownDeviceId : isMapIndexName(file)) onChange();
     });
   } catch {
     return null;

@@ -41,6 +41,7 @@ export const HOST_TIMEOUT_MS = 90_000;
 
 /**
  * Del lado del Worker: `call(op, ...args)` manda el pedido y espera la respuesta;
+ * `call.within(ms)` es lo mismo con otro tiempo límite, para los archivos grandes;
  * `receive(msg)` entrega las respuestas (devuelve true si el mensaje era una).
  * @param {(msg: any) => void} post   self.postMessage
  */
@@ -49,14 +50,14 @@ export function createHostClient(post, { timeoutMs = HOST_TIMEOUT_MS, setTimer =
   /** @type {Map<number, { resolve: (v: any) => void, reject: (e: Error) => void, timer: any }>} */
   const pending = new Map();
 
-  function call(op, ...args) {
+  function send(limitMs, op, args) {
     if (!HOST_OPS.includes(op)) return Promise.reject(new Error(t('Operación desconocida: {op}', { op })));
     return new Promise((resolve, reject) => {
       const id = nextId++;
       const timer = setTimer(() => {
         pending.delete(id);
         reject(hostError({ message: t('El teléfono tardó demasiado en responder. Se vuelve a intentar solo.'), code: 'TIMEOUT' }));
-      }, timeoutMs);
+      }, limitMs);
       pending.set(id, { resolve, reject, timer });
       try {
         post({ kind: 'host', id, op, args });
@@ -67,6 +68,10 @@ export function createHostClient(post, { timeoutMs = HOST_TIMEOUT_MS, setTimer =
       }
     });
   }
+
+  const call = Object.assign((/** @type {string} */ op, /** @type {any[]} */ ...args) => send(timeoutMs, op, args), {
+    within: (/** @type {number} */ ms) => (/** @type {string} */ op, /** @type {any[]} */ ...args) => send(ms, op, args),
+  });
 
   function receive(msg) {
     if (msg?.kind !== 'host-reply') return false;
@@ -84,19 +89,32 @@ export function createHostClient(post, { timeoutMs = HOST_TIMEOUT_MS, setTimer =
 
 /**
  * La carpeta de sincronización (FolderPort de core/sync/folder-port.mjs) sobre `call` de createHostClient.
- * @param {(op: string, ...args: any[]) => Promise<any>} call
+ * No tiene `remove`: el plugin no borra archivos sueltos.
+ * @param {((op: string, ...args: any[]) => Promise<any>) & { within?: (ms: number) => (op: string, ...args: any[]) => Promise<any> }} call
  * @returns {import('../../core/sync/folder-port.mjs').FolderPort}
  */
 export function createFolderPort(call) {
+  let last = Promise.resolve();
+  /**
+   * El plugin hace una operación a la vez. El turno se espera aquí para que el tiempo límite no empiece a
+   * contar mientras pasa el archivo de un mapa real, que puede tardar.
+   */
+  function inTurn(fn) {
+    const run = last.then(fn);
+    last = run.catch(() => {});
+    return run;
+  }
+  const allowing = ({ timeoutMs } = /** @type {{ timeoutMs?: number }} */ ({})) => (timeoutMs && call.within ? call.within(timeoutMs) : call);
+
   return {
     access: async (uri) => (await call('access', uri)) === true,
-    describe: (uri) => call('describe', uri),
+    describe: (uri) => inTurn(() => call('describe', uri)),
     list: async (uri) => {
-      const files = await call('list', uri);
+      const files = await inTurn(() => call('list', uri));
       return Array.isArray(files) ? files : [];
     },
-    read: async (uri, name, id = null) => String(await call('read', uri, name, id)),
-    write: (uri, name, text) => call('write', uri, name, text),
+    read: async (uri, name, id = null, options = undefined) => String(await inTurn(() => allowing(options)('read', uri, name, id))),
+    write: (uri, name, text, options = undefined) => inTurn(() => allowing(options)('write', uri, name, text)),
     forget: async (uri) => {
       await call('forget', uri);
     },

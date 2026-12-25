@@ -9,6 +9,7 @@ import { calmBehavior } from '../../components/calm-scroll.js';
 import Icon from '../../components/Icon.jsx';
 import WorldThumbnail from '../../components/WorldThumbnail.jsx';
 import { AddWorldForm } from '../dialogs/AddWorldDialog.jsx';
+import RealMapDialog from '../dialogs/RealMapDialog.jsx';
 import FeatureIcon from '../guide/FeatureIcon.jsx';
 import { FirstInstallNotice } from './WebNotices.jsx';
 import { perLanguage, t } from '../../../../core/i18n/index.mjs';
@@ -42,12 +43,17 @@ function FoundWorlds({ headingRef, genVersions, busy, setBusy, onAdded }) {
   const [found, setFound] = useState(null);
   const [error, setError] = useState(null);
   const [adding, setAdding] = useState(null);
+  const [handMade, setHandMade] = useState(null); // { world, path }: ya agregado, falta leer su mapa real
 
   useEffect(() => {
     let alive = true;
+    const show = (list) => alive && setFound(list.filter((d) => d.seed && !d.error && !d.alreadyAdded));
+    // Enseguida, la lista; ver cuáles están hechos a mano tarda unos segundos más.
     atlas.worlds
       .detectLocal({ sizes: false })
-      .then((list) => alive && setFound(list.filter((d) => d.seed && !d.error && !d.alreadyAdded)))
+      .then(show)
+      .then(() => atlas.worlds.detectLocal())
+      .then(show)
       .catch((err) => alive && setError(err.message));
     return () => {
       alive = false;
@@ -67,7 +73,8 @@ function FoundWorlds({ headingRef, genVersions, busy, setBusy, onAdded }) {
         sourceFolder: d.sourceFolder,
         isCustomMap: !!d.isCustomMap,
       });
-      await onAdded(world);
+      if (d.isCustomMap && !world.realMap) setHandMade({ world, path: d.sourceFolder }); // el de su semilla no le sirve
+      else await onAdded(world);
     } catch (err) {
       setError(t('No se pudo agregar: {message}', { message: err.message }));
       setAdding(null);
@@ -99,6 +106,7 @@ function FoundWorlds({ headingRef, genVersions, busy, setBusy, onAdded }) {
               <span className="home-row-text">
                 <span className="strong">{d.name || t('Mundo sin nombre')}</span>
                 <span className="home-row-meta">{d.gameVersion ? `Bedrock ${d.gameVersion}` : t('Semilla {seed}', { seed: d.seed })}</span>
+                {d.isCustomMap && <span className="home-row-meta">{t('Hecho a mano: al agregarlo, la app lee también su mapa real.')}</span>}
               </span>
               <button type="button" className="btn" aria-label={t('Agregar {name}', { name: d.name || t('Mundo sin nombre') })} disabled={busy} onClick={() => add(d)}>
                 {adding === d.sourceFolder ? t('Agregando…') : t('Agregar')}
@@ -108,6 +116,8 @@ function FoundWorlds({ headingRef, genVersions, busy, setBusy, onAdded }) {
         </ul>
       )}
       {found?.length > MAX_FOUND && <p className="muted">{t('Y {count} más, en Mis mundos.', { count: found.length - MAX_FOUND })}</p>}
+      {/* Con mapa real o sin él, el mundo ya se agregó: al cerrar se abre su mapa. */}
+      <RealMapDialog world={handMade?.world ?? null} path={handMade?.path} onClose={() => onAdded(handMade.world)} onLinked={onAdded} />
     </section>
   );
 }

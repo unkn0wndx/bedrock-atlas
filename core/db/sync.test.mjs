@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { buildSyncFile, parseSyncFile, planSync, serializeSyncFile } from '../sync/index.mjs';
+import { referenceOf } from '../real-map/format.mjs';
 import { createRepositories, migrate } from './index.mjs';
+import { SIZE, smallIndex } from './real-map.test-helper.mjs';
 
 const DEVICES = ['aaaaaaaa-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002'];
 
@@ -114,12 +116,57 @@ test('la plataforma del mundo viaja, y otro cambio más nuevo de un archivo viej
   assert.deepEqual([got.name, got.platform], ['Renombrado', 'playstation']);
 });
 
+test('el mapa real de un mundo viaja solo como referencia; quitarlo también, y una versión vieja no lo borra', () => {
+  const pc = open('2026-12-22T12:00:00.000Z');
+  const phone = open('2026-12-22T13:00:00.000Z');
+  const reference = referenceOf(smallIndex(), SIZE);
+  const w = pc.repos.worlds.add({ name: 'Mundo de prueba', seed: '4242', platform: 'xbox', genVersion: '1.21.60' });
+  syncInto(phone, pc);
+  pc.repos.worlds.setRealMap(w.id, reference);
+  const plan = syncInto(phone, pc);
+  assert.deepEqual([plan.changed, plan.summary.worlds], [true, 1], 'la interfaz tiene que volver a leer el mundo');
+  assert.deepEqual(phone.repos.worlds.get(w.id), pc.repos.worlds.get(w.id));
+  assert.deepEqual([syncInto(phone, pc).hasWork, syncInto(pc, phone).hasWork], [false, false]);
+
+  // Así publica el mundo la 0.10.0: sin el mapa real, y más nuevo.
+  const old = pc.repos.sync.exportState();
+  old.worlds = old.worlds.map(({ realMap, realMapAt, ...rest }) => ({ ...rest, name: 'Renombrado', updatedAt: '2026-12-22T20:00:00.000Z' }));
+  pc.repos.sync.applyPlan(planSync({ local: pc.repos.sync.exportState(), remotes: [{ deviceId: DEVICES[1], state: old }], now: pc.at() }));
+  const got = pc.repos.worlds.get(w.id);
+  assert.deepEqual([got.name, got.realMap], ['Renombrado', reference]);
+
+  phone.repos.worlds.setRealMap(w.id, null);
+  syncInto(pc, phone);
+  assert.equal(pc.repos.worlds.get(w.id).realMap, null);
+  assert.equal(syncInto(phone, pc).worlds.update[0]?.realMap ?? null, null);
+  assert.equal(phone.repos.worlds.get(w.id).realMap, null);
+});
+
+test('ligar un mapa real después de que otro dispositivo borró el mundo lo trae de vuelta', () => {
+  const pc = open('2026-12-22T12:00:00.000Z');
+  const phone = open('2026-12-22T13:00:00.000Z');
+  const w = pc.repos.worlds.add({ name: 'Mundo de prueba', seed: '4242', platform: 'xbox', genVersion: '1.21.60' });
+  syncInto(phone, pc);
+  phone.repos.worlds.remove(w.id);
+  const late = createRepositories(pc.db, { now: () => new Date('2026-12-22T18:00:00.000Z') });
+  late.worlds.setRealMap(w.id, referenceOf(smallIndex(), SIZE));
+  syncInto(pc, phone);
+  syncInto(phone, pc);
+  for (const { repos } of [pc, phone]) assert.equal(repos.worlds.get(w.id).realMap.name, 'Copia de prueba');
+  // Y borrarlo después gana, aunque lo último haya sido ligar el mapa.
+  phone.repos.worlds.remove(w.id);
+  syncInto(pc, phone);
+  assert.equal(pc.repos.worlds.get(w.id), null);
+});
+
 test('juntar dos mundos que eran el mismo pasa sus marcas, marcadores, fotos y carpeta al que queda', () => {
   const pc = open();
   const add = (name, extra) => pc.repos.worlds.add({ name, seed: '4242', platform: 'pc', genVersion: '1.21.60', ...extra });
   const village = { dim: 'overworld', type: 'village', predX: 1, predZ: 2, genVersion: '1.21.60' };
   const into = add('Isla');
   const from = add('Isla vieja', { sourceFolder: 'C:\\Mundos\\isla' });
+  pc.repos.worlds.setRealMap(into.id, referenceOf(smallIndex({ name: 'La de antes' }), SIZE));
+  pc.repos.worlds.setRealMap(from.id, referenceOf(smallIndex({ name: 'La última' }), SIZE));
   pc.repos.marks.set(into.id, { ...village, status: 'found' });
   pc.repos.marks.set(from.id, { ...village, status: 'completed' });
   pc.repos.marks.set(from.id, { ...village, type: 'igloo', status: 'missing' });
@@ -141,6 +188,7 @@ test('juntar dos mundos que eran el mismo pasa sus marcas, marcadores, fotos y c
 
   assert.deepEqual(pc.repos.worlds.list().map((w) => [w.id, w.sourceFolder]), [[into.id, 'C:\\Mundos\\isla']]);
   assert.deepEqual(pc.repos.worlds.aliases(into.id), [from.id]);
+  assert.equal(pc.repos.worlds.get(into.id).realMap.name, 'La última');
   assert.deepEqual(pc.repos.marks.list(into.id, 'overworld').map((m) => [m.type, m.status]).sort(), [['igloo', 'missing'], ['village', 'completed']]);
   assert.deepEqual(pc.repos.markers.list(into.id).map((m) => m.id), [kept.id]);
   assert.equal(pc.repos.snapshots.list(into.id).length, 1);

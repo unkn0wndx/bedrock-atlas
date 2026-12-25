@@ -104,7 +104,14 @@ test('al editar solo se manda lo que cambió', () => {
     platform: 'playstation',
     gameVersion: '1.21.132',
   });
-  assert.deepEqual(readEditForm(world, { name: 'Isla' }).patch, {}, 'en un mundo de esta PC solo se cambia el nombre');
+  assert.deepEqual(readEditForm(world, { name: 'Isla' }).patch, {}, 'en un mundo de esta PC no se cambia la versión');
   assert.equal(readEditForm(world, { name: '', platform: 'xbox', version: same }).patch, null);
   assert.deepEqual(readEditForm(world, { name: 'Isla', platform: 'xbox', version: { choice: OTHER_VERSION, custom: '' } }).patch, { gameVersion: null });
+});
+
+test('«hecho a mano» se puede marcar y desmarcar siempre', () => {
+  const world = { name: 'Isla', platform: 'pc', gameVersion: '26.60', isCustomMap: false };
+  assert.deepEqual(readEditForm(world, { name: 'Isla', isCustomMap: true }).patch, { isCustomMap: true });
+  assert.deepEqual(readEditForm({ ...world, isCustomMap: true }, { name: 'Isla', isCustomMap: false }).patch, { isCustomMap: false });
+  assert.deepEqual(readEditForm(world, { name: 'Isla', isCustomMap: false }).patch, {});
 });

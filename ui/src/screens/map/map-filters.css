@@ -1,4 +1,4 @@
-/* Filtros del mapa (StructureFilter.jsx), tipos de "En esta zona" (ZoneSummary.jsx) y colores
+/* Filtros del mapa (StructureFilter.jsx y MapStylePicker.jsx), tipos de "En esta zona" (ZoneSummary.jsx) y colores
    de la cuadrícula con coordenadas (grid-lines.mjs). Colores: ui/src/styles/tokens.css. */
 
 /* --- Cuadrícula: el lienzo lee estas variables al dibujar ------------------------- */
@@ -258,6 +258,54 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* --- Estilo del mapa (MapStylePicker.jsx) ----------------------------------------------
+   Uno solo a la vez: el elegido se ve como un botón de capa prendido. */
+
+.map-styles {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.map-style {
+  position: relative;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 5px 10px 5px 5px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.map-style:hover {
+  background: var(--hover);
+}
+.map-style:has(:checked) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--text);
+}
+.map-style:has(:checked) .map-toggle-label {
+  font-weight: 600;
+}
+.map-style:has(:focus-visible) {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+.map-style-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
 /* --- "En esta zona" ------------------------------------------------------------------- */
 
 .map-zone {
@@ -464,6 +512,13 @@
   .map-toggle-icon {
     width: 34px;
     height: 34px;
+  }
+  /* Tres a lo ancho: el nombre va debajo del dibujo. */
+  .map-style {
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 4px;
+    text-align: center;
   }
   /* La palomita va en la esquina del ícono: el renglón queda para el nombre. Apagado, ya lo dicen
      el borde punteado y el ícono tenue. */

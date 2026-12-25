@@ -38,3 +38,21 @@ test('reemplazar un valor avisa del viejo; clear avisa de todos', () => {
   assert.deepEqual(evicted, [1, 3, 2]);
   assert.equal(c.size, 0);
 });
+
+test('con peso, cabe lo que pese hasta la capacidad', () => {
+  const evicted = [];
+  const c = new LruCache(100, (v, k) => evicted.push(k), (v) => v ?? 0);
+  c.set('a', 60);
+  c.set('nada', null); // lo que no pesa no ocupa lugar
+  c.set('b', 40);
+  assert.deepEqual([c.size, c.weight], [3, 100]);
+  c.get('a');
+  c.set('c', 30);
+  assert.deepEqual(evicted, ['nada', 'b']);
+  c.set('a', 10); // reemplazar cuenta el peso nuevo
+  assert.equal(c.weight, 40);
+  c.delete('c');
+  assert.equal(c.weight, 10);
+  c.clear();
+  assert.equal(c.weight, 0);
+});

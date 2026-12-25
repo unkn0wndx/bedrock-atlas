@@ -72,3 +72,30 @@ test('la carpeta sobre los pedidos: access da booleano, list una lista y read te
   assert.deepEqual(await folder.write('u', 'n', 'abc'), { size: 3, mode: 'rename' });
   assert.equal(await folder.forget('u'), undefined);
 });
+
+test('un archivo grande tiene su propio límite, y a las demás operaciones no les cuenta la espera', async () => {
+  const log = [];
+  let release = () => {};
+  const host = {
+    write: async (_uri, name, ...rest) => {
+      log.push(`write ${name} ${rest.length}`);
+      await new Promise((done) => (release = () => done(undefined)));
+      return { size: 3, mode: 'rename' };
+    },
+    list: async () => (log.push('list'), [{ name: 'a', size: 1, lastModified: 1 }]),
+  };
+  const { client } = pipe(host, { timeoutMs: 40 });
+  const folder = createFolderPort(client.call);
+  const map = folder.write('u', 'atlas-map-x-1.json', 'abc', { timeoutMs: 5000 });
+  const list = folder.list('u'); // la sincronización normal, mientras pasa el mapa
+  await new Promise((done) => setTimeout(done, 80));
+  assert.deepEqual(log, ['write atlas-map-x-1.json 1'], 'el plugin recibe solo el texto, y la lista espera su turno');
+  release();
+  assert.deepEqual(await map, { size: 3, mode: 'rename' });
+  assert.equal((await list).length, 1);
+  // Sin límite propio, el de siempre; y lo que sigue no se queda trabado.
+  const late = folder.write('u', 'atlas-sync-x.json', 'abc');
+  await assert.rejects(late, { code: 'TIMEOUT' });
+  assert.equal((await folder.list('u')).length, 1);
+  assert.equal(folder.remove, undefined, 'el plugin no borra archivos: desde ahí no se limpia');
+});

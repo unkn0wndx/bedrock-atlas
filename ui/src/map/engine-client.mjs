@@ -7,6 +7,8 @@
 //   devuelve la misma promesa.
 // - retain() saca de la cola lo que ya no se ve. Esos pedidos se resuelven con
 //   null; los que ya se están calculando terminan y su resultado se guarda igual.
+// - Con `load`, lo que falta para el pedido (los bytes de un cuadro del mapa real) se
+//   trae hasta que le toca su turno: si antes sale de la cola, no se leyó nada.
 
 import { compileEngine } from '../../../engine/index.mjs';
 import { t } from '../../../core/i18n/index.mjs';
@@ -45,17 +47,19 @@ export class EngineClient {
   /**
    * @param {string} op
    * @param {object} args
-   * @param {{ priority?: number, key?: string|null }} [opts]  menor prioridad = antes
+   * @param {{ priority?: number, key?: string|null, load?: () => Promise<object|null> }} [opts]
+   *   menor prioridad = antes. load: trae los argumentos que faltan; con null no hay nada que hacer
+   *   y el pedido se resuelve con null
    * @returns {Promise<any>}
    */
-  call(op, args, { priority = 0, key = null } = {}) {
+  call(op, args, { priority = 0, key = null, load } = {}) {
     if (this.failure) return Promise.reject(this.failure);
     if (key && this.byKey.has(key)) {
       const job = this.byKey.get(key);
       if (job.queued && priority < job.priority) job.priority = priority;
       return job.promise;
     }
-    const job = { id: this.nextId++, op, args, priority, key, seq: this.seq++, queued: true };
+    const job = { id: this.nextId++, op, args, load, priority, key, seq: this.seq++, queued: true };
     job.promise = new Promise((resolve, reject) => {
       job.resolve = resolve;
       job.reject = reject;
@@ -102,8 +106,35 @@ export class EngineClient {
       if (!job) return;
       job.queued = false;
       slot.job = job;
-      slot.worker.postMessage({ id: job.id, op: job.op, args: job.args });
+      if (job.load) this.loadThenSend(slot, job);
+      else slot.worker.postMessage({ id: job.id, op: job.op, args: job.args });
     }
+  }
+
+  /** El worker queda apartado mientras llega lo que falta. */
+  async loadThenSend(slot, job) {
+    let more = null;
+    let error = null;
+    try {
+      more = await job.load();
+    } catch (err) {
+      error = err;
+    }
+    if (slot.job !== job) return; // se cerró, o ese worker murió y el pedido volvió a la cola
+    if (more) {
+      slot.worker.postMessage({ id: job.id, op: job.op, args: { ...job.args, ...more } });
+      return;
+    }
+    this.settle(slot, () => (error ? job.reject(error) : job.resolve(null)));
+  }
+
+  /** Termina el pedido de un worker y le da el que sigue. */
+  settle(slot, finish) {
+    const { job } = slot;
+    slot.job = null;
+    if (job.key) this.byKey.delete(job.key);
+    finish();
+    this.pump();
   }
 
   takeNext() {
@@ -120,11 +151,7 @@ export class EngineClient {
   onMessage(slot, msg) {
     const job = slot.job;
     if (!job || msg?.id !== job.id) return;
-    slot.job = null;
-    if (job.key) this.byKey.delete(job.key);
-    if (msg.ok) job.resolve(msg.result);
-    else job.reject(new Error(msg.error));
-    this.pump();
+    this.settle(slot, () => (msg.ok ? job.resolve(msg.result) : job.reject(new Error(msg.error))));
   }
 
   onWorkerError(slot, e) {

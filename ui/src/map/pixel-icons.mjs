@@ -612,6 +612,44 @@ export function structureArt(type) {
 
 /** Capas que no son estructuras (filtros del mapa). */
 export const LAYER_PIXEL_ICONS = {
+  // Biomas: pradera, bosque, desierto y nieve, partidos por un río.
+  biomes: [
+    '................',
+    '.kkkkkkkkkkkkkk.',
+    'kVVVVVVAAveeeeek',
+    'kVVVVVVAAveeeeek',
+    'kVVVVVAAveeeeeek',
+    'kVVVVVAAeeeeeeek',
+    'kVVVVAAveeeeeewk',
+    'kYVVVAAveeeewwwk',
+    'kYYYVAAAeewwwwwk',
+    'kYYYYYAAAwwwwwwk',
+    'kYYYYYYAAAwwwwwk',
+    'kYYYYYYYAAAwwwwk',
+    'kYYYYYYYYAAwwwwk',
+    'kYYYYYYYYAAAwwwk',
+    '.kkkkkkkkkkkkkk.',
+    '................',
+  ],
+  // Real: lo que se ve desde arriba, una casa con su camino, árboles y la orilla del agua.
+  real: [
+    '................',
+    '.kkkkkkkkkkkkkk.',
+    'kVvVvvVttvvVAAAk',
+    'kVeevVvttvVyyAAk',
+    'kveeVvvttvvVyAAk',
+    'kvVvvnnnnnnvvyAk',
+    'kVvvvnbbbbnvVyAk',
+    'kvVvvnbRRbnvvVyk',
+    'kttttnbRRbnttttk',
+    'kttttnbbbbnttttk',
+    'kvvVvnnnnnnvVvvk',
+    'kVvvvVvttvvvveek',
+    'kveevvVttVvvVeek',
+    'kvVevvvttvvVvvvk',
+    '.kkkkkkkkkkkkkk.',
+    '................',
+  ],
   // Relieve: montaña nevada con una ladera al sol, otra en sombra y agua al pie.
   terrain: [
     '................',

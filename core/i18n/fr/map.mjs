@@ -25,6 +25,7 @@ export default {
   "Buscar": "Chercher",
   "Filtros": "Filtres",
   "Relieve": "Relief",
+  "Estilo del mapa": "Style de carte",
   "Cuadrícula": "Grille",
   "Ver los chunks de slimes": "Voir les chunks à slimes",
   "Qué hay adentro": "À l’intérieur",
@@ -78,22 +79,26 @@ export default {
   // core/guides/villagers/items.mjs
   "Trigo": "Blé",
 
+  // core/real-map/format.mjs
+  "El mapa real está dañado.": "La carte réelle est endommagée.",
+
   // core/sync/format.mjs
   "Sin nombre": "Sans nom",
 
   // ui/src/map/MapView.jsx
+  "Centrar en el spawn": "Centrer sur le spawn",
   "Mapa de la semilla": "Carte de la graine",
-  "Mapa de biomas. Arrastra con un dedo para moverte y separa dos dedos para acercar. Mantén el dedo en un punto para agregar un marcador, medir o usar una herramienta desde ahí. Las estructuras de esta zona están en el panel.": "Carte des biomes. Faites glisser avec un doigt pour vous déplacer et écartez deux doigts pour zoomer. Maintenez le doigt sur un point pour ajouter un repère, mesurer ou utiliser un outil à partir de là. Les structures de cette zone sont dans le panneau.",
-  "Mapa de biomas. Arrastra para moverte y usa la rueda para acercar. Con el teclado: flechas para moverte, más y menos para acercar o alejar, Inicio para volver al spawn. Clic derecho en un punto para agregar un marcador, medir o usar una herramienta desde ahí. Las estructuras de esta zona están en el panel.": "Carte des biomes. Faites glisser pour vous déplacer et utilisez la molette pour zoomer. Au clavier : flèches pour vous déplacer, plus et moins pour zoomer ou dézoomer, Début pour revenir au spawn. Clic droit sur un point pour ajouter un repère, mesurer ou utiliser un outil à partir de là. Les structures de cette zone sont dans le panneau.",
+  "Mapa del mundo. Arrastra con un dedo para moverte y separa dos dedos para acercar. Mantén el dedo en un punto para agregar un marcador, medir o usar una herramienta desde ahí. Las estructuras de esta zona están en el panel.": "Carte du monde. Faites glisser un doigt pour vous déplacer et écartez deux doigts pour zoomer. Appuyez longuement sur un point pour ajouter un repère, mesurer ou utiliser un outil à partir de là. Les structures de cette zone sont dans le panneau.",
+  "Mapa del mundo. Arrastra para moverte y usa la rueda para acercar. Con el teclado: flechas para moverte, más y menos para acercar o alejar, Inicio para volver al punto de partida. Clic derecho en un punto para agregar un marcador, medir o usar una herramienta desde ahí. Las estructuras de esta zona están en el panel.": "Carte du monde. Faites glisser pour vous déplacer et utilisez la molette pour zoomer. Au clavier : flèches pour vous déplacer, plus et moins pour zoomer ou dézoomer, Début pour revenir au point de départ. Clic droit sur un point pour ajouter un repère, mesurer ou utiliser un outil à partir de là. Les structures de cette zone sont dans le panneau.",
   "Mostrar estructuras por estado": "Afficher les structures par état",
   "Ocultar: {label}": "Masquer : {label}",
   "Mostrar: {label}": "Afficher : {label}",
   "Mostrar todas": "Tout afficher",
   "Solo sin revisar": "Seulement à vérifier",
+  "Cargando el mapa…": "Chargement de la carte…",
   "Calculando el mapa…": "Calcul de la carte…",
   "Acercar": "Zoomer",
   "Alejar": "Dézoomer",
-  "Centrar en el spawn": "Centrer sur le spawn",
   "Terminar de medir": "Arrêter de mesurer",
   "Guardar foto del mapa": "Enregistrer une photo de la carte",
 
@@ -335,6 +340,7 @@ export default {
   // ui/src/map/map-intent.mjs
   "La cuadrícula ya se ve. Se quita en Filtros.": "La grille est déjà visible. Elle se retire dans Filtres.",
   "El relieve ya se ve. Se quita en Filtros.": "Le relief est déjà visible. Il se retire dans Filtres.",
+  "El mapa real ya se ve. Se cambia en Filtros.": "La carte réelle est affichée. Vous pouvez changer dans Filtres.",
   "Los chunks de slimes ya se ven. Se quitan en Filtros.": "Les chunks à slimes sont déjà visibles. Ils se retirent dans Filtres.",
   "Con la generación {genVersion} no se sabe qué hay adentro: se busca cualquiera.": "Avec la génération {genVersion}, on ne sait pas ce qu’il y a à l’intérieur : la recherche les prend toutes.",
   "Solo se ve lo que falta revisar. Para ver lo demás, toca «Mostrar todas» abajo del mapa.": "On ne voit que ce qui reste à vérifier. Pour voir le reste, touchez « Tout afficher » sous la carte.",
@@ -536,6 +542,16 @@ export default {
   "Mis portales: parece que todos conectan bien": "Mes portails : tous semblent bien connectés",
   "Mis portales: todos conectan bien": "Mes portails : tous sont bien connectés",
 
+  // ui/src/map/real-text.mjs
+  "Este mundo no salió de su semilla: lo que se busca con ella puede no existir.": "Ce monde ne vient pas de sa graine : ce qu’on cherche avec elle peut ne pas exister.",
+  "Su mapa de verdad se agrega con la app de la PC y llega aquí solo, con la sincronización.": "Sa vraie carte s’ajoute avec l’appli sur PC et arrive ici toute seule, avec la synchronisation.",
+  "Este mundo no salió de su semilla, y el mapa se calcula con ella: no va a coincidir con lo que hay en el juego.": "Ce monde ne vient pas de sa graine, et la carte est calculée avec elle : elle ne correspondra pas à ce qu’il y a dans le jeu.",
+  "Mientras, ves el que se calcula con la semilla.": "En attendant, vous voyez celle calculée avec la graine.",
+  "No se pudo abrir el mapa real de este mundo: {error}": "Impossible d’ouvrir la carte réelle de ce monde : {error}",
+  "El mapa real de este mundo viene en camino: {done} de {total}.": "La carte réelle de ce monde est en route : {done} sur {total}.",
+  "El mapa real de este mundo no está en este dispositivo.": "La carte réelle de ce monde n’est pas sur cet appareil.",
+  "El mapa real de este mundo todavía no llega a este dispositivo: lo trae la sincronización.": "La carte réelle de ce monde n’est pas encore arrivée sur cet appareil : la synchronisation l’apporte.",
+
   // ui/src/map/slime-tool.mjs
   "X {x0} a {x1}, Z {z0} a {z1}": "X {x0} à {x1}, Z {z0} à {z1}",
   "Estás dentro de este chunk.": "Vous êtes dans ce chunk.",
@@ -611,6 +627,7 @@ export default {
   "En esta zona: acércate para ver las estructuras": "Dans cette zone : zoomez pour voir les structures",
   "En esta zona: {counts} (con filtro)": "Dans cette zone : {counts} (avec filtre)",
   "En esta zona: {counts}": "Dans cette zone : {counts}",
+  "En esta zona: todavía no marcas nada": "Dans cette zone : vous n’avez encore rien marqué",
   "En esta zona: {n} estructura que ya marcaste": "Dans cette zone : {n} structure déjà marquée",
   "En esta zona: {n} estructuras que ya marcaste": "Dans cette zone : {n} structures déjà marquées",
   "En esta zona: {n} estructura · {checked} de {total} revisadas": "Dans cette zone : {n} structure · {checked} sur {total} vérifiées",
@@ -624,9 +641,12 @@ export default {
   "Agrega un mundo de esta PC, o escribe la semilla de uno de consola o teléfono, para ver su mapa.": "Ajoutez un monde de ce PC, ou saisissez la graine d’un monde console ou téléphone, pour voir sa carte.",
   "Agrega un mundo escribiendo su semilla para ver su mapa.": "Ajoutez un monde en saisissant sa graine pour voir sa carte.",
   "No se pudo cambiar el ajuste": "Impossible de modifier le réglage",
+  "Centrar en el mapa": "Centrer sur la carte",
+  "Centrar en el origen": "Centrer sur l’origine",
   "No se pudieron leer tus marcas: {error}": "Impossible de lire vos marquages : {error}",
   "Leyendo tus marcas…": "Lecture de vos marquages…",
   "No se pudieron calcular las estructuras de una parte del mapa": "Impossible de calculer les structures d’une partie de la carte",
+  "No se pudo dibujar una parte del mapa real": "Impossible de dessiner une partie de la carte réelle",
   "No se pudo calcular una parte del mapa": "Impossible de calculer une partie de la carte",
   "No se pudieron copiar las coordenadas": "Impossible de copier les coordonnées",
   "Coordenadas copiadas: {text}": "Coordonnées copiées : {text}",
@@ -647,13 +667,15 @@ export default {
   "No se pudo guardar la foto": "Impossible d’enregistrer la photo",
   "Foto del mapa guardada. La ves en Respaldos, en “Fotos del mapa”.": "Photo de la carte enregistrée. Vous la trouverez dans Sauvegardes, sous « Photos de la carte ».",
   "El mapa no abrió bien y no se pudo hacer lo que pediste. Inténtalo otra vez.": "La carte ne s’est pas bien ouverte et l’action demandée a échoué. Réessayez.",
+  "El mapa real de este mundo todavía no está en este dispositivo.": "La carte réelle de ce monde n’est pas encore sur cet appareil.",
+  "El mapa real se agrega con la app de la PC y llega aquí solo, con la sincronización.": "La carte réelle s’ajoute avec l’appli sur PC et arrive ici toute seule, avec la synchronisation.",
+  "El mapa real no se puede ver en la versión web, solo en la app de la PC y en la de Android.": "La carte réelle ne s’affiche pas dans la version web, seulement dans les applis PC et Android.",
   "Mis marcadores": "Mes repères",
   "Spawn": "Spawn",
-  "Montañas y costas": "Montagnes et côtes",
   "Acércate para verlos": "Zoomez pour les voir",
   "Con coordenadas": "Avec coordonnées",
   "Deshacer": "Annuler",
-  "Este mundo viene de un mapa descargado: las estructuras predichas pueden no estar donde dice el mapa.": "Ce monde vient d’une carte téléchargée : les structures prédites ne sont peut-être pas là où la carte l’indique.",
+  "Mapa real · {dimension}": "Carte réelle · {dimension}",
   "Mapa de la semilla · {dimension}": "Carte de la graine · {dimension}",
   "No se pudo cargar el motor del mapa. {message}": "Impossible de charger le moteur de la carte. {message}",
   "No se guardaron los cambios de {count} estructuras: {error}": "Les changements de {count} structures n’ont pas été enregistrés : {error}",
@@ -821,6 +843,13 @@ export default {
   "Buscar lo más cercano: {place}": "Chercher le plus proche : {place}",
   "Nada con “{query}”. Prueba con el nombre de un marcador, algo de tus notas, un tipo de estructura o unas coordenadas.": "Rien pour « {query} ». Essayez le nom d’un repère, un mot de vos notes, un type de structure ou des coordonnées.",
 
+  // ui/src/screens/map/MapStylePicker.jsx
+  "Un color por bioma": "Une couleur par biome",
+  "Montañas y costas": "Montagnes et côtes",
+  "Real": "Réel",
+  "Como se ve en el juego": "Comme dans le jeu",
+  "Copia leída el {date}": "Copie lue le {date}",
+
   // ui/src/screens/map/MarkerStylePicker.jsx
   "Automático: el de la categoría": "Automatique : celle de la catégorie",
   "Automático: {label}, el de la categoría": "Automatique : {label}, celle de la catégorie",
@@ -938,6 +967,9 @@ export default {
   "Ir a la ciudad del End más cercana": "Aller à la ville de l’End la plus proche",
   "Qué mostrar en el mapa": "Quoi afficher sur la carte",
   "Cerrar filtros": "Fermer les filtres",
+  "Estructuras calculadas con la semilla": "Structures calculées avec la graine",
+  "Este mundo no salió de su semilla: pueden no existir.": "Ce monde ne vient pas de sa graine : elles peuvent ne pas exister.",
+  "Este mundo no salió de su semilla: solo se ven las que ya marcaste.": "Ce monde ne vient pas de sa graine : seules celles que vous avez marquées sont affichées.",
   "Menos las poco confiables, que se prenden una por una": "Sauf les peu fiables, qui s’activent une par une",
   "Ocultar todas": "Tout masquer",
   "Buscando qué estructuras hay en esta dimensión…": "Recherche des structures de cette dimension…",
@@ -971,6 +1003,7 @@ export default {
   "Mostrar en el mapa: {label}": "Afficher sur la carte : {label}",
   "Oculto en el mapa": "Masqué sur la carte",
   "Se muestran las {max} más cercanas al centro. Acércate para ver el resto.": "Les {max} plus proches du centre sont affichées. Zoomez pour voir le reste.",
+  "Este mundo no salió de su semilla, así que las estructuras que se calculan con ella no se muestran. Se prenden en Filtros.": "Ce monde ne vient pas de sa graine : les structures calculées avec elle ne sont donc pas affichées. Vous pouvez les activer dans Filtres.",
   "Algunos estados están ocultos. Cámbialo en la leyenda, abajo del mapa.": "Certains états sont masqués. Changez-le dans la légende, sous la carte.",
   "Por tipo": "Par type",
   "Mis marcadores por categoría": "Mes repères par catégorie",

@@ -29,8 +29,8 @@ export function useMapCamera(mapRef, bodyRef, layout) {
         cancel();
         mapRef.current?.centerOn(x, z, bpp);
       },
-      /** Muestra todos los puntos, arriba de lo que tapa el panel a media pantalla. */
-      fit: (points, opts = {}) => afterResize(() => mapRef.current?.fit(points, { ...opts, coverBottom: coverBottom() })),
+      /** Muestra todos los puntos, arriba de lo que tapa el panel a media pantalla (o de `opts.coverBottom`). */
+      fit: (points, opts = {}) => afterResize(() => mapRef.current?.fit(points, { coverBottom: coverBottom(), ...opts })),
       /** Mueve el mapa solo si el punto quedó fuera o debajo del panel. */
       reveal: (x, z) => afterResize(() => mapRef.current?.reveal(x, z, coverBottom())),
       setView: (view) => {

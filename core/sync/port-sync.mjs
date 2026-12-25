@@ -13,6 +13,8 @@
 // - Cuándo: al abrir (2 s después), cada 3 minutos y unos segundos después de un cambio local
 //   (solo escribe el archivo propio). En el teléfono, además, al volver al frente y al irse al
 //   fondo (escribe el archivo propio y deja de revisar). En la PC, al cerrar (escribe el propio).
+// - Los datos de los mapas reales (real-map-sync.mjs) pasan fuera de la fila, después de cada vuelta: ninguna
+//   los espera, y ellos sí esperan a la fila entre un archivo y otro.
 //
 // Sin Node ni DOM: corre en el Worker de los datos del teléfono y en el proceso principal de la PC.
 
@@ -21,6 +23,7 @@ import { NO_ACCESS_MESSAGE, folderErrorMessage, readFolder, readOwnDevice, readO
 import { buildSyncFile, serializeSyncFile, syncFileDataKey, syncFileName } from './format.mjs';
 import { GOOGLE_LABEL, googleError, isGooglePlace } from './google-drive.mjs';
 import { parseReviveRecord, planSync } from './merge.mjs';
+import { MAP_FILE_TIMEOUT_MS } from './real-map-sync.mjs';
 import { blockedMessage, collectRemotes, safetyKindFor, withConflicts } from './round.mjs';
 import { t } from '../i18n/index.mjs';
 
@@ -41,6 +44,22 @@ const NO_FOLDER = Object.freeze({
   },
 });
 
+/**
+ * El lugar elegido, como lo usan los mapas reales.
+ * @param {import('./folder-port.mjs').FolderPort} port
+ * @returns {import('./real-map-sync.mjs').MapPlace}
+ */
+function mapPlace(port, uri) {
+  const options = { timeoutMs: MAP_FILE_TIMEOUT_MS };
+  const { remove } = port;
+  return {
+    list: () => port.list(uri),
+    read: (name, id) => port.read(uri, name, id, options),
+    write: (name, text) => port.write(uri, name, text, options),
+    remove: remove ? (file) => remove(uri, file) : null,
+  };
+}
+
 /** El error de cuando se perdió el permiso para el lugar elegido. */
 const noAccess = (uri, message = NO_ACCESS_MESSAGE()) => (isGooglePlace(uri) ? googleError('NO_ACCESS') : new Error(message));
 
@@ -56,6 +75,7 @@ const noAccess = (uri, message = NO_ACCESS_MESSAGE()) => (isGooglePlace(uri) ? g
  *   repos: () => import('../db/repositories.mjs').Repositories,
  *   getEngine: () => Promise<any>,
  *   safetyCopy: ((kind: string) => Promise<void>)|null,
+ *   realMaps?: ReturnType<typeof import('./real-map-sync.mjs').createRealMapSync>|null,
  *   timing?: Partial<typeof PORT_SYNC_TIMING>,
  * }} options
  *   - folder: la carpeta que se elige en el teléfono (null en la PC y en el navegador).
@@ -63,6 +83,7 @@ const noAccess = (uri, message = NO_ACCESS_MESSAGE()) => (isGooglePlace(uri) ? g
  *   - google: la carpeta oculta de Google Drive (ADR 0019), con las mismas operaciones; null si no hay.
  *   - exclusive: la cola de la base de los servicios.
  *   - safetyCopy: copia de la base antes de un cambio grande. Se llama con la cola tomada.
+ *   - realMaps: quien pasa los datos de los mapas reales; null: no se pasan.
  */
 export function createPortSync({
   folder: shared = null,
@@ -75,6 +96,7 @@ export function createPortSync({
   repos,
   getEngine,
   safetyCopy,
+  realMaps = null,
   timing: timingIn = {},
 }) {
   const timing = { ...PORT_SYNC_TIMING, ...timingIn };
@@ -120,6 +142,7 @@ export function createPortSync({
     sync.lastChanges = null;
     sync.devices = [];
     sync.info = null;
+    realMaps?.reset();
     if (uri) refreshInfo(uri);
   }
 
@@ -215,8 +238,11 @@ export function createPortSync({
 
   // ---------------------------------------------------------------- una vuelta
 
-  /** Lee los archivos de los demás, une, aplica y escribe el propio. Va en la fila. Nunca lanza. */
-  async function syncOnce() {
+  /**
+   * Lee los archivos de los demás, une, aplica y escribe el propio. Va en la fila. Nunca lanza.
+   * @param {{ force?: boolean }} [options] force: lo pidió el usuario
+   */
+  async function syncOnce({ force = false } = {}) {
     const uri = conf.folder;
     const folder = portFor(uri);
     if (!uri) return;
@@ -230,7 +256,7 @@ export function createPortSync({
         throw new Error(folderErrorMessage(error, t('No se pudo revisar la carpeta de sincronización.')));
       }
       if (!ok) throw noAccess(uri);
-      const { entries, own } = await readFolder(folder, uri, deviceId);
+      const { entries, own, files } = await readFolder(folder, uri, deviceId);
       const engine = await getEngine();
       const knownGenVersions = new Set(engine.versions.map((v) => v.name));
       const { remotes, devices } = collectRemotes(entries, { knownGenVersions, previous: sync.devices });
@@ -277,11 +303,32 @@ export function createPortSync({
 
       sync.lastError = blocked;
       if (!blocked) sync.lastSyncAt = now().toISOString();
+      passMaps({ files, remotes: blocked ? null : remotes, force });
     } catch (error) {
       failed(error);
     } finally {
       sync.running = false;
     }
+  }
+
+  /**
+   * Pasa los datos de los mapas reales que falten, sin esperarlos. Siempre después de escribir el archivo
+   * propio: así los demás ya saben que se usan.
+   * @param {Partial<import('./real-map-sync.mjs').MapRound>} [round] lo que se leyó en esta vuelta
+   */
+  function passMaps(round = {}) {
+    const uri = conf.folder;
+    const folder = portFor(uri);
+    if (!realMaps || !foreground || stopped || !uri || !folder) return;
+    realMaps.run(mapPlace(folder, uri), {
+      ...round,
+      deviceId,
+      wanted: async () => {
+        await lane; // la sincronización normal va primero
+        return exclusive(async () => repos().worlds.realMapIds());
+      },
+      onArrived: () => sync.revision++,
+    });
   }
 
   /** Anota el error y vuelve a intentar pronto, si la app sigue al frente. */
@@ -308,6 +355,7 @@ export function createPortSync({
       lastChanges: sync.lastChanges ? { ...sync.lastChanges } : null,
       devices: uri ? sync.devices.map((d) => ({ ...d })) : [],
       joined: sync.joined.map((j) => ({ ...j })),
+      ...((uri && realMaps?.status()) || { realMaps: null, realMapsError: null }),
     };
   }
 
@@ -315,6 +363,7 @@ export function createPortSync({
 
   let background = false;
   let foreground = true;
+  let stopped = false;
   const timers = { soon: null, write: null, interval: null };
 
   function syncSoon(delay) {
@@ -327,15 +376,20 @@ export function createPortSync({
   function writeSoon() {
     if (!background || !conf.folder) return;
     clearTimeout(timers.write);
-    timers.write = setTimeout(() => inLane(safeWrite), timing.write);
+    timers.write = setTimeout(async () => {
+      if (await inLane(safeWrite)) passMaps(); // si se ligó un mapa real, sus datos salen ya
+    }, timing.write);
     timers.write.unref?.();
   }
 
+  /** @returns {Promise<boolean>} si el archivo propio quedó al día */
   async function safeWrite() {
     try {
       await writeOwn();
+      return true;
     } catch (error) {
       failed(error);
+      return false;
     }
   }
 
@@ -362,7 +416,7 @@ export function createPortSync({
     now: async () => {
       if (!conf.folder && !shared && !google) throw missing(null);
       if (!conf.folder) throw new Error(t('La sincronización está apagada: primero conecta Google o elige una carpeta.'));
-      await inLane(syncOnce);
+      await inLane(() => syncOnce({ force: true }));
       return status();
     },
 
@@ -374,6 +428,7 @@ export function createPortSync({
 
     /** Escribe ya el archivo propio, si hace falta (al cerrar la app). Nunca falla. */
     flush: () => {
+      realMaps?.pause(); // que no compitan por la conexión
       clearTimeout(timers.write);
       return conf.folder ? inLane(safeWrite) : Promise.resolve();
     },
@@ -382,6 +437,7 @@ export function createPortSync({
     start() {
       if (background || (!shared && !google)) return;
       background = true;
+      stopped = false;
       syncSoon(timing.start);
       startInterval();
     },
@@ -397,6 +453,7 @@ export function createPortSync({
     /** La app se fue al fondo: deja de revisar y escribe el archivo propio ya. */
     background() {
       foreground = false;
+      realMaps?.pause();
       clearTimers();
       if (!background) return Promise.resolve();
       return inLane(safeWrite);
@@ -405,6 +462,8 @@ export function createPortSync({
     /** Detiene los temporizadores (al cerrar). */
     stop() {
       background = false;
+      stopped = true;
+      realMaps?.pause();
       clearTimers();
     },
 

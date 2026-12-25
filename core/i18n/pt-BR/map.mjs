@@ -25,6 +25,7 @@ export default {
   "Buscar": "Buscar",
   "Filtros": "Filtros",
   "Relieve": "Relevo",
+  "Estilo del mapa": "Estilo do mapa",
   "Cuadrícula": "Grade",
   "Ver los chunks de slimes": "Ver os chunks de slime",
   "Qué hay adentro": "O que tem dentro",
@@ -78,22 +79,26 @@ export default {
   // core/guides/villagers/items.mjs
   "Trigo": "Trigo",
 
+  // core/real-map/format.mjs
+  "El mapa real está dañado.": "O mapa real está danificado.",
+
   // core/sync/format.mjs
   "Sin nombre": "Sem nome",
 
   // ui/src/map/MapView.jsx
+  "Centrar en el spawn": "Centralizar no spawn",
   "Mapa de la semilla": "Mapa da seed",
-  "Mapa de biomas. Arrastra con un dedo para moverte y separa dos dedos para acercar. Mantén el dedo en un punto para agregar un marcador, medir o usar una herramienta desde ahí. Las estructuras de esta zona están en el panel.": "Mapa de biomas. Arraste com um dedo para se mover e afaste dois dedos para aproximar. Segure o dedo em um ponto para adicionar um marcador, medir ou usar uma ferramenta a partir dali. As estruturas desta área estão no painel.",
-  "Mapa de biomas. Arrastra para moverte y usa la rueda para acercar. Con el teclado: flechas para moverte, más y menos para acercar o alejar, Inicio para volver al spawn. Clic derecho en un punto para agregar un marcador, medir o usar una herramienta desde ahí. Las estructuras de esta zona están en el panel.": "Mapa de biomas. Arraste para se mover e use a rodinha para aproximar. No teclado: setas para se mover, mais e menos para aproximar ou afastar, Home para voltar ao spawn. Clique com o botão direito em um ponto para adicionar um marcador, medir ou usar uma ferramenta a partir dali. As estruturas desta área estão no painel.",
+  "Mapa del mundo. Arrastra con un dedo para moverte y separa dos dedos para acercar. Mantén el dedo en un punto para agregar un marcador, medir o usar una herramienta desde ahí. Las estructuras de esta zona están en el panel.": "Mapa do mundo. Arraste com um dedo para se mover e afaste dois dedos para aproximar. Segure o dedo em um ponto para adicionar um marcador, medir ou usar uma ferramenta a partir dali. As estruturas desta área estão no painel.",
+  "Mapa del mundo. Arrastra para moverte y usa la rueda para acercar. Con el teclado: flechas para moverte, más y menos para acercar o alejar, Inicio para volver al punto de partida. Clic derecho en un punto para agregar un marcador, medir o usar una herramienta desde ahí. Las estructuras de esta zona están en el panel.": "Mapa do mundo. Arraste para se mover e use a roda para aproximar. Com o teclado: setas para se mover, mais e menos para aproximar ou afastar, Home para voltar ao ponto de partida. Clique com o botão direito em um ponto para adicionar um marcador, medir ou usar uma ferramenta a partir dali. As estruturas desta área estão no painel.",
   "Mostrar estructuras por estado": "Mostrar estruturas por estado",
   "Ocultar: {label}": "Ocultar: {label}",
   "Mostrar: {label}": "Mostrar: {label}",
   "Mostrar todas": "Mostrar todas",
   "Solo sin revisar": "Só não conferidas",
+  "Cargando el mapa…": "Carregando o mapa…",
   "Calculando el mapa…": "Calculando o mapa…",
   "Acercar": "Aproximar",
   "Alejar": "Afastar",
-  "Centrar en el spawn": "Centralizar no spawn",
   "Terminar de medir": "Parar de medir",
   "Guardar foto del mapa": "Salvar foto do mapa",
 
@@ -335,6 +340,7 @@ export default {
   // ui/src/map/map-intent.mjs
   "La cuadrícula ya se ve. Se quita en Filtros.": "A grade já está visível. Para tirar, use Filtros.",
   "El relieve ya se ve. Se quita en Filtros.": "O relevo já está visível. Para tirar, use Filtros.",
+  "El mapa real ya se ve. Se cambia en Filtros.": "O mapa real já está aparecendo. Dá para mudar em Filtros.",
   "Los chunks de slimes ya se ven. Se quitan en Filtros.": "Os chunks de slime já estão visíveis. Para tirar, use Filtros.",
   "Con la generación {genVersion} no se sabe qué hay adentro: se busca cualquiera.": "Com a geração {genVersion} não dá para saber o que tem dentro: a busca é por qualquer uma.",
   "Solo se ve lo que falta revisar. Para ver lo demás, toca «Mostrar todas» abajo del mapa.": "Só aparece o que falta conferir. Para ver o resto, toque em “Mostrar todas” embaixo do mapa.",
@@ -536,6 +542,16 @@ export default {
   "Mis portales: parece que todos conectan bien": "Meus portais: parece que todos conectam direito",
   "Mis portales: todos conectan bien": "Meus portais: todos conectam direito",
 
+  // ui/src/map/real-text.mjs
+  "Este mundo no salió de su semilla: lo que se busca con ella puede no existir.": "Este mundo não veio da seed dele: o que se busca com ela pode não existir.",
+  "Su mapa de verdad se agrega con la app de la PC y llega aquí solo, con la sincronización.": "O mapa de verdade é adicionado com o app do PC e chega aqui sozinho, pela sincronização.",
+  "Este mundo no salió de su semilla, y el mapa se calcula con ella: no va a coincidir con lo que hay en el juego.": "Este mundo não veio da seed dele, e o mapa é calculado com ela: não vai bater com o que há no jogo.",
+  "Mientras, ves el que se calcula con la semilla.": "Enquanto isso, você vê o que é calculado com a seed.",
+  "No se pudo abrir el mapa real de este mundo: {error}": "Não foi possível abrir o mapa real deste mundo: {error}",
+  "El mapa real de este mundo viene en camino: {done} de {total}.": "O mapa real deste mundo está a caminho: {done} de {total}.",
+  "El mapa real de este mundo no está en este dispositivo.": "O mapa real deste mundo não está neste dispositivo.",
+  "El mapa real de este mundo todavía no llega a este dispositivo: lo trae la sincronización.": "O mapa real deste mundo ainda não chegou a este dispositivo: ele vem pela sincronização.",
+
   // ui/src/map/slime-tool.mjs
   "X {x0} a {x1}, Z {z0} a {z1}": "X {x0} a {x1}, Z {z0} a {z1}",
   "Estás dentro de este chunk.": "Você está dentro deste chunk.",
@@ -611,6 +627,7 @@ export default {
   "En esta zona: acércate para ver las estructuras": "Nesta área: aproxime para ver as estruturas",
   "En esta zona: {counts} (con filtro)": "Nesta área: {counts} (com filtro)",
   "En esta zona: {counts}": "Nesta área: {counts}",
+  "En esta zona: todavía no marcas nada": "Nesta área: você ainda não marcou nada",
   "En esta zona: {n} estructura que ya marcaste": "Nesta área: {n} estrutura que você já marcou",
   "En esta zona: {n} estructuras que ya marcaste": "Nesta área: {n} estruturas que você já marcou",
   "En esta zona: {n} estructura · {checked} de {total} revisadas": "Nesta área: {n} estrutura · {checked} de {total} conferidas",
@@ -624,9 +641,12 @@ export default {
   "Agrega un mundo de esta PC, o escribe la semilla de uno de consola o teléfono, para ver su mapa.": "Adicione um mundo deste PC, ou digite a seed de um de console ou celular, para ver o mapa.",
   "Agrega un mundo escribiendo su semilla para ver su mapa.": "Adicione um mundo digitando a seed para ver o mapa.",
   "No se pudo cambiar el ajuste": "Não foi possível mudar a configuração",
+  "Centrar en el mapa": "Centralizar no mapa",
+  "Centrar en el origen": "Centralizar na origem",
   "No se pudieron leer tus marcas: {error}": "Não foi possível ler suas marcações: {error}",
   "Leyendo tus marcas…": "Lendo suas marcações…",
   "No se pudieron calcular las estructuras de una parte del mapa": "Não foi possível calcular as estruturas de uma parte do mapa",
+  "No se pudo dibujar una parte del mapa real": "Não foi possível desenhar uma parte do mapa real",
   "No se pudo calcular una parte del mapa": "Não foi possível calcular uma parte do mapa",
   "No se pudieron copiar las coordenadas": "Não foi possível copiar as coordenadas",
   "Coordenadas copiadas: {text}": "Coordenadas copiadas: {text}",
@@ -647,13 +667,15 @@ export default {
   "No se pudo guardar la foto": "Não foi possível salvar a foto",
   "Foto del mapa guardada. La ves en Respaldos, en “Fotos del mapa”.": "Foto do mapa salva. Você a vê em Backups, em “Fotos do mapa”.",
   "El mapa no abrió bien y no se pudo hacer lo que pediste. Inténtalo otra vez.": "O mapa não abriu direito e não deu para fazer o que você pediu. Tente de novo.",
+  "El mapa real de este mundo todavía no está en este dispositivo.": "O mapa real deste mundo ainda não está neste dispositivo.",
+  "El mapa real se agrega con la app de la PC y llega aquí solo, con la sincronización.": "O mapa real é adicionado com o app do PC e chega aqui sozinho, pela sincronização.",
+  "El mapa real no se puede ver en la versión web, solo en la app de la PC y en la de Android.": "O mapa real não pode ser visto na versão web, só no app do PC e no do Android.",
   "Mis marcadores": "Meus marcadores",
   "Spawn": "Spawn",
-  "Montañas y costas": "Montanhas e costas",
   "Acércate para verlos": "Aproxime para vê-los",
   "Con coordenadas": "Com coordenadas",
   "Deshacer": "Desfazer",
-  "Este mundo viene de un mapa descargado: las estructuras predichas pueden no estar donde dice el mapa.": "Este mundo veio de um mapa baixado: as estruturas previstas podem não estar onde o mapa diz.",
+  "Mapa real · {dimension}": "Mapa real · {dimension}",
   "Mapa de la semilla · {dimension}": "Mapa da seed · {dimension}",
   "No se pudo cargar el motor del mapa. {message}": "Não foi possível carregar o motor do mapa. {message}",
   "No se guardaron los cambios de {count} estructuras: {error}": "As mudanças de {count} estruturas não foram salvas: {error}",
@@ -821,6 +843,13 @@ export default {
   "Buscar lo más cercano: {place}": "Buscar o mais próximo: {place}",
   "Nada con “{query}”. Prueba con el nombre de un marcador, algo de tus notas, un tipo de estructura o unas coordenadas.": "Nada com “{query}”. Tente o nome de um marcador, algo das suas notas, um tipo de estrutura ou coordenadas.",
 
+  // ui/src/screens/map/MapStylePicker.jsx
+  "Un color por bioma": "Uma cor por bioma",
+  "Montañas y costas": "Montanhas e costas",
+  "Real": "Real",
+  "Como se ve en el juego": "Como aparece no jogo",
+  "Copia leída el {date}": "Cópia lida em {date}",
+
   // ui/src/screens/map/MarkerStylePicker.jsx
   "Automático: el de la categoría": "Automática: a da categoria",
   "Automático: {label}, el de la categoría": "Automático: {label}, o da categoria",
@@ -938,6 +967,9 @@ export default {
   "Ir a la ciudad del End más cercana": "Ir para a cidade do End mais próxima",
   "Qué mostrar en el mapa": "O que mostrar no mapa",
   "Cerrar filtros": "Fechar filtros",
+  "Estructuras calculadas con la semilla": "Estruturas calculadas com a seed",
+  "Este mundo no salió de su semilla: pueden no existir.": "Este mundo não veio da seed dele: elas podem não existir.",
+  "Este mundo no salió de su semilla: solo se ven las que ya marcaste.": "Este mundo não veio da seed dele: só aparecem as que você já marcou.",
   "Menos las poco confiables, que se prenden una por una": "Menos as pouco confiáveis, que você liga uma por uma",
   "Ocultar todas": "Ocultar todas",
   "Buscando qué estructuras hay en esta dimensión…": "Procurando quais estruturas existem nesta dimensão…",
@@ -971,6 +1003,7 @@ export default {
   "Mostrar en el mapa: {label}": "Mostrar no mapa: {label}",
   "Oculto en el mapa": "Oculto no mapa",
   "Se muestran las {max} más cercanas al centro. Acércate para ver el resto.": "Aparecem as {max} mais próximas do centro. Aproxime para ver o resto.",
+  "Este mundo no salió de su semilla, así que las estructuras que se calculan con ella no se muestran. Se prenden en Filtros.": "Este mundo não veio da seed dele, então as estruturas calculadas com ela não aparecem. Dá para ligar em Filtros.",
   "Algunos estados están ocultos. Cámbialo en la leyenda, abajo del mapa.": "Alguns estados estão ocultos. Mude na legenda, embaixo do mapa.",
   "Por tipo": "Por tipo",
   "Mis marcadores por categoría": "Meus marcadores por categoria",

@@ -22,7 +22,7 @@
 - **core** define el contrato que cada plataforma implementa (`core/api/contract.mjs`) y toda la lógica que no depende de dónde corre. `core/layers.test.mjs` revisa que ni él ni el motor importen algo de fuera.
 - **platform/desktop** (Electron): el proceso principal abre la base SQLite, lee mundos de la carpeta del juego y escribe respaldos. El renderer (UI) le habla por IPC con una API tipada y limitada (`contextIsolation`, sin `nodeIntegration`).
 - **platform/mobile** (Android con Capacitor): la base es sqlite-wasm en OPFS, dentro de un Web Worker. La ventana le habla por `postMessage` con el mismo contrato. Lo que el teléfono no tiene (mundos de la PC, respaldos en carpeta, archivos, actualizaciones) lo dice `app.info().capabilities` y la interfaz lo esconde. La sincronización usa un plugin propio para la carpeta compartida. Detalles: [ADR 0010](decisions/0010-app-de-android.md), [ADR 0011](decisions/0011-sincronizacion-en-el-telefono.md) y [`android.md`](android.md).
-- **platform/web** (página instalable, apagada): los servicios del teléfono sin plugins, con archivos `.atlas.json` y un service worker. Detalles: [ADR 0028](decisions/0028-version-web-instalable.md) y [`web.md`](web.md).
+- **platform/web** (página instalable, publicada sin anunciar): los servicios del teléfono sin plugins, con archivos `.atlas.json` y un service worker. Detalles: [ADR 0028](decisions/0028-version-web-instalable.md) y [`web.md`](web.md).
 - El motor corre en **Web Workers** del renderer para no trabar la interfaz (`ui/src/map/shared-engines.js`): un grupo para el mapa, con sus cachés, y uno solo para imágenes fijas y cuentas sueltas (miniaturas, Inicio y la foto antes de cambiar la generación). Se comparten entre pantallas y se cierran tras un minuto sin usarse o al irse la app al fondo: volver al mapa no lo calcula otra vez.
 
 Esta separación es la que permite usar `engine/`, `core/` y `ui/` sin cambios en el teléfono.
@@ -55,7 +55,7 @@ Qué tipos se piden al motor según el acercamiento lo decide `structure-density
 
 Una sola base, `atlas.db`, en la carpeta de datos de la app (`app.getPath('userData')`). La abre `platform/desktop/database.mjs` con el `node:sqlite` integrado, en modo WAL y con llaves foráneas activas; `core/db/` recibe la conexión ya abierta y no importa nada de Node (ADR 0003). Seeds y versiones son texto, nunca ids del motor (AGENTS.md, reglas 2 y 3). Decisiones y porqués: [ADR 0004](decisions/0004-datos-y-respaldos.md).
 
-El esquema vive en `core/db/migrations.mjs` (versión 4). Una migración que ya salió no se edita: `core/db/published-migrations.test.mjs` guarda la huella de cada una. Resumido:
+El esquema vive en `core/db/migrations.mjs` (versión 5). Una migración que ya salió no se edita: `core/db/published-migrations.test.mjs` guarda la huella de cada una. Resumido:
 
 ```sql
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -69,7 +69,7 @@ CREATE TABLE world (
   game_version   TEXT,                       -- p. ej. '1.21.132' (informativo; al leer, '1.26.60' es '26.60')
   gen_version    TEXT NOT NULL,              -- versión del motor fijada, p. ej. '1.21.60'
   source_folder  TEXT,                       -- carpeta del juego si vino de la PC (única, sin distinguir mayúsculas)
-  is_custom_map  INTEGER NOT NULL DEFAULT 0, -- mapa descargado: el mapa de seed no aplica
+  is_custom_map  INTEGER NOT NULL DEFAULT 0, -- hecho a mano o descargado: el mapa de seed no aplica
   created_at     TEXT NOT NULL,
   updated_at     TEXT NOT NULL,              -- última edición (abrir el mundo no cuenta)
   last_opened_at TEXT
@@ -137,6 +137,10 @@ CREATE TABLE deleted_mark   (world_id TEXT, dim TEXT, type TEXT, pred_x INTEGER,
 -- Versión 4: lo que le faltaba a la sincronización (ADR 0014). Vacías en lo de antes.
 ALTER TABLE deleted_marker ADD COLUMN world_id TEXT;   -- de qué mundo era; NULL en las lápidas de antes
 ALTER TABLE world ADD COLUMN platform_at TEXT;         -- cuándo se cambió la plataforma; NULL si nunca
+
+-- Versión 5: el mapa real (ADR 0031). Solo la referencia; los datos van en archivos aparte
+ALTER TABLE world ADD COLUMN real_map TEXT;            -- JSON: { id, name, readAt, parts, sizeBytes }; NULL si se usa la semilla
+ALTER TABLE world ADD COLUMN real_map_at TEXT;         -- cuándo se ligó o se quitó; NULL si nunca
 ```
 
 - Las estructuras predichas **no** se guardan: se recalculan con el motor (son deterministas para seed + versión). Solo se guardan las marcas del usuario.
@@ -144,7 +148,7 @@ ALTER TABLE world ADD COLUMN platform_at TEXT;         -- cuándo se cambió la 
 - `marks.set` conserva lo opcional que no viene (nota, coordenadas reales) y borra lo que viene en `null`. `marks.clear` borra la marca: la estructura vuelve a "sin revisar".
 - Borrar un mundo o un marcador, o quitar una marca, deja una lápida con la fecha; volver a marcar la misma estructura la quita. Las usa la sincronización, y la importación para saber qué se está recuperando.
 - La fecha de un cambio es la de ahora o, si un reloj iba adelantado, un milisegundo después de lo que reemplaza (`stamp` en `core/db/repositories.mjs`): lo que el usuario hace viendo un dato siempre le gana a ese dato.
-- Ajustes por defecto: tema oscuro, respaldo diario al cerrar, 30 copias, idioma del dispositivo, cuadrícula de chunks encendida, chunks de slimes, relieve y estructuras poco confiables apagados, buscar actualizaciones encendido, sincronización apagada (`syncFolder: null`). La carpeta de respaldos y el nombre del dispositivo (`deviceName`, el de la PC) por defecto los pone la plataforma.
+- Ajustes por defecto: tema oscuro, respaldo diario al cerrar, 30 copias, idioma del dispositivo, cuadrícula de chunks encendida, mapa real encendido (solo cuenta en los mundos que tienen uno), chunks de slimes, relieve y estructuras poco confiables apagados, buscar actualizaciones encendido, sincronización apagada (`syncFolder: null`). La carpeta de respaldos y el nombre del dispositivo (`deviceName`, el de la PC) por defecto los pone la plataforma.
 - Migraciones: `migrate()` aplica en orden las que faltan, cada una en su transacción con el cambio de `schema_version`. Una migración publicada no se edita: se agrega otra. Una base con un esquema más nuevo que la app no se abre.
 
 ### Servicios
@@ -152,6 +156,16 @@ ALTER TABLE world ADD COLUMN platform_at TEXT;         -- cuándo se cambió la 
 `platform/desktop/services.mjs` (`createServices({ dataDir, env, now })`) implementa `core/api/contract.mjs` método por método sobre los repositorios de `core/db/`. Todas las llamadas pasan por una cola, una a la vez, para que ninguna vea la base a medio restaurar (`sync.status()` es la excepción: no espera, para poder mostrar "Sincronizando…"). La sincronización en segundo plano arranca con `startBackgroundSync()`, que llama el proceso principal fuera de la prueba de humo; `close()` la detiene. `worlds.add` sin `genVersion` la calcula con `engine.versionForGame()` (o la más nueva si no hay versión del juego); las versiones de generación que llegan se revisan contra las que conoce el motor. `dialog.pickFolder` lo maneja el proceso principal.
 
 `worlds.detectLocal` lee los mundos de la PC y, en los que ya están agregados, anota la versión del juego si cambió (`gameVersion`; nunca `genVersion`, regla 4). Con eso puede salir el aviso "Hay una generación más nueva". La interfaz la llama al abrir la app, con `{ sizes: false }` para no medir las carpetas, y al entrar a Mis mundos. Solo escribe si la versión es otra: en la sincronización gana el mundo editado al último, así que si todavía no se ha leído lo de los otros dispositivos, primero sincroniza y después anota. Anotarla no es una edición: conserva `updatedAt`, así que no le gana a un cambio hecho en otro dispositivo ni revive un mundo borrado ([ADR 0023](decisions/0023-datos-que-no-se-pierden-en-silencio.md)). Los mundos descargados pueden traer cualquier cosa: un `level.dat` de más de 8 MB o con más de 200,000 datos no se lee, un `levelname.txt` de más de 4 KB se ignora y el nombre se recorta a 100 letras. Al agregar un mundo con carpeta, si ya hay uno con la misma semilla, plataforma y nombre que no tiene carpeta, o cuya carpeta ya no existe en esta PC (vino en un respaldo de otra), se le pone la nueva en vez de duplicarlo.
+
+### Mapa real
+
+Un mundo hecho a mano no se parece a lo que sale de su semilla. Para esos, la app lee una copia que hay en la PC y guarda cómo se ve desde arriba ([ADR 0031](decisions/0031-mapa-real-de-una-copia.md)).
+
+- **Formato y lector:** `core/real-map/`, sin Node ni DOM. `leveldb.mjs` lee la base del mundo, `chunks.mjs` saca de cada chunk el bloque más alto, `surfaces.mjs` dice qué superficie es cada bloque y de qué color, `build.mjs` arma los cuadros, `paint.mjs` los pinta, `detect.mjs` compara una muestra con el motor y `format.mjs` revisa todo lo que llega de afuera.
+- **Leer una copia:** `platform/desktop/real-map/`, solo en la PC y solo lectura. `read.mjs` reparte el trabajo entre hilos (`worker.mjs`), una columna de cuadros a la vez; un `.mcworld` se abre antes en una carpeta temporal (`zip.mjs`), que se borra al terminar.
+- **Dónde queda:** en una carpeta por mapa, con `index.json` y `1.bin`, `2.bin`… (`<datos de la app>\mapas-reales\<id>` en la PC, la carpeta `mapas-reales` de OPFS en el teléfono). El índice se escribe al final: si falta, el mapa no está completo y no se usa. En `atlas.db` solo va la referencia. Los respaldos no llevan los datos.
+- **Ligar, dibujar y borrar:** `core/db/real-maps.mjs`, igual en todas las plataformas. Un mapa que ningún mundo usa se borra a los 30 días de que se dejó de usar (`real_maps.unused` en `meta`), por si se restaura un respaldo que lo necesita.
+- **Volver a leer** la copia crea un mapa con otro id: los datos de uno nunca cambian, y por eso se pueden guardar en caché y sincronizar sin comparar.
 
 ## Respaldos
 
@@ -238,7 +252,7 @@ Sin servidores propios: los dispositivos se encuentran en una carpeta que todos 
 
 Con Google Drive, la PC y el teléfono usan lo mismo: `core/sync/port-sync.mjs` (cuándo y cómo) sobre `core/sync/google-drive.mjs` (listar, leer y escribir). El formato, la unión y los respaldos de antes no cambian. Solo cambia de dónde sale el permiso: `platform/desktop/google-auth.mjs` en la PC y `GoogleAccessPlugin.kt` en Android.
 
-Se sincronizan los mundos (nombre, seed, plataforma, versión del juego, generación fijada, "mapa descargado"), las marcas de estructuras y los marcadores, con sus borrados. No se sincronizan las fotos del mapa, los ajustes, los respaldos, la carpeta del juego de cada mundo ni la última vez que se abrió.
+Se sincronizan los mundos (nombre, seed, plataforma, versión del juego, generación fijada, "mapa descargado" y su [mapa real](#mapa-real)), las marcas de estructuras y los marcadores, con sus borrados. No se sincronizan las fotos del mapa, los ajustes, los respaldos, la carpeta del juego de cada mundo ni la última vez que se abrió.
 
 ### Archivos
 
@@ -258,7 +272,7 @@ Formatos 1 y 2, con la misma regla que el [archivo de un mundo](#formatos-1-y-2)
   "device": { "id": "0b7f6c1e-3d2a-4c5b-9e8f-7a6b5c4d3e2f", "name": "PC de la sala" },
   "writtenAt": "2026-12-22T21:05:00.000Z",
   "worlds": [{ "id": "…", "aliases": ["…"], "name": "Isla del norte", "seed": "-1835621934", "platform": "xbox", "platformAt": null,
-               "gameVersion": "26.60", "genVersion": "26.60", "isCustomMap": false, "createdAt": "…", "updatedAt": "…" }],
+               "gameVersion": "26.60", "genVersion": "26.60", "isCustomMap": false, "realMap": null, "realMapAt": null, "createdAt": "…", "updatedAt": "…" }],
   "marks": [{ "worldId": "…", "dim": "overworld", "type": "village", "predX": 96, "predZ": -208, "status": "moved",
               "realX": 120, "realY": null, "realZ": -190, "note": "Con herrería", "genVersion": "26.60", "updatedAt": "…" }],
   "markers": [{ "id": "…", "worldId": "…", "dim": "nether", "category": "portal", "name": "Portal", "x": 1, "y": 70, "z": 1,
@@ -283,7 +297,7 @@ Al leer, todo se valida como en `.atlas.json`. Lo que no se conoce se ignora (as
 
 | Qué | Se identifica por | Si está en los dos | Borrado |
 |---|---|---|---|
-| Mundo | `id`, sus alias, o la misma seed + plataforma + nombre (sin mayúsculas) | nombre, versiones y "mapa descargado" del `updatedAt` más nuevo; la plataforma, del `platformAt` más nuevo | la lápida gana si es más nueva que el mundo **y** todo lo de adentro, también lo que se borró; antes, respaldo `pre-sync` |
+| Mundo | `id`, sus alias, o la misma seed + plataforma + nombre (sin mayúsculas) | nombre, versiones y "mapa descargado" del `updatedAt` más nuevo; la plataforma, del `platformAt` más nuevo; el mapa real, del `realMapAt` más nuevo | la lápida gana si es más nueva que el mundo **y** todo lo de adentro, también lo que se borró; antes, respaldo `pre-sync` |
 | Marca de estructura | (mundo, dimensión, tipo, X y Z predichas) | gana el `updatedAt` más nuevo; cada marca conserva su generación | la lápida gana si es más nueva |
 | Marcador | su mundo y su `id` | gana el `updatedAt` más nuevo | la lápida gana si es más nueva |
 
@@ -297,6 +311,16 @@ Al leer, todo se valida como en `.atlas.json`. Lo que no se conoce se ignora (as
 - Cuando otro dispositivo borra un mundo, lo que tenía aquí se guarda en `meta` (`sync.removed`). No lo revive, pero si el mundo vuelve, se une con lo que traigan los demás: puede haber algo que todavía no se había enviado. Se deja de guardar cuando el mundo ya volvió.
 - En el teléfono, una base nueva une primero el archivo propio que haya en la carpeta o en Drive (`sync.recovered`), por si es un teléfono que perdió la suya.
 - Después de recuperar una base dañada (`recover()`, ADR 0015), `sync.recovered` hace que la primera vuelta lea también el archivo propio, que puede tener cambios más nuevos que el respaldo. Hasta unirlo no se reescribe.
+
+### Los mapas reales
+
+La referencia (`realMap`, `realMapAt`) va en el archivo de cada dispositivo. Los datos van aparte, en `atlas-map-<id>-<n>.json`: el 0 es el índice y de 1 en adelante, los datos en base64 con su CRC32, de unos 2.7 MB cada uno. Lo hace `core/sync/real-map-sync.mjs`, igual para la carpeta de la PC, la del teléfono y Google Drive.
+
+- Pasan después de cada vuelta y sin que ella los espere. De a un archivo, primero lo que falta aquí y luego lo que falta allá. Si algo se corta, sigue con lo que falta.
+- El índice va al final en los dos lados: si está, el mapa está completo. Al terminar de llegar sube `revision`.
+- Si falla, espera cada vez más, hasta 30 minutos; «Sincronizar ahora» no espera. Cuánto falta sale en `sync.status().realMaps`, y el error, en `realMapsError`: no cuentan como error de la sincronización.
+- Un mapa que nadie usa se borra de allá a los 7 días, y solo si en esa vuelta se leyó a todos los dispositivos y se entendió qué mapa usa cada mundo. En la carpeta del teléfono no se borra: el plugin no puede.
+- Las versiones anteriores ignoran estos archivos.
 
 ### Cuándo
 

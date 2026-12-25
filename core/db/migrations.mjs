@@ -194,6 +194,15 @@ ALTER TABLE deleted_marker ADD COLUMN world_id TEXT;
 ALTER TABLE world ADD COLUMN platform_at TEXT;
 `;
 
+// El mapa real de cada mundo (ADR 0031): solo la referencia, en JSON (WorldRealMap del contrato). Los datos
+// van en archivos aparte. real_map_at: cuándo se ligó o se quitó (null si nunca tuvo uno).
+const V5 = `
+DROP TRIGGER world_changed_au;
+ALTER TABLE world ADD COLUMN real_map TEXT;
+ALTER TABLE world ADD COLUMN real_map_at TEXT;
+CREATE TRIGGER world_changed_au AFTER UPDATE OF name, seed, platform, game_version, gen_version, source_folder, is_custom_map, real_map ON world BEGIN ${BUMP} END;
+`;
+
 /**
  * @typedef {{ version: number, name: string, up: (db: any) => void }} Migration
  * @type {readonly Migration[]}
@@ -203,6 +212,7 @@ export const MIGRATIONS = Object.freeze([
   { version: 2, name: 'Sincronización: lápidas y alias de mundos', up: (db) => db.exec(V2) },
   { version: 3, name: 'Más plataformas', up: (db) => db.exec(V3) },
   { version: 4, name: 'Sincronización: el mundo de lo borrado y la fecha de la plataforma', up: (db) => db.exec(V4) },
+  { version: 5, name: 'El mapa real de cada mundo', up: (db) => db.exec(V5) },
 ]);
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

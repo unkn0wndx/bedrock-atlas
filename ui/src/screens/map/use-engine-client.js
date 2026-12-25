@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { mapEngine } from '../../map/shared-engines.js';
 
-const NONE = { client: null, tileStore: null, structures: null, error: null };
+const NONE = { client: null, tileStore: null, realStore: null, structures: null, error: null };
 
 /**
  * El motor del mapa en workers y sus cachés, compartidos entre mundos. Se guardan un rato después
@@ -21,6 +21,7 @@ export function useEngineClient(enabled) {
       off();
       // Lo que esperaba turno era para una pantalla que ya no está.
       client.retain('t|', new Set());
+      client.retain('h|', new Set());
       client.retain('s|', new Set());
       release();
     };

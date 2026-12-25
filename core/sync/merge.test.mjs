@@ -484,6 +484,61 @@ describe('la plataforma del mundo', () => {
   });
 });
 
+describe('el mapa real del mundo', () => {
+  const map = (n, extra = {}) => ({ id: `5a3c1d10-0000-4000-8000-00000000000${n}`, name: `Copia ${n}`, readAt: T(0), parts: 2, sizeBytes: 100, ...extra });
+  const has = (dev) => dev.state.worlds.map((w) => w.realMap?.name ?? null);
+
+  test('gana el que se ligó o se quitó al último, sin importar quién editó lo demás después', () => {
+    const pc = device('pc', state({ worlds: [world('w1', { realMap: map(1), realMapAt: T(6) })] }));
+    const phone = device('phone', state({ worlds: [world('w1', { realMap: map(2), realMapAt: T(5), name: 'Otra', updatedAt: T(8) })] }));
+    sync(pc, [phone]);
+    sync(phone, [pc]);
+    for (const d of [pc, phone]) assert.deepEqual([has(d), d.state.worlds[0].name], [['Copia 1'], 'Otra']);
+    noWork(sync(pc, [phone]));
+    phone.state.worlds[0] = { ...phone.state.worlds[0], realMap: null, realMapAt: T(7) };
+    sync(pc, [phone]);
+    assert.deepEqual([has(pc), pc.state.worlds[0].realMapAt], [[null], T(7)]);
+    noWork(sync(phone, [pc]));
+  });
+
+  test('un dispositivo que no lo conoce no lo quita, aunque edite el mundo después', () => {
+    const phone = device('phone', state({ worlds: [world('w1', { realMap: map(1), realMapAt: T(5) })] }));
+    sync(phone, [device('pc', state({ worlds: [world('w1', { name: 'Isla nueva', updatedAt: T(9) })] }))]);
+    assert.deepEqual([has(phone), phone.state.worlds[0].name], [['Copia 1'], 'Isla nueva']);
+  });
+
+  test('con la misma fecha, todos los dispositivos terminan con el mismo', () => {
+    const start = () => [map(1), map(2), null].map((realMap, i) => device(['pc', 'phone', 'tablet'][i], state({ worlds: [world('w1', { realMap, realMapAt: T(5) })] })));
+    for (const order of [[0, 1, 2], [2, 1, 0], [1, 0, 2]]) {
+      const all = start();
+      for (const i of [...order, ...order]) sync(all[i], all.filter((d) => d !== all[i]));
+      assert.deepEqual(all.map(has), [['Copia 2'], ['Copia 2'], ['Copia 2']]);
+      for (const d of all) noWork(sync(d, all.filter((x) => x !== d)));
+    }
+  });
+
+  test('llega con un mundo nuevo, y al juntar dos se queda el que se ligó al último', () => {
+    const pc = device('pc', state({ worlds: [world('w1', { realMap: map(1), realMapAt: T(3) }), world('w2', { name: 'Otra', realMap: map(2), realMapAt: T(4) })] }));
+    const phone = device('phone');
+    sync(phone, [pc]);
+    assert.deepEqual(has(phone).sort(), ['Copia 1', 'Copia 2']);
+    const linked = device('tablet', state({ worlds: [world('w1', { aliases: ['w2'] })] }));
+    const plan = sync(pc, [linked]);
+    assert.equal(plan.worlds.join.length, 1);
+    assert.deepEqual(has(pc), ['Copia 2']);
+  });
+
+  test('un mundo que se quitó aquí vuelve con su mapa real si otro dispositivo lo trae de vuelta', () => {
+    const before = state({ worlds: [world('w1', { realMap: map(1), realMapAt: T(3) })] });
+    const plan = planSync({ local: before, remotes: [{ deviceId: ID.phone, state: state({ deleted: { worlds: [{ id: 'w1', deletedAt: T(5) }] } }) }], now: T(6) });
+    assert.equal(plan.worlds.remove.length, 1);
+    const removed = parseRemoved(JSON.stringify(keepRemoved(before, plan)));
+    const pc = applySyncPlan(before, plan);
+    const back = planSync({ local: pc, remotes: [{ deviceId: ID.tablet, state: state({ worlds: [world('w1', { updatedAt: T(9) })] }) }], now: T(10), removed });
+    assert.deepEqual(applySyncPlan(pc, back).worlds.map((w) => w.realMap.name), ['Copia 1']);
+  });
+});
+
 describe('el mismo id de marcador en dos mundos', () => {
   // El mismo .atlas.json importado como mundo nuevo en dos dispositivos, con otro nombre en uno.
   const both = () => [

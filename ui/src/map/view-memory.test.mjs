@@ -46,6 +46,14 @@ test('lo dañado se ignora y no impide abrir el mapa', () => {
   assert.equal(cleanView({ cx: 0, cz: 0, bpp: 9999 }).bpp, 128, 'el acercamiento queda dentro de lo que se puede');
 });
 
+test('se recuerda que un mundo ya se vio con su mapa real, y lo guardado antes no lo trae', () => {
+  const place = { dim: 'overworld', views: { overworld: { cx: 1, cz: 2, bpp: 2 } } };
+  const read = (all) => parseViews(JSON.stringify(all)).w;
+  assert.equal(read(rememberViews({}, 'w', { ...place, sawReal: true }, 5)).sawReal, true);
+  assert.equal('sawReal' in read(rememberViews({}, 'w', place, 5)), false);
+  assert.equal('sawReal' in read({ w: { ...place, at: 5, sawReal: 'sí' } }), false);
+});
+
 test('Inicio usa el centro de lo que se veía; el mapa vuelve a quedar igual', () => {
   const all = rememberViews({}, 'a', { dim: 'overworld', views: { overworld: { ...view(10, 500), seenCz: 140.04 } } }, 1);
   const saved = parseViews(JSON.stringify(all)).a.views.overworld;

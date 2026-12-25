@@ -14,14 +14,18 @@
 // La web usa estos mismos servicios (platform/web/db-worker.mjs, ADR 0028): sin sincronización, y con
 // archivos .atlas.json que la ventana le pasa (`files`).
 //
+// Los mapas reales (ADR 0031) se leen en la PC. Aquí se ligan y se dibujan los que llegan con la sincronización.
+//
 // Sin Node ni DOM: corre en el Worker del teléfono y en las pruebas con Node.
 
 import { MOBILE_CAPABILITIES, WEB_CAPABILITIES } from '../../core/api/capabilities.mjs';
 import { MIGRATIONS, createRepositories, getSchemaVersion, migrate, readableDbError } from '../../core/db/index.mjs';
+import { createRealMaps } from '../../core/db/real-maps.mjs';
 import { SYNC_RECOVERED_KEY } from '../../core/db/sync.mjs';
 import { gameVersionText } from '../../core/db/validate.mjs';
 import { assertKnownGenVersions, checkImportOptions, importWorldFile, previewWorldFile, worldFileText } from '../../core/db/world-files.mjs';
-import { cleanDeviceName, isDeviceId } from '../../core/sync/index.mjs';
+import { createMemoryStore } from '../../core/real-map/store.mjs';
+import { cleanDeviceName, createRealMapSync, isDeviceId } from '../../core/sync/index.mjs';
 import { createPortSync } from '../../core/sync/port-sync.mjs';
 import { parseWorldFile } from '../../core/worlds/atlas-file.mjs';
 import { loadEngine, toSeed } from '../../engine/index.mjs';
@@ -32,6 +36,7 @@ import { perLanguage, t } from '../../core/i18n/index.mjs';
 /** Mensajes de lo que no está en el teléfono. Los ve el usuario. */
 export const UNAVAILABLE = perLanguage(() => Object.freeze({
   localWorlds: t('En el teléfono no se buscan mundos de la PC. Agrega el mundo escribiendo su semilla.'),
+  worldCopies: t('En el teléfono no se pueden leer copias de mundos. Lee la copia en la app de la PC: el mapa llega aquí con la sincronización.'),
   worldFiles: t('Exportar e importar archivos .atlas.json todavía no está en el teléfono. Hazlo desde la app de la PC.'),
   backups: t('Los respaldos en una carpeta solo están en la app de la PC. En el teléfono tus datos se guardan dentro de la app.'),
   dialogs: t('En el teléfono solo se elige la carpeta de sincronización (Ajustes → Sincronización).'),
@@ -56,6 +61,7 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  *   folder?: import('../../core/sync/folder-port.mjs').FolderPort|null,
  *   google?: import('../../core/sync/folder-port.mjs').FolderPort|null,
  *   device?: { id?: string, name?: string }|null,
+ *   mapStore?: import('../../core/real-map/store.mjs').RealMapStore,
  *   syncTiming?: Partial<typeof import('../../core/sync/port-sync.mjs').PORT_SYNC_TIMING>,
  * }} options
  *   - db: conexión abierta con la forma de DatabaseSync (platform/mobile/sqlite.mjs). Los servicios la migran.
@@ -69,6 +75,7 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  *   - google: la carpeta oculta de Google Drive (null: el teléfono no tiene los servicios de Google).
  *   - device: id de este dispositivo (guardado fuera de la base) y su nombre, del plugin. Sin un
  *     id válido no se sincroniza.
+ *   - mapStore: dónde están los mapas reales (platform/mobile/real-map-store.mjs); por defecto, en memoria.
  *   - syncTiming: tiempos de la sincronización en segundo plano (para pruebas).
  */
 export async function createMobileServices({
@@ -84,6 +91,7 @@ export async function createMobileServices({
   folder = null,
   google = null,
   device = null,
+  mapStore = createMemoryStore(),
   syncTiming = {},
 } = /** @type {any} */ ({})) {
   if (!db) throw new Error(t('Falta la base de datos'));
@@ -153,9 +161,14 @@ export async function createMobileServices({
     repos: r,
     getEngine,
     safetyCopy,
+    realMaps: createRealMapSync({ store: mapStore, onArrived: (id) => maps.forget(id), now }),
     timing: syncTiming,
   });
   sync.init(repos.settings.get());
+
+  const maps = createRealMaps({ store: mapStore, repos: r, exclusive, now });
+  /** Borra los mapas que ya no se usan, sin retrasar el arranque. Si no se puede, se intenta la próxima vez. */
+  const tidying = maps.cleanUp().catch(() => {});
 
   /** Copia antes de un cambio que no se puede deshacer. Si no se puede hacer, lanza y no se sigue. */
   async function copyFirst(kind) {
@@ -285,6 +298,16 @@ export async function createMobileServices({
         : unavailable('worldFiles'),
     },
 
+    realMaps: {
+      read: unavailable('worldCopies'),
+      progress: async () => null,
+      cancel: async () => {},
+      discard: (mapId) => maps.discard(mapId),
+      link: (worldId, mapId) => afterChange(maps.link(worldId, mapId)),
+      index: (mapId) => maps.index(mapId),
+      tile: (mapId, tile) => maps.tile(mapId, tile),
+    },
+
     marks: {
       list: (worldId, dim) => exclusive(async () => r().marks.list(worldId, dim)),
       set: (worldId, input) =>
@@ -377,6 +400,7 @@ export async function createMobileServices({
     close: async () => {
       sync.stop();
       await sync.idle();
+      await tidying;
       return exclusive(async () => {
         repos = null;
         db.close();

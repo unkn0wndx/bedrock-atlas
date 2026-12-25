@@ -107,6 +107,9 @@ export default {
   // core/db/migrations.mjs
   "La base de datos es de una versión más nueva de la app (esquema {from}; esta versión llega hasta el {latest}). Actualiza la app.": "The database is from a newer version of the app (schema {from}; this version goes up to {latest}). Update the app.",
 
+  // core/db/real-maps.mjs
+  "Ese mapa real ya no está en este dispositivo. Vuelve a leer la copia.": "That real map is no longer on this device. Read the copy again.",
+
   // core/db/settings.mjs
   "Falta la carpeta de respaldos": "The backup folder is missing",
   "La ruta de la carpeta de respaldos es demasiado larga": "The backup folder path is too long",
@@ -163,6 +166,16 @@ export default {
   "Cambios del mundo": "World changes",
   "Ese mundo de la PC ya está en tus mundos": "That world from this PC is already in your worlds",
 
+  // core/real-map/build.mjs
+  "Este mundo es demasiado grande para guardar su mapa real.": "This world is too big to save its real map.",
+  "Esta copia no tiene nada construido ni explorado en la superficie.": "This copy has nothing built or explored on the surface.",
+
+  // core/real-map/format.mjs
+  "Este mapa real se guardó con una versión más nueva de la app. Actualízala para verlo.": "This real map was saved with a newer version of the app. Update the app to see it.",
+
+  // core/real-map/leveldb.mjs
+  "La copia del mundo está dañada o incompleta.": "The copy of the world is damaged or incomplete.",
+
   // core/sync/folder-port.mjs
   "Bedrock Atlas ya no tiene permiso para usar la carpeta de sincronización. Elígela otra vez en Ajustes.": "Bedrock Atlas no longer has permission to use the sync folder. Choose it again in Settings.",
   "No se encuentra la carpeta de sincronización. Si la moviste o le cambiaste el nombre, elígela otra vez en Ajustes.": "The sync folder can’t be found. If you moved or renamed it, choose it again in Settings.",
@@ -176,8 +189,8 @@ export default {
   "El archivo tardó demasiado en abrirse (puede que la nube lo esté bajando). Se vuelve a intentar solo.": "The file took too long to open (the cloud may be downloading it). It will retry on its own.",
   "El archivo es demasiado grande.": "The file is too big.",
   "El archivo está dañado (no es texto).": "The file is damaged (it isn’t text).",
-  "No se pudo leer la carpeta de sincronización.": "Couldn’t read the sync folder.",
   "No se pudo leer el archivo.": "Couldn’t read the file.",
+  "No se pudo leer la carpeta de sincronización.": "Couldn’t read the sync folder.",
   "Todavía no se pudo leer lo que este dispositivo había guardado. {problem}": "What this device had saved couldn’t be read yet. {problem}",
   "No se pudo guardar en la carpeta de sincronización.": "Couldn’t save to the sync folder.",
 
@@ -227,6 +240,14 @@ export default {
   "No se pudo revisar la carpeta de sincronización.": "Couldn’t check the sync folder.",
   "No se pudo hacer la copia de seguridad interna.": "Couldn’t make the internal safety copy.",
   "La sincronización está apagada: primero conecta Google o elige una carpeta.": "Sync is off: first connect Google or choose a folder.",
+
+  // core/sync/real-map-sync.mjs
+  "Un archivo del mapa real llegó incompleto o dañado. Se vuelve a pedir solo.": "A file of the real map arrived incomplete or damaged. It will be requested again on its own.",
+  "No queda espacio en este dispositivo para guardar el mapa real.": "There’s no space left on this device to save the real map.",
+  "No se pudo guardar el mapa real en este dispositivo.": "Couldn’t save the real map on this device.",
+  "Al mapa real todavía le faltan archivos por llegar. Se vuelve a intentar solo.": "Some files of the real map haven’t arrived yet. It will retry on its own.",
+  "No hay espacio en tu Google Drive para el mapa real. Libera espacio y se manda solo.": "There’s no space in your Google Drive for the real map. Free up space and it will be sent on its own.",
+  "No se pudo pasar el mapa real.": "Couldn’t transfer the real map.",
 
   // core/sync/round.mjs
   "Usa la generación {unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas en este dispositivo.": "It uses generation {unknown}, which this version doesn’t know yet. Update Bedrock Atlas on this device.",
@@ -297,6 +318,24 @@ export default {
   "Ya puedes cerrar esta pestaña y volver a Bedrock Atlas.": "You can now close this tab and go back to Bedrock Atlas.",
   "No se pudo abrir el navegador. Vuelve a intentar.": "Couldn’t open the browser. Try again.",
 
+  // platform/desktop/real-map/read.mjs
+  "Se canceló la lectura de la copia.": "Reading the copy was canceled.",
+  "No se pudo leer la copia del mundo.": "Couldn’t read the copy of the world.",
+  "En esa carpeta hay varios mundos. Elige la carpeta de uno.": "There are several worlds in that folder. Choose the folder of just one.",
+  "Esa carpeta no es de un mundo de Bedrock. Elige la que tiene adentro «db» y «level.dat».": "That folder isn’t from a Bedrock world. Choose the one that has “db” and “level.dat” inside.",
+  "Este mundo se guardó con una versión muy vieja del juego. Ábrelo una vez en Minecraft para que se actualice y prueba otra vez.": "This world was saved with a very old version of the game. Open it once in Minecraft so it updates, then try again.",
+
+  // platform/desktop/real-map/reading.mjs
+  "Falta la carpeta o el archivo del mundo": "The world’s folder or file is missing",
+  "Ya se está leyendo otra copia. Espera a que termine.": "Another copy is already being read. Wait until it finishes.",
+
+  // platform/desktop/real-map/world-db.mjs
+  "No se pudo leer la copia: otro programa la está usando. Si tienes ese mundo abierto en Minecraft, ciérralo y prueba otra vez.": "Couldn’t read the copy: another program is using it. If you have that world open in Minecraft, close it and try again.",
+
+  // platform/desktop/real-map/zip.mjs
+  "Ese archivo no es una copia de un mundo de Bedrock, o está dañado. Elige un .mcworld.": "That file isn’t a copy of a Bedrock world, or it’s damaged. Choose an .mcworld file.",
+  "No hay espacio en el disco para abrir ese archivo: hacen falta {size} GB libres por un momento.": "There’s not enough disk space to open that file: {size} GB free are needed for a moment.",
+
   // platform/desktop/recovery.mjs
   "Otro programa tiene abierto {dbPath}. Ciérralo y vuelve a abrir Bedrock Atlas. No se cambió nada.": "Another program has {dbPath} open. Close it and open Bedrock Atlas again. Nothing was changed.",
   "No se pudieron recuperar tus datos: {message}. No se cambió nada.": "Couldn’t recover your data: {message}. Nothing was changed.",
@@ -360,6 +399,7 @@ export default {
 
   // platform/mobile/services.mjs
   "En el teléfono no se buscan mundos de la PC. Agrega el mundo escribiendo su semilla.": "The phone app doesn’t search for PC worlds. Add the world by entering its seed.",
+  "En el teléfono no se pueden leer copias de mundos. Lee la copia en la app de la PC: el mapa llega aquí con la sincronización.": "Copies of worlds can’t be read on the phone. Read the copy in the PC app: the map gets here through sync.",
   "Exportar e importar archivos .atlas.json todavía no está en el teléfono. Hazlo desde la app de la PC.": "Exporting and importing .atlas.json files isn’t on the phone yet. Do it from the PC app.",
   "Los respaldos en una carpeta solo están en la app de la PC. En el teléfono tus datos se guardan dentro de la app.": "Backups to a folder are only in the PC app. On the phone your data is saved inside the app.",
   "En el teléfono solo se elige la carpeta de sincronización (Ajustes → Sincronización).": "On the phone you can only choose the sync folder (Settings → Sync).",

@@ -31,8 +31,8 @@ test('cada ícono está bien dibujado', () => {
 
 test('no hay dos estructuras con el mismo dibujo: así se distinguen en el mapa', () => {
   const seen = new Map();
-  for (const [type, { rows, colors }] of Object.entries(allIcons)) {
-    const key = JSON.stringify([rows, colors]);
+  for (const [type, drawing] of Object.entries(allIcons)) {
+    const key = JSON.stringify(drawing);
     // Un portal en ruinas es el mismo en la superficie y en el Nether, y nunca salen juntos.
     const twin = seen.get(key);
     assert.ok(!twin || [type, twin].every((name) => name.startsWith('ruined_portal')), `"${type}" es igual a "${twin}"`);

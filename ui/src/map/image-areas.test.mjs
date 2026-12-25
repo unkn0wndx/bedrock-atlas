@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadEngine } from '../../../engine/index.mjs';
-import { photoArea, previewArea, thumbnailArea } from './image-areas.mjs';
+import { photoArea, previewArea, realPreviewArea, realThumbnailArea, seedAreaUnder, thumbnailArea } from './image-areas.mjs';
 import { createMapService } from './tiles.mjs';
 
 const engine = await loadEngine();
@@ -54,4 +54,44 @@ test('el pedazo de Inicio cubre toda la vista, en celdas completas', () => {
     assert.ok(a.z0 <= view.cz - (size.height / 2) * view.bpp && a.z0 + a.height * a.scale >= view.cz + (size.height / 2) * view.bpp);
     assert.ok(Number.isInteger(a.x0 / a.scale));
   }
+});
+
+/** Un mapa real cuadrado, con todos sus cuadros. */
+function realOf(x0, z0, side) {
+  const near = [];
+  for (let tz = z0 / 512; tz < (z0 + side) / 512; tz++) for (let tx = x0 / 512; tx < (x0 + side) / 512; tx++) near.push([tx, tz, 1, 0, 1]);
+  return { index: { id: 'mapa', dims: { overworld: { x0, z0, x1: x0 + side, z1: z0 + side, chunks: 1, near, far: [] } } }, dim: 'overworld' };
+}
+
+test('la miniatura de un mundo hecho a mano sale del centro de lo guardado y queda llena', () => {
+  for (const [x0, z0, side] of [[0, 0, 2048], [-10240, 5120, 8192], [4096, -4096, 20480]]) {
+    const card = realThumbnailArea(realOf(x0, z0, side));
+    assert.ok(card.x0 >= x0 && card.x0 + card.width * card.scale <= x0 + side, `ancho de ${side}`);
+    assert.ok(card.z0 >= z0 && card.z0 + card.height * card.scale <= z0 + side, `alto de ${side}`);
+    assert.ok(Number.isInteger(card.x0 / card.scale) && Number.isInteger(card.z0 / card.scale));
+    const small = realThumbnailArea(realOf(x0, z0, side), 'small');
+    assert.deepEqual([small.width, small.scale], [thumbnailArea('small').width, card.scale * 4]);
+  }
+  assert.equal(realThumbnailArea(realOf(-15360000, -15360000, 512)).scale, 4, 'uno chico no se aleja');
+});
+
+test('el pedazo de Inicio con el mapa real va a detalle, y de lejos si son demasiados cuadros', () => {
+  const real = realOf(-8192, -8192, 16384);
+  const view = { cx: 100.5, cz: -300.5, bpp: 1 };
+  const close = realPreviewArea(real, view, { width: 860, height: 420 });
+  assert.equal(close.scale, 1);
+  assert.ok(close.x0 <= view.cx - 430 && close.x0 + close.width >= view.cx + 430);
+  assert.equal(realPreviewArea(real, { ...view, bpp: 4 }, { width: 860, height: 420 }).scale, 4);
+  assert.equal(realPreviewArea(real, { ...view, bpp: 4 }, { width: 2600, height: 900 }).scale, 16);
+  assert.equal(realPreviewArea(real, { ...view, bpp: 30 }, { width: 860, height: 420 }).scale, 64);
+});
+
+test('lo que va debajo del mapa real en una imagen grande se calcula con celdas más grandes, y la cubre', () => {
+  assert.equal(seedAreaUnder(thumbnailArea()), thumbnailArea(), 'una miniatura no cambia');
+  const area = { x0: -1238, z0: 502, width: 861, height: 421, scale: 2 };
+  const under = seedAreaUnder(area);
+  assert.equal(under.scale, 4);
+  assert.ok(under.x0 <= area.x0 && under.z0 <= area.z0);
+  assert.ok(under.x0 + under.width * 4 >= area.x0 + area.width * 2 && under.z0 + under.height * 4 >= area.z0 + area.height * 2);
+  assert.equal(seedAreaUnder({ ...area, scale: 4 }).scale, 16);
 });

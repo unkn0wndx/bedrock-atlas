@@ -35,6 +35,7 @@ test('agrega un mundo y lo devuelve con estadísticas vacías', () => {
     genVersion: '1.21.60',
     sourceFolder: 'C:\\juego\\abc=',
     isCustomMap: false,
+    realMap: null,
     createdAt: '2026-12-22T12:00:01.000Z',
     updatedAt: '2026-12-22T12:00:01.000Z',
     lastOpenedAt: null,

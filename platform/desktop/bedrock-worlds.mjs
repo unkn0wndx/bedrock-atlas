@@ -45,7 +45,7 @@ async function worldDirs(root) {
 }
 
 /** Lee un mundo, o null si la carpeta no es de un mundo. Nunca falla: lo que no se pudo leer va en `error`. */
-async function readWorld(folder) {
+export async function readWorld(folder) {
   const levelDat = join(folder, 'level.dat');
   if (!existsSync(levelDat)) return null;
   let displayName = null;

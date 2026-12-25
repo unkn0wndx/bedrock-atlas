@@ -16,7 +16,9 @@ import { createWebFiles } from '../app/web/files.mjs';
 import { API_METHODS, MAIN_PROCESS_METHODS, MARKER_BATCH_MAX } from '../core/api/contract.mjs';
 import { capabilitiesOf } from '../core/api/capabilities.mjs';
 import { formatBackupName } from '../core/backup/index.mjs';
+import { readSmallCopy, saveSmallMap } from '../core/db/real-map.test-helper.mjs';
 import { DEFAULT_SETTINGS } from '../core/db/settings.mjs';
+import { createMemoryStore } from '../core/real-map/store.mjs';
 import { loadEngine } from '../engine/index.mjs';
 import { createMockAtlas } from '../ui/src/api/mock.js';
 import { createServices } from './desktop/services.mjs';
@@ -45,10 +47,10 @@ function clock() {
   return () => new Date((t += 1000));
 }
 
-async function openDesktop() {
+async function openDesktop(options = {}) {
   const root = mkdtempSync(join(tmpdir(), 'atlas-contrato-'));
   roots.push(root);
-  const services = await createServices({ dataDir: join(root, 'datos'), env: { OneDrive: join(root, 'OneDrive') }, now: clock(), hostName: 'PC de prueba' });
+  const services = await createServices({ dataDir: join(root, 'datos'), env: { OneDrive: join(root, 'OneDrive') }, now: clock(), hostName: 'PC de prueba', ...options });
   closers.push(() => services.close());
   return { atlas: services, folder: join(root, 'OneDrive', 'Bedrock Atlas', 'Respaldos') };
 }
@@ -73,10 +75,25 @@ async function openWorker(options, windowSide) {
   return createWorkerAtlas(port, windowSide);
 }
 
+/** Lee una copia y da la API y el mapa que quedó guardado. */
+async function readCopy(atlas) {
+  const info = await atlas.realMaps.read('C:\\Copias\\mundo.mcworld');
+  assertFields(info, 'realMapInfo');
+  return { atlas, mapId: info.id };
+}
+
+/** Donde no se leen copias, el mapa llega con la sincronización: se pone en el almacén. */
+async function receiveMap(options) {
+  const mapStore = createMemoryStore();
+  const { id } = await saveSmallMap(mapStore, { custom: true });
+  return { atlas: await openWorker({ ...options, mapStore }), mapId: id };
+}
+
 const IMPLEMENTATIONS = {
   escritorio: {
     skip: MAIN_PROCESS_METHODS,
     open: async () => (await openDesktop()).atlas,
+    withRealMap: async () => readCopy((await openDesktop({ readWorldCopy: readSmallCopy({ custom: true }) })).atlas),
     async withUnreadableBackup() {
       const { atlas, folder } = await openDesktop();
       await atlas.backups.create();
@@ -92,7 +109,8 @@ const IMPLEMENTATIONS = {
   },
   teléfono: {
     skip: [],
-    missing: { methods: ['worlds.export', 'worlds.previewImport', 'worlds.import'], message: /teléfono/ },
+    missing: { methods: ['worlds.export', 'worlds.previewImport', 'worlds.import', 'realMaps.read'], message: /teléfono/ },
+    withRealMap: () => receiveMap({ device: { id: DEVICE, name: 'Teléfono de prueba' } }),
     open: () =>
       openWorker({
         device: { id: DEVICE, name: 'Teléfono de prueba' },
@@ -101,7 +119,8 @@ const IMPLEMENTATIONS = {
   },
   web: {
     skip: API_METHODS.filter((m) => m.startsWith('sync.')),
-    missing: { methods: ['dialog.pickFolder', 'app.showInFolder'], message: /versión web/ },
+    missing: { methods: ['dialog.pickFolder', 'app.showInFolder', 'realMaps.read'], message: /versión web/ },
+    withRealMap: () => receiveMap({ platform: 'web' }),
     async open() {
       const page = fakeDocument();
       const files = createWebFiles({ document: page.document, navigator: {}, links: page.links, setTimer: () => 0 });
@@ -123,6 +142,7 @@ const IMPLEMENTATIONS = {
   memoria: {
     skip: [],
     open: async () => createMockAtlas({ empty: true, now: clock() }),
+    withRealMap: async () => readCopy(createMockAtlas({ empty: true, now: clock(), realMapDelay: 0 })),
     withUnreadableBackup: async () => createMockAtlas({ now: clock() }),
     async withoutBackupFolder() {
       return { atlas: createMockAtlas({ now: clock(), missingBackupFolder: true }), other: 'D:\\Respaldos', untouched: () => true };
@@ -132,7 +152,9 @@ const IMPLEMENTATIONS = {
 
 /** Los campos que promete el contrato: ni uno de más (la interfaz se apoyaría en él) ni uno de menos. */
 const FIELDS = {
-  world: ['createdAt', 'gameVersion', 'genVersion', 'id', 'isCustomMap', 'lastOpenedAt', 'name', 'platform', 'seed', 'sourceFolder', 'stats', 'updatedAt'],
+  world: ['createdAt', 'gameVersion', 'genVersion', 'id', 'isCustomMap', 'lastOpenedAt', 'name', 'platform', 'realMap', 'seed', 'sourceFolder', 'stats', 'updatedAt'],
+  worldRealMap: ['id', 'name', 'parts', 'readAt', 'sizeBytes'],
+  realMapInfo: ['bounds', 'chunks', 'custom', 'gameVersion', 'id', 'name', 'parts', 'readAt', 'seed', 'sizeBytes'],
   mark: ['dim', 'genVersion', 'note', 'predX', 'predZ', 'realX', 'realY', 'realZ', 'status', 'type', 'updatedAt'],
   marker: ['category', 'color', 'contents', 'createdAt', 'dim', 'icon', 'id', 'name', 'note', 'updatedAt', 'worldId', 'x', 'y', 'z'],
   foundMarker: ['category', 'color', 'dim', 'icon', 'kind', 'markerId', 'snippet', 'title', 'x', 'z'],
@@ -175,6 +197,7 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
           genVersion: GEN,
           sourceFolder: null,
           isCustomMap: false,
+          realMap: null,
           lastOpenedAt: null,
           stats: { marks: { unchecked: 0, found: 0, completed: 0, missing: 0, moved: 0 }, markers: 0 },
         },
@@ -436,7 +459,7 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       const next = await atlas.settings.set({ theme: 'light', backupKeep: 1000, deviceName: '  Mi   equipo ', language: undefined });
       assert.deepEqual(next, { ...start, theme: 'light', backupKeep: 1000, deviceName: 'Mi equipo' });
       assert.deepEqual(await atlas.settings.get(), next);
-      for (const bad of [{ theme: 'rosa' }, { language: 'xx' }, { backupKeep: 0 }, { backupKeep: 1001 }, { backupKeep: 2.5 }, { backupSchedule: 'a veces' }, { showTerrain: 'sí' }, { deviceName: ' ' }, { syncFolder: '' }, { syncFolder: 'carpeta' }, { volumen: 3 }]) {
+      for (const bad of [{ theme: 'rosa' }, { language: 'xx' }, { backupKeep: 0 }, { backupKeep: 1001 }, { backupKeep: 2.5 }, { backupSchedule: 'a veces' }, { showTerrain: 'sí' }, { showRealMap: 1 }, { deviceName: ' ' }, { syncFolder: '' }, { syncFolder: 'carpeta' }, { volumen: 3 }]) {
         await assert.rejects(atlas.settings.set({ checkUpdates: false, ...bad }), Error, JSON.stringify(bad));
       }
       assert.deepEqual(await atlas.settings.get(), next);
@@ -450,7 +473,56 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       }
       const status = await atlas.sync.status();
       assert.deepEqual([status.state, status.folder, status.lastSyncAt, status.lastError, status.revision, status.devices, status.joined], ['off', null, null, null, 0, [], []]);
+      assert.deepEqual([status.realMaps, status.realMapsError], [null, null]);
       await assert.rejects(atlas.sync.now(), /apagada/);
+    });
+
+    test('mapa real: sin leer nada no hay avance, ni índice, ni cuadros, y nada de eso falla', async () => {
+      const { atlas, world } = await setup();
+      const none = '00000000-0000-4000-8000-000000000000';
+      assert.equal(await atlas.realMaps.progress(), null);
+      await atlas.realMaps.cancel();
+      await atlas.realMaps.discard(none);
+      assert.equal(await atlas.realMaps.index(none), null);
+      assert.equal(await atlas.realMaps.tile(none, { dim: 'overworld', level: 'near', tx: 0, tz: 0 }), null);
+      await assert.rejects(atlas.realMaps.link(world.id, none), /ya no está en este dispositivo/);
+      assert.deepEqual(await atlas.realMaps.link(world.id, null), world);
+      const reference = { id: none, name: 'Copia', readAt: '2026-12-20T18:00:00.000Z', parts: 1, sizeBytes: 10 };
+      await assert.rejects(atlas.worlds.update(world.id, { realMap: reference }), 'solo se liga con realMaps.link');
+      await assert.rejects(atlas.worlds.add({ ...WORLD, name: 'Otro', realMap: reference }));
+      assert.deepEqual(await atlas.worlds.list(), [world]);
+    });
+
+    test('mapa real: se liga a un mundo, se dibuja y se quita', async () => {
+      const { atlas, mapId } = await impl.withRealMap();
+      const world = await atlas.worlds.add(WORLD);
+      const index = await atlas.realMaps.index(mapId);
+      assert.equal(index.id, mapId);
+      const { near, far } = index.dims.overworld;
+      for (const [level, areas] of Object.entries({ near, far })) {
+        for (const [tx, tz, , , length] of areas) {
+          const bytes = await atlas.realMaps.tile(mapId, { dim: 'overworld', level, tx, tz });
+          assert.ok(bytes instanceof Uint8Array);
+          assert.equal(bytes.length, length);
+        }
+      }
+      for (const place of [{ tx: 900 }, { dim: 'end' }]) assert.equal(await atlas.realMaps.tile(mapId, { dim: 'overworld', level: 'near', tx: 0, tz: 0, ...place }), null);
+
+      const linked = await atlas.realMaps.link(world.id, mapId);
+      assertFields(linked, 'world');
+      assertFields(linked.realMap, 'worldRealMap');
+      assert.deepEqual([linked.realMap.id, linked.realMap.name, linked.realMap.readAt], [mapId, index.name, index.readAt]);
+      assert.equal(linked.isCustomMap, true, 'lo toma del mapa');
+      assert.deepEqual(await atlas.worlds.list(), [linked]);
+      await atlas.realMaps.discard(mapId); // un mundo lo usa: no se borra
+      assert.deepEqual(await atlas.realMaps.index(mapId), index);
+      await assert.rejects(atlas.realMaps.link('nada', mapId), /No existe ese mundo/);
+
+      const without = await atlas.realMaps.link(world.id, null);
+      assert.deepEqual(without, { ...linked, realMap: null });
+      await atlas.realMaps.discard(mapId);
+      assert.equal(await atlas.realMaps.index(mapId), null);
+      await assert.rejects(atlas.realMaps.link(world.id, mapId), /ya no está en este dispositivo/);
     });
 
     test('lo que se devuelve es una copia', async () => {

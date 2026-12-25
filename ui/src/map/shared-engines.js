@@ -13,14 +13,24 @@ const TILE_CACHE_SIZE = 768;
 /** Cuadros de estructuras, uno por tipo: son listas cortas de coordenadas. */
 const STRUCTURE_CACHE_SIZE = 6000;
 
-const createTileStore = () => new LruCache(TILE_CACHE_SIZE, (bmp) => bmp?.close?.());
+/**
+ * Bytes de cuadros del mapa real: uno a escala 1 pesa 1 MB. En una pantalla 4K se ven hasta 54, y con la
+ * orilla que se pide alrededor, 88.
+ */
+const REAL_CACHE_BYTES = (/Android|iPhone|iPad/i.test(globalThis.navigator?.userAgent ?? '') ? 64 : 160) * 1024 * 1024;
 
-/** { client, tileStore, structures } del mapa. */
+const close = (bmp) => bmp?.close?.();
+const createTileStore = () => new LruCache(TILE_CACHE_SIZE, close);
+/** Los del mapa real (real-tiles.mjs). Null: ahí no hay nada. */
+const createRealStore = () => new LruCache(REAL_CACHE_BYTES, close, (bmp) => (bmp ? bmp.width * bmp.height * 4 : 0));
+
+/** { client, tileStore, realStore, structures } del mapa. */
 export const mapEngine = createKeeper({
-  create: () => ({ client: createEngineClient(), tileStore: createTileStore(), structures: new LruCache(STRUCTURE_CACHE_SIZE) }),
-  dispose: ({ client, tileStore, structures }) => {
+  create: () => ({ client: createEngineClient(), tileStore: createTileStore(), realStore: createRealStore(), structures: new LruCache(STRUCTURE_CACHE_SIZE) }),
+  dispose: ({ client, tileStore, realStore, structures }) => {
     client.dispose();
     tileStore.clear();
+    realStore.clear();
     structures.clear();
   },
   broken: ({ client }) => Boolean(client.failure),

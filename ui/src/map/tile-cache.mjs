@@ -1,14 +1,17 @@
 // Caché LRU pequeña (la menos usada se va primero), basada en el orden de inserción de Map.
-// Se usa para los cuadros de biomas (ImageBitmap) y para las estructuras por cuadro.
+// Se usa para los cuadros del mapa (ImageBitmap) y para las estructuras por cuadro.
 
 export class LruCache {
   /**
-   * @param {number} capacity
+   * @param {number} capacity  cuántos caben o, con `weigh`, cuánto pueden pesar entre todos
    * @param {(value: any, key: string) => void} [onEvict]  p. ej. para cerrar un ImageBitmap
+   * @param {(value: any) => number} [weigh]  lo que pesa cada uno, si no todos miden lo mismo
    */
-  constructor(capacity, onEvict) {
+  constructor(capacity, onEvict, weigh = () => 1) {
     this.capacity = capacity;
     this.onEvict = onEvict;
+    this.weigh = weigh;
+    this.weight = 0;
     /** @type {Map<string, any>} */
     this.map = new Map();
   }
@@ -39,12 +42,15 @@ export class LruCache {
     if (this.map.has(key)) {
       const old = this.map.get(key);
       this.map.delete(key);
+      this.weight -= this.weigh(old);
       if (old !== value) this.onEvict?.(old, key);
     }
     this.map.set(key, value);
-    while (this.map.size > this.capacity) {
+    this.weight += this.weigh(value);
+    while (this.weight > this.capacity) {
       const [k, v] = this.map.entries().next().value;
       this.map.delete(k);
+      this.weight -= this.weigh(v); // antes de cerrarlo: un ImageBitmap cerrado mide cero
       this.onEvict?.(v, k);
     }
   }
@@ -53,6 +59,7 @@ export class LruCache {
     if (!this.map.has(key)) return false;
     const v = this.map.get(key);
     this.map.delete(key);
+    this.weight -= this.weigh(v);
     this.onEvict?.(v, key);
     return true;
   }
@@ -60,5 +67,6 @@ export class LruCache {
   clear() {
     for (const [k, v] of this.map) this.onEvict?.(v, k);
     this.map.clear();
+    this.weight = 0;
   }
 }

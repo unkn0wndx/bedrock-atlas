@@ -1,5 +1,5 @@
 // "Seguir donde te quedaste": el pedazo de mapa que veías, con tus marcas y marcadores encima, y
-// el botón para volver ahí. De un mundo que no se ha abierto, su spawn.
+// el botón para volver ahí. De un mundo que no se ha abierto, su spawn o su mapa real.
 
 import { useEffect, useState } from 'react';
 import Icon from '../../components/Icon.jsx';
@@ -9,7 +9,7 @@ import { MarkerPinShape } from '../../map/MarkerBadge.jsx';
 import { PinImage } from '../../map/PinImage.jsx';
 import { DIM_LABELS } from '../../map/structure-types.mjs';
 import { markPlace, placeText } from './home-data.mjs';
-import { t } from '../../../../core/i18n/index.mjs';
+import { perLanguage, t } from '../../../../core/i18n/index.mjs';
 
 /**
  * Más grande que la tarjeta: lo que sobra queda recortado, y no hay que calcularlo al cambiar de
@@ -25,8 +25,9 @@ const SIZE = Math.max(window.screen.width, window.innerWidth) >= 1600 ? { width:
  */
 let lastPreview = null;
 
-function usePreview(world, view) {
-  const key = view && [world.seed, world.genVersion, view.dim, view.cx, view.cz, view.bpp].join('|');
+/** @param {string} look  lo que cambia cómo se ve el mapa, además de la semilla */
+function usePreview(world, view, look) {
+  const key = view && [world.seed, world.genVersion, look, view.dim, view.cx, view.cz, view.bpp].join('|');
   const [made, setMade] = useState(lastPreview);
   useEffect(() => {
     if (!key || lastPreview?.key === key) {
@@ -65,9 +66,15 @@ function pinsOf(list, view) {
     .slice(0, MAX_PINS);
 }
 
-export default function ContinueCard({ world, place, notes, onOpen }) {
-  const { view, at, opened } = place;
-  const image = usePreview(world, view);
+/** Dónde empieza el mapa de un mundo que no se ha abierto. */
+const STARTS = perLanguage(() => ({ spawn: t('Empieza en el spawn'), map: t('Empieza con todo el mapa a la vista'), origin: t('Empieza en el centro: X 0, Z 0') }));
+
+/** @param {{ settings: import('../../../../core/api/contract.mjs').Settings|null, dataVersion: number, [prop: string]: any }} props */
+export default function ContinueCard({ world, settings, dataVersion, place, notes, onOpen }) {
+  const { view, at, opened, start } = place;
+  // Los datos del mapa real pueden llegar después, con la sincronización.
+  const look = world.realMap && settings?.showRealMap !== false ? `${world.realMap.id}|${Boolean(world.isCustomMap)}|${dataVersion}` : '';
+  const image = usePreview(world, view, look);
   const structures = view
     ? pinsOf(
         notes.marks.filter((m) => m.status !== 'unchecked').map((m) => ({ key: `${m.type}|${m.predX}|${m.predZ}`, type: m.type, status: m.status, ...markPlace(m) })),
@@ -98,7 +105,7 @@ export default function ContinueCard({ world, place, notes, onOpen }) {
       </div>
       <div className="home-continue-foot">
         <p className="home-continue-text">
-          <span className="strong">{opened ? placeText(view, notes.markers) : t('Empieza en el spawn')}</span>
+          <span className="strong">{opened ? placeText(view, notes.markers) : STARTS()[start]}</span>
           <span className="muted">
             {DIM_LABELS()[view?.dim ?? 'overworld']}
             {at ? `, ${formatTimeAgo(new Date(at))}` : ''}

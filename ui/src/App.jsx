@@ -304,6 +304,7 @@ export default function App() {
             settings={settings}
             onNavigate={navigate}
             onSettingsChanged={onSettingsChanged}
+            onWorldsChanged={onWorldsChanged}
             dataVersion={dataVersion}
             intent={route.intent}
             onIntentDone={onIntentDone}

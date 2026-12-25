@@ -14,8 +14,10 @@ import { perLanguage, t } from '../i18n/index.mjs';
  * @property {(uri: string) => Promise<boolean>} access
  * @property {(uri: string) => Promise<{ name?: string|null, documentId?: string|null, authority?: string|null, provider?: string|null }|null>} describe
  * @property {(uri: string) => Promise<FolderFile[]>} list
- * @property {(uri: string, name: string, id?: string|null) => Promise<string>} read
- * @property {(uri: string, name: string, text: string) => Promise<{ size: number, mode: string }>} write
+ * @property {(uri: string, name: string, id?: string|null, options?: { timeoutMs?: number }) => Promise<string>} read
+ * @property {(uri: string, name: string, text: string, options?: { timeoutMs?: number }) => Promise<{ size: number, mode: string }>} write
+ *   timeoutMs: cuánto esperar ese archivo, si es más de lo normal (los de los mapas reales).
+ * @property {(uri: string, file: FolderFile) => Promise<void>} [remove]   No está donde no se puede borrar (la carpeta del teléfono).
  * @property {(uri: string) => Promise<void>} forget
  *
  * @typedef {{ name: string, size: number, lastModified: number, id?: string|null }} FolderFile
@@ -61,13 +63,16 @@ const FILE_MESSAGES = perLanguage(() => Object.freeze({
   IO: REASONS().IO,
 }));
 
+/** Mensaje en palabras simples para un error al leer un archivo. */
+export const fileErrorMessage = (error) => FILE_MESSAGES()[error?.code] || error?.message || t('No se pudo leer el archivo.');
+
 /**
- * Lee la carpeta: los archivos de los otros dispositivos, juntos los de cada uno, y la lista de los
- * propios (más de uno si la nube hizo copias). Nunca falla por un archivo: el que no se puede usar
- * vuelve con `problem` y se vuelve a intentar la próxima vez. Solo falla si no se puede leer la
- * carpeta completa o se perdió el permiso.
+ * Lee la carpeta: los archivos de los otros dispositivos, juntos los de cada uno, la lista de los
+ * propios (más de uno si la nube hizo copias) y la de todo lo que hay (`files`). Nunca falla por un
+ * archivo: el que no se puede usar vuelve con `problem` y se vuelve a intentar la próxima vez. Solo
+ * falla si no se puede leer la carpeta completa o se perdió el permiso.
  * @param {FolderPort} folder
- * @returns {Promise<{ entries: import('./round.mjs').FolderEntry[], own: FolderFile[] }>}
+ * @returns {Promise<{ entries: import('./round.mjs').FolderEntry[], own: FolderFile[], files: FolderFile[] }>}
  */
 export async function readFolder(folder, uri, ownDeviceId) {
   let files;
@@ -78,16 +83,18 @@ export async function readFolder(folder, uri, ownDeviceId) {
   }
   const entries = [];
   const own = [];
-  for (const f of [...(Array.isArray(files) ? files : [])].sort((a, b) => cmp(a?.name, b?.name))) {
+  files = [...(Array.isArray(files) ? files : [])].sort((a, b) => cmp(a?.name, b?.name));
+  for (const f of files) {
     const deviceId = deviceIdFromFileName(f?.name);
-    if (!deviceId) continue; // .tmp, copias de conflicto ("atlas-sync-…-PC.json") y archivos que no son de la app
+    // .tmp, copias de conflicto ("atlas-sync-…-PC.json"), los de los mapas reales y los que no son de la app
+    if (!deviceId) continue;
     if (deviceId === ownDeviceId) {
       own.push(f);
       continue;
     }
     entries.push((await readEntry(folder, uri, f, deviceId)).entry);
   }
-  return { entries: onePerDevice(entries), own };
+  return { entries: onePerDevice(entries), own, files };
 }
 
 /**
@@ -102,8 +109,7 @@ async function readEntry(folder, uri, f, deviceId) {
     return { entry: { deviceId, copy, file: parseSyncFile(String(text), { expectedDeviceId: deviceId }), problem: null }, unknown: false };
   } catch (error) {
     if (error?.code === 'NO_ACCESS') throw new Error(folderErrorMessage(error));
-    const problem = FILE_MESSAGES()[error?.code] || error?.message || t('No se pudo leer el archivo.');
-    return { entry: { deviceId, copy, file: null, problem }, unknown: error?.code != null };
+    return { entry: { deviceId, copy, file: null, problem: fileErrorMessage(error) }, unknown: error?.code != null };
   }
 }
 

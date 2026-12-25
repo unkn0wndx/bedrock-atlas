@@ -622,6 +622,14 @@
   font-size: 13px;
   color: var(--text-2);
 }
+/* Lo que se busca con la semilla puede no existir en este mundo. */
+.map-tool-doubt {
+  padding: 8px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--warn-line);
+  background: var(--warn-bg);
+  color: var(--warn-body);
+}
 .map-tool-note strong {
   color: var(--text);
 }

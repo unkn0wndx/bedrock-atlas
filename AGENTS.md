@@ -22,6 +22,8 @@ core/                   Dominio sin dependencias de plataforma (corre igual en e
   backup/               Nombres, rotación y horario de los respaldos (lógica pura)
   sync/                 Sincronización: formato del archivo de cada dispositivo y cómo se une (ADR 0009 y 0014), y Google Drive (ADR 0019)
     port-sync.mjs       Cuándo y cómo se sincroniza con la carpeta del teléfono y, en los dos lados, con Google Drive
+    real-map-sync.mjs   Pasa los archivos de los mapas reales, de a uno (ADR 0031)
+  real-map/             El mapa real de un mundo hecho a mano: lee la base LevelDB del juego, arma los cuadros, los pinta y revisa el formato (ADR 0031)
   tools/                Coordenadas, listas pegadas, viajes, atajo por el Nether, revisión de portales, slimes, lo más cercano y dónde hacer la base (ver docs/tools.md)
   guide/                Lo que explica la Guía: una ficha por función (features.mjs) y las teclas y gestos (controls.mjs) (ADR 0020)
   guides/               Las guías del juego: lista (registry.mjs), datos y cuentas de cada una en su carpeta
@@ -37,7 +39,7 @@ app/electron/           Proceso principal, preload (expone window.atlas) y lanza
   csp.mjs, zoom.mjs     Qué puede cargar la ventana; Ctrl +, Ctrl - y Ctrl 0
   smoke.mjs             La prueba de humo: pantallas, mapa, una marca y el tamaño de la app
 app/mobile/             Entrada del teléfono: window.atlas sobre un Worker, botón Atrás, Vite y comandos android:*
-app/web/                Versión web instalable, apagada (docs/web.md): entrada, archivos, service worker y servidor de prueba
+app/web/                Versión web instalable, publicada sin anunciar (docs/web.md): entrada, archivos, service worker y servidor de prueba
 app/android/            Proyecto nativo de Android (Capacitor). Sus carpetas build/ no se suben
 capacitor.config.json   Id, nombre y carpeta de la UI del teléfono (dist-android/)
 ui/                     Interfaz en React (Vite). Solo usa window.atlas, el motor y core/tools
@@ -52,6 +54,7 @@ platform/
   desktop/              Adaptadores de Node/Electron
     services.mjs        Implementa el contrato: abre la base, respaldos, mundos de la PC
     bedrock-worlds.mjs  Busca los mundos de Bedrock en esta PC (solo lectura)
+    real-map/           Lee la copia de un mundo con varios hilos, también un .mcworld, y guarda su mapa real (ADR 0031)
     folders.mjs         Dónde no se puede escribir: la carpeta del juego
     recovery.mjs        Busca el último respaldo sano y aparta la base dañada sin borrarla
     sync-folder.mjs     Id del dispositivo y archivos de la carpeta de sincronización
@@ -59,6 +62,7 @@ platform/
   mobile/               Adaptadores del teléfono (ADR 0010)
     services.mjs        Implementa el contrato sobre core/db; lo que no hay falla con un mensaje en español
     sqlite.mjs          sqlite-wasm en OPFS con la forma de node:sqlite
+    real-map-store.mjs  Los archivos de los mapas reales, en OPFS
     sqlite-patch.mjs    Corrige sqlite-wasm al compilar: si el sistema cierra el archivo, da un error que se entiende
     data-worker.mjs     Lo que hace el Worker de los datos: abre la base y responde cada método
     db-worker.mjs       La entrada de ese Worker en Android
@@ -80,7 +84,7 @@ docs/
   roadmap.md            Fases y criterios de "terminado"
   release.md            Instalador, actualizaciones y cómo publicar una versión
   android.md            App de Android: compilar, probar, datos y lo que falta (sincronización, APK en CI)
-  web.md                Versión web: probarla en un iPhone, encenderla y lo que falta
+  web.md                Versión web: probarla en un iPhone, publicarla y lo que falta
   decisions/            Registro de decisiones (ADR). Agrega uno por cada decisión grande
   design/               Pantallas del prototipo (canvas/) y guía de estilo
 ```
@@ -129,6 +133,8 @@ npm run android:run          # compila la UI del teléfono, arma el APK y lo abr
 
 `%APPDATA%\Minecraft Bedrock\Users\<id>\games\com.mojang\minecraftWorlds\<carpeta>\`
 con `levelname.txt` (nombre) y `level.dat` (NBT little-endian con cabecera de 8 bytes; `RandomSeed` es un long y `lastOpenedWithVersion` una lista de enteros). Las versiones viejas del juego usaban `%LOCALAPPDATA%\Packages\Microsoft.MinecraftUWP_8wekyb3d8bbwe\LocalState\games\com.mojang\minecraftWorlds`. Solo se leen: la app nunca escribe en la carpeta del juego.
+
+El terreno está en `db/`, una base LevelDB con compresión zlib. Lo que se sabe de ella y cómo se lee: `core/real-map/leveldb.mjs` y `chunks.mjs`. Medido el 2026-12-24 con cinco mundos: en uno normal, el 97 % de los biomas guardados coincide con el motor; en uno hecho a mano, el 3 %. Las alturas que guarda el juego no son confiables en los mundos convertidos de Java: se sacan de los bloques.
 
 En consola y en el teléfono no hay acceso a esos archivos: el usuario escribe la semilla (Editar mundo → Juego → Semilla) y la versión. Dónde se juega es solo informativo: la misma semilla y versión dan el mismo mapa en todas (ADR 0016).
 

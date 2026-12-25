@@ -33,6 +33,7 @@ export const INTENT_TYPES = Object.freeze(['tool', 'pick', 'marker', 'paste-list
 export const INTENT_LAYERS = perLanguage(() => Object.freeze({
   grid: { dim: null, notice: t('La cuadrícula ya se ve. Se quita en Filtros.') },
   terrain: { dim: 'overworld', notice: t('El relieve ya se ve. Se quita en Filtros.') },
+  real: { dim: 'overworld', notice: t('El mapa real ya se ve. Se cambia en Filtros.') },
   slimes: { dim: 'overworld', notice: t('Los chunks de slimes ya se ven. Se quitan en Filtros.') },
 }));
 

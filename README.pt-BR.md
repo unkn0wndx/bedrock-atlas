@@ -40,6 +40,10 @@ Requisitos: Android 8 ou mais novo, com o Chrome (ou o Android System WebView) a
 
 Biomas da Superfície, do Nether e do End, com as estruturas de cada dimensão: vilas, templos, iglus, monumentos oceânicos, mansões da mata, portais arruinados, câmaras da provação, cidades ancestrais, fortalezas, fortalezas do Nether, bastiões, cidades do End e mais. Você pode mover o mapa, aproximar, ir a uma coordenada ou pesquisar. Em *Filtros* você escolhe quais estruturas ver, seus marcadores, os chunks de slime, uma **grade com coordenadas** e o **relevo**: montanhas e vales com sombras, costas mais exatas e a altura aproximada sob o cursor.
 
+### Mostra como é de verdade um mundo personalizado
+
+Em um mundo feito com o WorldPainter ou baixado da internet, a seed não diz como é o terreno. Se você tem uma cópia no PC (a do jogo, outra pasta ou um arquivo `.mcworld`), o app lê como ela é vista de cima, bloco por bloco e com as construções, e usa esse **mapa real** no mundo que você escolher, mesmo que jogue no Xbox ou em um Realm. Depois você pode apagar a cópia, e o mapa chega sozinho ao celular pela sincronização. O app avisa quando um mundo do seu PC é um desses.
+
 ### Controla cada estrutura
 
 ![Painel de uma vila com seu estado e suas notas](docs/screenshots/estructura.png)
@@ -90,7 +94,7 @@ São do Bedrock e se ajustam à versão do seu mundo:
 
 - **Backup automático (Windows):** diário por padrão, na pasta que você escolher. Se o PC tiver OneDrive, usa essa pasta. Guarda as últimas 30 cópias, e você pode restaurar qualquer uma, também em outro PC.
 - **Um mundo em um arquivo (Windows):** exporte um mundo para um arquivo `.atlas.json` e envie a um amigo, que pode juntá-lo ao dele sem perder nada.
-- **PC e celular com os mesmos dados:** em *Configurações → Sincronização*, toque em *Conectar com o Google* e use a mesma conta nos dois. Se preferir outra nuvem, escolha nos dois a mesma pasta compartilhada, por exemplo uma do OneDrive. Os mundos, os marcadores e as estruturas conferidas passam de um para o outro, inclusive o que você apaga.
+- **PC e celular com os mesmos dados:** em *Configurações → Sincronização*, toque em *Conectar com o Google* e use a mesma conta nos dois. Se preferir outra nuvem, escolha nos dois a mesma pasta compartilhada, por exemplo uma do OneDrive. Os mundos com seu mapa real, os marcadores e as estruturas conferidas passam de um para o outro, inclusive o que você apaga.
 
 Isso vale para o que você anota no app, não para os seus mundos do Minecraft.
 
@@ -103,7 +107,7 @@ Cada mundo fica fixado na versão com que o mapa é calculado: atualizar o app o
 
 ### O que o app do celular não tem
 
-O app de Android tem o mesmo mapa, as ferramentas, os marcadores, os guias e a sincronização. Backups em uma pasta, fotos do mapa, encontrar os mundos do dispositivo, arquivos `.atlas.json` e atualização automática são só do Windows.
+O app de Android tem o mesmo mapa, as ferramentas, os marcadores, os guias e a sincronização. Backups em uma pasta, fotos do mapa, encontrar os mundos do dispositivo, ler o mapa real de uma cópia, arquivos `.atlas.json` e atualização automática são só do Windows.
 
 ## Quão confiável é o mapa
 

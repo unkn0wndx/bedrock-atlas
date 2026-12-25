@@ -107,6 +107,9 @@ export default {
   // core/db/migrations.mjs
   "La base de datos es de una versión más nueva de la app (esquema {from}; esta versión llega hasta el {latest}). Actualiza la app.": "La base de données vient d’une version plus récente de l’appli (schéma {from} ; cette version va jusqu’au {latest}). Mettez l’appli à jour.",
 
+  // core/db/real-maps.mjs
+  "Ese mapa real ya no está en este dispositivo. Vuelve a leer la copia.": "Cette carte réelle n’est plus sur cet appareil. Relisez la copie.",
+
   // core/db/settings.mjs
   "Falta la carpeta de respaldos": "Il manque le dossier des sauvegardes",
   "La ruta de la carpeta de respaldos es demasiado larga": "Le chemin du dossier des sauvegardes est trop long",
@@ -163,6 +166,16 @@ export default {
   "Cambios del mundo": "Modifications du monde",
   "Ese mundo de la PC ya está en tus mundos": "Ce monde du PC est déjà dans vos mondes",
 
+  // core/real-map/build.mjs
+  "Este mundo es demasiado grande para guardar su mapa real.": "Ce monde est trop grand pour enregistrer sa carte réelle.",
+  "Esta copia no tiene nada construido ni explorado en la superficie.": "Cette copie n’a rien de construit ni d’exploré en surface.",
+
+  // core/real-map/format.mjs
+  "Este mapa real se guardó con una versión más nueva de la app. Actualízala para verlo.": "Cette carte réelle a été enregistrée avec une version plus récente de l’appli. Mettez l’appli à jour pour la voir.",
+
+  // core/real-map/leveldb.mjs
+  "La copia del mundo está dañada o incompleta.": "La copie du monde est endommagée ou incomplète.",
+
   // core/sync/folder-port.mjs
   "Bedrock Atlas ya no tiene permiso para usar la carpeta de sincronización. Elígela otra vez en Ajustes.": "Bedrock Atlas n’a plus l’autorisation d’utiliser le dossier de synchronisation. Choisissez-le de nouveau dans Paramètres.",
   "No se encuentra la carpeta de sincronización. Si la moviste o le cambiaste el nombre, elígela otra vez en Ajustes.": "Le dossier de synchronisation est introuvable. Si vous l’avez déplacé ou renommé, choisissez-le de nouveau dans Paramètres.",
@@ -176,8 +189,8 @@ export default {
   "El archivo tardó demasiado en abrirse (puede que la nube lo esté bajando). Se vuelve a intentar solo.": "Le fichier a mis trop de temps à s’ouvrir (le cloud est peut-être en train de le télécharger). Nouvelle tentative automatique.",
   "El archivo es demasiado grande.": "Le fichier est trop grand.",
   "El archivo está dañado (no es texto).": "Le fichier est endommagé (ce n’est pas du texte).",
-  "No se pudo leer la carpeta de sincronización.": "Impossible de lire le dossier de synchronisation.",
   "No se pudo leer el archivo.": "Impossible de lire le fichier.",
+  "No se pudo leer la carpeta de sincronización.": "Impossible de lire le dossier de synchronisation.",
   "Todavía no se pudo leer lo que este dispositivo había guardado. {problem}": "Ce que cet appareil avait enregistré n’a pas encore pu être lu. {problem}",
   "No se pudo guardar en la carpeta de sincronización.": "Impossible d’enregistrer dans le dossier de synchronisation.",
 
@@ -227,6 +240,14 @@ export default {
   "No se pudo revisar la carpeta de sincronización.": "Impossible de vérifier le dossier de synchronisation.",
   "No se pudo hacer la copia de seguridad interna.": "Impossible de faire la copie de sécurité interne.",
   "La sincronización está apagada: primero conecta Google o elige una carpeta.": "La synchronisation est désactivée : connectez d’abord Google ou choisissez un dossier.",
+
+  // core/sync/real-map-sync.mjs
+  "Un archivo del mapa real llegó incompleto o dañado. Se vuelve a pedir solo.": "Un fichier de la carte réelle est arrivé incomplet ou endommagé. Il sera redemandé automatiquement.",
+  "No queda espacio en este dispositivo para guardar el mapa real.": "Il n’y a plus d’espace sur cet appareil pour enregistrer la carte réelle.",
+  "No se pudo guardar el mapa real en este dispositivo.": "Impossible d’enregistrer la carte réelle sur cet appareil.",
+  "Al mapa real todavía le faltan archivos por llegar. Se vuelve a intentar solo.": "Des fichiers de la carte réelle ne sont pas encore arrivés. Nouvelle tentative automatique.",
+  "No hay espacio en tu Google Drive para el mapa real. Libera espacio y se manda solo.": "Il n’y a pas d’espace dans votre Google Drive pour la carte réelle. Libérez de l’espace et elle sera envoyée toute seule.",
+  "No se pudo pasar el mapa real.": "Impossible de transmettre la carte réelle.",
 
   // core/sync/round.mjs
   "Usa la generación {unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas en este dispositivo.": "Utilise la génération {unknown}, que cette version ne connaît pas encore. Mettez à jour Bedrock Atlas sur cet appareil.",
@@ -297,6 +318,24 @@ export default {
   "Ya puedes cerrar esta pestaña y volver a Bedrock Atlas.": "Vous pouvez maintenant fermer cet onglet et revenir à Bedrock Atlas.",
   "No se pudo abrir el navegador. Vuelve a intentar.": "Impossible d’ouvrir le navigateur. Réessayez.",
 
+  // platform/desktop/real-map/read.mjs
+  "Se canceló la lectura de la copia.": "La lecture de la copie a été annulée.",
+  "No se pudo leer la copia del mundo.": "Impossible de lire la copie du monde.",
+  "En esa carpeta hay varios mundos. Elige la carpeta de uno.": "Il y a plusieurs mondes dans ce dossier. Choisissez le dossier d’un seul.",
+  "Esa carpeta no es de un mundo de Bedrock. Elige la que tiene adentro «db» y «level.dat».": "Ce dossier n’est pas celui d’un monde Bedrock. Choisissez celui qui contient « db » et « level.dat ».",
+  "Este mundo se guardó con una versión muy vieja del juego. Ábrelo una vez en Minecraft para que se actualice y prueba otra vez.": "Ce monde a été enregistré avec une version très ancienne du jeu. Ouvrez-le une fois dans Minecraft pour le mettre à jour, puis réessayez.",
+
+  // platform/desktop/real-map/reading.mjs
+  "Falta la carpeta o el archivo del mundo": "Il manque le dossier ou le fichier du monde",
+  "Ya se está leyendo otra copia. Espera a que termine.": "Une autre copie est déjà en cours de lecture. Attendez qu’elle se termine.",
+
+  // platform/desktop/real-map/world-db.mjs
+  "No se pudo leer la copia: otro programa la está usando. Si tienes ese mundo abierto en Minecraft, ciérralo y prueba otra vez.": "Impossible de lire la copie : un autre programme l’utilise. Si ce monde est ouvert dans Minecraft, fermez-le et réessayez.",
+
+  // platform/desktop/real-map/zip.mjs
+  "Ese archivo no es una copia de un mundo de Bedrock, o está dañado. Elige un .mcworld.": "Ce fichier n’est pas une copie d’un monde Bedrock, ou il est endommagé. Choisissez un .mcworld.",
+  "No hay espacio en el disco para abrir ese archivo: hacen falta {size} GB libres por un momento.": "Il n’y a pas assez d’espace sur le disque pour ouvrir ce fichier : il faut {size} Go libres pendant un moment.",
+
   // platform/desktop/recovery.mjs
   "Otro programa tiene abierto {dbPath}. Ciérralo y vuelve a abrir Bedrock Atlas. No se cambió nada.": "Un autre programme a ouvert {dbPath}. Fermez-le et rouvrez Bedrock Atlas. Rien n’a été modifié.",
   "No se pudieron recuperar tus datos: {message}. No se cambió nada.": "Impossible de récupérer vos données : {message}. Rien n’a été modifié.",
@@ -360,6 +399,7 @@ export default {
 
   // platform/mobile/services.mjs
   "En el teléfono no se buscan mundos de la PC. Agrega el mundo escribiendo su semilla.": "Sur téléphone, les mondes du PC ne sont pas recherchés. Ajoutez le monde en écrivant sa graine.",
+  "En el teléfono no se pueden leer copias de mundos. Lee la copia en la app de la PC: el mapa llega aquí con la sincronización.": "Le téléphone ne peut pas lire de copies de mondes. Lisez la copie dans l’appli sur PC : la carte arrive ici avec la synchronisation.",
   "Exportar e importar archivos .atlas.json todavía no está en el teléfono. Hazlo desde la app de la PC.": "L’export et l’import de fichiers .atlas.json ne sont pas encore sur téléphone. Faites-le depuis l’appli du PC.",
   "Los respaldos en una carpeta solo están en la app de la PC. En el teléfono tus datos se guardan dentro de la app.": "Les sauvegardes dans un dossier n’existent que dans l’appli du PC. Sur téléphone, vos données sont enregistrées dans l’appli.",
   "En el teléfono solo se elige la carpeta de sincronización (Ajustes → Sincronización).": "Sur téléphone, on ne choisit que le dossier de synchronisation (Paramètres → Synchronisation).",

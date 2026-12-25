@@ -65,6 +65,14 @@ test('cada tipo dice qué hay, o por qué no se ve', () => {
   assert.deepEqual(typeSections('aldea', { ...map, types: [] }), [], 'mientras carga el motor no dice nada');
 });
 
+test('en un mundo hecho a mano dice que la semilla no sabe, y se puede buscar igual', () => {
+  const custom = { ...map, onlyMarked: true };
+  const [monument] = typeSections('monumento', custom);
+  assert.deepEqual([monument.state, monument.action], ['none', 'find']);
+  assert.match(monument.note, /no salió de su semilla/);
+  assert.equal(typeSections('aldea', custom)[0].total, 3, 'las que ya marcaste salen');
+});
+
 test('un tipo que se llama igual en dos dimensiones se dice con el de aquí', () => {
   // "nether" solo coincide con el nombre del motor del portal en ruinas del Nether.
   const here = { ...map, types: [...map.types, 'ruined_portal'], enabled: new Set([...map.enabled, 'ruined_portal']), items: [toItem('ruined_portal', 30, 40)] };

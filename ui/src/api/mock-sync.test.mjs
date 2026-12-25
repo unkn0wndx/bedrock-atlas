@@ -191,3 +191,25 @@ test('el archivo propio vaciado se vuelve a escribir, y de las copias "(1)" se u
   assert.equal((await phone.sync.now()).devices.length, 1);
   assert.equal((await phone.worlds.get(world.id)).name, 'Isla nueva');
 });
+
+test('el mapa real pasa como referencia: el otro dispositivo sabe cuál es aunque todavía no lo tenga', async () => {
+  const files = new Map();
+  const options = { empty: true, files, genVersions: async () => ['1.21.60', '26.60'], realMapDelay: 0 };
+  const pc = createMockAtlas({ ...options, deviceId: PC, now: clock('2026-12-22T18:00:00.000Z') });
+  const phone = createMockAtlas({ ...options, deviceId: PHONE, now: clock('2026-12-22T18:00:30.000Z') });
+  for (const atlas of [pc, phone]) await atlas.settings.set({ syncFolder: FOLDER });
+  const world = await pc.worlds.add({ name: 'Mundo de prueba', seed: '4242', platform: 'xbox', gameVersion: '26.60' });
+  const { id } = await pc.realMaps.read('C:\\Copias\\mundo.mcworld');
+  const linked = await pc.realMaps.link(world.id, id);
+  await pc.sync.now();
+  const status = await phone.sync.now();
+  assert.deepEqual([status.realMaps, status.realMapsError], [null, null]);
+  const got = await phone.worlds.get(world.id);
+  assert.deepEqual([got.realMap, got.isCustomMap], [linked.realMap, true]);
+  assert.equal(await phone.realMaps.index(id), null);
+
+  await phone.realMaps.link(world.id, null);
+  await phone.sync.now();
+  await pc.sync.now();
+  assert.equal((await pc.worlds.get(world.id)).realMap, null);
+});

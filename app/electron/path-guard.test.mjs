@@ -44,6 +44,25 @@ test('las carpetas de Ajustes salen del diálogo o de la que sugiere la app', ()
   guard.check('settings.set', [{ syncFolder: FOLDER }]);
 });
 
+test('una copia de un mundo se lee de lo que se eligió o de los mundos que encontró la app', () => {
+  const guard = createPathGuard();
+  const read = (path) => guard.check('realMaps.read', [path]);
+  const world = resolve('/juego/minecraftWorlds/abc');
+  for (const path of [FILE, FOLDER, world]) assert.throws(() => read(path), denied);
+  guard.learn('worlds.detectLocal', [{ sourceFolder: world }, { sourceFolder: null }, null]);
+  read(world);
+  for (const path of [resolve(world, '..'), resolve(world, 'db'), FILE, FOLDER]) assert.throws(() => read(path), denied);
+  guard.learn('dialog.pickFolder', FOLDER);
+  guard.learn('dialog.openFile', FILE);
+  for (const path of [world, FOLDER, FILE]) read(path);
+  guard.learn('dialog.saveFile', OTHER);
+  for (const path of [OTHER, undefined, null, '', [world]]) assert.throws(() => read(path), denied);
+  guard.learn('worlds.detectLocal', undefined);
+  // Haber encontrado un mundo no deja usar su carpeta para lo demás.
+  assert.throws(() => guard.check('settings.set', [{ backupFolder: world }]), denied);
+  assert.throws(() => guard.check('worlds.import', [world]), denied);
+});
+
 test('lo que no es una ruta pasa: otros ajustes, apagar la sincronización y Google', () => {
   const guard = createPathGuard();
   for (const patch of [{ theme: 'light' }, { syncFolder: null }, { syncFolder: GOOGLE_PLACE }, undefined, null]) guard.check('settings.set', [patch]);

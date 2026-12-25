@@ -8,6 +8,7 @@
 import { dropReturned, keepRemoved, parseRemoved } from '../sync/merge.mjs';
 import { createMetaRepository } from './meta.mjs';
 import { transaction } from './sql.mjs';
+import { storedReference } from './worlds.mjs';
 
 /**
  * Llave de meta: lápidas que se conocían al restaurar un respaldo (JSON, ver reviveRecord en
@@ -29,6 +30,12 @@ export const SYNC_RECOVERED_KEY = 'sync.recovered';
  * enviado (ADR 0023).
  */
 export const SYNC_REMOVED_KEY = 'sync.removed';
+
+/** El mapa real de un mundo y su fecha. Si la referencia no se entiende tampoco va la fecha: no debe borrar la de los demás. */
+function realMapOf(row) {
+  const realMap = storedReference(row.real_map);
+  return { realMap, realMapAt: row.real_map && !realMap ? null : row.real_map_at };
+}
 
 /**
  * @param {(sql: string) => any} q
@@ -55,7 +62,7 @@ export function createSyncRepository(q, db, { tombstones }) {
         aliases.get(r.world_id).push(r.alias);
       }
       const worlds = q(
-        'SELECT id, name, seed, platform, platform_at, game_version, gen_version, is_custom_map, created_at, updated_at FROM world ORDER BY id',
+        'SELECT id, name, seed, platform, platform_at, game_version, gen_version, is_custom_map, real_map, real_map_at, created_at, updated_at FROM world ORDER BY id',
       )
         .all()
         .map((r) => ({
@@ -68,6 +75,7 @@ export function createSyncRepository(q, db, { tombstones }) {
           gameVersion: r.game_version,
           genVersion: r.gen_version,
           isCustomMap: r.is_custom_map === 1,
+          ...realMapOf(r),
           createdAt: r.created_at,
           updatedAt: r.updated_at,
         }));
@@ -139,14 +147,14 @@ export function createSyncRepository(q, db, { tombstones }) {
         for (const w of plan.worlds.remove) q('DELETE FROM world WHERE id = ?').run(w.id);
         for (const w of plan.worlds.insert) {
           q(
-            `INSERT INTO world (id, name, seed, platform, platform_at, game_version, gen_version, source_folder, is_custom_map, created_at, updated_at, last_opened_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, NULL)`,
-          ).run(w.id, w.name, w.seed, w.platform, w.platformAt, w.gameVersion, w.genVersion, w.isCustomMap ? 1 : 0, w.createdAt, w.updatedAt);
+            `INSERT INTO world (id, name, seed, platform, platform_at, game_version, gen_version, source_folder, is_custom_map, real_map, real_map_at, created_at, updated_at, last_opened_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, NULL)`,
+          ).run(w.id, w.name, w.seed, w.platform, w.platformAt, w.gameVersion, w.genVersion, w.isCustomMap ? 1 : 0, w.realMap && JSON.stringify(w.realMap), w.realMapAt, w.createdAt, w.updatedAt);
           for (const alias of w.aliases) q('INSERT INTO world_alias (alias, world_id) VALUES (?, ?) ON CONFLICT (alias) DO NOTHING').run(alias, w.id);
         }
         for (const w of plan.worlds.update) {
           q(
-            'UPDATE world SET name = ?, platform = ?, platform_at = ?, game_version = ?, gen_version = ?, is_custom_map = ?, updated_at = ? WHERE id = ?',
+            'UPDATE world SET name = ?, platform = ?, platform_at = ?, game_version = ?, gen_version = ?, is_custom_map = ?, real_map = ?, real_map_at = ?, updated_at = ? WHERE id = ?',
           ).run(
             w.name,
             w.platform,
@@ -154,6 +162,8 @@ export function createSyncRepository(q, db, { tombstones }) {
             w.gameVersion,
             w.genVersion,
             w.isCustomMap ? 1 : 0,
+            w.realMap && JSON.stringify(w.realMap),
+            w.realMapAt,
             w.updatedAt,
             w.id,
           );
