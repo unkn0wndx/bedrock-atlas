@@ -71,10 +71,13 @@ test('los errores se dicen en palabras simples, y nunca crea la carpeta', async 
   assert.deepEqual(readdirSync(dir), [name], 'sin temporales');
 });
 
-test('si la carpeta no contesta, se deja de esperar', async () => {
+test('si la carpeta no contesta, se deja de esperar', async (t) => {
   const dir = newFolder();
-  writeFileSync(join(dir, mapFileName(MAP_A, 1)), 'x'.repeat(1000));
-  await assert.rejects(createMapFolder(dir, { limitMs: 0 }).read(mapFileName(MAP_A, 1), null), { code: 'TIMEOUT', message: /tardó demasiado/ });
+  writeFileSync(join(dir, mapFileName(MAP_A, 1)), 'x');
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const reading = createMapFolder(dir, { limitMs: 60_000 }).read(mapFileName(MAP_A, 1), null);
+  t.mock.timers.tick(60_000); // antes de que el disco alcance a contestar, por rápido que sea
+  await assert.rejects(reading, { code: 'TIMEOUT', message: /tardó demasiado/ });
 });
 
 test('dos PC se pasan un mapa por la carpeta, y los archivos de los dispositivos no se tocan', async () => {
