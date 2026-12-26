@@ -41,6 +41,8 @@ La vista previa es [`PasteListDialog.jsx`](../ui/src/screens/map/PasteListDialog
 
 Se abre en "Agregar marcador", en "Para empezar" de Inicio, buscando "Pegar una lista" o al pegar una lista en el buscador de Inicio o del mapa.
 
+`markers.updateMany` cambia la categoría, el color o el ícono de varios a la vez, también en una sola transacción. Lo usa "Mis marcadores".
+
 ## Viajes (`travel.mjs`)
 
 | Función | Qué hace |
@@ -159,6 +161,31 @@ Se piden hasta 5 cosas (estructuras, biomas y "Mar") y a cuántos bloques debe q
 
 **Pruebas.** `base-spots.test.mjs` la compara con revisar todos los cuadros en cuadrículas al azar, y `base-search.test.mjs`, con revisar todo el mapa en semillas fijas.
 
+## Ruta de exploración (`route.mjs`)
+
+`planRoute(stops, { from, back })` da el orden para visitar hasta 40 lugares (`MAX_ROUTE_STOPS`) caminando lo menos posible: `{ order, legs, distance }`. `from` es de dónde sales (sin él, empieza donde convenga) y `back` cuenta también el regreso.
+
+- **Hasta 9 lugares** el orden es el mejor que hay: se revisan todas las combinaciones (Held-Karp).
+- **Con más**, se arma uno yendo siempre al más cercano y se mejora hasta que ningún cambio lo acorta (2-opt y or-opt). Es muy bueno, pero no se promete que sea el mejor.
+
+Las distancias son en línea recta: no cuentan montañas, mar ni cuevas. Un lugar sale de la ruta con "Ya fui" o al cambiar el estado de su estructura. La ruta se queda en este equipo, por mundo, generación, semilla y dimensión (`atlas.map.route`; [`route-memory.mjs`](../ui/src/map/route-memory.mjs)).
+
+## Buscar una semilla
+
+Prueba semillas al azar hasta encontrar algunas que tengan cerca del spawn lo que se pide. No está en el mapa sino en Mis mundos ([`SeedFinder.jsx`](../ui/src/screens/seeds/SeedFinder.jsx)).
+
+| Archivo | Qué tiene |
+|---|---|
+| [`ui/src/map/seed-search.mjs`](../ui/src/map/seed-search.mjs) | Qué se puede pedir, las ideas, las semillas al azar y la búsqueda repartida entre los workers del mapa. |
+| [`ui/src/map/seed-scan.mjs`](../ui/src/map/seed-scan.mjs) | Lo que corre en cada worker: revisa una tanda de semillas. |
+
+- **Qué se pide:** hasta 5 cosas de la superficie, con las mismas opciones que "Dónde hacer mi base" y además lo que se sabe de adentro (ADR 0024), a 250, 500 o 1,000 bloques del spawn.
+- **De lo rápido a lo lento.** Primero las estructuras alrededor del origen, que descartan casi todo; después el spawn, que tarda unos 2 ms por semilla, y al final los biomas, cada 64 bloques. Lo que pasa se afina y se mide desde el spawn.
+- **Las semillas van de 1 a 2,147,483,647.** Son cortas para escribirlas con un control.
+- **Se para** al juntar 12 o a los 3 minutos; "Buscar más" sigue. Salen primero las que tienen todo más cerca.
+- **Velocidad**, medida el 2026-12-26 con la generación 26.60, por worker: una aldea a 500 bloques, unas 220 encontradas por segundo; aldea y cerezos, 25; mansión, aldea y cerezos a 1,000, unas 3.
+- **Lo que no promete.** El spawn es aproximado: en 300 semillas nunca quedó a más de 984 bloques del origen, y se buscan estructuras contando con 1,000. Las pirámides, los templos de selva y las mansiones dicen "Puede no existir".
+
 ## Chunks de slimes (`slime.mjs`)
 
 | Función | Qué hace |
@@ -195,7 +222,7 @@ Las herramientas están en el mapa: todas en el botón de la llave y algunas tam
 
 | Archivo | Qué tiene |
 |---|---|
-| [`ui/src/map/map-tools.mjs`](../ui/src/map/map-tools.mjs) | Las siete herramientas del mapa (`MAP_TOOLS`): en qué dimensión sirven, los puntos que piden, lo que agregan al menú del punto y cómo cambia la herramienta abierta con cada clic. |
+| [`ui/src/map/map-tools.mjs`](../ui/src/map/map-tools.mjs) | Las herramientas del mapa (`MAP_TOOLS`): en qué dimensión sirven, los puntos que piden, lo que agregan al menú del punto y cómo cambia la herramienta abierta con cada clic. |
 | [`ui/src/map/nether-tool.mjs`](../ui/src/map/nether-tool.mjs) | `planShortcut` (el mismo portal, arriba), los portales para guardar, el texto para copiar y lo que se dibuja en la superficie y en el Nether. |
 | [`ui/src/map/tool-views.mjs`](../ui/src/map/tool-views.mjs) | Lo que cada herramienta calcula, dibuja, resume y muestra en el mapa, con la misma forma para todas (`TOOL_VIEWS`). |
 | [`ui/src/map/slime-tool.mjs`](../ui/src/map/slime-tool.mjs) | `slimeResult(origen)`: el chunk de `nearestSlimeChunk`, sus bloques (de `x0` a `x1`, bordes incluidos), el bloque más cercano, la distancia redondeada y el rumbo hasta él. |
@@ -204,6 +231,10 @@ Las herramientas están en el mapa: todas en el botón de la llave y algunas tam
 | [`ui/src/map/nearest-search.mjs`](../ui/src/map/nearest-search.mjs) y [`biome-scan.mjs`](../ui/src/map/biome-scan.mjs) | La búsqueda por anillos y lo que el worker lee de los biomas. |
 | [`ui/src/map/inside.mjs`](../ui/src/map/inside.mjs) | Qué hay adentro de una estructura: lo que se dice de cada dato del motor, sus lugares y las condiciones con las que se puede buscar (`WANTS`). |
 | [`ui/src/map/here-tool.mjs`](../ui/src/map/here-tool.mjs) y [`here-memory.mjs`](../ui/src/map/here-memory.mjs) | "Estoy aquí": el camino al destino, el marcador de "Morí aquí" y lo que se recuerda de cada mundo en este equipo. |
+| [`core/worlds/player.mjs`](../core/worlds/player.mjs) y [`HereFromGame.jsx`](../ui/src/screens/map/HereFromGame.jsx) | Dónde te quedaste en el juego y tu cama, leídos de un mundo de esta PC ([ADR 0033](decisions/0033-leer-la-posicion-del-jugador.md)). |
+| [`ui/src/map/marker-list.mjs`](../ui/src/map/marker-list.mjs) | "Mis marcadores": la lista por dimensión, cómo se filtra y se ordena, y lo que hace falta para deshacer un cambio en varios. |
+| [`ui/src/map/route-tool.mjs`](../ui/src/map/route-tool.mjs) | "Ruta de exploración": los lugares en orden, lo que falta revisar de lo que se ve y lo que se dibuja. |
+| [`ui/src/map/biome-cells.mjs`](../ui/src/map/biome-cells.mjs) | El bioma de un punto y el resaltado de uno solo. |
 | [`ui/src/screens/map/HereCompass.jsx`](../ui/src/screens/map/HereCompass.jsx) | La brújula de "Estoy aquí": una rosa de los vientos con el norte arriba y la aguja hacia el destino. Solo es un apoyo: el rumbo también está escrito. |
 | [`ui/src/map/portals-tool.mjs`](../ui/src/map/portals-tool.mjs) | "Revisar mis portales": los renglones del panel, las líneas del mapa y el marcador del portal que falta. Distingue los que se llaman igual. |
 | [`ui/src/map/tool-memory.mjs`](../ui/src/map/tool-memory.mjs) | Lo elegido en "Lo más cercano" y "Dónde hacer mi base", por mundo y dimensión, mientras la app siga abierta. |

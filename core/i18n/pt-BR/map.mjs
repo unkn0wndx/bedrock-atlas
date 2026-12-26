@@ -14,6 +14,7 @@ export default {
   "Qué buscas": "O que você procura",
   "El más cercano": "O mais próximo",
   "Dónde hacer mi base": "Onde fazer minha base",
+  "Ruta de exploración": "Rota de exploração",
   "Estoy aquí": "Estou aqui",
   "A dónde vas": "Para onde você vai",
   "Morí aquí": "Morri aqui",
@@ -25,6 +26,7 @@ export default {
   "Buscar": "Buscar",
   "Filtros": "Filtros",
   "Relieve": "Relevo",
+  "Resaltar un bioma": "Destacar um bioma",
   "Estilo del mapa": "Estilo do mapa",
   "Cuadrícula": "Grade",
   "Ver los chunks de slimes": "Ver os chunks de slime",
@@ -35,6 +37,7 @@ export default {
   "Marca huérfana": "Marcação órfã",
   "Agregar marcador": "Adicionar marcador",
   "Pegar una lista": "Colar uma lista",
+  "Mis marcadores": "Meus marcadores",
   "Qué guardas aquí": "O que você guarda aqui",
   "Editar marcador": "Editar marcador",
   "Poco confiables": "Pouco confiáveis",
@@ -277,6 +280,8 @@ export default {
   "Tu destino está en el End y tú en el Nether: ahí no hay un camino directo.": "Seu destino está no End e você no Nether: não há um caminho direto.",
   "Tu destino está en el End y tú en la superficie: ahí no hay un camino directo.": "Seu destino está no End e você na Superfície: não há um caminho direto.",
   "Morí aquí ({day}, {hours}:{minutes})": "Morri aqui ({day}, {hours}:{minutes})",
+  "Mi nexo de reaparición": "Minha âncora de renascimento",
+  "Mi cama": "Minha cama",
   "Lo que soltaste desaparece cuando pasan 5 minutos con esa zona cargada. Si te alejas, la cuenta se detiene: al volver sigue donde iba.": "O que você deixou cair some depois de 5 minutos com essa área carregada. Se você se afastar, a contagem para: quando voltar, continua de onde estava.",
   "Tú": "Você",
   "Destino": "Destino",
@@ -373,12 +378,15 @@ export default {
   // ui/src/map/map-tools.mjs
   "Estoy en": "Estou em",
   "Voy a": "Vou para",
+  "Agregar a mi ruta": "Adicionar à minha rota",
   "Medir desde aquí": "Medir a partir daqui",
   "Agregar a la medición": "Adicionar à medição",
   "Hasta": "Até",
   "Ir por el Nether desde aquí": "Ir pelo Nether daqui",
   "Ir por el Nether hasta aquí": "Ir pelo Nether até aqui",
   "Agregar marcador aquí": "Adicionar marcador aqui",
+  "Quitar el resaltado": "Tirar o destaque",
+  "Resaltar este bioma": "Destacar este bioma",
 
   // ui/src/map/marker-icons.mjs
   "Casa": "Casa",
@@ -395,6 +403,14 @@ export default {
   "Llave": "Chave",
   "Gema": "Gema",
   "Antorcha": "Tocha",
+
+  // ui/src/map/marker-list.mjs
+  "Más cerca de ti": "Mais perto de você",
+  "Más cerca del centro del mapa": "Mais perto do centro do mapa",
+  "Por nombre": "Por nome",
+  "Los más nuevos primero": "Os mais novos primeiro",
+  "Mis marcadores: {count}": "Meus marcadores: {count}",
+  "Todavía no tienes marcadores": "Você ainda não tem marcadores",
 
   // ui/src/map/marker-style.mjs
   "Ámbar": "Âmbar",
@@ -552,6 +568,16 @@ export default {
   "El mapa real de este mundo no está en este dispositivo.": "O mapa real deste mundo não está neste dispositivo.",
   "El mapa real de este mundo todavía no llega a este dispositivo: lo trae la sincronización.": "O mapa real deste mundo ainda não chegou a este dispositivo: ele vem pela sincronização.",
 
+  // ui/src/map/route-tool.mjs
+  "{distance} · {walking} caminando · {sprinting} corriendo": "{distance} · {walking} caminhando · {sprinting} correndo",
+  "Ruta: toca de dónde sales": "Rota: toque de onde você sai",
+  "Ruta: {n} lugar. Toca otro.": "Rota: {n} lugar. Toque em outro.",
+  "Ruta: {n} lugares. Toca otro.": "Rota: {n} lugares. Toque em outro.",
+  "Ruta: toca los lugares que quieres visitar": "Rota: toque nos lugares que quer visitar",
+  "Ruta de exploración: elige qué visitar": "Rota de exploração: escolha o que visitar",
+  "Ruta terminada: ya fuiste a todos": "Rota terminada: você já foi a todos",
+  "Siguiente: {name}, a {distance}": "Próximo: {name}, a {distance}",
+
   // ui/src/map/slime-tool.mjs
   "X {x0} a {x1}, Z {z0} a {z1}": "X {x0} a {x1}, Z {z0} a {z1}",
   "Estás dentro de este chunk.": "Você está dentro deste chunk.",
@@ -656,6 +682,7 @@ export default {
   "Marcador “{name}” guardado": "Marcador “{name}” salvo",
   "Mi marcador · {name}": "Meu marcador · {name}",
   "Regresó a donde dice el mapa": "Voltou para onde o mapa diz",
+  "{structure}: {status}": "{structure}: {status}",
   "Marca borrada": "Marcação apagada",
   "Marcador “{name}” actualizado": "Marcador “{name}” atualizado",
   "No se pudieron quitar los marcadores de la lista": "Não foi possível remover os marcadores da lista",
@@ -664,13 +691,24 @@ export default {
   "Marcador “{name}” borrado": "Marcador “{name}” excluído",
   "No se pudo recuperar el marcador “{name}”": "Não foi possível recuperar o marcador “{name}”",
   "Marcador “{name}” recuperado": "Marcador “{name}” recuperado",
+  "No se pudieron cambiar los marcadores": "Não foi possível mudar os marcadores",
+  "{n} marcador cambiado": "{n} marcador alterado",
+  "{n} marcadores cambiados": "{n} marcadores alterados",
+  "No se pudieron regresar los marcadores a como estaban": "Não foi possível voltar os marcadores a como estavam",
+  "{n} marcador quedó como estaba": "{n} marcador voltou a ser como era",
+  "{n} marcadores quedaron como estaban": "{n} marcadores voltaram a ser como eram",
+  "No se pudieron borrar los marcadores": "Não foi possível apagar os marcadores",
+  "{n} marcador borrado": "{n} marcador apagado",
+  "{n} marcadores borrados": "{n} marcadores apagados",
+  "No se pudieron recuperar los marcadores": "Não foi possível recuperar os marcadores",
+  "{n} marcador recuperado": "{n} marcador recuperado",
+  "{n} marcadores recuperados": "{n} marcadores recuperados",
   "No se pudo guardar la foto": "Não foi possível salvar a foto",
   "Foto del mapa guardada. La ves en Respaldos, en “Fotos del mapa”.": "Foto do mapa salva. Você a vê em Backups, em “Fotos do mapa”.",
   "El mapa no abrió bien y no se pudo hacer lo que pediste. Inténtalo otra vez.": "O mapa não abriu direito e não deu para fazer o que você pediu. Tente de novo.",
   "El mapa real de este mundo todavía no está en este dispositivo.": "O mapa real deste mundo ainda não está neste dispositivo.",
   "El mapa real se agrega con la app de la PC y llega aquí solo, con la sincronización.": "O mapa real é adicionado com o app do PC e chega aqui sozinho, pela sincronização.",
   "El mapa real no se puede ver en la versión web, solo en la app de la PC y en la de Android.": "O mapa real não pode ser visto na versão web, só no app do PC e no do Android.",
-  "Mis marcadores": "Meus marcadores",
   "Spawn": "Spawn",
   "Acércate para verlos": "Aproxime para vê-los",
   "Con coordenadas": "Com coordenadas",
@@ -681,6 +719,9 @@ export default {
   "No se guardaron los cambios de {count} estructuras: {error}": "As mudanças de {count} estruturas não foram salvas: {error}",
   "No se pudo borrar la marca de {place}: {error}": "Não foi possível apagar a marcação de {place}: {error}",
   "No se guardó el cambio en {place}: {error}": "A mudança em {place} não foi salva: {error}",
+
+  // ui/src/screens/guides/adventure/TripDetail.jsx
+  "Cómo llegar": "Como chegar",
 
   // ui/src/screens/guides/loot/FindView.jsx
   "Buscar otra cosa": "Procurar outra coisa",
@@ -723,6 +764,10 @@ export default {
   "A cuántos bloques": "A quantos blocos",
   "Cada cosa, a {distance} o menos: {walk}.": "Cada coisa a {distance} ou menos: {walk}.",
   "Terminar": "Terminar",
+
+  // ui/src/screens/map/BiomePicker.jsx
+  "{biome} (bajo tierra)": "{biome} (debaixo da terra)",
+  "Elige un bioma…": "Escolha um bioma…",
 
   // ui/src/screens/map/DetailPanel.jsx
   "a {n} bloque del centro del End": "a {n} bloco do centro do End",
@@ -780,6 +825,17 @@ export default {
   "S||sur, en la brújula": "S",
   "O||oeste, en la brújula": "O",
 
+  // ui/src/screens/map/HereFromGame.jsx
+  "Leyendo dónde te quedaste en el juego…": "Lendo onde você parou no jogo…",
+  "El juego todavía no guarda dónde estás en este mundo, o el mundo ya no está en esta PC.": "O jogo ainda não salvou onde você está neste mundo, ou o mundo não está mais neste PC.",
+  "Es donde te quedaste en el juego: lo guardó {when}.": "É onde você parou no jogo: salvo {when}.",
+  "En el juego te quedaste en {place}. Lo guardó {when}.": "No jogo você parou em {place}. Salvo {when}.",
+  "Leer otra vez": "Ler de novo",
+  "Ponerme ahí": "Me colocar ali",
+  "Ir a: {name}": "Ir para: {name}",
+  "Guardar como marcador: {name}": "Salvar como marcador: {name}",
+  "Guardar como marcador": "Salvar como marcador",
+
   // ui/src/screens/map/HereToolPanel.jsx
   "Tu última posición es {coords} en el Nether.": "Sua última posição é {coords} no Nether.",
   "Tu última posición es {coords} en el End.": "Sua última posição é {coords} no End.",
@@ -788,15 +844,16 @@ export default {
   "Dimensión donde estás": "Dimensão onde você está",
   "Ponerme aquí": "Me colocar aqui",
   "Escribe X y Z con números enteros, como 120 y -340.": "Digite X e Z com números inteiros, como 120 e -340.",
+  "Se lee del juego, o la escribes tú.": "É lida do jogo, ou você digita.",
   "Escribe la X y la Z que ves en el juego.": "Digite o X e o Z que você vê no jogo.",
   "Hasta {name}": "Até {name}",
+  "Ir por el Nether": "Ir pelo Nether",
   "Elige un marcador…": "Escolha um marcador…",
   "Elige en el mapa": "Escolha no mapa",
   "Quitar el destino": "Remover destino",
   "Toca el mapa…": "Toque no mapa…",
   "Elegir en el mapa": "Escolher no mapa",
   "Toca una estructura, un marcador o cualquier punto del mapa.": "Toque em uma estrutura, um marcador ou qualquer ponto do mapa.",
-  "Guardar como marcador": "Salvar como marcador",
   "Quitar «Tú» del mapa": "Tirar “Você” do mapa",
 
   // ui/src/screens/map/InsideSection.jsx
@@ -817,6 +874,9 @@ export default {
   "Reintentando…": "Tentando de novo…",
   "Cerrar aviso": "Fechar aviso",
 
+  // ui/src/screens/map/MapContextMenu.jsx
+  "Marcar como": "Marcar como",
+
   // ui/src/screens/map/MapHeader.jsx
   "Spawn {x}, {z}": "Spawn {x}, {z}",
   "Spawn…": "Spawn…",
@@ -834,6 +894,7 @@ export default {
   "Buscar lo más cercano": "Buscar o mais próximo",
   "Buscar marcadores, estructuras o coordenadas": "Procurar marcadores, estruturas ou coordenadas",
   "Marcador, estructura o X Z": "Marcador, estrutura ou X Z",
+  "Buscar (Ctrl+F)": "Buscar (Ctrl+F)",
   "No se pudo buscar": "Não foi possível procurar",
   "Ir a {coords}": "Ir para {coords}",
   "No se pudieron buscar tus marcadores y notas: {error}": "Não foi possível procurar nos seus marcadores e notas: {error}",
@@ -853,6 +914,27 @@ export default {
   // ui/src/screens/map/MarkerStylePicker.jsx
   "Automático: el de la categoría": "Automática: a da categoria",
   "Automático: {label}, el de la categoría": "Automático: {label}, o da categoria",
+
+  // ui/src/screens/map/MarkersToolPanel.jsx
+  "¿Borrar {n} marcador?": "Apagar {n} marcador?",
+  "¿Borrar {n} marcadores?": "Apagar {n} marcadores?",
+  "{n} elegido": "{n} escolhido",
+  "{n} elegidos": "{n} escolhidos",
+  "Toca los que quieras cambiar": "Toque nos que quer mudar",
+  "Cambiar la categoría": "Mudar a categoria",
+  "Categoría…": "Categoria…",
+  "Cambiar el color": "Mudar a cor",
+  "Color…": "Cor…",
+  "Todavía no tienes marcadores en este mundo. Agrega tu base, tus cofres o lo que quieras encontrar otra vez, y aquí los verás todos juntos.": "Você ainda não tem marcadores neste mundo. Adicione sua base, seus baús ou o que quiser encontrar de novo, e aqui verá todos juntos.",
+  "Cambia o borra varios de una vez.": "Mude ou apague vários de uma vez.",
+  "Toca uno para verlo en el mapa.": "Toque em um para vê-lo no mapa.",
+  "Todas": "Todas",
+  "Ordenar": "Ordenar",
+  "Ninguno": "Nenhum",
+  "Elegir todos": "Escolher todos",
+  "Elegir varios": "Escolher vários",
+  "No hay marcadores de esta categoría.": "Não há marcadores desta categoria.",
+  "Ver más ({count})": "Ver mais ({count})",
 
   // ui/src/screens/map/MeasurePanel.jsx
   "Toca el mapa para agregar puntos. Arrastra un punto para moverlo.": "Toque no mapa para adicionar pontos. Arraste um ponto para movê-lo.",
@@ -924,7 +1006,6 @@ export default {
   "Elegir…": "Escolher…",
   "{n} renglón sin agregar": "{n} linha sem adicionar",
   "{n} renglones sin agregar": "{n} linhas sem adicionar",
-  "Leer otra vez": "Ler de novo",
   "Volver al texto": "Voltar ao texto",
   "Guardar {n} marcador": "Salvar {n} marcador",
   "Guardar {n} marcadores": "Salvar {n} marcadores",
@@ -940,6 +1021,30 @@ export default {
   "Ya lo puse: guardar el portal que le falta a {title}": "Já coloquei: salvar o portal que falta para {title}",
   "Ya lo puse: guardarlo": "Já coloquei: salvar",
   "Solo cuentan los portales que marcaste: si hay otro cerca sin marcar, el resultado puede cambiar. El juego busca hasta 128 bloques a la redonda y elige el más cercano, contando la altura.": "Só contam os portais que você marcou: se houver outro por perto sem marcar, o resultado pode mudar. O jogo procura até 128 blocos ao redor e escolhe o mais próximo, contando a altura.",
+
+  // ui/src/screens/map/RouteToolPanel.jsx
+  "Ya estás ahí": "Você já está aí",
+  "Ya fui a {name}, {coords}": "Já fui a {name}, {coords}",
+  "Ya fui": "Já fui",
+  "Quitar de la ruta: {name}, {coords}": "Tirar da rota: {name}, {coords}",
+  "Quitar de la ruta": "Tirar da rota",
+  "Elige qué quieres visitar y te digo en qué orden caminas menos.": "Escolha o que quer visitar e eu digo em que ordem você anda menos.",
+  "Agregar {n} sin revisar": "Adicionar {n} sem conferir",
+  "Agregar lo que falta revisar": "Adicionar o que falta conferir",
+  "Toca estructuras, marcadores o cualquier punto. Si tocas otra vez una estructura o un marcador, se quita.": "Toque em estruturas, marcadores ou qualquer ponto. Se tocar de novo em uma estrutura ou um marcador, ele sai.",
+  "Una ruta lleva hasta {max} lugares. Quita alguno para agregar otro.": "Uma rota leva até {max} lugares. Tire algum para adicionar outro.",
+  "Lo que falta revisar es lo que se ve ahora en el mapa, con tus filtros.": "O que falta conferir é o que aparece agora no mapa, com seus filtros.",
+  "No falta revisar nada de lo que se ve. Mueve el mapa o cambia los filtros.": "Não falta conferir nada do que aparece. Mova o mapa ou mude os filtros.",
+  "Falta {n} lugar": "Falta {n} lugar",
+  "Faltan {n} lugares": "Faltam {n} lugares",
+  "Con {distance} de regreso al inicio.": "Com {distance} de volta ao início.",
+  "¡Listo! Ya fuiste a todos los lugares de esta ruta.": "Pronto! Você já foi a todos os lugares desta rota.",
+  "Ya fuiste a {n} lugar": "Você já foi a {n} lugar",
+  "Ya fuiste a {n} lugares": "Você já foi a {n} lugares",
+  "Regresar a la ruta": "Voltar para a rota",
+  "Terminar donde empecé": "Terminar onde comecei",
+  "Las distancias son en línea recta: no cuentan montañas, mar ni cuevas.": "As distâncias são em linha reta: não contam montanhas, mar nem cavernas.",
+  "Vaciar la ruta": "Esvaziar a rota",
 
   // ui/src/screens/map/SignedNumberInput.jsx
   "Cambiar el signo de {axis}": "Trocar o sinal de {axis}",
@@ -980,11 +1085,11 @@ export default {
   "Nada con “{text}” en el Nether.": "Nada com “{text}” no Nether.",
   "Nada con “{text}” en el End.": "Nada com “{text}” no End.",
   "Nada con “{text}” en la superficie.": "Nada com “{text}” na Superfície.",
+  "Prueba con otro nombre; si está en otra dimensión, cámbiala arriba del mapa.": "Tente outro nome; se for de outra dimensão, troque em cima do mapa.",
   "Escribe un nombre": "Digite um nome",
   "{n} opción": "{n} opção",
   "{n} opciones": "{n} opções",
   "Estructuras y biomas": "Estruturas e biomas",
-  "Prueba con otro nombre; si está en otra dimensión, cámbiala arriba del mapa.": "Tente outro nome; se for de outra dimensão, troque em cima do mapa.",
 
   // ui/src/screens/map/ToolOrigin.jsx
   "El centro del mapa": "O centro do mapa",
@@ -1007,6 +1112,7 @@ export default {
   "Algunos estados están ocultos. Cámbialo en la leyenda, abajo del mapa.": "Alguns estados estão ocultos. Mude na legenda, embaixo do mapa.",
   "Por tipo": "Por tipo",
   "Mis marcadores por categoría": "Meus marcadores por categoria",
+  "Ver todos mis marcadores": "Ver todos os meus marcadores",
   "Acércate para ver:": "Aproxime para ver:",
   "Ocultos en el mapa:": "Ocultos no mapa:",
   "Mostrar en el mapa: {label} (poco confiable)": "Mostrar no mapa: {label} (pouco confiável)",

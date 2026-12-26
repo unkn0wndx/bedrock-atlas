@@ -63,6 +63,17 @@ test('una copia de un mundo se lee de lo que se eligió o de los mundos que enco
   assert.throws(() => guard.check('worlds.import', [world]), denied);
 });
 
+test('un mundo se agrega con una carpeta solo si la encontró la app', () => {
+  const guard = createPathGuard();
+  const world = resolve('/juego/minecraftWorlds/abc');
+  const add = (sourceFolder) => guard.check('worlds.add', [{ name: 'Mundo', seed: '1', platform: 'pc', sourceFolder }]);
+  for (const none of [undefined, null]) add(none);
+  for (const path of [world, '', '\\\\servidor\\carpeta', 7]) assert.throws(() => add(path), denied);
+  guard.learn('worlds.detectLocal', [{ sourceFolder: world }]);
+  add(world);
+  assert.throws(() => add(resolve(world, '..')), denied);
+});
+
 test('lo que no es una ruta pasa: otros ajustes, apagar la sincronización y Google', () => {
   const guard = createPathGuard();
   for (const patch of [{ theme: 'light' }, { syncFolder: null }, { syncFolder: GOOGLE_PLACE }, undefined, null]) guard.check('settings.set', [patch]);

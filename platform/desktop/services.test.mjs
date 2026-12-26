@@ -495,6 +495,27 @@ function snapshotTree(dir) {
     .sort();
 }
 
+test('worlds.player lee la carpeta del mundo que vino de esta PC', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'atlas-test-'));
+  roots.push(root);
+  const place = { dim: 'nether', x: 1, y: 2, z: 3, bed: null, savedAt: '2026-12-20T10:00:00.000Z' };
+  const asked = [];
+  const services = await createServices({
+    dataDir: join(root, 'datos'),
+    env: {},
+    readWorldPlayer: async (folder) => {
+      asked.push(folder);
+      return place;
+    },
+  });
+  t.after(() => services.close());
+  const pc = await services.worlds.add({ name: 'Mundo', seed: '1', platform: 'pc', gameVersion: '26.60', sourceFolder: join(root, 'mundo1') });
+  const console = await services.worlds.add({ name: 'Otro', seed: '2', platform: 'xbox', gameVersion: '26.60' });
+  assert.deepEqual(await services.worlds.player(pc.id), place);
+  assert.equal(await services.worlds.player(console.id), null);
+  assert.deepEqual(asked, [join(root, 'mundo1')]);
+});
+
 test('al detectar, anota la versión nueva del juego en los mundos ya agregados y no cambia su mapa', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'atlas-test-'));
   roots.push(root);

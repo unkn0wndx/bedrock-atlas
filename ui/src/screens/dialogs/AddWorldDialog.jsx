@@ -25,11 +25,12 @@ import { t } from '../../../../core/i18n/index.mjs';
  *   onClose: () => void,
  *   onAdded: (world: import('../../../../core/api/contract.mjs').World) => Promise<void>|void,
  *   onShowLocal: () => void,         ir a la lista "Encontrados en esta PC"
+ *   onFindSeed?: () => void,         ir a "Buscar una semilla"
  *   genVersions: string[]|null,      generaciones del motor (null mientras carga)
  *   newestGenVersion: string|null,
  * }} props
  */
-export default function AddWorldDialog({ open, from = null, onClose, onAdded, onShowLocal, genVersions, newestGenVersion }) {
+export default function AddWorldDialog({ open, from = null, onClose, onAdded, onShowLocal, onFindSeed, genVersions, newestGenVersion }) {
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   return (
@@ -47,7 +48,7 @@ export default function AddWorldDialog({ open, from = null, onClose, onAdded, on
       }
       initialFocus={from ? '[data-field="seed"]' : readLastPlatform() ? 'input[type="radio"]:checked' : 'input[type="radio"]'}
     >
-      <AddWorldForm from={from} onAdded={onAdded} onShowLocal={onShowLocal} genVersions={genVersions} newestGenVersion={newestGenVersion} busy={busy} setBusy={setBusy} onDirty={setDirty} />
+      <AddWorldForm from={from} onAdded={onAdded} onShowLocal={onShowLocal} onFindSeed={onFindSeed} genVersions={genVersions} newestGenVersion={newestGenVersion} busy={busy} setBusy={setBusy} onDirty={setDirty} />
     </Modal>
   );
 }
@@ -57,7 +58,7 @@ export default function AddWorldDialog({ open, from = null, onClose, onAdded, on
  * otro texto en el botón. `draft` es una caja `{ current }` donde se guarda lo escrito, para que
  * siga ahí al volver de otra pantalla; en el diálogo no hace falta, porque pregunta antes de cerrar.
  */
-export function AddWorldForm({ from = null, draft = null, onAdded, onShowLocal, genVersions, newestGenVersion, busy, setBusy, onDirty, submitLabel = t('Agregar mundo') }) {
+export function AddWorldForm({ from = null, draft = null, onAdded, onShowLocal, onFindSeed, genVersions, newestGenVersion, busy, setBusy, onDirty, submitLabel = t('Agregar mundo') }) {
   const caps = useCapabilities();
   const options = versionOptions(genVersions, newestGenVersion);
   const requestClose = useRequestClose();
@@ -165,6 +166,14 @@ export function AddWorldForm({ from = null, draft = null, onAdded, onShowLocal, 
           {groupedSeed && tRich('Se usa el número {seed}, sin los separadores de miles.', { seed: <span className="input-mono">{groupedSeed.seed}</span> })}
         </span>
       </TextField>
+      {onFindSeed && !from && (
+        <p className="field-help">
+          {t('¿Todavía no creas el mundo?')}{' '}
+          <button type="button" className="btn-link" onClick={onFindSeed} disabled={busy}>
+            {t('Buscar una semilla')}
+          </button>
+        </p>
+      )}
 
       <VersionField
         options={options}

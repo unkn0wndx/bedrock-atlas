@@ -72,7 +72,9 @@ Las herramientas están en el mapa, en el botón de la llave, y algunas también
 
 - **Lo más cercano:** la aldea, el bioma de cerezos o lo que busques, con la distancia y hacia dónde caminar.
 - **Dónde hacer mi base:** pide lo que quieres cerca, como una aldea junto al mar, y te da los mejores lugares, con la distancia a cada cosa.
-- **Estoy aquí:** escribe tu X y tu Z, elige a dónde vas y te dice cuánto falta y hacia dónde. **Morí aquí** guarda el lugar para que regreses por tus cosas.
+- **Estoy aquí:** escribe tu X y tu Z, elige a dónde vas y te dice cuánto falta y hacia dónde. En un mundo de tu PC, lee dónde te quedaste y dónde está tu cama. **Morí aquí** guarda el lugar para que regreses por tus cosas.
+- **Ruta de exploración:** elige varios lugares, o todo lo que te falta revisar, y te da el orden para caminar menos.
+- **Mis marcadores:** todos en una lista, para encontrar uno o cambiar varios a la vez.
 - **Atajo por el Nether:** dónde poner cada portal, dónde sales y cuántos bloques te ahorras.
 - **Revisar mis portales:** a dónde lleva cada portal que marcaste, cuáles están cruzados y dónde poner el que falta.
 - **Chunk de slimes más cercano** y **Medir distancia**.
@@ -104,6 +106,7 @@ Son de Bedrock y se ajustan a la versión de tu mundo:
 
 - **Respaldo automático (Windows):** cada día, si no lo cambias, a la carpeta que elijas. Si la PC tiene OneDrive, usa esa. Guarda las últimas 30 copias y puedes volver a cualquiera, también en otra PC.
 - **Un mundo en un archivo (Windows y web):** exporta un mundo a un archivo `.atlas.json` y mándaselo a un amigo, que lo une con el suyo sin perder nada.
+- **Un mapa en un enlace:** comparte tu mapa, o un lugar de él, con un enlace que abre en cualquier navegador. Lleva la semilla, no tus notas ni tus marcadores.
 - **La PC y el teléfono con lo mismo:** en Ajustes → Sincronización, toca «Conectar con Google» y usa la misma cuenta en los dos. Si prefieres otra nube, elige en los dos la misma carpeta compartida, por ejemplo una de OneDrive. Se pasan los mundos con su mapa real, los marcadores y las estructuras revisadas, también lo que borras.
 
 Esto es lo que anotas en la app, no tus mundos de Minecraft.
@@ -112,6 +115,7 @@ Esto es lo que anotas en la app, no tus mundos de Minecraft.
 
 - **En esta PC:** la app encuentra los mundos que guardó el juego y lee su nombre, semilla y versión.
 - **En consola o teléfono:** escribes la semilla, que el juego muestra al editar el mundo, y la versión. Si creaste el mundo con una semilla de texto, la app la convierte al número que usa el juego.
+- **Para un mundo nuevo:** pide lo que quieres cerca del spawn, como una aldea junto al mar, y la app prueba semillas hasta encontrar algunas.
 
 Cada mundo queda fijado a la versión con la que se calcula su mapa: actualizar la app o el juego no te cambia el mapa sin avisar.
 

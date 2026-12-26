@@ -88,7 +88,7 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un f
 ## Buscar
 
 - El campo de arriba encuentra tres cosas: **coordenadas** ("184 -96", "184, 70, -96" o "X 184 Z -96"; Enter va a ese punto), **tipos de estructura** por su nombre ("aldea", "naufragios": las que ya se ven en el mapa, de la más cercana al centro a la más lejana) y tus **marcadores y notas** de todo el mundo.
-- Si el tipo está oculto, ofrece **Mostrar**; si está muy lejos o no es de esa dimensión, lo dice; lo de otra dimensión se busca allá con un botón (**Buscar en el Nether**). También encuentra estructuras **por lo que tienen adentro** ("elytra", "herrero", "bastión del tesoro"), **biomas**, el **spawn** y las **herramientas** por su nombre. Enter abre el primer resultado; las flechas se mueven entre ellos.
+- Si el tipo está oculto, ofrece **Mostrar**; si está muy lejos o no es de esa dimensión, lo dice; lo de otra dimensión se busca allá con un botón (**Buscar en el Nether**). También encuentra estructuras **por lo que tienen adentro** ("elytra", "herrero", "bastión del tesoro"), **biomas**, el **spawn**, las **herramientas** por su nombre y los temas de las **guías del juego**. En la PC, **Ctrl+F** lleva al campo, también en Inicio. Enter abre el primer resultado; las flechas se mueven entre ellos.
 
 ## Cuando algo no se guarda
 
@@ -136,9 +136,24 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un f
 
 ## Menú del punto
 
-- **Clic derecho** en el mapa (en el teléfono, **mantener el dedo quieto** medio segundo) abre un menú chico en ese punto, con una mira mientras está abierto: **Agregar marcador aquí** (el diálogo ya trae X y Z; la Y queda vacía), **Medir desde aquí**, lo de cada herramienta que sirve en esa dimensión (ver abajo) y **Copiar coordenadas**. Sobre un pin, el punto es el de la estructura o el marcador; sobre un ícono con número, el de la estructura que le da el lugar.
+- **Clic derecho** en el mapa (en el teléfono, **mantener el dedo quieto** medio segundo) abre un menú chico en ese punto, con una mira mientras está abierto: **Agregar marcador aquí** (el diálogo ya trae X y Z; la Y queda vacía), **Medir desde aquí**, lo de cada herramienta que sirve en esa dimensión (ver abajo) **Resaltar este bioma**, **Copiar coordenadas** y **Compartir este lugar**. Arriba dice el nombre del bioma. Sobre una estructura sale también **Marcar como**, con los cinco estados. Sobre un pin, el punto es el de la estructura o el marcador; sobre un ícono con número, el de la estructura que le da el lugar.
 - Un clic normal sigue igual: elige estructuras y marcadores, y en un lugar vacío quita la selección. El botón **Agregar marcador** de arriba sigue usando el centro de la vista.
 - Se cierra con Esc, con Atrás en el teléfono, tocando afuera, moviendo el mapa o con la rueda. El primer clic afuera solo lo cierra. Flechas, Inicio y Fin se mueven entre las opciones.
+
+## Resaltar un bioma
+
+- En **Filtros** o en el menú del punto. Los demás biomas se apagan casi a gris y ese conserva su color. Los que solo están bajo tierra se leen a su altura y lo dicen en la lista.
+- El nombre del bioma bajo el puntero va siempre en la barra de abajo, junto a X y Z.
+
+## Cambiar de mundo
+
+- El nombre del mundo abierto, en la barra lateral o arriba de Inicio, abre la lista de los demás. Se cambia sin salir de la pantalla. Al final de la lista, **Ir a Mis mundos**.
+- En el botón, el nombre y la versión van en un renglón cada uno y se cortan con «…»: con un nombre largo la barra no crece. El nombre completo está en la lista y al pasar el puntero.
+
+## Buscar una semilla
+
+- Es una página dentro de Mis mundos: a la izquierda lo que se pide y a la derecha las semillas; en una ventana angosta, una cosa abajo de la otra.
+- Con una idea se busca de inmediato. Cada tarjeta lleva el pedazo de mapa alrededor del spawn (la brújula), con todo lo pedido señalado, la semilla y a cuántos bloques queda cada cosa.
 
 ## Medir
 
@@ -148,7 +163,7 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un f
 
 ## Herramientas en el mapa
 
-- Junto a la regla hay un botón con una **llave**: **Herramientas**. Abre un menú con las que sirven en la dimensión que ves, con la abierta marcada: Lo más cercano, Dónde hacer mi base (solo superficie), Estoy aquí, Morí aquí (abre el marcador), Medir distancia, Atajo por el Nether, Revisar mis portales y Chunk de slimes más cercano (en el Nether, sin la base ni los slimes; en el End, solo Lo más cercano, Estoy aquí, Morí aquí y Medir distancia). Tocar el mapa lo cierra sin quitar la selección.
+- Junto a la regla hay un botón con una **llave**: **Herramientas**. Abre un menú con las que sirven en la dimensión que ves, con la abierta marcada: Lo más cercano, Dónde hacer mi base (solo superficie), Estoy aquí, Morí aquí (abre el marcador), Mis marcadores, Ruta de exploración, Medir distancia, Atajo por el Nether, Revisar mis portales y Chunk de slimes más cercano (en el Nether, sin la base ni los slimes; en el End, solo Lo más cercano, Estoy aquí, Morí aquí, Mis marcadores, la ruta y Medir distancia). Tocar el mapa lo cierra sin quitar la selección.
 - Hay **una herramienta abierta a la vez**. Su panel va en lugar del detalle (abajo en el teléfono, a media pantalla cuando ya tiene resultado) y lo que dibuja va sobre el mapa sin tapar los pines: se siguen tocando.
 - Mientras una herramienta **espera un punto** (el botón de la mira, o **Elegir en el mapa**, se ve apretado y el cursor es una mira), un clic o toque en el mapa da ese punto; sobre un pin, su lugar exacto. Si no espera nada, un clic elige como siempre: el detalle del pin sale con **Volver a «…»** arriba y la herramienta sigue dibujada.
 - **Esc**, **Atrás** en el teléfono, la **X** del panel o **Terminar** cierran la herramienta. Si encima se ve el detalle de un pin, primero se vuelve a ella. En el teléfono, al cerrarla el panel queda como estaba antes de abrirla.
@@ -157,6 +172,8 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un f
 - **Dónde hacer mi base** (solo superficie). Se abre con cinco **ideas** para tocar ("Aldea junto al mar") y, abajo, la lista para elegir. Con lo primero que se elige ya busca, desde "Tú" o el spawn. El resultado va arriba: "Lugar 1 de 5" con sus flechas, X y Z, distancia, rumbo y si todo queda cerca o qué le falta. Después, **Guardar marcador** (con **Deshacer**), lo que se pidió con su distancia y su rumbo (cada cosa se quita, y una estructura abre su detalle) y, al final, a cuántos bloques y desde dónde. En el mapa, el lugar es una casa verde con una línea a cada cosa, punteada en ámbar si queda más lejos de lo pedido; los demás lugares llevan su número y se tocan para verlos.
 - **Lo más cercano.** Primero se elige qué buscar en una lista con buscador (estructuras, estructuras con una condición como "Iglú con sótano", y biomas) y el resultado aparece arriba: nombre, X y Z, distancia, rumbo, **Anterior** y **Siguiente**. Mientras busca, dice hasta dónde va y se puede **Cancelar**. En el mapa, un aro verde alrededor de lo encontrado, sin tapar su ícono, y una línea punteada desde el punto de partida. De una estructura se abre el detalle; de un bioma se guarda un marcador.
 - **Estoy aquí.** X, Z, dimensión y Enter. **"Tú"** es un círculo azul con una flecha blanca, sigue en el mapa al cerrar la herramienta y tocarlo la vuelve a abrir. Con un destino, el panel dice bloques, rumbo y tiempo, y el mapa lleva una línea punteada. **Morí aquí** deja un marcador rojo con una calavera, que se dibuja encima de "Tú".
+- **Mis marcadores.** Todos los del mundo, por dimensión, con filtro de categoría y orden. Tocar uno lleva el mapa a él. **Elegir varios** cambia la categoría o el color, o los borra después de preguntar; todo con **Deshacer**.
+- **Ruta de exploración.** Se eligen lugares en el mapa o con **Agregar lo que falta revisar**. El mapa los numera en el orden en que se camina menos y los une con una línea. El primero lleva **Cómo llegar** y **Ya fui** con texto; los demás, solo el ícono, para que la lista no crezca. Lo visitado baja al final y se puede regresar.
 - **Revisar mis portales** (superficie y Nether). Un renglón por par o por portal con un problema, los problemas primero, con ícono y palabra (Bien, Probable, Por arreglar). En el mapa, una línea por conexión con el mismo significado; los portales de la otra dimensión se dibujan donde les toca en la que ves, y el que falta, con "Falta uno: …". Si dos se llaman igual, su nombre lleva la dimensión o, en la misma dimensión, también X y Z.
 - **Atajo por el Nether** (superficie y Nether; en el End no está). En el menú del punto: **Ir por el Nether desde aquí** e **Ir por el Nether hasta aquí**. El panel tiene arriba el resultado y **Guardar los portales** (solo los que faltan, categoría Portal; el aviso trae **Deshacer**); después Desde y Hasta (un marcador de la lista, **X y Z escritas** o la mira para elegir en el mapa, con el nombre del marcador o la estructura elegida), los pasos y **Copiar coordenadas**. El lugar del resultado mide lo mismo antes de tenerlo, para que los campos no se muevan. En la superficie se ven el punto de salida (portal), el destino (punto azul), por dónde sales (portal, "Sales aquí") y la ruta directa punteada con sus bloques. En el Nether, dónde apareces y dónde construyes (portales naranjas) y el camino entre ellos, en línea continua.
 - **Chunk de slimes más cercano** (solo superficie). Desde el menú del punto, escribiendo X y Z o eligiendo un punto. El mapa se centra en el chunk y lo resalta con borde verde aunque la capa de slimes esté apagada; una línea punteada verde va del punto hasta su borde. El panel dice los bloques del chunk, cuánto caminar y hacia dónde, y que los slimes salen debajo de Y 40. Al cerrar, se quita el resaltado.

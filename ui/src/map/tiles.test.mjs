@@ -49,7 +49,29 @@ test('el cuadro viaja como buffer transferible', () => {
   assert.ok(result.pixels instanceof Uint8ClampedArray);
   assert.equal(result.pixels.length, TILE_CELLS * TILE_CELLS * 4);
   assert.equal(result.width, TILE_CELLS);
-  assert.deepEqual(transfer, [result.pixels.buffer]);
+  assert.deepEqual(transfer, [result.pixels.buffer, result.biomes.cells.buffer]);
+});
+
+test('cada cuadro dice qué bioma hay en cada celda, por su nombre', () => {
+  const gen = engine.world({ version: world.genVersion, seed: world.seed });
+  try {
+    for (const terrain of [false, true]) {
+      const { biomes } = service.handle('tile', { world, dim: 'overworld', scale: 4, tx: 1, tz: -2, terrain }).result;
+      assert.equal(biomes.cells.length, TILE_CELLS * TILE_CELLS);
+      const name = biomes.names[biomes.cells[40 * TILE_CELLS + 90]];
+      const [x, z] = [(TILE_CELLS + 90) * 4 + 2, (-2 * TILE_CELLS + 40) * 4 + 2];
+      if (!terrain) assert.equal(name, engine.biomeName(world.genVersion, gen.biomeAt(x, z, 64)));
+      assert.equal(new Set(biomes.names).size, biomes.names.length);
+    }
+  } finally {
+    gen.dispose();
+  }
+});
+
+test('los biomas de un cuadro a otra altura traen las cuevas', () => {
+  const { result } = service.handle('biomesAt', { world, dim: 'overworld', scale: 64, tx: 0, tz: 0, y: 0 });
+  assert.equal(result.cells.length, TILE_CELLS * TILE_CELLS);
+  assert.ok(result.names.includes('lush_caves') && result.names.includes('dripstone_caves'));
 });
 
 for (const c of fixture.cases) {

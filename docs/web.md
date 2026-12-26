@@ -59,6 +59,8 @@ Con cada versión nueva de la app:
 
 Si la app falla no se publica nada, tampoco cambios de la página: corrige o borra la variable.
 
+**Enlaces para compartir** ([ADR 0032](decisions/0032-enlaces-para-compartir.md)): la app hace enlaces que abren esta dirección. La 0.11.0 publicada no los entiende: abre la app y no hace nada con ellos. Publica la web junto con la primera versión que los traiga, antes de anunciarlos. En el iPhone un enlace abre Safari, que guarda sus datos aparte de la app agregada a la pantalla de inicio.
+
 La política de privacidad la incluye, en los dos idiomas: si la web guarda o manda algo distinto, se corrige ahí.
 
 **Apagarla** (borrar la variable y correr el flujo) quita la página, pero a quien ya la instaló le sigue abriendo con sus datos. No cambies la dirección: los datos no se pasan solos a otra. **No regreses a una versión anterior:** quien ya usa la nueva no la instala, porque podría no abrir sus datos. Para deshacer un cambio, publica el código corregido con un número de versión mayor.

@@ -40,7 +40,7 @@ export function parseMarker(input) {
   return Object.fromEntries(FIELDS.map((f) => [f, PARSERS[f](input[f])]));
 }
 
-/** Lo que se guarda o se borra de una vez: una lista que no pasa del límite. */
+/** Lo que se guarda, se cambia o se borra de una vez: una lista que no pasa del límite. */
 function requireBatch(list) {
   if (!Array.isArray(list)) throw new Error(t('Marcadores: falta la lista'));
   if (list.length > MARKER_BATCH_MAX) throw new Error(t('Son demasiados marcadores juntos: se pueden {max} a la vez', { max: formatNumber(MARKER_BATCH_MAX) }));
@@ -52,7 +52,7 @@ export function parseMarkers(inputs) {
   return inputs.map(parseMarker);
 }
 
-/** Los marcadores que se borran juntos. */
+/** Los marcadores que se cambian o se borran juntos. */
 export function parseMarkerIds(ids) {
   requireBatch(ids);
   if (!ids.every((id) => typeof id === 'string')) throw new Error(t('Marcadores: falta la lista'));
@@ -152,6 +152,13 @@ export function createMarkerRepository(q, db, { now, newId, worldExists, tombsto
         q(`UPDATE marker SET ${sets.join(', ')} WHERE id = ?`).run(...args, id);
       }
       return this.get(id);
+    },
+
+    /** El mismo cambio en varios: todos o ninguno. Los que ya no están se saltan. Da los que quedaron. */
+    updateMany(ids, patch) {
+      const list = parseMarkerIds(ids);
+      const changes = parseMarkerPatch(patch);
+      return transaction(db, () => list.filter((id) => this.get(id)).map((id) => this.update(id, changes)));
     },
 
     /** Borra el marcador y deja su lápida (para que el borrado viaje al sincronizar). */

@@ -30,17 +30,18 @@ import { perLanguage, t } from '../../../core/i18n/index.mjs';
  *   dataVersion: number,
  *   onNavigate: (screen: string, to?: object) => void,
  *   onOpenWorld: (id: string) => void,
+ *   onSwitchWorld: (id: string) => void,
  *   onWorldsChanged: () => Promise<void>,
  * }} props
  */
-export default function HomeScreen({ world, params, settings, dataVersion, onNavigate, onOpenWorld, onWorldsChanged }) {
+export default function HomeScreen({ world, worlds, params, settings, dataVersion, onNavigate, onOpenWorld, onSwitchWorld, onWorldsChanged }) {
   if (!world) return <FirstWorld onNavigate={onNavigate} onOpenWorld={onOpenWorld} onWorldsChanged={onWorldsChanged} />;
-  return <WorldHome key={world.id} world={world} startText={params?.text ?? ''} settings={settings} dataVersion={dataVersion} onNavigate={onNavigate} />;
+  return <WorldHome key={world.id} world={world} worlds={worlds} onSwitchWorld={onSwitchWorld} startText={params?.text ?? ''} settings={settings} dataVersion={dataVersion} onNavigate={onNavigate} />;
 }
 
 const HERE = perLanguage(() => ({ screen: 'home', label: t('Inicio') }));
 
-function WorldHome({ world, startText, settings, dataVersion, onNavigate }) {
+function WorldHome({ world, worlds, startText, settings, dataVersion, onNavigate, onSwitchWorld }) {
   const phone = usePhoneLayout();
   const platform = usePlatform();
   const [text, setText] = useState(startText);
@@ -77,7 +78,7 @@ function WorldHome({ world, startText, settings, dataVersion, onNavigate }) {
         <h1 className={phone ? 'visually-hidden' : 'page-title'}>{phone ? t('Inicio') : t('¿Qué quieres hacer?')}</h1>
         {phone && !searching && (
           <div className="home-top">
-            <WorldSwitch world={world} onOpen={() => onNavigate('worlds')} />
+            <WorldSwitch world={world} worlds={worlds} onPick={onSwitchWorld} onManage={() => onNavigate('worlds')} />
             {web}
             {seguir}
             {bar}

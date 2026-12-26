@@ -289,6 +289,9 @@ export default {
   "level.dat no empieza con un compound NBT": "level.dat doesn’t start with an NBT compound",
   "level.dat sin RandomSeed": "level.dat has no RandomSeed",
 
+  // core/worlds/player.mjs
+  "No se entendió dónde te quedaste en este mundo.": "Couldn’t tell where you left off in this world.",
+
   // platform/desktop/backups.mjs
   "la copia quedó dañada": "the copy came out damaged",
   "Ese respaldo no es válido": "That backup isn’t valid",
@@ -324,6 +327,7 @@ export default {
   "En esa carpeta hay varios mundos. Elige la carpeta de uno.": "There are several worlds in that folder. Choose the folder of just one.",
   "Esa carpeta no es de un mundo de Bedrock. Elige la que tiene adentro «db» y «level.dat».": "That folder isn’t from a Bedrock world. Choose the one that has “db” and “level.dat” inside.",
   "Este mundo se guardó con una versión muy vieja del juego. Ábrelo una vez en Minecraft para que se actualice y prueba otra vez.": "This world was saved with a very old version of the game. Open it once in Minecraft so it updates, then try again.",
+  "No se pudo leer este mundo. Si lo tienes abierto en Minecraft, ciérralo y prueba otra vez.": "Couldn’t read this world. If you have it open in Minecraft, close it and try again.",
 
   // platform/desktop/real-map/reading.mjs
   "Falta la carpeta o el archivo del mundo": "The world’s folder or file is missing",
@@ -436,4 +440,27 @@ export default {
   "El dispositivo no tiene espacio, y la app necesita un poco para abrir tus datos. No se borró nada: libera espacio y toca «Reintentar».": "The device is out of space, and the app needs a little to open your data. Nothing was deleted: free up space and tap “Retry”.",
   "El navegador cerró el acceso a tus datos y no se pudieron volver a abrir. No se borró nada: cierra Bedrock Atlas por completo y ábrela otra vez.": "The browser closed access to your data and it couldn’t be reopened. Nothing was deleted: close Bedrock Atlas completely and open it again.",
   "El navegador cerró un momento el acceso a tus datos y esto quizá no se guardó. Ya se abrieron otra vez: revisa y vuelve a intentarlo.": "The browser briefly closed access to your data and this may not have been saved. It’s open again: check and try once more.",
+
+  // ui/src/screens/seeds/SeedFinder.jsx
+  "Copiar la semilla {seed}": "Copy the seed {seed}",
+  "Agregar la semilla {seed} y ver su mapa": "Add the seed {seed} and see its map",
+  "Buscando… {n} encontrada de {checked} revisadas.": "Searching… {n} found out of {checked} checked.",
+  "Buscando… {n} encontradas de {checked} revisadas.": "Searching… {n} found out of {checked} checked.",
+  "Buscando… {checked} semillas revisadas.": "Searching… {checked} seeds checked.",
+  "{n} semilla encontrada de {checked} revisadas. Primero, las que tienen todo más cerca.": "{n} seed found out of {checked} checked. The ones with everything closest come first.",
+  "{n} semillas encontradas de {checked} revisadas. Primero, las que tienen todo más cerca.": "{n} seeds found out of {checked} checked. The ones with everything closest come first.",
+  "Ninguna de {checked} semillas tiene todo eso tan cerca. Pide menos cosas, o más lejos del spawn.": "None of {checked} seeds has all of that so close. Ask for fewer things, or farther from spawn.",
+  "Búsqueda detenida: {checked} semillas revisadas.": "Search stopped: {checked} seeds checked.",
+  "Di qué quieres cerca del spawn, donde empieza tu mundo, y pruebo semillas hasta encontrar algunas. Todo se calcula en este dispositivo, sin internet.": "Say what you want near spawn, where your world starts, and I’ll try seeds until I find some. Everything is calculated on this device, without internet.",
+  "Qué quieres cerca del spawn": "What you want near spawn",
+  "Bloques desde el spawn, como mucho": "Blocks from spawn, at most",
+  "Detener": "Stop",
+  "Buscar más": "Find more",
+  "Aquí solo sale lo de la superficie: prueba con otro nombre.": "Only what’s in the Overworld shows up here: try another name.",
+  "Se pueden pedir hasta {max} cosas a la vez.": "You can ask for up to {max} things at once.",
+  "Semillas encontradas": "Seeds found",
+  "Cambiaste lo que pides: toca «Buscar» para buscar otra vez.": "You changed what you’re asking for: tap “Search” to search again.",
+  "Semilla {seed} copiada": "Seed {seed} copied",
+  "El spawn y el terreno son aproximados: en el juego puedes aparecer a unos bloques de donde dice el mapa. Las semillas sirven para la versión {version}, a {near} o menos del spawn.": "Spawn and terrain are approximate: in the game you may appear a few blocks from where the map says. These seeds are for version {version}, within {near} of spawn.",
+  "Aquí salen las semillas. Son números cortos, fáciles de escribir en cualquier plataforma.": "The seeds show up here. They’re short numbers, easy to type on any platform.",
 };

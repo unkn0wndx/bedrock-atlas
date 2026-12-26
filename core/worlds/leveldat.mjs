@@ -91,6 +91,21 @@ class Reader {
   }
 }
 
+/** El compound raíz de lo que falta por leer. */
+function readRoot(r) {
+  const type = r.u8();
+  if (type !== TAG.Compound) throw new Error(t('level.dat no empieza con un compound NBT'));
+  r.str(); // nombre del compound raíz (vacío)
+  return r.payload(TAG.Compound);
+}
+
+/**
+ * NBT sin la cabecera de level.dat, como lo que guarda la base del mundo.
+ * @param {Uint8Array} bytes
+ * @returns {Record<string, unknown>}
+ */
+export const parseNbt = (bytes) => readRoot(new Reader(bytes));
+
 /**
  * Decodifica un level.dat completo.
  * @param {Uint8Array} bytes
@@ -100,10 +115,7 @@ export function parseLevelDat(bytes) {
   const r = new Reader(bytes);
   const formatVersion = r.i32();
   r.i32(); // largo del cuerpo; no se confía en él
-  const type = r.u8();
-  if (type !== TAG.Compound) throw new Error(t('level.dat no empieza con un compound NBT'));
-  r.str(); // nombre del compound raíz (vacío)
-  return { formatVersion, root: r.payload(TAG.Compound) };
+  return { formatVersion, root: readRoot(r) };
 }
 
 /**

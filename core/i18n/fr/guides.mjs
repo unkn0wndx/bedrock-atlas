@@ -1598,7 +1598,6 @@ export default {
   "Llevas {done} de {total} indispensables en total": "Vous avez {done} indispensables sur {total} au total",
   "Llevas {done} de {total} indispensables": "Vous avez {done} indispensables sur {total}",
   "Vaciar lista": "Vider la liste",
-  "Cómo llegar": "Comment y aller",
   "Primero:": "D’abord :",
   "El más cercano en tu mapa": "Le plus proche sur votre carte",
   "Qué te espera": "Ce qui vous attend",

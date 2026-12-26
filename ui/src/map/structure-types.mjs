@@ -55,6 +55,9 @@ export function isListedType(type) {
   return !UNLISTED_TYPES.includes(type);
 }
 
+/** ¿Es un tipo que la app conoce? Para lo que viene de afuera, como un enlace compartido. */
+export const isKnownType = (type) => Object.hasOwn(STRUCTURE_TYPES(), type);
+
 /** Nombre en español y trazo del ícono. Un tipo nuevo del motor sale con un ícono genérico. */
 export function typeInfo(type) {
   return STRUCTURE_TYPES()[type] ?? { label: type, glyph: GENERIC_GLYPH };

@@ -10,6 +10,8 @@
 // dibujar toda la pantalla. Afuera se avisa con onViewChange, como mucho cada 200 ms.
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { DIM_COLOR, biomeInCell, dimPixels } from './biome-cells.mjs';
+import { BIOMES, biomeLabel, shownBiome } from './biomes.mjs';
 import { isDoubleTap, movedBeyond, pinchFrame, pinchStep } from './gestures.mjs';
 import { drawGrid, gridColorsFrom } from './grid-lines.mjs';
 import { Icon } from './icons.jsx';
@@ -22,7 +24,7 @@ import { HIT_HALF_PX, bppToSplit, centerOfItems, groupingOrder, isFar, layoutPin
 import { StatusBadge } from './PinImage.jsx';
 import { drawPin, lookOf } from './pin-sprites.mjs';
 import PinLayer from './PinLayer.jsx';
-import { blockHeight, levelOf, pickRealScale, realDrawList, realTileKey, realTileRect, realTilesToAsk } from './real-tiles.mjs';
+import { blockBiome, blockHeight, levelOf, pickRealScale, realDrawList, realTileKey, realTileRect, realTilesToAsk } from './real-tiles.mjs';
 import { createSlimeChunks } from './slime-chunks.mjs';
 import { STATUS_INFO } from './structure-types.mjs';
 import { LruCache } from './tile-cache.mjs';
@@ -65,25 +67,52 @@ const TAP_QUIET_MS = 120;
 const slimeChunks = createSlimeChunks();
 /** La altura de cada celda de los cuadros con relieve; se va con su imagen. @type {WeakMap<ImageBitmap, Int16Array>} */
 const tileHeights = new WeakMap();
+/** El bioma de cada celda de los cuadros de la semilla; también se va con su imagen. @type {WeakMap<ImageBitmap, import('./biome-cells.mjs').BiomeCells>} */
+const tileBiomes = new WeakMap();
+/** Lo que oscurece un cuadro para resaltar un bioma. @type {WeakMap<import('./biome-cells.mjs').BiomeCells, { biome: string, image: HTMLCanvasElement }>} */
+const tileMasks = new WeakMap();
+/** Cuadros con los biomas de cueva, si se resalta uno (16 KB cada uno). */
+const CAVE_TILES = 400;
 /** Los cuadros con relieve se guardan aparte de los de siempre. */
 const tileWorldKey = (world, terrain) => (terrain ? `${worldKeyOf(world)}|terrain` : worldKeyOf(world));
 
-/** Cuadros con la altura exacta de cada bloque del mapa real, los últimos por donde pasó el cursor (medio MB cada uno). */
-const REAL_HEIGHTS = 6;
+/** Cuadros con la altura exacta de cada bloque del mapa real y su bioma, los últimos por donde pasó el cursor (medio MB cada uno). */
+const REAL_GROUNDS = 6;
 /** De lo que cabe en la caché del mapa real, cuánto puede ocupar lo de una vista con su orilla. */
 const REAL_ROOM = 0.6;
 /** Una celda del mapa real que en pantalla no mide pixeles enteros se suaviza si es más chica que esto. */
 const SMOOTH_BELOW_PX = 3;
 
-/** Altura aproximada del terreno en un bloque, o null si no se ve el relieve o su cuadro no ha llegado. */
-function heightAt({ world, dim, tileStore, showTerrain }, bpp, { x, z }) {
-  if (!world || !showTerrain) return null;
+/**
+ * Lo que se sabe de un bloque por su cuadro de la semilla: la altura aproximada (con relieve) y el bioma. Null lo que
+ * no se ve o cuyo cuadro no ha llegado.
+ * @returns {{ height: number|null, biome: string|null }}
+ */
+function seedBlockAt({ world, dim, tileStore, showTerrain }, bpp, { x, z }) {
+  if (!world) return { height: null, biome: null };
   const scale = pickScale(bpp);
   const span = tileSpan(scale);
   const tx = Math.floor(x / span);
   const tz = Math.floor(z / span);
-  const heights = tileHeights.get(tileStore.peek(tileKey(tileWorldKey(world, true), dim, scale, tx, tz)));
-  return heights ? heights[Math.floor((z - tz * span) / scale) * TILE_CELLS + Math.floor((x - tx * span) / scale)] : null;
+  const col = Math.floor((x - tx * span) / scale);
+  const row = Math.floor((z - tz * span) / scale);
+  const tile = (terrain) => tileStore.peek(tileKey(tileWorldKey(world, terrain), dim, scale, tx, tz));
+  const shown = showTerrain ? tile(true) : null;
+  const heights = tileHeights.get(shown);
+  const biomes = tileBiomes.get(shown ?? tile(false)); // mientras llega el relieve se ve el mapa de siempre
+  return { height: heights ? heights[row * TILE_CELLS + col] : null, biome: biomes ? biomeInCell(biomes, TILE_CELLS, col, row) : null };
+}
+
+/** La imagen que oscurece un cuadro menos donde está ese bioma. */
+function maskOf(biomes, biome) {
+  const kept = tileMasks.get(biomes);
+  if (kept?.biome === biome) return kept.image;
+  const image = document.createElement('canvas');
+  image.width = TILE_CELLS;
+  image.height = TILE_CELLS;
+  image.getContext('2d').putImageData(new ImageData(dimPixels(biomes, biome), TILE_CELLS, TILE_CELLS), 0, 0);
+  tileMasks.set(biomes, { biome, image });
+  return image;
 }
 
 export function worldKeyOf(world) {
@@ -121,6 +150,8 @@ function nextMarkerAt(clientX, clientY, id) {
  * @param {(mapId: string, tile: object) => Promise<Uint8Array|null>} [props.readRealTile]  sus bytes (realMaps.tile)
  * @param {boolean} [props.showSeed]  dibujar lo que se calcula con la semilla. Con el mapa real va debajo; en un
  *   mundo hecho a mano se apaga, y donde no hay nada guardado se ve el fondo
+ * @param {string|null} [props.highlight]  el bioma que se resalta (biomes.mjs): lo demás se oscurece. Sale de la
+ *   semilla, así que solo se ve con showSeed
  * @param {{cx: number, cz: number, bpp: number}} [props.initialView]
  * @param {import('./marks.mjs').StructureItem[]} props.items
  * @param {import('../../../core/api/contract.mjs').Marker[]} props.markers
@@ -142,8 +173,9 @@ function nextMarkerAt(clientX, clientY, id) {
  * @param {(anchor: {sx: number, sy: number}) => void} [props.onOpenTools]
  *   muestra el botón "Herramientas" (junto a "Medir"); anchor: el botón, en pixeles del mapa
  * @param {boolean} [props.toolsOpen]  su menú está abierto
- * @param {(p: {x: number, z: number, sx: number, sy: number, markerId?: string}|null) => void} [props.onPointMenu]
- *   abre (o cierra, con null) el menú de un punto: bloque y pixel dentro del mapa.
+ * @param {(p: {x: number, z: number, sx: number, sy: number, markerId?: string, grouped?: boolean, biome?: string|null}|null) => void} [props.onPointMenu]
+ *   abre (o cierra, con null) el menú de un punto: bloque y pixel dentro del mapa. grouped: es un grupo de
+ *   estructuras; biome: el del punto, si se sabe.
  * @param {{x: number, z: number}|null} [props.menuPoint]  dónde se dibuja la mira mientras el menú está abierto
  * @param {boolean} [props.touch]  se usa con el dedo: las instrucciones que lee el lector de pantalla son las del dedo
  */
@@ -167,6 +199,7 @@ export default function MapView({
   showGridLines = false,
   showSlimeChunks = false,
   showTerrain = false,
+  highlight = null,
   statusFilter = null,
   onViewChange,
   onCenterSpawn,
@@ -205,7 +238,7 @@ export default function MapView({
   const viewRef = useRef(fullView);
   const sizeRef = useRef(size);
   const propsRef = useRef(null);
-  propsRef.current = { client, world, dim, tileStore, realStore, realMap, readRealTile, showSeed, showChunkGrid, showGridLines, showSlimeChunks, showTerrain, items, markers, measure, pick, onPointMenu, menuPoint, selection };
+  propsRef.current = { client, world, dim, tileStore, realStore, realMap, readRealTile, showSeed, showChunkGrid, showGridLines, showSlimeChunks, showTerrain, highlight, items, markers, measure, pick, onPointMenu, menuPoint, selection };
   const onViewChangeRef = useRef(onViewChange);
   onViewChangeRef.current = onViewChange;
   const onTileErrorRef = useRef(onTileError);
@@ -213,13 +246,15 @@ export default function MapView({
   const [failures] = useState(() => createTileFailures());
   const disposedRef = useRef(false);
   const loadingRef = useRef(/** @type {'seed'|'real'|null} */ (null));
-  const [realHeights] = useState(() => new LruCache(REAL_HEIGHTS));
+  const [realGrounds] = useState(() => new LruCache(REAL_GROUNDS));
+  const [caveTiles] = useState(() => new LruCache(CAVE_TILES));
   const rafRef = useRef(0);
   const panRef = useRef({ dx: 0, dy: 0, raf: 0 });
   const cursorRafRef = useRef({ raf: 0, pos: null, onMap: false });
   /** Dónde está el cursor (pixeles del mapa) o null. Fuera del estado: moverlo no redibuja nada. */
   const cursorPxRef = useRef(null);
   const coordsRef = useRef(null);
+  const biomeRef = useRef(null);
   const pinsRef = useRef(null);
   const hoverTimerRef = useRef(0);
   /** Hasta cuándo se descartan los clics sobre los íconos (GROUP_QUIET_MS, TAP_QUIET_MS). */
@@ -297,6 +332,7 @@ export default function MapView({
           if (!res) return null;
           const bmp = await toBitmap(res);
           if (res.heights) tileHeights.set(bmp, res.heights);
+          tileBiomes.set(bmp, res.biomes);
           return bmp;
         })
         .then((bmp) => {
@@ -304,7 +340,7 @@ export default function MapView({
           store.set(key, bmp); // aunque ya se haya salido del mapa: sirve al volver
           if (disposedRef.current) return;
           requestDrawRef.current();
-          if (terrain) showCoordsRef.current(); // ya se sabe la altura bajo el cursor
+          showCoordsRef.current(); // ya se sabe qué hay bajo el cursor
         })
         .catch((err) => {
           // Si el motor no arrancó, ya lo avisa client.onFailure.
@@ -438,11 +474,46 @@ export default function MapView({
     return tileProgress(keys, store, failures).loading;
   }, [requestRealTiles, failures]);
 
+  /**
+   * Oscurece todo menos el bioma que se resalta, encima de lo que ya se dibujó. Los de cueva no están en el mapa: se
+   * piden a su altura. Donde todavía no se sabe se oscurece entero, y se aclara al llegar.
+   */
+  const drawHighlight = useCallback((ctx, v, rect, dpr, keep) => {
+    const { client: c, world: w, dim: d, tileStore: store, showTerrain: terrain, highlight: biome } = propsRef.current;
+    const y = BIOMES()[biome]?.caveY;
+    const scale = pickScale(v.bpp);
+    const cellsOf = (tile) => {
+      const base = tileKey(tileWorldKey(w, false), d, scale, tile.tx, tile.tz);
+      if (y === undefined) return tileBiomes.get((terrain && store.peek(tileKey(tileWorldKey(w, true), d, scale, tile.tx, tile.tz))) || store.peek(base));
+      const key = `${base}|y${y}`;
+      const jobKey = `t|${key}`;
+      keep.add(jobKey);
+      const known = caveTiles.get(key);
+      if (known || !c || c.has(jobKey) || failures.has(key)) return known;
+      c.call('biomesAt', { world: { seed: w.seed, genVersion: w.genVersion }, dim: d, scale, tx: tile.tx, tz: tile.tz, y }, { priority: tile.d, key: jobKey })
+        .then((res) => {
+          if (res) caveTiles.set(key, res);
+        })
+        .catch((err) => {
+          if (!c.failure && !disposedRef.current && failures.add(key)) onTileErrorRef.current?.(err, 'seed');
+        })
+        .finally(() => !disposedRef.current && requestDrawRef.current());
+      return undefined;
+    };
+    ctx.fillStyle = `rgba(${DIM_COLOR.slice(0, 3).join(', ')}, ${DIM_COLOR[3] / 255})`;
+    for (const tile of tilesForRect(rect, scale)) {
+      const r = tileScreenRect(v, scale, tile.tx, tile.tz, dpr);
+      const cells = cellsOf(tile);
+      if (cells) ctx.drawImage(maskOf(cells, biome), r.x, r.y, r.w, r.h);
+      else ctx.fillRect(r.x, r.y, r.w, r.h);
+    }
+  }, [caveTiles, failures]);
+
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
     const v = viewRef.current;
     if (!canvas || !v.width || !v.height) return;
-    const { client: c, world: w, realMap: map, showSeed: seed, showChunkGrid: grid, showGridLines: coordGrid, showSlimeChunks: slimes } = propsRef.current;
+    const { client: c, world: w, realMap: map, showSeed: seed, showChunkGrid: grid, showGridLines: coordGrid, showSlimeChunks: slimes, highlight: biome } = propsRef.current;
     const dpr = window.devicePixelRatio || 1;
     const W = Math.round(v.width * dpr);
     const H = Math.round(v.height * dpr);
@@ -461,8 +532,9 @@ export default function MapView({
     // Debajo, lo que se calcula con la semilla; encima, el mapa real donde lo hay.
     const seedLoading = seed && drawSeedTiles(ctx, v, rect, dpr, keep);
     const realLoading = map && drawRealTiles(ctx, v, rect, dpr, keep);
-    c?.retain('t|', keep);
     ctx.imageSmoothingEnabled = false;
+    if (biome && seed) drawHighlight(ctx, v, rect, dpr, keep);
+    c?.retain('t|', keep);
 
     // Chunks de slimes (iguales en todos los mundos de Bedrock) cuando cada chunk se ve.
     if (slimes && v.bpp <= SLIME_MAX_BPP) {
@@ -512,7 +584,7 @@ export default function MapView({
       loadingRef.current = waiting;
       setLoading(waiting);
     }
-  }, [drawSeedTiles, drawRealTiles]);
+  }, [drawSeedTiles, drawRealTiles, drawHighlight]);
 
   const requestDrawRef = useRef(() => {});
   requestDrawRef.current = () => {
@@ -526,7 +598,7 @@ export default function MapView({
   useLayoutEffect(() => {
     viewRef.current = fullView;
     draw();
-  }, [fullView, world?.seed, world?.genVersion, dim, realMap, showSeed, showChunkGrid, showGridLines, showSlimeChunks, showTerrain, client, draw]);
+  }, [fullView, world?.seed, world?.genVersion, dim, realMap, showSeed, showChunkGrid, showGridLines, showSlimeChunks, showTerrain, highlight, client, draw]);
 
   /** El bloque del centro de lo que se ve. */
   const centerBlock = () => {
@@ -535,40 +607,54 @@ export default function MapView({
   };
 
   /**
-   * La altura exacta de un bloque en el mapa real: null si ahí no hay nada guardado, undefined si todavía no se
-   * sabe (se pide su cuadro).
+   * La altura exacta de un bloque en el mapa real y su bioma: null si ahí no hay nada guardado, undefined si todavía
+   * no se sabe (se pide su cuadro).
+   * @type {(b: { x: number, z: number }) => { height: number, biome: string|null }|null|undefined}
    */
-  const realHeightAt = useCallback(({ x, z }) => {
+  const realBlockAt = useCallback(({ x, z }) => {
     const { client: c, dim: d, realMap: map } = propsRef.current;
     if (!map) return null;
     const tile = { dim: d, level: 'near', tx: Math.floor(x / NEAR_BLOCKS), tz: Math.floor(z / NEAR_BLOCKS) };
     const jobKey = `h|${map.id}|${d}|${tile.tx}|${tile.tz}`;
     c?.retain('h|', new Set([jobKey])); // el cursor ya pasó de largo por los demás
     if (!findTile(map, tile)) return null;
-    const heights = realHeights.get(jobKey);
-    if (heights !== undefined) return heights && blockHeight(heights, x, z);
+    const ground = realGrounds.get(jobKey);
+    if (ground !== undefined) {
+      const height = ground && blockHeight(ground.heights, x, z);
+      return height === null ? null : { height, biome: shownBiome(map.biomes[blockBiome(ground.biomes, x, z)]) };
+    }
     if (c && !c.has(jobKey)) {
       const got = (value) => {
-        realHeights.set(jobKey, value);
+        realGrounds.set(jobKey, value);
         if (!disposedRef.current) showCoordsRef.current();
       };
       // Después de lo que se ve y antes de la orilla. Si falla no se dice: el dibujo ya avisa.
-      callReal('realHeights', {}, tile, { priority: 500, key: jobKey }).then((res) => res !== undefined && got(res), () => got(null));
+      callReal('realGround', {}, tile, { priority: 500, key: jobKey }).then((res) => res !== undefined && got(res), () => got(null));
     }
     return undefined;
-  }, [callReal, realHeights]);
+  }, [callReal, realGrounds]);
 
-  // Las coordenadas de abajo: el bloque bajo el cursor o, sin cursor, el del centro.
+  /** Lo que hay en un bloque: lo que guardó el juego o, donde no hay nada guardado, lo que dice la semilla. */
+  const blockInfo = useCallback((b) => {
+    const real = realBlockAt(b);
+    if (real || real === undefined || !propsRef.current.showSeed) return { exact: real?.height ?? null, guess: null, biome: real?.biome ?? null };
+    const { height, biome } = seedBlockAt(propsRef.current, viewRef.current.bpp, b);
+    return { exact: null, guess: height, biome };
+  }, [realBlockAt]);
+
+  // Lo de abajo: el bioma y las coordenadas del bloque bajo el cursor o, sin cursor, del que está en el centro.
   const showCoords = useCallback(() => {
     const v = viewRef.current;
     const p = cursorPxRef.current;
     const b = p && v.width ? blockAt(v, p.x, p.y) : centerBlock();
-    const exact = realHeightAt(b);
-    const guess = exact === null && propsRef.current.showSeed ? heightAt(propsRef.current, v.bpp, b) : null;
-    const y = exact != null ? ` · Y ${exact}` : guess !== null ? ` · Y ~${guess}` : '';
-    const text = `X ${b.x} · Z ${b.z}${y}`;
-    if (coordsRef.current && coordsRef.current.textContent !== text) coordsRef.current.textContent = text;
-  }, [realHeightAt]);
+    const { exact, guess, biome } = blockInfo(b);
+    const y = exact !== null ? ` · Y ${exact}` : guess !== null ? ` · Y ~${guess}` : '';
+    const write = (el, text) => {
+      if (el && el.textContent !== text) el.textContent = text;
+    };
+    write(coordsRef.current, `X ${b.x} · Z ${b.z}${y}`);
+    write(biomeRef.current, biome ? biomeLabel(biome) : '');
+  }, [blockInfo]);
   const showCoordsRef = useRef(showCoords);
   useLayoutEffect(showCoords, [fullView, covered, showTerrain, realMap, showSeed, dim, showCoords]);
 
@@ -733,10 +819,10 @@ export default function MapView({
     const sy = clientY - r.top;
     // Sobre un pin, el punto es el de la estructura o el marcador; sobre un grupo, el de la
     // estructura que le da el lugar.
-    const drawn = pinsRef.current?.objectAt(sx, sy)?.item;
-    const pin = pinPointOf(target) ?? (drawn ? { x: drawn.x, z: drawn.z } : null);
-    const b = pin ?? blockAt(viewRef.current, sx, sy);
-    open(pin?.markerId ? { x: b.x, z: b.z, sx, sy, markerId: pin.markerId } : { x: b.x, z: b.z, sx, sy });
+    const drawn = pinsRef.current?.objectAt(sx, sy);
+    const pin = pinPointOf(target) ?? (drawn ? { x: drawn.item.x, z: drawn.item.z, ...(drawn.kind === 'group' && { grouped: true }) } : null);
+    const { x, z } = pin ?? blockAt(viewRef.current, sx, sy);
+    open({ ...pin, x, z, sx, sy, biome: blockInfo({ x, z }).biome });
   }
 
   /** Clic o toque sin arrastrar sobre el mapa vacío: da el punto a la herramienta que lo espera, o quita la selección. */
@@ -1248,7 +1334,10 @@ export default function MapView({
       {children}
 
       <div className="map-info" data-map-overlay ref={infoRef}>
-        <span className="map-coords" aria-live="off" ref={coordsRef} />
+        <span className="map-under" aria-live="off">
+          <span className="map-biome" ref={biomeRef} />
+          <span className="map-coords" ref={coordsRef} />
+        </span>
         <span className="map-scale">
           <span className="map-scale-bar" style={{ width: `${bar.px}px` }} aria-hidden="true" />
           {formatBlocks(bar.blocks)}

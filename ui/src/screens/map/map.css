@@ -575,10 +575,23 @@
   color: var(--text-2);
   cursor: default;
 }
+/* El bioma y las coordenadas de lo que está bajo el cursor. Con ancho fijo, la leyenda no se mueve con cada nombre. */
+.map-under {
+  display: flex;
+  flex-direction: column;
+  min-width: 14.5em;
+  line-height: 1.35;
+}
+.map-biome {
+  font-weight: 600;
+  color: var(--text);
+}
+.map-biome:empty {
+  display: none;
+}
 .map-coords {
   font-variant-numeric: tabular-nums;
   color: var(--text);
-  min-width: 9.5em;
 }
 .map-scale {
   display: inline-flex;

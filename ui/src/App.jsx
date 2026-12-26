@@ -9,6 +9,7 @@ import ScreenErrorBoundary from './components/ScreenErrorBoundary.jsx';
 import Icon from './components/Icon.jsx';
 import LoadError from './components/LoadError.jsx';
 import Sidebar from './components/Sidebar.jsx';
+import { useSharedLink } from './components/shared-link.js';
 import { applyLanguage, rememberLanguage } from './components/language.js';
 import { NAV_ITEMS } from './components/nav-items.js';
 import { spotlight } from './components/spotlight.js';
@@ -19,9 +20,12 @@ import GuideScreen from './screens/GuideScreen.jsx';
 import HomeScreen from './screens/HomeScreen.jsx';
 import MapScreen from './screens/MapScreen.jsx';
 import SettingsScreen from './screens/SettingsScreen.jsx';
+import SeedFinder from './screens/seeds/SeedFinder.jsx';
+import SharedWorldDialog from './screens/dialogs/SharedWorldDialog.jsx';
 import WorldsScreen from './screens/WorldsScreen.jsx';
 import './styles/app.css';
 import { currentLanguage, perLanguage, t } from '../../core/i18n/index.mjs';
+import { worldForShared } from '../../core/share/link.mjs';
 
 const TITLES = perLanguage(() => Object.fromEntries(NAV_ITEMS().map((item) => [item.id, item.label])));
 const STORAGE_WORLD = 'atlas.currentWorldId';
@@ -206,6 +210,28 @@ export default function App() {
     setScreen('map');
   }, []);
 
+  /** Otro mundo sin salir de donde estás: en el mapa se abre el suyo, donde lo dejaste. */
+  const switchWorld = useCallback((id) => {
+    setCurrentWorldId(id);
+    openedThisSession.current.delete(id);
+    setRoute((r) => ({ ...r, intent: null })); // lo que se pidió abrir era del otro mundo
+  }, []);
+
+  // Un enlace compartido (core/share/link.mjs): si ese mapa ya está en tus mundos se abre ahí; si no, se
+  // pregunta antes de agregarlo.
+  const [shared, dropShared] = useSharedLink(platform === 'web' && Boolean(settings));
+  const openShared = useCallback((id, { place }) => {
+    setCurrentWorldId(id);
+    setRoute(routeTo(NO_ROUTE, place ? { intent: { type: 'place', dim: place.dim, place } } : {}));
+    setScreen('map');
+    dropShared();
+  }, [dropShared]);
+  const known = shared && shared !== 'broken' ? worldForShared(worlds, shared, currentId) : null;
+  const knownId = known?.id;
+  useEffect(() => {
+    if (knownId) openShared(knownId, shared);
+  }, [knownId, shared, openShared]);
+
   const onSettingsChanged = useCallback(
     (next) => {
       setSettings(next);
@@ -283,6 +309,7 @@ export default function App() {
             dataVersion={dataVersion}
             onNavigate={navigate}
             onOpenWorld={openWorld}
+            onSwitchWorld={switchWorld}
             onWorldsChanged={onWorldsChanged}
           />
         );
@@ -312,6 +339,7 @@ export default function App() {
           />
         );
       case 'worlds':
+        if (route.params?.open === 'seeds') return <SeedFinder worlds={worlds} gameVersion={currentWorld?.gameVersion ?? null} onOpenWorld={openWorld} onWorldsChanged={onWorldsChanged} />;
         return <WorldsScreen worlds={worlds} currentWorldId={currentId} params={route.params} onOpenWorld={openWorld} onNavigate={navigate} onWorldsChanged={onWorldsChanged} />;
       case 'backups':
         return (
@@ -335,7 +363,7 @@ export default function App() {
     <PlatformContext.Provider value={platform}>
       <CapabilitiesContext.Provider value={caps}>
         <div className="app">
-          <Sidebar screen={screen} world={currentWorld} backupStatus={backupStatus} settings={settings} onNavigate={navigate} />
+          <Sidebar screen={screen} world={currentWorld} worlds={worlds} backupStatus={backupStatus} settings={settings} onNavigate={navigate} onSwitchWorld={switchWorld} />
           <main ref={mainRef} className="app-main" tabIndex={-1} data-return={returnTo && !OWN_RETURN.has(screen) ? '' : undefined}>
             {returnTo && !OWN_RETURN.has(screen) && (
               <button type="button" className="app-return" onClick={goBack}>
@@ -348,6 +376,15 @@ export default function App() {
               {renderScreen()}
             </ScreenErrorBoundary>
           </main>
+          <SharedWorldDialog
+            shared={known ? null : shared}
+            worlds={worlds}
+            onClose={dropShared}
+            onAdded={async (world) => {
+              await onWorldsChanged();
+              openShared(world.id, shared);
+            }}
+          />
         </div>
       </CapabilitiesContext.Provider>
     </PlatformContext.Provider>

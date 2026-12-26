@@ -6,7 +6,7 @@
 // promediada. Así cada uno se descomprime y se pinta una sola vez, en un solo worker; con cuadros de
 // 128 celdas, como los de los biomas, a escala 1 habría que abrir el mismo 16 veces.
 
-import { FAR_BLOCKS, FAR_SCALE, NEAR_BLOCKS, createPainter, decodeNear, inflateTile, shrink } from '../../../core/real-map/index.mjs';
+import { BIOME_STEP, FAR_BLOCKS, FAR_SCALE, NEAR_BLOCKS, createPainter, decodeNear, inflateTile, shrink } from '../../../core/real-map/index.mjs';
 import { LruCache } from './tile-cache.mjs';
 
 /** Bloques por píxel de cada escala. Hasta 4 salen de los cuadros de cerca. */
@@ -215,6 +215,12 @@ export function blockHeight(heights, x, z) {
   return y === NO_HEIGHT ? null : y;
 }
 
+/** El bioma que guardó el juego en un bloque, como lugar en `index.biomes`; 0 si no se sabe. */
+export function blockBiome(biomes, x, z) {
+  const at = (v) => Math.floor((((v % SIDE) + SIDE) % SIDE) / BIOME_STEP);
+  return biomes[at(z) * (SIDE / BIOME_STEP) + at(x)];
+}
+
 /**
  * Lo que atiende el worker del mapa real: no usa el motor.
  * `map` es { id, surfaces, biomes } del índice y `bytes`, un cuadro comprimido de `realMaps.tile`.
@@ -252,10 +258,12 @@ export function createRealMapService({ keep = 3 } = {}) {
       const side = SIDE / factor;
       return { result: { pixels, width: side, height: side }, transfer: [pixels.buffer] };
     },
-    /** La altura de cada bloque de un cuadro de cerca, para decir la Y bajo el cursor. */
-    async realHeights({ bytes }) {
-      const heights = heightsOf(decodeNear(await inflateTile(bytes, 'near')));
-      return { result: heights, transfer: [heights.buffer] };
+    /** La altura de cada bloque de un cuadro de cerca y su bioma (cada BIOME_STEP), para lo que hay bajo el cursor. */
+    async realGround({ bytes }) {
+      const tile = decodeNear(await inflateTile(bytes, 'near'));
+      const heights = heightsOf(tile);
+      const biomes = tile.biomes.slice();
+      return { result: { heights, biomes }, transfer: [heights.buffer, biomes.buffer] };
     },
     /** Una imagen fija (image-areas.mjs) con esos cuadros; transparente donde no hay nada. */
     async realImage({ map, dim, area, tiles }) {

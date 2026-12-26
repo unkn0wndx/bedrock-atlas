@@ -9,7 +9,9 @@
 //     me                       "Tú", o null
 //     spawn                    el spawn del mundo, o null si no se sabe
 //     doubt                    en un mundo hecho a mano, por qué lo que se busca puede no existir
-//     centerOfView()           el bloque del centro del mapa
+//     center                   el centro de lo que se ve, o null si todavía no se sabe
+//     readPlayer               lee dónde te quedaste en el juego, o null si el mundo no es de esta PC
+//     centerOfView()           el mismo, preguntado al mapa en ese momento
 //     onDim(dim, point?)       pasa a otra dimensión, centrada en ese punto
 //     onShowPoints(dim, points) muestra esos puntos
 //     onShowMap()              en el teléfono, baja el panel a media pantalla
@@ -17,27 +19,37 @@
 //     onNewMarker(initial, dim) abre "Agregar marcador" con eso puesto
 //     onCreateMarker(marker, notice) lo guarda de una vez; da el marcador, o null si falló
 //     onSaveSpot(marker)       lo mismo, con "Deshacer" en el aviso
+//     onNether(from, to, info) abre el atajo por el Nether entre esos dos lugares
+//     zoneItems                las estructuras que se ven
+//     onGo(point, info)        abre "Estoy aquí" con ese lugar como destino
+//     onShowMarker(marker)     lo muestra en el mapa y abre su detalle
+//     onChangeMarkers(list, patch), onRemoveMarkers(list)  varios a la vez, con "Deshacer"
+//     onPasteList()            abre "Pegar una lista"
 //     onSavePortals(list), onCopy(text, notice)
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { SEA, baseCopyText, baseIdeas, baseMarker, baseOptions, sameTarget } from '../../map/base-tool.mjs';
 import { deathMarker } from '../../map/here-tool.mjs';
-import { ME_ID, SPAWN_ID, addWish, pointFromView, setBase, setDestination, setMe, pickPoint, setNearest, setNetherPoint, showPlace, stepNearest, waitFor } from '../../map/map-tools.mjs';
+import { ME_ID, SPAWN_ID, addStops, addWish, pointFromView, setBase, setDestination, setMe, pickPoint, removeStop, setMarkerList, setNearest, setNetherPoint, setRoute, setVisited, showPlace, stepNearest, togglePicked, waitFor } from '../../map/map-tools.mjs';
+import { markerGroups } from '../../map/marker-list.mjs';
 import { removeLastPoint } from '../../map/measure.mjs';
 import { nearestCopyText, nearestCount, nearestOptions, originPlaces, targetLabel } from '../../map/nearest-tool.mjs';
 import { netherCopyText, portalMarkersToSave } from '../../map/nether-tool.mjs';
 import { fixMarker, rowPoints } from '../../map/portals-tool.mjs';
+import { pendingStops } from '../../map/route-tool.mjs';
 import { slimeCopyText } from '../../map/slime-tool.mjs';
 import { typeInfo } from '../../map/structure-types.mjs';
 import { useEngineValue } from '../../map/use-structures.mjs';
 import { markerName } from '../../map/tool-text.js';
 import BaseToolPanel from './BaseToolPanel.jsx';
 import HereToolPanel from './HereToolPanel.jsx';
+import MarkersToolPanel from './MarkersToolPanel.jsx';
 import MeasurePanel from './MeasurePanel.jsx';
 import NearestToolPanel from './NearestToolPanel.jsx';
 import NetherToolPanel from './NetherToolPanel.jsx';
 import PortalsToolPanel from './PortalsToolPanel.jsx';
 import { rescueFocus } from './rescue-focus.js';
+import RouteToolPanel from './RouteToolPanel.jsx';
 import SlimeToolPanel from './SlimeToolPanel.jsx';
 import { t } from '../../../../core/i18n/index.mjs';
 
@@ -227,10 +239,14 @@ function BaseTool({ session, data }) {
   );
 }
 
+/** Desde cuántos bloques se ofrece el atajo por el Nether. Más cerca, armar dos portales tarda más que caminar. */
+const NETHER_WORTH = 300;
+
 function HereTool({ session, data }) {
   const { tool, setTool, result, showFocus, end } = session;
   const { dim, worldMarkers } = data;
   const [saving, setSaving] = useState(false);
+  const byNether = result && tool.me.dim !== 'end' && result.dest.dim !== 'end' && result.travel?.distance >= NETHER_WORTH;
 
   async function died() {
     if (!tool.me || saving) return;
@@ -257,8 +273,79 @@ function HereTool({ session, data }) {
       onDest={(m) => setTool((prev) => setDestination(prev, m, m?.dim, { markerId: m?.id }))}
       onWait={() => setTool((prev) => waitFor(prev, 'dest'))}
       onFocus={() => (tool.me.dim === dim ? showFocus() : data.onDim(tool.me.dim, tool.me))}
+      onNether={byNether ? () => data.onNether(tool.me, result.dest, { markerId: tool.dest.markerId, type: tool.dest.type }) : undefined}
+      game={
+        data.readPlayer && {
+          read: data.readPlayer,
+          onFound: (place) => setTool((prev) => (prev?.me ? prev : setMe(prev, place, place.dim))),
+          onBed: (bed) => {
+            setTool((prev) => setDestination(prev, bed, bed.dim, { bed: true }));
+            data.onShowMap();
+          },
+          onSaveBed: data.onSaveSpot,
+        }
+      }
       onSaveMarker={() => data.onNewMarker({ x: tool.me.x, y: null, z: tool.me.z }, tool.me.dim)}
       onDied={died}
+      onClose={end}
+    />
+  );
+}
+
+function MarkersTool({ session, data }) {
+  const { tool, setTool, result, end } = session;
+  const { dim, me, center, worldMarkers } = data;
+  const { category, sort } = tool;
+  const groups = useMemo(() => markerGroups(worldMarkers, { dim, category, sort, me, center }), [worldMarkers, dim, category, sort, me, center]);
+  return (
+    <MarkersToolPanel
+      tool={tool}
+      result={result}
+      groups={groups}
+      me={me}
+      onSet={(patch) => setTool((prev) => setMarkerList(prev, patch))}
+      onToggle={(id) => setTool((prev) => togglePicked(prev, id))}
+      onShow={data.onShowMarker}
+      onChange={data.onChangeMarkers}
+      onRemove={data.onRemoveMarkers}
+      onAdd={() => data.onNewMarker({ ...data.centerOfView(), y: null }, dim)}
+      onPasteList={data.onPasteList}
+      onClose={end}
+    />
+  );
+}
+
+function RouteTool({ session, data }) {
+  const { tool, setTool, result, type, end } = session;
+  const { dim, me, worldMarkers, zoneItems } = data;
+  const places = useMemo(() => originPlaces(me, worldMarkers, dim), [me, worldMarkers, dim]);
+  const pending = useMemo(() => pendingStops(zoneItems, tool), [zoneItems, tool]);
+  return (
+    <RouteToolPanel
+      tool={tool}
+      result={result}
+      pending={pending.length}
+      places={places}
+      doubt={data.doubt}
+      onAddPending={() => setTool((prev) => ({ ...addStops(prev, pending), waiting: null }))}
+      onWait={(key) => setTool((prev) => waitFor(prev, key))}
+      onPlace={(id) => {
+        const place = id === 'center' ? data.centerOfView() : places.find((p) => p.id === id);
+        if (place) setTool((prev) => setRoute(prev, { origin: { x: place.x, z: place.z }, originId: id }));
+      }}
+      onTypePoint={(p) => type('origin', p)}
+      onBack={(back) => setTool((prev) => setRoute(prev, { back }))}
+      onShow={(place) => {
+        if (place.item) {
+          data.onShowPoints(dim, [place]);
+          data.onOpenStructure(place.item);
+        } else if (place.marker) data.onShowMarker(place.marker);
+        else data.onShowPoints(dim, [place]);
+      }}
+      onGo={(place) => data.onGo(place, { markerId: place.marker?.id ?? null, type: place.item?.type ?? null })}
+      onVisited={(place, done) => setTool((prev) => setVisited(prev, place.stop, done, place.item?.status))}
+      onRemove={(place) => setTool((prev) => removeStop(prev, place.stop))}
+      onClear={() => setTool((prev) => setRoute(prev, { stops: [] }))}
       onClose={end}
     />
   );
@@ -290,7 +377,7 @@ function PortalsTool({ session, data }) {
   );
 }
 
-const PANELS = { nearest: NearestTool, base: BaseTool, here: HereTool, measure: MeasureTool, nether: NetherTool, portals: PortalsTool, slime: SlimeTool };
+const PANELS = { nearest: NearestTool, base: BaseTool, here: HereTool, markers: MarkersTool, measure: MeasureTool, nether: NetherTool, portals: PortalsTool, route: RouteTool, slime: SlimeTool };
 
 export default function ToolPanel({ session, data }) {
   // Al abrirla desde un menú o volver del detalle de un pin, el botón que se tocó ya no existe: el

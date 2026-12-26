@@ -1598,7 +1598,6 @@ export default {
   "Llevas {done} de {total} indispensables en total": "You have {done} of {total} must-haves in total",
   "Llevas {done} de {total} indispensables": "You have {done} of {total} must-haves",
   "Vaciar lista": "Clear list",
-  "Cómo llegar": "How to get there",
   "Primero:": "First:",
   "El más cercano en tu mapa": "The nearest one on your map",
   "Qué te espera": "What to expect",

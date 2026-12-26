@@ -23,7 +23,7 @@
   left: 16px;
   top: 14px;
   z-index: 3;
-  width: min(580px, calc(100% - 32px));
+  width: min(620px, calc(100% - 32px));
   max-height: calc(100% - var(--sheet-peek, 0px) - 28px);
   display: flex;
   flex-direction: column;
@@ -36,7 +36,7 @@
 .map-filter[data-grid='true'] {
   left: 72px;
   top: 28px;
-  width: min(580px, calc(100% - 88px));
+  width: min(620px, calc(100% - 88px));
   max-height: calc(100% - var(--sheet-peek, 0px) - 42px);
 }
 .map-filter-bar {
@@ -90,6 +90,34 @@
 
 .map-filter-find {
   background: var(--panel);
+}
+/* El bioma que se resalta: se quita tocándolo. */
+.map-biome-chip {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-h);
+  max-width: 100%;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--panel));
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+.map-biome-chip:hover {
+  background: color-mix(in srgb, var(--accent) 24%, var(--panel));
+}
+.map-biome-chip svg {
+  flex: none;
+}
+.map-biome-swatch-sm {
+  display: block;
+  width: 20px;
+  height: 20px;
 }
 
 .map-filter-panel {
@@ -158,7 +186,8 @@
 }
 .map-filter-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(162px, 1fr));
+  /* Lo que ocupa "Puesto de saqueadores" en dos renglones, sin partir la palabra. */
+  grid-template-columns: repeat(auto-fill, minmax(min(178px, 100%), 1fr));
   gap: 6px;
 }
 

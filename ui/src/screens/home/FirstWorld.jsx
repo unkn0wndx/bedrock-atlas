@@ -10,6 +10,7 @@ import Icon from '../../components/Icon.jsx';
 import WorldThumbnail from '../../components/WorldThumbnail.jsx';
 import { AddWorldForm } from '../dialogs/AddWorldDialog.jsx';
 import RealMapDialog from '../dialogs/RealMapDialog.jsx';
+import { FIND_SEED } from '../seeds/find-seed.js';
 import FeatureIcon from '../guide/FeatureIcon.jsx';
 import { FirstInstallNotice } from './WebNotices.jsx';
 import { perLanguage, t } from '../../../../core/i18n/index.mjs';
@@ -163,6 +164,7 @@ export default function FirstWorld({ onNavigate, onOpenWorld, onWorldsChanged })
             setBusy={setBusy}
             submitLabel={t('Dibujar mi mapa')}
             onAdded={onAdded}
+            onFindSeed={() => onNavigate('worlds', FIND_SEED(HERE()))}
             onShowLocal={() => {
               foundRef.current?.scrollIntoView({ block: 'start', behavior: calmBehavior() });
               foundRef.current?.focus({ preventScroll: true });

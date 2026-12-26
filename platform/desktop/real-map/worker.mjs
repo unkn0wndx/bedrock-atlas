@@ -5,6 +5,7 @@ import { parentPort, workerData } from 'node:worker_threads';
 import { deflateSync } from 'node:zlib';
 import { useLanguage } from '../../../core/i18n/index.mjs';
 import { buildColumn, looksCustom, sampleBiomes, tileColumns } from '../../../core/real-map/index.mjs';
+import { LOCAL_PLAYER_KEY } from '../../../core/worlds/player.mjs';
 import { loadEngine } from '../../../engine/index.mjs';
 import { openWorldDb, readableReadError } from './world-db.mjs';
 
@@ -28,6 +29,13 @@ const OPS = {
   async custom(reader, { xs, seed, generator }) {
     const samples = sampleBiomes(reader, xs ?? [...tileColumns(reader).values()].flat());
     return { value: looksCustom(await loadEngine(), { seed, generator, samples }) };
+  },
+
+  /** Lo que el juego guarda del jugador de esta PC, o null si todavía no guarda nada. */
+  player(reader) {
+    const key = new TextEncoder().encode(LOCAL_PLAYER_KEY);
+    for (const { length, value } of reader.entries(key)) if (length === key.length) return { value: value.slice() };
+    return { value: null };
   },
 };
 

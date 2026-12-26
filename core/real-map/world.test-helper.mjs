@@ -189,3 +189,12 @@ export function levelDat({ name = 'Mundo de prueba', seed = 1234n, generator = 1
   );
   return concat(int(10), int(body.length), body);
 }
+
+/** Lo que el juego guarda del jugador de la PC (`~local_player`), en miniatura. */
+export function playerNbt({ pos = [0.5, 65.62, 0.5], dim = 0, ints = /** @type {Record<string, number>} */ ({}) } = {}) {
+  const float = (v) => new Uint8Array(new Float32Array([v]).buffer);
+  return concat(
+    [10], text(''), [9], text('Pos'), [5], int(pos.length), ...pos.map(float), [3], text('DimensionId'), i32(dim),
+    ...Object.entries(ints).flatMap(([key, value]) => [[3], text(key), i32(value)]), [0],
+  );
+}

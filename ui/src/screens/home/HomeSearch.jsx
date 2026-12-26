@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { featureAvailable } from '../../../../core/guide/features.mjs';
 import { atlas } from '../../api/atlas.js';
 import { useCapabilities, usePlatform } from '../../api/capabilities.js';
+import { useFindKey } from '../../components/find-key.js';
 import Icon from '../../components/Icon.jsx';
 import { StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
@@ -93,6 +94,10 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
   const inputRef = useRef(null);
   const enterFor = useRef(/** @type {string|null} */ (null));
   const boxRef = useRef(null);
+  useFindKey(() => {
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  });
   const query = text.trim();
   const { list: saved, error } = useSaved(world, query);
   const found = searchHome(query, { world, caps });

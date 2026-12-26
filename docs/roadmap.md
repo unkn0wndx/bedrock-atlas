@@ -109,6 +109,22 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 
 **Terminado cuando:** un mundo de WorldPainter que se juega en Xbox se ve en la PC y en el teléfono como es en el juego.
 
+## Fase 9: menos pasos para lo de siempre
+
+- [x] El nombre del bioma bajo el puntero y resaltar uno solo en el mapa.
+- [x] El estado arriba del panel, "Marcar como" en el menú del punto y "Cómo llegar" desde una estructura o un marcador.
+- [x] Cambiar de mundo desde su nombre, sin pasar por Mis mundos.
+- [x] El buscador del mapa encuentra también las guías, y Ctrl+F lleva a él.
+- [x] "Mis marcadores": la lista de todos, con cambios en varios a la vez.
+- [x] "Estoy aquí" lee dónde te quedaste y tu cama en los mundos de esta PC. (ADR 0033)
+- [x] Compartir un mapa o un lugar con un enlace. (ADR 0032)
+- [x] "Ruta de exploración": en qué orden visitar varios lugares.
+- [x] "Buscar una semilla" por lo que tiene cerca del spawn.
+- [ ] Publicar la web con una versión que entienda los enlaces.
+- [ ] Probar la cama con un mundo de verdad que tenga una puesta.
+
+**Terminado cuando:** un enlace mandado desde la PC abre el mismo lugar en un iPhone y en un teléfono Android.
+
 ## Pendientes del motor
 
 - [x] Bedrock 26.70: la generación 26.60 sirve también para ella, comparada con Chunkbase el 2026-12-24 (`engine/UPSTREAM.md`).

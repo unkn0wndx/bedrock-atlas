@@ -20,6 +20,8 @@
 //   { id: 'nearest', target, origin, originId, onlyUnchecked, at, waiting: 'origin'|null }
 //   { id: 'base', wishes, near, origin, originId, at, waiting: 'origin'|null }
 //   { id: 'here', me, dest, waiting: 'dest'|null }       me y dest llevan su dimensión
+//   { id: 'markers', category, sort, picked, waiting: null }  la lista de tus marcadores
+//   { id: 'route', stops, back, origin, originId, waiting: 'stop'|'origin'|null }  sigue esperando 'stop' hasta que la sueltas
 //   { id: 'portals', waiting: null }                     usa los portales que marcaste
 // Casi todas abren con algo puesto (`saved` en startTool): "Tú", si dijiste dónde estás, y en "Lo
 // más cercano", si no, el centro del mapa (en "Dónde hacer mi base", el spawn). "Tú" es el lugar
@@ -34,6 +36,7 @@
 // atajo y los slimes; en los de la dimensión que se ve, en las demás.
 
 import { NETHER_SCALE, parseCoordinate, toOverworld } from '../../../core/tools/coords.mjs';
+import { MAX_ROUTE_STOPS } from '../../../core/tools/route.mjs';
 import { addPoint, samePoint, toBlock } from './measure.mjs';
 import { perLanguage, t } from '../../../core/i18n/index.mjs';
 
@@ -53,11 +56,19 @@ import { perLanguage, t } from '../../../core/i18n/index.mjs';
  *   wishes: lo que se quiere cerca (base-tool.mjs), y near, a cuántos bloques. at: cuál de los
  *   lugares se ve
  * @typedef {{ dim: Dim, x: number, z: number }} Place
- * @typedef {Place & { markerId: string|null, type: string|null, death: boolean }} Destination
- *   death: es donde moriste (lo pone "Morí aquí")
+ * @typedef {Place & { markerId: string|null, type: string|null, death: boolean, bed?: true }} Destination
+ *   death: es donde moriste (lo pone "Morí aquí"). bed: es la cama que se leyó del juego
  * @typedef {{ id: 'here', me: Place|null, dest: Destination|null, waiting: 'dest'|null }} HereTool
+ * @typedef {{ id: 'markers', category: string|null, sort: import('./marker-list.mjs').MarkerSort, picked: string[]|null, waiting: null }} MarkersTool
+ *   category: null son todas. picked: los elegidos para cambiarlos juntos; null si no se están eligiendo
  * @typedef {{ id: 'portals', waiting: null }} PortalsTool
- * @typedef {MeasureTool|NetherTool|SlimeTool|NearestTool|BaseTool|HereTool|PortalsTool} MapTool
+ * @typedef {import('../../../core/api/contract.mjs').StructureStatus} StructureStatus
+ * @typedef {Point & { markerId: string|null, type: string|null, was: StructureStatus|null, done: boolean }} RouteStop
+ *   was: el estado de la estructura al agregarla; si cambió, ya fuiste. done: dijiste "Ya fui"
+ * @typedef {Point & { markerId?: string|null, type?: string|null, status?: StructureStatus }} NewStop
+ * @typedef {{ id: 'route', stops: RouteStop[], back: boolean, origin: Point|null, originId: string|null, waiting: 'stop'|'origin'|null }} RouteTool
+ *   back: terminar donde se empezó. stops: en el orden en que se agregaron; el de la ruta lo da route-tool.mjs
+ * @typedef {MeasureTool|NetherTool|SlimeTool|NearestTool|BaseTool|HereTool|MarkersTool|RouteTool|PortalsTool} MapTool
  */
 
 /** El id de "Tú" entre los lugares para elegir; los demás son marcadores. */
@@ -100,6 +111,24 @@ export const MAP_TOOLS = perLanguage(() => Object.freeze([
       { key: 'dest', label: t('Voy a') },
     ],
     menu: [{ id: 'here', label: t('Estoy aquí') }],
+  },
+  {
+    id: 'markers',
+    label: t('Mis marcadores'),
+    icon: 'pin',
+    dims: ['overworld', 'nether', 'end'],
+    keepOnDimChange: true,
+    points: [],
+    menu: [],
+  },
+  {
+    id: 'route',
+    label: t('Ruta de exploración'),
+    icon: 'route',
+    dims: ['overworld', 'nether', 'end'],
+    keepOnDimChange: false,
+    points: [{ key: 'origin', label: t('Desde') }],
+    menu: [{ id: 'route', label: t('Agregar a mi ruta') }],
   },
   {
     id: 'measure',
@@ -173,12 +202,14 @@ export function toolMenuItems(dim) {
 
 /**
  * Opciones del menú del punto, en orden: agregar marcador, lo de cada herramienta que sirve
- * aquí y copiar coordenadas.
+ * aquí, resaltar su bioma y copiar coordenadas.
  * @param {Dim} dim
  * @param {MapTool|null} [tool]  la herramienta abierta
+ * @param {{ biome?: string|null, highlight?: string|null }} [here]  el bioma del punto, si se puede
+ *   resaltar, y el que se está resaltando
  * @returns {{ id: string, label: string, icon: string, tool?: string }[]}
  */
-export function pointMenuItems(dim, tool = null) {
+export function pointMenuItems(dim, tool = null, { biome = null, highlight = null, share = false } = {}) {
   const items = [{ id: 'marker', label: t('Agregar marcador aquí'), icon: 'pin' }];
   for (const def of toolsForDim(dim)) {
     for (const m of def.menu) {
@@ -187,7 +218,9 @@ export function pointMenuItems(dim, tool = null) {
     }
     if (def.id === 'here') items.push(deathItem());
   }
+  if (biome) items.push({ id: 'highlight', label: biome === highlight ? t('Quitar el resaltado') : t('Resaltar este bioma'), icon: 'eye' });
   items.push({ id: 'copy', label: t('Copiar coordenadas'), icon: 'copy' });
+  if (share) items.push({ id: 'share', label: t('Compartir este lugar'), icon: 'export' });
   return items;
 }
 
@@ -225,6 +258,10 @@ export function startTool(id, saved = {}) {
       return { id, wishes: saved?.wishes ?? [], near: saved?.near ?? DEFAULT_NEAR, origin: saved?.origin ?? null, originId: saved?.originId ?? null, at: 0, waiting: null };
     case 'here':
       return { id, me: saved?.me ?? null, dest: saved?.dest ?? null, waiting: null };
+    case 'markers':
+      return { id, category: null, sort: saved?.sort ?? 'center', picked: null, waiting: null };
+    case 'route':
+      return { id, stops: saved?.stops ?? [], back: saved?.back ?? false, origin: saved?.origin ?? null, originId: saved?.originId ?? null, waiting: null };
     case 'portals':
       return { id, waiting: null };
     case 'measure':
@@ -322,6 +359,60 @@ export function showPlace(tool, at) {
   return tool?.id === 'base' && at !== tool.at ? { ...tool, at } : tool;
 }
 
+// --- Mis marcadores ---------------------------------------------------------------------
+
+/** Cambia el filtro o el orden. Al filtrar se sueltan los elegidos: no se cambia ni se borra lo que no se ve. */
+export function setMarkerList(tool, patch) {
+  if (tool?.id !== 'markers') return tool;
+  const next = { ...tool, ...patch };
+  return next.category !== tool.category && next.picked ? { ...next, picked: [] } : next;
+}
+
+/** Elige un marcador de la lista o lo suelta. */
+export function togglePicked(tool, id) {
+  if (tool?.id !== 'markers' || !tool.picked) return tool;
+  return { ...tool, picked: tool.picked.includes(id) ? tool.picked.filter((p) => p !== id) : [...tool.picked, id] };
+}
+
+// --- Ruta de exploración ----------------------------------------------------------------
+
+const sameStop = (a, b) => a.x === b.x && a.z === b.z;
+
+/** @param {NewStop} p @returns {RouteStop} */
+const newStop = ({ x, z, markerId = null, type = null, status = 'unchecked' }) => ({ ...toBlock({ x, z }), markerId, type: markerId ? null : type, was: type && !markerId ? status : null, done: false });
+
+/**
+ * Agrega lugares a la ruta, hasta donde quepan. Uno que ya estaba y ya visitaste vuelve a quedar pendiente.
+ * @param {MapTool|null} tool
+ * @param {NewStop[]} list
+ */
+export function addStops(tool, list) {
+  if (tool?.id !== 'route') return tool;
+  const stops = [...tool.stops];
+  for (const stop of list.map(newStop)) {
+    const at = stops.findIndex((s) => sameStop(s, stop));
+    if (at >= 0) stops[at] = stop;
+    else if (stops.length < MAX_ROUTE_STOPS) stops.push(stop);
+  }
+  return { ...tool, stops };
+}
+
+/** @param {MapTool|null} tool @param {Point} stop */
+export function removeStop(tool, stop) {
+  return tool?.id === 'route' ? { ...tool, stops: tool.stops.filter((s) => !sameStop(s, stop)) } : tool;
+}
+
+/** "Ya fui", o regresarlo a la ruta: entonces cuenta desde el estado que tiene ahora. */
+export function setVisited(tool, stop, done, status = null) {
+  if (tool?.id !== 'route') return tool;
+  return { ...tool, stops: tool.stops.map((s) => (sameStop(s, stop) ? { ...s, done, was: !done && s.type ? status ?? s.was : s.was } : s)) };
+}
+
+/** Cambia de dónde sales o si regresas. */
+export function setRoute(tool, patch) {
+  return tool?.id === 'route' ? { ...tool, ...patch, waiting: patch.origin && tool.waiting === 'origin' ? null : tool.waiting } : tool;
+}
+
 // --- Estoy aquí -------------------------------------------------------------------------
 
 /** Pone "Tú" en un bloque de una dimensión (null: lo quita). El destino se queda. */
@@ -335,11 +426,11 @@ export function setMe(tool, point, dim) {
  * @param {MapTool|null} tool
  * @param {Point|null} point
  * @param {Dim} dim
- * @param {PlaceInfo & { death?: boolean }} [info]
+ * @param {PlaceInfo & { death?: boolean, bed?: boolean }} [info]
  */
-export function setDestination(tool, point, dim, { markerId = null, type = null, death = false } = {}) {
+export function setDestination(tool, point, dim, { markerId = null, type = null, death = false, bed = false } = {}) {
   if (tool?.id !== 'here') return tool;
-  const dest = point ? { dim, ...toBlock(point), markerId, type: markerId ? null : type, death } : null;
+  const dest = point ? { dim, ...toBlock(point), markerId, type: markerId ? null : type, death, ...(bed ? { bed: true } : {}) } : null;
   return { ...tool, dest, waiting: null };
 }
 
@@ -367,6 +458,11 @@ export function pickPoint(tool, p, dim, info = {}) {
   if (tool.id === 'nearest') return setNearest(tool, { origin: toBlock(p), originId: info.markerId ?? null });
   if (tool.id === 'base') return setBase(tool, { origin: toBlock(p), originId: info.markerId ?? null });
   if (tool.id === 'here') return setDestination(tool, p, dim, info);
+  if (tool.id === 'route') {
+    const at = toBlock(p);
+    if (tool.waiting === 'origin') return setRoute(tool, { origin: at, originId: info.markerId ?? null });
+    return tool.stops.some((s) => sameStop(s, at)) ? removeStop(tool, at) : addStops(tool, [{ ...at, ...info }]);
+  }
   return tool;
 }
 
@@ -408,6 +504,7 @@ export function typePoint(tool, key, point, dim = 'overworld') {
   }
   if (tool?.id === 'nearest' && key === 'origin') return setNearest(tool, { origin: point ? toBlock(point) : null, originId: null });
   if (tool?.id === 'base' && key === 'origin') return setBase(tool, { origin: point ? toBlock(point) : null, originId: null });
+  if (tool?.id === 'route' && key === 'origin') return setRoute(tool, { origin: point ? toBlock(point) : null, originId: null });
   if (tool?.id === 'here' && key === 'me') return setMe(tool, point, dim);
   return tool;
 }
@@ -418,7 +515,7 @@ export function typePoint(tool, key, point, dim = 'overworld') {
  * @param {string} key
  */
 export function waitFor(tool, key) {
-  if (!tool || tool.id === 'measure' || tool.id === 'portals') return tool;
+  if (!tool || ['measure', 'markers', 'portals'].includes(tool.id)) return tool;
   return { ...tool, waiting: tool.waiting === key ? null : key };
 }
 
@@ -445,6 +542,8 @@ export function toolAfterMenu(tool, itemId, p, dim, info = {}, saved = {}) {
       const base = tool?.id === 'nether' ? tool : startTool('nether', saved.nether);
       return setNetherPoint(base, itemId === 'nether-from' ? 'from' : 'to', pointFromView(p, dim), info);
     }
+    case 'route':
+      return { ...addStops(tool?.id === 'route' ? tool : startTool('route', saved.route), [{ ...p, ...info }]), waiting: null };
     case 'slime':
       return toolAvailable('slime', dim) ? { id: 'slime', origin: toBlock(p), originId: info.markerId ?? null, waiting: null } : tool;
     default:

@@ -25,10 +25,12 @@ import GenChangeDialog from './dialogs/GenChangeDialog.jsx';
 import { useWorldImport } from './dialogs/ImportWorldDialog.jsx';
 import RealMapDialog from './dialogs/RealMapDialog.jsx';
 import RealMapImage, { useCardMap } from './dialogs/RealMapImage.jsx';
+import ShareDialog from './dialogs/ShareDialog.jsx';
 import RemoveWorldDialog from './dialogs/RemoveWorldDialog.jsx';
 import { sameFolder } from './dialogs/real-map-copies.mjs';
 import { offersRealMap, readFineWorlds, saveFineWorld } from './dialogs/real-map-offer.mjs';
 import './worlds.css';
+import { FIND_SEED } from './seeds/find-seed.js';
 import { t, tn } from '../../../core/i18n/index.mjs';
 
 /**
@@ -51,6 +53,7 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
   const [detected, setDetected] = useState(null);
   const [detectError, setDetectError] = useState(null);
   const [scanning, setScanning] = useState(false);
+  const [sharing, setSharing] = useState(null); // mundo que se comparte con un enlace
   const [adding, setAdding] = useState({}); // sourceFolder → 'adding' | { error }
   const [addForm, setAddForm] = useState(null); // { from: World|null }: diálogo de agregar abierto
   const [editing, setEditing] = useState(null);
@@ -217,6 +220,7 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
 
   const count = worlds.length;
   const firstSteps = !count && !caps.localWorlds;
+  const findSeed = () => onNavigate('worlds', FIND_SEED());
 
   return (
     <div className="screen">
@@ -252,6 +256,10 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
                   {importer.opening ? t('Abriendo…') : t('Importar mundo')}
                 </button>
               )}
+              <button type="button" className="btn" data-spot="find-seed" onClick={findSeed}>
+                <Icon name="search" size={16} />
+                {t('Buscar una semilla')}
+              </button>
               <button type="button" className="btn btn-primary" onClick={() => setAddForm({ from: null })}>
                 <Icon name="plus" size={16} />
                 {t('Agregar mundo')}
@@ -267,6 +275,7 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
         {firstSteps && (
           <FirstSteps
             onAdd={() => setAddForm({ from: null })}
+            onFindSeed={findSeed}
             onSync={
               caps.sync
                 ? () => {
@@ -293,6 +302,7 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
                   onOpen={() => onOpenWorld(w.id)}
                   onReview={(target) => setGenChange({ world: w, target })}
                   onExport={caps.worldFiles ? () => exporter.exportWorld(w) : null}
+                  onShare={w.isCustomMap ? null : () => setSharing(w)}
                   exporting={exporter.exportingId === w.id}
                   exportBusy={!!exporter.exportingId}
                   hereFolder={isFromThisPc(w) ? w.sourceFolder : null}
@@ -372,6 +382,7 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
         from={addForm?.from ?? null}
         onClose={() => setAddForm(null)}
         onAdded={onAdded}
+        onFindSeed={findSeed}
         onShowLocal={() => {
           setAddForm(null);
           requestAnimationFrame(showLocalList); // después de que el diálogo devuelve el foco
@@ -379,6 +390,7 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
         genVersions={genVersions}
         newestGenVersion={newestGen}
       />
+      <ShareDialog share={sharing && { world: sharing, place: null }} onClose={() => setSharing(null)} />
       <RemoveWorldDialog world={removing} onClose={() => setRemoving(null)} onRemoved={onRemoved} />
       <GenChangeDialog change={genChange} onClose={() => setGenChange(null)} onChanged={onGenChanged} />
       {exporter.dialog}
@@ -388,7 +400,7 @@ export default function WorldsScreen({ worlds, currentWorldId, params = null, on
 }
 
 /** La primera vez en el teléfono o en la web: escribir un mundo, o traer los que ya se tienen. */
-function FirstSteps({ onAdd, onSync, onImport }) {
+function FirstSteps({ onAdd, onFindSeed, onSync, onImport }) {
   return (
     <div className="first-steps">
       <button type="button" className="first-step" onClick={onAdd}>
@@ -398,6 +410,15 @@ function FirstSteps({ onAdd, onSync, onImport }) {
         <span className="first-step-text">
           <span className="strong">{t('Agregar mundo con su semilla')}</span>
           <span className="small muted">{t('Juegues donde juegues: PC, Xbox, PlayStation, Nintendo Switch o teléfono.')}</span>
+        </span>
+      </button>
+      <button type="button" className="first-step" data-spot="find-seed" onClick={onFindSeed}>
+        <span className="first-step-icon">
+          <Icon name="search" size={22} />
+        </span>
+        <span className="first-step-text">
+          <span className="strong">{t('Buscar una semilla')}</span>
+          <span className="small muted">{t('Para un mundo nuevo: di qué quieres cerca del spawn, como una aldea junto al mar.')}</span>
         </span>
       </button>
       {onSync && (
@@ -426,7 +447,7 @@ function FirstSteps({ onAdd, onSync, onImport }) {
   );
 }
 
-function WorldCard({ world, current, pending, justChanged, photos, hereFolder, offerRealMap, onOpen, onReview, onRealMap, onFine, onExport, exporting, exportBusy, onEdit, onRemove, onCopied }) {
+function WorldCard({ world, current, pending, justChanged, photos, hereFolder, offerRealMap, onOpen, onReview, onRealMap, onFine, onExport, onShare, exporting, exportBusy, onEdit, onRemove, onCopied }) {
   const cardMap = useCardMap(world);
   const progress = reviewProgress(world.stats);
   const completed = Number(world.stats?.marks?.completed) || 0;
@@ -437,6 +458,7 @@ function WorldCard({ world, current, pending, justChanged, photos, hereFolder, o
     { id: 'edit', label: t('Editar'), icon: <Icon name="edit" />, onSelect: onEdit },
     onRealMap && { id: 'real-map', label: world.realMap ? t('Actualizar mapa real') : t('Usar el mapa de una copia'), icon: <Icon name="map" />, onSelect: () => onRealMap() },
     onExport && { id: 'export', label: t('Exportar a un archivo'), icon: <Icon name="export" />, onSelect: onExport },
+    onShare && { id: 'share', label: t('Compartir con un enlace'), icon: <Icon name="copy" />, onSelect: onShare },
     { id: 'remove', label: t('Borrar'), icon: <Icon name="trash" />, danger: true, onSelect: onRemove },
   ].filter(Boolean);
 

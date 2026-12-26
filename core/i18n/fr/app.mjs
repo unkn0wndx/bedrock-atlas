@@ -39,9 +39,11 @@ export default {
   "Tu mapa": "Votre carte",
   "Agregar mundo": "Ajouter un monde",
   "Mis mundos": "Mes mondes",
+  "Buscar una semilla": "Chercher une graine",
   "Mapa real": "Carte réelle",
   "Cambiar de mundo": "Changer de monde",
   "Copiar la semilla": "Copier la graine",
+  "Compartir con un enlace": "Partager avec un lien",
   "Respaldar ahora": "Sauvegarder maintenant",
   "Listo": "Prêt",
   "Restaurar": "Restaurer",
@@ -111,10 +113,11 @@ export default {
   "Ver respaldos": "Voir les sauvegardes",
 
   // ui/src/components/WorldSwitch.jsx
-  "Mundo actual:": "Monde actuel :",
   "versión sin anotar": "version non notée",
   "Sin mundo": "Aucun monde",
   "Agrega uno para ver su mapa": "Ajoutez-en un pour voir sa carte",
+  "Mundo actual:": "Monde actuel :",
+  "Ir a Mis mundos": "Aller à Mes mondes",
 
   // ui/src/components/backup-status.js
   "El último que se guardó bien: {when}.": "Dernière sauvegarde réussie : {when}.",
@@ -218,6 +221,9 @@ export default {
   // ui/src/main.jsx
   "A la app le falta la parte que los lee. No se borró nada. Cierra Bedrock Atlas y ábrelo otra vez; si sigue igual, instálalo de nuevo sin quitar el que tienes.": "Il manque à l’appli la partie qui les lit. Rien n’a été supprimé. Fermez Bedrock Atlas et rouvrez-le ; si rien ne change, réinstallez-le sans retirer celui que vous avez.",
 
+  // ui/src/map/map-tools.mjs
+  "Compartir este lugar": "Partager cet endroit",
+
   // ui/src/map/measure.mjs
   "En la superficie": "À la surface",
 
@@ -319,7 +325,6 @@ export default {
   "Bedrock Atlas {version}": "Bedrock Atlas {version}",
   "Se guardan solo en este navegador, en este dispositivo. Si borras los datos del sitio o quitas la app, se pierden. Guarda de vez en cuando una copia de cada mundo con «Exportar a un archivo», en Mis mundos.": "Elles sont enregistrées uniquement dans ce navigateur, sur cet appareil. Si vous effacez les données du site ou retirez l’appli, elles sont perdues. De temps en temps, enregistrez une copie de chaque monde avec « Exporter vers un fichier », dans Mes mondes.",
   "El navegador no prometió conservarlos: podría borrarlos si falta espacio o si pasas mucho tiempo sin abrir la app.": "Le navigateur n’a pas promis de les conserver : il pourrait les effacer si l’espace manque ou si vous n’ouvrez pas l’appli pendant longtemps.",
-  "Ir a Mis mundos": "Aller à Mes mondes",
   "Instalarla": "L’installer",
   "Actualizaciones": "Mises à jour",
   "Versión": "Version",
@@ -358,6 +363,7 @@ export default {
   "Abrir mapa": "Ouvrir la carte",
   "Agregar mundo con su semilla": "Ajouter un monde avec sa graine",
   "Juegues donde juegues: PC, Xbox, PlayStation, Nintendo Switch o teléfono.": "Où que vous jouiez : PC, Xbox, PlayStation, Nintendo Switch ou téléphone.",
+  "Para un mundo nuevo: di qué quieres cerca del spawn, como una aldea junto al mar.": "Pour un nouveau monde : dites ce que vous voulez près du spawn, comme un village au bord de la mer.",
   "Traer mis mundos de la PC": "Récupérer mes mondes du PC",
   "Si ya usas Bedrock Atlas en la PC: llegan con sus marcas y marcadores. Se configura en Ajustes, en Sincronización.": "Si vous utilisez déjà Bedrock Atlas sur PC : ils arrivent avec leurs marquages et repères. Se règle dans Paramètres, sous Synchronisation.",
   "Con el archivo .atlas.json que exportaste en la PC o guardaste como copia. Llega con sus marcas y marcadores.": "Avec le fichier .atlas.json exporté sur le PC ou enregistré comme copie. Il arrive avec ses marques et ses repères.",
@@ -424,6 +430,7 @@ export default {
   "En el juego, en cualquier plataforma: Editar mundo → Juego → Semilla. Puede ser negativa (con el signo -), o el texto que escribiste al crear el mundo.": "Dans le jeu, sur toute plateforme : Modifier le monde → Jeu → Graine. Elle peut être négative (avec le signe -), ou être le texte saisi à la création du monde.",
   "La semilla de texto «{text}» equivale a {seed}. Si el mundo se creó antes de la versión 1.18.30, mejor copia el número que muestra el juego.": "La graine texte « {text} » correspond à {seed}. Si le monde a été créé avant la version 1.18.30, copiez plutôt le nombre affiché par le jeu.",
   "Se usa el número {seed}, sin los separadores de miles.": "Le nombre {seed} est utilisé, sans les séparateurs de milliers.",
+  "¿Todavía no creas el mundo?": "Vous n’avez pas encore créé le monde ?",
   "Aparece en la pantalla de inicio del juego, abajo a la derecha.": "Elle figure sur l’écran d’accueil du jeu, en bas à droite.",
   "No se pudo agregar el mundo: {error}": "Impossible d’ajouter le monde : {error}",
   "Cancelar": "Annuler",
@@ -599,6 +606,35 @@ export default {
   "Restaurando…": "Restauration…",
   "Restaurar respaldo": "Restaurer la sauvegarde",
 
+  // ui/src/screens/dialogs/ShareDialog.jsx
+  "Compartir el mapa": "Partager la carte",
+  "Quien abra el enlace ve este mapa en su navegador, sin instalar nada.": "La personne qui ouvre le lien voit cette carte dans son navigateur, sans rien installer.",
+  "Generación del mapa": "Génération de la carte",
+  "Lugar": "Endroit",
+  "Enlace": "Lien",
+  "Con la semilla se puede ver todo el mapa de tu mundo, no solo este lugar. El enlace no lleva tus demás marcadores ni lo que revisaste.": "Avec la graine, on peut voir toute la carte de votre monde, pas seulement cet endroit. Le lien ne contient ni vos autres repères ni ce que vous avez vérifié.",
+  "Con la semilla se puede ver todo el mapa de tu mundo. El enlace no lleva tus marcadores ni lo que revisaste.": "Avec la graine, on peut voir toute la carte de votre monde. Le lien ne contient ni vos repères ni ce que vous avez vérifié.",
+  "Enlace copiado.": "Lien copié.",
+  "No se pudo copiar. El enlace quedó seleccionado: cópialo tú.": "Copie impossible. Le lien est sélectionné : copiez-le vous-même.",
+  "Copiado": "Copié",
+  "Copiar enlace": "Copier le lien",
+  "Compartir…": "Partager…",
+
+  // ui/src/screens/dialogs/SharedWorldDialog.jsx
+  "Agregar esta semilla": "Ajouter cette graine",
+  "Te compartieron un mapa": "On a partagé une carte avec vous",
+  "Se agrega a Mis mundos para que veas todo su mapa. En el juego, crea un mundo con esta semilla y saldrá igual.": "Elle s’ajoute à Mes mondes pour que vous voyiez toute sa carte. Dans le jeu, créez un monde avec cette graine et il sera identique.",
+  "Se agrega a tus mundos para que lo veas y anotes lo que quieras. Nadie más ve lo que anotes.": "Elle s’ajoute à vos mondes pour que vous la regardiez et notiez ce que vous voulez. Personne d’autre ne voit vos notes.",
+  "Este enlace no está completo": "Ce lien n’est pas complet",
+  "Le falta la semilla o la versión, o llegó cortado. Pide que te lo manden otra vez y cópialo entero.": "Il manque la graine ou la version, ou il a été coupé. Demandez qu’on vous le renvoie et copiez-le en entier.",
+  "Entendido": "Compris",
+  "Mundo nuevo": "Nouveau monde",
+  "Mundo compartido": "Monde partagé",
+  "Este mapa usa la generación {genVersion}, que esta versión de la app todavía no conoce. Actualiza la app y abre el enlace otra vez.": "Cette carte utilise la génération {genVersion}, que cette version de l’appli ne connaît pas encore. Mettez l’appli à jour et rouvrez le lien.",
+  "Ya tienes «{name}» con esta semilla, pero con la generación {genVersion}: este se agrega aparte.": "Vous avez déjà « {name} » avec cette graine, mais avec la génération {genVersion} : celle-ci s’ajoute à part.",
+  "Ahora no": "Pas maintenant",
+  "Agregar y ver el mapa": "Ajouter et voir la carte",
+
   // ui/src/screens/dialogs/WorldFields.jsx
   "¿Dónde juegas?": "Où jouez-vous ?",
   "Versión del juego": "Version du jeu",
@@ -672,7 +708,6 @@ export default {
   "Si le falta espacio, el sistema podría borrarlo. Conecta tu cuenta de Google y queda una copia fuera.": "S’il manque d’espace, le système pourrait les effacer. Connectez votre compte Google pour garder une copie ailleurs.",
   "Si le falta espacio, el sistema podría borrarlo. Enciende la sincronización y queda una copia fuera.": "S’il manque d’espace, le système pourrait les effacer. Activez la synchronisation pour garder une copie ailleurs.",
   "Ir a Sincronización": "Aller à Synchronisation",
-  "Ahora no": "Pas maintenant",
 
   // ui/src/screens/home/FirstWorld.jsx
   "No se pudo agregar: {message}": "Impossible d’ajouter : {message}",
@@ -736,7 +771,6 @@ export default {
 
   // ui/src/screens/home/WebNotices.jsx
   "Agrégala a tu pantalla de inicio": "Ajoutez-la à votre écran d’accueil",
-  "Entendido": "Compris",
   "Hay cambios sin copia": "Des changements n’ont pas de copie",
   "Guarda una copia de este mundo": "Enregistrez une copie de ce monde",
   "Lo que anotas solo está en este navegador. Guarda un archivo en otro lado, como Archivos o tu correo: si algo se borra, lo traes con «Importar mundo».": "Ce que vous notez n’est que dans ce navigateur. Enregistrez un fichier ailleurs, comme dans Fichiers ou votre messagerie : si quelque chose est effacé, récupérez-le avec « Importer un monde ».",

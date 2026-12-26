@@ -39,7 +39,7 @@ export function platformFileFormat(platforms) {
 }
 
 export const MARKER_CATEGORIES = /** @type {const} */ (['base', 'storage', 'portal', 'farm', 'other']);
-/** Cuántos marcadores se guardan o se borran juntos, como mucho (markers.createMany). */
+/** Cuántos marcadores se guardan, se cambian o se borran juntos, como mucho (markers.createMany). */
 export const MARKER_BATCH_MAX = 200;
 export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restore', 'pre-migration', 'pre-gen-change', 'pre-import', 'pre-sync', 'pre-delete']);
 
@@ -126,6 +126,14 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {boolean} alreadyAdded
  * @property {boolean} [isCustomMap]     Hecho a mano o descargado: trae la marca de plantilla, o lo guardado no se parece a su semilla. La UI lo avisa y lo pasa a worlds.add.
  * @property {string|null} error         Si no se pudo leer level.dat.
+ *
+ * @typedef {object} WorldPlayer        Dónde se quedó el jugador de esta PC la última vez que el juego guardó el mundo (solo lectura).
+ * @property {Dimension} dim
+ * @property {number} x                  El bloque de los pies.
+ * @property {number} y
+ * @property {number} z
+ * @property {{ dim: Dimension, x: number, y: number, z: number }|null} bed   La cama o el nexo de reaparición; null si no hay.
+ * @property {string} savedAt
  *
  * @typedef {object} StructureMark       Lo que el usuario sabe de una estructura predicha.
  * @property {Dimension} dim
@@ -296,6 +304,7 @@ export const API = {
   'worlds.list': '() => World[]',
   'worlds.get': '(id) => World|null',
   'worlds.detectLocal': '({ sizes? }) => DetectedWorld[]  // anota la versión del juego en los ya agregados si subió, sin contar como edición (conserva updatedAt); sizes: false no mide las carpetas (más rápido)',
+  'worlds.player': '(id) => WorldPlayer|null  // solo en la PC: lo lee de la carpeta del mundo (sourceFolder). Null si no vino de esta PC, ya no está ahí o el juego todavía no guarda a nadie',
   'worlds.add': '({ name, seed, platform, gameVersion, genVersion?, sourceFolder?, isCustomMap? }) => World  // sin genVersion, se calcula con el motor. Con sourceFolder, si ya está el mismo mundo sin carpeta (o con una que ya no existe en esta PC), le pone esta y devuelve ese',
   'worlds.update': '(id, { name?, platform?, gameVersion?, genVersion?, isCustomMap?, lastOpenedAt? }) => World  // cambiar genVersion hace antes un respaldo pre-gen-change',
   'worlds.remove': '(id) => void  // antes respalda (pre-delete; en el teléfono, una copia interna); si no se puede, no borra y falla',
@@ -320,6 +329,7 @@ export const API = {
   'markers.create': '(worldId, { dim, category, name, x, y?, z, color?, icon?, note?, contents? }) => Marker',
   'markers.createMany': '(worldId, input[]) => Marker[]  // todos o ninguno, en ese orden; hasta MARKER_BATCH_MAX',
   'markers.update': '(id, patch) => Marker',
+  'markers.updateMany': '(id[], patch) => Marker[]  // el mismo cambio en todos, o en ninguno; el que ya no está se ignora',
   'markers.remove': '(id) => void',
   'markers.removeMany': '(id[]) => void  // todos o ninguno; el que ya no está se ignora',
 

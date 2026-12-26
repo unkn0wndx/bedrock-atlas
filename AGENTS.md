@@ -24,11 +24,13 @@ core/                   Dominio sin dependencias de plataforma (corre igual en e
     port-sync.mjs       Cuándo y cómo se sincroniza con la carpeta del teléfono y, en los dos lados, con Google Drive
     real-map-sync.mjs   Pasa los archivos de los mapas reales, de a uno (ADR 0031)
   real-map/             El mapa real de un mundo hecho a mano: lee la base LevelDB del juego, arma los cuadros, los pinta y revisa el formato (ADR 0031)
-  tools/                Coordenadas, listas pegadas, viajes, atajo por el Nether, revisión de portales, slimes, lo más cercano y dónde hacer la base (ver docs/tools.md)
+  share/link.mjs        Los enlaces para compartir un mapa o un lugar (ADR 0032)
+  tools/                Coordenadas, listas pegadas, viajes, rutas, atajo por el Nether, revisión de portales, slimes, lo más cercano y dónde hacer la base (ver docs/tools.md)
   guide/                Lo que explica la Guía: una ficha por función (features.mjs) y las teclas y gestos (controls.mjs) (ADR 0020)
   guides/               Las guías del juego: lista (registry.mjs), datos y cuentas de cada una en su carpeta
   i18n/                 Los textos en cada idioma: t(), tn(), perLanguage() y un diccionario por idioma (ADR 0021)
   worlds/leveldat.mjs   Lector de level.dat (NBT little-endian) → nombre, seed, versión
+  worlds/player.mjs     Dónde quedó el jugador y su cama, en la base de un mundo de la PC (ADR 0033)
   worlds/game-version.mjs  Numeración de las versiones del juego ("1.26.60" y "26.60" son la misma); también la usa engine/index.mjs
 app/electron/           Proceso principal, preload (expone window.atlas) y lanzador de desarrollo
   quit.mjs              Cierre: espera el respaldo y deja volver a abrir la app mientras tanto
@@ -47,7 +49,7 @@ ui/                     Interfaz en React (Vite). Solo usa window.atlas, el moto
   src/api/              Cliente de window.atlas, la API en memoria (mock.js) y qué puede cada plataforma (capabilities.js)
   src/map/              Mapa: cuadros de biomas en un worker, caché, capas y cálculos de la vista
   src/screens/          Una pantalla por archivo (props en src/screens/README.md) y sus partes
-    home/, guide/       Las partes de Inicio y de la Guía; guides/, las pantallas de las guías del juego
+    home/, guide/       Las partes de Inicio y de la Guía; guides/, las pantallas de las guías del juego; seeds/, el buscador de semillas
   src/styles/tokens.css Colores y tipos del diseño (tema oscuro y claro)
 platform/
   contract.test.mjs     Las mismas pruebas del contrato contra el escritorio, el teléfono, la web y la API en memoria

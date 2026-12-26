@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DIM, loadEngine } from '../../../engine/index.mjs';
-import { BIOMES, CAVE_Y, DEEP_DARK_Y, SURFACE_Y, biomeLabel, biomeSearchY, biomesFor } from './biomes.mjs';
+import { BIOMES as SAVED } from '../../../core/real-map/index.mjs';
+import { BIOMES, CAVE_Y, DEEP_DARK_Y, SURFACE_Y, biomeLabel, biomeSearchY, biomesFor, drawnBiomes, shownBiome } from './biomes.mjs';
 
 const engine = await loadEngine();
 const SEEDS = ['4242', '-899768065723880815', '1', '777'];
@@ -64,4 +65,22 @@ test('los nombres no se repiten y uno desconocido no rompe nada', () => {
   const labels = Object.values(BIOMES()).map((b) => b.label);
   assert.equal(new Set(labels).size, labels.length);
   assert.equal(biomeLabel('bioma_del_futuro'), 'bioma_del_futuro');
+});
+
+test('todo lo que pinta el mapa tiene nombre y se puede resaltar, también en versiones viejas', () => {
+  for (const version of ['1.7', '1.12', '1.16', '1.17.30', '1.18', '26.60']) {
+    for (const dim of ['overworld', 'nether', 'end']) {
+      const offered = new Set(drawnBiomes(dim, version));
+      const missing = [...generated(version, dim, [64])].filter((name) => !offered.has(shownBiome(name)));
+      assert.deepEqual(missing, [], `${version} ${dim}`);
+    }
+  }
+});
+
+test('un nombre de antes es el del bioma de ahora, y uno desconocido no se inventa', () => {
+  assert.equal(shownBiome('desert_hills'), 'desert');
+  assert.equal(shownBiome('cherry_grove'), 'cherry_grove');
+  for (const name of [null, undefined, '', 'the_void', 'toString']) assert.equal(shownBiome(name), null);
+  // Los que guarda el juego en un mundo real.
+  assert.deepEqual(SAVED.filter((name) => name && !shownBiome(name)), []);
 });

@@ -236,6 +236,7 @@ export async function createMobileServices({
       list: () => exclusive(async () => r().worlds.list()),
       get: (id) => exclusive(async () => r().worlds.get(id)),
       detectLocal: unavailable('localWorlds'),
+      player: unavailable('localWorlds'),
 
       add: (input) =>
         afterChange(exclusive(async () => {
@@ -326,6 +327,7 @@ export async function createMobileServices({
       create: (worldId, input) => afterChange(exclusive(async () => r().markers.create(worldId, input))),
       createMany: (worldId, inputs) => afterChange(exclusive(async () => r().markers.createMany(worldId, inputs))),
       update: (id, patch) => afterChange(exclusive(async () => r().markers.update(id, patch))),
+      updateMany: (ids, patch) => afterChange(exclusive(async () => r().markers.updateMany(ids, patch))),
       remove: (id) =>
         afterChange(exclusive(async () => {
           r().markers.remove(id);

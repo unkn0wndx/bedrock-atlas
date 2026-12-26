@@ -6,9 +6,10 @@ Props que recibe cada pantalla:
 
 | Pantalla | Archivo | Props |
 |---|---|---|
-| Inicio | `HomeScreen.jsx` | `{ world, params, worlds, settings, backupStatus, dataVersion, onNavigate, onOpenWorld, onWorldsChanged }` |
+| Inicio | `HomeScreen.jsx` | `{ world, params, worlds, settings, backupStatus, dataVersion, onNavigate, onOpenWorld, onSwitchWorld, onWorldsChanged }` |
 | Mapa | `MapScreen.jsx` | `{ world, settings, onNavigate, onSettingsChanged, onWorldsChanged, dataVersion, intent, onIntentDone, returnTo }` |
 | Mis mundos | `WorldsScreen.jsx` | `{ worlds, currentWorldId, params, onOpenWorld, onNavigate, onWorldsChanged }` |
+| Buscar una semilla | `seeds/SeedFinder.jsx` | `{ worlds, gameVersion, onOpenWorld, onWorldsChanged }`. Es Mis mundos con `params: { open: 'seeds' }`: se llega con `navigate('worlds', FIND_SEED())` (`seeds/find-seed.js`) |
 | Respaldos | `BackupsScreen.jsx` | `{ world, settings, onNavigate, onBackupsChanged, onDataRestored, dataVersion }` |
 | Guía | `GuideScreen.jsx` | `{ world, page, params, returnTo, onNavigate, dataVersion }` |
 | Ajustes | `SettingsScreen.jsx` | `{ settings, onSettingsChanged, onBackupsChanged, onNavigate }` |
@@ -16,8 +17,10 @@ Props que recibe cada pantalla:
 - `world` es un `World` de `core/api/contract.mjs` (o `null` si todavía no hay mundos).
 - `dataVersion` es un número que sube cuando una sincronización con otros dispositivos trajo cambios (ADR 0009): la pantalla vuelve a pedir sus datos sin vaciarse. Es opcional.
 - `onSettingsChanged(settings)` (Mapa y Ajustes): avisa al armazón que un ajuste cambió. El mapa lo usa para "Chunks de slimes" y el "Estilo del mapa" (`showTerrain` y `showRealMap`), que se eligen en sus filtros. Es opcional.
+- `onSwitchWorld(id)` (Inicio y la barra lateral): cambia de mundo sin salir de la pantalla. Lo pide `WorldSwitch` (`ui/src/components/WorldSwitch.jsx`).
 - `onWorldsChanged()` (Inicio, Mapa y Mis mundos): los mundos cambiaron y hay que volver a pedir la lista. El mapa lo llama al ponerle un mapa real a un mundo.
-- Los diálogos de Mis mundos están en `dialogs/`: agregar y editar comparten los campos (`WorldFields.jsx`) y la revisión (`world-form.js`, sin DOM). Un botón que abre un menú corto se hace con `MenuButton` (`ui/src/components/MenuButton.jsx`): `{ label, text, icon, items: [{ id, label, icon, danger?, onSelect }] }`.
+- Los diálogos de Mis mundos están en `dialogs/`: agregar y editar comparten los campos (`WorldFields.jsx`) y la revisión (`world-form.js`, sin DOM). Un botón que abre un menú corto se hace con `MenuButton` (`ui/src/components/MenuButton.jsx`): `{ label, text, icon, items: [{ id, label, icon, danger?, onSelect }] }`. Un menú con otra forma usa `useMenu()` (`ui/src/components/use-menu.js`), que pone el lugar, el foco y el teclado.
+- `dialogs/ShareDialog.jsx` arma el enlace de un mundo o de un lugar, y `dialogs/SharedWorldDialog.jsx` pregunta qué hacer con uno que llegó; lo abre `App.jsx` (`ui/src/components/shared-link.js`). El mismo diálogo agrega la semilla que se encontró con "Buscar una semilla" (`found`). Con `?ejemplo=web` se prueba en el navegador.
 - El mapa real (ADR 0031) se elige en `dialogs/RealMapDialog.jsx`: la lista de copias de la PC (`real-map-copies.mjs`), la vista previa (`real-map-preview.mjs`) y ligarlo a un mundo. Lo abren Mis mundos, "Editar mundo" y el mapa, solo donde hay `localWorlds` y `fileDialogs`. A qué mundos se les ofrece, en `real-map-offer.mjs`.
 - En los textos se dice "semilla", como en el juego. Todos pasan por `t()`, `tn()` o, si llevan negritas o enlaces adentro, `tRich()` (`ui/src/components/rich-text.js`), en frases completas (ADR 0021). Al cambiar de idioma, `App.jsx` vuelve a montar la pantalla, salvo Ajustes y Respaldos.
 - `onNavigate(screen, to?)` cambia de pantalla: `'home' | 'map' | 'worlds' | 'backups' | 'guide' | 'settings'`. `to` es opcional:
@@ -83,6 +86,7 @@ Los nombres de estructuras y biomas son los del motor (`"fortress"`, `"cherry_gr
 | `use-map-tool.js` | La herramienta abierta: cómo cambia con cada clic, lo que calcula y lo que mueve el mapa. |
 | `use-tool-search.js` | La búsqueda por partes de una herramienta: pide un anillo a la vez al worker y se para al cancelar, al cambiar lo que se busca o al cerrar. |
 | `use-here.js` | "Tú" y a dónde vas, por mundo y en este equipo (`localStorage`, `atlas.map.here`; `here-memory.mjs`). |
+| `use-route.js` | La ruta de exploración, por mundo y dimensión y en este equipo (`localStorage`, `atlas.map.route`; `route-memory.mjs`). |
 | `use-view-memory.js` | Dónde estabas en cada mundo: dimensión, centro, acercamiento y si ya se vio con su mapa real (`localStorage`, `atlas.map.views`; `view-memory.mjs`) y, mientras la app está abierta, lo elegido. |
 | `use-map-camera.js` | `centerOn`, `fit` y `reveal`, contando lo que tapa el panel. `fit` acepta `padding`. |
 | `use-real-map.js` | El mapa real del mundo: `none`, `loading`, `missing` (sus datos no están en este dispositivo), `ready` con su índice o `error`. |
@@ -92,7 +96,7 @@ Los nombres de estructuras y biomas son los del motor (`"fortress"`, `"cherry_gr
 
 **Agregar una herramienta al mapa:** su definición y cómo cambia con cada clic en `ui/src/map/map-tools.mjs` (`MAP_TOOLS`, `startTool`, `pickPoint`, `toolAfterMenu`); lo que calcula, dibuja y resume en `ui/src/map/tool-views.mjs` (`TOOL_VIEWS`); su panel en `PANELS` de `map/ToolPanel.jsx`, con `ToolPanelHead` de encabezado. Si le pregunta al motor por partes, agrega `search` en `TOOL_VIEWS` (con `run`: `key`, `start` y `advance` de su búsqueda) y su panel recibe `finder`. Una figura con `step` se puede tocar: llama al `step` de su vista. `MapView` no cambia; `MapScreen`, solo si el panel necesita algo del mundo que no esté en `data`.
 
-**Agregar algo a la búsqueda:** `typeSections` de `ui/src/map/map-search.mjs` arma la sección de cada tipo (`results` y un botón `action`) y `map-finds.mjs` encuentra biomas, spawn y herramientas; `map/MapSearch.jsx` la dibuja y `onPick` recibe el resultado según su `kind`.
+**Agregar algo a la búsqueda:** `typeSections` de `ui/src/map/map-search.mjs` arma la sección de cada tipo (`results` y un botón `action`), `map-finds.mjs` encuentra biomas, spawn y herramientas, y `map/guide-finds.mjs`, temas de las guías; `map/MapSearch.jsx` la dibuja y `onPick` recibe el resultado según su `kind`.
 
 Las partes con props que conviene conocer:
 
@@ -104,14 +108,17 @@ Las partes con props que conviene conocer:
   - `onToggleMeasure` (botón de la regla), `onOpenTools(anchor)` y `toolsOpen` (botón "Herramientas"; `anchor` es el botón en pixeles del mapa).
   - `onPointMenu(punto | null)` (clic derecho o mantener presionado: `{ x, z, sx, sy, markerId? }`, bloque y pixel dentro del mapa; `markerId` si fue sobre un marcador) y `menuPoint` (dónde dibujar la mira mientras el menú está abierto).
   - El ref tiene además `fit(puntos, { coverBottom, minBpp, maxBpp })`: muestra esos bloques; `coverBottom` son los pixeles que tapa el panel de abajo.
-- `MapContextMenu` (`map/MapContextMenu.jsx`): `{ point, items, onAction(id, punto), onClose }`. `items` sale de `pointMenuItems(dim, herramienta)` en `ui/src/map/map-tools.mjs`.
+- `MapContextMenu` (`map/MapContextMenu.jsx`): `{ point, items, onAction(id, punto), onClose }`. `items` sale de `pointMenuItems(dim, herramienta, { biome, highlight, share })` en `ui/src/map/map-tools.mjs`. Sobre una estructura lleva también "Marcar como".
 - `MapToolsMenu` (`map/MapToolsMenu.jsx`): `{ anchor, dim, active, onStart(id), onClose }`. Los dos menús usan `MapMenu.jsx`.
 - `MeasurePanel` (`map/MeasurePanel.jsx`): `{ points, dim, onRemoveLast, onClear, onEnd }`. Va en lugar del panel de detalle mientras se mide.
 - `NetherToolPanel` (`map/NetherToolPanel.jsx`): `{ tool, result, places, markerOf, fromName, toName, toSave, saving, onSetPoint(key, marker), onTypePoint(key, punto | null), onWait(key), onSavePortals, onCopy, onClose }`. `fromName` y `toName` son el marcador o la estructura de cada punto. `result` es `netherToolPlan(...)` y `toSave` `portalMarkersToSave(...)` (`ui/src/map/nether-tool.mjs`). El resultado lo dibujan `ShortcutStats` (bloques y tiempo) y `ShortcutSteps` (pasos y avisos), de `tools/ShortcutResult.jsx`.
 - `SlimeToolPanel` (`map/SlimeToolPanel.jsx`): `{ tool, result, onTypePoint(punto | null), onWait, onFocus, onCopy, onClose }`. `result` es `slimeResult(origen)` (`ui/src/map/slime-tool.mjs`).
-- `NearestToolPanel` (`map/NearestToolPanel.jsx`): `{ tool, result, finder, options, colors, dim, places, onTarget, onOnlyUnchecked, onStep(±1), onPlace(id), onTypePoint, onWait, onFocus, onDetail, onSaveMarker, onCopy, onClose }`. `result` es `nearestResult(...)` y `options` `nearestOptions(...)` (`ui/src/map/nearest-tool.mjs`); `finder` es `{ running, stopped, error, stop, resume }`. Lo que se busca se elige en `TargetPicker` (`map/TargetPicker.jsx`): `{ options, colors, dim, onPick, onCancel, label, takeFocus }`, y el punto de partida en `ToolOrigin` (`map/ToolOrigin.jsx`).
+- `NearestToolPanel` (`map/NearestToolPanel.jsx`): `{ tool, result, finder, options, colors, dim, places, onTarget, onOnlyUnchecked, onStep(±1), onPlace(id), onTypePoint, onWait, onFocus, onDetail, onSaveMarker, onCopy, onClose }`. `result` es `nearestResult(...)` y `options` `nearestOptions(...)` (`ui/src/map/nearest-tool.mjs`); `finder` es `{ running, stopped, error, stop, resume }`. Lo que se busca se elige en `TargetPicker` (`map/TargetPicker.jsx`): `{ options, colors, dim, onPick, onCancel, label, takeFocus, hint }`, y el punto de partida en `ToolOrigin` (`map/ToolOrigin.jsx`).
 - `BaseToolPanel` (`map/BaseToolPanel.jsx`): `{ tool, result, finder, options, ideas, colors, places, saved, onIdea, onAdd, onRemove, onNear, onShow, onPlace, onTypePoint, onWait, onFocus, onDetail, onSave, onCopy, onClose }`. `result` es `baseResult(...)`, y `options` e `ideas`, `baseOptions(...)` y `baseIdeas(...)` (`ui/src/map/base-tool.mjs`).
 - `HereToolPanel` (`map/HereToolPanel.jsx`): `{ tool, result, dim, markers, saving, onHere(punto, dim), onClear, onDest(marker | null), onWait, onFocus, onSaveMarker, onDied, onClose }`. `result` es `hereResult(...)` (`ui/src/map/here-tool.mjs`). Los campos son de la dimensión que se ve y se aplican con Enter o "Actualizar", no al dejar de escribir.
+- `HereFromGame` (`map/HereFromGame.jsx`): lo que «Estoy aquí» lee de un mundo de esta PC (ADR 0033). Solo sale donde hay `localWorlds` y el mundo tiene su carpeta.
+- `MarkersToolPanel` (`map/MarkersToolPanel.jsx`): "Mis marcadores". La lista la arma `ui/src/map/marker-list.mjs`.
+- `RouteToolPanel` (`map/RouteToolPanel.jsx`): "Ruta de exploración". `result` es `routeResult(...)` (`ui/src/map/route-tool.mjs`), o `null` sin lugares.
 - `PortalsToolPanel` (`map/PortalsToolPanel.jsx`): `{ result, savingId, onShow(renglón), onSaveFix(renglón), onAddPortal, onClose }`. `result` es `portalsResult(...)` (`ui/src/map/portals-tool.mjs`), o `null` si no hay portales marcados.
 - `ToolPointFields` (`map/ToolPointFields.jsx`): `{ point, onType(punto | null), describedBy }`. Los campos X y Z de un punto, en bloques de la superficie (en "Lo más cercano", de la dimensión que se ve); avisa al dejar de escribir, con Enter o al salir del campo.
 - `MapSheet` (`map/MapSheet.jsx`): `{ layout, … }`. El envoltorio del panel en `sheet` y `drawer`. En el teléfono, al enfocar un campo de texto sube completo.

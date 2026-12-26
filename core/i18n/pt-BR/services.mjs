@@ -289,6 +289,9 @@ export default {
   "level.dat no empieza con un compound NBT": "level.dat não começa com um compound NBT",
   "level.dat sin RandomSeed": "level.dat sem RandomSeed",
 
+  // core/worlds/player.mjs
+  "No se entendió dónde te quedaste en este mundo.": "Não deu para entender onde você parou neste mundo.",
+
   // platform/desktop/backups.mjs
   "la copia quedó dañada": "a cópia ficou danificada",
   "Ese respaldo no es válido": "Esse backup não é válido",
@@ -324,6 +327,7 @@ export default {
   "En esa carpeta hay varios mundos. Elige la carpeta de uno.": "Há vários mundos nessa pasta. Escolha a pasta de um só.",
   "Esa carpeta no es de un mundo de Bedrock. Elige la que tiene adentro «db» y «level.dat».": "Essa pasta não é de um mundo do Bedrock. Escolha a que tem “db” e “level.dat” dentro.",
   "Este mundo se guardó con una versión muy vieja del juego. Ábrelo una vez en Minecraft para que se actualice y prueba otra vez.": "Este mundo foi salvo com uma versão muito antiga do jogo. Abra uma vez no Minecraft para ele se atualizar e tente de novo.",
+  "No se pudo leer este mundo. Si lo tienes abierto en Minecraft, ciérralo y prueba otra vez.": "Não foi possível ler este mundo. Se ele estiver aberto no Minecraft, feche e tente de novo.",
 
   // platform/desktop/real-map/reading.mjs
   "Falta la carpeta o el archivo del mundo": "Falta a pasta ou o arquivo do mundo",
@@ -436,4 +440,27 @@ export default {
   "El dispositivo no tiene espacio, y la app necesita un poco para abrir tus datos. No se borró nada: libera espacio y toca «Reintentar».": "O dispositivo está sem espaço, e o app precisa de um pouco para abrir seus dados. Nada foi apagado: libere espaço e toque em “Tentar de novo”.",
   "El navegador cerró el acceso a tus datos y no se pudieron volver a abrir. No se borró nada: cierra Bedrock Atlas por completo y ábrela otra vez.": "O navegador fechou o acesso aos seus dados e não foi possível abri-los de novo. Nada foi apagado: feche o Bedrock Atlas por completo e abra de novo.",
   "El navegador cerró un momento el acceso a tus datos y esto quizá no se guardó. Ya se abrieron otra vez: revisa y vuelve a intentarlo.": "O navegador fechou por um momento o acesso aos seus dados e talvez isto não tenha sido salvo. Eles já foram abertos de novo: confira e tente outra vez.",
+
+  // ui/src/screens/seeds/SeedFinder.jsx
+  "Copiar la semilla {seed}": "Copiar a seed {seed}",
+  "Agregar la semilla {seed} y ver su mapa": "Adicionar a seed {seed} e ver seu mapa",
+  "Buscando… {n} encontrada de {checked} revisadas.": "Procurando… {n} encontrada de {checked} testadas.",
+  "Buscando… {n} encontradas de {checked} revisadas.": "Procurando… {n} encontradas de {checked} testadas.",
+  "Buscando… {checked} semillas revisadas.": "Procurando… {checked} seeds testadas.",
+  "{n} semilla encontrada de {checked} revisadas. Primero, las que tienen todo más cerca.": "{n} seed encontrada de {checked} testadas. Primeiro, as que têm tudo mais perto.",
+  "{n} semillas encontradas de {checked} revisadas. Primero, las que tienen todo más cerca.": "{n} seeds encontradas de {checked} testadas. Primeiro, as que têm tudo mais perto.",
+  "Ninguna de {checked} semillas tiene todo eso tan cerca. Pide menos cosas, o más lejos del spawn.": "Nenhuma das {checked} seeds tem tudo isso tão perto. Peça menos coisas, ou mais longe do spawn.",
+  "Búsqueda detenida: {checked} semillas revisadas.": "Busca parada: {checked} seeds testadas.",
+  "Di qué quieres cerca del spawn, donde empieza tu mundo, y pruebo semillas hasta encontrar algunas. Todo se calcula en este dispositivo, sin internet.": "Diga o que quer perto do spawn, onde seu mundo começa, e eu testo seeds até encontrar algumas. Tudo é calculado neste dispositivo, sem internet.",
+  "Qué quieres cerca del spawn": "O que você quer perto do spawn",
+  "Bloques desde el spawn, como mucho": "Blocos desde o spawn, no máximo",
+  "Detener": "Parar",
+  "Buscar más": "Procurar mais",
+  "Aquí solo sale lo de la superficie: prueba con otro nombre.": "Aqui só aparece o que é da Superfície: tente outro nome.",
+  "Se pueden pedir hasta {max} cosas a la vez.": "Dá para pedir até {max} coisas de uma vez.",
+  "Semillas encontradas": "Seeds encontradas",
+  "Cambiaste lo que pides: toca «Buscar» para buscar otra vez.": "Você mudou o que pede: toque em “Buscar” para procurar de novo.",
+  "Semilla {seed} copiada": "Seed {seed} copiada",
+  "El spawn y el terreno son aproximados: en el juego puedes aparecer a unos bloques de donde dice el mapa. Las semillas sirven para la versión {version}, a {near} o menos del spawn.": "O spawn e o terreno são aproximados: no jogo você pode aparecer a alguns blocos de onde o mapa diz. As seeds servem para a versão {version}, a {near} ou menos do spawn.",
+  "Aquí salen las semillas. Son números cortos, fáciles de escribir en cualquier plataforma.": "As seeds aparecem aqui. São números curtos, fáceis de digitar em qualquer plataforma.",
 };

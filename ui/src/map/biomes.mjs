@@ -113,6 +113,57 @@ export function biomeLabel(id) {
   return BIOMES()[id]?.label ?? id;
 }
 
+/**
+ * Los nombres de antes de la 1.18, con el que tienen ahora: el juego los cambió de nombre o los juntó con
+ * otro bioma ("desert_hills" es desierto). El mapa de una versión vieja y los mundos convertidos los traen.
+ * @type {Record<string, string>}
+ */
+const OLD_NAMES = {
+  mountains: 'windswept_hills',
+  mountain_edge: 'windswept_hills',
+  wooded_mountains: 'windswept_forest',
+  gravelly_mountains: 'windswept_gravelly_hills',
+  modified_gravelly_mountains: 'windswept_gravelly_hills',
+  snowy_mountains: 'snowy_plains',
+  mushroom_field_shore: 'mushroom_fields',
+  desert_hills: 'desert',
+  desert_lakes: 'desert',
+  wooded_hills: 'forest',
+  taiga_hills: 'taiga',
+  taiga_mountains: 'taiga',
+  snowy_taiga_hills: 'snowy_taiga',
+  snowy_taiga_mountains: 'snowy_taiga',
+  giant_tree_taiga: 'old_growth_pine_taiga',
+  giant_tree_taiga_hills: 'old_growth_pine_taiga',
+  giant_spruce_taiga: 'old_growth_spruce_taiga',
+  giant_spruce_taiga_hills: 'old_growth_spruce_taiga',
+  jungle_hills: 'jungle',
+  modified_jungle: 'jungle',
+  jungle_edge: 'sparse_jungle',
+  modified_jungle_edge: 'sparse_jungle',
+  bamboo_jungle_hills: 'bamboo_jungle',
+  birch_forest_hills: 'birch_forest',
+  tall_birch_forest: 'old_growth_birch_forest',
+  tall_birch_hills: 'old_growth_birch_forest',
+  dark_forest_hills: 'dark_forest',
+  swamp_hills: 'swamp',
+  stone_shore: 'stony_shore',
+  shattered_savanna: 'windswept_savanna',
+  shattered_savanna_plateau: 'windswept_savanna',
+  badlands_plateau: 'badlands',
+  modified_badlands_plateau: 'badlands',
+  wooded_badlands_plateau: 'wooded_badlands',
+  modified_wooded_badlands_plateau: 'wooded_badlands',
+  deep_warm_ocean: 'warm_ocean',
+};
+
+/** El bioma de la tabla que le toca a un nombre del motor o del juego, o null si no lo conocemos. */
+export function shownBiome(name) {
+  if (!name) return null;
+  const id = OLD_NAMES[name] ?? name;
+  return Object.hasOwn(BIOMES(), id) ? id : null;
+}
+
 /** Altura a la que se busca un bioma. */
 export function biomeSearchY(id) {
   const b = BIOMES()[id];
@@ -131,4 +182,20 @@ export function biomesFor(dim, genVersion) {
     const b = BIOMES()[id];
     return b.dim === dim && (!b.since || compareVersions(genVersion, b.since) >= 0);
   });
+}
+
+/** Los que cambiaron de nombre en la 1.18 o que antes solo se veían a la altura del mapa. */
+const DRAWN_BEFORE_118 = new Set([...Object.values(OLD_NAMES), 'river', 'frozen_river', 'beach', 'snowy_beach', 'lukewarm_ocean', 'deep_lukewarm_ocean', 'cold_ocean', 'deep_cold_ocean', 'frozen_ocean', 'deep_frozen_ocean']);
+
+/**
+ * Biomas que el mapa puede pintar en una dimensión: los que se pueden buscar y, en una versión de antes de la
+ * 1.18, también los que ahí tenían otro nombre. Primero los que se ven desde arriba y al final los de cueva.
+ * @param {Dim} dim
+ * @param {string} genVersion
+ * @returns {string[]}
+ */
+export function drawnBiomes(dim, genVersion) {
+  const found = new Set(biomesFor(dim, genVersion));
+  const old = compareVersions(genVersion, '1.18') < 0;
+  return Object.keys(BIOMES()).filter((id) => found.has(id) || (old && BIOMES()[id].dim === dim && DRAWN_BEFORE_118.has(id)));
 }

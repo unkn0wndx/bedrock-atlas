@@ -9,7 +9,7 @@
 // Se porta como la de verdad: valida con las mismas funciones (core/db) y platform/contract.test.mjs
 // corre las mismas pruebas contra las dos y la del teléfono.
 
-import { MOBILE_CAPABILITIES } from '../../../core/api/capabilities.mjs';
+import { MOBILE_CAPABILITIES, WEB_CAPABILITIES } from '../../../core/api/capabilities.mjs';
 import { STRUCTURE_STATUS } from '../../../core/api/contract.mjs';
 import { backupDeviceTag, backupsToRotate, compareNewestFirst, formatBackupName, isOwnBackup, parseBackupName } from '../../../core/backup/index.mjs';
 import { parseMarker, parseMarkerIds, parseMarkerPatch, parseMarkers } from '../../../core/db/markers.mjs';
@@ -86,6 +86,7 @@ const FULL_PATH = /^([a-z]:[\\/]|\\\\|\/)/i;
 export const SAMPLE_CASES = Object.freeze({
   'sin-carpeta': { missingBackupFolder: true },
   telefono: { phone: true },
+  web: { web: true }, // también lee un enlace compartido: ?ejemplo=web#seed=…
 });
 
 /**
@@ -349,6 +350,7 @@ export function createMockAtlas(options = {}) {
           newestGenVersion: versions[versions.length - 1] ?? DEFAULT_NEWEST_GEN,
           dataDir: options.dataDir ?? '(en memoria: datos de ejemplo)',
           ...(options.phone && { platform: 'android', capabilities: { ...MOBILE_CAPABILITIES, googleDrive: true }, dataProtected: false }),
+          ...(options.web && { platform: 'web', capabilities: WEB_CAPABILITIES }),
         };
       },
       async showInFolder() {
@@ -390,6 +392,11 @@ export function createMockAtlas(options = {}) {
           if (w && read && (!w.gameVersion || compareVersions(read, w.gameVersion) > 0)) w.gameVersion = read;
         }
         return clone(state.detected.map((d) => ({ ...d, sizeBytes: sizes ? d.sizeBytes : 0, alreadyAdded: Boolean(mine(d)) })));
+      },
+
+      async player(id) {
+        const w = state.worlds.find((x) => x.id === id);
+        return w?.sourceFolder ? { ...clone(SAMPLE_PLAYER), savedAt: w.lastOpenedAt ?? w.createdAt } : null;
       },
 
       async add(input) {
@@ -657,6 +664,14 @@ export function createMockAtlas(options = {}) {
         const current = state.markers[i];
         if (Object.keys(changes).length) state.markers[i] = { ...current, ...changes, updatedAt: nowIso(current.updatedAt) };
         return clone(state.markers[i]);
+      },
+
+      async updateMany(ids, patch) {
+        const list = parseMarkerIds(ids).filter((id) => state.markers.some((m) => m.id === id));
+        const changes = parseMarkerPatch(patch);
+        const done = [];
+        for (const id of list) done.push(await this.update(id, changes));
+        return done;
       },
 
       async remove(id) {
@@ -936,6 +951,9 @@ function at(base, { days = 0, hours = 0, minutes = 0, clock } = {}) {
   }
   return d.toISOString();
 }
+
+/** Dónde se quedó el jugador en los mundos de ejemplo que están en la PC. */
+const SAMPLE_PLAYER = { dim: 'overworld', x: 214, y: 71, z: -138, bed: { dim: 'overworld', x: 96, y: 66, z: -52 } };
 
 function sampleState(base) {
   const worlds = [

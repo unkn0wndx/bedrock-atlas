@@ -54,7 +54,7 @@ export const SEA = 'any_ocean';
 export const NEAR_CHOICES = Object.freeze([250, 500, 1000]);
 
 /** Que existan depende de la altura del terreno, que el motor solo aproxima (AGENTS.md). */
-const TERRAIN_TYPES = Object.freeze(['desert_pyramid', 'jungle_pyramid', 'mansion']);
+export const TERRAIN_TYPES = Object.freeze(['desert_pyramid', 'jungle_pyramid', 'mansion']);
 
 const structure = (id) => ({ kind: /** @type {const} */ ('structure'), id });
 const biome = (id) => ({ kind: /** @type {const} */ ('biome'), id });

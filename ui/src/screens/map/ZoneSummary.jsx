@@ -74,12 +74,13 @@ function TypeRow({ type, label, count, on, open, onToggleOpen, onToggleVisible, 
  *   center: { x: number, z: number }|null,
  *   selectedKey: string|null,
  *   onPick: (item: import('../../map/marks.mjs').StructureItem) => void,
+ *   onAllMarkers?: () => void,
  *   children: import('react').ReactNode,
  * }} props
  *   selectedKey: la estructura elegida (StructureItem.key). onPick: ir a una de la lista.
  *   typeFilter.onlyMarked: un mundo hecho a mano, donde solo se ven las que ya marcaste.
  */
-export default function ZoneSummary({ items, markers, typeFilter, statusFiltered, center, selectedKey, onPick, children }) {
+export default function ZoneSummary({ items, markers, typeFilter, statusFiltered, center, selectedKey, onPick, onAllMarkers, children }) {
   const titleId = useId();
   const titleRef = useRef(null);
   // Tipos que ocultaste desde aquí, con cuántos había (para que no cambien de lugar).
@@ -203,6 +204,13 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
             </li>
           ))}
         </ul>
+      )}
+
+      {onAllMarkers && (
+        <button type="button" className="map-btn-secondary map-zone-all" onClick={onAllMarkers}>
+          <Icon name="pin" size={18} />
+          {t('Ver todos mis marcadores')}
+        </button>
       )}
 
       {far.length > 0 && (

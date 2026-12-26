@@ -46,6 +46,7 @@ export const CONTROL_GROUPS = perLanguage(() => Object.freeze([
       { keys: [t('Enter||tecla')], does: t('En el buscador, abre el primer resultado') },
       { keys: ['↓', '↑'], does: t('En el buscador, recorren los resultados') },
       { keys: [t('Esc')], does: t('Borra lo que buscaste') },
+      { keys: [t('Ctrl'), 'F'], does: t('Lleva al buscador') },
     ],
   },
   {
@@ -58,6 +59,7 @@ export const CONTROL_GROUPS = perLanguage(() => Object.freeze([
       { keys: [t('Inicio')], does: t('Centra el spawn (en algunos teclados dice Home)') },
       { keys: [t('Enter||tecla')], does: t('Pone el centro del mapa si una herramienta espera un punto') },
       { keys: [t('Esc')], does: t('Cierra el menú o la herramienta, o quita lo elegido') },
+      { keys: [t('Ctrl'), 'F'], does: t('Lleva al buscador del mapa') },
     ],
   },
   {

@@ -159,6 +159,25 @@ export const UI_ICONS = {
     '...kkddbk.......',
     '.....kkk........',
   ]),
+  // Un letrero con dos flechas.
+  route: art('DBBD86 C69D64 B7925D 92744A 6B4A2A 8F6E45 4A2A14 2E1C0E', [
+    '.......fg.......',
+    '..hhhhhhhhhhh...',
+    '.haababbaabbch..',
+    '.habbcbbcbbccdh.',
+    '.hbccbccbccbcddh',
+    '.hcccdccdccddeh.',
+    '.hddedddeddeeh..',
+    '..hhhhhfghhhh...',
+    '...hhhhfghhhhh..',
+    '..haababbaabbch.',
+    '.habbcbbcbbccdh.',
+    'hbccbccbccbcddh.',
+    '.hccdccdccddeeh.',
+    '..hddeddeddeeeh.',
+    '...hhhhfghhhhh..',
+    '......hfgh......',
+  ]),
   // Una regla.
   measure: art('FFE79A F0BE45 A8741C 6B4310 403A27 39270A', [
     '..........fcf...',

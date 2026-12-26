@@ -6,8 +6,10 @@
 
 import { DIM, compareVersions } from '../../../engine/index.mjs';
 import { baseCells, baseSpots } from './base-scan.mjs';
+import { packBiomes } from './biome-cells.mjs';
 import { biomeCells, biomeSpot } from './biome-scan.mjs';
 import { buildPalette, paintIds } from './palette.mjs';
+import { scanSeeds } from './seed-scan.mjs';
 import { coastBorder, coastKinds, fixCoasts, innerHeights, shade } from './terrain.mjs';
 import { TILE_CELLS, tileCellOrigin } from './view.mjs';
 
@@ -156,10 +158,19 @@ export function createMapService(engine, { maxGenerators = 6 } = {}) {
     },
     tile({ world, dim, scale, tx, tz, terrain = false }) {
       const g = gen(world, dim);
-      const { pixels, width, height, heights } = terrain
+      const { ids, pixels, width, height, heights } = terrain
         ? renderTerrainTile(g, palette, kindsOf(world.genVersion), { scale, tx, tz })
         : { ...renderBiomeTile(g, palette, { scale, tx, tz }), heights: null };
-      return { result: { pixels, width, height, heights }, transfer: heights ? [pixels.buffer, heights.buffer] : [pixels.buffer] };
+      const biomes = packBiomes(ids, (id) => engine.biomeName(world.genVersion, id));
+      const transfer = [pixels.buffer, biomes.cells.buffer];
+      return { result: { pixels, width, height, heights, biomes }, transfer: heights ? [...transfer, heights.buffer] : transfer };
+    },
+    /** Los biomas de un cuadro a otra altura, para resaltar uno de cueva. */
+    biomesAt({ world, dim, scale, tx, tz, y }) {
+      const o = tileCellOrigin(tx, tz);
+      const ids = gen(world, dim).biomes({ scale, x: o.x, z: o.z, w: TILE_CELLS, h: TILE_CELLS, y });
+      const biomes = packBiomes(ids, (id) => engine.biomeName(world.genVersion, id));
+      return { result: biomes, transfer: [biomes.cells.buffer] };
     },
     /** Una imagen fija de biomas (image-areas.mjs): x0 y z0 en bloques, el tamaño en píxeles. */
     image({ world, dim, x0, z0, width, height, scale }) {
@@ -209,6 +220,13 @@ export function createMapService(engine, { maxGenerators = 6 } = {}) {
       const list = wishes.map((w) => (w.points ? w : { ...w, ids: idsOf(world.genVersion, w.biomes) }));
       const found = baseSpots(gen(world, dim), { ...args, wishes: list, water: waterOf(world.genVersion) });
       return { ...found, spots: found.spots.map((s) => ({ ...s, biome: engine.biomeName(world.genVersion, s.biome) })) };
+    },
+    /** Prueba semillas para "Buscar una semilla" (seed-scan.mjs). */
+    seedScan({ genVersion, wishes, ...args }) {
+      return scanSeeds((seed) => engine.world({ version: genVersion, seed, dim: DIM_IDS.overworld }), {
+        ...args,
+        wishes: wishes.map((w) => (w.kind === 'biome' ? { ...w, ids: idsOf(genVersion, w.biomes) } : w)),
+      });
     },
     /** Color de cada bioma en el mapa: { cherry_grove: '#c98fb0', … }. */
     biomeColors({ genVersion, biomes }) {

@@ -72,7 +72,9 @@ The tools are on the map, under the wrench button, and some also with a right cl
 
 - **Nearest**: the closest village, cherry grove or anything else you look for, with its distance and direction.
 - **Where to build my base**: ask for what you want nearby, such as a village by the sea, and get the best spots, with the distance to each thing.
-- **I'm here**: type your X and Z, choose where you are going, and it tells you how far and which way. **I died here** saves the spot so you can go back for your things.
+- **I'm here**: type your X and Z, choose where you are going, and it tells you how far and which way. In a world from your PC, it reads where you left off and where your bed is. **I died here** saves the spot so you can go back for your things.
+- **Exploration route**: pick several places, or everything you have not checked yet, and get the order that makes you walk the least.
+- **My markers**: all of them in one list, to find one or to change several at once.
 - **Nether shortcut**: where to build each portal, where you come out and how many blocks you save.
 - **Check my portals**: where each portal you marked leads, which ones are crossed and where to put a missing one.
 - **Nearest slime chunk** and **measure distance**.
@@ -104,6 +106,7 @@ Made for Bedrock Edition and adjusted to the version of your world:
 
 - **Automatic backups (Windows):** daily by default, to the folder you choose. If the PC has OneDrive, it uses that folder. It keeps the last 30 copies, and you can restore any of them, also on another PC.
 - **One world in a file (Windows and web):** export a world to an `.atlas.json` file and share it with a friend, who can merge it with theirs without losing anything.
+- **A map in a link:** share your map, or one place on it, with a link that opens in any browser. It carries the seed, not your notes or markers.
 - **PC and phone with the same data:** in *Settings → Sync*, tap *Connect with Google* and use the same account on both. If you prefer another cloud, choose the same shared folder on both instead, for example one from OneDrive. Worlds with their real map, markers and checked structures travel between them, and so does what you delete.
 
 This covers what you write down in the app, not your Minecraft worlds themselves.
@@ -112,6 +115,7 @@ This covers what you write down in the app, not your Minecraft worlds themselves
 
 - **On this PC:** the app finds the worlds saved by the game and reads their name, seed and version.
 - **On a console or phone:** type the seed, which the game shows when you edit the world, and the game version. If you created the world with a text seed, the app converts it to the number the game uses.
+- **For a new world:** ask for what you want near the spawn, such as a village by the sea, and the app tries seeds until it finds some.
 
 Each world stays pinned to the version its map is calculated with: updating the app or the game does not change your map without asking.
 

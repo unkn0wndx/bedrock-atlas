@@ -1,7 +1,7 @@
 // Filtros del mapa: un botón arriba a la izquierda ("Filtros · 14 de 18 tipos") que
 // abre un panel con el estilo del mapa (MapStylePicker), un botón por tipo de estructura de esta
 // dimensión (ícono y nombre) y otros para mis marcadores, el spawn, los chunks de slimes y la
-// cuadrícula. En un mundo hecho a mano, uno más prende las estructuras que se calculan con la semilla.
+// cuadrícula. También resalta un bioma (BiomePicker). En un mundo hecho a mano, uno más prende las estructuras que se calculan con la semilla.
 // El panel no tapa el mapa todo el tiempo: se cierra con Esc, con la X, tocando afuera o con
 // el botón Atrás del teléfono. Estilos en map-filters.css.
 
@@ -57,18 +57,21 @@ export function ToggleTile({ icon, label, on, hint, count, title, warn, onClick,
  *   extras: { key: string, label: string, on: boolean, icon: import('react').ReactNode, hint?: string|null, onToggle: () => void }[],
  *   gridOn?: boolean,
  *   stylePicker?: import('react').ReactNode,
+ *   biomePicker?: import('react').ReactNode,
+ *   chip?: import('react').ReactNode,
  *   seed?: { on: boolean, onToggle: () => void }|null,
  *   emptyHint?: ReturnType<typeof import('../../map/type-filter.mjs').emptyViewHint>|null,
  *   onFind?: (type: string) => void,
  *   openKey?: number,
  * }} props
  * openKey: al subir, abre el panel (lo pide otra pantalla: map-intent.mjs).
+ * chip: lo que va junto al botón aunque el panel esté cerrado (el bioma que se resalta).
  * seed: en un mundo hecho a mano, si se ven las estructuras que se calculan con la semilla.
  * emptyHint: qué hacer si no hay ninguna estructura a la vista (se dice junto al botón).
  * onFind: busca el más cercano de un tipo.
  * Con la cuadrícula prendida (gridOn) el botón se corre para no tapar sus etiquetas.
  */
-export default function StructureFilter({ sections, enabled, farTypes, onToggleType, onShowAll, onHideAll, extras, gridOn = false, stylePicker = null, seed = null, emptyHint = null, onFind, openKey = 0 }) {
+export default function StructureFilter({ sections, enabled, farTypes, onToggleType, onShowAll, onHideAll, extras, gridOn = false, stylePicker = null, biomePicker = null, chip = null, seed = null, emptyHint = null, onFind, openKey = 0 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const buttonRef = useRef(null);
@@ -135,6 +138,7 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
             </span>
           )}
         </button>
+        {!open && chip}
         {(anyFar || emptyHint) && !open && (
           <span className="map-filter-hint" role="status">
             {anyFar ? t('Acércate para ver más estructuras') : emptyHint.text}
@@ -157,6 +161,7 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
           </div>
 
           {stylePicker}
+          {biomePicker}
 
           {seed && (
             <ToggleTile

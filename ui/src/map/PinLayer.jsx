@@ -65,6 +65,7 @@ const StructurePin = memo(
         data-far={far ? 'true' : undefined}
         data-x={item.x}
         data-z={item.z}
+        data-grouped={group ? 'true' : undefined}
         onClick={(e) => onTap(object, e)}
       >
         <PinImage look={{ ...lookOf(object), far, selected }} />

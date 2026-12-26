@@ -31,7 +31,7 @@ function cleanPlace(p) {
 /** @returns {Destination|null} */
 function cleanDest(d) {
   const p = cleanPlace(d);
-  return p && { ...p, markerId: text(d.markerId), type: text(d.type), death: d.death === true };
+  return p && { ...p, markerId: text(d.markerId), type: text(d.type), death: d.death === true, ...(d.bed === true ? { bed: true } : {}) };
 }
 
 /**

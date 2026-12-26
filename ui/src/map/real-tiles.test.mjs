@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { sampleRealMap } from '../api/mock-real-map.mjs';
 import { FAR_BLOCKS, NEAR_BLOCKS, createPainter, decodeNear, inflateTile, shrink } from '../../../core/real-map/index.mjs';
 import {
-  NO_HEIGHT, REAL_SCALES, blockHeight, createRealMapService, fillHoles, hasHoles, levelOf, pasteTile, pickRealScale, realCorners, realDrawList, realIsAt, realTileKey,
+  NO_HEIGHT, REAL_SCALES, blockBiome, blockHeight, createRealMapService, fillHoles, hasHoles, levelOf, pasteTile, pickRealScale, realCorners, realDrawList, realIsAt, realTileKey,
   realTileRect, realTilesIn, realTilesToAsk, spanOf,
 } from './real-tiles.mjs';
 
@@ -102,16 +102,25 @@ test('un cuadro que no se puede abrir da error y se puede volver a pedir', async
 });
 
 test('la altura de cada bloque, también con coordenadas negativas', async () => {
-  const { result } = await createRealMapService().handle('realHeights', { bytes: bytesOf('near', 1, 2) });
+  const { result } = await createRealMapService().handle('realGround', { bytes: bytesOf('near', 1, 2) });
   const { surface, heights } = decodeNear(await inflateTile(bytesOf('near', 1, 2), 'near'));
   const [x, z] = [17, 300];
   assert.ok(surface[z * 512 + x]);
-  assert.equal(blockHeight(result, 512 + x, 1024 + z), heights[(z + 1) * 513 + x + 1]);
+  assert.equal(blockHeight(result.heights, 512 + x, 1024 + z), heights[(z + 1) * 513 + x + 1]);
 
   const sparse = new Int16Array(512 * 512).fill(NO_HEIGHT);
   sparse[511 * 512 + 510] = 73; // el bloque -2, -1 de su cuadro
   assert.equal(blockHeight(sparse, -2, -1), 73);
   assert.equal(blockHeight(sparse, -1, -1), null, 'ahí no hay nada');
+});
+
+test('el bioma que guardó el juego en un bloque, también con coordenadas negativas', async () => {
+  const { result } = await createRealMapService().handle('realGround', { bytes: bytesOf('near', 1, 2) });
+  const { biomes } = decodeNear(await inflateTile(bytesOf('near', 1, 2), 'near'));
+  assert.equal(blockBiome(result.biomes, 512 + 17, 1024 + 300), biomes[75 * 128 + 4]);
+  const few = new Uint8Array(128 * 128);
+  few[127 * 128 + 126] = 9; // los bloques de -8 a -5 en X y de -4 a -1 en Z
+  assert.deepEqual([[-8, -4], [-5, -1], [-4, -1], [-9, -1]].map(([x, z]) => blockBiome(few, x, z)), [9, 9, 0, 0]);
 });
 
 test('un cuadro pegado en una imagen se recorta y no tapa con lo transparente', () => {

@@ -10,7 +10,7 @@
  * @typedef {'desktop'|'android'|'web'} AppPlatform  web: en el navegador o instalada desde él (ADR 0028)
  *
  * @typedef {object} Capabilities
- * @property {boolean} localWorlds    Buscar mundos del juego en esta PC (worlds.detectLocal).
+ * @property {boolean} localWorlds    Buscar mundos del juego en esta PC (worlds.detectLocal) y leer dónde te quedaste en ellos (worlds.player).
  * @property {boolean} worldFiles     Exportar e importar archivos .atlas.json (worlds.export, previewImport, import).
  * @property {boolean} backups        Respaldos en una carpeta (backups.*, ajuste backupFolder).
  * @property {boolean} fileDialogs    Diálogos para elegir carpetas y archivos (dialog.*).

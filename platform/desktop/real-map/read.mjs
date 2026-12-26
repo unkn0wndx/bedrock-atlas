@@ -10,6 +10,7 @@ import { Worker } from 'node:worker_threads';
 import { deflate as deflateCallback } from 'node:zlib';
 import { currentLanguage, t } from '../../../core/i18n/index.mjs';
 import { createAssembler } from '../../../core/real-map/index.mjs';
+import { readPlayer } from '../../../core/worlds/player.mjs';
 import { readWorld } from '../bedrock-worlds.mjs';
 import { readableReadError } from './world-db.mjs';
 import { unpackWorld } from './zip.mjs';
@@ -173,4 +174,28 @@ export async function checkWorldCopy(folder, { signal } = {}) {
     signal?.removeEventListener('abort', stop);
     await thread.stop();
   }
+}
+
+/**
+ * Dónde se quedó el jugador de esta PC la última vez que el juego guardó el mundo.
+ * @param {string} folder
+ * @returns {Promise<import('../../../core/api/contract.mjs').WorldPlayer|null>}  null si el mundo ya no está
+ *   en esa carpeta o todavía no guarda a nadie
+ */
+export async function readWorldPlayer(folder) {
+  const saved = await stat(join(folder, 'level.dat')).catch(() => null);
+  if (!saved || !(await stat(join(folder, 'db')).catch(() => null))) return null;
+  const read = async () => {
+    const thread = startThread(join(folder, 'db'));
+    try {
+      return await thread.ask('player');
+    } finally {
+      await thread.stop();
+    }
+  };
+  // El juego junta y borra archivos de la base mientras se juega: si pasó justo ahora, la segunda sale bien.
+  const bytes = await read().catch(read).catch((cause) => {
+    throw new Error(t('No se pudo leer este mundo. Si lo tienes abierto en Minecraft, ciérralo y prueba otra vez.'), { cause });
+  });
+  return bytes && { ...readPlayer(bytes), savedAt: saved.mtime.toISOString() };
 }

@@ -36,6 +36,10 @@ export function createPathGuard() {
         case 'worlds.previewImport':
         case 'worlds.import':
           return demand('open', args[0]);
+        case 'worlds.add':
+          // De esa carpeta se lee después dónde se quedó el jugador (worlds.player).
+          if (args[0]?.sourceFolder != null) demand('world', args[0].sourceFolder);
+          return;
         case 'realMaps.read':
           return demand(['world', 'folder', 'open'], args[0]);
         case 'app.showInFolder':

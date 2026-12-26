@@ -217,9 +217,45 @@ a:hover {
   overflow-wrap: anywhere;
 }
 
+/* En el botón, un renglón cada uno: con un nombre largo no crece. En la lista sale completo. */
+.world-switch .world-switch-name,
+.world-switch .world-switch-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .world-switch-meta {
   font-size: 12px;
   color: var(--muted);
+}
+
+/* La lista de mundos: con muchos se desplaza, y "Mis mundos" queda siempre a la vista. */
+.world-menu {
+  display: flex;
+  flex-direction: column;
+  width: min(320px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
+  box-sizing: border-box;
+}
+
+.world-menu-list {
+  flex: 0 1 auto;
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.world-menu [role='menuitemradio'] {
+  padding-block: 8px;
+}
+
+.world-menu [aria-checked='true'] {
+  background: var(--hover);
 }
 
 .nav-list {
@@ -1807,6 +1843,7 @@ textarea,
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+    white-space: normal;
     font-size: 11px;
     line-height: 1.25;
   }
@@ -1870,14 +1907,6 @@ textarea,
   .world-switch {
     flex: 1 1 120px;
     min-width: 0;
-  }
-
-  /* Un renglón cada uno: con los nombres largos de otros idiomas, la barra no crece. */
-  .world-switch-name,
-  .world-switch-meta {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .nav-list {

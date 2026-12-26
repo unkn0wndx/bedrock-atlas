@@ -39,9 +39,11 @@ export default {
   "Tu mapa": "Seu mapa",
   "Agregar mundo": "Adicionar mundo",
   "Mis mundos": "Meus mundos",
+  "Buscar una semilla": "Procurar uma seed",
   "Mapa real": "Mapa real",
   "Cambiar de mundo": "Trocar de mundo",
   "Copiar la semilla": "Copiar a seed",
+  "Compartir con un enlace": "Compartilhar com um link",
   "Respaldar ahora": "Fazer backup agora",
   "Listo": "Pronto",
   "Restaurar": "Restaurar",
@@ -111,10 +113,11 @@ export default {
   "Ver respaldos": "Ver backups",
 
   // ui/src/components/WorldSwitch.jsx
-  "Mundo actual:": "Mundo atual:",
   "versión sin anotar": "versão não anotada",
   "Sin mundo": "Sem mundo",
   "Agrega uno para ver su mapa": "Adicione um para ver o mapa",
+  "Mundo actual:": "Mundo atual:",
+  "Ir a Mis mundos": "Ir para Meus mundos",
 
   // ui/src/components/backup-status.js
   "El último que se guardó bien: {when}.": "O último salvo com sucesso: {when}.",
@@ -218,6 +221,9 @@ export default {
   // ui/src/main.jsx
   "A la app le falta la parte que los lee. No se borró nada. Cierra Bedrock Atlas y ábrelo otra vez; si sigue igual, instálalo de nuevo sin quitar el que tienes.": "Falta ao app a parte que lê esses dados. Nada foi apagado. Feche o Bedrock Atlas e abra de novo; se continuar igual, instale outra vez sem remover o que você já tem.",
 
+  // ui/src/map/map-tools.mjs
+  "Compartir este lugar": "Compartilhar este lugar",
+
   // ui/src/map/measure.mjs
   "En la superficie": "Na Superfície",
 
@@ -319,7 +325,6 @@ export default {
   "Bedrock Atlas {version}": "Bedrock Atlas {version}",
   "Se guardan solo en este navegador, en este dispositivo. Si borras los datos del sitio o quitas la app, se pierden. Guarda de vez en cuando una copia de cada mundo con «Exportar a un archivo», en Mis mundos.": "Ficam só neste navegador, neste dispositivo. Se você apagar os dados do site ou remover o app, eles se perdem. De vez em quando, salve uma cópia de cada mundo com “Exportar para um arquivo”, em Meus mundos.",
   "El navegador no prometió conservarlos: podría borrarlos si falta espacio o si pasas mucho tiempo sin abrir la app.": "O navegador não prometeu conservá-los: pode apagá-los se faltar espaço ou se você passar muito tempo sem abrir o app.",
-  "Ir a Mis mundos": "Ir para Meus mundos",
   "Instalarla": "Instalar",
   "Actualizaciones": "Atualizações",
   "Versión": "Versão",
@@ -358,6 +363,7 @@ export default {
   "Abrir mapa": "Abrir mapa",
   "Agregar mundo con su semilla": "Adicionar mundo com a seed",
   "Juegues donde juegues: PC, Xbox, PlayStation, Nintendo Switch o teléfono.": "Onde quer que você jogue: PC, Xbox, PlayStation, Nintendo Switch ou celular.",
+  "Para un mundo nuevo: di qué quieres cerca del spawn, como una aldea junto al mar.": "Para um mundo novo: diga o que quer perto do spawn, como uma vila à beira-mar.",
   "Traer mis mundos de la PC": "Trazer meus mundos do PC",
   "Si ya usas Bedrock Atlas en la PC: llegan con sus marcas y marcadores. Se configura en Ajustes, en Sincronización.": "Se você já usa o Bedrock Atlas no PC: eles chegam com as marcações e marcadores. Configure em Configurações, em Sincronização.",
   "Con el archivo .atlas.json que exportaste en la PC o guardaste como copia. Llega con sus marcas y marcadores.": "Com o arquivo .atlas.json que você exportou no PC ou salvou como cópia. Ele chega com suas marcas e marcadores.",
@@ -424,6 +430,7 @@ export default {
   "En el juego, en cualquier plataforma: Editar mundo → Juego → Semilla. Puede ser negativa (con el signo -), o el texto que escribiste al crear el mundo.": "No jogo, em qualquer plataforma: Editar mundo → Jogo → Seed. Pode ser negativa (com o sinal -), ou o texto que você digitou ao criar o mundo.",
   "La semilla de texto «{text}» equivale a {seed}. Si el mundo se creó antes de la versión 1.18.30, mejor copia el número que muestra el juego.": "A seed de texto “{text}” equivale a {seed}. Se o mundo foi criado antes da versão 1.18.30, é melhor copiar o número que o jogo mostra.",
   "Se usa el número {seed}, sin los separadores de miles.": "É usado o número {seed}, sem os separadores de milhar.",
+  "¿Todavía no creas el mundo?": "Ainda não criou o mundo?",
   "Aparece en la pantalla de inicio del juego, abajo a la derecha.": "Aparece na tela inicial do jogo, embaixo à direita.",
   "No se pudo agregar el mundo: {error}": "Não foi possível adicionar o mundo: {error}",
   "Cancelar": "Cancelar",
@@ -599,6 +606,35 @@ export default {
   "Restaurando…": "Restaurando…",
   "Restaurar respaldo": "Restaurar backup",
 
+  // ui/src/screens/dialogs/ShareDialog.jsx
+  "Compartir el mapa": "Compartilhar o mapa",
+  "Quien abra el enlace ve este mapa en su navegador, sin instalar nada.": "Quem abrir o link vê este mapa no navegador, sem instalar nada.",
+  "Generación del mapa": "Geração do mapa",
+  "Lugar": "Lugar",
+  "Enlace": "Link",
+  "Con la semilla se puede ver todo el mapa de tu mundo, no solo este lugar. El enlace no lleva tus demás marcadores ni lo que revisaste.": "Com a seed dá para ver o mapa inteiro do seu mundo, não só este lugar. O link não leva seus outros marcadores nem o que você conferiu.",
+  "Con la semilla se puede ver todo el mapa de tu mundo. El enlace no lleva tus marcadores ni lo que revisaste.": "Com a seed dá para ver o mapa inteiro do seu mundo. O link não leva seus marcadores nem o que você conferiu.",
+  "Enlace copiado.": "Link copiado.",
+  "No se pudo copiar. El enlace quedó seleccionado: cópialo tú.": "Não foi possível copiar. O link ficou selecionado: copie você.",
+  "Copiado": "Copiado",
+  "Copiar enlace": "Copiar link",
+  "Compartir…": "Compartilhar…",
+
+  // ui/src/screens/dialogs/SharedWorldDialog.jsx
+  "Agregar esta semilla": "Adicionar esta seed",
+  "Te compartieron un mapa": "Compartilharam um mapa com você",
+  "Se agrega a Mis mundos para que veas todo su mapa. En el juego, crea un mundo con esta semilla y saldrá igual.": "Ela vai para Meus mundos para você ver o mapa inteiro. No jogo, crie um mundo com esta seed e ele sairá igual.",
+  "Se agrega a tus mundos para que lo veas y anotes lo que quieras. Nadie más ve lo que anotes.": "Ele vai para os seus mundos para você ver e anotar o que quiser. Ninguém mais vê o que você anotar.",
+  "Este enlace no está completo": "Este link não está completo",
+  "Le falta la semilla o la versión, o llegó cortado. Pide que te lo manden otra vez y cópialo entero.": "Falta a seed ou a versão, ou ele chegou cortado. Peça para mandarem de novo e copie inteiro.",
+  "Entendido": "Entendi",
+  "Mundo nuevo": "Mundo novo",
+  "Mundo compartido": "Mundo compartilhado",
+  "Este mapa usa la generación {genVersion}, que esta versión de la app todavía no conoce. Actualiza la app y abre el enlace otra vez.": "Este mapa usa a geração {genVersion}, que esta versão do app ainda não conhece. Atualize o app e abra o link de novo.",
+  "Ya tienes «{name}» con esta semilla, pero con la generación {genVersion}: este se agrega aparte.": "Você já tem “{name}” com esta seed, mas com a geração {genVersion}: este é adicionado à parte.",
+  "Ahora no": "Agora não",
+  "Agregar y ver el mapa": "Adicionar e ver o mapa",
+
   // ui/src/screens/dialogs/WorldFields.jsx
   "¿Dónde juegas?": "Onde você joga?",
   "Versión del juego": "Versão do jogo",
@@ -672,7 +708,6 @@ export default {
   "Si le falta espacio, el sistema podría borrarlo. Conecta tu cuenta de Google y queda una copia fuera.": "Se faltar espaço, o sistema pode apagar tudo. Conecte sua conta do Google e fica uma cópia fora dele.",
   "Si le falta espacio, el sistema podría borrarlo. Enciende la sincronización y queda una copia fuera.": "Se faltar espaço, o sistema pode apagar tudo. Ligue a sincronização e fica uma cópia fora dele.",
   "Ir a Sincronización": "Ir para Sincronização",
-  "Ahora no": "Agora não",
 
   // ui/src/screens/home/FirstWorld.jsx
   "No se pudo agregar: {message}": "Não foi possível adicionar: {message}",
@@ -736,7 +771,6 @@ export default {
 
   // ui/src/screens/home/WebNotices.jsx
   "Agrégala a tu pantalla de inicio": "Adicione à sua Tela de Início",
-  "Entendido": "Entendi",
   "Hay cambios sin copia": "Há mudanças sem cópia",
   "Guarda una copia de este mundo": "Salve uma cópia deste mundo",
   "Lo que anotas solo está en este navegador. Guarda un archivo en otro lado, como Archivos o tu correo: si algo se borra, lo traes con «Importar mundo».": "O que você anota só está neste navegador. Salve um arquivo em outro lugar, como Arquivos ou seu e-mail: se algo for apagado, traga de volta com “Importar mundo”.",

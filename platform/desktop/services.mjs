@@ -151,6 +151,7 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  *   google?: { connect: () => Promise<boolean>, getToken: (options?: { rejected?: string }) => Promise<string>, forget: () => Promise<void>, fetch?: typeof globalThis.fetch }|null,
  *   readWorldCopy?: typeof import('./real-map/read.mjs').readWorldCopy|null,
  *   checkWorldCopy?: typeof import('./real-map/read.mjs').checkWorldCopy|null,
+ *   readWorldPlayer?: typeof import('./real-map/read.mjs').readWorldPlayer|null,
  *   checkTiming?: Parameters<typeof createCopyChecks>[1],
  * }} options
  *   - dataDir: carpeta de datos de la app (en Electron, `app.getPath('userData')`). Ahí vive atlas.db.
@@ -162,7 +163,7 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  *   - syncTiming: tiempos de la sincronización en segundo plano (para pruebas).
  *   - backupTiming: tiempos de la revisión de respaldos con la app abierta (para pruebas).
  *   - google: el permiso para Google Drive (platform/desktop/google-auth.mjs); null: la app no trae sus credenciales.
- *   - readWorldCopy, checkWorldCopy: leen una copia de un mundo (para pruebas; por defecto, las de real-map/read.mjs).
+ *   - readWorldCopy, checkWorldCopy, readWorldPlayer: leen una copia de un mundo (para pruebas; por defecto, las de real-map/read.mjs).
  *   - checkTiming: cuánto se espera al comparar los mundos de la PC con su semilla (para pruebas).
  *   - ignoreDamage: abre aunque se sepa que una parte de la base está dañada (lo pidió el usuario).
  */
@@ -179,6 +180,7 @@ export async function createServices({
   google = null,
   readWorldCopy = null,
   checkWorldCopy = null,
+  readWorldPlayer = null,
   checkTiming = {},
 } = /** @type {any} */ ({})) {
   if (!dataDir) throw new Error(t('Falta la carpeta de datos de la app'));
@@ -902,6 +904,13 @@ export async function createServices({
         return found;
       },
 
+      player: async (id) => {
+        const folder = await exclusive(async () => r().worlds.get(id)?.sourceFolder ?? null);
+        if (!folder) return null;
+        const read = readWorldPlayer ?? (await import('./real-map/read.mjs')).readWorldPlayer; // fuera de la cola: lee del disco
+        return read(folder);
+      },
+
       add: (input) =>
         afterChange(exclusive(async () => {
           if (!isObject(input)) throw new Error(t('Mundo: faltan los datos'));
@@ -1003,6 +1012,7 @@ export async function createServices({
       create: (worldId, input) => afterChange(exclusive(async () => r().markers.create(worldId, input))),
       createMany: (worldId, inputs) => afterChange(exclusive(async () => r().markers.createMany(worldId, inputs))),
       update: (id, patch) => afterChange(exclusive(async () => r().markers.update(id, patch))),
+      updateMany: (ids, patch) => afterChange(exclusive(async () => r().markers.updateMany(ids, patch))),
       remove: (id) =>
         afterChange(exclusive(async () => {
           r().markers.remove(id);

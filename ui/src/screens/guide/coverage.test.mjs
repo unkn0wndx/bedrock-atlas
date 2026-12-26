@@ -37,7 +37,7 @@ const NOT_OURS = new Set(['Mostrar coordenadas', 'me morí', 'elytra']);
 const NEEDED = perLanguage(() => new Map([
   ...NAV_ITEMS().map((n) => [`screen:${n.id}`, `la pantalla "${n.label}"`]),
   ...MAP_TOOLS().map((t) => [`tool:${t.id}`, `la herramienta del mapa "${t.label}"`]),
-  ...Object.keys(DIM_LABELS()).flatMap((dim) => pointMenuItems(dim).map((m) => [`menu:${m.id}`, `la opción del menú del mapa "${m.label}"`])),
+  ...Object.keys(DIM_LABELS()).flatMap((dim) => pointMenuItems(dim, null, { biome: 'plains', share: true }).map((m) => [`menu:${m.id}`, `la opción del menú del mapa "${m.label}"`])),
   ...Object.keys(DEFAULT_SETTINGS).map((k) => [`setting:${k}`, `el ajuste "${k}"`]),
   ...CAPABILITY_KEYS.map((k) => [`cap:${k}`, `la capacidad "${k}"`]),
   ...GAME_GUIDES().map((g) => [`guide:${g.id}`, `la guía del juego "${g.title}"`]),

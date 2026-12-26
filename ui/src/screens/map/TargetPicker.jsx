@@ -43,11 +43,13 @@ export function TargetIcon({ target, colors }) {
  *   onCancel?: () => void,
  *   label?: string,
  *   takeFocus?: boolean,
+ *   hint?: string,
  * }} props
  *   colors: el color de cada bioma en el mapa. onCancel: Esc cuando ya había algo elegido.
  *   label: el nombre del campo. takeFocus: queda listo para escribir al abrirse.
+ *   hint: qué hacer si no hay nada con ese nombre.
  */
-export default function TargetPicker({ options, colors, dim, onPick, onCancel, label = t('Qué buscas'), takeFocus = true }) {
+export default function TargetPicker({ options, colors, dim, onPick, onCancel, label = t('Qué buscas'), takeFocus = true, hint = t('Prueba con otro nombre; si está en otra dimensión, cámbiala arriba del mapa.') }) {
   const id = useId();
   const [text, setText] = useState('');
   const [active, setActive] = useState(0);
@@ -149,7 +151,7 @@ export default function TargetPicker({ options, colors, dim, onPick, onCancel, l
       </div>
       {!shown.length && (
         <p className="map-zone-hint">
-          {nothingText(text.trim(), dim)} {t('Prueba con otro nombre; si está en otra dimensión, cámbiala arriba del mapa.')}
+          {nothingText(text.trim(), dim)} {hint}
         </p>
       )}
     </div>

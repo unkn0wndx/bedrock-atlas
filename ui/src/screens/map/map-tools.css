@@ -43,6 +43,9 @@
   width: max-content;
   min-width: 220px;
   max-width: calc(100% - 16px);
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-sizing: border-box;
   padding: 6px;
   border-radius: var(--radius-lg);
@@ -50,6 +53,30 @@
   background: var(--panel);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   cursor: default;
+}
+/* Qué hay en el punto: la estructura o el marcador, y el bioma. */
+.map-point-menu-what {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 300px;
+  margin-bottom: 2px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+/* "Marcar como…": los estados en dos columnas, para que el menú no crezca tanto. */
+.map-point-menu-marks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.map-point-menu-marks > .map-label {
+  grid-column: 1 / -1;
+  padding: 4px 10px 2px;
 }
 .map-point-menu-title {
   margin: 0;
@@ -1050,4 +1077,191 @@
   .marker-icons-grid {
     gap: 4px;
   }
+}
+
+/* --- "Mis marcadores" -------------------------------------------------------------------- */
+
+.map-markers-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.map-markers-cat {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+}
+.map-markers-cat strong {
+  margin-left: 4px;
+  color: var(--text);
+}
+.map-markers-cat:hover {
+  background: var(--hover);
+}
+.map-markers-cat[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--raised);
+  color: var(--text);
+}
+.map-markers-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.map-markers-tools > .select {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.map-markers-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.map-markers-group h3 {
+  margin: 0;
+}
+.map-markers-pick {
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.map-markers-pick input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.map-markers-pick[data-picked] {
+  background: var(--raised);
+}
+/* Lo que se hace con los elegidos se queda a la vista al deslizar la lista. */
+.map-markers-actions {
+  position: sticky;
+  bottom: -20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 -20px -20px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.map-markers-change {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.map-markers-picked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+/* En el panel que sube o que entra de lado (map.css, las mismas condiciones), sus orillas. */
+@media (max-width: 900px), (pointer: coarse) and (max-height: 499px) {
+  .map-markers-actions {
+    bottom: -24px;
+    margin: 0 -16px -24px;
+    padding: 12px 16px 20px;
+  }
+}
+@media (pointer: coarse) {
+  .map-markers-cat {
+    min-height: 40px;
+  }
+}
+
+/* Lo que se leyó del juego en "Estoy aquí". */
+.map-here-game {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.map-here-again {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+}
+.map-here-bed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.map-here-bed > span:not(.marker-chip) {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.map-here-bed strong {
+  color: var(--text);
+}
+
+/* Ruta de exploración: el número va en la esquina del ícono, para que se siga viendo qué es. */
+.map-tool-point[data-variant='stop'] .map-tool-point-mark {
+  left: -28px;
+  top: -28px;
+  width: 22px;
+  height: 22px;
+  border-width: 0;
+  background: #8fe388;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 0 0 2px #0b0f0d;
+}
+.map-route-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.map-route-step .map-zone-item {
+  flex: 1;
+  min-width: 0;
+}
+/* A dónde vas ahora: con sus dos botones a la vista. */
+.map-route-step[data-next] {
+  row-gap: 6px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.map-route-step .map-btn-row {
+  flex: 1 0 100%;
+}
+.map-route-number {
+  flex: none;
+  min-width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+}
+.map-route-step[data-next] .map-route-number {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.map-route-back,
+.map-route-done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.map-route-visited summary {
+  min-height: var(--control-h);
+  display: flex;
+  align-items: center;
+  color: var(--text-2);
+  cursor: pointer;
 }

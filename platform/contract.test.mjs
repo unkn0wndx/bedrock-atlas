@@ -380,7 +380,7 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       assert.equal((await atlas.markers.list(world.id)).length, 1);
     });
 
-    test('markers.createMany y removeMany: todos o ninguno', async () => {
+    test('markers.createMany, updateMany y removeMany: todos o ninguno', async () => {
       const { atlas, world } = await setup();
       const place = (name, data) => ({ dim: 'overworld', category: 'other', name, x: 1, z: 2, ...data });
       const list = [place('Uno'), place('Dos', { dim: 'nether', y: 70 }), place(' Tres ')];
@@ -396,6 +396,14 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       }
       await assert.rejects(atlas.markers.createMany('nada', [place('Uno')]), /No existe ese mundo/);
       assert.equal((await atlas.markers.list(world.id)).length, 3, 'si uno está mal no se guarda ninguno');
+
+      const changed = await atlas.markers.updateMany([created[0].id, 'nada', created[2].id], { category: 'farm', note: null });
+      changed.forEach((m) => assertFields(m, 'marker'));
+      assert.deepEqual(changed.map((m) => [m.name, m.category]), [['Uno', 'farm'], ['Tres', 'farm']]);
+      assert.deepEqual((await atlas.markers.list(world.id)).map((m) => m.category), ['farm', 'other', 'farm']);
+      await assert.rejects(atlas.markers.updateMany([created[0].id, created[1].id], { category: 'nada' }), Error);
+      await assert.rejects(atlas.markers.updateMany(undefined, { category: 'base' }), Error);
+      assert.equal((await atlas.markers.list(world.id))[0].category, 'farm');
 
       await assert.rejects(atlas.markers.removeMany([created[0].id, 7]), Error);
       await assert.rejects(atlas.markers.removeMany(), Error);
@@ -564,13 +572,19 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
         const atlas = await impl.open();
         const caps = capabilitiesOf(await atlas.app.info());
         assert.deepEqual([caps.backups, caps.worldFiles, caps.localWorlds], [false, !impl.missing.methods.includes('worlds.export'), false]);
-        for (const method of ['backups.status', 'backups.list', 'backups.create', 'backups.restore', 'worlds.detectLocal', ...impl.missing.methods]) {
+        for (const method of ['backups.status', 'backups.list', 'backups.create', 'backups.restore', 'worlds.detectLocal', 'worlds.player', ...impl.missing.methods]) {
           const [group, fn] = method.split('.');
           await assert.rejects(atlas[group][fn]('x', 'y'), impl.missing.message, method);
         }
       });
       return;
     }
+
+    test('worlds.player: null si el mundo no vino de esta PC', async () => {
+      const { atlas, world } = await setup();
+      assert.equal(await atlas.worlds.player(world.id), null);
+      assert.equal(await atlas.worlds.player('nada'), null);
+    });
 
     test('respaldos: hacer, listar y restaurar con una copia antes', async () => {
       const { atlas, world } = await setup();

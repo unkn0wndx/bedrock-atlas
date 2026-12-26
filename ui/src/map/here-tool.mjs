@@ -43,6 +43,7 @@ export function hereFromText({ x, z }) {
 export function destName(dest, marker) {
   if (marker) return markerName(marker);
   if (dest.type) return typeInfo(dest.type).label;
+  if (dest.bed) return bedName(dest.dim);
   return dest.death ? t('Donde moriste') : t('Un punto del mapa');
 }
 
@@ -125,6 +126,17 @@ export const DEATH_STYLE = Object.freeze({ category: 'other', icon: 'skull', col
 export function deathMarker(me, date) {
   return { ...DEATH_STYLE, dim: me.dim, name: deathName(date), x: me.x, y: null, z: me.z };
 }
+
+/** Donde reapareces: la cama y, en el Nether, el nexo de reaparición. */
+export const bedName = (dim) => (dim === 'nether' ? t('Mi nexo de reaparición') : t('Mi cama'));
+
+/** El marcador de la cama que se leyó del juego. */
+export function bedMarker(bed) {
+  return { dim: bed.dim, category: 'base', name: bedName(bed.dim), icon: 'bed', x: bed.x, y: bed.y, z: bed.z };
+}
+
+/** ¿Los dos están en el mismo lugar, o a no más de `near` bloques? */
+export const isSamePlace = (a, b, near = 0) => Boolean(a && b) && a.dim === b.dim && Math.abs(a.x - b.x) <= near && Math.abs(a.z - b.z) <= near;
 
 /**
  * Lo que se sabe de tus cosas al morir, sin inventar una cuenta: el juego solo cuenta el tiempo

@@ -21,11 +21,13 @@ import { advanceBase, baseKey, startBase } from './base-search.mjs';
 import { baseFocus, baseRequest, baseResult, baseShapes, baseSummary, baseWantsMore } from './base-tool.mjs';
 import { hereFocus, hereResult, hereShapes, hereSummary } from './here-tool.mjs';
 import { showPlace } from './map-tools.mjs';
+import { markersResult, markersSummary } from './marker-list.mjs';
 import { measureSummary } from './measure.mjs';
 import { advance, requestKey, startSearch } from './nearest-search.mjs';
 import { nearestFocus, nearestRequest, nearestResult, nearestShapes, nearestSummary, nearestWantsMore } from './nearest-tool.mjs';
 import { netherShapes, netherSummary, netherToolPlan, netherViewPoints } from './nether-tool.mjs';
 import { portalShapes, portalsResult, portalsSummary } from './portals-tool.mjs';
+import { routeFocus, routeResult, routeShapes, routeSummary } from './route-tool.mjs';
 import { slimeResult, slimeShapes, slimeSummary } from './slime-tool.mjs';
 
 /** Acercamiento al mostrar el chunk de slimes: de 4 pixeles por bloque (el chunk mide 64) a 2 bloques por pixel. */
@@ -63,6 +65,16 @@ export const TOOL_VIEWS = Object.freeze({
     shapes: hereShapes,
     summary: hereSummary,
     focus: hereFocus,
+  },
+  markers: {
+    result: (_tool, { worldMarkers }) => markersResult(worldMarkers),
+    summary: (_tool, result) => markersSummary(result),
+  },
+  route: {
+    result: routeResult,
+    shapes: routeShapes,
+    summary: routeSummary,
+    focus: routeFocus,
   },
   measure: {
     summary: (tool, _result, dim) => measureSummary(tool.points, dim),

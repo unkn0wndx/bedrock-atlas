@@ -72,7 +72,9 @@ Les outils sont sur la carte, sous le bouton en forme de clé, et certains aussi
 
 - **Le plus proche** : le village, le bosquet de cerisiers ou ce que vous cherchez, avec la distance et la direction.
 - **Où faire ma base** : demandez ce que vous voulez à proximité, comme un village au bord de la mer, et obtenez les meilleurs endroits, avec la distance de chaque chose.
-- **Je suis ici** : entrez votre X et votre Z, choisissez votre destination, et l'outil vous dit la distance et la direction. **Je suis mort ici** enregistre l'endroit pour aller récupérer vos affaires.
+- **Je suis ici** : entrez votre X et votre Z, choisissez votre destination, et l'outil vous dit la distance et la direction. Dans un monde de votre PC, il lit où vous vous êtes arrêté et où se trouve votre lit. **Je suis mort ici** enregistre l'endroit pour aller récupérer vos affaires.
+- **Itinéraire d'exploration** : choisissez plusieurs endroits, ou tout ce qu'il vous reste à vérifier, et obtenez l'ordre qui vous fait marcher le moins.
+- **Mes repères** : tous dans une liste, pour en trouver un ou en modifier plusieurs à la fois.
 - **Raccourci par le Nether** : où construire chaque portail, où vous sortez et combien de blocs vous économisez.
 - **Vérifier mes portails** : où mène chaque portail que vous avez marqué, lesquels sont croisés et où placer celui qui manque.
 - **Chunk à slimes le plus proche** et **mesurer une distance**.
@@ -104,6 +106,7 @@ Ils sont faits pour Bedrock et s'adaptent à la version de votre monde :
 
 - **Sauvegarde automatique (Windows) :** quotidienne par défaut, dans le dossier de votre choix. Si le PC a OneDrive, elle utilise ce dossier. Elle garde les 30 dernières copies, et vous pouvez restaurer n'importe laquelle, y compris sur un autre PC.
 - **Un monde dans un fichier (Windows et web) :** exportez un monde dans un fichier `.atlas.json` et envoyez-le à un ami, qui peut le fusionner avec le sien sans rien perdre.
+- **Une carte dans un lien :** partagez votre carte, ou un endroit précis, avec un lien qui s'ouvre dans n'importe quel navigateur. Il contient la graine, pas vos notes ni vos repères.
 - **Les mêmes données sur PC et téléphone :** dans *Paramètres → Synchronisation*, touchez *Connecter à Google* et utilisez le même compte sur les deux. Si vous préférez un autre cloud, choisissez sur les deux le même dossier partagé, par exemple un dossier OneDrive. Les mondes avec leur carte réelle, les repères et les structures vérifiées passent de l'un à l'autre, y compris ce que vous supprimez.
 
 Cela concerne ce que vous notez dans l'application, pas vos mondes Minecraft eux-mêmes.
@@ -112,6 +115,7 @@ Cela concerne ce que vous notez dans l'application, pas vos mondes Minecraft eux
 
 - **Sur ce PC :** l'application trouve les mondes enregistrés par le jeu et lit leur nom, leur graine et leur version.
 - **Sur console ou téléphone :** entrez la graine, que le jeu affiche quand vous modifiez le monde, et la version. Si vous avez créé le monde avec une graine en texte, l'application la convertit en nombre, comme le jeu.
+- **Pour un nouveau monde :** demandez ce que vous voulez près du point d'apparition, comme un village au bord de la mer, et l'application essaie des graines jusqu'à en trouver.
 
 Chaque monde reste fixé à la version avec laquelle sa carte est calculée : mettre à jour l'application ou le jeu ne change pas votre carte sans prévenir.
 

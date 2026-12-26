@@ -18,6 +18,7 @@ test('cada mundo guarda lo suyo', () => {
 
 test('al quitar "Tú" y el destino, el mundo se olvida', () => {
   const all = rememberHere({}, 'w1', { me, dest }, 1);
+  assert.deepEqual(rememberHere(all, 'w1', { me, dest: { ...dest, markerId: null, bed: true } }, 2).w1.dest, { ...dest, markerId: null, bed: true });
   assert.deepEqual(rememberHere(all, 'w1', { me: null, dest: null }, 2), {});
   assert.deepEqual(rememberHere(all, 'w1', { me: null, dest }, 2).w1.me, null);
 });

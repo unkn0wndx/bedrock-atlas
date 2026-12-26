@@ -15,6 +15,7 @@ import { markerName } from '../../map/tool-text.js';
 import '../tools/tools.css';
 import { axis } from './ItemButton.jsx';
 import HereCompass from './HereCompass.jsx';
+import HereFromGame from './HereFromGame.jsx';
 import { isTouch } from './is-touch.js';
 import { focusToType } from './rescue-focus.js';
 import { dimOptions, placeOptions } from './select-options.jsx';
@@ -108,13 +109,16 @@ function HereForm({ me, dim, onHere }) {
  *   onDest: (marker: import('../../../../core/api/contract.mjs').Marker|null) => void,
  *   onWait: () => void,
  *   onFocus: () => void,
+ *   onNether?: () => void,
+ *   game?: { read: () => Promise<object|null>, onFound: Function, onBed: Function, onSaveBed: Function }|null,
  *   onSaveMarker: () => void,
  *   onDied: () => void,
  *   onClose: () => void,
  * }} props
- *   markers: los de todas las dimensiones, para elegir a dónde vas.
+ *   markers: los de todas las dimensiones, para elegir a dónde vas. onNether: el atajo por el Nether con
+ *   el mismo camino; sin él, ahí no sirve. game: leer dónde te quedaste (HereFromGame.jsx), si el mundo es de esta PC.
  */
-export default function HereToolPanel({ tool, result, dim, markers, saving, onHere, onClear, onDest, onWait, onFocus, onSaveMarker, onDied, onClose }) {
+export default function HereToolPanel({ tool, result, dim, markers, saving, onHere, onClear, onDest, onWait, onFocus, onNether, game = null, onSaveMarker, onDied, onClose }) {
   const { me, dest } = tool;
   const waiting = tool.waiting === 'dest';
   const marker = dest?.markerId ? markers.find((m) => m.id === dest.markerId) ?? null : null;
@@ -122,10 +126,11 @@ export default function HereToolPanel({ tool, result, dim, markers, saving, onHe
   return (
     <aside className="map-panel map-tool-panel" aria-label={t('Estoy aquí')}>
       <ToolPanelHead tool="here" onClose={onClose}>
-        {t('Escribe la X y la Z que ves en el juego.')}
+        {game ? t('Se lee del juego, o la escribes tú.') : t('Escribe la X y la Z que ves en el juego.')}
       </ToolPanelHead>
 
       <HereForm me={me} dim={dim} onHere={onHere} />
+      {game && <HereFromGame {...game} me={me} dest={dest} markers={markers} onHere={onHere} />}
 
       {result && (
         <div className="map-measure-total map-tool-box" aria-live="polite">
@@ -143,6 +148,12 @@ export default function HereToolPanel({ tool, result, dim, markers, saving, onHe
             </div>
           )}
           {converted && <span className="map-measure-note">{converted}</span>}
+          {onNether && (
+            <button type="button" className="map-btn-secondary" onClick={onNether}>
+              <Icon name="portal" size={18} />
+              {t('Ir por el Nether')}
+            </button>
+          )}
         </div>
       )}
       {dest?.death && <p className="map-tool-note">{DEATH_NOTE()}</p>}

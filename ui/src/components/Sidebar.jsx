@@ -15,12 +15,14 @@ import { t } from '../../../core/i18n/index.mjs';
  * @param {{
  *   screen: string,
  *   world: import('../../../core/api/contract.mjs').World|null,
+ *   worlds: import('../../../core/api/contract.mjs').World[],
  *   backupStatus: import('../../../core/api/contract.mjs').BackupStatus|null,
  *   settings: import('../../../core/api/contract.mjs').Settings|null,
  *   onNavigate: (screen: string) => void,
+ *   onSwitchWorld: (id: string) => void,
  * }} props
  */
-export default function Sidebar({ screen, world, backupStatus, settings, onNavigate }) {
+export default function Sidebar({ screen, world, worlds, backupStatus, settings, onNavigate, onSwitchWorld }) {
   const caps = useCapabilities();
   const syncError = syncFailure(useSyncStatus().status);
   const phone = usePhoneLayout();
@@ -33,7 +35,7 @@ export default function Sidebar({ screen, world, backupStatus, settings, onNavig
       </div>
 
       {/* En el teléfono va arriba de Inicio. */}
-      {!phone && <WorldSwitch world={world} onOpen={() => onNavigate('worlds')} />}
+      {!phone && <WorldSwitch world={world} worlds={worlds} onPick={onSwitchWorld} onManage={() => onNavigate('worlds')} />}
 
       <ul className="nav-list">
         {items.map((item) => (

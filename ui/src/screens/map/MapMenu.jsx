@@ -16,19 +16,21 @@ import { dismissPress, pressIsOnMap } from './outside-press.js';
 /**
  * @param {{
  *   anchor: { sx: number, sy: number },
- *   title: string,
+ *   title: import('react').ReactNode,
  *   items: { id: string, label: string, icon: string, checked?: boolean }[],
  *   onAction: (id: string) => void,
  *   onClose: () => void,
  *   closeOnMapPress?: boolean,
  *   ignoreSelector?: string,
  *   focusBack?: () => HTMLElement|null,
+ *   children?: import('react').ReactNode,
  * }} props
+ *   children: algo más arriba de las opciones, dentro del menú (sus botones también son menuitem…).
  *   checked: opción elegida (las opciones son entonces menuitemradio).
  *   ignoreSelector: lo que se toca afuera sin cerrar (el botón que abre el menú).
  *   focusBack: a dónde vuelve el foco con Esc; si no, al mapa.
  */
-export default function MapMenu({ anchor, title, items, onAction, onClose, closeOnMapPress = false, ignoreSelector, focusBack }) {
+export default function MapMenu({ anchor, title, items, onAction, onClose, closeOnMapPress = false, ignoreSelector, focusBack, children }) {
   const ref = useRef(null);
   const titleId = useId();
   const [pos, setPos] = useState(null);
@@ -65,8 +67,8 @@ export default function MapMenu({ anchor, title, items, onAction, onClose, close
   function onKeyDown(e) {
     const list = [...ref.current.querySelectorAll('[role^="menuitem"]')];
     const i = list.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown') list[(i + 1) % list.length]?.focus();
-    else if (e.key === 'ArrowUp') list[(i - 1 + list.length) % list.length]?.focus();
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') list[(i + 1) % list.length]?.focus();
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') list[(i - 1 + list.length) % list.length]?.focus();
     else if (e.key === 'Home') list[0]?.focus();
     else if (e.key === 'End') list[list.length - 1]?.focus();
     else if (e.key === 'Escape' || e.key === 'Tab') {
@@ -88,10 +90,11 @@ export default function MapMenu({ anchor, title, items, onAction, onClose, close
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <p className="map-point-menu-title" id={titleId}>
+      <div className="map-point-menu-title" id={titleId}>
         {title}
-      </p>
+      </div>
       <div role="menu" aria-labelledby={titleId}>
+        {children}
         {items.map((it) => (
           <button
             key={it.id}

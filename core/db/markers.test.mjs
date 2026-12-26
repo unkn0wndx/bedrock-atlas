@@ -148,7 +148,7 @@ test('la búsqueda se mantiene al día con cambios y borrados, y no mezcla mundo
   assert.deepEqual(repos.search.query(world.id, 'sotano'), []);
 });
 
-test('createMany deshace todo si algo falla a la mitad; removeMany deja su lápida a cada uno', () => {
+test('createMany y updateMany deshacen todo si algo falla a la mitad; removeMany deja su lápida a cada uno', () => {
   const { repos, db, world } = setup();
   const list = ['Uno', 'Dos', 'Tres'].map((name) => ({ ...chest, name }));
   db.exec(`CREATE TRIGGER falla BEFORE INSERT ON marker WHEN NEW.name = 'Tres' BEGIN SELECT RAISE(ABORT, 'disco lleno'); END`);
@@ -156,6 +156,11 @@ test('createMany deshace todo si algo falla a la mitad; removeMany deja su lápi
   assert.deepEqual(repos.markers.list(world.id), []);
   db.exec('DROP TRIGGER falla');
   const created = repos.markers.createMany(world.id, list);
+  db.exec(`CREATE TRIGGER falla BEFORE UPDATE ON marker WHEN NEW.name = 'Tres' BEGIN SELECT RAISE(ABORT, 'disco lleno'); END`);
+  const ids = created.map((m) => m.id);
+  assert.throws(() => repos.markers.updateMany(ids, { category: 'farm' }), /disco lleno/);
+  assert.deepEqual(repos.markers.list(world.id), created, 'updateMany tampoco deja nada a medias');
+  db.exec('DROP TRIGGER falla');
   repos.markers.removeMany(created.map((m) => m.id));
   assert.deepEqual(repos.markers.list(world.id), []);
   assert.equal(db.prepare('SELECT count(*) AS n FROM deleted_marker').get().n, 3);

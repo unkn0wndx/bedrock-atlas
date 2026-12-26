@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { after, test } from 'node:test';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { cleanIndex, createMemoryStore, encodeIndex, inflateTile, readMapIndex, readMapTile, decodeNear, SURFACES } from '../../../core/real-map/index.mjs';
-import { biomes3d, chunkKey, levelDat, log, manifest, subChunk, table } from '../../../core/real-map/world.test-helper.mjs';
-import { checkWorldCopy, readWorldCopy } from './read.mjs';
+import { biomes3d, chunkKey, levelDat, log, manifest, playerNbt, subChunk, table } from '../../../core/real-map/world.test-helper.mjs';
+import { checkWorldCopy, readWorldCopy, readWorldPlayer } from './read.mjs';
 import { unpackWorld } from './zip.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'atlas-mapa-real-'));
@@ -195,4 +195,26 @@ test('cancelar detiene la lectura', async () => {
 test('checkWorldCopy dice si la superficie no sale de la semilla', async () => {
   assert.equal(await checkWorldCopy(writeWorld(worldFiles())), true);
   assert.equal(await checkWorldCopy(writeWorld({ ...worldFiles(), 'level.dat': new Uint8Array(3) })), null);
+});
+
+test('readWorldPlayer: lo último que se guardó, sin tocar la carpeta del mundo', async () => {
+  const key = new TextEncoder().encode('~local_player');
+  const at = (x, sequence) => ({ key, value: playerNbt({ pos: [x, 65.62, -8.5] }), sequence });
+  const files = worldFiles();
+  // Otra llave que empieza igual no es la del jugador.
+  const other = { key: new TextEncoder().encode('~local_player2'), value: new Uint8Array(3), sequence: 12 };
+  const folder = writeWorld({ ...files, 'db/000009.log': log([at(1.5, 10), at(300.5, 11), other]) });
+  const before = readdirSync(folder, { recursive: true }).sort();
+  const { savedAt, ...place } = await readWorldPlayer(folder);
+  assert.deepEqual(place, { dim: 'overworld', x: 300, y: 64, z: -9, bed: null });
+  assert.ok(!Number.isNaN(Date.parse(savedAt)));
+  assert.deepEqual(readdirSync(folder, { recursive: true }).sort(), before);
+
+  assert.equal(await readWorldPlayer(writeWorld(files)), null, 'el juego todavía no guarda a nadie');
+  assert.equal(await readWorldPlayer(join(folder, 'nada')), null, 'el mundo ya no está ahí');
+  const broken = writeWorld({ ...files, 'db/000009.log': log([{ key, value: new Uint8Array(5), sequence: 10 }]) });
+  await assert.rejects(readWorldPlayer(broken), /No se entendió dónde te quedaste/);
+  const inTable = [at(1.5, 1)];
+  const damaged = Buffer.from(table(inTable)).fill(0xff, 0, 20);
+  await assert.rejects(readWorldPlayer(writeWorld({ ...files, 'db/000005.ldb': damaged, 'db/MANIFEST-000003': manifest([{ number: 5, entries: inTable }], { logNumber: 9 }) })), /No se pudo leer este mundo/);
 });

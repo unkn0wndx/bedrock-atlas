@@ -2,6 +2,7 @@
 // huérfanas. Las marcas se guardan con mark-saver.mjs (vuelve atrás si algo no se guardó).
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { MARKER_BATCH_MAX } from '../../../../core/api/contract.mjs';
 import { atlas } from '../../api/atlas.js';
 import { createMarkSaver } from '../../map/mark-saver.mjs';
 import { markKey, orphanMarks, toItem } from '../../map/marks.mjs';
@@ -9,6 +10,13 @@ import { useWorldMarkers } from '../tools/useWorldMarkers.js';
 
 const NO_MARKS = new Map();
 const NO_KEYS = new Set();
+
+/** Una lista en partes del tamaño que se puede guardar de una vez. */
+function inBatches(list) {
+  const parts = [];
+  for (let i = 0; i < list.length; i += MARKER_BATCH_MAX) parts.push(list.slice(i, i + MARKER_BATCH_MAX));
+  return parts;
+}
 
 /** Uno por mundo mientras la app está abierta: lo que no se guardó sigue ahí al volver al mapa. */
 const savers = new Map();
@@ -93,20 +101,34 @@ export function useWorldData(world, dim, { client, worldArg, dataVersion }) {
     },
     [world.id],
   );
-  /** Guarda una lista completa o nada: si falla, el error sale de aquí. */
+  /** Guarda una lista completa o nada (si pasa de MARKER_BATCH_MAX, por partes): si falla, el error sale de aquí. */
   const createMarkerBatch = useCallback(
     async (list) => {
-      const created = await atlas.markers.createMany(world.id, list);
-      setMarkers((cur) => [...cur, ...created]);
-      setMarkersRev((r) => r + 1);
-      return created;
+      const all = [];
+      for (const part of inBatches(list)) {
+        const created = await atlas.markers.createMany(world.id, part);
+        all.push(...created);
+        setMarkers((cur) => [...cur, ...created]);
+        setMarkersRev((r) => r + 1);
+      }
+      return all;
     },
     [world.id],
   );
+  /** El mismo cambio en varios. */
+  const updateMarkerBatch = useCallback(async (ids, patch) => {
+    for (const part of inBatches(ids)) {
+      const changed = new Map((await atlas.markers.updateMany(part, patch)).map((m) => [m.id, m]));
+      setMarkers((cur) => cur.map((m) => changed.get(m.id) ?? m));
+      setMarkersRev((r) => r + 1);
+    }
+  }, []);
   const removeMarkerBatch = useCallback(async (ids) => {
-    await atlas.markers.removeMany(ids);
-    setMarkers((cur) => cur.filter((m) => !ids.includes(m.id)));
-    setMarkersRev((r) => r + 1);
+    for (const part of inBatches(ids)) {
+      await atlas.markers.removeMany(part);
+      setMarkers((cur) => cur.filter((m) => !part.includes(m.id)));
+      setMarkersRev((r) => r + 1);
+    }
   }, []);
   const updateMarker = useCallback(async (id, patch) => {
     const m = await atlas.markers.update(id, patch);
@@ -165,6 +187,7 @@ export function useWorldData(world, dim, { client, worldArg, dataVersion }) {
     worldMarkers,
     createMarkers,
     createMarkerBatch,
+    updateMarkerBatch,
     removeMarkerBatch,
     updateMarker,
     removeMarker,

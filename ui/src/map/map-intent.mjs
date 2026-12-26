@@ -23,11 +23,12 @@ import { perLanguage, t } from '../../../core/i18n/index.mjs';
  *   lo centra
  * @typedef {{ type: 'search', text?: string, dim?: Dim }} SearchIntent
  * @typedef {{ type: 'paste-list', text?: string, dim?: Dim }} PasteListIntent  text: la lista, si ya se pegó
- * @typedef {ToolIntent|PickIntent|MarkerIntent|LayerIntent|PlainIntent|SearchIntent|PasteListIntent} MapIntent
+ * @typedef {{ type: 'place', place: import('../../../core/share/link.mjs').SharedPlace, dim?: Dim }} PlaceIntent  el de un enlace compartido
+ * @typedef {PlaceIntent|ToolIntent|PickIntent|MarkerIntent|LayerIntent|PlainIntent|SearchIntent|PasteListIntent} MapIntent
  */
 
 /** Todo lo que se le puede pedir al mapa. */
-export const INTENT_TYPES = Object.freeze(['tool', 'pick', 'marker', 'paste-list', 'death', 'goto', 'search', 'filters', 'layer', 'unchecked', 'zone', 'point-menu', 'spawn']);
+export const INTENT_TYPES = Object.freeze(['tool', 'pick', 'place', 'marker', 'paste-list', 'death', 'goto', 'search', 'filters', 'layer', 'unchecked', 'zone', 'point-menu', 'spawn']);
 
 /** Las capas que se prenden desde otra pantalla: en qué dimensión y qué se avisa. */
 export const INTENT_LAYERS = perLanguage(() => Object.freeze({

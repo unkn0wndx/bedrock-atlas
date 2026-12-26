@@ -129,8 +129,9 @@ function RealPosition({ item, written, ready, onWrite, onRemove }) {
 /**
  * Lo que se edita de una estructura: estado, coordenadas reales y notas. Se vuelve a montar cuando
  * llegan tus marcas (`ready`): antes no se sabe qué había, y guardar encima lo borraría.
+ * `children` va después del estado, que es lo primero que se busca al llegar a una.
  */
-function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect }) {
+function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect, children }) {
   const lastNoteRef = useRef(null);
   /** De la nota: 'saving' desde que se escribe, 'saved' ya guardada; null si no ha cambiado. */
   const [noteState, setNoteState] = useState(null);
@@ -188,6 +189,8 @@ function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect })
         </div>
       </div>
 
+      {children}
+
       {corrected || correcting ? (
         <RealPosition item={item} written={written} ready={ready} onWrite={(real) => schedule(item, real)} onRemove={item.moved && item.status !== 'moved' ? uncorrect : null} />
       ) : (
@@ -235,7 +238,7 @@ function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect })
  * `unsaved`: lo que se escribió aquí y no se pudo guardar (MarkPatch de mark-saver.mjs), o null.
  * `ready`: tus marcas ya llegaron; mientras no, `wait` dice por qué no se puede editar.
  */
-function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn, titleRef, onSave, onRetry, onUncorrect, onClearMark, onCopy, onMarkerHere, onClose }) {
+function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn, titleRef, onSave, onRetry, onUncorrect, onClearMark, onCopy, onGo, onShare, onMarkerHere, onClose }) {
   const info = typeInfo(item.type);
   const mark = item.mark;
   const confirm = useConfirm();
@@ -295,14 +298,15 @@ function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn
         </div>
       )}
 
-      {inside}
-
       {wait && (
         <p className="map-zone-hint" role="status">
           {wait}
         </p>
       )}
-      <StructureFields key={String(ready)} item={item} unsaved={unsaved} ready={ready} onSave={onSave} onRetry={onRetry} onUncorrect={onUncorrect} />
+      <StructureFields key={String(ready)} item={item} unsaved={unsaved} ready={ready} onSave={onSave} onRetry={onRetry} onUncorrect={onUncorrect}>
+        <GoButton onClick={() => onGo({ x: item.x, z: item.z }, { type: item.type })} />
+        {inside}
+      </StructureFields>
 
       <div className="map-btn-row">
         <button type="button" className="map-btn-secondary" onClick={() => onCopy(item.x, copyY, item.z)}>
@@ -312,11 +316,32 @@ function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn
           {t('Marcador aquí')}
         </button>
       </div>
+      {onShare && <ShareButton onClick={() => onShare(item)} />}
     </>
   );
 }
 
-function MarkerDetail({ marker, spawn, titleRef, onCopy, onEdit, onRemove, onRestyle, onClose }) {
+/** "Estoy aquí" con esto como destino: cuánto falta, hacia dónde y el atajo por el Nether. */
+function GoButton({ onClick }) {
+  return (
+    <button type="button" className="map-btn-secondary" onClick={onClick}>
+      <Icon name="here" size={18} />
+      {t('Cómo llegar')}
+    </button>
+  );
+}
+
+/** Un enlace a este lugar (dialogs/ShareDialog.jsx). */
+function ShareButton({ onClick }) {
+  return (
+    <button type="button" className="map-btn-ghost" onClick={onClick}>
+      <Icon name="export" size={18} />
+      {t('Compartir este lugar')}
+    </button>
+  );
+}
+
+function MarkerDetail({ marker, spawn, titleRef, onCopy, onGo, onShare, onEdit, onRemove, onRestyle, onClose }) {
   const confirm = useConfirm();
   const askId = useId();
   const facts = [
@@ -357,6 +382,7 @@ function MarkerDetail({ marker, spawn, titleRef, onCopy, onEdit, onRemove, onRes
         <ColorPicker legend={t('Color del marcador')} value={initialChoice(marker).color} category={marker.category} onChange={(color) => onRestyle(marker, { color })} />
       )}
       <div className="map-btn-row">
+        <GoButton onClick={() => onGo({ x: marker.x, z: marker.z }, { markerId: marker.id })} />
         <button type="button" className="map-btn-secondary" onClick={() => onCopy(marker.x, marker.y, marker.z)}>
           {t('Copiar coordenadas')}
         </button>
@@ -371,6 +397,7 @@ function MarkerDetail({ marker, spawn, titleRef, onCopy, onEdit, onRemove, onRes
           </button>
         )}
       </div>
+      {onShare && <ShareButton onClick={() => onShare(marker)} />}
       {confirm.open && (
         <div className="map-confirm" role="group" aria-labelledby={askId}>
           <span id={askId}>
@@ -396,7 +423,8 @@ const FOCUS_RETRY_MS = 40;
 
 /**
  * takeFocus: lo elegido se eligió con el teclado en el mapa; el foco pasa al título y se avisa con
- * onFocusTaken. inside: qué hay adentro de la estructura (InsideSection.jsx). onBackToMap: Esc en el panel regresa al ícono (sin esto, Esc no se atiende aquí).
+ * onFocusTaken. inside: qué hay adentro de la estructura (InsideSection.jsx). onGo(point, info): el camino
+ * hasta ahí ("Estoy aquí"). onShare: un enlace a ese lugar; sin él no se ofrece. onAllMarkers: abre "Mis marcadores", si hay alguno. onBackToMap: Esc en el panel regresa al ícono (sin esto, Esc no se atiende aquí).
  */
 export default function DetailPanel({
   item,
@@ -413,6 +441,7 @@ export default function DetailPanel({
   progress,
   zoneItems,
   zoneMarkers,
+  onAllMarkers,
   orphans,
   hiddenByZoom,
   statusFiltered,
@@ -423,6 +452,8 @@ export default function DetailPanel({
   onUncorrect,
   onClearMark,
   onCopy,
+  onGo,
+  onShare,
   onMarkerHere,
   onEditMarker,
   onRemoveMarker,
@@ -496,6 +527,8 @@ export default function DetailPanel({
           onUncorrect={onUncorrect}
           onClearMark={thenFocusTitle(onClearMark)}
           onCopy={onCopy}
+          onGo={onGo}
+          onShare={onShare}
           onMarkerHere={onMarkerHere}
           onClose={close}
         />
@@ -506,6 +539,8 @@ export default function DetailPanel({
           spawn={spawn}
           titleRef={titleRef}
           onCopy={onCopy}
+          onGo={onGo}
+          onShare={onShare}
           onEdit={onEditMarker}
           onRemove={thenFocusTitle(onRemoveMarker)}
           onRestyle={onRestyleMarker}
@@ -547,6 +582,7 @@ export default function DetailPanel({
         center={center}
         selectedKey={item?.key ?? null}
         onPick={pickItem}
+        onAllMarkers={onAllMarkers}
       >
         {zoneMarkers.length > 0 && (
           <ul className="map-zone-list">
