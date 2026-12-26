@@ -18,8 +18,10 @@
 .seed-go .btn {
   width: 100%;
 }
+/* Los cuatro tamaños de isla caben en el ancho más chico, en cualquier idioma: cada uno mide según su texto. */
 .seed-ask .segmented button {
-  flex: 1;
+  flex: 1 1 auto;
+  padding-inline: 4px;
 }
 .btn.seed-idea {
   height: auto;

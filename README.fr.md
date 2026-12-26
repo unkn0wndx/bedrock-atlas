@@ -115,7 +115,7 @@ Cela concerne ce que vous notez dans l'application, pas vos mondes Minecraft eux
 
 - **Sur ce PC :** l'application trouve les mondes enregistrés par le jeu et lit leur nom, leur graine et leur version.
 - **Sur console ou téléphone :** entrez la graine, que le jeu affiche quand vous modifiez le monde, et la version. Si vous avez créé le monde avec une graine en texte, l'application la convertit en nombre, comme le jeu.
-- **Pour un nouveau monde :** demandez ce que vous voulez près du point d'apparition, comme un village au bord de la mer, et l'application essaie des graines jusqu'à en trouver.
+- **Pour un nouveau monde :** demandez ce que vous voulez près du point d'apparition, comme un village au bord de la mer, ou commencez sur une île avec un village, et l'application essaie des graines jusqu'à en trouver.
 
 Chaque monde reste fixé à la version avec laquelle sa carte est calculée : mettre à jour l'application ou le jeu ne change pas votre carte sans prévenir.
 

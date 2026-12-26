@@ -6,7 +6,7 @@ import { loadEngine } from '../../../engine/index.mjs';
 import { distance } from '../../../core/tools/index.mjs';
 import { SEA } from './base-tool.mjs';
 import { MAX_WISHES } from './map-tools.mjs';
-import { ROUND_MS, addSeedWish, randomSeeds, searchSeeds, seedOptions, seedRequest } from './seed-search.mjs';
+import { ROUND_MS, addSeedWish, inSea, islandSize, previewView, randomSeeds, searchSeeds, seedIdeas, seedOptions, seedRequest } from './seed-search.mjs';
 import { createMapService } from './tiles.mjs';
 
 const engine = await loadEngine();
@@ -63,6 +63,78 @@ test('con una condición de adentro, la aldea la cumple', async () => {
     assert.equal(gen.structureDetails('village', [near[0]])[0].zombie, true, seed);
     gen.dispose();
   }
+});
+
+/** Semillas que empiezan en una isla con aldea, y otras al azar. */
+const ISLANDS = ['1293808378', '1079717204', '371379657', '522370785', '186684599', '1799264951', '844886248'];
+
+/** La tierra que rodea al spawn, leída de una vez y sin atajos: Set de cuadros "cx,cz", o null si llega a la orilla de lo leído. */
+function landAround(gen, spawn, reach = 24) {
+  const [cx, cz] = [Math.floor(spawn.x / 64), Math.floor(spawn.z / 64)];
+  const side = 2 * reach + 1;
+  const ids = gen.biomes({ scale: 64, x: cx - reach, z: cz - reach, w: side, h: side, y: 256 });
+  const isLand = Array.from(ids, (id) => !engine.biomeName(GEN, id).endsWith('ocean'));
+  const seen = new Set([reach * side + reach]);
+  if (!isLand[reach * side + reach]) return null;
+  for (const k of seen) {
+    const [i, j] = [k % side, Math.floor(k / side)];
+    if (!i || !j || i === side - 1 || j === side - 1) return null;
+    for (const n of [k - 1, k + 1, k - side, k + side, k - side - 1, k - side + 1, k + side - 1, k + side + 1]) if (isLand[n]) seen.add(n);
+  }
+  return new Set([...seen].map((k) => `${cx - reach + (k % side)},${cz - reach + Math.floor(k / side)}`));
+}
+
+test('empezar en una isla: tiene mar por todos lados y la aldea está en ella', async () => {
+  const seeds = [...ISLANDS, ...randomSeeds(120, randomFrom(3))];
+  const { found } = await scan({ wishes: [village], near: 1000, island: 'any' }, seeds);
+  assert.ok(ISLANDS.every((seed) => found.some((f) => f.seed === seed)));
+  for (const { seed, spawn, near, island } of found) {
+    const gen = engine.world({ version: GEN, seed });
+    const land = landAround(gen, spawn);
+    gen.dispose();
+    assert.ok(land, `${seed}: no es una isla`);
+    assert.ok(land.has(`${Math.floor(near[0].x / 64)},${Math.floor(near[0].z / 64)}`), `${seed}: la aldea no está en la isla`);
+    const xs = [...land].map((c) => Number(c.split(',')[0]));
+    assert.equal(island.rect.x0, Math.min(...xs) * 64, seed);
+    assert.equal(island.rect.x1, Math.max(...xs) * 64 + 63, seed);
+  }
+});
+
+test('una isla sale con su tamaño, y se puede pedir sola', async () => {
+  const lengths = async (island) => (await scan({ wishes: [], island }, ISLANDS)).found.map((f) => [f.seed, f.island.length]);
+  const all = await lengths('any');
+  assert.equal(all.length, ISLANDS.length);
+  for (const size of ['small', 'medium', 'large']) {
+    assert.deepEqual(await lengths(size), all.filter(([, length]) => islandSize({ length }) === size), size);
+  }
+  assert.ok(new Set(all.map(([, length]) => islandSize({ length }))).size === 3, 'hay de los tres tamaños');
+});
+
+test('en una isla, lo del mar se busca alrededor y lo demás, en ella', () => {
+  const wishes = [village, sea, cherry, { kind: 'structure', id: 'monument' }, { kind: 'structure', id: 'shipwreck' }];
+  assert.deepEqual(wishes.map(inSea), [false, true, false, true, true]);
+  const request = seedRequest({ genVersion: GEN, near: 500, wishes, island: 'small' });
+  assert.deepEqual(request.wishes.map((w) => w.onIsland), [true, false, true, false, false]);
+  assert.ok(request.island.seas.includes('deep_ocean') && !request.island.seas.includes('river'));
+  assert.equal(seedRequest({ genVersion: GEN, near: 500, wishes }).island, undefined);
+});
+
+test('las ideas: con isla, solo las de islas; sin ella, una de esas y las de siempre', () => {
+  const options = seedOptions({ genVersion: GEN, types: ['village', 'trial_chambers', 'monument'] });
+  const anywhere = seedIdeas(options);
+  assert.deepEqual(anywhere.filter((i) => i.island).map((i) => i.id), ['island-village']);
+  assert.ok(anywhere.length > 1);
+  assert.deepEqual(seedIdeas(options, 'small').map((i) => i.id), ['island-village', 'island-trials', 'island-monument']);
+});
+
+test('en la miniatura cabe la isla entera, el spawn y lo que se pidió', () => {
+  const size = { width: 400, height: 225 };
+  const found = { spawn: { x: 10, z: 20 }, near: [{ x: 900, z: -40, distance: 892 }], island: { length: 640, rect: { x0: -320, z0: -256, x1: 319, z1: 127 } } };
+  const { cx, cz, bpp } = previewView(found, { near: 1000 }, size);
+  for (const [x, z] of [[-320, -256], [319, 127], [10, 20], [900, -40]]) {
+    assert.ok(Math.abs(x - cx) / bpp < size.width / 2 && Math.abs(z - cz) / bpp < size.height / 2, `${x}, ${z}`);
+  }
+  assert.deepEqual(previewView({ ...found, island: null }, { near: 500 }, size), { dim: 'overworld', cx: 10.5, cz: 20.5, bpp: 1100 / 225 });
 });
 
 test('al acabarse el tiempo del pedido deja las que falten', async () => {

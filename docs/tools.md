@@ -180,12 +180,15 @@ Prueba semillas al azar hasta encontrar algunas que tengan cerca del spawn lo qu
 |---|---|
 | [`ui/src/map/seed-search.mjs`](../ui/src/map/seed-search.mjs) | Qué se puede pedir, las ideas, las semillas al azar y la búsqueda repartida entre los workers del mapa. |
 | [`ui/src/map/seed-scan.mjs`](../ui/src/map/seed-scan.mjs) | Lo que corre en cada worker: revisa una tanda de semillas. |
+| [`ui/src/map/island-scan.mjs`](../ui/src/map/island-scan.mjs) | Si el spawn queda en una isla, cuánto mide y qué está en ella. |
 
 - **Qué se pide:** hasta 5 cosas de la superficie, con las mismas opciones que "Dónde hacer mi base", a 250, 500 o 1,000 bloques del spawn.
 - **De lo rápido a lo lento.** Primero las estructuras alrededor del origen, que descartan casi todo; después el spawn, que tarda unos 2 ms por semilla, y al final los biomas, cada 64 bloques. Lo que pasa se afina y se mide desde el spawn.
+- **Empezar en una isla.** Una isla es la tierra que rodea al spawn, en cuadros de 64 bloques, si termina en mar por todos lados antes de 1,536 bloques; los ríos cuentan como tierra. Alrededor, hasta 192 bloques, al menos el 85 % tiene que ser mar: si no, es un pedazo de costa. Chica es de hasta 512 bloques de largo, mediana de hasta 1,024 y grande, más. Lo que se pide tiene que estar en esa isla, menos lo del mar (naufragios, ruinas oceánicas, monumentos y océanos), que se busca alrededor. Se puede buscar la isla sola.
+- **Qué tan raras son las islas**, medido el 2026-12-26 con la generación 26.60: el 1.5 % de las semillas empieza en una, y como 1 de cada 500, en una con aldea. En 89 islas, 40 tenían cámaras de desafío, 12 una aldea, 5 una ciudad antigua, 1 un puesto de saqueadores y ninguna una mansión. Antes de calcular el spawn se mira si hay mar alrededor del origen: evita el 60 % de los spawns y pierde 1 de 320 islas.
 - **Las semillas van de 1 a 2,147,483,647.** Son cortas para escribirlas con un control.
 - **Se para** al juntar 12 o a los 3 minutos; "Buscar más" sigue. Salen primero las que tienen todo más cerca.
-- **Velocidad**, medida el 2026-12-26 con la generación 26.60, por worker: una aldea a 500 bloques, unas 220 encontradas por segundo; aldea y cerezos, 25; mansión, aldea y cerezos a 1,000, unas 3.
+- **Velocidad**, medida el 2026-12-26 con la generación 26.60, por worker: una aldea a 500 bloques, unas 220 encontradas por segundo; aldea y cerezos, 25; mansión, aldea y cerezos a 1,000, unas 3; una isla, 5; una isla con aldea, 1 cada 2 segundos; con ciudad antigua, 1 cada 8.
 - **Lo que no promete.** El spawn es aproximado: en 300 semillas nunca quedó a más de 984 bloques del origen, y se buscan estructuras contando con 1,000. Las pirámides, los templos de selva y las mansiones dicen "Puede no existir".
 
 ## Chunks de slimes (`slime.mjs`)

@@ -579,6 +579,14 @@ export default {
   "Ruta terminada: ya fuiste a todos": "Route finished: you’ve been to them all",
   "Siguiente: {name}, a {distance}": "Next: {name}, {distance} away",
 
+  // ui/src/map/seed-search.mjs
+  "Isla con aldea": "Island with a village",
+  "Isla con aldea y cámaras de desafío": "Island with a village and trial chambers",
+  "Isla con aldea y naufragio cerca": "Island with a village and a shipwreck nearby",
+  "Isla con puesto de saqueadores": "Island with a pillager outpost",
+  "Isla con ciudad antigua": "Island with an ancient city",
+  "Isla con monumento oceánico cerca": "Island with an ocean monument nearby",
+
   // ui/src/map/slime-tool.mjs
   "X {x0} a {x1}, Z {z0} a {z1}": "X {x0} to {x1}, Z {z0} to {z1}",
   "Estás dentro de este chunk.": "You’re inside this chunk.",

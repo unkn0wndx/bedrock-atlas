@@ -115,7 +115,7 @@ Esto es lo que anotas en la app, no tus mundos de Minecraft.
 
 - **En esta PC:** la app encuentra los mundos que guardó el juego y lee su nombre, semilla y versión.
 - **En consola o teléfono:** escribes la semilla, que el juego muestra al editar el mundo, y la versión. Si creaste el mundo con una semilla de texto, la app la convierte al número que usa el juego.
-- **Para un mundo nuevo:** pide lo que quieres cerca del spawn, como una aldea junto al mar, y la app prueba semillas hasta encontrar algunas.
+- **Para un mundo nuevo:** pide lo que quieres cerca del spawn, como una aldea junto al mar, o empezar en una isla con aldea, y la app prueba semillas hasta encontrar algunas.
 
 Cada mundo queda fijado a la versión con la que se calcula su mapa: actualizar la app o el juego no te cambia el mapa sin avisar.
 

@@ -579,6 +579,14 @@ export default {
   "Ruta terminada: ya fuiste a todos": "Rota terminada: você já foi a todos",
   "Siguiente: {name}, a {distance}": "Próximo: {name}, a {distance}",
 
+  // ui/src/map/seed-search.mjs
+  "Isla con aldea": "Ilha com vila",
+  "Isla con aldea y cámaras de desafío": "Ilha com vila e câmaras da provação",
+  "Isla con aldea y naufragio cerca": "Ilha com vila e naufrágio por perto",
+  "Isla con puesto de saqueadores": "Ilha com posto avançado do saqueador",
+  "Isla con ciudad antigua": "Ilha com cidade ancestral",
+  "Isla con monumento oceánico cerca": "Ilha com monumento oceânico por perto",
+
   // ui/src/map/slime-tool.mjs
   "X {x0} a {x1}, Z {z0} a {z1}": "X {x0} a {x1}, Z {z0} a {z1}",
   "Estás dentro de este chunk.": "Você está dentro deste chunk.",

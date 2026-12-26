@@ -78,7 +78,7 @@ export function wishLabel(target) {
 }
 
 /** Los océanos que hay en esa generación. */
-const seasOf = (genVersion) => biomesFor('overworld', genVersion).filter((id) => id.endsWith('ocean'));
+export const seasOf = (genVersion) => biomesFor('overworld', genVersion).filter((id) => id.endsWith('ocean'));
 
 /**
  * Lo que se puede pedir: lo mismo que en "Lo más cercano" y "Mar".

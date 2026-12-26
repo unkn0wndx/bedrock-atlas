@@ -115,7 +115,7 @@ Isso vale para o que você anota no app, não para os seus mundos do Minecraft.
 
 - **Neste PC:** o app encontra os mundos salvos pelo jogo e lê o nome, a seed e a versão.
 - **No console ou no celular:** digite a seed, que o jogo mostra ao editar o mundo, e a versão. Se você criou o mundo com uma seed de texto, o app a converte no número que o jogo usa.
-- **Para um mundo novo:** peça o que você quer perto do spawn, como uma vila à beira-mar, e o app testa seeds até encontrar algumas.
+- **Para um mundo novo:** peça o que você quer perto do spawn, como uma vila à beira-mar, ou comece em uma ilha com vila, e o app testa seeds até encontrar algumas.
 
 Cada mundo fica fixado na versão com que o mapa é calculado: atualizar o app ou o jogo não muda o seu mapa sem avisar.
 

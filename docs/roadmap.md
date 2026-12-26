@@ -119,7 +119,7 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] "Estoy aquí" lee dónde te quedaste y tu cama en los mundos de esta PC. (ADR 0033)
 - [x] Compartir un mapa o un lugar con un enlace. (ADR 0032)
 - [x] "Ruta de exploración": en qué orden visitar varios lugares.
-- [x] "Buscar una semilla" por lo que tiene cerca del spawn.
+- [x] "Buscar una semilla" por lo que tiene cerca del spawn, también para empezar en una isla.
 - [ ] Publicar la web con una versión que entienda los enlaces.
 - [ ] Probar la cama con un mundo de verdad que tenga una puesta.
 

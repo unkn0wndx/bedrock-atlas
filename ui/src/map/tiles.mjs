@@ -222,10 +222,11 @@ export function createMapService(engine, { maxGenerators = 6 } = {}) {
       return { ...found, spots: found.spots.map((s) => ({ ...s, biome: engine.biomeName(world.genVersion, s.biome) })) };
     },
     /** Prueba semillas para "Buscar una semilla" (seed-scan.mjs). */
-    seedScan({ genVersion, wishes, ...args }) {
+    seedScan({ genVersion, wishes, island, ...args }) {
       return scanSeeds((seed) => engine.world({ version: genVersion, seed, dim: DIM_IDS.overworld }), {
         ...args,
         wishes: wishes.map((w) => (w.kind === 'biome' ? { ...w, ids: idsOf(genVersion, w.biomes) } : w)),
+        island: island && { ...island, seas: idsOf(genVersion, island.seas) },
       });
     },
     /** Color de cada bioma en el mapa: { cherry_grove: '#c98fb0', … }. */

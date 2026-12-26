@@ -115,7 +115,7 @@ This covers what you write down in the app, not your Minecraft worlds themselves
 
 - **On this PC:** the app finds the worlds saved by the game and reads their name, seed and version.
 - **On a console or phone:** type the seed, which the game shows when you edit the world, and the game version. If you created the world with a text seed, the app converts it to the number the game uses.
-- **For a new world:** ask for what you want near the spawn, such as a village by the sea, and the app tries seeds until it finds some.
+- **For a new world:** ask for what you want near the spawn, such as a village by the sea, or start on an island with a village, and the app tries seeds until it finds some.
 
 Each world stays pinned to the version its map is calculated with: updating the app or the game does not change your map without asking.
 
