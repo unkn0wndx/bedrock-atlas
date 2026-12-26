@@ -4,7 +4,7 @@
 
 Carte de la graine et carnet de bord pour vos mondes **Minecraft Bedrock**, que vous jouiez sur PC, Xbox, PlayStation, Nintendo Switch ou mobile. Voyez où se trouvent les villages, les temples, les forts et les autres structures ; notez celles que vous avez trouvées ou terminées ; placez des repères sur votre base, vos coffres et vos portails ; et consultez les potions, les enchantements, les hauteurs de minage et les échanges avec les villageois sans quitter l'application.
 
-**[⬇ Télécharger pour Windows](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · **[⬇ Télécharger pour Android](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · [Toutes les versions](https://github.com/unkn0wndx/bedrock-atlas/releases)
+**[⬇ Télécharger pour Windows](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · **[⬇ Télécharger pour Android](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · **[Ouvrir sur iPhone](https://unkn0wndx.github.io/bedrock-atlas/app/)** · [Toutes les versions](https://github.com/unkn0wndx/bedrock-atlas/releases)
 
 L'application est en **français, anglais, espagnol et portugais du Brésil**. Elle utilise la langue de votre appareil, et vous pouvez en changer dans *Paramètres*.
 
@@ -33,6 +33,16 @@ Configuration requise : Windows 10 ou 11 en 64 bits.
 Pour la mettre à jour, téléchargez le nouvel APK et installez-le par-dessus : vos données restent. L'application du téléphone ne se met pas à jour toute seule.
 
 Configuration requise : Android 8 ou plus récent, avec Chrome (ou Android System WebView) à jour.
+
+### Sur iPhone
+
+Sur iPhone, l'application est une page web que l'on peut installer, sans passer par l'App Store.
+
+1. Dans Safari, ouvrez [la version web](https://unkn0wndx.github.io/bedrock-atlas/app/).
+2. Ouvrez le menu **Partager** et choisissez **Sur l'écran d'accueil**.
+3. Ouvrez-la toujours depuis son icône. Elle y démarre vide, à part de ce que vous avez noté dans Safari, et fonctionne ensuite aussi sans Internet.
+
+Ce que vous notez est enregistré uniquement sur cet iPhone, et le système peut l'effacer si l'espace manque ou si vous restez longtemps sans l'ouvrir. De temps en temps, enregistrez une copie avec **Exporter vers un fichier**, dans *Mes mondes*. Ce qu'elle n'a pas est indiqué [plus bas](#ce-que-lapplication-android-et-la-version-web-nont-pas).
 
 ## Ce qu'elle fait
 
@@ -93,7 +103,7 @@ Ils sont faits pour Bedrock et s'adaptent à la version de votre monde :
 ![Écran des sauvegardes](docs/screenshots/respaldos.png)
 
 - **Sauvegarde automatique (Windows) :** quotidienne par défaut, dans le dossier de votre choix. Si le PC a OneDrive, elle utilise ce dossier. Elle garde les 30 dernières copies, et vous pouvez restaurer n'importe laquelle, y compris sur un autre PC.
-- **Un monde dans un fichier (Windows) :** exportez un monde dans un fichier `.atlas.json` et envoyez-le à un ami, qui peut le fusionner avec le sien sans rien perdre.
+- **Un monde dans un fichier (Windows et web) :** exportez un monde dans un fichier `.atlas.json` et envoyez-le à un ami, qui peut le fusionner avec le sien sans rien perdre.
 - **Les mêmes données sur PC et téléphone :** dans *Paramètres → Synchronisation*, touchez *Connecter à Google* et utilisez le même compte sur les deux. Si vous préférez un autre cloud, choisissez sur les deux le même dossier partagé, par exemple un dossier OneDrive. Les mondes avec leur carte réelle, les repères et les structures vérifiées passent de l'un à l'autre, y compris ce que vous supprimez.
 
 Cela concerne ce que vous notez dans l'application, pas vos mondes Minecraft eux-mêmes.
@@ -105,9 +115,11 @@ Cela concerne ce que vous notez dans l'application, pas vos mondes Minecraft eux
 
 Chaque monde reste fixé à la version avec laquelle sa carte est calculée : mettre à jour l'application ou le jeu ne change pas votre carte sans prévenir.
 
-### Ce que l'application du téléphone n'a pas
+### Ce que l'application Android et la version web n'ont pas
 
-L'application Android a la même carte, les outils, les repères, les guides et la synchronisation. Les sauvegardes dans un dossier, les photos de la carte, la recherche des mondes de l'appareil, la lecture de la carte réelle d'une copie, les fichiers `.atlas.json` et la mise à jour automatique sont réservés à Windows.
+L'application Android a la même carte, les outils, les repères, les guides et la synchronisation. Les sauvegardes dans un dossier, les photos de la carte, la recherche des mondes de l'appareil, la lecture de la carte réelle d'une copie, les fichiers `.atlas.json` et la mise à jour automatique n'y sont pas.
+
+La version web a la carte, les outils, les repères, les guides et les fichiers `.atlas.json`. Elle n'a pas de synchronisation : elle n'affiche donc pas la carte réelle d'un monde, et elle n'a ni sauvegardes dans un dossier ni photos de la carte.
 
 ## Fiabilité de la carte
 
@@ -119,7 +131,7 @@ La carte est calculée avec [cubiomes-bedrock](https://github.com/FragrantResult
 
 ## État du projet
 
-Les applications Windows et Android sont publiées. Il reste à tester la synchronisation sur plus de téléphones et à vérifier dans le jeu certains outils et certaines données des guides. La liste complète est dans la [feuille de route](docs/roadmap.md) (en espagnol).
+Les applications Windows et Android et la version web pour iPhone sont publiées. Il reste à tester la synchronisation sur plus de téléphones et à vérifier dans le jeu certains outils et certaines données des guides. La liste complète est dans la [feuille de route](docs/roadmap.md) (en espagnol).
 
 Vous avez trouvé une erreur ou vous avez une idée ? [Ouvrez une issue](https://github.com/unkn0wndx/bedrock-atlas/issues), de préférence en anglais ou en espagnol.
 

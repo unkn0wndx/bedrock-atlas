@@ -39,7 +39,7 @@ app/electron/           Proceso principal, preload (expone window.atlas) y lanza
   csp.mjs, zoom.mjs     Qué puede cargar la ventana; Ctrl +, Ctrl - y Ctrl 0
   smoke.mjs             La prueba de humo: pantallas, mapa, una marca y el tamaño de la app
 app/mobile/             Entrada del teléfono: window.atlas sobre un Worker, botón Atrás, Vite y comandos android:*
-app/web/                Versión web instalable, publicada sin anunciar (docs/web.md): entrada, archivos, service worker y servidor de prueba
+app/web/                Versión web instalable, para el iPhone (docs/web.md): entrada, archivos, service worker y servidor de prueba
 app/android/            Proyecto nativo de Android (Capacitor). Sus carpetas build/ no se suben
 capacitor.config.json   Id, nombre y carpeta de la UI del teléfono (dist-android/)
 ui/                     Interfaz en React (Vite). Solo usa window.atlas, el motor y core/tools

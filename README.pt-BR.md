@@ -4,7 +4,7 @@
 
 Mapa da seed e diário para os seus mundos de **Minecraft Bedrock**, jogue você no PC, Xbox, PlayStation, Nintendo Switch ou celular. Veja onde ficam as vilas, os templos, as fortalezas e outras estruturas; anote quais já encontrou ou completou; coloque marcadores na sua base, nos baús e nos portais; e consulte poções, encantamentos, alturas para minerar e trocas com aldeões sem sair do app.
 
-**[⬇ Baixar para Windows](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · **[⬇ Baixar para Android](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · [Todas as versões](https://github.com/unkn0wndx/bedrock-atlas/releases)
+**[⬇ Baixar para Windows](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · **[⬇ Baixar para Android](https://github.com/unkn0wndx/bedrock-atlas/releases/latest)** · **[Abrir no iPhone](https://unkn0wndx.github.io/bedrock-atlas/app/)** · [Todas as versões](https://github.com/unkn0wndx/bedrock-atlas/releases)
 
 O app está em **português do Brasil, espanhol, inglês e francês**. Ele usa o idioma do seu dispositivo, e você pode mudar em *Configurações*.
 
@@ -33,6 +33,16 @@ Requisitos: Windows 10 ou 11 de 64 bits.
 Para atualizar, baixe o APK novo e instale por cima: seus dados continuam lá. O app do celular não se atualiza sozinho.
 
 Requisitos: Android 8 ou mais novo, com o Chrome (ou o Android System WebView) atualizado.
+
+### No iPhone
+
+No iPhone o app é uma página web que pode ser instalada, sem passar pela App Store.
+
+1. No Safari, abra [a versão web](https://unkn0wndx.github.io/bedrock-atlas/app/).
+2. Abra o menu **Compartilhar** e escolha **Adicionar à Tela de Início**.
+3. Abra sempre pelo ícone. Ali ele começa vazio, separado do que você anotou no Safari, e depois disso também funciona sem internet.
+
+O que você anota fica salvo só nesse iPhone, e o sistema pode apagar tudo se faltar espaço ou se você passar muito tempo sem abrir. De vez em quando, salve uma cópia com **Exportar para um arquivo**, em *Meus mundos*. O que ela não tem está [mais abaixo](#o-que-o-app-de-android-e-a-versão-web-não-têm).
 
 ## O que ele faz
 
@@ -93,7 +103,7 @@ São do Bedrock e se ajustam à versão do seu mundo:
 ![Tela de backups](docs/screenshots/respaldos.png)
 
 - **Backup automático (Windows):** diário por padrão, na pasta que você escolher. Se o PC tiver OneDrive, usa essa pasta. Guarda as últimas 30 cópias, e você pode restaurar qualquer uma, também em outro PC.
-- **Um mundo em um arquivo (Windows):** exporte um mundo para um arquivo `.atlas.json` e envie a um amigo, que pode juntá-lo ao dele sem perder nada.
+- **Um mundo em um arquivo (Windows e web):** exporte um mundo para um arquivo `.atlas.json` e envie a um amigo, que pode juntá-lo ao dele sem perder nada.
 - **PC e celular com os mesmos dados:** em *Configurações → Sincronização*, toque em *Conectar com o Google* e use a mesma conta nos dois. Se preferir outra nuvem, escolha nos dois a mesma pasta compartilhada, por exemplo uma do OneDrive. Os mundos com seu mapa real, os marcadores e as estruturas conferidas passam de um para o outro, inclusive o que você apaga.
 
 Isso vale para o que você anota no app, não para os seus mundos do Minecraft.
@@ -105,9 +115,11 @@ Isso vale para o que você anota no app, não para os seus mundos do Minecraft.
 
 Cada mundo fica fixado na versão com que o mapa é calculado: atualizar o app ou o jogo não muda o seu mapa sem avisar.
 
-### O que o app do celular não tem
+### O que o app de Android e a versão web não têm
 
-O app de Android tem o mesmo mapa, as ferramentas, os marcadores, os guias e a sincronização. Backups em uma pasta, fotos do mapa, encontrar os mundos do dispositivo, ler o mapa real de uma cópia, arquivos `.atlas.json` e atualização automática são só do Windows.
+O app de Android tem o mesmo mapa, as ferramentas, os marcadores, os guias e a sincronização. Backups em uma pasta, fotos do mapa, encontrar os mundos do dispositivo, ler o mapa real de uma cópia, arquivos `.atlas.json` e atualização automática não estão nele.
+
+A versão web tem o mapa, as ferramentas, os marcadores, os guias e os arquivos `.atlas.json`. Ela não tem sincronização, por isso não mostra o mapa real de um mundo, nem tem backups em uma pasta ou fotos do mapa.
 
 ## Quão confiável é o mapa
 
@@ -119,7 +131,7 @@ O mapa é calculado com o [cubiomes-bedrock](https://github.com/FragrantResult18
 
 ## Estado do projeto
 
-Os apps de Windows e Android já estão publicados. Falta testar a sincronização em mais celulares e conferir dentro do jogo algumas ferramentas e dados dos guias. A lista completa está no [plano do projeto](docs/roadmap.md) (em espanhol).
+Os apps de Windows e Android e a versão web para iPhone já estão publicados. Falta testar a sincronização em mais celulares e conferir dentro do jogo algumas ferramentas e dados dos guias. A lista completa está no [plano do projeto](docs/roadmap.md) (em espanhol).
 
 Encontrou um erro ou tem uma ideia? [Abra uma issue](https://github.com/unkn0wndx/bedrock-atlas/issues), de preferência em inglês ou espanhol.
 

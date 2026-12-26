@@ -17,7 +17,6 @@ export const OUT_DIR = fileURLToPath(new URL('../../dist-web', import.meta.url))
 const VERSION = process.env.ATLAS_WEB_VERSION || JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
 
 const HEAD = `<meta name="theme-color" content="#0E1311">
-  <meta name="robots" content="noindex">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Bedrock Atlas">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">

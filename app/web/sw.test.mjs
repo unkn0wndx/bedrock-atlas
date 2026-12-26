@@ -163,7 +163,7 @@ test('la página de la web sale de la de ui/, y avisa si esa cambió', () => {
   const html = webHtml(readFileSync(new URL('../../ui/index.html', import.meta.url), 'utf8'));
   assert.match(html, /viewport-fit=cover/);
   assert.match(html, /rel="apple-touch-icon"/);
-  assert.match(html, /name="robots" content="noindex"/);
+  assert.doesNotMatch(html, /noindex/, 'los buscadores la pueden mostrar');
   assert.throws(() => webHtml('<html></html>'), /ui\/index\.html cambió/);
 });
 

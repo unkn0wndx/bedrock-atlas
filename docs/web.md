@@ -1,6 +1,6 @@
 # Versión web
 
-La app como página instalable, pensada para el iPhone. **Se publica desde la 0.11.0, sin anunciar:** está en `https://unkn0wndx.github.io/bedrock-atlas/app/`, con `noindex` y sin enlaces. El porqué de cada cosa está en el [ADR 0028](decisions/0028-version-web-instalable.md).
+La app como página instalable, pensada para el iPhone. **Se publica desde la 0.11.0** en `https://unkn0wndx.github.io/bedrock-atlas/app/`, y desde el 2026-12-26 está enlazada en la página, los README y las notas de esa versión. La 0.11.0 todavía lleva `noindex`: los buscadores la muestran desde la siguiente. El porqué de cada cosa está en el [ADR 0028](decisions/0028-version-web-instalable.md).
 
 ## Comandos
 
@@ -38,7 +38,7 @@ Hace falta https: sin él, Safari no da ni service worker ni almacenamiento. Con
 
 4. Al terminar, quita el certificado del iPhone.
 
-Qué revisar en el iPhone, porque no se pudo probar sin uno:
+El 2026-12-26 se probó en un iPhone con Safari y funcionó, sin anotar qué partes. Falta confirmar una por una:
 
 - [ ] Se agrega a la pantalla de inicio, con su ícono, y nada queda bajo la cámara ni la barra de abajo.
 - [ ] Agregar un mundo, mover el mapa con uno y dos dedos, marcar, cerrar del todo y volver a abrir.
@@ -59,7 +59,7 @@ Con cada versión nueva de la app:
 
 Si la app falla no se publica nada, tampoco cambios de la página: corrige o borra la variable.
 
-**Para anunciarla:** enlázala desde `site/` y los cuatro README, y quita el `noindex` de `app/web/vite.config.mjs`. La política de privacidad ya la incluye, en los dos idiomas: si la web guarda o manda algo distinto, se corrige ahí.
+La política de privacidad la incluye, en los dos idiomas: si la web guarda o manda algo distinto, se corrige ahí.
 
 **Apagarla** (borrar la variable y correr el flujo) quita la página, pero a quien ya la instaló le sigue abriendo con sus datos. No cambies la dirección: los datos no se pasan solos a otra. **No regreses a una versión anterior:** quien ya usa la nueva no la instala, porque podría no abrir sus datos. Para deshacer un cambio, publica el código corregido con un número de versión mayor.
 
