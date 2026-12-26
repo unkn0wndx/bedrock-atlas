@@ -1,6 +1,6 @@
 # Versión web
 
-La app como página instalable, pensada para el iPhone. **Se publica desde la 0.11.0** en `https://unkn0wndx.github.io/bedrock-atlas/app/`, y desde el 2026-12-26 está enlazada en la página, los README y las notas de esa versión. La 0.11.0 todavía lleva `noindex`: los buscadores la muestran desde la siguiente. El porqué de cada cosa está en el [ADR 0028](decisions/0028-version-web-instalable.md).
+La app como página instalable, pensada para el iPhone. **Se publica desde la 0.11.0** en `https://unkn0wndx.github.io/bedrock-atlas/app/`, y desde el 2026-12-26 está enlazada en la página, los README y las notas de esa versión. Los buscadores la muestran desde la 0.12.0 (la 0.11.0 llevaba `noindex`). El porqué de cada cosa está en el [ADR 0028](decisions/0028-version-web-instalable.md).
 
 ## Comandos
 
@@ -54,12 +54,12 @@ Para probar el paso de versión: `$env:ATLAS_WEB_VERSION = "9.9.9"; npm run buil
 
 Con cada versión nueva de la app:
 
-1. En GitHub, **Settings › Secrets and variables › Actions › Variables**, cambia `WEB_APP_VERSION` al tag de esa versión, ya publicada (por ejemplo `v0.11.0`).
+1. En GitHub, **Settings › Secrets and variables › Actions › Variables**, cambia `WEB_APP_VERSION` al tag de esa versión, ya publicada (por ejemplo `v0.12.0`).
 2. **Actions › Página › Run workflow**, en `main`.
 
 Si la app falla no se publica nada, tampoco cambios de la página: corrige o borra la variable.
 
-**Enlaces para compartir** ([ADR 0032](decisions/0032-enlaces-para-compartir.md)): la app hace enlaces que abren esta dirección. La 0.11.0 publicada no los entiende: abre la app y no hace nada con ellos. Publica la web junto con la primera versión que los traiga, antes de anunciarlos. En el iPhone un enlace abre Safari, que guarda sus datos aparte de la app agregada a la pantalla de inicio.
+**Enlaces para compartir** ([ADR 0032](decisions/0032-enlaces-para-compartir.md)): la app hace enlaces que abren esta dirección. La web los entiende desde la 0.12.0: por eso se publica junto con cada versión de la app. En el iPhone un enlace abre Safari, que guarda sus datos aparte de la app agregada a la pantalla de inicio.
 
 La política de privacidad la incluye, en los dos idiomas: si la web guarda o manda algo distinto, se corrige ahí.
 
