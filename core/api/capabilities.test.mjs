@@ -16,7 +16,7 @@ test('el teléfono no tiene lo de la PC', () => {
   const info = { platform: 'android', capabilities: MOBILE_CAPABILITIES };
   assert.equal(platformOf(info), 'android');
   assert.deepEqual(capabilitiesOf(info), MOBILE_CAPABILITIES);
-  assert.deepEqual(CAPABILITY_KEYS.filter((key) => MOBILE_CAPABILITIES[key]), ['sync']);
+  assert.deepEqual(CAPABILITY_KEYS.filter((key) => MOBILE_CAPABILITIES[key]), ['updates', 'sync']);
 });
 
 test('la web solo tiene archivos y actualizaciones', () => {

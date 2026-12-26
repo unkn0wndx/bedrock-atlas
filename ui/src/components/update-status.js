@@ -2,7 +2,8 @@
 //
 // Todas las pantallas comparten una sola consulta. updates.status() se vuelve a pedir solo
 // mientras busca o descarga, y al abrir la app hasta que arranca la búsqueda automática.
-// No hay eventos por IPC: el proceso principal guarda el estado y aquí se pregunta.
+// No hay eventos por IPC: el proceso principal guarda el estado y aquí se pregunta. Al volver a la app
+// también se pregunta: en Android así se entera de si ya toca buscar (platform/mobile/updates.mjs).
 
 import { useSyncExternalStore } from 'react';
 import { atlas } from '../api/atlas.js';
@@ -41,6 +42,8 @@ export function describeUpdate(status) {
       return { tone: 'muted', text: downloadText(status.version, null) };
     case 'downloading':
       return { tone: 'muted', text: downloadText(status.version, status.progress) };
+    case 'published':
+      return { tone: 'ok', text: t('Hay una versión nueva: {version}', { version: status.version }) };
     case 'ready':
       return { tone: 'ok', text: status.version ? t('Lista para instalar: {version}', { version: status.version }) : t('Lista para instalar') };
     case 'error':
@@ -118,6 +121,10 @@ export function createUpdateStore(api, { setTimer = setTimeout, clearTimer = cle
       };
     },
     refresh,
+    /** La app volvió a verse. */
+    async wake() {
+      if (listeners.size && status && !status.installing) await refresh();
+    },
     /** "Buscar ahora". */
     async check() {
       if (status) emit({ ...status, state: 'checking', error: null });
@@ -140,6 +147,9 @@ export function createUpdateStore(api, { setTimer = setTimeout, clearTimer = cle
 }
 
 const store = createUpdateStore(atlas?.updates);
+globalThis.document?.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') store.wake();
+});
 
 /** @returns {{ status: UiUpdateStatus|null, check: () => Promise<void>, install: () => Promise<void> }} */
 export function useUpdateStatus() {

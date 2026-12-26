@@ -15,7 +15,7 @@
  * @property {boolean} backups        Respaldos en una carpeta (backups.*, ajuste backupFolder).
  * @property {boolean} fileDialogs    Diálogos para elegir carpetas y archivos (dialog.*).
  * @property {boolean} showInFolder   Abrir el explorador de archivos (app.showInFolder).
- * @property {boolean} updates        Buscar e instalar versiones nuevas de la app (updates.*).
+ * @property {boolean} updates        Buscar versiones nuevas de la app (updates.*). En Android solo avisa: el APK lo instala la persona (ADR 0035).
  * @property {boolean} folderPaths    Las carpetas son rutas del disco: se pueden sugerir (OneDrive) y mostrar tal cual.
  *   Sin esto (el teléfono), la carpeta de sincronización se elige con el selector del sistema
  *   (dialog.pickFolder) y se guarda como permiso; se muestra con `sync.status().folderLabel`.
@@ -33,16 +33,16 @@ export const DESKTOP_CAPABILITIES = Object.freeze(
   /** @type {Capabilities} */ (Object.fromEntries(CAPABILITY_KEYS.map((key) => [key, true]))),
 );
 
-/** El teléfono: el mapa, las estructuras, los marcadores, los mundos escritos a mano y la sincronización por carpeta. */
+/** El teléfono: el mapa, las estructuras, los marcadores, los mundos escritos a mano, la sincronización y el aviso de versión nueva. */
 /** @type {Readonly<Capabilities>} */
 export const MOBILE_CAPABILITIES = Object.freeze(
-  /** @type {Capabilities} */ ({ ...Object.fromEntries(CAPABILITY_KEYS.map((key) => [key, false])), sync: true }),
+  /** @type {Capabilities} */ ({ ...Object.fromEntries(CAPABILITY_KEYS.map((key) => [key, false])), sync: true, updates: true }),
 );
 
 /** La web: lo del teléfono, sin sincronización, con archivos .atlas.json y sus propias actualizaciones. */
 /** @type {Readonly<Capabilities>} */
 export const WEB_CAPABILITIES = Object.freeze(
-  /** @type {Capabilities} */ ({ ...MOBILE_CAPABILITIES, sync: false, worldFiles: true, updates: true }),
+  /** @type {Capabilities} */ ({ ...MOBILE_CAPABILITIES, sync: false, worldFiles: true }),
 );
 
 /**

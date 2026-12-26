@@ -13,6 +13,7 @@ import DataCareNotice from './home/DataCareNotice.jsx';
 import FirstWorld from './home/FirstWorld.jsx';
 import { GuidesCard, NewsCard, PendingCard, RecentCard, StartCard } from './home/HomeCards.jsx';
 import HomeSearch from './home/HomeSearch.jsx';
+import NewVersionNotice from './home/NewVersionNotice.jsx';
 import QuickBar from './home/QuickBar.jsx';
 import WebNotices from './home/WebNotices.jsx';
 import { useLastPlace, useWorldNotes } from './home/use-world-notes.js';
@@ -80,6 +81,7 @@ function WorldHome({ world, worlds, startText, settings, dataVersion, onNavigate
           <div className="home-top">
             <WorldSwitch world={world} worlds={worlds} onPick={onSwitchWorld} onManage={() => onNavigate('worlds')} />
             {web}
+            {platform === 'android' && <NewVersionNotice />}
             {seguir}
             {bar}
           </div>

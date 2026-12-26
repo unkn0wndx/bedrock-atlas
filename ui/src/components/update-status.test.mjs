@@ -30,7 +30,7 @@ test('pollDelay pregunta seguido solo mientras busca o descarga', () => {
   assert.equal(pollDelay(undefined), 0);
   for (const state of ['checking', 'available', 'downloading']) assert.ok(pollDelay(state) <= 2000, state);
   assert.ok(pollDelay('idle') >= 10_000);
-  for (const state of ['unsupported', 'disabled', 'none', 'ready', 'error']) assert.equal(pollDelay(state), null, state);
+  for (const state of ['unsupported', 'disabled', 'none', 'ready', 'published', 'error']) assert.equal(pollDelay(state), null, state);
 });
 
 test('describeUpdate da el texto de cada estado', () => {
@@ -41,6 +41,7 @@ test('describeUpdate da el texto de cada estado', () => {
   assert.equal(describeUpdate({ ...base, state: 'downloading', progress: 40 }).text, 'Descargando… 40\u00a0%');
   assert.equal(describeUpdate({ ...base, state: 'available' }).text, 'Descargando…');
   assert.deepEqual(describeUpdate({ ...base, state: 'ready', version: '1.2.0' }), { tone: 'ok', text: 'Lista para instalar: 1.2.0' });
+  assert.deepEqual(describeUpdate({ ...base, state: 'published', version: '1.2.0' }), { tone: 'ok', text: 'Hay una versión nueva: 1.2.0' });
   assert.deepEqual(describeUpdate({ ...base, state: 'error', error: 'Sin internet' }), { tone: 'error', text: 'Sin internet' });
   assert.match(describeUpdate({ ...base, state: 'ready', version: '1.2.0', installing: true }).text, /cerrando para instalar/);
   assert.equal(describeUpdate({ ...base, state: 'idle' }).text, '');
@@ -130,4 +131,26 @@ test('los errores quedan como estado, sin lanzar', async () => {
   assert.equal(store.getSnapshot().installing, false);
   await store.check();
   assert.equal(store.getSnapshot().error, 'Sin conexión');
+});
+
+test('al volver a la app se pregunta otra vez, si alguien lo está mostrando y no se está instalando', async () => {
+  const timers = fakeTimers();
+  let state = 'none';
+  let calls = 0;
+  const store = createUpdateStore({ status: async () => (calls++, { ...base, state }), check: async () => ({}), install: () => new Promise(() => {}) }, timers);
+  await store.wake();
+  assert.equal(calls, 0, 'nadie lo muestra');
+  const unsubscribe = store.subscribe(() => {});
+  await flush();
+  assert.equal(timers.pending.size, 0);
+
+  state = 'published';
+  await store.wake();
+  assert.equal(store.getSnapshot().state, 'published');
+
+  store.install();
+  await store.wake();
+  assert.equal(calls, 2);
+  assert.equal(store.getSnapshot().installing, true);
+  unsubscribe();
 });

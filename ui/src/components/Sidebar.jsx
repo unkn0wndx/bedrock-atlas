@@ -3,6 +3,7 @@
 
 import { useCapabilities } from '../api/capabilities.js';
 import Icon from './Icon.jsx';
+import { DownloadLink, ReleaseLink } from './ReleaseLinks.jsx';
 import WorldSwitch from './WorldSwitch.jsx';
 import { NAV_ITEMS } from './nav-items.js';
 import { usePhoneLayout } from './phone.js';
@@ -74,9 +75,21 @@ export default function Sidebar({ screen, world, worlds, backupStatus, settings,
   );
 }
 
-/** Aviso pequeño cuando ya se descargó una versión nueva (solo en la app instalada). */
+/** Aviso pequeño cuando ya se descargó una versión nueva o, en Android, cuando ya se puede descargar. */
 function UpdateNotice() {
   const { status, install } = useUpdateStatus();
+  if (status?.state === 'published') {
+    return (
+      <div className="update-notice" role="status">
+        <span className="update-notice-headline">
+          <span className="status-dot" data-state="ok" aria-hidden="true" />
+          {t('Hay una versión nueva: {version}', { version: status.version })}
+        </span>
+        <DownloadLink version={status.version} className="btn-sm update-notice-button" />
+        <ReleaseLink version={status.version} />
+      </div>
+    );
+  }
   if (status?.state !== 'ready') return null;
   return (
     <div className="update-notice" role="status">

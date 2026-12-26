@@ -30,7 +30,7 @@ Configuration requise : Windows 10 ou 11 en 64 bits.
 2. Ouvrez le fichier. La première fois, Android demande l'autorisation d'installer des applications depuis votre navigateur ou votre gestionnaire de fichiers : acceptez, puis revenez.
 3. Touchez **Installer**. L'application n'est pas sur le Play Store, donc Play Protect peut vous demander de confirmer.
 
-Pour la mettre à jour, téléchargez le nouvel APK et installez-le par-dessus : vos données restent. L'application du téléphone ne se met pas à jour toute seule.
+Pour la mettre à jour, téléchargez le nouvel APK et installez-le par-dessus, sans désinstaller : vos données restent. L'application vous prévient quand il y a une nouvelle version et vous mène au téléchargement.
 
 Configuration requise : Android 8 ou plus récent, avec Chrome (ou Android System WebView) à jour.
 

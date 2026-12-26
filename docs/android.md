@@ -5,7 +5,7 @@ La misma interfaz de React, `core/` y el motor en WebAssembly, empaquetados con 
 ## Qué tiene
 
 - **Sí:** el mapa (superficie, Nether y End), los estados y notas de las estructuras, los marcadores con su búsqueda, las herramientas, el [mapa real](decisions/0031-mapa-real-de-una-copia.md) de los mundos hechos a mano que se leyó en la PC, los mundos de cualquier plataforma, también los de la PC, escritos con su semilla y su versión (agregar, editar y borrar), Inicio con su buscador, la Guía y las guías del juego (ADR 0020), y la sincronización con la PC por Google Drive (ADR 0019) o por una carpeta (ADR 0009).
-- **No:** buscar mundos de la PC, leer el mapa real de una copia, respaldos en una carpeta, exportar o importar `.atlas.json`, diálogos de archivos (salvo el selector de la carpeta de sincronización) y actualizaciones automáticas. La interfaz los esconde (ver `core/api/capabilities.mjs`) y, si algo los llama, falla con un mensaje en español.
+- **No:** buscar mundos de la PC, leer el mapa real de una copia, respaldos en una carpeta, exportar o importar `.atlas.json`, diálogos de archivos (salvo el selector de la carpeta de sincronización) e instalar sola una versión nueva: la app avisa y abre la descarga ([ADR 0035](decisions/0035-aviso-de-version-nueva-en-android.md)). La interfaz los esconde (ver `core/api/capabilities.mjs`) y, si algo los llama, falla con un mensaje en español.
 
 ## Requisitos
 
@@ -41,6 +41,7 @@ Lo que se revisó en el emulador (Android 17, WebView 149, pantalla de 1280 × 2
 - Cerrar la app a la fuerza (`am force-stop`), abrirla de nuevo y reinstalarla con `adb install -r`: el mundo, el estado y el marcador siguen ahí.
 - El botón Atrás: primero cierra el teclado, luego el diálogo, luego quita la selección o baja el panel, desde otra pantalla vuelve al mapa y, si no hay nada más, minimiza la app.
 - Con el teléfono acostado, la navegación pasa a la izquierda, el encabezado del mapa queda en un renglón y el detalle se abre al lado del mapa, con una barra abajo para abrirlo.
+- El aviso de versión nueva (2026-12-26, pantalla de 720 × 1600), con una compilación que decía ser la 0.12.0: encuentra la 0.13.0 en GitHub, «Descargar» y «Ver la versión nueva» abren Chrome, y al volver a la app el aviso sigue ahí. No se descargó ni se instaló el APK desde ahí.
 
 Los dos dedos se probaron con eventos táctiles de Chrome DevTools: el emulador no hace gestos de dos dedos con `adb`. Conviene revisarlos en un teléfono de verdad.
 
@@ -166,4 +167,4 @@ La versión que se publica se arma con `assembleRelease`: R8 (`minifyEnabled tru
 
 Lo que se revisó el 2026-12-22 con la versión de producción, firmada con una llave de prueba (creada en una carpeta temporal y borrada después) e instalada en el emulador: abre, el mapa se dibuja con sus estructuras y marcadores, la sincronización elige la carpeta con el selector y trae los mundos de la PC, y los datos siguen ahí después de cerrarla a la fuerza. Para instalar una versión firmada con otra llave encima de la de depuración hay que desinstalar primero (`adb uninstall io.github.unkn0wndx.bedrockatlas`), y eso borra los datos de la app en ese dispositivo.
 
-Reinstalar la app (no actualizarla) le da un id de dispositivo nuevo: el archivo `atlas-sync-<id>.json` del anterior se queda en la carpeta y sigue apareciendo en "Otros dispositivos". No estorba; si molesta, se puede borrar a mano después de una sincronización.
+Reinstalar la app (no actualizarla) le da un id de dispositivo nuevo: con Google Drive el archivo del anterior se quita solo, y en una carpeta se queda y sigue apareciendo en "Otros dispositivos". No estorba; si molesta, se puede borrar a mano después de una sincronización.

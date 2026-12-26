@@ -12,6 +12,7 @@ import Switch from '../components/Switch.jsx';
 import { SCHEDULE_LABELS, friendlyFolder } from '../components/format.js';
 import { installReason, installSteps } from '../components/install-hint.js';
 import { applyLanguage } from '../components/language.js';
+import { DownloadLink, ReleaseLink, installHelp } from '../components/ReleaseLinks.jsx';
 import { describeUpdate, useUpdateStatus } from '../components/update-status.js';
 import SyncSection from './settings/SyncSection.jsx';
 import { LANGUAGES, perLanguage, t } from '../../../core/i18n/index.mjs';
@@ -258,7 +259,7 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
                 {t('App')}
               </h2>
               {platform === 'web' && <WebDataRow info={info} onOpenWorlds={() => onNavigate?.('worlds', { spot: 'world-more' })} />}
-              {platform === 'android' && <PhoneDataRow version={info?.version} atRisk={info?.dataProtected === false && !current.syncFolder} />}
+              {platform === 'android' && <PhoneDataRow atRisk={info?.dataProtected === false && !current.syncFolder} />}
               <div className="setting-row" data-spot="copy-all" hidden={!caps.backups}>
                 <div className="setting-label">
                   <span className="strong">{t('Tus datos')}</span>
@@ -302,7 +303,7 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
  * En el teléfono: dónde quedan los datos (no hay respaldos en carpeta; la sincronización guarda una copia fuera).
  * atRisk: el sistema no prometió conservarlos y no hay sincronización.
  */
-function PhoneDataRow({ version, atRisk }) {
+function PhoneDataRow({ atRisk }) {
   return (
     <div className="setting-row">
       <div className="setting-label">
@@ -315,7 +316,6 @@ function PhoneDataRow({ version, atRisk }) {
             {t('El sistema también podría borrarlos si al teléfono le falta espacio. Enciende la sincronización y queda una copia fuera.')}
           </span>
         )}
-        {version && <span className="setting-help small">{t('Bedrock Atlas {version}', { version })}</span>}
       </div>
     </div>
   );
@@ -356,14 +356,16 @@ function WebDataRow({ info, onOpenWorlds }) {
 const UPDATE_BUSY = new Set(['checking', 'available', 'downloading']);
 
 /**
- * Actualizaciones: versión, "Buscar ahora" con su resultado e instalar la versión descargada.
+ * Actualizaciones: versión, "Buscar ahora" con su resultado e instalar la versión descargada. En Android,
+ * los enlaces para descargarla (ADR 0035).
  * En el navegador y en desarrollo solo avisa que funcionan en la app instalada.
  *
  * @param {{ checkUpdates: boolean, onCheckUpdatesChange: (value: boolean) => void }} props
  */
 function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
   const { status, check, install } = useUpdateStatus();
-  const web = usePlatform() === 'web'; // ahí se descargan solas: no hay nada que prender
+  const platform = usePlatform();
+  const web = platform === 'web'; // ahí se descargan solas: no hay nada que prender
   const versionId = useId();
   const resultId = useId();
   const autoId = useId();
@@ -397,6 +399,12 @@ function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
               <span style={{ width: `${status.progress ?? 0}%` }} />
             </span>
           )}
+          {state === 'published' && (
+            <>
+              <span className="setting-help">{installHelp()}</span>
+              <ReleaseLink version={status.version} />
+            </>
+          )}
           {state === 'ready' && !status.installing && (
             <span className="setting-help">
               {web
@@ -405,7 +413,9 @@ function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
             </span>
           )}
         </div>
-        {state === 'ready' ? (
+        {state === 'published' ? (
+          <DownloadLink version={status.version} />
+        ) : state === 'ready' ? (
           <button type="button" className="btn btn-primary" onClick={install} disabled={!!status.installing} aria-describedby={resultId}>
             {status.installing ? t('Cerrando…') : t('Reiniciar e instalar')}
           </button>
@@ -423,7 +433,9 @@ function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
             {t('Buscar al abrir')}
           </span>
           <span className="setting-help" id={autoHelpId}>
-            {t('Revisa una vez al abrir la app y descarga la versión nueva en segundo plano.')}
+            {platform === 'android'
+              ? t('Revisa una vez al día si hay una versión nueva y te avisa. No descarga nada sola.')
+              : t('Revisa una vez al abrir la app y descarga la versión nueva en segundo plano.')}
           </span>
         </div>
         <Switch checked={checkUpdates} labelledBy={autoId} describedBy={autoHelpId} onChange={onCheckUpdatesChange} />

@@ -30,7 +30,7 @@ Requires 64-bit Windows 10 or 11.
 2. Open the file. The first time, Android asks for permission to install apps from your browser or file manager: allow it and go back.
 3. Tap **Install**. The app is not on the Play Store, so Play Protect may ask you to confirm.
 
-To update, download the new APK and install it over the old one: your data stays. The phone app does not update itself.
+To update, download the new APK and install it over the old one, without uninstalling: your data stays. The app tells you when there is a new version and takes you to the download.
 
 Requires Android 8 or newer, with Chrome (or Android System WebView) up to date.
 

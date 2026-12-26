@@ -18,6 +18,7 @@ engine/                 Motor de generación (C → WebAssembly) y su API en JS
   test/                 Pruebas (node:test), fixtures comparadas contra Chunkbase, probe.mjs
 core/                   Dominio sin dependencias de plataforma (corre igual en escritorio y teléfono)
   api/contract.mjs      Contrato entre la UI (window.atlas) y los servicios. Cámbialo aquí primero
+  api/releases.mjs      La última versión publicada y sus enlaces (ADR 0035)
   db/                   Esquema, migraciones y repositorios de SQLite (reciben la conexión ya abierta)
   backup/               Nombres, rotación y horario de los respaldos (lógica pura)
   sync/                 Sincronización: formato del archivo de cada dispositivo y cómo se une (ADR 0009 y 0014), y Google Drive (ADR 0019)
@@ -65,6 +66,7 @@ platform/
     services.mjs        Implementa el contrato sobre core/db; lo que no hay falla con un mensaje en español
     sqlite.mjs          sqlite-wasm en OPFS con la forma de node:sqlite
     real-map-store.mjs  Los archivos de los mapas reales, en OPFS
+    updates.mjs         Busca si hay una versión nueva, una vez al día, y avisa (ADR 0035)
     sqlite-patch.mjs    Corrige sqlite-wasm al compilar: si el sistema cierra el archivo, da un error que se entiende
     data-worker.mjs     Lo que hace el Worker de los datos: abre la base y responde cada método
     db-worker.mjs       La entrada de ese Worker en Android

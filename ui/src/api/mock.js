@@ -80,12 +80,14 @@ const FULL_PATH = /^([a-z]:[\\/]|\\\\|\/)/i;
  * @property {number} [realMapDelay]           Cuánto tarda cada paso al «leer» una copia del mundo, en ms (20 pasos).
  * @property {boolean} [phone]                Se presenta como el teléfono: sin respaldos ni archivos, y sin
  *                                             la promesa del sistema de cuidar los datos.
+ * @property {string} [newVersion]            La versión nueva que ya se puede descargar (Android).
  */
 
 /** Casos para ver en el navegador, además del normal: `http://localhost:5173/?ejemplo=sin-carpeta`. */
 export const SAMPLE_CASES = Object.freeze({
   'sin-carpeta': { missingBackupFolder: true },
   telefono: { phone: true },
+  'version-nueva': { phone: true, newVersion: '9.9.0' }, // el aviso de Android
   web: { web: true }, // también lee un enlace compartido: ?ejemplo=web#seed=…
 });
 
@@ -360,10 +362,11 @@ export function createMockAtlas(options = {}) {
 
     updates: {
       async status() {
-        return { state: 'unsupported', currentVersion: options.version ?? '0.1.0', version: null, progress: null, checkedAt: null, error: null };
+        const version = options.newVersion ?? null;
+        return { state: version ? 'published' : 'unsupported', currentVersion: options.version ?? '0.1.0', version, progress: null, checkedAt: version && nowIso(), error: null };
       },
       async check() {
-        return { state: 'unsupported', currentVersion: options.version ?? '0.1.0', version: null, progress: null, checkedAt: null, error: null };
+        return this.status();
       },
       async install() {
         throw new Error('Las actualizaciones solo funcionan en la app instalada');

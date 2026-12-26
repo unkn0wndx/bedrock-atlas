@@ -278,8 +278,10 @@ export const SYNC_FILE_FORMAT = 2;
  *   la app, porque en los otros dispositivos eran el mismo (ADR 0014). Antes se hace un respaldo.
  *
  * @typedef {object} UpdateStatus
- * @property {'unsupported'|'disabled'|'idle'|'checking'|'none'|'available'|'downloading'|'ready'|'error'} state
+ * @property {'unsupported'|'disabled'|'idle'|'checking'|'none'|'available'|'downloading'|'ready'|'published'|'error'} state
  *   unsupported: la app no está instalada (desarrollo); disabled: el usuario apagó checkUpdates.
+ *   published, solo en Android: hay una versión nueva y la descarga la persona, con los enlaces de
+ *   core/api/releases.mjs (ADR 0035). Ahí no se usan available, downloading ni ready.
  * @property {string} currentVersion
  * @property {string|null} version        Versión nueva, si hay.
  * @property {number|null} progress       0-100 mientras descarga.
@@ -297,7 +299,7 @@ export const API = {
   'app.info': '() => { version, newestGenVersion, dataDir, platform?, capabilities?, dataProtected?, installed? }  // platform y capabilities: core/api/capabilities.mjs (sin ellos, es el escritorio). dataProtected, en el teléfono y en la web: ¿el sistema prometió no borrar los datos si falta espacio? (null: no se sabe). installed, solo en la web: ¿se abrió desde su ícono y no en una pestaña?',
   'app.showInFolder': '(filePath) => void  // abre el Explorador con el archivo seleccionado; solo escritorio',
 
-  'updates.status': '() => UpdateStatus',
+  'updates.status': '() => UpdateStatus  // en Android, si ya toca revisar, empieza a buscar',
   'updates.check': '() => UpdateStatus  // busca ahora (si checkUpdates está apagado también, a pedido del usuario)',
   'updates.install': '() => void  // cierra la app (con su respaldo al cerrar) e instala la versión descargada',
 

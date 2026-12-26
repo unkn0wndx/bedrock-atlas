@@ -3,7 +3,7 @@
 // platform/mobile/db-worker.mjs y ADR 0010).
 //
 // Lo que el teléfono todavía no tiene (mundos de la PC, respaldos en carpeta, archivos
-// .atlas.json, diálogos, actualizaciones) igual existe, pero falla con un mensaje en
+// .atlas.json, diálogos) igual existe, pero falla con un mensaje en
 // español; `app.info().capabilities` le dice a la interfaz qué esconder.
 //
 // La sincronización por carpeta (ADR 0009) está en core/sync/port-sync.mjs: la carpeta se lee y se escribe
@@ -31,6 +31,7 @@ import { parseWorldFile } from '../../core/worlds/atlas-file.mjs';
 import { loadEngine, toSeed } from '../../engine/index.mjs';
 import { MOBILE_METHODS } from './methods.mjs';
 import { PHONE_FOLDER } from './sync-folder.mjs';
+import { UPDATES_KEY, createPhoneUpdates } from './updates.mjs';
 import { perLanguage, t } from '../../core/i18n/index.mjs';
 
 /** Mensajes de lo que no está en el teléfono. Los ve el usuario. */
@@ -61,6 +62,7 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  *   folder?: import('../../core/sync/folder-port.mjs').FolderPort|null,
  *   google?: import('../../core/sync/folder-port.mjs').FolderPort|null,
  *   device?: { id?: string, name?: string }|null,
+ *   releases?: typeof globalThis.fetch|null,
  *   mapStore?: import('../../core/real-map/store.mjs').RealMapStore,
  *   syncTiming?: Partial<typeof import('../../core/sync/port-sync.mjs').PORT_SYNC_TIMING>,
  * }} options
@@ -75,6 +77,7 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  *   - google: la carpeta oculta de Google Drive (null: el teléfono no tiene los servicios de Google).
  *   - device: id de este dispositivo (guardado fuera de la base) y su nombre, del plugin. Sin un
  *     id válido no se sincroniza.
+ *   - releases: con qué se le pregunta a GitHub si hay una versión nueva (updates.mjs). null: no se busca.
  *   - mapStore: dónde están los mapas reales (platform/mobile/real-map-store.mjs); por defecto, en memoria.
  *   - syncTiming: tiempos de la sincronización en segundo plano (para pruebas).
  */
@@ -91,6 +94,7 @@ export async function createMobileServices({
   folder = null,
   google = null,
   device = null,
+  releases = null,
   mapStore = createMemoryStore(),
   syncTiming = {},
 } = /** @type {any} */ ({})) {
@@ -199,13 +203,13 @@ export async function createMobileServices({
     return parsed;
   }
 
-  const unsupportedUpdates = async () => ({
-    state: /** @type {const} */ ('unsupported'),
+  const updates = createPhoneUpdates({
+    fetch: releases,
     currentVersion: appVersion,
-    version: null,
-    progress: null,
-    checkedAt: null,
-    error: null,
+    autoCheck: () => exclusive(async () => r().settings.get().checkUpdates),
+    load: () => exclusive(async () => r().meta.get(UPDATES_KEY)),
+    save: (text) => exclusive(async () => r().meta.set(UPDATES_KEY, text)),
+    now,
   });
 
   // ---------------------------------------------------------------- contrato
@@ -227,8 +231,8 @@ export async function createMobileServices({
     },
 
     updates: {
-      status: unsupportedUpdates,
-      check: unsupportedUpdates,
+      status: updates.status,
+      check: updates.check,
       install: unavailable('updates'),
     },
 

@@ -62,7 +62,8 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 
 - [x] App de Android con Capacitor y la misma UI: mapa a pantalla completa, panel de abajo, navegación abajo, gestos táctiles y botón Atrás (ADR 0010, `docs/android.md`).
 - [x] Datos en el teléfono: `core/db` sin cambios sobre sqlite-wasm en OPFS, con FTS5; siguen ahí al cerrar y reinstalar la app.
-- [x] La interfaz esconde lo que el teléfono no tiene (mundos de la PC, respaldos en carpeta, archivos, actualizaciones) con `app.info().capabilities`.
+- [x] La interfaz esconde lo que el teléfono no tiene (mundos de la PC, respaldos en carpeta, archivos) con `app.info().capabilities`.
+- [x] Avisar en Android cuando hay una versión nueva, con el enlace para descargarla. (ADR 0035)
 - [ ] Probar los gestos de dos dedos en un teléfono de verdad (en el emulador solo con eventos de DevTools).
 - [x] APK firmado desde GitHub Actions: al subir un tag `v*` sale `Bedrock-Atlas-<versión>.apk` en el mismo borrador que el instalador; sin los secretos de la firma se salta con un aviso (`docs/release.md`).
 - [x] Crear la llave de firma y subir sus secretos (una vez: `scripts/android-signing-setup.ps1`). El APK sale con cada versión desde la 0.3.0.

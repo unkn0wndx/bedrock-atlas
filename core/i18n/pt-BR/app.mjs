@@ -91,6 +91,11 @@ export default {
   "Seguir escribiendo": "Continuar escrevendo",
   "Descartar": "Descartar",
 
+  // ui/src/components/ReleaseLinks.jsx
+  "Se descarga en tu navegador. Al terminar, abre el archivo e instálalo encima, sin desinstalar la app: tus datos se quedan.": "O download é feito no navegador. Quando terminar, abra o arquivo e instale por cima, sem desinstalar o app: seus dados continuam lá.",
+  "Descargar": "Baixar",
+  "Ver la versión nueva": "Ver a versão nova",
+
   // ui/src/components/ScreenErrorBoundary.jsx
   "Algo falló en {screenName}.": "Algo deu errado em {screenName}.",
   "Tus datos no se tocaron. Puedes reintentar o ir a otra sección.": "Seus dados não foram mexidos. Você pode tentar de novo ou ir para outra seção.",
@@ -99,6 +104,7 @@ export default {
   "Principal": "Principal",
   "Bedrock Atlas": "Bedrock Atlas",
   "La sincronización falló": "A sincronização falhou",
+  "Hay una versión nueva: {version}": "Há uma versão nova: {version}",
   "Actualización lista": "Atualização pronta",
   "Versión {version}": "Versão {version}",
   "Cerrando…": "Fechando…",
@@ -322,9 +328,9 @@ export default {
   "Cerrar el aviso": "Fechar o aviso",
   "Se guardan dentro de la app, en este teléfono. Si desinstalas la app o borras sus datos desde los ajustes del teléfono, se pierden, salvo lo que ya se pasó a tus otros dispositivos con la sincronización.": "Ficam salvos dentro do app, neste celular. Se você desinstalar o app ou apagar os dados dele nas configurações do celular, eles se perdem, menos o que já foi para seus outros dispositivos pela sincronização.",
   "El sistema también podría borrarlos si al teléfono le falta espacio. Enciende la sincronización y queda una copia fuera.": "O sistema também pode apagá-los se faltar espaço no celular. Ligue a sincronização e fica uma cópia fora dele.",
-  "Bedrock Atlas {version}": "Bedrock Atlas {version}",
   "Se guardan solo en este navegador, en este dispositivo. Si borras los datos del sitio o quitas la app, se pierden. Guarda de vez en cuando una copia de cada mundo con «Exportar a un archivo», en Mis mundos.": "Ficam só neste navegador, neste dispositivo. Se você apagar os dados do site ou remover o app, eles se perdem. De vez em quando, salve uma cópia de cada mundo com “Exportar para um arquivo”, em Meus mundos.",
   "El navegador no prometió conservarlos: podría borrarlos si falta espacio o si pasas mucho tiempo sin abrir la app.": "O navegador não prometeu conservá-los: pode apagá-los se faltar espaço ou se você passar muito tempo sem abrir o app.",
+  "Bedrock Atlas {version}": "Bedrock Atlas {version}",
   "Instalarla": "Instalar",
   "Actualizaciones": "Atualizações",
   "Versión": "Versão",
@@ -334,6 +340,7 @@ export default {
   "Buscando…": "Procurando…",
   "Buscar ahora": "Procurar agora",
   "Buscar al abrir": "Procurar ao abrir",
+  "Revisa una vez al día si hay una versión nueva y te avisa. No descarga nada sola.": "Verifica uma vez por dia se há uma versão nova e avisa você. Não baixa nada sozinho.",
   "Revisa una vez al abrir la app y descarga la versión nueva en segundo plano.": "Verifica uma vez ao abrir o app e baixa a versão nova em segundo plano.",
 
   // ui/src/screens/WorldsScreen.jsx

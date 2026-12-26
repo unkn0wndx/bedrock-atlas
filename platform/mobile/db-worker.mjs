@@ -17,6 +17,7 @@ serveData({
       folder: device ? createFolderPort(call) : null,
       google: google ? createGoogleDrivePort({ getToken: createGoogleToken(call) }) : null,
       device,
+      releases: device === null ? null : (url, init) => fetch(url, init),
     };
   },
 });

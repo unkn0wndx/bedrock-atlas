@@ -91,6 +91,11 @@ export default {
   "Seguir escribiendo": "Keep typing",
   "Descartar": "Discard",
 
+  // ui/src/components/ReleaseLinks.jsx
+  "Se descarga en tu navegador. Al terminar, abre el archivo e instálalo encima, sin desinstalar la app: tus datos se quedan.": "It downloads in your browser. When it finishes, open the file and install it over the app, without uninstalling: your data stays.",
+  "Descargar": "Download",
+  "Ver la versión nueva": "See the new version",
+
   // ui/src/components/ScreenErrorBoundary.jsx
   "Algo falló en {screenName}.": "Something went wrong in {screenName}.",
   "Tus datos no se tocaron. Puedes reintentar o ir a otra sección.": "Your data wasn’t touched. You can retry or go to another section.",
@@ -99,6 +104,7 @@ export default {
   "Principal": "Main",
   "Bedrock Atlas": "Bedrock Atlas",
   "La sincronización falló": "Sync failed",
+  "Hay una versión nueva: {version}": "There’s a new version: {version}",
   "Actualización lista": "Update ready",
   "Versión {version}": "Version {version}",
   "Cerrando…": "Closing…",
@@ -322,9 +328,9 @@ export default {
   "Cerrar el aviso": "Close the notice",
   "Se guardan dentro de la app, en este teléfono. Si desinstalas la app o borras sus datos desde los ajustes del teléfono, se pierden, salvo lo que ya se pasó a tus otros dispositivos con la sincronización.": "It’s saved inside the app, on this phone. If you uninstall the app or clear its data from the phone’s settings, it’s lost, except what sync already sent to your other devices.",
   "El sistema también podría borrarlos si al teléfono le falta espacio. Enciende la sincronización y queda una copia fuera.": "The system could also delete it if the phone runs low on space. Turn on sync to keep a copy elsewhere.",
-  "Bedrock Atlas {version}": "Bedrock Atlas {version}",
   "Se guardan solo en este navegador, en este dispositivo. Si borras los datos del sitio o quitas la app, se pierden. Guarda de vez en cuando una copia de cada mundo con «Exportar a un archivo», en Mis mundos.": "It’s stored only in this browser, on this device. If you clear the site’s data or remove the app, it’s lost. Now and then, save a copy of each world with “Export to a file”, in My worlds.",
   "El navegador no prometió conservarlos: podría borrarlos si falta espacio o si pasas mucho tiempo sin abrir la app.": "The browser hasn’t promised to keep it: it could delete it if space runs low or if you go a long time without opening the app.",
+  "Bedrock Atlas {version}": "Bedrock Atlas {version}",
   "Instalarla": "Install it",
   "Actualizaciones": "Updates",
   "Versión": "Version",
@@ -334,6 +340,7 @@ export default {
   "Buscando…": "Checking…",
   "Buscar ahora": "Check now",
   "Buscar al abrir": "Check on startup",
+  "Revisa una vez al día si hay una versión nueva y te avisa. No descarga nada sola.": "Checks once a day for a new version and lets you know. It never downloads anything on its own.",
   "Revisa una vez al abrir la app y descarga la versión nueva en segundo plano.": "Checks once when you open the app and downloads the new version in the background.",
 
   // ui/src/screens/WorldsScreen.jsx

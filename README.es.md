@@ -30,7 +30,7 @@ Requisitos: Windows 10 u 11 de 64 bits.
 2. Ábrelo. La primera vez, Android te pide permiso para instalar apps desde el navegador o la app de archivos: dáselo y vuelve.
 3. Toca **Instalar**. Como no viene de la Play Store, Play Protect puede preguntar: confirma que la quieres instalar.
 
-Para actualizar, descarga el APK nuevo e instálalo encima: tus datos se quedan. La app del teléfono no se actualiza sola.
+Para actualizar, descarga el APK nuevo e instálalo encima, sin desinstalar: tus datos se quedan. La app te avisa cuando hay una versión nueva y te lleva a la descarga.
 
 Requisitos: Android 8 o más nuevo, con Chrome (o Android System WebView) al día.
 
