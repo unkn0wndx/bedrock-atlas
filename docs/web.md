@@ -54,7 +54,7 @@ Para probar el paso de versión: `$env:ATLAS_WEB_VERSION = "9.9.9"; npm run buil
 
 Con cada versión nueva de la app:
 
-1. En GitHub, **Settings › Secrets and variables › Actions › Variables**, cambia `WEB_APP_VERSION` al tag de esa versión, ya publicada (por ejemplo `v0.12.0`).
+1. En GitHub, **Settings › Secrets and variables › Actions › Variables**, cambia `WEB_APP_VERSION` al tag de esa versión, ya publicada (por ejemplo `v0.13.0`).
 2. **Actions › Página › Run workflow**, en `main`.
 
 Si la app falla no se publica nada, tampoco cambios de la página: corrige o borra la variable.
