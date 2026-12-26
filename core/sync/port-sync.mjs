@@ -18,13 +18,13 @@
 //
 // Sin Node ni DOM: corre en el Worker de los datos del teléfono y en el proceso principal de la PC.
 
-import { SYNC_RECOVERED_KEY, SYNC_REVIVE_KEY } from '../db/sync.mjs';
+import { SYNC_INSTALLS_KEY, SYNC_RECOVERED_KEY, SYNC_REVIVE_KEY } from '../db/sync.mjs';
 import { NO_ACCESS_MESSAGE, folderErrorMessage, readFolder, readOwnDevice, readOwnFile, writeOwnFile } from './folder-port.mjs';
-import { buildSyncFile, serializeSyncFile, syncFileDataKey, syncFileName } from './format.mjs';
+import { buildSyncFile, deviceIdFromFileName, serializeSyncFile, syncFileDataKey, syncFileName } from './format.mjs';
 import { GOOGLE_LABEL, googleError, isGooglePlace } from './google-drive.mjs';
 import { parseReviveRecord, planSync } from './merge.mjs';
 import { MAP_FILE_TIMEOUT_MS } from './real-map-sync.mjs';
-import { blockedMessage, collectRemotes, safetyKindFor, withConflicts } from './round.mjs';
+import { blockedMessage, collectRemotes, oldInstalls, parseInstallRecord, safetyKindFor, withConflicts } from './round.mjs';
 import { t } from '../i18n/index.mjs';
 
 /** Tiempos de la sincronización en segundo plano (ms). */
@@ -300,6 +300,7 @@ export function createPortSync({
       }
       sync.devices = withConflicts(devices, plan.conflicts);
       await writeOwn({ own });
+      if (!blocked) await dropOldInstalls(uri, folder, { entries, files });
 
       sync.lastError = blocked;
       if (!blocked) sync.lastSyncAt = now().toISOString();
@@ -308,6 +309,39 @@ export function createPortSync({
       failed(error);
     } finally {
       sync.running = false;
+    }
+  }
+
+  /**
+   * Quita de la nube las instalaciones anteriores de este dispositivo (oldInstalls, ADR 0034). Va después de
+   * unir lo suyo y de escribir el archivo propio: lo que tenían ya está en este. Si no se puede, se intenta en
+   * otra vuelta: al usuario no le estorba.
+   * @param {{ entries: import('./round.mjs').FolderEntry[], files: import('./folder-port.mjs').FolderFile[] }} read lo que se leyó en esta vuelta
+   */
+  async function dropOldInstalls(uri, folder, { entries, files }) {
+    if (!folder.remove) return; // en la carpeta del teléfono no se puede borrar
+    const record = await exclusive(async () => {
+      const { meta } = repos();
+      const known = parseInstallRecord(meta.get(SYNC_INSTALLS_KEY));
+      if (known) return known;
+      const first = { since: now().toISOString(), gone: [] };
+      meta.set(SYNC_INSTALLS_KEY, JSON.stringify(first));
+      return first;
+    });
+    for (const { deviceId: id, files: read } of oldInstalls(entries, sync.devices, { deviceName: conf.deviceName, now: now(), record })) {
+      const theirs = files.filter((f) => deviceIdFromFileName(f.name) === id);
+      if (theirs.length !== read?.length) continue; // hay una copia que no se pudo leer
+      try {
+        for (const file of theirs) {
+          if (conf.folder !== uri) return;
+          await folder.remove(uri, file);
+        }
+      } catch {
+        return;
+      }
+      record.gone.push(id);
+      await exclusive(async () => repos().meta.set(SYNC_INSTALLS_KEY, JSON.stringify(record)));
+      sync.devices = sync.devices.filter((d) => d.deviceId !== id);
     }
   }
 

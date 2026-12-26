@@ -769,3 +769,86 @@ test('un teléfono que perdió su base recupera lo que había escrito, en vez de
   assert.deepEqual((await after.services.markers.list(world.id)).map((m) => m.name), ['Casa']);
   assert.equal(JSON.parse(drive.files[0].text ?? drive.files[0].content).markers.length, 1);
 });
+
+const DAY = 24 * 60 * MIN;
+const NEW_ID = '7a2d3b5f-9c4e-4d6f-8a81-2b3c4d5e6f70';
+const devicesOf = (status) => status.devices.map((d) => d.deviceId);
+
+/** Un teléfono con un mundo y un marcador, ya en Drive. */
+async function phoneInDrive(dir, drive) {
+  const tel = await phone(dir, { drive });
+  const world = await tel.services.worlds.add(sampleWorld());
+  await tel.services.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 10, z: -20 });
+  await connectGoogle(tel);
+  await tel.services.sync.now();
+  return { tel, world };
+}
+
+test('al reinstalar la app el teléfono no se queda repetido, y no se pierde nada', async () => {
+  const { dir } = newRoot();
+  const drive = fakeGoogleDrive();
+  const { world } = await phoneInDrive(dir, drive);
+
+  // La app se desinstaló: otra base y otro id, con el mismo nombre.
+  const again = await phone(dir, { drive, deviceId: NEW_ID, clock: clockAt(START + 2 * DAY) });
+  await connectGoogle(again);
+  const status = await again.services.sync.now();
+  assert.equal(status.state, 'idle', status.lastError);
+  assert.deepEqual(status.devices, []);
+  assert.deepEqual(drive.files.map((f) => f.name), [syncFileName(NEW_ID)]);
+  assert.deepEqual(JSON.parse(drive.files[0].text).markers.map((m) => m.name), ['Casa']);
+  assert.deepEqual((await again.services.markers.list(world.id)).map((m) => m.name), ['Casa']);
+
+  const before = drive.requests.filter((r) => !r.startsWith('GET')).length;
+  await again.services.sync.now();
+  assert.equal(drive.requests.filter((r) => !r.startsWith('GET')).length, before, 'repetir no cambia nada');
+});
+
+test('si era otro teléfono con el mismo nombre, vuelve con lo suyo y ya no se quita', async () => {
+  const { dir } = newRoot();
+  const drive = fakeGoogleDrive();
+  const { tel: one, world } = await phoneInDrive(dir, drive);
+  const two = await phone(dir, { drive, deviceId: NEW_ID, clock: clockAt(START + MIN) });
+  await connectGoogle(two);
+  assert.deepEqual(devicesOf(await two.services.sync.now()), [PHONE_ID], 'recién usado: sale en la lista');
+
+  two.clock.advance(2 * DAY);
+  assert.deepEqual(devicesOf(await two.services.sync.now()), []);
+
+  // El otro estuvo anotando sin internet y se vuelve a abrir.
+  one.clock.advance(2 * DAY + MIN);
+  await one.services.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Granja', x: 50, z: 60 });
+  await one.services.sync.now();
+  two.clock.advance(5 * DAY);
+  for (let i = 0; i < 2; i++) assert.deepEqual(devicesOf(await two.services.sync.now()), [PHONE_ID]);
+  assert.deepEqual((await two.services.markers.list(world.id)).map((m) => m.name).sort(), ['Casa', 'Granja']);
+  assert.equal(drive.files.length, 2);
+});
+
+test('una instalación anterior no se quita si trae una copia dañada o si no hay internet', async () => {
+  const { dir } = newRoot();
+  const drive = fakeGoogleDrive();
+  await phoneInDrive(dir, drive);
+  const copy = drive.add(syncFileName(PHONE_ID).replace('.json', ' (1).json'), '{"a medias');
+  const again = await phone(dir, { drive, deviceId: NEW_ID, clock: clockAt(START + 2 * DAY) });
+  await connectGoogle(again);
+  assert.deepEqual(devicesOf(await again.services.sync.now()), [PHONE_ID]);
+  assert.equal(drive.files.length, 3);
+
+  drive.files.splice(drive.files.indexOf(copy), 1);
+  const fetch = drive.fetch;
+  let deletes = 0;
+  const offline = await phone(dir, {
+    deviceId: 'a1b2c3d4-1111-4222-8333-444455556666',
+    clock: clockAt(START + 4 * DAY),
+    nativeGoogle: fakeGooglePlugin(),
+    drive: { ...drive, fetch: async (url, init) => (init?.method === 'DELETE' && ++deletes === 1 ? Promise.reject(new TypeError('sin red')) : fetch(url, init)) },
+  });
+  await connectGoogle(offline);
+  let status = await offline.services.sync.now();
+  assert.equal(status.lastError, null, 'no estorba: se intenta en otra vuelta');
+  assert.equal(status.devices.length, 2);
+  status = await offline.services.sync.now();
+  assert.deepEqual(status.devices, []);
+  assert.equal(drive.files.length, 1);
+});

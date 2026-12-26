@@ -70,3 +70,5 @@ En el teléfono hace falta el adaptador: guardar el id, leer y escribir la carpe
 - Un mundo con el mismo id pero otra seed o plataforma en otro dispositivo (solo con copias a mano) no se une: se salta.
 
 **Nota (2026-12-24):** al restaurar se recuerda también la fecha de lo que el respaldo trae más viejo que como estaba, no solo las lápidas ([ADR 0023](0023-datos-que-no-se-pierden-en-silencio.md)).
+
+**Nota (2026-12-26):** con Google Drive, el archivo de una instalación anterior del mismo dispositivo se une y se quita solo ([ADR 0034](0034-instalaciones-anteriores.md)).

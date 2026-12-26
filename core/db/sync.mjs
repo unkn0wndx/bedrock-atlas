@@ -31,6 +31,12 @@ export const SYNC_RECOVERED_KEY = 'sync.recovered';
  */
 export const SYNC_REMOVED_KEY = 'sync.removed';
 
+/**
+ * Llave de meta: desde cuándo sincroniza esta instalación y qué instalaciones anteriores de este mismo
+ * dispositivo ya quitó de la nube (JSON, ver parseInstallRecord en core/sync/round.mjs; ADR 0034).
+ */
+export const SYNC_INSTALLS_KEY = 'sync.installs';
+
 /** El mapa real de un mundo y su fecha. Si la referencia no se entiende tampoco va la fecha: no debe borrar la de los demás. */
 function realMapOf(row) {
   const realMap = storedReference(row.real_map);

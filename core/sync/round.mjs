@@ -2,7 +2,7 @@
 // leyó de la carpeta, antes y después de `planSync`. Sin dependencias de plataforma: el
 // escritorio y el teléfono leen y escriben la carpeta a su modo, pero deciden igual.
 
-import { genVersionsIn } from './format.mjs';
+import { genVersionsIn, isDeviceId } from './format.mjs';
 import { listAnd, t } from '../i18n/index.mjs';
 
 /**
@@ -91,6 +91,52 @@ export function withConflicts(devices, conflicts) {
         : t('Los mundos {names} no se unieron: aquí ya hay otros con los mismos ids y otra semilla. Lo demás sí se sincroniza.', { names: listAnd(names) });
     return { ...d, problem };
   });
+}
+
+/** Cuánto tiene que llevar sin cambios un archivo para contar como una instalación anterior. */
+export const OLD_INSTALL_MS = 24 * 60 * 60_000;
+
+/**
+ * @typedef {{ since: string, gone: string[] }} InstallRecord
+ *   since: la primera vuelta de esta instalación. gone: los ids que ya quitó.
+ */
+
+/** Lo guardado en `sync.installs`; null si no hay nada o no se entiende. @returns {InstallRecord|null} */
+export function parseInstallRecord(text) {
+  try {
+    const { since, gone } = JSON.parse(text ?? 'null') ?? {};
+    return Number.isNaN(Date.parse(since)) || !Array.isArray(gone) ? null : { since, gone: gone.filter(isDeviceId) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Las instalaciones anteriores de este mismo dispositivo (ADR 0034). Al desinstalar la app se pierde su id
+ * y el archivo se queda en la nube para siempre: el dispositivo sale repetido en la lista.
+ *
+ * No hay cómo saberlo con certeza, porque otro dispositivo se puede llamar igual. Cuenta el que tiene el
+ * mismo nombre, se escribió antes de esta instalación y lleva un día sin cambios. Si era otro de verdad no
+ * se pierde nada: lo suyo ya se unió aquí y al abrir la app escribe su archivo otra vez. Por eso uno que
+ * volvió después de quitarlo (`gone`) no se quita más.
+ *
+ * Solo salen los que se leyeron completos y sin problemas: lo que no se entendió no se borra.
+ * @param {FolderEntry[]} entries
+ * @param {import('../api/contract.mjs').SyncDevice[]} devices   con sus problemas (withConflicts)
+ * @param {{ deviceName: string, now: Date, record: InstallRecord }} options
+ * @returns {FolderEntry[]}
+ */
+export function oldInstalls(entries, devices, { deviceName, now, record }) {
+  const before = Math.min(Date.parse(record.since), now.getTime() - OLD_INSTALL_MS);
+  const troubled = new Set(devices.filter((d) => d.problem).map((d) => d.deviceId));
+  return entries.filter(
+    ({ deviceId, file, files = [] }) =>
+      file !== null &&
+      file.device.name === deviceName &&
+      files.every((f) => Date.parse(f.writtenAt) < before && !f.state.worlds.some((w) => w.realMapUnread)) &&
+      !troubled.has(deviceId) &&
+      !record.gone.includes(deviceId),
+  );
 }
 
 /**

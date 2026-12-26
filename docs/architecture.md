@@ -260,6 +260,7 @@ Se sincronizan los mundos (nombre, seed, plataforma, versión del juego, generac
 - Cada uno escribe **solo** `<carpeta>\atlas-sync-<id>.json` (como `.tmp` y renombrado; en el teléfono, si el proveedor no deja renombrar, encima) y lee los de los demás. Se ignoran los nombres que no calzan: `.tmp`, copias de conflicto de OneDrive y cualquier otro archivo.
 - También se leen las copias `atlas-sync-<id> (N).json` que muestra Google Drive cuando hay dos archivos con el mismo nombre. Se unen todas las de cada dispositivo (`onePerDevice`), porque la de `writtenAt` más nuevo puede ser la vieja si ese reloj estuvo adelantado; el nombre y la fecha que se muestran son los de la más nueva; una copia del archivo propio nunca cuenta como otro dispositivo.
 - El archivo se reescribe si cambió su contenido o si alguien lo tocó desde afuera (vacío, dañado o viejo). Si está ocupado se intenta de nuevo, también al cerrar. Apagar la sincronización no borra nada de la carpeta.
+- Con Google Drive se quita el archivo de una instalación anterior de este mismo dispositivo, después de unir lo que tenía ([ADR 0034](decisions/0034-instalaciones-anteriores.md)). Es el único archivo de otro id que se borra.
 - La carpeta se crea solo al elegirla. Si después falta, el estado es un error: nunca se crea otra vacía.
 
 Formatos 1 y 2, con la misma regla que el [archivo de un mundo](#formatos-1-y-2): `2` si algún mundo es de una plataforma nueva (`SYNC_FILE_FORMAT` es el más nuevo que se sabe leer). JSON en UTF-8 con las listas ordenadas:
