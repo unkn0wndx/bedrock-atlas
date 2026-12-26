@@ -583,11 +583,10 @@
   line-height: 1.35;
 }
 .map-biome {
+  /* Su renglón se queda aunque todavía no se sepa el bioma: sin él, todo el cuadro brincaba al mover el cursor. */
+  min-height: 1.35em;
   font-weight: 600;
   color: var(--text);
-}
-.map-biome:empty {
-  display: none;
 }
 .map-coords {
   font-variant-numeric: tabular-nums;
@@ -644,6 +643,18 @@
 }
 .map-legend-link:hover {
   color: var(--link-hover);
+}
+/* Si no cabe todo en un renglón (1160 px, con el idioma más largo), la leyenda va abajo y el cuadro mide lo que
+   ocupa: partido por flex-wrap, se quedaba a todo lo ancho y tapaba el mapa con un hueco. */
+@container map-area (min-width: 480.1px) and (max-width: 1160px) and (min-height: 400.1px) {
+  .map-info {
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+  .map-legend-filter {
+    grid-column: 1 / -1;
+    margin-left: -8px; /* el relleno del primer botón: queda alineada con las coordenadas */
+  }
 }
 /* Abajo del botón Filtros y no en la leyenda, que cambiaba de alto con cada cálculo. Las medidas
    de .map-filter están en map-filters.css; el panel abierto lo tapa. */

@@ -80,6 +80,8 @@ const tileWorldKey = (world, terrain) => (terrain ? `${worldKeyOf(world)}|terrai
 const REAL_GROUNDS = 6;
 /** De lo que cabe en la caché del mapa real, cuánto puede ocupar lo de una vista con su orilla. */
 const REAL_ROOM = 0.6;
+/** Lo que se deja el último bioma mientras se lee el de un lugar nuevo: si se borrara enseguida, el nombre parpadearía. */
+const BIOME_HOLD_MS = 250;
 /** Una celda del mapa real que en pantalla no mide pixeles enteros se suaviza si es más chica que esto. */
 const SMOOTH_BELOW_PX = 3;
 
@@ -255,6 +257,7 @@ export default function MapView({
   const cursorPxRef = useRef(null);
   const coordsRef = useRef(null);
   const biomeRef = useRef(null);
+  const biomeTimerRef = useRef(0);
   const pinsRef = useRef(null);
   const hoverTimerRef = useRef(0);
   /** Hasta cuándo se descartan los clics sobre los íconos (GROUP_QUIET_MS, TAP_QUIET_MS). */
@@ -653,7 +656,13 @@ export default function MapView({
       if (el && el.textContent !== text) el.textContent = text;
     };
     write(coordsRef.current, `X ${b.x} · Z ${b.z}${y}`);
-    write(biomeRef.current, biome ? biomeLabel(biome) : '');
+    if (biome) {
+      clearTimeout(biomeTimerRef.current);
+      biomeTimerRef.current = 0;
+      write(biomeRef.current, biomeLabel(biome));
+    } else {
+      biomeTimerRef.current ||= setTimeout(() => write(biomeRef.current, ''), BIOME_HOLD_MS);
+    }
   }, [blockInfo]);
   const showCoordsRef = useRef(showCoords);
   useLayoutEffect(showCoords, [fullView, covered, showTerrain, realMap, showSeed, dim, showCoords]);
