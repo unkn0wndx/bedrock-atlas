@@ -7,6 +7,7 @@ import { BASE_CELL, distance } from '../../../core/tools/index.mjs';
 import { SURFACE_Y } from './biomes.mjs';
 import { MAX_SPOTS, advanceBase, baseKey, startBase } from './base-search.mjs';
 import { SEA, baseRequest } from './base-tool.mjs';
+import { WANTS } from './inside.mjs';
 import { startTool } from './map-tools.mjs';
 import { createMapService } from './tiles.mjs';
 
@@ -14,6 +15,8 @@ const engine = await loadEngine();
 const service = createMapService(engine);
 const call = async (op, args) => service.handle(op, args).result;
 const village = { kind: 'structure', id: 'village' };
+const smith = { ...village, want: 'weaponsmith' };
+const zombies = { ...village, want: 'zombie' };
 const trials = { kind: 'structure', id: 'trial_chambers' };
 const sea = { kind: 'biome', id: SEA };
 const cherry = { kind: 'biome', id: 'cherry_grove' };
@@ -39,7 +42,12 @@ function exhaustive({ world, origin, near, wishes }, reach) {
   const at = (k) => ({ x: (c0.x + (k % w)) * BASE_CELL + 16, z: (c0.z + Math.floor(k / w)) * BASE_CELL + 16 });
   const area = { x0: origin.x - reach - near, z0: origin.z - reach - near, x1: origin.x + reach + near, z1: origin.z + reach + near };
   const lists = wishes.map((wish) => {
-    if (wish.kind === 'structure') return gen.structures(wish.id, area);
+    if (wish.kind === 'structure') {
+      const all = gen.structures(wish.id, area);
+      if (!wish.want) return all;
+      const inside = gen.structureDetails(wish.id, all);
+      return all.filter((_, i) => WANTS()[wish.want].matches(inside[i]));
+    }
     const has = names.map((n) => wish.biomes.includes(n));
     // El mar, solo donde cabe un cuadrado de 5 × 5 cuadros.
     const wide = (k) => Array.from({ length: 25 }, (_, s) => k - (s % 5) - Math.floor(s / 5) * w).some((c) => c >= 0 && Array.from({ length: 25 }, (_, s) => c + (s % 5) + Math.floor(s / 5) * w).every((q) => has[q]));
@@ -57,6 +65,7 @@ test('los lugares son los que salen de revisar todo el mapa, cuadro por cuadro',
     ['4242', [village, sea], 250, { x: 0, z: 0 }],
     ['4242', [village, cherry, trials], 500, { x: -1300, z: 721 }],
     ['-899768065723880815', [village, trials], 250, { x: 340, z: -77 }],
+    ['4242', [smith, sea], 500, { x: 0, z: 0 }],
   ]) {
     const req = request({ seed, wishes, near, origin });
     const s = await run(req);
@@ -99,6 +108,57 @@ test('tus marcas mandan: la que no existe no cuenta y la que corregiste cuenta d
   assert.deepEqual([hit.x, hit.z], [real.realX, real.realZ]);
 });
 
+test('con una condición solo cuentan las que la cumplen, y cada cosa pedida lleva sus lugares', async () => {
+  const gen = engine.world({ version: '1.21.60', seed: '4242', dim: DIM.overworld });
+  const inside = (q) => gen.structureDetails(q.key.split('|')[0], [{ x: q.x, z: q.z }])[0];
+  const s = await run(request({ wishes: [village, zombies, smith], near: 1000 }));
+  assert.ok(s.spots.length && s.spots.every((p) => p.near.every(Boolean)));
+  for (const { near: [any, zombie, forge] } of s.spots) {
+    assert.ok(any.distance <= Math.min(zombie.distance, forge.distance));
+    assert.equal(inside(zombie).zombie, true);
+    assert.ok(inside(forge).weaponsmiths.some((h) => h.chest));
+  }
+  // Contra ver por dentro, una por una, todas las aldeas que se vieron.
+  const keysOf = (list) => list.map((q) => q.key);
+  const matching = (want) => s.points.village.filter((q) => WANTS()[want].matches(inside(q)));
+  assert.deepEqual(keysOf(s.points['village|zombie']), keysOf(matching('zombie')));
+  assert.deepEqual(keysOf(s.points['village|weaponsmith']), keysOf(matching('weaponsmith')));
+  assert.ok(s.points['village|zombie'].length < s.points.village.length / 10, 'las de zombis son pocas');
+  const igloo = await run(request({ wishes: [{ kind: 'structure', id: 'igloo', want: 'basement' }] }));
+  assert.ok(igloo.spots.length);
+  for (const p of igloo.spots) assert.equal(inside(p.near[0]).basement, true);
+  gen.dispose();
+});
+
+test('con una condición, la que corregiste se mira donde la predijo el motor y cuenta donde está', async () => {
+  const wishes = [smith];
+  const keys = async (marks) => (await run(request({ wishes, near: 250, marks }))).spots.map((s) => s.near[0]);
+  const [first] = await keys();
+  const [type, x, z] = first.key.split('|');
+  const at = (predX, predZ, extra) => ({ type, predX, predZ, status: 'moved', realX: null, realZ: null, ...extra });
+  const [px, pz] = [Number(x), Number(z)];
+  const moved = await keys(new Map([[first.key, at(px, pz, { realX: px + 60, realZ: pz - 40 })]]));
+  assert.deepEqual([moved[0].key, moved[0].x, moved[0].z], [first.key, px + 60, pz - 40]);
+  assert.ok((await keys(new Map([[first.key, at(px, pz, { status: 'missing' })]]))).every((q) => q.key !== first.key));
+
+  // Una sin herrero no pasa a tenerlo por estar corregida.
+  const gen = engine.world({ version: '1.21.60', seed: '4242', dim: DIM.overworld });
+  const near = gen.structures('village', { x0: -3000, z0: -3000, x1: 3000, z1: 3000 });
+  const plain = near[gen.structureDetails('village', near).findIndex((d) => !WANTS().weaponsmith.matches(d))];
+  gen.dispose();
+  const key = `village|${plain.x}|${plain.z}`;
+  assert.ok((await keys(new Map([[key, at(plain.x, plain.z, { realX: 0, realZ: 0 })]]))).every((q) => q.key !== key));
+});
+
+test('de las que no se sabe qué hay adentro se dice cuántas son, y no cuentan', async () => {
+  const blind = async (op, args) => (op === 'details' ? args.positions.map(() => null) : call(op, args));
+  const s = await run(request({ wishes: [zombies, smith] }), blind);
+  assert.deepEqual([s.absent, s.complete], [[0, 1], false]);
+  assert.ok(s.unknown > 0);
+  assert.equal((await run(request({ wishes: [smith] }), blind)).unknown, s.unknown, 'cada una se cuenta una vez');
+  assert.equal((await run(request({ wishes: [village] }))).unknown, 0);
+});
+
 test('una generación vieja también sirve, y lo que no hay se dice', async () => {
   const old = await run(request({ genVersion: '1.16', wishes: [village, sea] }));
   assert.ok(old.complete);
@@ -110,11 +170,11 @@ test('una generación vieja también sirve, y lo que no hay se dice', async () =
 });
 
 test('se puede cancelar en cualquier pedido, y la llave cambia con lo que se pide', async () => {
-  const req = request({ wishes: [village, sea] });
-  for (const stopAt of ['structures', 'baseCells', 'baseSpots']) {
+  const req = request({ wishes: [smith, sea] });
+  for (const stopAt of ['structures', 'details', 'baseCells', 'baseSpots']) {
     assert.equal(await advanceBase(startBase(req), async (op, args) => (op === stopAt ? null : call(op, args))), null);
   }
-  const keys = [req, request({ wishes: [village] }), request({ wishes: [village, sea], near: 250 }), request({ wishes: [village, sea], origin: { x: 1, z: 0 } })].map(baseKey);
+  const keys = [req, request({ wishes: [village, sea] }), request({ wishes: [zombies, sea] }), request({ wishes: [village] }), request({ wishes: [smith, sea], near: 250 }), request({ wishes: [smith, sea], origin: { x: 1, z: 0 } })].map(baseKey);
   assert.equal(new Set(keys).size, keys.length);
   assert.equal(baseKey(null), null);
 });

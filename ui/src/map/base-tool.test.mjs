@@ -67,6 +67,25 @@ test('se piden hasta cinco cosas, sin repetir, y cualquier cambio vuelve al prim
   assert.deepEqual(typePoint(t, 'origin', { x: 9, z: 9 }).origin, { x: 9, z: 9 });
 });
 
+test('lo que se pide de adentro se queda al agregarlo: "Aldea" y "Aldea de zombis" son dos cosas', () => {
+  const options = baseOptions({ dim: 'overworld', genVersion: '1.21.60', types: ['village', 'igloo'], enabled: new Set() });
+  const zombies = options.find((o) => o.want === 'zombie');
+  const t = addWish(tool, zombies);
+  assert.deepEqual(t.wishes, [village, sea, { ...village, want: 'zombie' }]);
+  assert.equal(addWish(t, zombies), t, 'sin repetir');
+  const r = baseRequest(t, { world, dim: 'overworld', ...marksCtx() });
+  assert.deepEqual([r.wishes[0].want, r.wishes[2].want, Object.keys(r.fixes)], [undefined, 'zombie', ['village']]);
+
+  const search = found(t, [spot(0, 0, [near(100, 0, true, 'village'), near(0, 200), near(300, 0, true, 'village')])], { unknown: 2 });
+  const res = baseResult(t, { search, ...marksCtx() });
+  const notes = baseNotes(res.place, res.unknown).map(plain);
+  assert.ok(notes.includes('De 2 no se sabe qué hay adentro: no se cuentan.'));
+  assert.ok(notes.includes('Aldea de zombis: sale del cálculo, no de tu partida.'));
+  assert.ok(!notes.some((n) => n.startsWith('Aldea:')));
+  assert.match(baseMarker(res.place).note, /Aldea de zombis · A 300 bloques/);
+  assert.deepEqual([baseNotes(null, 1).length, baseNotes(null).length], [1, 0]);
+});
+
 test('la búsqueda lleva tus marcas: lo que no existe se salta y lo corregido va donde está', () => {
   const ctx = marksCtx([
     mark('village', 10, 10, 'missing'),

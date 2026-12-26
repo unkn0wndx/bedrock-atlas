@@ -350,8 +350,18 @@ export function setBase(tool, patch) {
 
 /** Agrega algo a lo que se quiere cerca, si cabe y no estaba. */
 export function addWish(tool, wish) {
-  if (tool?.id !== 'base' || tool.wishes.length >= MAX_WISHES || tool.wishes.some((w) => w.kind === wish.kind && w.id === wish.id)) return tool;
-  return setBase(tool, { wishes: [...tool.wishes, { kind: wish.kind, id: wish.id }] });
+  if (tool?.id !== 'base') return tool;
+  const wishes = withWish(tool.wishes, wish);
+  return wishes === tool.wishes ? tool : setBase(tool, { wishes });
+}
+
+/** Lo mismo, con la misma condición: "Aldea" y "Aldea de zombis" son dos cosas. */
+export const sameTarget = (a, b) => a.kind === b.kind && a.id === b.id && (a.want ?? null) === (b.want ?? null);
+
+/** La lista con algo más, si cabe y no estaba; si no, la misma lista. */
+export function withWish(wishes, { kind, id, want }) {
+  const wish = { kind, id, ...(want ? { want } : {}) };
+  return wishes.length >= MAX_WISHES || wishes.some((w) => sameTarget(w, wish)) ? wishes : [...wishes, wish];
 }
 
 /** Pasa a otro de los lugares encontrados. */

@@ -4,10 +4,10 @@
 
 import { useState } from 'react';
 import { WALK_SPEED } from '../../../../core/tools/index.mjs';
-import { NEAR_CHOICES, baseNotes, noPlaceText, placeVerdict, sameTarget, thingText, wishLabel } from '../../map/base-tool.mjs';
+import { NEAR_CHOICES, baseNotes, noPlaceText, placeVerdict, thingText, wishLabel } from '../../map/base-tool.mjs';
 import { BIOMES, biomeLabel } from '../../map/biomes.mjs';
 import { Icon } from '../../map/icons.jsx';
-import { MAX_WISHES } from '../../map/map-tools.mjs';
+import { MAX_WISHES, sameTarget } from '../../map/map-tools.mjs';
 import { formatBlocks } from '../../map/measure.mjs';
 import { travelText } from '../../map/nearest-tool.mjs';
 import { statusLabel } from '../../map/structure-types.mjs';
@@ -279,7 +279,7 @@ export default function BaseToolPanel({
         <ul className="map-base-wishes" aria-labelledby="base-near-title">
           {wishes.map((w, i) => (
             <Wish
-              key={`${w.kind}|${w.id}`}
+              key={`${w.kind}|${w.id}|${w.want ?? ''}`}
               wish={w}
               thing={place?.things[i] ?? null}
               result={shown}
@@ -318,8 +318,8 @@ export default function BaseToolPanel({
 
       <ToolOrigin tool={tool} places={places} onPlace={onPlace} onTypePoint={onTypePoint} onWait={onWait} />
 
-      {place &&
-        baseNotes(place).map((note) => (
+      {shown &&
+        baseNotes(place, shown.unknown).map((note) => (
           <p key={note} className="map-tool-note">
             {note}
           </p>

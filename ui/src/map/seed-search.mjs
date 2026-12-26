@@ -5,7 +5,7 @@
 import { planTravel } from '../../../core/tools/index.mjs';
 import { t } from '../../../core/i18n/index.mjs';
 import { SEA, TERRAIN_TYPES, baseIdeas, baseOptions, baseRequest } from './base-tool.mjs';
-import { MAX_WISHES } from './map-tools.mjs';
+import { sameTarget, withWish } from './map-tools.mjs';
 import { targetLabel, travelText } from './nearest-tool.mjs';
 
 /**
@@ -24,8 +24,7 @@ const BUDGET_MS = 200;
 /** De 1 a 2,147,483,647: son cortas, para escribirlas con el control, y sirven en cualquier versión. */
 const LARGEST = 2 ** 31 - 1;
 
-/** El mismo tipo de cosa, con la misma condición. */
-export const sameWish = (a, b) => a.kind === b.kind && a.id === b.id && (a.want ?? null) === (b.want ?? null);
+export const sameWish = sameTarget;
 
 /** Lo que se puede pedir: lo de "Dónde hacer mi base", menos los tipos poco confiables. */
 export const seedOptions = ({ genVersion, types }) => baseOptions({ dim: 'overworld', genVersion, types, enabled: new Set() });
@@ -33,10 +32,7 @@ export const seedOptions = ({ genVersion, types }) => baseOptions({ dim: 'overwo
 export const seedIdeas = baseIdeas;
 
 /** Agrega algo, si cabe y no estaba. */
-export function addSeedWish(wishes, { kind, id, want }) {
-  const wish = { kind, id, ...(want ? { want } : {}) };
-  return wishes.length >= MAX_WISHES || wishes.some((w) => sameWish(w, wish)) ? wishes : [...wishes, wish];
-}
+export const addSeedWish = withWish;
 
 /** Nombre de algo que se pide. */
 export const seedWishLabel = (wish) => (wish.kind === 'biome' && wish.id === SEA ? t('Mar') : targetLabel(wish));

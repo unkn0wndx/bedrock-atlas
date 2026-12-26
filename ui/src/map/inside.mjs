@@ -50,6 +50,15 @@ export function wantsOf(type) {
   return Object.entries(WANTS()).filter(([, w]) => w.type === type).map(([id, w]) => ({ id, ...w }));
 }
 
+/** ¿Cumple la condición? null si no se sabe: eso no es un "no". */
+export function fitsWant(want, details) {
+  if (!details || (want === 'eyes' && details.eyes === null)) return null;
+  return WANTS()[want].matches(details);
+}
+
+/** Cuántas se ven por dentro en cada pedido al worker: unos 50 ms, para no atrasar el mapa. */
+export const insideBatch = (type) => (type === 'village' ? 8 : 24);
+
 /**
  * @typedef {{ id: string, label: string, x: number, y: number|null, z: number }} InsidePlace
  * @typedef {{ facts: { id: string, text: string }[], places: InsidePlace[], note: string|null }} Inside

@@ -28,9 +28,9 @@
 //     onSavePortals(list), onCopy(text, notice)
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { SEA, baseCopyText, baseIdeas, baseMarker, baseOptions, sameTarget } from '../../map/base-tool.mjs';
+import { SEA, baseCopyText, baseIdeas, baseMarker, baseOptions } from '../../map/base-tool.mjs';
 import { deathMarker } from '../../map/here-tool.mjs';
-import { ME_ID, SPAWN_ID, addStops, addWish, pointFromView, setBase, setDestination, setMe, pickPoint, removeStop, setMarkerList, setNearest, setNetherPoint, setRoute, setVisited, showPlace, stepNearest, togglePicked, waitFor } from '../../map/map-tools.mjs';
+import { ME_ID, SPAWN_ID, addStops, addWish, pointFromView, setBase, setDestination, setMe, pickPoint, removeStop, sameTarget, setMarkerList, setNearest, setNetherPoint, setRoute, setVisited, showPlace, stepNearest, togglePicked, waitFor } from '../../map/map-tools.mjs';
 import { markerGroups } from '../../map/marker-list.mjs';
 import { removeLastPoint } from '../../map/measure.mjs';
 import { nearestCopyText, nearestCount, nearestOptions, originPlaces, targetLabel } from '../../map/nearest-tool.mjs';

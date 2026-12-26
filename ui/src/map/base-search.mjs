@@ -5,8 +5,12 @@
 //
 // De tus marcas solo sabe lo que ya trae la petición (`fixes`, de base-tool.mjs): qué
 // predicciones no cuentan y qué estructuras están en otro lado.
+//
+// Si se pide con una condición ("Aldea de zombis", inside.mjs), cada estructura del anillo se ve por
+// dentro ('details') y solo cuentan las que cumplen.
 
 import { BASE_CELL, LAND_BIT, squareRing } from '../../../core/tools/index.mjs';
+import { fitsWant, insideBatch } from './inside.mjs';
 import { markKey } from './marks.mjs';
 
 /** Hasta dónde se dan lugares, en bloques: lo mismo que los biomas de "Lo más cercano". */
@@ -21,7 +25,7 @@ export const MAX_SPOTS = 5;
 
 /**
  * @typedef {{ x: number, z: number }} Point
- * @typedef {{ kind: 'structure', id: string } | { kind: 'biome', id: string, biomes: string[], y: number, wide?: number }} BaseWish  wide: solo manchas de tantos cuadros de ancho
+ * @typedef {{ kind: 'structure', id: string, want?: import('./inside.mjs').WantId } | { kind: 'biome', id: string, biomes: string[], y: number, wide?: number }} BaseWish  wide: solo manchas de tantos cuadros de ancho
  * @typedef {object} BaseRequest
  * @property {{ seed: string, genVersion: string }} world
  * @property {'overworld'} dim
@@ -41,20 +45,24 @@ export const MAX_SPOTS = 5;
  * @property {object[]} spots       BaseSpot; en las estructuras, `key` dice cuál es
  * @property {boolean} complete     cumplen todo
  * @property {number[]} absent      lo que no hay en todo lo que se buscó
- * @property {Record<string, { key: string, x: number, z: number }[]>} points
+ * @property {Record<string, { key: string, x: number, z: number }[]>} points  por cosa pedida (pointsKey)
+ * @property {number} unknown       de cuántas no se sabe si cumplen la condición: no cuentan
  * @property {{ rect: import('../../../core/tools/nearest.mjs').Rect, mask: Uint8Array }[]} parts
  */
 
 /** @param {BaseRequest} request @returns {BaseSearch} */
 export function startBase(request) {
-  const points = Object.fromEntries(request.wishes.filter((w) => w.kind === 'structure').map((w) => [w.id, [...(request.fixes[w.id]?.add ?? [])]]));
-  return { request, step: 0, reach: 0, limit: BASE_LIMIT, done: false, spots: [], complete: false, absent: [], points, parts: [] };
+  const points = Object.fromEntries(request.wishes.filter((w) => w.kind === 'structure').map((w) => [pointsKey(w), []]));
+  return { request, step: 0, reach: 0, limit: BASE_LIMIT, done: false, spots: [], complete: false, absent: [], points, parts: [], unknown: 0 };
 }
+
+/** "Aldea" y "Aldea de zombis" se buscan a la vez, cada una con sus lugares. */
+const pointsKey = (wish) => (wish.want ? `${wish.id}|${wish.want}` : wish.id);
 
 /** Llave de una búsqueda: si cambia, se empieza de nuevo. */
 export function baseKey(r) {
   if (!r) return null;
-  return JSON.stringify([r.world.genVersion, r.world.seed, r.dim, r.origin.x, r.origin.z, r.near, r.wishes.map((w) => [w.kind, w.id]), r.fixes]);
+  return JSON.stringify([r.world.genVersion, r.world.seed, r.dim, r.origin.x, r.origin.z, r.near, r.wishes.map((w) => [w.kind, w.id, w.want ?? null]), r.fixes]);
 }
 
 /** Un rectángulo en pedazos de PIECE cuadros o menos, por renglones. */
@@ -79,6 +87,22 @@ function joinParts(parts) {
   return { cx0, cz0, w, h, mask };
 }
 
+/** Qué hay adentro de cada una, donde la predijo el motor (eso dice su llave). null si se canceló. */
+async function lookInside(type, list, { world, dim }, call) {
+  const details = [];
+  const size = insideBatch(type);
+  for (let i = 0; i < list.length; i += size) {
+    const positions = list.slice(i, i + size).map(({ key }) => {
+      const [, x, z] = key.split('|').map(Number);
+      return { x, z };
+    });
+    const some = await call('details', { world, dim, type, positions });
+    if (!some) return null;
+    details.push(...some);
+  }
+  return details;
+}
+
 /**
  * Ve el siguiente anillo.
  * @param {BaseSearch} search
@@ -94,16 +118,30 @@ export async function advanceBase(search, call) {
   const inner = search.step ? RINGS[search.step - 1] + near : -1;
 
   const points = { ...search.points };
-  const types = Object.keys(points);
+  let { unknown } = search;
+  const structures = wishes.filter((w) => w.kind === 'structure');
+  const types = [...new Set(structures.map((w) => w.id))];
   if (types.length) {
+    // Las que corregiste, donde están de verdad, cuentan desde el principio.
+    const fresh = Object.fromEntries(types.map((type) => [type, search.step ? [] : [...(fixes[type]?.add ?? [])]]));
     for (const rect of squareRing(origin, inner, outer)) {
       const res = await call('structures', { world, dim, types, rect });
       if (!res) return null;
       for (const type of types) {
         const skip = new Set(fixes[type]?.skip);
-        const fresh = (res[type] ?? []).map((p) => ({ key: markKey(type, p.x, p.z), x: p.x, z: p.z })).filter((p) => !skip.has(p.key));
-        points[type] = [...points[type], ...fresh];
+        fresh[type].push(...(res[type] ?? []).map((p) => ({ key: markKey(type, p.x, p.z), x: p.x, z: p.z })).filter((p) => !skip.has(p.key)));
       }
+    }
+    for (const type of types) {
+      const asked = structures.filter((w) => w.id === type);
+      const conditions = asked.filter((w) => w.want);
+      const details = conditions.length ? await lookInside(type, fresh[type], { world, dim }, call) : [];
+      if (!details) return null;
+      for (const w of asked) {
+        const fit = w.want ? fresh[type].filter((_, i) => fitsWant(w.want, details[i])) : fresh[type];
+        points[pointsKey(w)] = [...points[pointsKey(w)], ...fit];
+      }
+      unknown += details.filter((d) => conditions.some((w) => fitsWant(w.want, d) === null)).length;
     }
   }
 
@@ -134,12 +172,12 @@ export async function advanceBase(search, call) {
     max: MAX_SPOTS,
     done: last,
     grid: joinParts(parts),
-    wishes: wishes.map((w) => (w.kind === 'structure' ? { points: points[w.id].map(({ x, z }) => ({ x, z })) } : { bit: bitOf(w), biomes: w.biomes, y: w.y, wide: w.wide })),
+    wishes: wishes.map((w) => (w.kind === 'structure' ? { points: points[pointsKey(w)].map(({ x, z }) => ({ x, z })) } : { bit: bitOf(w), biomes: w.biomes, y: w.y, wide: w.wide })),
   });
   if (!found) return null;
   const spots = found.spots.map((s) => ({
     ...s,
-    near: s.near.map((q, i) => (q && wishes[i].kind === 'structure' ? { ...q, key: points[wishes[i].id][q.index].key } : q)),
+    near: s.near.map((q, i) => (q && wishes[i].kind === 'structure' ? { ...q, key: points[pointsKey(wishes[i])][q.index].key } : q)),
   }));
-  return { ...search, step, reach, points, parts, spots, complete: found.complete, absent: found.absent, done: last || found.enough };
+  return { ...search, step, reach, points, parts, unknown, spots, complete: found.complete, absent: found.absent, done: last || found.enough };
 }

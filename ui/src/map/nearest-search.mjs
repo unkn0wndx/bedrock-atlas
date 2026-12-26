@@ -9,7 +9,7 @@
 // - Estructuras con una condición (`want`, inside.mjs): además 'details', de la más cercana a la más
 //   lejana y por tandas, porque ver adentro de una aldea tarda. Se para en cuanto una cumple.
 
-import { WANTS } from './inside.mjs';
+import { fitsWant, insideBatch } from './inside.mjs';
 import { cellKey, compareNear, distance, nearestPatches, squareRing } from '../../../core/tools/index.mjs';
 import { PATCH_CELL } from './biome-scan.mjs';
 
@@ -22,10 +22,7 @@ export const FINE_BLOCKS = 2048;
 const STRUCTURE_RINGS = [500, 1000, 2000, 4000, 6000, 8000, 10_000, 13_000, 16_000, SEARCH_LIMIT.structure];
 const BIOME_RINGS = [8, 16, 32, 64, 96, 128, 160];
 
-/** Cuántas se ven por dentro en cada petición al worker: unos 50 ms, para no atrasar el mapa. */
-const DETAIL_BATCH = 24;
-const VILLAGE_BATCH = 8;
-/** Tandas por paso. La pantalla se actualiza una vez por paso, no por tanda. */
+/** Tandas (insideBatch) por paso. La pantalla se actualiza una vez por paso, no por tanda. */
 const BATCHES_PER_STEP = 4;
 
 /**
@@ -115,8 +112,7 @@ async function advanceInside(search, call) {
     pending = [...(step ? pending : extra.map((p) => ({ x: p.x, z: p.z, distance: 0 }))), ...fresh].sort((a, b) => a.distance - b.distance);
     step += 1;
   }
-  const { matches } = WANTS()[want];
-  const size = id === 'village' ? VILLAGE_BATCH : DETAIL_BATCH;
+  const size = insideBatch(id);
   const structures = [...search.structures];
   let { unknown } = search;
   for (let i = 0; i < BATCHES_PER_STEP && structures.length === search.structures.length; i++) {
@@ -125,8 +121,9 @@ async function advanceInside(search, call) {
     const details = await call('details', { world, dim, type: id, positions: batch.map(({ x, z }) => ({ x, z })) });
     if (!details) return null;
     details.forEach((d, j) => {
-      if (!d || (want === 'eyes' && d.eyes === null)) unknown += 1;
-      else if (matches(d)) structures.push({ x: batch[j].x, z: batch[j].z });
+      const fits = fitsWant(want, d);
+      if (fits === null) unknown += 1;
+      else if (fits) structures.push({ x: batch[j].x, z: batch[j].z });
     });
     pending = pending.slice(batch.length);
   }

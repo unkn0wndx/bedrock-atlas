@@ -8,13 +8,13 @@
 
 import { planTravel } from '../../../core/tools/index.mjs';
 import { BIOMES, SURFACE_Y, biomeLabel, biomeSearchY, biomesFor } from './biomes.mjs';
-import { ME_ID, SPAWN_ID } from './map-tools.mjs';
+import { ME_ID, SPAWN_ID, sameTarget } from './map-tools.mjs';
 import { toItem } from './marks.mjs';
 import { formatBlocks } from './measure.mjs';
 import { nearestOptions, targetLabel, travelText } from './nearest-tool.mjs';
 import { toward } from './tool-text.js';
 import { isUnreliable } from './type-filter.mjs';
-import { listAnd, perLanguage, t } from '../../../core/i18n/index.mjs';
+import { listAnd, perLanguage, t, tn } from '../../../core/i18n/index.mjs';
 
 /**
  * @typedef {import('./map-tools.mjs').BaseTool} BaseTool
@@ -46,6 +46,7 @@ import { listAnd, perLanguage, t } from '../../../core/i18n/index.mjs';
  * @property {number} reach
  * @property {number} limit
  * @property {boolean} done
+ * @property {number} unknown     de cuántas no se sabe qué hay adentro, si se pidió algo de adentro
  */
 
 /** "Mar": cualquier océano. No es un bioma del motor: solo existe en esta herramienta. */
@@ -70,8 +71,6 @@ export const BASE_IDEAS = perLanguage(() => Object.freeze([
 
 /** De cuántos cuadros de ancho es un "mar": 160 bloques. Con menos es una laguna. */
 const SEA_CELLS = 5;
-
-export const sameTarget = (a, b) => a.kind === b.kind && a.id === b.id;
 
 /** Nombre de algo que se pide. */
 export function wishLabel(target) {
@@ -184,6 +183,7 @@ export function baseResult(tool, { search, marks, orphanKeys }) {
     reach: search.reach,
     limit: search.limit,
     done: search.done,
+    unknown: search.unknown,
   };
 }
 
@@ -218,15 +218,18 @@ export function thingText(thing, r) {
 
 /**
  * Lo que conviene saber antes de ir.
- * @param {BasePlace} place
+ * @param {BasePlace|null} place
+ * @param {number} [unknown]  BaseResult.unknown
  * @returns {string[]}
  */
-export function baseNotes(place) {
-  const notes = [];
+export function baseNotes(place, unknown = 0) {
+  const notes = unknown ? [tn(unknown, 'De {n} no se sabe qué hay adentro: no se cuenta.', 'De {n} no se sabe qué hay adentro: no se cuentan.')] : [];
+  if (!place) return notes;
   if (place.things.some((x) => x?.maybe)) {
     notes.push(t('«Puede no existir»: depende del terreno, que el mapa solo aproxima. Si llegas y no está, márcala como «No existe» y se busca otro lugar.'));
   }
   for (const x of place.things) {
+    if (x?.target.want) notes.push(t('{name}: sale del cálculo, no de tu partida.', { name: wishLabel(x.target) }));
     if (x?.target.kind !== 'biome') continue;
     if (x.target.id === SEA) notes.push(t('«Mar» es el que tiene 160 bloques de ancho o más: las lagunas no cuentan.'));
     const b = BIOMES()[x.target.id];
@@ -279,7 +282,7 @@ export function baseFocus(tool, r) {
   const close = things.filter((q) => q && q.travel.distance <= 2 * tool.near);
   // El reflejo de cada punto deja el lugar en medio.
   const points = [{ x, z }, ...close.flatMap((q) => [{ x: q.x, z: q.z }, { x: 2 * x - q.x, z: 2 * z - q.z }])];
-  return { key: `${x},${z}|${tool.near}|${tool.wishes.map((w) => w.id).join()}`, points: points.length > 1 ? points : [points[0], points[0]], minBpp: 0.5, maxBpp: 8 };
+  return { key: `${x},${z}|${tool.near}|${tool.wishes.map((w) => w.want ?? w.id).join()}`, points: points.length > 1 ? points : [points[0], points[0]], minBpp: 0.5, maxBpp: 8 };
 }
 
 /** Resumen corto para el panel de abajo del teléfono. */

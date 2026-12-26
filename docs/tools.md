@@ -155,6 +155,8 @@ Se piden hasta 5 cosas (estructuras, biomas y "Mar") y a cuántos bloques debe q
 
 **Lo que no promete.** Tierra es "no es océano ni río": no dice si es plano ni a qué altura está (el relieve solo se dibuja, ADR 0022). Las pirámides, los templos de selva y las mansiones sin revisar dicen "Puede no existir". Lo marcado "No existe" no cuenta y lo que corregiste cuenta donde está de verdad.
 
+**Con una condición** ("Aldea de zombis", "Iglú con sótano"; ADR 0024). Cada estructura del anillo se ve por dentro y solo cuentan las que cumplen; si no se sabe, no cuenta y se dice cuántas. La que corregiste se mira donde la predijo el motor y cuenta donde está de verdad. "Aldea" y "Aldea de zombis" se pueden pedir a la vez: son dos cosas.
+
 **Cómo busca** ([`ui/src/map/base-search.mjs`](../ui/src/map/base-search.mjs)). Por anillos (1,000, 2,000, 3,500, 5,000, 7,500 y 10,000 bloques), en el worker, y se para al juntar 5. Un lugar solo se enseña cuando ya es definitivo: al ver más lejos se agregan otros después, nunca antes. Los biomas se leen en pedazos de 16,000 cuadros, para no estorbarle al mapa y poder cancelar. Hasta la 1.17 el motor no da los biomas cada 32 bloques: se leen cada 16.
 
 **Detalle.** Con cuadros de 32 bloques, un lugar o un bioma pueden quedar hasta unos 30 bloques más lejos de lo pedido, y una mancha más chica que un cuadro puede no verse. Al final se afina: la base queda en tierra y cada bioma en su bloque más cercano.
@@ -179,7 +181,7 @@ Prueba semillas al azar hasta encontrar algunas que tengan cerca del spawn lo qu
 | [`ui/src/map/seed-search.mjs`](../ui/src/map/seed-search.mjs) | Qué se puede pedir, las ideas, las semillas al azar y la búsqueda repartida entre los workers del mapa. |
 | [`ui/src/map/seed-scan.mjs`](../ui/src/map/seed-scan.mjs) | Lo que corre en cada worker: revisa una tanda de semillas. |
 
-- **Qué se pide:** hasta 5 cosas de la superficie, con las mismas opciones que "Dónde hacer mi base" y además lo que se sabe de adentro (ADR 0024), a 250, 500 o 1,000 bloques del spawn.
+- **Qué se pide:** hasta 5 cosas de la superficie, con las mismas opciones que "Dónde hacer mi base", a 250, 500 o 1,000 bloques del spawn.
 - **De lo rápido a lo lento.** Primero las estructuras alrededor del origen, que descartan casi todo; después el spawn, que tarda unos 2 ms por semilla, y al final los biomas, cada 64 bloques. Lo que pasa se afina y se mide desde el spawn.
 - **Las semillas van de 1 a 2,147,483,647.** Son cortas para escribirlas con un control.
 - **Se para** al juntar 12 o a los 3 minutos; "Buscar más" sigue. Salen primero las que tienen todo más cerca.
