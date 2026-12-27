@@ -56,7 +56,7 @@ test('exportar escribe un .atlas.json legible, sin archivos temporales', async (
 
   const result = await pc.services.worlds.export(world.id, join(exports, 'Mundo de prueba - 2026-12-22'));
   assert.equal(result.file, join(exports, 'Mundo de prueba - 2026-12-22.atlas.json'));
-  assert.deepEqual(result.counts, { marks: 2, markers: 2, snapshots: 1 });
+  assert.deepEqual(result.counts, { marks: 2, markers: 2, snapshots: 1, photos: 0 });
   assert.deepEqual(readdirSync(exports), ['Mundo de prueba - 2026-12-22.atlas.json']);
   const text = readFileSync(result.file, 'utf8');
   assert.equal(result.sizeBytes, Buffer.byteLength(text));
@@ -107,7 +107,7 @@ test('ver el archivo antes de importar no cambia nada y avisa de los mundos con 
     format: 1,
     exportedAt: new Date(2026, 11, 22, 21, 5, 0).toISOString(),
     world: { name: 'Mundo de prueba', seed: '-899768065723880815', platform: 'pc', gameVersion: '1.21.132', genVersion: '1.21.60' },
-    counts: { marks: 2, markers: 2, snapshots: 1 },
+    counts: { marks: 2, markers: 2, snapshots: 1, photos: 0 },
     sameSeed: [{ id: world.id, name: 'Mundo de prueba' }],
   });
   structuredClone(preview);

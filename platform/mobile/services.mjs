@@ -20,12 +20,14 @@
 
 import { MOBILE_CAPABILITIES, WEB_CAPABILITIES } from '../../core/api/capabilities.mjs';
 import { MIGRATIONS, createRepositories, getSchemaVersion, migrate, readableDbError } from '../../core/db/index.mjs';
+import { createPhotos } from '../../core/db/photos.mjs';
 import { createRealMaps } from '../../core/db/real-maps.mjs';
 import { SYNC_RECOVERED_KEY } from '../../core/db/sync.mjs';
 import { gameVersionText } from '../../core/db/validate.mjs';
 import { assertKnownGenVersions, checkImportOptions, importWorldFile, previewWorldFile, worldFileText } from '../../core/db/world-files.mjs';
+import { createMemoryPhotoStore } from '../../core/photos/store.mjs';
 import { createMemoryStore } from '../../core/real-map/store.mjs';
-import { cleanDeviceName, createRealMapSync, isDeviceId } from '../../core/sync/index.mjs';
+import { cleanDeviceName, createPhotoSync, createRealMapSync, isDeviceId } from '../../core/sync/index.mjs';
 import { createPortSync } from '../../core/sync/port-sync.mjs';
 import { parseWorldFile } from '../../core/worlds/atlas-file.mjs';
 import { loadEngine, toSeed } from '../../engine/index.mjs';
@@ -64,6 +66,7 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  *   device?: { id?: string, name?: string }|null,
  *   releases?: typeof globalThis.fetch|null,
  *   mapStore?: import('../../core/real-map/store.mjs').RealMapStore,
+ *   photoStore?: import('../../core/photos/store.mjs').PhotoStore,
  *   syncTiming?: Partial<typeof import('../../core/sync/port-sync.mjs').PORT_SYNC_TIMING>,
  * }} options
  *   - db: conexión abierta con la forma de DatabaseSync (platform/mobile/sqlite.mjs). Los servicios la migran.
@@ -79,6 +82,7 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
  *     id válido no se sincroniza.
  *   - releases: con qué se le pregunta a GitHub si hay una versión nueva (updates.mjs). null: no se busca.
  *   - mapStore: dónde están los mapas reales (platform/mobile/real-map-store.mjs); por defecto, en memoria.
+ *   - photoStore: dónde están las fotos de los marcadores (platform/mobile/photo-store.mjs); igual.
  *   - syncTiming: tiempos de la sincronización en segundo plano (para pruebas).
  */
 export async function createMobileServices({
@@ -96,6 +100,7 @@ export async function createMobileServices({
   device = null,
   releases = null,
   mapStore = createMemoryStore(),
+  photoStore = createMemoryPhotoStore(),
   syncTiming = {},
 } = /** @type {any} */ ({})) {
   if (!db) throw new Error(t('Falta la base de datos'));
@@ -166,13 +171,15 @@ export async function createMobileServices({
     getEngine,
     safetyCopy,
     realMaps: createRealMapSync({ store: mapStore, onArrived: (id) => maps.forget(id), now }),
+    photos: createPhotoSync({ store: photoStore, now }),
     timing: syncTiming,
   });
   sync.init(repos.settings.get());
 
   const maps = createRealMaps({ store: mapStore, repos: r, exclusive, now });
-  /** Borra los mapas que ya no se usan, sin retrasar el arranque. Si no se puede, se intenta la próxima vez. */
-  const tidying = maps.cleanUp().catch(() => {});
+  const photos = createPhotos({ store: photoStore, repos: r, exclusive, now });
+  /** Borra los mapas y las fotos que ya no se usan, sin retrasar el arranque. Si no se puede, se intenta la próxima vez. */
+  const tidying = Promise.allSettled([maps.cleanUp(), photos.cleanUp()]);
 
   /** Copia antes de un cambio que no se puede deshacer. Si no se puede hacer, lanza y no se sigue. */
   async function copyFirst(kind) {
@@ -283,10 +290,10 @@ export async function createMobileServices({
         })),
 
       export: files
-        ? (id, file) =>
+        ? (id, file, options) =>
             exclusive(async () => {
               if (typeof file !== 'string' || !file) throw new Error(t('Falta el archivo'));
-              const { text, counts } = worldFileText(r(), id, { appVersion, exportedAt: now().toISOString() });
+              const { text, counts } = await worldFileText(r(), id, { appVersion, exportedAt: now().toISOString() }, options?.photos === false ? null : photos);
               return { file, sizeBytes: await files.save(file, text), counts };
             })
         : unavailable('worldFiles'),
@@ -295,7 +302,7 @@ export async function createMobileServices({
         ? (file, options) =>
             afterChange(exclusive(async () => {
               checkImportOptions(options);
-              return importWorldFile(r(), await readWorldFile(file), options, async () => {
+              return importWorldFile(r(), await readWorldFile(file), options, photos, async () => {
                 await copyFirst('pre-import');
                 return null;
               });
@@ -340,6 +347,11 @@ export async function createMobileServices({
         afterChange(exclusive(async () => {
           r().markers.removeMany(ids);
         })),
+    },
+
+    photos: {
+      save: (input) => photos.save(input),
+      read: (id) => photos.read(id),
     },
 
     search: {

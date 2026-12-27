@@ -38,6 +38,7 @@ export default {
   "Agregar marcador": "Ajouter un repère",
   "Pegar una lista": "Coller une liste",
   "Mis marcadores": "Mes repères",
+  "Fotos": "Photos",
   "Qué guardas aquí": "Ce que vous rangez ici",
   "Editar marcador": "Modifier le repère",
   "Poco confiables": "Peu fiables",
@@ -509,6 +510,10 @@ export default {
   "Se quitó {n} marcador.": "{n} repère retiré.",
   "Se quitaron {n} marcadores.": "{n} repères retirés.",
 
+  // ui/src/map/photo-file.mjs
+  "No se pudo preparar la foto en este dispositivo.": "La photo n’a pas pu être préparée sur cet appareil.",
+  "No se pudo abrir «{name}». Prueba con una imagen JPG, PNG o WebP.": "Impossible d’ouvrir « {name} ». Essayez avec une image JPG, PNG ou WebP.",
+
   // ui/src/map/pin-layout.mjs
   "{names} y {left} más": "{names} et {left} de plus",
   "con barco": "avec un navire",
@@ -802,6 +807,7 @@ export default {
   "Marcador aquí": "Repère ici",
   "Mi marcador": "Mon repère",
   "Color del marcador": "Couleur du repère",
+  "¿Borrar “{name}” con su nota, sus fotos y lo que anotaste que guardas ahí? Al borrarlo, por unos segundos lo puedes deshacer.": "Supprimer « {name} » avec sa note, ses photos et ce que vous avez noté y ranger ? Après la suppression, vous pouvez l’annuler pendant quelques secondes.",
   "¿Borrar “{name}” con su nota y lo que anotaste que guardas ahí? Al borrarlo, por unos segundos lo puedes deshacer.": "Supprimer « {name} » avec sa note et ce que vous avez noté y ranger ? Après la suppression, vous pouvez l’annuler pendant quelques secondes.",
   "Detalle de la estructura": "Détail de la structure",
   "Elige una estructura": "Choisissez une structure",
@@ -920,6 +926,26 @@ export default {
   "Como se ve en el juego": "Comme dans le jeu",
   "Copia leída el {date}": "Copie lue le {date}",
 
+  // ui/src/screens/map/MarkerPhotos.jsx
+  "Todavía no llega a este dispositivo": "Pas encore arrivée sur cet appareil",
+  "Foto {n} de {total} de {name}": "Photo {n} sur {total} de {name}",
+  "Foto de {name}": "Photo de {name}",
+  "Ver en grande": "Voir en grand",
+  "Foto {n} de {total}": "Photo {n} sur {total}",
+  "Anterior": "Précédent",
+  "Tamaño real": "Taille réelle",
+  "Siguiente": "Suivant",
+  "Un marcador puede tener hasta {max} fotos: solo se agregaron las que caben.": "Un repère peut avoir jusqu’à {max} photos : seules celles qui tiennent ont été ajoutées.",
+  "Fotos (opcional)": "Photos (facultatif)",
+  "Foto {n}": "Photo {n}",
+  "Cambiar la foto {n}": "Changer la photo {n}",
+  "Cambiar": "Changer",
+  "Quitar la foto {n}": "Retirer la photo {n}",
+  "Agregar foto": "Ajouter une photo",
+  "Tomar foto": "Prendre une photo",
+  "Preparando la foto…": "Préparation de la photo…",
+  "Hasta {max}. Se guarda una copia más ligera, sin la ubicación ni otros datos de la foto.": "Jusqu’à {max}. Une copie plus légère est enregistrée, sans la position ni les autres données de la photo.",
+
   // ui/src/screens/map/MarkerStylePicker.jsx
   "Automático: el de la categoría": "Automatique : celle de la catégorie",
   "Automático: {label}, el de la categoría": "Automatique : {label}, celle de la catégorie",
@@ -968,8 +994,6 @@ export default {
   "Seguir con «{target}»": "Continuer avec « {target} »",
   "{position}.º más cercano": "{position}e plus proche",
   "Ya se vio hasta {reach} de {limit}": "Exploré jusqu’à {reach} sur {limit}",
-  "Anterior": "Précédent",
-  "Siguiente": "Suivant",
 
   // ui/src/screens/map/NetherToolPanel.jsx
   "Lugar de salida": "Lieu de départ",

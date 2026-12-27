@@ -203,6 +203,13 @@ ALTER TABLE world ADD COLUMN real_map_at TEXT;
 CREATE TRIGGER world_changed_au AFTER UPDATE OF name, seed, platform, game_version, gen_version, source_folder, is_custom_map, real_map ON world BEGIN ${BUMP} END;
 `;
 
+// Las fotos de los marcadores (ADR 0036): la lista de cada uno, en JSON (MarkerPhoto del contrato). Las imágenes
+// van en archivos aparte. photos_at: cuándo se cambió la lista (null si nunca tuvo).
+const V6 = `
+ALTER TABLE marker ADD COLUMN photos TEXT;
+ALTER TABLE marker ADD COLUMN photos_at TEXT;
+`;
+
 /**
  * @typedef {{ version: number, name: string, up: (db: any) => void }} Migration
  * @type {readonly Migration[]}
@@ -213,6 +220,7 @@ export const MIGRATIONS = Object.freeze([
   { version: 3, name: 'Más plataformas', up: (db) => db.exec(V3) },
   { version: 4, name: 'Sincronización: el mundo de lo borrado y la fecha de la plataforma', up: (db) => db.exec(V4) },
   { version: 5, name: 'El mapa real de cada mundo', up: (db) => db.exec(V5) },
+  { version: 6, name: 'Fotos en los marcadores', up: (db) => db.exec(V6) },
 ]);
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

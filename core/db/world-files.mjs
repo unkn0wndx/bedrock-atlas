@@ -3,10 +3,11 @@
 // una: la PC con rutas del disco (platform/desktop/services.mjs) y la web con los archivos que le
 // pasa la ventana (platform/mobile/services.mjs, ADR 0028).
 
-import { buildWorldFile, serializeWorldFile, worldFileCounts } from '../worlds/atlas-file.mjs';
+import { WORLD_FILE_MAX_BYTES, buildWorldFile, serializeWorldFile, worldFileCounts } from '../worlds/atlas-file.mjs';
 import { t } from '../i18n/index.mjs';
 
 /** @typedef {import('./repositories.mjs').Repositories} Repositories */
+/** @typedef {ReturnType<typeof import('./photos.mjs').createPhotos>} Photos */
 /** @typedef {import('../worlds/atlas-file.mjs').WorldFile} WorldFile */
 
 /**
@@ -14,10 +15,15 @@ import { t } from '../i18n/index.mjs';
  * @param {Repositories} repos
  * @param {string} worldId
  * @param {{ appVersion: string, exportedAt: string }} about
+ * @param {Photos|null} photos  de dónde salen las fotos de los marcadores; null: el archivo no las lleva
  */
-export function worldFileText(repos, worldId, { appVersion, exportedAt }) {
-  const file = buildWorldFile({ appVersion, exportedAt, ...repos.transfer.exportData(worldId) });
-  return { text: serializeWorldFile(file), counts: worldFileCounts(file) };
+export async function worldFileText(repos, worldId, { appVersion, exportedAt }, photos) {
+  const data = repos.transfer.exportData(worldId);
+  const file = buildWorldFile({ appVersion, exportedAt, ...data, photos: photos && (await photos.collect(data.markers)) });
+  const text = serializeWorldFile(file);
+  // Casi todo es base64: un carácter es un byte. Uno más grande no se podría importar después.
+  if (file.photos && text.length > WORLD_FILE_MAX_BYTES) throw new Error(t('Con las fotos de los marcadores, el archivo pesa demasiado. Expórtalo sin ellas.'));
+  return { text, counts: worldFileCounts(file) };
 }
 
 /**
@@ -59,13 +65,14 @@ export function checkImportOptions(options) {
 
 /**
  * Importa un archivo ya validado. Primero lo que puede fallar sin tocar nada (el mundo destino),
- * después la copia de seguridad y al final los datos, en una sola transacción.
+ * después la copia de seguridad, las imágenes de los marcadores y al final los datos, en una sola transacción.
  * @param {Repositories} repos
  * @param {WorldFile} file
  * @param {{ mode: 'new'|'merge', targetWorldId?: string|null }} options
+ * @param {Photos} photos
  * @param {() => Promise<string|null>} makeSafetyCopy  devuelve el id del respaldo, o null si no se puede abrir desde la app
  */
-export async function importWorldFile(repos, file, options, makeSafetyCopy) {
+export async function importWorldFile(repos, file, options, photos, makeSafetyCopy) {
   if (options.mode === 'merge') {
     const target = repos.worlds.get(options.targetWorldId);
     if (!target) throw new Error(t('No existe el mundo con el que quieres unir el archivo'));
@@ -76,6 +83,7 @@ export async function importWorldFile(repos, file, options, makeSafetyCopy) {
   const safetyBackupId = await makeSafetyCopy();
   let result;
   try {
+    await photos.receive(file.photos);
     result = repos.transfer.importFile(file, { mode: options.mode, targetWorldId: options.targetWorldId ?? null });
   } catch (error) {
     throw new Error(t('No se pudo importar el archivo ({message}). Tus datos quedaron como estaban.', { message: error.message }), { cause: error });

@@ -8,12 +8,14 @@
 // 4. La sincronización por carpeta: el Worker usa el plugin FolderAccess a través de la
 //    ventana, y sabe cuándo la app vuelve al frente (sincroniza) o se va al fondo (escribe
 //    su archivo). Con Google Drive, el permiso lo da el plugin GoogleAccess (ADR 0019).
+// 5. Lo que deja la cámara al tomar la foto de un marcador se borra (camera-photos.mjs).
 //
 // Compilar: npm run android:build (ver docs/android.md).
 
 import { App } from '@capacitor/app';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { createWorkerAtlas, notifyWorker } from './bridge.mjs';
+import { watchCameraPhotos } from './camera-photos.mjs';
 import { nativeFolderHost } from './folder-access.mjs';
 import { nativeGoogleHost } from './google-access.mjs';
 import { createStorageCare } from './storage-care.mjs';
@@ -24,6 +26,7 @@ const storageCare = createStorageCare(navigator.storage);
 storageCare.ask();
 window.atlas = createWorkerAtlas(worker, { host: folderHost && { ...folderHost, ...nativeGoogleHost() }, storageCare });
 document.documentElement.dataset.platform = 'android';
+watchCameraPhotos();
 
 if (Capacitor.isNativePlatform()) {
   App.addListener('appStateChange', ({ isActive }) => notifyWorker(worker, isActive ? 'foreground' : 'background'));

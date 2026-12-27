@@ -39,7 +39,8 @@ const DEVICE_ANY_RE = new RegExp(`^atlas-sync-(${UUID})`);
  * @typedef {object} MapPlace             Dónde se dejan los archivos: una carpeta o Google Drive.
  * @property {() => Promise<FolderFile[]>} list   Todo lo que hay, también los archivos de los dispositivos.
  * @property {(name: string, id: string|null) => Promise<string>} read
- * @property {(name: string, text: string) => Promise<unknown>} write   Reemplaza el que haya con ese nombre.
+ * @property {(name: string, text: string, options?: { isNew?: boolean }) => Promise<unknown>} write
+ *   Reemplaza el que haya con ese nombre. isNew: ya se sabe que no hay ninguno.
  * @property {((file: FolderFile) => Promise<unknown>)|null} [remove]   Null donde no se puede borrar: ahí no se limpia.
  * @property {boolean} [mayLag]           La nube puede no haber traído todavía todos los archivos, sin decirlo.
  *
@@ -73,21 +74,21 @@ function crc32(bytes) {
 const BASE64_STEP = 3 * 8192; // múltiplo de 3: los pedazos se pueden pegar
 
 /** @param {Uint8Array} bytes */
-function toBase64(bytes) {
+export function toBase64(bytes) {
   let text = '';
   // Con apply y no con «...»: es seis veces más rápido, y en la PC esto corre en el proceso principal.
   for (let at = 0; at < bytes.length; at += BASE64_STEP) text += btoa(String.fromCharCode.apply(null, /** @type {any} */ (bytes.subarray(at, at + BASE64_STEP))));
   return text;
 }
 
-function fromBase64(text) {
+export function fromBase64(text) {
   const raw = atob(text);
   const bytes = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
   return bytes;
 }
 
-const base64Length = (size) => 4 * Math.ceil(size / 3);
+export const base64Length = (size) => 4 * Math.ceil(size / 3);
 /** Lo más que puede pesar allá un archivo: más grande que esto no es de la app. */
 const maxTextLength = (n) => base64Length(n === 0 ? INDEX_MAX_BYTES : PART_MAX_BYTES) + 1024;
 
@@ -96,7 +97,7 @@ export const mapFileName = (id, n) => `atlas-map-${id}-${n}.json`;
 export const isMapIndexName = (name) => MAP_FILE_RE.exec(name)?.[2] === '0';
 
 /** Un error que ya trae su mensaje. `oneFile`: es de ese archivo, los demás se pueden seguir pasando. */
-const mapError = (message, { oneFile = false, cause = undefined } = {}) =>
+export const mapError = (message, { oneFile = false, cause = undefined } = {}) =>
   Object.assign(new Error(message, cause === undefined ? undefined : { cause }), { friendly: true, oneFile });
 
 const damaged = () => mapError(t('Un archivo del mapa real llegó incompleto o dañado. Se vuelve a pedir solo.'), { oneFile: true });
@@ -139,13 +140,14 @@ function mapFilesIn(files) {
 // ---------------------------------------------------------------- limpieza
 
 /**
- * ¿Se sabe qué mapas usa cada dispositivo de la lista? Si de uno solo se ve un archivo a medio escribir (.tmp),
- * o trae un mapa que esta versión no entiende, no.
+ * ¿Se sabe qué usa cada dispositivo de la lista? Si de uno solo se ve un archivo a medio escribir (.tmp), o trae
+ * algo que esta versión no entiende (`unread`), no.
+ * @param {(state: import('./format.mjs').SyncState) => boolean} unread
  */
-function everyoneRead(files, remotes, deviceId, mayLag) {
+export function everyoneRead(files, remotes, deviceId, mayLag, unread) {
   const others = remotes.filter((r) => r.deviceId !== deviceId);
   if (!others.length && mayLag) return false; // recién elegida la carpeta, los demás pueden venir en camino
-  if (others.some((r) => r.state.worlds.some((w) => w.realMapUnread))) return false;
+  if (others.some((r) => unread(r.state))) return false;
   const listed = files.filter((f) => ![null, deviceId].includes(deviceIdFromFileName(f?.name)));
   if (listed.length !== others.length) return false;
   const known = new Set([deviceId, ...others.map((r) => r.deviceId)]);
@@ -398,7 +400,7 @@ export function createRealMapSync({ store, onArrived: arrived = () => {}, now = 
 
   /** Borra de allá lo que ya no usa nadie. Si no se puede, se intenta en otra vuelta: al usuario no le estorba. */
   async function clean({ place, deviceId }, remotes, wanted, files, going) {
-    if (!place.remove || !everyoneRead(files, remotes, deviceId, place.mayLag)) return;
+    if (!place.remove || !everyoneRead(files, remotes, deviceId, place.mayLag, (state) => state.worlds.some((w) => w.realMapUnread))) return;
     try {
       for (const f of unusedFiles(files, remotes, wanted, now().getTime() - KEEP_UNUSED_MS)) {
         if (!going()) return;

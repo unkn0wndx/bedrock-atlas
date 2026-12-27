@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { describeRealMaps } from './real-map-sync.mjs';
+import { describePhotos, describeRealMaps } from './real-map-sync.mjs';
 
 const NOTHING = { progress: null, error: null };
 const status = (extra) => /** @type {any} */ ({ state: 'idle', realMaps: null, realMapsError: null, ...extra });
@@ -20,4 +20,12 @@ test('dice cuántos archivos van, para mandar y para traer', () => {
 test('un mapa que no pasó no parece que falló todo, salvo que sí haya fallado', () => {
   assert.equal(describeRealMaps(status({ realMapsError: 'No hay espacio en la nube.' })).error, 'Falta pasar un mapa real: No hay espacio en la nube. Lo demás sí se sincroniza.');
   assert.equal(describeRealMaps(status({ state: 'error', realMapsError: 'No hay espacio en la nube.' })).error, 'Tampoco se pudo pasar un mapa real: No hay espacio en la nube.');
+});
+
+test('las fotos de los marcadores se dicen igual, aparte de los mapas', () => {
+  assert.deepEqual([describePhotos(null), describePhotos(status({})), describePhotos(status({ state: 'off', photosError: 'x' }))], [NOTHING, NOTHING, NOTHING]);
+  assert.equal(describePhotos(status({ photos: { direction: 'up', done: 1, total: 4 } })).progress, 'Mandando las fotos de tus marcadores: 1 de 4');
+  assert.equal(describePhotos(status({ photos: { direction: 'down', done: 0, total: 2 } })).progress, 'Trayendo las fotos de tus marcadores: 0 de 2');
+  assert.equal(describePhotos(status({ photosError: 'No hay espacio.' })).error, 'Faltan fotos por pasar: No hay espacio. Lo demás sí se sincroniza.');
+  assert.equal(describePhotos(status({ state: 'error', photosError: 'No hay espacio.' })).error, 'Tampoco se pudieron pasar las fotos: No hay espacio.');
 });

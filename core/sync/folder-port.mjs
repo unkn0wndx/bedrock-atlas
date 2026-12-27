@@ -15,8 +15,9 @@ import { perLanguage, t } from '../i18n/index.mjs';
  * @property {(uri: string) => Promise<{ name?: string|null, documentId?: string|null, authority?: string|null, provider?: string|null }|null>} describe
  * @property {(uri: string) => Promise<FolderFile[]>} list
  * @property {(uri: string, name: string, id?: string|null, options?: { timeoutMs?: number }) => Promise<string>} read
- * @property {(uri: string, name: string, text: string, options?: { timeoutMs?: number }) => Promise<{ size: number, mode: string }>} write
- *   timeoutMs: cuánto esperar ese archivo, si es más de lo normal (los de los mapas reales).
+ * @property {(uri: string, name: string, text: string, options?: { timeoutMs?: number, isNew?: boolean }) => Promise<{ size: number, mode: string }>} write
+ *   timeoutMs: cuánto esperar ese archivo, si es más de lo normal (los de los mapas reales y las fotos).
+ *   isNew: ya se sabe que no hay otro con ese nombre.
  * @property {(uri: string, file: FolderFile) => Promise<void>} [remove]   No está donde no se puede borrar (la carpeta del teléfono).
  * @property {(uri: string) => Promise<void>} forget
  *
@@ -86,7 +87,7 @@ export async function readFolder(folder, uri, ownDeviceId) {
   files = [...(Array.isArray(files) ? files : [])].sort((a, b) => cmp(a?.name, b?.name));
   for (const f of files) {
     const deviceId = deviceIdFromFileName(f?.name);
-    // .tmp, copias de conflicto ("atlas-sync-…-PC.json"), los de los mapas reales y los que no son de la app
+    // .tmp, copias de conflicto ("atlas-sync-…-PC.json"), los de los mapas reales, los de las fotos y los que no son de la app
     if (!deviceId) continue;
     if (deviceId === ownDeviceId) {
       own.push(f);

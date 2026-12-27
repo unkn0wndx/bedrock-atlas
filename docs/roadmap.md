@@ -64,6 +64,7 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] Datos en el teléfono: `core/db` sin cambios sobre sqlite-wasm en OPFS, con FTS5; siguen ahí al cerrar y reinstalar la app.
 - [x] La interfaz esconde lo que el teléfono no tiene (mundos de la PC, respaldos en carpeta, archivos) con `app.info().capabilities`.
 - [x] Avisar en Android cuando hay una versión nueva, con el enlace para descargarla. (ADR 0035)
+- [x] Hasta tres fotos por marcador, también con la cámara del teléfono, en los respaldos, el archivo exportado y la sincronización. (ADR 0036)
 - [ ] Probar los gestos de dos dedos en un teléfono de verdad (en el emulador solo con eventos de DevTools).
 - [x] APK firmado desde GitHub Actions: al subir un tag `v*` sale `Bedrock-Atlas-<versión>.apk` en el mismo borrador que el instalador; sin los secretos de la firma se salta con un aviso (`docs/release.md`).
 - [x] Crear la llave de firma y subir sus secretos (una vez: `scripts/android-signing-setup.ps1`). El APK sale con cada versión desde la 0.3.0.

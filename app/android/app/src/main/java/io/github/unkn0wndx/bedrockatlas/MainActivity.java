@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
         // Plugins propios de la app (los de npm se registran solos). Tiene que ir antes de super.onCreate.
         registerPlugin(FolderAccessPlugin.class);
         registerPlugin(GoogleAccessPlugin.class);
+        registerPlugin(CameraPhotosPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

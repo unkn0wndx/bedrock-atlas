@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { countsInWords, exportFileName, splitPath, worldFileContents } from './world-file-text.js';
+import { countsInWords, exportFileName, photosToExport, splitPath, worldFileContents } from './world-file-text.js';
 
 test('el nombre sugerido lleva el mundo y la fecha local', () => {
   const day = new Date(2026, 11, 2, 23, 30);
@@ -23,4 +23,11 @@ test('dice lo que trae un archivo', () => {
   assert.equal(countsInWords({ marks: 0, markers: 3, snapshots: 0 }), '3 marcadores');
   assert.equal(countsInWords({ marks: 1, markers: 0 }), '1 estructura anotada');
   assert.equal(countsInWords({ marks: 0, markers: 0, snapshots: 0 }), null);
+  assert.equal(worldFileContents({ marks: 0, markers: 2, snapshots: 1, photos: 3 }), '2 marcadores · 3 fotos de marcadores · 1 foto del mapa');
+});
+
+test('las fotos que irían en un archivo: cada una cuenta una vez, y pesa lo que ocupa como texto', () => {
+  const photo = (id, sizeBytes) => ({ id, width: 1, height: 1, sizeBytes });
+  assert.deepEqual(photosToExport([{ photos: [photo('a', 300), photo('b', 600)] }, { photos: [photo('a', 300)] }, {}]), { count: 2, sizeBytes: 1200 });
+  assert.deepEqual(photosToExport([]), { count: 0, sizeBytes: 0 });
 });

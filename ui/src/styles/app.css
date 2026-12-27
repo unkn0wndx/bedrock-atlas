@@ -1398,6 +1398,31 @@ textarea,
   }
 }
 
+/* Exportar: si las fotos de los marcadores van en el archivo. */
+.export-photos {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control-h);
+  cursor: pointer;
+}
+
+.export-photos input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+/* Para ver una foto en grande: casi toda la ventana, y lo de adentro se reparte el alto. */
+.modal-full {
+  --modal-pad: 16px;
+  width: calc(100vw - 32px);
+  height: calc(100dvh - 32px);
+  max-width: none;
+  max-height: none;
+}
+
 /* Lo de adentro va directo en el diálogo; el contenedor solo sirve para esconderlo. */
 .modal-content {
   display: contents;

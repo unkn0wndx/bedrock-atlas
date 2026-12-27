@@ -24,7 +24,7 @@ const fileName = (n) => (n === 0 ? INDEX : `${n}.bin`);
 const isFileNumber = (n) => Number.isInteger(n) && n >= 0 && n <= MAX_PARTS;
 
 /** Lo que dé `read`, o null si el archivo no está. */
-async function orNull(read) {
+export async function orNull(read) {
   try {
     return await read();
   } catch (error) {
@@ -34,7 +34,7 @@ async function orNull(read) {
 }
 
 /** Escribe `<archivo>.tmp`, lo lleva al disco y lo renombra: nunca queda uno a medias con el nombre bueno. */
-async function writeAtomic(target, bytes) {
+export async function writeAtomic(target, bytes) {
   const tmp = `${target}.tmp`;
   try {
     const file = await open(tmp, 'w');

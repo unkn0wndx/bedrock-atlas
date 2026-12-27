@@ -15,7 +15,8 @@
 //   Entre registros con la misma fecha (la misma edición) se queda la versión del juego más alta:
 //   la PC la anota sola al leer el level.dat, sin contar como edición (ADR 0023).
 //   La plataforma lleva su propia fecha (`platformAt`): la versión 0.5.0 no la conoce, y sin
-//   ella regresaría la de antes cada vez que edita el mundo. El mapa real igual (`realMapAt`, ADR 0031).
+//   ella regresaría la de antes cada vez que edita el mundo. El mapa real igual (`realMapAt`, ADR 0031), y
+//   las fotos de un marcador también (`photosAt`, ADR 0036): se queda la lista completa que se cambió al último.
 // - Marcas: (mundo, dimensión, tipo, X y Z predichas), como la regla 5. Marcadores: su mundo y
 //   su id. Se queda la versión con el `updatedAt` más nuevo; cada marca conserva su generación.
 // - Un mismo id de marcador en dos mundos distintos (el mismo .atlas.json importado en dos PC)
@@ -39,6 +40,7 @@
 //   su lápida le gana siempre (ADR 0023).
 
 import { deriveMarkerId } from '../worlds/atlas-file.mjs';
+import { photosText } from '../photos/format.mjs';
 import { compareVersions, normalizeGameVersion } from '../worlds/game-version.mjs';
 
 /** Orden de textos que no depende del idioma del sistema (igual en todos los dispositivos). */
@@ -142,6 +144,16 @@ function pickRealMap(records) {
   });
   return { realMap: best.realMap ?? null, realMapAt: best.realMapAt ?? null };
 }
+
+/** Las fotos de un marcador que se cambiaron al último; con la misma fecha, las de texto "mayor" (igual en todos). */
+function pickPhotos(records) {
+  const best = records.reduce((a, b) => {
+    const dt = time(b.photosAt) - time(a.photosAt) || 0;
+    return dt > 0 || (dt === 0 && photosText(b.photos) > photosText(a.photos)) ? b : a;
+  });
+  return { photos: best.photos ?? [], photosAt: best.photosAt ?? null };
+}
+const samePhotos = (a, b) => (a.photosAt ?? null) === (b.photosAt ?? null) && photosText(a.photos) === photosText(b.photos);
 
 /**
  * Pasa todo lo de un mundo a otro que resultó ser el mismo. Si los dos tienen la misma marca se
@@ -537,7 +549,7 @@ export function planSync({ local, remotes = [], now, revive = null, removed = nu
         continue;
       }
       liveMarkers.add(id);
-      const next = { ...markerFields(winner), id, worldId: g.localId };
+      const next = { ...markerFields(winner), ...pickPhotos(entries.map((e) => e.rec)), id, worldId: g.localId };
       if (!row) {
         plan.markers.insert.push({ ...next, createdAt: winner.createdAt });
         continue;
@@ -547,7 +559,7 @@ export function planSync({ local, remotes = [], now, revive = null, removed = nu
         next.updatedAt = laterThan(now, tomb);
         plan.revived++;
       }
-      if (revived || markerContent(row) !== markerContent(winner)) plan.markers.update.push({ ...next, createdAt: row.createdAt });
+      if (revived || markerContent(row) !== markerContent(winner) || !samePhotos(row, next)) plan.markers.update.push({ ...next, createdAt: row.createdAt });
     }
   }
   for (const [id, t] of looseTombs) if (!wantedTombs.has(id) && !liveMarkers.has(id)) wantedTombs.set(id, t);
@@ -651,6 +663,8 @@ function markerFields(m) {
     icon: m.icon ?? null,
     note: m.note ?? null,
     contents: m.contents ?? null,
+    photos: m.photos ?? [],
+    photosAt: m.photosAt ?? null,
     updatedAt: m.updatedAt,
   };
 }

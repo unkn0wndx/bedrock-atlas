@@ -63,7 +63,7 @@ test('armar y volver a leer un archivo deja los mismos datos', () => {
   assert.deepEqual(parsed.markers.map((m) => m.id), ['marker-1', 'marker-2']);
   assert.ok(parsed.snapshots[0].png instanceof Uint8Array);
   assert.deepEqual([...parsed.snapshots[0].png], [...PNG]);
-  assert.deepEqual(worldFileCounts(parsed), { marks: 2, markers: 2, snapshots: 1 });
+  assert.deepEqual(worldFileCounts(parsed), { marks: 2, markers: 2, snapshots: 1, photos: 0 });
   // Las que están sin revisar y sin nota viajan, pero no son anotaciones.
   const bare = parseWorldFile(tampered((f) => f.marks.push(mark({ predX: 999, status: 'unchecked', note: null }), mark({ predX: 998, status: 'unchecked', note: 'Volver' }))));
   assert.equal(bare.marks.length, 4);
@@ -239,7 +239,7 @@ test('al unir se queda lo más reciente, se agrega lo que falta y no se borra na
   assert.deepEqual(plan.snapshots.insert, []);
   // El plan no tiene nada para borrar.
   assert.deepEqual(Object.keys(plan.marks), ['insert', 'update']);
-  assert.deepEqual(Object.keys(plan.markers), ['insert', 'update']);
+  assert.deepEqual(Object.keys(plan.markers), ['insert', 'update', 'photos']);
   assert.deepEqual(Object.keys(plan.snapshots), ['insert']);
 });
 

@@ -539,6 +539,53 @@ describe('el mapa real del mundo', () => {
   });
 });
 
+describe('las fotos de un marcador', () => {
+  const photo = (n) => ({ id: String(n).repeat(32), width: 2560, height: 1440, sizeBytes: 100 });
+  const has = (dev) => dev.state.markers.map((m) => m.photos.map((p) => p.id[0]).join(''));
+  const one = (name, extra) => device(name, state({ worlds: [world('w1')], markers: [marker('m1', 'w1', extra)] }));
+
+  test('se queda la lista completa que se cambió al último, sin importar quién editó lo demás después', () => {
+    const pc = one('pc', { photos: [photo(1), photo(2)], photosAt: T(6) });
+    const phone = one('phone', { photos: [photo(3)], photosAt: T(5), name: 'Otra', updatedAt: T(8) });
+    sync(pc, [phone]);
+    sync(phone, [pc]);
+    for (const d of [pc, phone]) assert.deepEqual([has(d), d.state.markers[0].name], [['12'], 'Otra']);
+    noWork(sync(pc, [phone]));
+    phone.state.markers[0] = { ...phone.state.markers[0], photos: [], photosAt: T(9) };
+    sync(pc, [phone]);
+    assert.deepEqual([has(pc), pc.state.markers[0].photosAt], [[''], T(9)], 'quitarlas también llega');
+    noWork(sync(phone, [pc]));
+  });
+
+  test('una versión de antes no las quita, aunque edite el marcador después', () => {
+    const phone = one('phone', { photos: [photo(1)], photosAt: T(5) });
+    const old = one('pc', { name: 'Casa nueva', updatedAt: T(9) }); // no dice nada de fotos
+    sync(phone, [old]);
+    assert.deepEqual([has(phone), phone.state.markers[0].name], [['1'], 'Casa nueva']);
+    noWork(sync(phone, [old]));
+  });
+
+  test('unas que esta versión no entiende tampoco', () => {
+    const pc = one('pc', { photos: [photo(1)], photosAt: T(5) });
+    const file = JSON.parse(serializeSyncFile(buildSyncFile({ appVersion: '9.0.0', device: { id: ID.phone, name: 'Teléfono' }, writtenAt: T(9), state: one('phone', { name: 'Otra', updatedAt: T(9) }).state })));
+    Object.assign(file.markers[0], { photos: [{ ref: 'otro formato' }], photosAt: T(9) });
+    const read = parseSyncFile(JSON.stringify(file)).state;
+    assert.equal(read.markers[0].photosUnread, true);
+    const plan = planSync({ local: pc.state, remotes: [{ deviceId: ID.phone, state: read }], now: T(10) });
+    assert.deepEqual(applySyncPlan(pc.state, plan).markers.map((m) => [m.name, m.photos]), [['Otra', [photo(1)]]]);
+  });
+
+  test('con la misma fecha, todos los dispositivos terminan con las mismas', () => {
+    const start = () => [[photo(1)], [photo(2)], []].map((photos, i) => one(['pc', 'phone', 'tablet'][i], { photos, photosAt: T(5) }));
+    for (const order of [[0, 1, 2], [2, 1, 0], [1, 0, 2]]) {
+      const all = start();
+      for (const i of [...order, ...order]) sync(all[i], all.filter((d) => d !== all[i]));
+      assert.deepEqual(all.map(has), [['2'], ['2'], ['2']]);
+      for (const d of all) noWork(sync(d, all.filter((x) => x !== d)));
+    }
+  });
+});
+
 describe('el mismo id de marcador en dos mundos', () => {
   // El mismo .atlas.json importado como mundo nuevo en dos dispositivos, con otro nombre en uno.
   const both = () => [

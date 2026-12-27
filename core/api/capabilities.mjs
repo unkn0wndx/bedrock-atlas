@@ -2,7 +2,7 @@
 // (por ejemplo, en el teléfono no hay carpeta de respaldos ni mundos de la PC).
 //
 // `app.info()` devuelve `{ platform, capabilities }` además de la versión. Los dos campos
-// son opcionales: si faltan, es la app de escritorio y puede todo (así los servicios de
+// son opcionales: si faltan, es la app de escritorio y puede casi todo (así los servicios de
 // escritorio no tienen que cambiar). Un método que la plataforma no tiene igual existe
 // en `window.atlas`, pero falla con un mensaje en español: la interfaz nunca se rompe.
 
@@ -23,26 +23,28 @@
  *   servicios de Google; en el escritorio, que la app se haya compilado con sus credenciales (ADR 0019).
  * @property {boolean} sync          Sincronizar con otros dispositivos (sync.*). La web no puede: no tiene carpetas ni,
  *   por ahora, su propio permiso de Google (docs/web.md).
+ * @property {boolean} camera         Tomar una foto con la cámara desde un botón aparte (ADR 0036). En la PC se elige un
+ *   archivo; en la web, el navegador del teléfono ya ofrece la cámara al elegir una imagen.
  * @property {boolean} windowZoom     Agrandar toda la app con Ctrl + y Ctrl - (app/electron/zoom.mjs).
  */
 
-export const CAPABILITY_KEYS = /** @type {const} */ (['localWorlds', 'worldFiles', 'backups', 'fileDialogs', 'showInFolder', 'updates', 'folderPaths', 'googleDrive', 'sync', 'windowZoom']);
+export const CAPABILITY_KEYS = /** @type {const} */ (['localWorlds', 'worldFiles', 'backups', 'fileDialogs', 'showInFolder', 'updates', 'folderPaths', 'googleDrive', 'sync', 'camera', 'windowZoom']);
 
 /** @type {Readonly<Capabilities>} */
 export const DESKTOP_CAPABILITIES = Object.freeze(
-  /** @type {Capabilities} */ (Object.fromEntries(CAPABILITY_KEYS.map((key) => [key, true]))),
+  /** @type {Capabilities} */ ({ ...Object.fromEntries(CAPABILITY_KEYS.map((key) => [key, true])), camera: false }),
 );
 
-/** El teléfono: el mapa, las estructuras, los marcadores, los mundos escritos a mano, la sincronización y el aviso de versión nueva. */
+/** El teléfono: el mapa, las estructuras, los marcadores y la cámara para sus fotos, los mundos escritos a mano, la sincronización y el aviso de versión nueva. */
 /** @type {Readonly<Capabilities>} */
 export const MOBILE_CAPABILITIES = Object.freeze(
-  /** @type {Capabilities} */ ({ ...Object.fromEntries(CAPABILITY_KEYS.map((key) => [key, false])), sync: true, updates: true }),
+  /** @type {Capabilities} */ ({ ...Object.fromEntries(CAPABILITY_KEYS.map((key) => [key, false])), sync: true, updates: true, camera: true }),
 );
 
 /** La web: lo del teléfono, sin sincronización, con archivos .atlas.json y sus propias actualizaciones. */
 /** @type {Readonly<Capabilities>} */
 export const WEB_CAPABILITIES = Object.freeze(
-  /** @type {Capabilities} */ ({ ...MOBILE_CAPABILITIES, sync: false, worldFiles: true }),
+  /** @type {Capabilities} */ ({ ...MOBILE_CAPABILITIES, sync: false, worldFiles: true, camera: false }),
 );
 
 /**

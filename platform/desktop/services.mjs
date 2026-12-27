@@ -31,6 +31,7 @@ import {
   shouldAutoBackupWhileOpen,
 } from '../../core/backup/index.mjs';
 import { MIGRATIONS, createRepositories, getSchemaVersion, migrate, readableDbError } from '../../core/db/index.mjs';
+import { UNUSED_PHOTOS_KEY, createPhotos, photosIn } from '../../core/db/photos.mjs';
 import { UNUSED_MAPS_KEY, createRealMaps } from '../../core/db/real-maps.mjs';
 import { SYNC_RECOVERED_KEY, SYNC_REVIVE_KEY } from '../../core/db/sync.mjs';
 import { gameVersionText } from '../../core/db/validate.mjs';
@@ -40,6 +41,7 @@ import {
   cleanDeviceName,
   collectRemotes,
   createGoogleDrivePort,
+  createPhotoSync,
   createRealMapSync,
   GOOGLE_PLACE,
   isGooglePlace,
@@ -59,6 +61,7 @@ import {
   withWorldFileExtension,
 } from '../../core/worlds/atlas-file.mjs';
 import { compareVersions, loadEngine, toSeed } from '../../engine/index.mjs';
+import { bringPhotosFrom, cleanBackupPhotos, savePhotosTo } from './backup-photos.mjs';
 import { backupFilePath, defaultBackupFolder, listBackupFiles, removeStaleTemps, writeBackup } from './backups.mjs';
 import {
   DamagedDatabaseError,
@@ -76,6 +79,7 @@ import {
 } from './database.mjs';
 import { assertOutsideGameFolder, isInside } from './folders.mjs';
 import { createCopyChecks, detectLocalWorlds } from './local-worlds.mjs';
+import { PHOTOS_FOLDER, createDiskPhotoStore } from './photo-store.mjs';
 import { TEMP_FOLDER, createCopyReading } from './real-map/reading.mjs';
 import { MAPS_FOLDER, createDiskStore } from './real-map/store.mjs';
 import { DB_FILE, DEVICE_SETTINGS, LAST_SEQ_KEY, STATUS_KEYS, USED_FOLDER_KEY, damagedFolder, hasDeviceSettings, localBackupFolder, saveDeviceSettings } from './recovery.mjs';
@@ -245,6 +249,10 @@ export async function createServices({
     conn?.close();
   }
 
+  /** Las fotos de los marcadores (ADR 0036). Van aparte de la base, también en los respaldos. */
+  const photoStore = createDiskPhotoStore(join(dir, PHOTOS_FOLDER));
+  const photos = createPhotos({ store: photoStore, repos: r, exclusive, now });
+
   // ---------------------------------------------------------------- respaldos
 
   const toBackup = (file, summary, problem = null) => ({
@@ -297,10 +305,12 @@ export async function createServices({
       throw new Error(damaged ? why : t('No se pudo hacer el respaldo en {target}: {why}', { target, why }), { cause: error });
     }
     summaryCache.set(file.path, { sizeBytes: file.sizeBytes, mtimeMs: file.mtimeMs, summary });
+    // El de emergencia queda junto a la base, donde ya están las fotos.
+    const photosProblem = folder ? null : await savePhotosTo(target, photosIn(conn).keys(), photoStore).then(() => null, (error) => t('El respaldo se hizo, pero no se pudieron guardar todas las fotos de tus marcadores: {why}', { why: error.message }));
     rep.meta.setMany({
       'backup.last_at': file.createdAt,
-      'backup.last_result': 'ok',
-      'backup.last_error': null,
+      'backup.last_result': photosProblem ? 'error' : 'ok',
+      'backup.last_error': photosProblem,
       ...(folder ? {} : { [USED_FOLDER_KEY]: target }),
       [LAST_SEQ_KEY]: seq,
     });
@@ -465,8 +475,10 @@ export async function createServices({
     restored.meta.set(SYNC_REVIVE_KEY, JSON.stringify(revive));
     // Quien restaura quiere lo del respaldo, no lo que quedó en su archivo de sincronización.
     restored.meta.set(SYNC_RECOVERED_KEY, null);
-    // Los 30 días de los mapas reales que ya nadie usa se cuentan desde hoy, no desde el respaldo.
+    // Los 30 días de los mapas reales y las fotos que ya nadie usa se cuentan desde hoy, no desde el respaldo.
     restored.meta.set(UNUSED_MAPS_KEY, null);
+    restored.meta.set(UNUSED_PHOTOS_KEY, null);
+    await bringPhotosFrom([folder], restored.markers.usedPhotos().keys(), photoStore);
     // Lo restaurado ya está en un respaldo: no cuenta como cambio pendiente.
     restored.meta.set(LAST_SEQ_KEY, restored.meta.changeSeq());
     return { safetyBackupId: safety.id };
@@ -590,7 +602,13 @@ export async function createServices({
   const reading = createCopyReading({ store: mapStore, tempRoot: join(dir, TEMP_FOLDER), now, readWorldCopy, onSaved: maps.keep });
   const findCustom = createCopyChecks(checkWorldCopy ?? (async (folder, options) => (await import('./real-map/read.mjs')).checkWorldCopy(folder, options)), checkTiming);
   /** Borra lo que ya no se usa, sin retrasar el arranque. Si no se puede, se intenta la próxima vez. */
-  const tidying = Promise.allSettled([reading.cleanTemp(), maps.cleanUp()]);
+  const tidying = Promise.allSettled([reading.cleanTemp(), maps.cleanUp(), photos.cleanUp(), recoverPhotos()]);
+
+  /** Trae de los respaldos las fotos que se usan y no están: la base pudo salir de un respaldo (recovery.mjs). */
+  async function recoverPhotos() {
+    const { folder, used } = await exclusive(async () => ({ folder: r().settings.get().backupFolder, used: r().markers.usedPhotos() }));
+    if (await bringPhotosFrom([folder], used.keys(), photoStore)) sync.revision++;
+  }
 
   // ---------------------------------------------------------------- sincronización (ADR 0009)
 
@@ -613,8 +631,10 @@ export async function createServices({
    */
   /** Los datos de los mapas reales, por Google o por la carpeta. */
   const mapSync = createRealMapSync({ store: mapStore, onArrived: (id) => maps.forget(id), now });
+  const photoSync = createPhotoSync({ store: photoStore, now });
   const cloud = createPortSync({
     realMaps: mapSync,
+    photos: photoSync,
     google: google && createGoogleDrivePort({ getToken: google.getToken, forget: google.forget, ...(google.fetch && { fetch: google.fetch }) }),
     deviceId,
     appVersion,
@@ -638,6 +658,7 @@ export async function createServices({
     syncConf = { folder, deviceName: s.deviceName };
     if (changed) {
       mapSync.reset();
+      photoSync.reset();
       sync.lastSyncAt = null;
       sync.lastError = null;
       sync.lastChanges = null;
@@ -679,18 +700,16 @@ export async function createServices({
   }
 
   /**
-   * Pasa por la carpeta los datos de los mapas reales que falten, sin esperarlos. Siempre después de escribir el
+   * Pasa por la carpeta los datos de los mapas reales y las fotos que falten, sin esperarlos. Siempre después de escribir el
    * archivo propio: así los demás ya saben que se usan.
    * @param {Partial<import('../../core/sync/real-map-sync.mjs').MapRound>} [round] lo que se leyó en esta vuelta
    */
-  function passMaps(round = {}) {
+  function passFiles(round = {}) {
     if (!syncConf.folder || !repos) return;
-    mapSync.run(createMapFolder(syncConf.folder), {
-      ...round,
-      deviceId,
-      wanted: () => exclusive(async () => r().worlds.realMapIds()),
-      onArrived: () => sync.revision++,
-    });
+    const place = createMapFolder(syncConf.folder);
+    const about = { ...round, deviceId, onArrived: () => sync.revision++ };
+    mapSync.run(place, { ...about, wanted: () => exclusive(async () => r().worlds.realMapIds()) });
+    photoSync.run(place, { ...about, wanted: () => exclusive(async () => r().markers.usedPhotos()) });
   }
 
   /**
@@ -741,7 +760,7 @@ export async function createServices({
 
       sync.lastError = blocked;
       if (!blocked) sync.lastSyncAt = now().toISOString();
-      passMaps({ remotes: blocked ? null : remotes, force });
+      passFiles({ remotes: blocked ? null : remotes, force });
       rewatch(); // si la carpeta no estaba y volvió, se vuelve a mirar
     } catch (error) {
       if (isDamagedError(error)) noteDamage();
@@ -763,6 +782,7 @@ export async function createServices({
     if (drive.folder) return { ...drive, suggestedFolder, revision, joined };
     return {
       ...(folder ? mapSync.status() : { realMaps: null, realMapsError: null }),
+      ...(folder ? photoSync.status() : { photos: null, photosError: null }),
       state: !folder ? 'off' : sync.running ? 'syncing' : sync.lastError ? 'error' : 'idle',
       folder,
       suggestedFolder,
@@ -799,7 +819,7 @@ export async function createServices({
         exclusive(async () => {
           try {
             await writeOwn();
-            passMaps();
+            passFiles();
           } catch (error) {
             sync.lastError = readableDbError(error).message;
             syncSoon(timing.retry);
@@ -954,11 +974,11 @@ export async function createServices({
         })),
 
       // Exportar e importar un mundo (.atlas.json): docs/architecture.md y ADR 0006.
-      export: (id, filePath) =>
+      export: (id, filePath, options) =>
         exclusive(async () => {
           const rep = r();
           const target = exportTarget(filePath, env);
-          const { text, counts } = worldFileText(rep, id, { appVersion, exportedAt: now().toISOString() });
+          const { text, counts } = await worldFileText(rep, id, { appVersion, exportedAt: now().toISOString() }, options?.photos === false ? null : photos);
           const sizeBytes = writeTextAtomic(target, text);
           return { file: target, sizeBytes, counts };
         }),
@@ -977,7 +997,7 @@ export async function createServices({
           const file = readWorldFileAt(filePath);
           await checkGenVersions(file);
           // Respaldo de todo antes de cambiar nada; nunca se borra solo (no rota).
-          return importWorldFile(r(), file, options, async () => (await makeBackup('pre-import')).id);
+          return importWorldFile(r(), file, options, photos, async () => (await makeBackup('pre-import')).id);
         })),
     },
 
@@ -1021,6 +1041,11 @@ export async function createServices({
         afterChange(exclusive(async () => {
           r().markers.removeMany(ids);
         })),
+    },
+
+    photos: {
+      save: (input) => photos.save(input),
+      read: (id) => photos.read(id),
     },
 
     search: {
@@ -1147,6 +1172,7 @@ export async function createServices({
         await exclusive(async () => {
           if (!repos) return;
           for (const folder of [repos.settings.get().backupFolder, localBackupFolder(dir)]) removeStaleTemps(folder, { deviceId, now: now() });
+          await cleanBackupPhotos(repos.settings.get().backupFolder, { used: repos.markers.usedPhotos().keys(), now: now() });
         }).catch(() => {});
       }, start);
       backupTimers.push(first, setInterval(check, interval));

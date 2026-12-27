@@ -9,6 +9,7 @@
 // sincronización lo volvería a borrar (ADR 0014).
 
 import { importedWorldName, isAnnotatedMark, isNewer, planImport } from '../worlds/atlas-file.mjs';
+import { photosText, storedPhotos } from '../photos/format.mjs';
 import { transaction } from './sql.mjs';
 import { t } from '../i18n/index.mjs';
 
@@ -52,7 +53,7 @@ export function createTransferRepository(q, db, { now, newId, tombstones }, worl
           updatedAt: r.updated_at,
         }));
       const markers = q(
-        `SELECT id, dim, category, name, x, y, z, color, icon, note, contents, created_at, updated_at
+        `SELECT id, dim, category, name, x, y, z, color, icon, note, contents, photos, photos_at, created_at, updated_at
          FROM marker WHERE world_id = ? ORDER BY created_at, seq`,
       )
         .all(worldId)
@@ -68,6 +69,7 @@ export function createTransferRepository(q, db, { now, newId, tombstones }, worl
           icon: r.icon,
           note: r.note,
           contents: r.contents,
+          ...storedPhotos(r),
           createdAt: r.created_at,
           updatedAt: r.updated_at,
         }));
@@ -125,7 +127,9 @@ export function createTransferRepository(q, db, { now, newId, tombstones }, worl
         const plan = planImport(file, {
           worldId,
           marks: q('SELECT dim, type, pred_x AS predX, pred_z AS predZ, updated_at AS updatedAt FROM structure_mark WHERE world_id = ?').all(worldId),
-          markers: q('SELECT id, updated_at AS updatedAt FROM marker WHERE world_id = ?').all(worldId),
+          markers: q('SELECT id, updated_at AS updatedAt, photos, photos_at FROM marker WHERE world_id = ?')
+            .all(worldId)
+            .map((r) => ({ id: r.id, updatedAt: r.updatedAt, ...storedPhotos(r) })),
           snapshots: q(
             'SELECT dim, gen_version AS genVersion, x0, z0, x1, z1, created_at AS createdAt FROM snapshot WHERE world_id = ?',
           ).all(worldId),
@@ -153,17 +157,18 @@ export function createTransferRepository(q, db, { now, newId, tombstones }, worl
           const updatedAt = returnedAt(m.updatedAt, tombstones.markerAt(m.id)?.deletedAt);
           tombstones.removeMarker(m.id);
           q(
-            `INSERT INTO marker (id, world_id, dim, category, name, x, y, z, color, icon, note, contents, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          ).run(m.id, worldId, m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, m.createdAt, updatedAt);
+            `INSERT INTO marker (id, world_id, dim, category, name, x, y, z, color, icon, note, contents, photos, photos_at, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(m.id, worldId, m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, photosText(m.photos) || null, m.photosAt ?? null, m.createdAt, updatedAt);
         }
         for (const m of plan.markers.update) {
           // La fecha de creación se queda la de aquí: es el mismo marcador.
           q(
-            `UPDATE marker SET dim = ?, category = ?, name = ?, x = ?, y = ?, z = ?, color = ?, icon = ?, note = ?, contents = ?, updated_at = ?
+            `UPDATE marker SET dim = ?, category = ?, name = ?, x = ?, y = ?, z = ?, color = ?, icon = ?, note = ?, contents = ?, photos = ?, photos_at = ?, updated_at = ?
              WHERE id = ? AND world_id = ?`,
-          ).run(m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, m.updatedAt, m.id, worldId);
+          ).run(m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, photosText(m.photos) || null, m.photosAt, m.updatedAt, m.id, worldId);
         }
+        for (const m of plan.markers.photos) q('UPDATE marker SET photos = ?, photos_at = ? WHERE id = ? AND world_id = ?').run(photosText(m.photos) || null, m.photosAt, m.id, worldId);
         for (const s of plan.snapshots.insert) {
           q(
             `INSERT INTO snapshot (id, world_id, dim, gen_version, x0, z0, x1, z1, scale, created_at, png)
@@ -174,7 +179,7 @@ export function createTransferRepository(q, db, { now, newId, tombstones }, worl
         return {
           worldId,
           added: { marks: plan.marks.insert.filter(isAnnotatedMark).length, markers: plan.markers.insert.length, snapshots: plan.snapshots.insert.length },
-          updated: { marks: plan.marks.update.length, markers: plan.markers.update.length },
+          updated: { marks: plan.marks.update.length, markers: plan.markers.update.length + plan.markers.photos.length },
         };
       });
     },

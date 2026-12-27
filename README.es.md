@@ -64,6 +64,8 @@ Toca una estructura y márcala como **encontrada**, **completada**, **no existe*
 
 Tu base, almacenes, portales y granjas, con notas y lo que guardas en cada lugar. Busca una palabra, como "hierro", y el mapa te lleva al lugar donde lo tienes. Hay doce colores y veinte íconos.
 
+Cada marcador puede llevar hasta tres fotos: una captura de pantalla, una imagen de tu galería o, en Android, una que tomes ahí mismo. La app guarda una copia más ligera, sin su ubicación, y la puedes abrir en grande.
+
 ### Te ayuda a moverte
 
 ![Atajo por el Nether dibujado en el mapa](docs/screenshots/herramientas.png)
@@ -107,7 +109,7 @@ Son de Bedrock y se ajustan a la versión de tu mundo:
 - **Respaldo automático (Windows):** cada día, si no lo cambias, a la carpeta que elijas. Si la PC tiene OneDrive, usa esa. Guarda las últimas 30 copias y puedes volver a cualquiera, también en otra PC.
 - **Un mundo en un archivo (Windows y web):** exporta un mundo a un archivo `.atlas.json` y mándaselo a un amigo, que lo une con el suyo sin perder nada.
 - **Un mapa en un enlace:** comparte tu mapa, o un lugar de él, con un enlace que abre en cualquier navegador. Lleva la semilla, no tus notas ni tus marcadores.
-- **La PC y el teléfono con lo mismo:** en Ajustes → Sincronización, toca «Conectar con Google» y usa la misma cuenta en los dos. Si prefieres otra nube, elige en los dos la misma carpeta compartida, por ejemplo una de OneDrive. Se pasan los mundos con su mapa real, los marcadores y las estructuras revisadas, también lo que borras.
+- **La PC y el teléfono con lo mismo:** en Ajustes → Sincronización, toca «Conectar con Google» y usa la misma cuenta en los dos. Si prefieres otra nube, elige en los dos la misma carpeta compartida, por ejemplo una de OneDrive. Se pasan los mundos con su mapa real, los marcadores con sus fotos y las estructuras revisadas, también lo que borras.
 
 Esto es lo que anotas en la app, no tus mundos de Minecraft.
 

@@ -38,6 +38,7 @@ export default {
   "Agregar marcador": "Adicionar marcador",
   "Pegar una lista": "Colar uma lista",
   "Mis marcadores": "Meus marcadores",
+  "Fotos": "Fotos",
   "Qué guardas aquí": "O que você guarda aqui",
   "Editar marcador": "Editar marcador",
   "Poco confiables": "Pouco confiáveis",
@@ -509,6 +510,10 @@ export default {
   "Se quitó {n} marcador.": "{n} marcador removido.",
   "Se quitaron {n} marcadores.": "{n} marcadores removidos.",
 
+  // ui/src/map/photo-file.mjs
+  "No se pudo preparar la foto en este dispositivo.": "Não foi possível preparar a foto neste dispositivo.",
+  "No se pudo abrir «{name}». Prueba con una imagen JPG, PNG o WebP.": "Não foi possível abrir “{name}”. Tente com uma imagem JPG, PNG ou WebP.",
+
   // ui/src/map/pin-layout.mjs
   "{names} y {left} más": "{names} e mais {left}",
   "con barco": "com navio",
@@ -802,6 +807,7 @@ export default {
   "Marcador aquí": "Marcador aqui",
   "Mi marcador": "Meu marcador",
   "Color del marcador": "Cor do marcador",
+  "¿Borrar “{name}” con su nota, sus fotos y lo que anotaste que guardas ahí? Al borrarlo, por unos segundos lo puedes deshacer.": "Excluir “{name}” com a nota, as fotos e o que você anotou que guarda ali? Depois de excluir, você pode desfazer por alguns segundos.",
   "¿Borrar “{name}” con su nota y lo que anotaste que guardas ahí? Al borrarlo, por unos segundos lo puedes deshacer.": "Excluir “{name}” com a nota e o que você anotou que guarda ali? Depois de excluir, você pode desfazer por alguns segundos.",
   "Detalle de la estructura": "Detalhes da estrutura",
   "Elige una estructura": "Escolha uma estrutura",
@@ -920,6 +926,26 @@ export default {
   "Como se ve en el juego": "Como aparece no jogo",
   "Copia leída el {date}": "Cópia lida em {date}",
 
+  // ui/src/screens/map/MarkerPhotos.jsx
+  "Todavía no llega a este dispositivo": "Ainda não chegou a este dispositivo",
+  "Foto {n} de {total} de {name}": "Foto {n} de {total} de {name}",
+  "Foto de {name}": "Foto de {name}",
+  "Ver en grande": "Ver em tamanho grande",
+  "Foto {n} de {total}": "Foto {n} de {total}",
+  "Anterior": "Anterior",
+  "Tamaño real": "Tamanho real",
+  "Siguiente": "Próximo",
+  "Un marcador puede tener hasta {max} fotos: solo se agregaron las que caben.": "Um marcador pode ter até {max} fotos: só foram adicionadas as que cabem.",
+  "Fotos (opcional)": "Fotos (opcional)",
+  "Foto {n}": "Foto {n}",
+  "Cambiar la foto {n}": "Trocar a foto {n}",
+  "Cambiar": "Trocar",
+  "Quitar la foto {n}": "Remover a foto {n}",
+  "Agregar foto": "Adicionar foto",
+  "Tomar foto": "Tirar foto",
+  "Preparando la foto…": "Preparando a foto…",
+  "Hasta {max}. Se guarda una copia más ligera, sin la ubicación ni otros datos de la foto.": "Até {max}. É salva uma cópia mais leve, sem a localização nem outros dados da foto.",
+
   // ui/src/screens/map/MarkerStylePicker.jsx
   "Automático: el de la categoría": "Automática: a da categoria",
   "Automático: {label}, el de la categoría": "Automático: {label}, o da categoria",
@@ -968,8 +994,6 @@ export default {
   "Seguir con «{target}»": "Continuar com “{target}”",
   "{position}.º más cercano": "{position}º mais próximo",
   "Ya se vio hasta {reach} de {limit}": "Já foi visto até {reach} de {limit}",
-  "Anterior": "Anterior",
-  "Siguiente": "Próximo",
 
   // ui/src/screens/map/NetherToolPanel.jsx
   "Lugar de salida": "Ponto de partida",

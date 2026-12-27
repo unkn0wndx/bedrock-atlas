@@ -38,6 +38,7 @@ export default {
   "Agregar marcador": "Add marker",
   "Pegar una lista": "Paste a list",
   "Mis marcadores": "My markers",
+  "Fotos": "Photos",
   "Qué guardas aquí": "What you keep here",
   "Editar marcador": "Edit marker",
   "Poco confiables": "Unreliable",
@@ -509,6 +510,10 @@ export default {
   "Se quitó {n} marcador.": "{n} marker removed.",
   "Se quitaron {n} marcadores.": "{n} markers removed.",
 
+  // ui/src/map/photo-file.mjs
+  "No se pudo preparar la foto en este dispositivo.": "The photo couldn’t be prepared on this device.",
+  "No se pudo abrir «{name}». Prueba con una imagen JPG, PNG o WebP.": "Couldn’t open “{name}”. Try a JPG, PNG or WebP image.",
+
   // ui/src/map/pin-layout.mjs
   "{names} y {left} más": "{names} and {left} more",
   "con barco": "with a ship",
@@ -802,6 +807,7 @@ export default {
   "Marcador aquí": "Marker here",
   "Mi marcador": "My marker",
   "Color del marcador": "Marker color",
+  "¿Borrar “{name}” con su nota, sus fotos y lo que anotaste que guardas ahí? Al borrarlo, por unos segundos lo puedes deshacer.": "Delete “{name}” with its note, its photos and what you noted you keep there? After deleting it, you can undo it for a few seconds.",
   "¿Borrar “{name}” con su nota y lo que anotaste que guardas ahí? Al borrarlo, por unos segundos lo puedes deshacer.": "Delete “{name}” with its note and what you noted you keep there? After deleting it, you can undo it for a few seconds.",
   "Detalle de la estructura": "Structure details",
   "Elige una estructura": "Choose a structure",
@@ -920,6 +926,26 @@ export default {
   "Como se ve en el juego": "As it looks in the game",
   "Copia leída el {date}": "Copy read on {date}",
 
+  // ui/src/screens/map/MarkerPhotos.jsx
+  "Todavía no llega a este dispositivo": "Hasn’t reached this device yet",
+  "Foto {n} de {total} de {name}": "Photo {n} of {total} of {name}",
+  "Foto de {name}": "Photo of {name}",
+  "Ver en grande": "View large",
+  "Foto {n} de {total}": "Photo {n} of {total}",
+  "Anterior": "Previous",
+  "Tamaño real": "Actual size",
+  "Siguiente": "Next",
+  "Un marcador puede tener hasta {max} fotos: solo se agregaron las que caben.": "A marker can have up to {max} photos: only the ones that fit were added.",
+  "Fotos (opcional)": "Photos (optional)",
+  "Foto {n}": "Photo {n}",
+  "Cambiar la foto {n}": "Change photo {n}",
+  "Cambiar": "Change",
+  "Quitar la foto {n}": "Remove photo {n}",
+  "Agregar foto": "Add photo",
+  "Tomar foto": "Take photo",
+  "Preparando la foto…": "Preparing the photo…",
+  "Hasta {max}. Se guarda una copia más ligera, sin la ubicación ni otros datos de la foto.": "Up to {max}. A lighter copy is saved, without the photo’s location or other data.",
+
   // ui/src/screens/map/MarkerStylePicker.jsx
   "Automático: el de la categoría": "Automatic: the category’s",
   "Automático: {label}, el de la categoría": "Automatic: {label}, the category’s",
@@ -968,8 +994,6 @@ export default {
   "Seguir con «{target}»": "Stick with “{target}”",
   "{position}.º más cercano": "Nearest #{position}",
   "Ya se vio hasta {reach} de {limit}": "Checked up to {reach} of {limit}",
-  "Anterior": "Previous",
-  "Siguiente": "Next",
 
   // ui/src/screens/map/NetherToolPanel.jsx
   "Lugar de salida": "Starting place",

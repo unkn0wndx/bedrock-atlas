@@ -16,6 +16,7 @@ import {
   deviceIdFromFileName,
   isDeviceId,
   isMapIndexName,
+  isPhotoFileName,
   onePerDevice,
   parseSyncFile,
   syncFileName,
@@ -215,11 +216,11 @@ export async function writeOwnFile(folder, deviceId, text, { retries = WRITE_RET
   }
 }
 
-// ---------------------------------------------------------------- datos de los mapas reales
+// ---------------------------------------------------------------- mapas reales y fotos
 
 const mapFolderError = (message, code, cause) => Object.assign(new Error(message, { cause }), { friendly: true, code });
 
-/** El error de un archivo de un mapa real, con los códigos que entiende core/sync/real-map-sync.mjs. */
+/** El error de un archivo de un mapa real o una foto, con los códigos que entienden real-map-sync.mjs y photo-sync.mjs. */
 function mapFileError(error, action) {
   if (isLocked(error)) return mapFolderError(BUSY(), 'LOCKED', error);
   if (action === 'write') return mapFolderError(folderError(error, 'write').message, null, error);
@@ -261,7 +262,7 @@ async function replaceLargeFile(target, text) {
 }
 
 /**
- * La carpeta, para pasar los datos de los mapas reales (core/sync/real-map-sync.mjs). Con lecturas y escrituras
+ * La carpeta, para pasar los datos de los mapas reales y las fotos de los marcadores (core/sync/). Con lecturas y escrituras
  * que no detienen la app. No crea la carpeta: si falta, es un error.
  * @param {string} folder
  * @param {{ retries?: readonly number[], limitMs?: number }} [options] esperas entre intentos de escribir, y cuánto esperar cada archivo (ms)
@@ -297,8 +298,8 @@ export function createMapFolder(folder, { retries = WRITE_RETRIES.normal, limitM
       });
       // De los archivos de los dispositivos basta con el nombre: es para saber de quién hay.
       const devices = names.filter((name) => name.startsWith('atlas-sync-')).map((name) => ({ name, size: 0, lastModified: 0 }));
-      const maps = await Promise.all(names.filter((name) => name.startsWith('atlas-map-')).map(describe));
-      return [...devices, ...maps.filter((f) => f !== null)];
+      const data = await Promise.all(names.filter((name) => /^atlas-(map|photo)-/.test(name)).map(describe));
+      return [...devices, ...data.filter((f) => f !== null)];
     },
     read: (name) =>
       inTime(readFile(join(folder, name), 'utf8'), limitMs).catch((error) => {
@@ -316,7 +317,7 @@ export function createMapFolder(folder, { retries = WRITE_RETRIES.normal, limitM
 // ---------------------------------------------------------------- mirar la carpeta
 
 /**
- * Avisa cuando cambia el archivo de otro dispositivo o termina de llegar un mapa real. Es solo una pista (en
+ * Avisa cuando cambia el archivo de otro dispositivo o termina de llegar un mapa real o una foto. Es solo una pista (en
  * carpetas de red o de la nube puede no avisar): la revisión cada pocos minutos sigue igual.
  * @returns {{ stop: () => void }|null} null si no se pudo mirar (la carpeta no está)
  */
@@ -326,7 +327,7 @@ export function watchOtherDevices(folder, ownDeviceId, onChange, onLost = () => 
     watcher = watch(folder, { persistent: false }, (_event, name) => {
       const file = name ? String(name) : '';
       const id = deviceIdFromFileName(file);
-      if (id ? id !== ownDeviceId : isMapIndexName(file)) onChange();
+      if (id ? id !== ownDeviceId : isMapIndexName(file) || isPhotoFileName(file)) onChange();
     });
   } catch {
     return null;

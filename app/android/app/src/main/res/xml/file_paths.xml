@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lo único que la app le presta a otra: el archivo donde la cámara deja la foto (CameraPhotosPlugin.kt). -->
+<paths>
+    <external-files-path name="camara" path="Pictures" />
+</paths>

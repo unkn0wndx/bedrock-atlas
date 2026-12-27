@@ -141,6 +141,10 @@ ALTER TABLE world ADD COLUMN platform_at TEXT;         -- cuándo se cambió la 
 -- Versión 5: el mapa real (ADR 0031). Solo la referencia; los datos van en archivos aparte
 ALTER TABLE world ADD COLUMN real_map TEXT;            -- JSON: { id, name, readAt, parts, sizeBytes }; NULL si se usa la semilla
 ALTER TABLE world ADD COLUMN real_map_at TEXT;         -- cuándo se ligó o se quitó; NULL si nunca
+
+-- Versión 6: fotos de los marcadores (ADR 0036). Solo la lista; las imágenes van en archivos aparte
+ALTER TABLE marker ADD COLUMN photos TEXT;             -- JSON: [{ id, width, height, sizeBytes }]; NULL si nunca tuvo
+ALTER TABLE marker ADD COLUMN photos_at TEXT;          -- cuándo cambió la lista; NULL si nunca
 ```
 
 - Las estructuras predichas **no** se guardan: se recalculan con el motor (son deterministas para seed + versión). Solo se guardan las marcas del usuario.
@@ -167,9 +171,17 @@ Un mundo hecho a mano no se parece a lo que sale de su semilla. Para esos, la ap
 - **Ligar, dibujar y borrar:** `core/db/real-maps.mjs`, igual en todas las plataformas. Un mapa que ningún mundo usa se borra a los 30 días de que se dejó de usar (`real_maps.unused` en `meta`), por si se restaura un respaldo que lo necesita.
 - **Volver a leer** la copia crea un mapa con otro id: los datos de uno nunca cambian, y por eso se pueden guardar en caché y sincronizar sin comparar.
 
+### Fotos de los marcadores
+
+Hasta tres por marcador ([ADR 0036](decisions/0036-fotos-en-los-marcadores.md)). La interfaz las achica a 2560 px, las comprime y les quita los datos (`ui/src/map/photo-file.mjs`), y las guarda con `photos.save` antes de guardar el marcador.
+
+- **El id es la mitad del SHA-256 de los bytes:** una foto nunca cambia, y la misma imagen se guarda una vez.
+- **Dónde quedan:** `<datos de la app>\fotos\<id>.webp` o `.jpg` en la PC (`platform/desktop/photo-store.mjs`); la carpeta `fotos` de OPFS en el teléfono y la web (`platform/mobile/photo-store.mjs`). En la base va solo la lista.
+- **Borrar:** una foto que ningún marcador usa se borra a los 30 días (`photos.unused` en `meta`, en `core/db/photos.mjs`). Se revisa al abrir.
+
 ## Respaldos
 
-Lo que se respalda es lo que no se puede recalcular: `atlas.db`, que ya incluye las fotos del mapa. No se respaldan los mundos del juego.
+Lo que se respalda es lo que no se puede recalcular: `atlas.db`, que ya incluye las fotos del mapa, y las fotos de los marcadores. No se respaldan los mundos del juego.
 
 - **Formato:** un respaldo es un solo archivo `.db`, copia de `atlas.db` hecha con la API de respaldo en línea de SQLite (`backup()` de `node:sqlite`, consistente aunque la base esté abierta). Se escribe como `<nombre>.tmp`, se pasa a modo de diario DELETE (sin `-wal` ni `-shm`), se revisa con `PRAGMA quick_check` y se renombra. Se abre con cualquier herramienta de SQLite.
 - **Nombre:** `atlas-AAAA-MM-DDTHH-mm-ss-<tipo>_<dispositivo>_<8 caracteres de su id>.db`, con la hora local (p. ej. `atlas-2026-12-22T21-05-00-auto_PC de la sala_0b7f6c1e.db`). El nombre del archivo es el id del respaldo; si ya existe uno en ese segundo se agrega `-2`, `-3`... después del tipo. Hasta la 0.5.0 no decía de qué dispositivo era (`atlas-2026-12-22T21-05-00-auto.db`): esos se siguen leyendo, con `device: null`. Porqués: [ADR 0015](decisions/0015-respaldos-por-dispositivo.md).
@@ -187,6 +199,7 @@ Lo que se respalda es lo que no se puede recalcular: `atlas.db`, que ya incluye 
 - **Antes de borrar un mundo:** `worlds.remove` hace un respaldo `pre-delete` (en el teléfono, una copia interna). Si no se puede, no borra y lo explica.
 - **Base dañada:** `createServices()` falla con `DamagedDatabaseError` (código `ATLAS_DB_DAMAGED`) y `app/electron/recover-database.mjs` pregunta qué hacer: restaurar el último respaldo sano, empezar sin datos o cerrar. `platform/desktop/recovery.mjs` busca el respaldo y, solo si el usuario lo pide, mueve `atlas.db`, `-wal` y `-shm` a `<datos de la app>\Datos dañados <fecha>\` y pone la base nueva. La carpeta de respaldos sale de `device-settings.json`, una copia de los ajustes de esta PC que se guarda junto a la base. Si el daño está en una parte y la app abre, un respaldo o una llamada que topa con él pone `db.damaged` en `meta`; la próxima vez se revisa con `quick_check` y también se puede "Abrir así por ahora". Si `atlas.db` no está pero sí `device-settings.json`, pregunta lo mismo en vez de abrir una base vacía. Al actualizar la app con una parte dañada no se puede hacer el respaldo `pre-migration`: se prueba en una copia (`atlas.db.trial`) si la base migra sin perder mundos y, si se puede, también se ofrece abrir así; antes de migrar se guarda una copia tal cual en `Datos dañados <fecha>`. Si hay un respaldo más nuevo que ahora no se puede abrir (la nube no lo ha bajado, otro programa lo tiene abierto), el diálogo lo dice y el botón por defecto es cerrar.
 - **Exportar e importar un mundo:** archivo `.atlas.json` con un solo mundo, para moverlo a otra PC, compartirlo o unir lo de dos dispositivos. Ver [Archivo de un mundo](#archivo-de-un-mundo-atlasjson). Importar hace antes un respaldo `pre-import`.
+- **Fotos de los marcadores:** van una sola vez cada una en la carpeta `Fotos`, junto a los respaldos (`platform/desktop/backup-photos.mjs`). Al restaurar se traen las que falten. Una se quita de ahí si tiene más de 30 días y ningún respaldo de la carpeta la usa. Si no se pudieron copiar, el respaldo se hizo igual y `backups.status()` lo dice.
 - **Fotos del mapa:** el usuario puede guardar una imagen del área visible con su versión de generación. Sirve para ver cómo era el mapa aunque el juego o la app cambien.
 
 ## Archivo de un mundo (`.atlas.json`)
@@ -204,13 +217,15 @@ Son iguales. Se escribe `2` si el mundo es de una plataforma que las apps 0.5.0 
   "exportedAt": "2026-12-22T21:05:00.000Z",
   "world": { "name": "Mundo de prueba", "seed": "-899768065723880815", "platform": "pc", "gameVersion": "1.21.132", "genVersion": "1.21.60", "isCustomMap": false },
   "marks": [{ "dim": "overworld", "type": "village", "predX": 96, "predZ": -208, "status": "moved", "realX": 120, "realY": 70, "realZ": -190, "note": "…", "genVersion": "1.21.60", "updatedAt": "…" }],
-  "markers": [{ "id": "…", "dim": "overworld", "category": "storage", "name": "Bodega", "x": 10, "y": null, "z": 20, "color": null, "icon": null, "note": null, "contents": "…", "createdAt": "…", "updatedAt": "…" }],
+  "markers": [{ "id": "…", "dim": "overworld", "category": "storage", "name": "Bodega", "x": 10, "y": null, "z": 20, "color": null, "icon": null, "note": null, "contents": "…", "photos": [{ "id": "<32 hex>", "width": 2560, "height": 1440, "sizeBytes": 612000 }], "photosAt": "…", "createdAt": "…", "updatedAt": "…" }],
+  "photos": [{ "id": "<32 hex>", "data": "<base64>" }],
   "snapshots": [{ "dim": "overworld", "genVersion": "1.21.60", "x0": -256, "z0": -256, "x1": 256, "z1": 256, "scale": 2, "createdAt": "…", "png": "<base64>" }]
 }
 ```
 
 - La seed va como texto (entero de 64 bits con signo, escrito en su forma normal: sin `+`, ceros a la izquierda ni `-0`). Nada de ids del motor: tipos y versiones van por nombre.
 - No lleva ids de mundos, de marcas ni de fotos, ni la carpeta del juego (`sourceFolder`): son de cada base. Los marcadores sí llevan su id, que es lo que permite unir dos veces sin duplicar.
+- `photos` lleva las imágenes de los marcadores, una vez cada una. Se pueden dejar fuera al exportar (`{ photos: false }`): los marcadores van entonces sin su lista. Las versiones hasta la 0.14.0 las ignoran.
 - Las fechas son ISO 8601 en UTC.
 - `format` sube solo si un archivo nuevo no se puede leer bien con la versión vieja. Campos nuevos opcionales no suben el formato: al leer, lo que no se conoce se ignora.
 
@@ -252,7 +267,7 @@ Sin servidores propios: los dispositivos se encuentran en una carpeta que todos 
 
 Con Google Drive, la PC y el teléfono usan lo mismo: `core/sync/port-sync.mjs` (cuándo y cómo) sobre `core/sync/google-drive.mjs` (listar, leer y escribir). El formato, la unión y los respaldos de antes no cambian. Solo cambia de dónde sale el permiso: `platform/desktop/google-auth.mjs` en la PC y `GoogleAccessPlugin.kt` en Android.
 
-Se sincronizan los mundos (nombre, seed, plataforma, versión del juego, generación fijada, "mapa descargado" y su [mapa real](#mapa-real)), las marcas de estructuras y los marcadores, con sus borrados. No se sincronizan las fotos del mapa, los ajustes, los respaldos, la carpeta del juego de cada mundo ni la última vez que se abrió.
+Se sincronizan los mundos (nombre, seed, plataforma, versión del juego, generación fijada, "mapa descargado" y su [mapa real](#mapa-real)), las marcas de estructuras y los marcadores con sus [fotos](#las-fotos-de-los-marcadores), con sus borrados. No se sincronizan las fotos del mapa, los ajustes, los respaldos, la carpeta del juego de cada mundo ni la última vez que se abrió.
 
 ### Archivos
 
@@ -300,7 +315,7 @@ Al leer, todo se valida como en `.atlas.json`. Lo que no se conoce se ignora (as
 |---|---|---|---|
 | Mundo | `id`, sus alias, o la misma seed + plataforma + nombre (sin mayúsculas) | nombre, versiones y "mapa descargado" del `updatedAt` más nuevo; la plataforma, del `platformAt` más nuevo; el mapa real, del `realMapAt` más nuevo | la lápida gana si es más nueva que el mundo **y** todo lo de adentro, también lo que se borró; antes, respaldo `pre-sync` |
 | Marca de estructura | (mundo, dimensión, tipo, X y Z predichas) | gana el `updatedAt` más nuevo; cada marca conserva su generación | la lápida gana si es más nueva |
-| Marcador | su mundo y su `id` | gana el `updatedAt` más nuevo | la lápida gana si es más nueva |
+| Marcador | su mundo y su `id` | gana el `updatedAt` más nuevo; su lista de fotos, del `photosAt` más nuevo | la lápida gana si es más nueva |
 
 - Una edición con la misma fecha que un borrado gana. Con la misma fecha y distinto contenido gana siempre el mismo en todos los dispositivos (el de texto "mayor"); con el mismo contenido no se toca nada.
 - Un mundo unido por nombre guarda el id del otro como alias (`world_alias`) y lo publica: después ya no depende del nombre ni de la plataforma. Dos mundos que algún dispositivo tiene por separado nunca se unen por el nombre.
@@ -322,6 +337,14 @@ La referencia (`realMap`, `realMapAt`) va en el archivo de cada dispositivo. Los
 - Si falla, espera cada vez más, hasta 30 minutos; «Sincronizar ahora» no espera. Cuánto falta sale en `sync.status().realMaps`, y el error, en `realMapsError`: no cuentan como error de la sincronización.
 - Un mapa que nadie usa se borra de allá a los 7 días, y solo si en esa vuelta se leyó a todos los dispositivos y se entendió qué mapa usa cada mundo. En la carpeta del teléfono no se borra: el plugin no puede.
 - Las versiones anteriores ignoran estos archivos.
+
+### Las fotos de los marcadores
+
+La lista (`photos`, `photosAt`) va en el archivo de cada dispositivo. Cada imagen va aparte, en `atlas-photo-<id>.json`, y se manda una sola vez. Lo hace `core/sync/photo-sync.mjs`, con las mismas reglas que los mapas reales: de a una, sin que la sincronización espere, primero lo que falta aquí y con más espera si falla. Sale en `sync.status().photos` y `photosError`.
+
+- Al llegar se comprueba con su id: una cortada o cambiada no se guarda y se pide otra vez.
+- Un marcador sin `photos` (lo escribió una versión anterior) quiere decir "no sé": no quita las que hay.
+- Se borra de allá cuando ningún dispositivo la usa y se subió hace más de 7 días, solo si en esa vuelta se leyó a todos. En la carpeta del teléfono no se borra.
 
 ### Cuándo
 

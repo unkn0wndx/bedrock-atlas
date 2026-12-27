@@ -1,16 +1,17 @@
 // Exportar un mundo a un archivo .atlas.json: elegir dónde guardarlo, escribirlo y decir dónde quedó.
+// Si sus marcadores tienen fotos, antes se pregunta si van en el archivo: pesan mucho más que lo demás.
 // Lo usan Mis mundos (cada tarjeta) y Respaldos (el mundo actual) con `useWorldExport()`.
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
 import { useCapabilities } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
 import Modal from '../../components/Modal.jsx';
 import { formatBytes } from '../../components/format.js';
 import { saveCopyNote, worldPrint } from '../home/world-copies.js';
-import { WORLD_FILE_FILTERS, exportFileName, splitPath, worldFileContents } from './world-file-text.js';
+import { WORLD_FILE_FILTERS, exportFileName, photosToExport, splitPath, worldFileContents } from './world-file-text.js';
 import { DIMENSIONS } from '../../../../core/api/contract.mjs';
-import { t } from '../../../../core/i18n/index.mjs';
+import { t, tn } from '../../../../core/i18n/index.mjs';
 
 /** Lo anotado en un mundo en este momento, para saber después qué cambió desde la copia. */
 async function printOf(worldId) {
@@ -19,7 +20,7 @@ async function printOf(worldId) {
 }
 
 /**
- * Todo el flujo de exportar. El diálogo de la app solo aparece al final (o si algo falla):
+ * Todo el flujo de exportar. El diálogo de la app solo aparece al final, si algo falla o si hay fotos que elegir:
  * mientras se elige el lugar está el del sistema, y mientras se escribe el botón dice "Exportando…".
  * En la web no se elige un lugar: el archivo se arma y el diálogo tiene el botón para guardarlo.
  * @param {{ onDelivered?: () => void }} [options]  en la web, cuando ya se entregó el archivo
@@ -33,10 +34,17 @@ export function useWorldExport({ onDelivered } = {}) {
   const { fileDialogs } = useCapabilities();
   const [exportingId, setExportingId] = useState(null);
   const [outcome, setOutcome] = useState(null); // { world, result } | { world, error }
+  const [asking, setAsking] = useState(null); // { world, count, sizeBytes }: ¿van las fotos de sus marcadores?
 
   async function exportWorld(world) {
     if (!world || exportingId) return;
     setOutcome(null);
+    const photos = photosToExport(await atlas.markers.list(world.id).catch(() => [])); // si no se pueden leer, lo dice al exportar
+    if (photos.count) setAsking({ world, ...photos });
+    else await write(world);
+  }
+
+  async function write(world, options) {
     setExportingId(world.id);
     const startedAt = new Date().toISOString();
     try {
@@ -48,7 +56,7 @@ export function useWorldExport({ onDelivered } = {}) {
       if (!path) return; // canceló el diálogo del sistema
       // Antes de armar el archivo: lo que se anote desde aquí cuenta como cambio. Solo le sirve a la web.
       const copied = fileDialogs ? null : await printOf(world.id);
-      const result = await atlas.worlds.export(world.id, path);
+      const result = await atlas.worlds.export(world.id, path, options);
       setOutcome({ world, result, startedAt, copied });
     } catch (err) {
       setOutcome({ world, error: err.message });
@@ -57,7 +65,16 @@ export function useWorldExport({ onDelivered } = {}) {
     }
   }
 
-  const dialog = (
+  const dialog = asking ? (
+    <PhotosDialog
+      asking={asking}
+      onClose={() => setAsking(null)}
+      onExport={(photos) => {
+        setAsking(null);
+        write(asking.world, { photos });
+      }}
+    />
+  ) : (
     <ExportWorldDialog
       outcome={outcome}
       onDelivered={() => {
@@ -97,6 +114,34 @@ export default function ExportWorldDialog({ outcome, onClose, onRetry, onDeliver
       initialFocus=".btn-primary"
     >
       {outcome && (ok ? <Exported key={outcome.startedAt} result={outcome.result} handOver={handOver} onDelivered={onDelivered} onClose={onClose} /> : <Failed error={outcome.error} onClose={onClose} onRetry={onRetry} />)}
+    </Modal>
+  );
+}
+
+/** Antes de exportar un mundo con fotos en sus marcadores. */
+function PhotosDialog({ asking, onExport, onClose }) {
+  const [include, setInclude] = useState(true);
+  const hintId = useId();
+  const size = formatBytes(asking.sizeBytes);
+  return (
+    <Modal open onClose={onClose} showClose title={t('Exportar mundo')} lead={t('Se guarda {name} con todo lo que anotaste en él.', { name: asking.world.name })} initialFocus=".btn-primary">
+      <label className="export-photos">
+        <input type="checkbox" checked={include} onChange={(e) => setInclude(e.target.checked)} aria-describedby={hintId} />
+        <span className="strong">{t('Incluir las fotos de los marcadores')}</span>
+      </label>
+      <p id={hintId} className="small muted">
+        {include
+          ? tn(asking.count, '{n} foto: el archivo pesa unos {size} más.', '{n} fotos: el archivo pesa unos {size} más.', { size })
+          : t('El archivo pesa menos, pero quien lo importe no verá las fotos.')}
+      </p>
+      <div className="modal-actions">
+        <button type="button" className="btn btn-outline" onClick={onClose}>
+          {t('Cancelar')}
+        </button>
+        <button type="button" className="btn btn-primary" onClick={() => onExport(include)}>
+          {t('Exportar')}
+        </button>
+      </div>
     </Modal>
   );
 }

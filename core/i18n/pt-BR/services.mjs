@@ -107,6 +107,9 @@ export default {
   // core/db/migrations.mjs
   "La base de datos es de una versión más nueva de la app (esquema {from}; esta versión llega hasta el {latest}). Actualiza la app.": "O banco de dados é de uma versão mais nova do app (esquema {from}; esta versão vai até o {latest}). Atualize o app.",
 
+  // core/db/photos.mjs
+  "Una foto del archivo está dañada.": "Uma foto do arquivo está danificada.",
+
   // core/db/real-maps.mjs
   "Ese mapa real ya no está en este dispositivo. Vuelve a leer la copia.": "Esse mapa real não está mais neste dispositivo. Leia a cópia de novo.",
 
@@ -155,6 +158,7 @@ export default {
   "{label}: debe ser una fecha ISO 8601": "{label}: precisa ser uma data ISO 8601",
 
   // core/db/world-files.mjs
+  "Con las fotos de los marcadores, el archivo pesa demasiado. Expórtalo sin ellas.": "Com as fotos dos marcadores, o arquivo fica grande demais. Exporte sem elas.",
   "Lo hizo una versión más nueva de la app: usa la generación {unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas para importarlo.": "Foi feito por uma versão mais nova do app: usa a geração {unknown}, que esta versão ainda não conhece. Atualize o Bedrock Atlas para importar.",
   "No se pudo importar el archivo ({message}). Tus datos quedaron como estaban.": "Não foi possível importar o arquivo ({message}). Seus dados ficaram como estavam.",
 
@@ -165,6 +169,12 @@ export default {
   "Fecha de apertura": "Data de abertura",
   "Cambios del mundo": "Alterações do mundo",
   "Ese mundo de la PC ya está en tus mundos": "Esse mundo do PC já está nos seus mundos",
+
+  // core/photos/format.mjs
+  "La foto debe ser una imagen WebP o JPEG": "A foto deve ser uma imagem WebP ou JPEG",
+  "La foto pesa demasiado (máximo {max} MB)": "A foto é grande demais (máximo {max} MB)",
+  "Fotos del marcador: los datos no son válidos": "Fotos do marcador: os dados não são válidos",
+  "Un marcador puede tener hasta {max} fotos": "Um marcador pode ter até {max} fotos",
 
   // core/real-map/build.mjs
   "Este mundo es demasiado grande para guardar su mapa real.": "Este mundo é grande demais para salvar o mapa real dele.",
@@ -232,6 +242,15 @@ export default {
   "La sincronización con Google no está disponible por ahora. Mientras tanto, puedes usar una carpeta compartida.": "A sincronização com o Google não está disponível por enquanto. Enquanto isso, você pode usar uma pasta compartilhada.",
   "El archivo ya no está en Google Drive.": "O arquivo não está mais no Google Drive.",
 
+  // core/sync/photo-sync.mjs
+  "Una foto llegó incompleta o dañada. Se vuelve a pedir sola.": "Uma foto chegou incompleta ou danificada. O app pede de novo sozinho.",
+  "Una foto se guardó con una versión más nueva de la app. Actualízala para verla.": "Uma foto foi salva com uma versão mais nova do app. Atualize o app para ver.",
+  "No queda espacio en este dispositivo para guardar las fotos.": "Não há mais espaço neste dispositivo para salvar as fotos.",
+  "No se pudo guardar una foto en este dispositivo.": "Não foi possível salvar uma foto neste dispositivo.",
+  "Una foto de este dispositivo está dañada y no se puede mandar.": "Uma foto deste dispositivo está danificada e não pode ser enviada.",
+  "No hay espacio en tu Google Drive para las fotos. Libera espacio y se mandan solas.": "Não há espaço no seu Google Drive para as fotos. Libere espaço e elas são enviadas sozinhas.",
+  "No se pudieron pasar las fotos de tus marcadores.": "Não foi possível transferir as fotos dos seus marcadores.",
+
   // core/sync/port-sync.mjs
   "Aquí solo se puede sincronizar con Google.": "Aqui só dá para sincronizar com o Google.",
   "Elige la carpeta con el botón «Elegir carpeta…».": "Escolha a pasta com o botão “Escolher pasta…”.",
@@ -265,6 +284,8 @@ export default {
   "Fecha de exportación": "Data de exportação",
   "Los datos del mundo no son válidos": "Os dados do mundo não são válidos",
   "El archivo tiene un error en la foto {n}": "O arquivo tem um erro na foto {n}",
+  "El archivo tiene un error en la foto de marcador {n}": "O arquivo tem um erro na foto de marcador {n}",
+  "Hay dos fotos con el mismo id": "Há duas fotos com o mesmo id",
   "El archivo tiene un error en la marca {n} ({type})": "O arquivo tem um erro na marcação {n} ({type})",
   "El archivo tiene un error en la marca {n}": "O arquivo tem um erro na marcação {n}",
   "El archivo tiene un error en el marcador {n} («{name}»)": "O arquivo tem um erro no marcador {n} (“{name}”)",
@@ -273,6 +294,7 @@ export default {
   "La semilla no cabe en 64 bits.": "A seed não cabe em 64 bits.",
   "Una estructura movida necesita sus coordenadas X y Z reales": "Uma estrutura movida precisa das coordenadas X e Z reais",
   "El id del marcador no es válido": "O id do marcador não é válido",
+  "El id de la foto no es válido": "O id da foto não é válido",
   "La imagen de la foto está dañada": "A imagem da foto está danificada",
   "Fecha de la foto": "Data da foto",
   "El archivo está incompleto: falta la lista \"{key}\".": "O arquivo está incompleto: falta a lista \"{key}\".",
@@ -350,6 +372,7 @@ export default {
   "No se encuentra la carpeta de respaldos. Si la moviste o le cambiaste el nombre, elígela otra vez. Si está en la nube o en otro disco, revisa que esté conectada.": "A pasta de backups não foi encontrada. Se você a moveu ou renomeou, escolha-a de novo. Se está na nuvem ou em outro disco, veja se está conectada.",
   "Una parte de tus datos está dañada y ya no se pueden respaldar. Cierra Bedrock Atlas y vuelve a abrirlo: te va a ofrecer restaurar el último respaldo sano.": "Uma parte dos seus dados está danificada e não dá mais para fazer backup deles. Feche o Bedrock Atlas e abra de novo: ele vai oferecer restaurar o último backup íntegro.",
   "No se pudo hacer el respaldo en {target}: {why}": "Não foi possível fazer o backup em {target}: {why}",
+  "El respaldo se hizo, pero no se pudieron guardar todas las fotos de tus marcadores: {why}": "O backup foi feito, mas não foi possível salvar todas as fotos dos seus marcadores: {why}",
   "Ahora no se puede leer: otro programa lo tiene abierto o la nube todavía no lo baja.": "Não pode ser lido agora: outro programa está com ele aberto ou a nuvem ainda não o baixou.",
   "El archivo está dañado y no se puede restaurar.": "O arquivo está danificado e não pode ser restaurado.",
   "Cierra Bedrock Atlas y vuelve a abrirlo. Hay una copia de todo como estaba en {path}.": "Feche o Bedrock Atlas e abra de novo. Há uma cópia de tudo como estava em {path}.",

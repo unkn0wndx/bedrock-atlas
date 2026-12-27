@@ -62,6 +62,7 @@ import BiomePicker, { BiomeChip } from './map/BiomePicker.jsx';
 import DetailPanel from './map/DetailPanel.jsx';
 import InsideSection from './map/InsideSection.jsx';
 import { GoToDialog, MarkerDialog } from './map/Dialogs.jsx';
+import { PhotoViewer } from './map/MarkerPhotos.jsx';
 import { axis } from './map/ItemButton.jsx';
 import { isTouch } from './map/is-touch.js';
 import { useMapLayout } from './map/layout.js';
@@ -210,6 +211,8 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
 
   /** Diálogos y menús abiertos (null: cerrado). */
   const [markerDialog, setMarkerDialog] = useState(null);
+  /** Una foto de un marcador, en grande: { markerId, index }. */
+  const [photoView, setPhotoView] = useState(null);
   const [goTo, setGoTo] = useState(null);
   /** "Pegar una lista": { text } con lo que ya trae. */
   const [pasteList, setPasteList] = useState(null);
@@ -679,6 +682,9 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     }
     return ok;
   };
+
+  /** Si se quitó mientras se veía (la sincronización, por ejemplo), se cierra. */
+  const photoMarker = photoView && data.markers.find((m) => m.id === photoView.markerId && m.photos?.[photoView.index]);
 
   // Los errores de MarkerDialog se ven en el diálogo, que se queda abierto con lo escrito.
   const saveMarker = async (values, id) => {
@@ -1308,6 +1314,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
               onEditMarker={(m) => setMarkerDialog({ ...m })}
               onRemoveMarker={removeMarker}
               onRestyleMarker={restyleMarker}
+              onOpenPhoto={(marker, index) => setPhotoView({ markerId: marker.id, index })}
               onSelect={select}
               onFocusItem={focusItem}
             />
@@ -1329,6 +1336,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
           onClose={closeGoTo}
         />
       )}
+      {photoMarker && <PhotoViewer marker={photoMarker} index={photoView.index} onIndex={(index) => setPhotoView({ ...photoView, index })} onClose={() => setPhotoView(null)} />}
       <RealMapDialog world={linking ? world : null} onClose={closeLink} onLinked={onLinked} />
       <ShareDialog share={sharing && { world, place: sharing }} onClose={() => setSharing(null)} />
       {pasteList && <PasteListDialog text={pasteList.text} dim={dim} markers={worldMarkers} onSave={savePasted} onClose={closePasteList} />}

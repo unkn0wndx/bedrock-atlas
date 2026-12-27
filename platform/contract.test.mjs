@@ -18,6 +18,7 @@ import { capabilitiesOf } from '../core/api/capabilities.mjs';
 import { formatBackupName } from '../core/backup/index.mjs';
 import { readSmallCopy, saveSmallMap } from '../core/db/real-map.test-helper.mjs';
 import { DEFAULT_SETTINGS } from '../core/db/settings.mjs';
+import { sampleWebp } from '../core/photos/photo.test-helper.mjs';
 import { createMemoryStore } from '../core/real-map/store.mjs';
 import { loadEngine } from '../engine/index.mjs';
 import { createMockAtlas } from '../ui/src/api/mock.js';
@@ -156,7 +157,8 @@ const FIELDS = {
   worldRealMap: ['id', 'name', 'parts', 'readAt', 'sizeBytes'],
   realMapInfo: ['bounds', 'chunks', 'custom', 'gameVersion', 'id', 'name', 'parts', 'readAt', 'seed', 'sizeBytes'],
   mark: ['dim', 'genVersion', 'note', 'predX', 'predZ', 'realX', 'realY', 'realZ', 'status', 'type', 'updatedAt'],
-  marker: ['category', 'color', 'contents', 'createdAt', 'dim', 'icon', 'id', 'name', 'note', 'updatedAt', 'worldId', 'x', 'y', 'z'],
+  marker: ['category', 'color', 'contents', 'createdAt', 'dim', 'icon', 'id', 'name', 'note', 'photos', 'updatedAt', 'worldId', 'x', 'y', 'z'],
+  photo: ['height', 'id', 'sizeBytes', 'width'],
   foundMarker: ['category', 'color', 'dim', 'icon', 'kind', 'markerId', 'snippet', 'title', 'x', 'z'],
   foundMark: ['dim', 'kind', 'predX', 'predZ', 'snippet', 'title', 'type', 'x', 'z'],
   snapshot: ['createdAt', 'dim', 'genVersion', 'id', 'scale', 'worldId', 'x0', 'x1', 'z0', 'z1'],
@@ -356,7 +358,7 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       assertFields(m, 'marker');
       assert.deepEqual(
         { ...m, id: '', createdAt: '', updatedAt: '' },
-        { ...base, name: 'Portal', id: '', worldId: world.id, y: null, color: null, icon: null, note: null, contents: null, createdAt: '', updatedAt: '' },
+        { ...base, name: 'Portal', id: '', worldId: world.id, y: null, color: null, icon: null, note: null, contents: null, photos: [], createdAt: '', updatedAt: '' },
       );
       const second = await atlas.markers.create(world.id, { ...base, dim: 'overworld', name: 'Casa', y: 64, color: '#12ab34', icon: 'futuro', note: ' ', contents: 'Camas' });
       assert.deepEqual([second.color, second.icon, second.note], ['#12ab34', 'futuro', null], 'un ícono que no conoce se guarda igual');
@@ -378,6 +380,28 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       await atlas.markers.remove(m.id);
       await atlas.markers.remove(m.id);
       assert.equal((await atlas.markers.list(world.id)).length, 1);
+    });
+
+    test('las fotos de un marcador: guardar, ponerlas, leerlas y quitarlas', async () => {
+      const { atlas, world } = await setup();
+      const save = (seed) => atlas.photos.save({ bytes: sampleWebp(seed), width: 2560, height: 1440 });
+      const [a, b, c, d] = [await save(1), await save(2), await save(3), await save(4)];
+      assertFields(a, 'photo');
+      assert.deepEqual([a.width, a.height, a.sizeBytes], [2560, 1440, 400]);
+      assert.deepEqual(await save(1), a, 'la misma imagen es la misma foto');
+      assert.deepEqual(await atlas.photos.read(a.id), sampleWebp(1));
+      assert.deepEqual([await atlas.photos.read('f'.repeat(32)), await atlas.photos.read('../atlas.db')], [null, null]);
+      await assert.rejects(atlas.photos.save({ bytes: PNG, width: 1, height: 1 }), /WebP o JPEG/);
+
+      const m = await atlas.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 0, z: 0, photos: [a, b] });
+      assertFields(m, 'marker');
+      assert.deepEqual([m.photos, (await atlas.markers.list(world.id))[0].photos], [[a, b], [a, b]]);
+      assert.deepEqual((await atlas.markers.update(m.id, { name: 'Otra' })).photos, [a, b]);
+      assert.deepEqual((await atlas.markers.update(m.id, { photos: [c, a, b] })).photos, [c, a, b]);
+      await assert.rejects(atlas.markers.update(m.id, { photos: [a, b, c, d] }), /hasta 3 fotos/);
+      await assert.rejects(atlas.markers.update(m.id, { photos: [{ ...a, id: 'x' }] }), /no son válidos/);
+      assert.deepEqual((await atlas.markers.update(m.id, { photos: [] })).photos, []);
+      assert.deepEqual(await atlas.photos.read(c.id), sampleWebp(3), 'quitarla no la borra todavía: «Deshacer»');
     });
 
     test('markers.createMany, updateMany y removeMany: todos o ninguno', async () => {
@@ -549,21 +573,25 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       test('exportar un mundo y traerlo de vuelta', async () => {
         const { atlas, world } = await setup();
         await atlas.marks.set(world.id, { ...VILLAGE, status: 'found', note: 'Con herrero', genVersion: GEN });
-        await atlas.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 0, z: 0 });
+        const photo = await atlas.photos.save({ bytes: sampleWebp(), width: 640, height: 480 });
+        await atlas.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 0, z: 0, photos: [photo] });
         const { file: exported, counts } = await atlas.worlds.export(world.id, await exportTo(atlas));
         assert.match(exported, /mundo\.atlas\.json$/);
         const file = impl.carry ? await impl.carry(atlas, exported) : exported;
-        assert.deepEqual(counts, { marks: 1, markers: 1, snapshots: 0 });
+        const { photos, ...added } = counts;
+        assert.deepEqual([added, photos], [{ marks: 1, markers: 1, snapshots: 0 }, 1]);
         const preview = await atlas.worlds.previewImport(file);
         assert.deepEqual([preview.world.name, preview.counts, preview.sameSeed], [world.name, counts, [{ id: world.id, name: world.name }]]);
         const made = await atlas.worlds.import(file, { mode: 'new' });
         assert.notEqual(made.world.id, world.id);
-        assert.deepEqual([made.mode, made.added, made.updated], ['new', counts, { marks: 0, markers: 0 }]);
+        assert.deepEqual([made.mode, made.added, made.updated], ['new', added, { marks: 0, markers: 0 }]);
+        assert.deepEqual((await atlas.markers.list(made.world.id))[0].photos, [photo]);
         const merged = await atlas.worlds.import(file, { mode: 'merge', targetWorldId: world.id });
         assert.deepEqual([merged.added, merged.updated], [{ marks: 0, markers: 0, snapshots: 0 }, { marks: 0, markers: 0 }]);
         if (impl.withUnreadableBackup) assert.deepEqual((await atlas.backups.list()).map((b) => b.kind), ['pre-import', 'pre-import']);
         await assert.rejects(atlas.worlds.import(file, { mode: 'otro' }), /Elige/);
         await assert.rejects(atlas.worlds.export('nada', await exportTo(atlas)), /No existe ese mundo/);
+        assert.equal((await atlas.worlds.export(world.id, await exportTo(atlas), { photos: false })).counts.photos, 0);
       });
     }
 

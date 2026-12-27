@@ -4,19 +4,19 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CAPABILITY_KEYS, DESKTOP_CAPABILITIES, MOBILE_CAPABILITIES, WEB_CAPABILITIES, capabilitiesOf, platformOf } from './capabilities.mjs';
 
-test('sin capacidades en app.info es el escritorio y puede todo', () => {
+test('sin capacidades en app.info es el escritorio y puede todo, menos abrir la cámara', () => {
   for (const info of [undefined, null, {}, { version: '0.1.0' }]) {
     assert.deepEqual(capabilitiesOf(info), DESKTOP_CAPABILITIES);
     assert.equal(platformOf(info), 'desktop');
   }
-  assert.ok(CAPABILITY_KEYS.every((key) => DESKTOP_CAPABILITIES[key] === true));
+  assert.deepEqual(CAPABILITY_KEYS.filter((key) => !DESKTOP_CAPABILITIES[key]), ['camera']);
 });
 
 test('el teléfono no tiene lo de la PC', () => {
   const info = { platform: 'android', capabilities: MOBILE_CAPABILITIES };
   assert.equal(platformOf(info), 'android');
   assert.deepEqual(capabilitiesOf(info), MOBILE_CAPABILITIES);
-  assert.deepEqual(CAPABILITY_KEYS.filter((key) => MOBILE_CAPABILITIES[key]), ['updates', 'sync']);
+  assert.deepEqual(CAPABILITY_KEYS.filter((key) => MOBILE_CAPABILITIES[key]), ['updates', 'sync', 'camera']);
 });
 
 test('la web solo tiene archivos y actualizaciones', () => {

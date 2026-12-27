@@ -21,21 +21,35 @@ export function splitPath(path) {
   return i < 0 ? { folder: '', name: text } : { folder: text.slice(0, i) || text.slice(0, 1), name: text.slice(i + 1) };
 }
 
-/** "15 estructuras anotadas · 4 marcadores · 1 foto" (lo que es cero no se nombra). */
+/** Cada cosa con su cantidad; lo que es cero no se nombra. */
+function countParts(counts) {
+  const parts = [];
+  if (counts?.marks) parts.push(tn(counts.marks, '{n} estructura anotada', '{n} estructuras anotadas'));
+  if (counts?.markers) parts.push(tn(counts.markers, '{n} marcador', '{n} marcadores'));
+  if (counts?.photos) parts.push(tn(counts.photos, '{n} foto de marcador', '{n} fotos de marcadores'));
+  if (counts?.snapshots) parts.push(tn(counts.snapshots, '{n} foto del mapa', '{n} fotos del mapa'));
+  return parts;
+}
+
+/** "15 estructuras anotadas · 4 marcadores · 1 foto del mapa". */
 export function worldFileContents(counts) {
   if (!counts) return '';
-  const parts = [];
-  if (counts.marks) parts.push(tn(counts.marks, '{n} estructura anotada', '{n} estructuras anotadas'));
-  if (counts.markers) parts.push(tn(counts.markers, '{n} marcador', '{n} marcadores'));
-  if (counts.snapshots) parts.push(tn(counts.snapshots, '{n} foto del mapa', '{n} fotos del mapa'));
+  const parts = countParts(counts);
   return parts.length ? parts.join(' · ') : t('Sin estructuras anotadas, marcadores ni fotos');
 }
 
 /** "2 estructuras anotadas, 1 marcador y 1 foto del mapa", o null si no hay nada. */
 export function countsInWords(counts) {
-  const parts = [];
-  if (counts?.marks) parts.push(tn(counts.marks, '{n} estructura anotada', '{n} estructuras anotadas'));
-  if (counts?.markers) parts.push(tn(counts.markers, '{n} marcador', '{n} marcadores'));
-  if (counts?.snapshots) parts.push(tn(counts.snapshots, '{n} foto del mapa', '{n} fotos del mapa'));
+  const parts = countParts(counts);
   return parts.length ? listAnd(parts) : null;
+}
+
+/**
+ * Las fotos distintas de unos marcadores: cuántas son y cuánto pesan dentro de un archivo exportado, donde van
+ * como texto y ocupan un tercio más.
+ * @param {Array<{ photos?: import('../../../../core/api/contract.mjs').MarkerPhoto[] }>} markers
+ */
+export function photosToExport(markers) {
+  const sizes = new Map(markers.flatMap((m) => m.photos ?? []).map((p) => [p.id, p.sizeBytes]));
+  return { count: sizes.size, sizeBytes: Math.ceil(([...sizes.values()].reduce((sum, n) => sum + n, 0) * 4) / 3) };
 }

@@ -12,7 +12,7 @@ import { useCapabilities } from '../../api/capabilities.js';
 import { friendlyFolder } from '../../components/format.js';
 import { tRich } from '../../components/rich-text.js';
 import { describeSync, useSyncStatus } from '../../components/sync-status.js';
-import { describeRealMaps } from './real-map-sync.mjs';
+import { describePhotos, describeRealMaps } from './real-map-sync.mjs';
 import { isGooglePlace } from '../../../../core/sync/google-drive.mjs';
 import { t } from '../../../../core/i18n/index.mjs';
 
@@ -43,6 +43,7 @@ export default function SyncSection({ settings, save, onError }) {
   const syncing = status?.state === 'syncing';
   const summary = describeSync(folder ? status : { ...(status ?? {}), state: 'off' }, now);
   const realMaps = describeRealMaps(folder ? status : null);
+  const photos = describePhotos(folder ? status : null);
 
   useEffect(() => setName(settings.deviceName ?? ''), [settings.deviceName]);
   // "Sincronizado hace 2 min" se mueve solo.
@@ -51,7 +52,7 @@ export default function SyncSection({ settings, save, onError }) {
     return () => clearInterval(timer);
   }, []);
   useEffect(() => setNow(new Date()), [status]);
-  const moving = Boolean(realMaps.progress);
+  const moving = Boolean(realMaps.progress || photos.progress);
   useEffect(() => {
     if (!moving) return undefined;
     const timer = setInterval(refresh, REAL_MAPS_POLL_MS);
@@ -204,6 +205,8 @@ export default function SyncSection({ settings, save, onError }) {
             </span>
             {realMaps.progress && <span className="setting-help">{realMaps.progress}</span>}
             {realMaps.error && <span className="setting-help warn-text">{realMaps.error}</span>}
+            {photos.progress && <span className="setting-help">{photos.progress}</span>}
+            {photos.error && <span className="setting-help warn-text">{photos.error}</span>}
             {summary.devices.length > 0 && (
               <ul className="setting-help sync-devices" aria-label={t('Otros dispositivos')}>
                 {summary.devices.map((d) => (

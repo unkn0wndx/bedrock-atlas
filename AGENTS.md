@@ -24,7 +24,9 @@ core/                   Dominio sin dependencias de plataforma (corre igual en e
   sync/                 Sincronización: formato del archivo de cada dispositivo y cómo se une (ADR 0009 y 0014), y Google Drive (ADR 0019)
     port-sync.mjs       Cuándo y cómo se sincroniza con la carpeta del teléfono y, en los dos lados, con Google Drive
     real-map-sync.mjs   Pasa los archivos de los mapas reales, de a uno (ADR 0031)
+    photo-sync.mjs      Pasa las fotos de los marcadores, de a una (ADR 0036)
   real-map/             El mapa real de un mundo hecho a mano: lee la base LevelDB del juego, arma los cuadros, los pinta y revisa el formato (ADR 0031)
+  photos/               Las fotos de los marcadores: qué se acepta, su id y dónde se guardan (ADR 0036)
   share/link.mjs        Los enlaces para compartir un mapa o un lugar (ADR 0032)
   tools/                Coordenadas, listas pegadas, viajes, rutas, atajo por el Nether, revisión de portales, slimes, lo más cercano y dónde hacer la base (ver docs/tools.md)
   guide/                Lo que explica la Guía: una ficha por función (features.mjs) y las teclas y gestos (controls.mjs) (ADR 0020)
@@ -58,6 +60,7 @@ platform/
     services.mjs        Implementa el contrato: abre la base, respaldos, mundos de la PC
     bedrock-worlds.mjs  Busca los mundos de Bedrock en esta PC (solo lectura)
     real-map/           Lee la copia de un mundo con varios hilos, también un .mcworld, y guarda su mapa real (ADR 0031)
+    photo-store.mjs     Los archivos de las fotos; backup-photos.mjs, su copia junto a los respaldos (ADR 0036)
     folders.mjs         Dónde no se puede escribir: la carpeta del juego
     recovery.mjs        Busca el último respaldo sano y aparta la base dañada sin borrarla
     sync-folder.mjs     Id del dispositivo y archivos de la carpeta de sincronización
@@ -66,6 +69,7 @@ platform/
     services.mjs        Implementa el contrato sobre core/db; lo que no hay falla con un mensaje en español
     sqlite.mjs          sqlite-wasm en OPFS con la forma de node:sqlite
     real-map-store.mjs  Los archivos de los mapas reales, en OPFS
+    photo-store.mjs     Los archivos de las fotos de los marcadores, en OPFS
     updates.mjs         Busca si hay una versión nueva, una vez al día, y avisa (ADR 0035)
     sqlite-patch.mjs    Corrige sqlite-wasm al compilar: si el sistema cierra el archivo, da un error que se entiende
     data-worker.mjs     Lo que hace el Worker de los datos: abre la base y responde cada método

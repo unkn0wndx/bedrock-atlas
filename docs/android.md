@@ -42,6 +42,7 @@ Lo que se revisó en el emulador (Android 17, WebView 149, pantalla de 1280 × 2
 - El botón Atrás: primero cierra el teclado, luego el diálogo, luego quita la selección o baja el panel, desde otra pantalla vuelve al mapa y, si no hay nada más, minimiza la app.
 - Con el teléfono acostado, la navegación pasa a la izquierda, el encabezado del mapa queda en un renglón y el detalle se abre al lado del mapa, con una barra abajo para abrirlo.
 - El aviso de versión nueva (2026-12-26, pantalla de 720 × 1600), con una compilación que decía ser la 0.12.0: encuentra la 0.13.0 en GitHub, «Descargar» y «Ver la versión nueva» abren Chrome, y al volver a la app el aviso sigue ahí. No se descargó ni se instaló el APK desde ahí.
+- Las fotos de un marcador (2026-12-27, Android 17, pantalla de 720 × 1600), con la cámara virtual: «Tomar foto» abre la app de cámara sin pedir permiso, la foto queda derecha y sin datos, el original se borra al volver, y Atrás cierra la foto en grande. Falta probarlo en un teléfono de verdad, sobre todo con mucha memoria en uso: si Android cierra la app mientras la cámara está abierta, lo que se estaba escribiendo se pierde.
 
 Los dos dedos se probaron con eventos táctiles de Chrome DevTools: el emulador no hace gestos de dos dedos con `adb`. Conviene revisarlos en un teléfono de verdad.
 
@@ -65,9 +66,11 @@ Los dos dedos se probaron con eventos táctiles de Chrome DevTools: el emulador 
 | `platform/mobile/sync-folder.mjs` | Lo propio de la carpeta del teléfono: reconocer el permiso del selector y cómo se muestra. |
 | `app/android/.../GoogleAccessPlugin.kt` | El plugin nativo que pide el permiso de Google Drive (ver [Conectar con Google](#conectar-con-google)). |
 | `app/mobile/google-access.mjs` | Ese plugin visto desde la ventana, con sus mensajes. |
+| `app/android/.../CameraPhotosPlugin.kt`, `app/mobile/camera-photos.mjs` | Borrar el original que deja la cámara al tomar la foto de un marcador ([ADR 0036](decisions/0036-fotos-en-los-marcadores.md)). |
 | `platform/mobile/host.mjs` | Los pedidos del Worker a la ventana (`device`, `access`, `list`, `read`, `write`...). |
 | `platform/mobile/sqlite.mjs` | sqlite-wasm con la forma de `node:sqlite`, en OPFS, y las copias internas de la base. |
 | `platform/mobile/real-map-store.mjs` | Los archivos de los mapas reales, en OPFS. |
+| `platform/mobile/photo-store.mjs` | Las fotos de los marcadores, en OPFS. |
 | `platform/mobile/sqlite-patch.mjs` | Arreglo a sqlite-wasm al compilar, para cuando el sistema cierra los archivos ([ADR 0028](decisions/0028-version-web-instalable.md)). |
 | `ui/src/components/phone.js` | `PHONE_QUERY` y `usePhoneLayout()`. |
 | `ui/src/components/back-button.js` | El botón Atrás como evento `atlas:back` y `useBackHandler()`. |
@@ -80,6 +83,7 @@ En el escritorio nada de esto cambia: sin `capabilities` en `app.info()` la inte
 
 - La base vive en OPFS, en la carpeta `.bedrock-atlas` del almacenamiento del WebView. No se ve desde el explorador de archivos.
 - Copias internas de la base, en el mismo lugar (`platform/mobile/sqlite.mjs`): antes de migrar el esquema (`atlas-pre-migration-<fecha>.db`, se queda la última), antes de cambiar la generación de un mundo (`atlas-pre-gen-change-<fecha>.db`), antes de borrar un mundo en el teléfono (`atlas-pre-delete-<fecha>.db`) y antes de que una sincronización borre un mundo (`atlas-pre-sync-<fecha>.db`). De esas tres se quedan las 3 más nuevas de cada tipo. Si la copia falla, no se cambia nada.
+- Las fotos de los marcadores van en la carpeta `fotos` de OPFS, ya achicadas y sin datos. «Tomar foto» abre la app de cámara: la app **no** declara el permiso `CAMERA` (si lo declara, Android obliga a pedirlo), solo `<queries>` para saber si hay una cámara y un `FileProvider` que le presta `Pictures`, en la carpeta externa de la app. Ahí queda el original un momento, hasta que se hizo la copia.
 - El id del dispositivo para la sincronización vive fuera de la base, en `atlas-device.json` de la carpeta `no_backup` de la app: ni restaurar una copia ni la copia de seguridad de Android lo pasan a otro teléfono.
 - **Desinstalar la app o borrar sus datos borra todo** lo que no se haya pasado a otro dispositivo con la sincronización. El proyecto deja `android:allowBackup="true"` (la copia de seguridad de Android en Google Drive), pero no probamos si esa copia incluye OPFS.
 - Al abrir, la app le pide al sistema que no borre sus datos si falta espacio (`navigator.storage.persist()`) y anota la respuesta en la consola del WebView. Si no lo concede, lo pide otra vez en esa sesión cuando el usuario guarda un mundo, un marcador o una marca (`app/mobile/storage-care.mjs`). La respuesta sale en `app.info().dataProtected` (`null`: no se sabe). No sabemos qué contesta el WebView en un teléfono de verdad: puede que siempre diga que no.

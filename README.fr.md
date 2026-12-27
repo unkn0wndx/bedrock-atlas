@@ -64,6 +64,8 @@ Touchez une structure et marquez-la comme **trouvée**, **terminée**, **inexist
 
 Votre base, vos réserves, vos portails et vos fermes, avec des notes et ce que vous rangez à chaque endroit. Cherchez un mot, comme « fer », et la carte vous emmène là où vous l'avez rangé. Il y a douze couleurs et vingt icônes.
 
+Chaque repère peut avoir jusqu'à trois photos : une capture d'écran, une image de votre galerie ou, sur Android, une photo prise sur le moment. L'application garde une copie plus légère, sans sa position, et vous pouvez l'ouvrir en grand.
+
 ### Vous aide à vous déplacer
 
 ![Raccourci par le Nether tracé sur la carte](docs/screenshots/herramientas.png)
@@ -107,7 +109,7 @@ Ils sont faits pour Bedrock et s'adaptent à la version de votre monde :
 - **Sauvegarde automatique (Windows) :** quotidienne par défaut, dans le dossier de votre choix. Si le PC a OneDrive, elle utilise ce dossier. Elle garde les 30 dernières copies, et vous pouvez restaurer n'importe laquelle, y compris sur un autre PC.
 - **Un monde dans un fichier (Windows et web) :** exportez un monde dans un fichier `.atlas.json` et envoyez-le à un ami, qui peut le fusionner avec le sien sans rien perdre.
 - **Une carte dans un lien :** partagez votre carte, ou un endroit précis, avec un lien qui s'ouvre dans n'importe quel navigateur. Il contient la graine, pas vos notes ni vos repères.
-- **Les mêmes données sur PC et téléphone :** dans *Paramètres → Synchronisation*, touchez *Connecter à Google* et utilisez le même compte sur les deux. Si vous préférez un autre cloud, choisissez sur les deux le même dossier partagé, par exemple un dossier OneDrive. Les mondes avec leur carte réelle, les repères et les structures vérifiées passent de l'un à l'autre, y compris ce que vous supprimez.
+- **Les mêmes données sur PC et téléphone :** dans *Paramètres → Synchronisation*, touchez *Connecter à Google* et utilisez le même compte sur les deux. Si vous préférez un autre cloud, choisissez sur les deux le même dossier partagé, par exemple un dossier OneDrive. Les mondes avec leur carte réelle, les repères avec leurs photos et les structures vérifiées passent de l'un à l'autre, y compris ce que vous supprimez.
 
 Cela concerne ce que vous notez dans l'application, pas vos mondes Minecraft eux-mêmes.
 

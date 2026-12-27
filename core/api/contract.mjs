@@ -41,6 +41,8 @@ export function platformFileFormat(platforms) {
 export const MARKER_CATEGORIES = /** @type {const} */ (['base', 'storage', 'portal', 'farm', 'other']);
 /** Cuántos marcadores se guardan, se cambian o se borran juntos, como mucho (markers.createMany). */
 export const MARKER_BATCH_MAX = 200;
+/** Cuántas fotos se le pueden poner a un marcador (ADR 0036). */
+export const MARKER_PHOTOS_MAX = 3;
 export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restore', 'pre-migration', 'pre-gen-change', 'pre-import', 'pre-sync', 'pre-delete']);
 
 /** Versión más nueva del formato `.atlas.json` (exportar e importar un mundo) que se sabe leer. */
@@ -167,8 +169,15 @@ export const SYNC_FILE_FORMAT = 2;
  *   sincroniza tal cual (ui/src/map/marker-style.mjs).
  * @property {string|null} note
  * @property {string|null} contents     "Qué guardo aquí". Entra en la búsqueda.
+ * @property {MarkerPhoto[]} photos      Sus fotos, en orden; [] si no tiene.
  * @property {string} createdAt
  * @property {string} updatedAt
+ *
+ * @typedef {object} MarkerPhoto         Una foto de un marcador (ADR 0036). La imagen va en un archivo aparte que nunca cambia.
+ * @property {string} id                 Sale del contenido: la misma imagen tiene el mismo id en todos los dispositivos.
+ * @property {number} width              En píxeles.
+ * @property {number} height
+ * @property {number} sizeBytes
  *
  * @typedef {object} SearchResult
  * @property {'marker'|'mark'} kind
@@ -234,13 +243,13 @@ export const SYNC_FILE_FORMAT = 2;
  * @typedef {object} WorldExport          Resultado de exportar un mundo.
  * @property {string} file                Ruta completa del `.atlas.json` escrito; en la web, su nombre.
  * @property {number} sizeBytes
- * @property {{ marks: number, markers: number, snapshots: number }} counts
+ * @property {{ marks: number, markers: number, snapshots: number, photos: number }} counts   photos: de marcadores.
  *
  * @typedef {object} WorldFilePreview     Lo que trae un `.atlas.json`, antes de importarlo.
  * @property {number} format
  * @property {string} exportedAt
  * @property {{ name: string, seed: string, platform: string, gameVersion: string|null, genVersion: string }} world
- * @property {{ marks: number, markers: number, snapshots: number }} counts
+ * @property {{ marks: number, markers: number, snapshots: number, photos: number }} counts
  * @property {Array<{ id: string, name: string }>} sameSeed   Mundos de esta app con la misma seed (para unir).
  *
  * @typedef {object} WorldImport          Resultado de importar.
@@ -274,6 +283,8 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {{ direction: 'up'|'down', done: number, total: number }|null} realMaps   Los mapas reales que se están
  *   mandando (up) o trayendo (down), en archivos; null si no hay nada pendiente. Al terminar de llegar uno sube `revision`.
  * @property {string|null} realMapsError  Por qué no se pudo pasar un mapa real la última vez, o null. No detiene lo demás.
+ * @property {{ direction: 'up'|'down', done: number, total: number }|null} photos   Lo mismo con las fotos de los marcadores (ADR 0036).
+ * @property {string|null} photosError
  * @property {Array<{ name: string, into: string }>} joined   Mundos de aquí que se juntaron en otro desde que se abrió
  *   la app, porque en los otros dispositivos eran el mismo (ADR 0014). Antes se hace un respaldo.
  *
@@ -310,7 +321,7 @@ export const API = {
   'worlds.add': '({ name, seed, platform, gameVersion, genVersion?, sourceFolder?, isCustomMap? }) => World  // sin genVersion, se calcula con el motor. Con sourceFolder, si ya está el mismo mundo sin carpeta (o con una que ya no existe en esta PC), le pone esta y devuelve ese',
   'worlds.update': '(id, { name?, platform?, gameVersion?, genVersion?, isCustomMap?, lastOpenedAt? }) => World  // cambiar genVersion hace antes un respaldo pre-gen-change',
   'worlds.remove': '(id) => void  // antes respalda (pre-delete; en el teléfono, una copia interna); si no se puede, no borra y falla',
-  'worlds.export': '(id, filePath) => WorldExport  // escribe un .atlas.json con el mundo, sus marcas, marcadores y fotos. En la web no hay rutas: filePath es lo que dio dialog.saveFile, y el archivo queda listo para dialog.deliverFile',
+  'worlds.export': '(id, filePath, { photos? }) => WorldExport  // escribe un .atlas.json con el mundo, sus marcas, marcadores y fotos; con photos: false, sin las de los marcadores. En la web no hay rutas: filePath es lo que dio dialog.saveFile, y el archivo queda listo para dialog.deliverFile',
   'worlds.previewImport': '(filePath) => WorldFilePreview  // lee y valida el archivo sin cambiar nada',
   'worlds.import': '(filePath, { mode: "new"|"merge", targetWorldId? }) => WorldImport  // nunca borra marcas ni marcadores; antes respalda (pre-import)',
 
@@ -328,12 +339,16 @@ export const API = {
   'marks.clear': '(worldId, { dim, type, predX, predZ }) => void  // vuelve a "unchecked"',
 
   'markers.list': '(worldId, dim?) => Marker[]',
-  'markers.create': '(worldId, { dim, category, name, x, y?, z, color?, icon?, note?, contents? }) => Marker',
+  'markers.create': '(worldId, { dim, category, name, x, y?, z, color?, icon?, note?, contents?, photos? }) => Marker  // photos: las que devolvió photos.save, hasta MARKER_PHOTOS_MAX',
   'markers.createMany': '(worldId, input[]) => Marker[]  // todos o ninguno, en ese orden; hasta MARKER_BATCH_MAX',
   'markers.update': '(id, patch) => Marker',
   'markers.updateMany': '(id[], patch) => Marker[]  // el mismo cambio en todos, o en ninguno; el que ya no está se ignora',
   'markers.remove': '(id) => void',
   'markers.removeMany': '(id[]) => void  // todos o ninguno; el que ya no está se ignora',
+
+  // Fotos de los marcadores (ADR 0036)
+  'photos.save': '({ bytes: Uint8Array, width, height }) => MarkerPhoto  // guarda la imagen (WebP o JPEG, ya achicada y sin metadatos). Queda en un marcador al mandarla en `photos`; si no, se borra sola después de 30 días',
+  'photos.read': '(id) => Uint8Array|null  // null si todavía no está en este dispositivo',
 
   'search.query': '(worldId, text) => SearchResult[]  // marcadores (nombre, nota, contenido) y notas de estructuras',
 

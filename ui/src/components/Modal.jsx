@@ -24,11 +24,12 @@ const FOCUSABLE = 'a[href], button:not([disabled], select *), input:not([disable
  *   busy?: boolean,              mientras trabaja, Escape y la X no cierran
  *   dirty?: boolean,             hay algo escrito: Escape, Atrás, la X y «Cancelar» (useRequestClose) preguntan antes de cerrar
  *   wide?: boolean,              para una imagen
+ *   full?: boolean,              usa toda la ventana
  *   initialFocus?: string,       selector del elemento que recibe el foco al abrir
  *   children: import('react').ReactNode,
  * }} props
  */
-export default function Modal({ open, onClose, title, lead, showClose = false, busy = false, dirty = false, wide = false, initialFocus, children }) {
+export default function Modal({ open, onClose, title, lead, showClose = false, busy = false, dirty = false, wide = false, full = false, initialFocus, children }) {
   const ref = useRef(null);
   const returnFocus = useRef(null);
   const [asking, setAsking] = useState(false); // «¿Descartar lo que escribiste?»
@@ -136,7 +137,7 @@ export default function Modal({ open, onClose, title, lead, showClose = false, b
   return (
     <dialog
       ref={ref}
-      className={wide ? 'modal modal-wide' : 'modal'}
+      className={full ? 'modal modal-full' : wide ? 'modal modal-wide' : 'modal'}
       aria-labelledby={titleId}
       aria-describedby={lead && !asking ? leadId : undefined}
       onCancel={onCancel}

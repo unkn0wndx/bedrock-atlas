@@ -69,7 +69,7 @@ test('app.info dice que es Android y que no tiene lo de la PC', async () => {
   assert.equal(info.version, '0.1.0');
   assert.equal(info.newestGenVersion, engine.versions[engine.versions.length - 1].name);
   assert.deepEqual(Object.keys(info.capabilities).sort(), [...CAPABILITY_KEYS].sort());
-  assert.deepEqual(Object.keys(info.capabilities).filter((key) => info.capabilities[key]), ['updates', 'sync']);
+  assert.deepEqual(Object.keys(info.capabilities).filter((key) => info.capabilities[key]), ['updates', 'sync', 'camera']);
 });
 
 test('una base nueva queda migrada', async () => {

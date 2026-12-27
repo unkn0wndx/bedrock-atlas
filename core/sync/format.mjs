@@ -8,15 +8,16 @@
 //   { kind: "bedrock-atlas-sync", format: 1, app: { version }, device: { id, name }, writtenAt,
 //     worlds:  [{ id, aliases, name, seed, platform, platformAt, gameVersion, genVersion, isCustomMap, realMap, realMapAt, createdAt, updatedAt }],
 //     marks:   [{ worldId, dim, type, predX, predZ, status, realX, realY, realZ, note, genVersion, updatedAt }],
-//     markers: [{ id, worldId, dim, category, name, x, y, z, color, icon, note, contents, createdAt, updatedAt }],
+//     markers: [{ id, worldId, dim, category, name, x, y, z, color, icon, note, contents, photos, photosAt, createdAt, updatedAt }],
 //     deleted: { worlds: [{ id, deletedAt }], markers: [{ id, worldId, deletedAt }],
 //                marks: [{ worldId, dim, type, predX, predZ, deletedAt }] } }
 //
 // `platformAt` y el `worldId` de los marcadores borrados llegaron con el ADR 0014: la versión
 // 0.5.0 no los escribe (se leen como null) y los ignora si vienen. Lo mismo `realMap` y `realMapAt`,
-// que llegaron con el mapa real (ADR 0031): es solo la referencia; los datos van en archivos aparte.
+// que llegaron con el mapa real (ADR 0031), y `photos` y `photosAt` de los marcadores (ADR 0036): es solo la
+// referencia; los datos van en archivos aparte.
 //
-// No lleva fotos del mapa, ajustes, respaldos, la carpeta del juego ni la última vez que
+// No lleva las fotos del mapa, ajustes, respaldos, la carpeta del juego ni la última vez que
 // se abrió un mundo: son de cada dispositivo. Los campos que no se conocen se ignoran;
 // un cambio que una versión vieja no pueda leer sube `format`.
 
@@ -59,7 +60,9 @@ const MAX_ALIASES = 100;
  * @property {string} updatedAt
  *
  * @typedef {StructureMark & { worldId: string }} SyncMark
- * @typedef {Marker} SyncMarker
+ * @typedef {Marker & { photosAt?: string|null, photosUnread?: boolean }} SyncMarker
+ *   photosAt: cuándo se cambiaron sus fotos; null si nunca tuvo. photosUnread: tiene unas que esta versión no
+ *   entiende (solo al leer: no se escribe).
  * @typedef {{ worldId: string, dim: string, type: string, predX: number, predZ: number, deletedAt: string }} DeletedMark
  * @typedef {{ id: string, worldId?: string|null, deletedAt: string }} DeletedMarker   worldId: null si no se sabe.
  *
@@ -172,6 +175,9 @@ export function canonicalState(state) {
         icon: m.icon ?? null,
         note: m.note ?? null,
         contents: m.contents ?? null,
+        photos: (m.photos ?? []).map((p) => ({ id: p.id, width: p.width, height: p.height, sizeBytes: p.sizeBytes })),
+        photosAt: m.photosAt ?? null,
+        ...(m.photosUnread && { photosUnread: true }),
         createdAt: m.createdAt,
         updatedAt: m.updatedAt,
       }))

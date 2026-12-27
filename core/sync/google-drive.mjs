@@ -161,8 +161,8 @@ export function createGoogleDrivePort({ getToken, forget = async () => {}, fetch
     },
 
     // Google cambia el contenido de una vez: los demás ven el archivo viejo o el nuevo, nunca a medias.
-    write: async (_place, name, text, { timeoutMs: limitMs } = {}) => {
-      const [current, ...copies] = await named(name);
+    write: async (_place, name, text, { timeoutMs: limitMs, isNew = false } = {}) => {
+      const [current, ...copies] = isNew ? [] : await named(name); // buscarlo pide la lista completa
       let saved;
       if (current) {
         const url = `${UPLOAD}/${encodeURIComponent(current.id)}?uploadType=media&fields=id,size`;

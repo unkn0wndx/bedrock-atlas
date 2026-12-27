@@ -11,6 +11,7 @@ import { MarkerPinShape } from '../../map/MarkerBadge.jsx';
 import { initialChoice, stylePatch } from '../../map/marker-style.mjs';
 import { coordinateProblem } from '../../map/tool-text.js';
 import { NAME_MAX, NOTE_MAX, limitHint } from '../../map/text-limits.mjs';
+import { PhotoField, photoEntries, savePhotoEntries } from './MarkerPhotos.jsx';
 import { ColorPicker, IconPicker } from './MarkerStylePicker.jsx';
 import { rescueFocus } from './rescue-focus.js';
 import { categoryOptions, dimOptions } from './select-options.jsx';
@@ -100,12 +101,12 @@ function CoordField({ axis, label = axis, value, error, onChange, ...rest }) {
 }
 
 /**
- * Agregar o editar un marcador: nombre, categoría, coordenadas, color, ícono, nota y contenido.
+ * Agregar o editar un marcador: nombre, categoría, coordenadas, color, ícono, nota, contenido y fotos.
  * Si `initial` trae `id`, se edita ese marcador. Al editar, color e ícono solo se mandan si
  * cambiaron (uno de una versión más nueva no se pierde: ver marker-style.mjs).
  * Con `death` es el de "Morí aquí" (deathDraft): pide en qué dimensión, empieza en X y onSubmit
  * recibe también `dim`.
- * @param {{ initial: {id?: string, x: number|null, y: number|null, z: number|null, death?: boolean, dim?: string, hint?: string, name?: string, category?: string, color?: string|null, icon?: string|null, note?: string|null, contents?: string|null}, dimLabel: string,
+ * @param {{ initial: {id?: string, x: number|null, y: number|null, z: number|null, death?: boolean, dim?: string, hint?: string, name?: string, category?: string, color?: string|null, icon?: string|null, note?: string|null, contents?: string|null, photos?: import('../../../../core/api/contract.mjs').MarkerPhoto[]}, dimLabel: string,
  *   onSubmit: (data: object) => Promise<void>, onPasteList: () => void, onClose: () => void }} props
  */
 export function MarkerDialog({ initial, dimLabel, onSubmit, onPasteList, onClose }) {
@@ -119,13 +120,17 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onPasteList, onClose
   const [note, setNote] = useState(initial.note ?? '');
   const [contents, setContents] = useState(initial.contents ?? '');
   const [style, setStyle] = useState(() => initialChoice(initial));
+  const [photos, setPhotos] = useState(() => photoEntries(initial.photos));
+  const [preparing, setPreparing] = useState(false);
   const editing = Boolean(initial.id);
   const death = Boolean(initial.death);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [tried, setTried] = useState(false);
 
-  const written = JSON.stringify([name, category, dim, x, y, z, note, contents, style]);
+  const photoKeys = photos.map((p) => p.key).join();
+  const [firstPhotos] = useState(photoKeys);
+  const written = JSON.stringify([name, category, dim, x, y, z, note, contents, style, photoKeys]);
   const [untouched] = useState(written);
   const discard = useConfirm();
   const cancelRef = useRef(null);
@@ -176,6 +181,7 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onPasteList, onClose
         contents: contents.trim() || null,
         ...(death ? { dim } : {}),
         ...stylePatch(initial, style, !editing),
+        ...(photoKeys !== firstPhotos ? { photos: await savePhotoEntries(photos) } : {}),
       });
     } catch (err) {
       setError(String(err?.message ?? err));
@@ -236,6 +242,7 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onPasteList, onClose
         <Field label={t('Qué guardas aquí')} hint={limitHint(contents.length) ?? t('Entra en la búsqueda: escribe lo que hay en los cofres.')}>
           <textarea rows={2} value={contents} maxLength={NOTE_MAX} onChange={(e) => setContents(e.target.value)} placeholder={t('Diamantes, libros encantados, cobre…')} />
         </Field>
+        <PhotoField entries={photos} onChange={setPhotos} onPreparing={setPreparing} />
         <div className="map-dialog-actions">
           {error && (
             <p className="map-field-error" role="alert">
@@ -259,7 +266,7 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onPasteList, onClose
               <button ref={cancelRef} type="button" className="map-btn-secondary" onClick={dismiss}>
                 {t('Cancelar')}
               </button>
-              <button type="submit" className="map-btn-primary" disabled={busy}>
+              <button type="submit" className="map-btn-primary" disabled={busy || preparing}>
                 {busy ? t('Guardando…') : editing ? t('Guardar cambios') : t('Guardar marcador')}
               </button>
             </>

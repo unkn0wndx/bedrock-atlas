@@ -17,6 +17,7 @@ import { distance } from '../../map/view.mjs';
 import ItemButton, { axis as c } from './ItemButton.jsx';
 import { canCount } from '../../map/zone-text.mjs';
 import ZoneSummary from './ZoneSummary.jsx';
+import { MarkerPhotoStrip } from './MarkerPhotos.jsx';
 import { ColorPicker } from './MarkerStylePicker.jsx';
 import SignedNumberInput from './SignedNumberInput.jsx';
 import { useConfirm } from './use-confirm.js';
@@ -341,7 +342,7 @@ function ShareButton({ onClick }) {
   );
 }
 
-function MarkerDetail({ marker, spawn, titleRef, onCopy, onGo, onShare, onEdit, onRemove, onRestyle, onClose }) {
+function MarkerDetail({ marker, spawn, titleRef, onCopy, onGo, onShare, onEdit, onRemove, onRestyle, onOpenPhoto, onClose }) {
   const confirm = useConfirm();
   const askId = useId();
   const facts = [
@@ -378,6 +379,7 @@ function MarkerDetail({ marker, spawn, titleRef, onCopy, onGo, onShare, onEdit, 
           <p className="map-text-block">{marker.contents}</p>
         </div>
       )}
+      <MarkerPhotoStrip marker={marker} onOpen={(i) => onOpenPhoto(marker, i)} />
       {onRestyle && (
         <ColorPicker legend={t('Color del marcador')} value={initialChoice(marker).color} category={marker.category} onChange={(color) => onRestyle(marker, { color })} />
       )}
@@ -401,7 +403,9 @@ function MarkerDetail({ marker, spawn, titleRef, onCopy, onGo, onShare, onEdit, 
       {confirm.open && (
         <div className="map-confirm" role="group" aria-labelledby={askId}>
           <span id={askId}>
-            {t('¿Borrar “{name}” con su nota y lo que anotaste que guardas ahí? Al borrarlo, por unos segundos lo puedes deshacer.', { name: marker.name })}
+            {marker.photos?.length
+              ? t('¿Borrar “{name}” con su nota, sus fotos y lo que anotaste que guardas ahí? Al borrarlo, por unos segundos lo puedes deshacer.', { name: marker.name })
+              : t('¿Borrar “{name}” con su nota y lo que anotaste que guardas ahí? Al borrarlo, por unos segundos lo puedes deshacer.', { name: marker.name })}
           </span>
           <div className="map-btn-row">
             <button type="button" ref={confirm.cancelRef} className="map-btn-secondary" onClick={confirm.cancel}>
@@ -424,7 +428,7 @@ const FOCUS_RETRY_MS = 40;
 /**
  * takeFocus: lo elegido se eligió con el teclado en el mapa; el foco pasa al título y se avisa con
  * onFocusTaken. inside: qué hay adentro de la estructura (InsideSection.jsx). onGo(point, info): el camino
- * hasta ahí ("Estoy aquí"). onShare: un enlace a ese lugar; sin él no se ofrece. onAllMarkers: abre "Mis marcadores", si hay alguno. onBackToMap: Esc en el panel regresa al ícono (sin esto, Esc no se atiende aquí).
+ * hasta ahí ("Estoy aquí"). onShare: un enlace a ese lugar; sin él no se ofrece. onOpenPhoto(marker, i): ver una de sus fotos en grande. onAllMarkers: abre "Mis marcadores", si hay alguno. onBackToMap: Esc en el panel regresa al ícono (sin esto, Esc no se atiende aquí).
  */
 export default function DetailPanel({
   item,
@@ -458,6 +462,7 @@ export default function DetailPanel({
   onEditMarker,
   onRemoveMarker,
   onRestyleMarker,
+  onOpenPhoto,
   onSelect,
   onFocusItem,
   before = null,
@@ -544,6 +549,7 @@ export default function DetailPanel({
           onEdit={onEditMarker}
           onRemove={thenFocusTitle(onRemoveMarker)}
           onRestyle={onRestyleMarker}
+          onOpenPhoto={onOpenPhoto}
           onClose={close}
         />
       ) : (

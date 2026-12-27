@@ -64,6 +64,8 @@ Toque em uma estrutura e marque como **encontrada**, **completada**, **não exis
 
 Sua base, depósitos, portais e fazendas, com notas e o que você guarda em cada lugar. Pesquise uma palavra, como "ferro", e o mapa leva você ao lugar onde ele está. Há doze cores e vinte ícones.
 
+Cada marcador pode ter até três fotos: uma captura de tela, uma imagem da sua galeria ou, no Android, uma tirada na hora. O app guarda uma cópia mais leve, sem a localização, e você pode abri-la em tamanho grande.
+
 ### Ajuda você a se locomover
 
 ![Atalho pelo Nether desenhado no mapa](docs/screenshots/herramientas.png)
@@ -107,7 +109,7 @@ São do Bedrock e se ajustam à versão do seu mundo:
 - **Backup automático (Windows):** diário por padrão, na pasta que você escolher. Se o PC tiver OneDrive, usa essa pasta. Guarda as últimas 30 cópias, e você pode restaurar qualquer uma, também em outro PC.
 - **Um mundo em um arquivo (Windows e web):** exporte um mundo para um arquivo `.atlas.json` e envie a um amigo, que pode juntá-lo ao dele sem perder nada.
 - **Um mapa em um link:** compartilhe seu mapa, ou um lugar dele, com um link que abre em qualquer navegador. Ele leva a seed, não suas notas nem seus marcadores.
-- **PC e celular com os mesmos dados:** em *Configurações → Sincronização*, toque em *Conectar com o Google* e use a mesma conta nos dois. Se preferir outra nuvem, escolha nos dois a mesma pasta compartilhada, por exemplo uma do OneDrive. Os mundos com seu mapa real, os marcadores e as estruturas conferidas passam de um para o outro, inclusive o que você apaga.
+- **PC e celular com os mesmos dados:** em *Configurações → Sincronização*, toque em *Conectar com o Google* e use a mesma conta nos dois. Se preferir outra nuvem, escolha nos dois a mesma pasta compartilhada, por exemplo uma do OneDrive. Os mundos com seu mapa real, os marcadores com suas fotos e as estruturas conferidas passam de um para o outro, inclusive o que você apaga.
 
 Isso vale para o que você anota no app, não para os seus mundos do Minecraft.
 

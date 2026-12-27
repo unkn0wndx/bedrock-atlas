@@ -17,12 +17,39 @@ const doneName = (n) => `${n}.ok`;
 const isFileNumber = (n) => Number.isInteger(n) && n >= 0 && n <= MAX_PARTS;
 
 /** Lo que dé `find`, o null si no está. */
-async function orNull(find) {
+export async function orNull(find) {
   try {
     return await find();
   } catch (error) {
     if (error?.name === 'NotFoundError') return null;
     throw error;
+  }
+}
+
+/**
+ * Escribe un archivo y, cuando ya está completo, el que lo dice.
+ * @param {any} folder  la carpeta de OPFS
+ * @param {string} name
+ * @param {string} done
+ * @param {Uint8Array} bytes
+ */
+export async function writeWhole(folder, name, done, bytes) {
+  try {
+    await orNull(() => folder.removeEntry(done));
+    const access = await (await folder.getFileHandle(name, { create: true })).createSyncAccessHandle();
+    try {
+      access.truncate(0);
+      // Sin espacio, algunos navegadores escriben menos en vez de fallar.
+      if (access.write(bytes, { at: 0 }) !== bytes.length) throw Object.assign(new Error('a medias'), { name: 'QuotaExceededError' }); // i18n: no se ve
+      access.flush();
+    } finally {
+      access.close();
+    }
+    await folder.getFileHandle(done, { create: true });
+  } catch (error) {
+    await folder.removeEntry(name).catch(() => {});
+    if (error?.name !== 'QuotaExceededError') throw error;
+    throw new Error(t('No queda espacio para guardar. Libera espacio y vuelve a intentarlo: lo que ya tenías sigue igual.'), { cause: error });
   }
 }
 
@@ -89,23 +116,7 @@ export function createOpfsStore(getRoot) {
       if (!isRealMapId(id) || !isFileNumber(n)) throw new Error(t('El mapa real está dañado.'));
       const maps = await (await getRoot()).getDirectoryHandle(MAPS_FOLDER, { create: true });
       const folder = await maps.getDirectoryHandle(id, { create: true });
-      try {
-        await orNull(() => folder.removeEntry(doneName(n)));
-        const access = await (await folder.getFileHandle(dataName(n), { create: true })).createSyncAccessHandle();
-        try {
-          access.truncate(0);
-          // Sin espacio, algunos navegadores escriben menos en vez de fallar.
-          if (access.write(bytes, { at: 0 }) !== bytes.length) throw Object.assign(new Error('a medias'), { name: 'QuotaExceededError' }); // i18n: no se ve
-          access.flush();
-        } finally {
-          access.close();
-        }
-        await folder.getFileHandle(doneName(n), { create: true });
-      } catch (error) {
-        await folder.removeEntry(dataName(n)).catch(() => {});
-        if (error?.name !== 'QuotaExceededError') throw error;
-        throw new Error(t('No queda espacio para guardar. Libera espacio y vuelve a intentarlo: lo que ya tenías sigue igual.'), { cause: error });
-      }
+      await writeWhole(folder, dataName(n), doneName(n), bytes);
     },
 
     async remove(id) {

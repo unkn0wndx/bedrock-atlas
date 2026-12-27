@@ -13,8 +13,8 @@
 // - Cuándo: al abrir (2 s después), cada 3 minutos y unos segundos después de un cambio local
 //   (solo escribe el archivo propio). En el teléfono, además, al volver al frente y al irse al
 //   fondo (escribe el archivo propio y deja de revisar). En la PC, al cerrar (escribe el propio).
-// - Los datos de los mapas reales (real-map-sync.mjs) pasan fuera de la fila, después de cada vuelta: ninguna
-//   los espera, y ellos sí esperan a la fila entre un archivo y otro.
+// - Los datos de los mapas reales (real-map-sync.mjs) y las fotos de los marcadores (photo-sync.mjs) pasan fuera
+//   de la fila, después de cada vuelta: ninguna los espera, y ellos sí esperan a la fila entre un archivo y otro.
 //
 // Sin Node ni DOM: corre en el Worker de los datos del teléfono y en el proceso principal de la PC.
 
@@ -45,7 +45,7 @@ const NO_FOLDER = Object.freeze({
 });
 
 /**
- * El lugar elegido, como lo usan los mapas reales.
+ * El lugar elegido, como lo usan los mapas reales y las fotos.
  * @param {import('./folder-port.mjs').FolderPort} port
  * @returns {import('./real-map-sync.mjs').MapPlace}
  */
@@ -55,7 +55,7 @@ function mapPlace(port, uri) {
   return {
     list: () => port.list(uri),
     read: (name, id) => port.read(uri, name, id, options),
-    write: (name, text) => port.write(uri, name, text, options),
+    write: (name, text, { isNew = false } = {}) => port.write(uri, name, text, { ...options, isNew }),
     remove: remove ? (file) => remove(uri, file) : null,
   };
 }
@@ -76,6 +76,7 @@ const noAccess = (uri, message = NO_ACCESS_MESSAGE()) => (isGooglePlace(uri) ? g
  *   getEngine: () => Promise<any>,
  *   safetyCopy: ((kind: string) => Promise<void>)|null,
  *   realMaps?: ReturnType<typeof import('./real-map-sync.mjs').createRealMapSync>|null,
+ *   photos?: ReturnType<typeof import('./photo-sync.mjs').createPhotoSync>|null,
  *   timing?: Partial<typeof PORT_SYNC_TIMING>,
  * }} options
  *   - folder: la carpeta que se elige en el teléfono (null en la PC y en el navegador).
@@ -83,7 +84,7 @@ const noAccess = (uri, message = NO_ACCESS_MESSAGE()) => (isGooglePlace(uri) ? g
  *   - google: la carpeta oculta de Google Drive (ADR 0019), con las mismas operaciones; null si no hay.
  *   - exclusive: la cola de la base de los servicios.
  *   - safetyCopy: copia de la base antes de un cambio grande. Se llama con la cola tomada.
- *   - realMaps: quien pasa los datos de los mapas reales; null: no se pasan.
+ *   - realMaps, photos: quienes pasan los datos de los mapas reales y las fotos; null: no se pasan.
  */
 export function createPortSync({
   folder: shared = null,
@@ -97,6 +98,7 @@ export function createPortSync({
   getEngine,
   safetyCopy,
   realMaps = null,
+  photos = null,
   timing: timingIn = {},
 }) {
   const timing = { ...PORT_SYNC_TIMING, ...timingIn };
@@ -120,6 +122,9 @@ export function createPortSync({
   /** Copia de los ajustes de sincronización, para dar el estado sin esperar la cola. */
   let conf = { folder: /** @type {string|null} */ (null), deviceName: '' };
 
+  /** Lo que pasa archivos aparte. */
+  const movers = [realMaps, photos].filter((m) => m !== null);
+
   /** Con qué se lee y se escribe el lugar elegido: la carpeta o Google. */
   const portFor = (uri) => (isGooglePlace(uri) ? google : shared);
 
@@ -142,7 +147,7 @@ export function createPortSync({
     sync.lastChanges = null;
     sync.devices = [];
     sync.info = null;
-    realMaps?.reset();
+    for (const m of movers) m.reset();
     if (uri) refreshInfo(uri);
   }
 
@@ -304,7 +309,7 @@ export function createPortSync({
 
       sync.lastError = blocked;
       if (!blocked) sync.lastSyncAt = now().toISOString();
-      passMaps({ files, remotes: blocked ? null : remotes, force });
+      passFiles({ files, remotes: blocked ? null : remotes, force });
     } catch (error) {
       failed(error);
     } finally {
@@ -346,23 +351,22 @@ export function createPortSync({
   }
 
   /**
-   * Pasa los datos de los mapas reales que falten, sin esperarlos. Siempre después de escribir el archivo
+   * Pasa los datos de los mapas reales y las fotos que falten, sin esperarlos. Siempre después de escribir el archivo
    * propio: así los demás ya saben que se usan.
    * @param {Partial<import('./real-map-sync.mjs').MapRound>} [round] lo que se leyó en esta vuelta
    */
-  function passMaps(round = {}) {
+  function passFiles(round = {}) {
     const uri = conf.folder;
     const folder = portFor(uri);
-    if (!realMaps || !foreground || stopped || !uri || !folder) return;
-    realMaps.run(mapPlace(folder, uri), {
-      ...round,
-      deviceId,
-      wanted: async () => {
-        await lane; // la sincronización normal va primero
-        return exclusive(async () => repos().worlds.realMapIds());
-      },
-      onArrived: () => sync.revision++,
-    });
+    if (!foreground || stopped || !uri || !folder) return;
+    const place = mapPlace(folder, uri);
+    const about = { ...round, deviceId, onArrived: () => sync.revision++ };
+    const inTurn = async (fn) => {
+      await lane; // la sincronización normal va primero
+      return exclusive(async () => fn());
+    };
+    realMaps?.run(place, { ...about, wanted: () => inTurn(() => repos().worlds.realMapIds()) });
+    photos?.run(place, { ...about, wanted: () => inTurn(() => repos().markers.usedPhotos()) });
   }
 
   /** Anota el error y vuelve a intentar pronto, si la app sigue al frente. */
@@ -390,6 +394,7 @@ export function createPortSync({
       devices: uri ? sync.devices.map((d) => ({ ...d })) : [],
       joined: sync.joined.map((j) => ({ ...j })),
       ...((uri && realMaps?.status()) || { realMaps: null, realMapsError: null }),
+      ...((uri && photos?.status()) || { photos: null, photosError: null }),
     };
   }
 
@@ -411,7 +416,7 @@ export function createPortSync({
     if (!background || !conf.folder) return;
     clearTimeout(timers.write);
     timers.write = setTimeout(async () => {
-      if (await inLane(safeWrite)) passMaps(); // si se ligó un mapa real, sus datos salen ya
+      if (await inLane(safeWrite)) passFiles(); // si se ligó un mapa real o se puso una foto, salen ya
     }, timing.write);
     timers.write.unref?.();
   }
@@ -462,7 +467,7 @@ export function createPortSync({
 
     /** Escribe ya el archivo propio, si hace falta (al cerrar la app). Nunca falla. */
     flush: () => {
-      realMaps?.pause(); // que no compitan por la conexión
+      for (const m of movers) m.pause(); // que no compitan por la conexión
       clearTimeout(timers.write);
       return conf.folder ? inLane(safeWrite) : Promise.resolve();
     },
@@ -487,7 +492,7 @@ export function createPortSync({
     /** La app se fue al fondo: deja de revisar y escribe el archivo propio ya. */
     background() {
       foreground = false;
-      realMaps?.pause();
+      for (const m of movers) m.pause();
       clearTimers();
       if (!background) return Promise.resolve();
       return inLane(safeWrite);
@@ -497,7 +502,7 @@ export function createPortSync({
     stop() {
       background = false;
       stopped = true;
-      realMaps?.pause();
+      for (const m of movers) m.pause();
       clearTimers();
     },
 
