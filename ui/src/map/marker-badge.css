@@ -5,6 +5,8 @@
   box-sizing: border-box;
   display: inline-grid;
   place-items: center;
+  /* Una cara que no cabe se recorta en el marco, como en el pin. */
+  overflow: clip;
   border: 2px solid;
   border-color: color-mix(in srgb, #fff 40%, var(--marker-color, #f4b740)) color-mix(in srgb, #000 32%, var(--marker-color, #f4b740))
     color-mix(in srgb, #000 32%, var(--marker-color, #f4b740)) color-mix(in srgb, #fff 40%, var(--marker-color, #f4b740));

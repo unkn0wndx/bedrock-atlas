@@ -2,9 +2,9 @@
 // Son botones de opción nativos (escondidos): Tab entra al grupo y las flechas cambian.
 // "Automático" (null) usa el color y el ícono de la categoría (marker-style.mjs).
 
-import { useId } from 'react';
+import { Fragment, useId } from 'react';
 import { MarkerIconArt } from '../../map/MarkerBadge.jsx';
-import { MARKER_ICONS, MARKER_ICON_IDS } from '../../map/marker-icons.mjs';
+import { MARKER_ICONS, MARKER_ICON_GROUPS } from '../../map/marker-icons.mjs';
 import { MARKER_COLORS, markerColorHex, markerIconId } from '../../map/marker-style.mjs';
 import { currentLocale, t } from '../../../../core/i18n/index.mjs';
 
@@ -40,6 +40,8 @@ export function ColorPicker({ value, category, onChange, legend = t('Color') }) 
 }
 
 /**
+ * Los propios primero y después los de las estructuras y capas del mapa, con su título. Es un solo
+ * grupo de opciones: las flechas pasan de unos a otros.
  * @param {{ value: string|null, category: string, onChange: (icon: string|null) => void }} props
  */
 export function IconPicker({ value, category, onChange }) {
@@ -56,14 +58,19 @@ export function IconPicker({ value, category, onChange }) {
             {t('Automático')}
           </span>
         </label>
-        {MARKER_ICON_IDS().map((id) => (
-          <label key={id} className="marker-opt marker-opt-icon" title={MARKER_ICONS()[id].label}>
-            <input type="radio" className="map-sr-only" name={name} checked={value === id} onChange={() => onChange(id)} />
-            <span className="marker-opt-face">
-              <MarkerIconArt icon={id} size={32} />
-              <span className="map-sr-only">{MARKER_ICONS()[id].label}</span>
-            </span>
-          </label>
+        {MARKER_ICON_GROUPS().map((group) => (
+          <Fragment key={group.id}>
+            {group.label && <p className="marker-icons-title">{group.label}</p>}
+            {group.icons.map((id) => (
+              <label key={id} className="marker-opt marker-opt-icon" title={MARKER_ICONS()[id].label}>
+                <input type="radio" className="map-sr-only" name={name} checked={value === id} onChange={() => onChange(id)} />
+                <span className="marker-opt-face">
+                  <MarkerIconArt icon={id} size={32} />
+                  <span className="map-sr-only">{MARKER_ICONS()[id].label}</span>
+                </span>
+              </label>
+            ))}
+          </Fragment>
         ))}
       </div>
     </fieldset>

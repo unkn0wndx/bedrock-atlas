@@ -3,7 +3,7 @@
 // los botones y las listas la usan como imagen (PinImage.jsx); el lienzo (PinCanvas.jsx) y la foto
 // del mapa la pintan con drawPin. Así se ven igual en todos lados.
 
-import { gridOf, gridRuns, grayGrid, halfGrid, scaleGrid } from './pixel-art.mjs';
+import { gridRuns, grayGrid, pieceGrid } from './pixel-art.mjs';
 import { structureArt } from './pixel-icons.mjs';
 import { LruCache } from './tile-cache.mjs';
 
@@ -84,15 +84,6 @@ function countBadge(count) {
   return badge(DIGITS[0].map((_, y) => digits.map((d) => d[y]).join('.')), COUNT);
 }
 
-/** La pieza en pixeles de pantalla. De lejos, a la mitad (las caras, a dos tercios). */
-function body(type, far) {
-  const drawing = structureArt(type);
-  const grid = gridOf(drawing);
-  if (!far) return scaleGrid(grid, drawing.cell);
-  if (drawing.cell === 1) return halfGrid(grid);
-  return scaleGrid(grid, drawing.cell === 3 ? 2 : drawing.cell / 2);
-}
-
 function paste(out, grid, x0, y0) {
   grid.forEach((row, y) =>
     row.forEach((c, x) => {
@@ -146,7 +137,7 @@ export function pinGrid(look) {
   const status = STATUS_RING[look.status] ? look.status : 'unchecked';
   const side = far ? PIN_SIDE_FAR : PIN_SIDE;
   out = Array.from({ length: side }, () => Array(side).fill(null));
-  const piece = body(type, far);
+  const piece = pieceGrid(structureArt(type), far);
   paste(out, status === 'missing' ? grayGrid(piece) : piece, Math.floor((side - piece[0].length) / 2), Math.floor((side - piece.length) / 2));
 
   let solid = out.map((row) => row.map(Boolean));

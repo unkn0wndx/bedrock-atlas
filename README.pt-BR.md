@@ -62,7 +62,7 @@ Toque em uma estrutura e marque como **encontrada**, **completada**, **não exis
 
 ### Guarda os seus marcadores
 
-Sua base, depósitos, portais e fazendas, com notas e o que você guarda em cada lugar. Pesquise uma palavra, como "ferro", e o mapa leva você ao lugar onde ele está. Há doze cores e vinte ícones.
+Sua base, depósitos, portais e fazendas, com notas e o que você guarda em cada lugar. Pesquise uma palavra, como "ferro", e o mapa leva você ao lugar onde ele está. Há doze cores e vinte ícones, além dos de todas as estruturas do mapa.
 
 Cada marcador pode ter até três fotos: uma captura de tela, uma imagem da sua galeria ou, no Android, uma tirada na hora. O app guarda uma cópia mais leve, sem a localização, e você pode abri-la em tamanho grande.
 

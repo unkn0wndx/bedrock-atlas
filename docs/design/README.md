@@ -128,11 +128,12 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un f
 ## Mis marcadores: color e ícono
 
 - Cada marcador puede tener un **color** (12 de una paleta: ámbar, naranja, rojo, rosa, morado, índigo, azul, turquesa, verde, lima, café y blanco) y un **ícono** (20 en pixel art: casa, cofre, cama, puerta, portal, trigo, árbol, pico, espada, escudo, corazón, estrella, bandera, peligro, montaña, barco, vista, llave, gema y antorcha). Los íconos se dibujaron aquí, con las formas del juego; no son sus texturas.
+- También se puede elegir el ícono de **cualquier estructura** (las 28, hasta las que el motor no calcula, como la mazmorra), el del spawn y el de los chunks de slimes: son los mismos dibujos de los filtros, cada grupo con su título. Las caras (aldeano, saqueador, blaze, piglin, bruja) son un poco más grandes que el marco y se recortan en su orilla, sin taparla. Un tipo nuevo entra solo.
 - **Automático** (lo de siempre) usa lo de la categoría: todas en ámbar, con casa (Base), cofre (Almacén), portal (Portal), trigo (Granja) y bandera (Otro).
 - Se eligen en el diálogo del marcador (al crear y al editar), con una vista previa del pin arriba. El color también se cambia desde el panel del marcador.
 - Pin del mapa: un marco cuadrado de pixeles del color elegido con la punta abajo, en su bloque, y el ícono sobre un fondo oscuro teñido de ese color (`marker-pin.mjs`). Así se lee igual con cualquier color y sobre cualquier bioma. La etiqueta del pin elegido lleva una raya del mismo color.
 - Donde no cabe un pin (panel, búsqueda, listas de la zona, herramientas) va el mismo marco sin la punta.
-- Se guardan llaves estables (`"blue"`, `"chest"`), nunca colores ni dibujos. Una llave que esta versión no conoce (de una versión más nueva, por la sincronización) se ve como Automático, pero no se borra: el diálogo solo manda lo que cambiaste. El código está en `ui/src/map/marker-style.mjs`, `marker-icons.mjs` y `MarkerBadge.jsx`. Llaves nuevas, siempre al final; las que existen no se renombran.
+- Se guardan llaves estables (`"blue"`, `"chest"`, `"structure:village"`, `"layer:spawn"`), nunca colores ni dibujos. Una llave que esta versión no conoce (de una versión más nueva, por la sincronización) se ve como Automático, pero no se borra: el diálogo solo manda lo que cambiaste. El código está en `ui/src/map/marker-style.mjs`, `marker-icons.mjs` y `MarkerBadge.jsx`. Llaves propias nuevas, siempre al final; las que existen no se renombran.
 
 ## Menú del punto
 

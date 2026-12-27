@@ -407,6 +407,9 @@ export default {
   "Llave": "Chave",
   "Gema": "Gema",
   "Antorcha": "Tocha",
+  "Portal en ruinas del Nether": "Portal Arruinado do Nether",
+  "Spawn": "Spawn",
+  "En el mapa": "No mapa",
 
   // ui/src/map/marker-list.mjs
   "Más cerca de ti": "Mais perto de você",
@@ -723,7 +726,6 @@ export default {
   "El mapa real de este mundo todavía no está en este dispositivo.": "O mapa real deste mundo ainda não está neste dispositivo.",
   "El mapa real se agrega con la app de la PC y llega aquí solo, con la sincronización.": "O mapa real é adicionado com o app do PC e chega aqui sozinho, pela sincronização.",
   "El mapa real no se puede ver en la versión web, solo en la app de la PC y en la de Android.": "O mapa real não pode ser visto na versão web, só no app do PC e no do Android.",
-  "Spawn": "Spawn",
   "Acércate para verlos": "Aproxime para vê-los",
   "Con coordenadas": "Com coordenadas",
   "Deshacer": "Desfazer",
@@ -1112,7 +1114,6 @@ export default {
   "Ocultar todas": "Ocultar todas",
   "Buscando qué estructuras hay en esta dimensión…": "Procurando quais estruturas existem nesta dimensão…",
   "Acércate para verlas": "Aproxime para vê-las",
-  "En el mapa": "No mapa",
 
   // ui/src/screens/map/TargetPicker.jsx
   "Nada con “{text}” en el Nether.": "Nada com “{text}” no Nether.",

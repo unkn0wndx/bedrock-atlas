@@ -9,7 +9,7 @@ import { gridUrl } from './pixel-art.mjs';
 import { PixelImage } from './PixelImage.jsx';
 import './marker-badge.css';
 
-/** Ícono de marcador en pixel art (nítido en múltiplos de 16 px). */
+/** Ícono de marcador en pixel art (nítido en múltiplos de 16 px). Las caras de las estructuras se salen un poco. */
 export function MarkerIconArt({ icon, size = 16 }) {
   return <PixelImage drawing={(MARKER_ICONS()[icon] ?? MARKER_ICONS().flag).art} size={size} className="marker-icon" />;
 }
@@ -30,7 +30,7 @@ export function MarkerPinShape({ marker, tilt }) {
     <svg className="marker-pin-shape" width={b.width} height={b.height} viewBox={`${-b.tipX} ${-b.tipY} ${b.width} ${b.height}`} aria-hidden="true" focusable="false">
       <line x2={x} y2={y} stroke={PIN_OUTLINE} strokeWidth="5" strokeLinecap="round" />
       <line x2={x} y2={y} stroke={markerStyle(marker).color} strokeWidth="2.5" strokeLinecap="round" />
-      <image href={gridUrl(markerPinGrid(marker, { tip: false }))} x={x - half} y={y - half} width={b.fanSide} height={b.fanSide} />
+      <image href={gridUrl(markerPinGrid(marker, { tip: false, small: true }))} x={x - half} y={y - half} width={b.fanSide} height={b.fanSide} />
     </svg>
   );
 }

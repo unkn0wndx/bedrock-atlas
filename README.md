@@ -62,7 +62,7 @@ Tap a structure and mark it as **found**, **completed**, **missing** or **moved*
 
 ### Holds your own markers
 
-Your base, storage, portals and farms, with notes and a list of what you keep in each place. Search for a word, such as "iron", and the map takes you to the place where you keep it. There are twelve colors and twenty icons.
+Your base, storage, portals and farms, with notes and a list of what you keep in each place. Search for a word, such as "iron", and the map takes you to the place where you keep it. There are twelve colors and twenty icons, plus the ones for every structure on the map.
 
 Each marker can have up to three photos: a screenshot, a picture from your gallery or, on Android, one you take right there. The app keeps a lighter copy without its location, and you can open it large.
 

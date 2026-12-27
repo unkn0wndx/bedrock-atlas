@@ -142,6 +142,20 @@ export function halfGrid(grid) {
   return out;
 }
 
+/**
+ * Un dibujo en pixeles de pantalla, a su tamaño normal o, con `small`, a la mitad (las caras, a dos
+ * tercios: sus cuadritos de 3 px pasan a 2).
+ * @param {Art} drawing
+ * @param {boolean} [small]
+ * @returns {Grid}
+ */
+export function pieceGrid(drawing, small = false) {
+  const grid = gridOf(drawing);
+  if (!small) return scaleGrid(grid, drawing.cell);
+  if (drawing.cell === 1) return halfGrid(grid);
+  return scaleGrid(grid, drawing.cell === 3 ? 2 : drawing.cell / 2);
+}
+
 /** En gris y más apagado: lo que no existe. */
 export function grayGrid(grid) {
   return grid.map((row) =>

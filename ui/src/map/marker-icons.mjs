@@ -1,12 +1,19 @@
-// Los íconos de los marcadores, dibujados aquí (no son texturas del juego ni de otros mapas).
-// Mismo formato que pixel-icons.mjs: 16 filas de 16 letras con sus colores en orden, y el punto
-// transparente. Van dentro de un marco cuadrado del color que elige el usuario (marker-pin.mjs).
+// Los íconos de los marcadores. Van dentro de un marco cuadrado del color que elige el usuario
+// (marker-pin.mjs). Son de dos clases:
+// - Los propios, dibujados aquí (no son texturas del juego ni de otros mapas). Mismo formato que
+//   pixel-icons.mjs: 16 filas de 16 letras con sus colores en orden, y el punto transparente.
+// - Los del mapa: los mismos dibujos de las estructuras y capas de los filtros. Un tipo de
+//   estructura nuevo entra solo, con su nombre y su dibujo.
 //
-// La llave es lo que se guarda en el marcador (`icon`). No cambies una llave que ya
-// existe: los marcadores guardados la siguen usando. Para uno nuevo, agrégalo al final.
+// La llave es lo que se guarda en el marcador (`icon`, hasta 32 letras): "chest",
+// "structure:village", "layer:spawn". No cambies una llave que ya existe: los marcadores guardados
+// la siguen usando. Uno propio nuevo, agrégalo al final.
 
 import { perLanguage, t } from '../../../core/i18n/index.mjs';
 import { art } from './pixel-art.mjs';
+import { LAYER_PIXEL_ICONS, structureArt } from './pixel-icons.mjs';
+import { LAYER_GROUPS, typeInfo } from './structure-types.mjs';
+import { UI_ICONS } from './ui-icons.mjs';
 
 /** @type {Record<string, import('./pixel-art.mjs').Art>} */
 const ART = {
@@ -384,7 +391,7 @@ const ART = {
   ]),
 };
 
-export const MARKER_ICONS = perLanguage(() => ({
+const OWN = perLanguage(() => ({
   house: { label: t('Casa'), art: ART.house },
   chest: { label: t('Cofre'), art: ART.chest },
   bed: { label: t('Cama'), art: ART.bed },
@@ -407,8 +414,36 @@ export const MARKER_ICONS = perLanguage(() => ({
   torch: { label: t('Antorcha'), art: ART.torch },
 }));
 
+/** Las estructuras, en el orden de sus capas. También las que el motor no calcula: esas se marcan a mano. */
+const STRUCTURES = perLanguage(() =>
+  Object.fromEntries(
+    LAYER_GROUPS()
+      .flatMap((g) => g.types)
+      // En los filtros cada portal en ruinas sale en su dimensión; aquí salen juntos.
+      .map((type) => [`structure:${type}`, { label: type === 'ruined_portal_nether' ? t('Portal en ruinas del Nether') : typeInfo(type).label, art: structureArt(type) }]),
+  ),
+);
+
+const LAYERS = perLanguage(() => ({
+  'layer:spawn': { label: t('Spawn'), art: UI_ICONS.spawn },
+  'layer:slime_chunks': { label: t('Chunks de slimes'), art: LAYER_PIXEL_ICONS.slime_chunks },
+}));
+
+/** Todos, por su llave. @type {() => Record<string, { label: string, art: import('./pixel-art.mjs').Art }>} */
+export const MARKER_ICONS = perLanguage(() => ({ ...OWN(), ...STRUCTURES(), ...LAYERS() }));
+
 /** Llaves de los íconos, en el orden en que salen para elegir. */
 export const MARKER_ICON_IDS = perLanguage(() => Object.freeze(Object.keys(MARKER_ICONS())));
+
+/**
+ * Los mismos, por grupos, como salen para elegir. Los propios van primero y sin título.
+ * @type {() => { id: string, label: string|null, icons: string[] }[]}
+ */
+export const MARKER_ICON_GROUPS = perLanguage(() => [
+  { id: 'own', label: null, icons: Object.keys(OWN()) },
+  { id: 'structures', label: t('Estructuras'), icons: Object.keys(STRUCTURES()) },
+  { id: 'layers', label: t('En el mapa'), icons: Object.keys(LAYERS()) },
+]);
 
 export function isMarkerIcon(id) {
   return typeof id === 'string' && Object.hasOwn(MARKER_ICONS(), id);

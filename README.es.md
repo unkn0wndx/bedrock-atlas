@@ -62,7 +62,7 @@ Toca una estructura y márcala como **encontrada**, **completada**, **no existe*
 
 ### Guarda tus propios marcadores
 
-Tu base, almacenes, portales y granjas, con notas y lo que guardas en cada lugar. Busca una palabra, como "hierro", y el mapa te lleva al lugar donde lo tienes. Hay doce colores y veinte íconos.
+Tu base, almacenes, portales y granjas, con notas y lo que guardas en cada lugar. Busca una palabra, como "hierro", y el mapa te lleva al lugar donde lo tienes. Hay doce colores y veinte íconos, además de los de todas las estructuras del mapa.
 
 Cada marcador puede llevar hasta tres fotos: una captura de pantalla, una imagen de tu galería o, en Android, una que tomes ahí mismo. La app guarda una copia más ligera, sin su ubicación, y la puedes abrir en grande.
 

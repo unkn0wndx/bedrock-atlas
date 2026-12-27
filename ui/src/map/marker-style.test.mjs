@@ -52,6 +52,7 @@ test('el color elegido manda; lo vacío o desconocido cae en el de la categoría
 
 test('el ícono elegido manda; lo vacío o desconocido cae en el de la categoría', () => {
   assert.equal(markerIconId('sword', 'base'), 'sword');
+  assert.equal(markerIconId('structure:stronghold', 'base'), 'structure:stronghold');
   assert.equal(markerIconId(null, 'base'), 'house');
   assert.equal(markerIconId(null, 'storage'), 'chest');
   assert.equal(markerIconId(null, 'portal'), 'portal');

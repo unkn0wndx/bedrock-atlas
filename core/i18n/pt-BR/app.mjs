@@ -231,6 +231,9 @@ export default {
   // ui/src/map/map-tools.mjs
   "Compartir este lugar": "Compartilhar este lugar",
 
+  // ui/src/map/marker-icons.mjs
+  "Chunks de slimes": "Chunks de slime",
+
   // ui/src/map/measure.mjs
   "En la superficie": "Na Superfície",
 
@@ -292,9 +295,6 @@ export default {
   // ui/src/screens/HomeScreen.jsx
   "¿Qué quieres hacer?": "O que você quer fazer?",
   "No se pudieron leer tus marcas y marcadores: {error}": "Não foi possível ler suas marcações e marcadores: {error}",
-
-  // ui/src/screens/MapScreen.jsx
-  "Chunks de slimes": "Chunks de slime",
 
   // ui/src/screens/SettingsScreen.jsx
   "Oscuro": "Escuro",

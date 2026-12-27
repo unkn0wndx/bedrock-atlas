@@ -62,7 +62,7 @@ Touchez une structure et marquez-la comme **trouvée**, **terminée**, **inexist
 
 ### Conserve vos propres repères
 
-Votre base, vos réserves, vos portails et vos fermes, avec des notes et ce que vous rangez à chaque endroit. Cherchez un mot, comme « fer », et la carte vous emmène là où vous l'avez rangé. Il y a douze couleurs et vingt icônes.
+Votre base, vos réserves, vos portails et vos fermes, avec des notes et ce que vous rangez à chaque endroit. Cherchez un mot, comme « fer », et la carte vous emmène là où vous l'avez rangé. Il y a douze couleurs et vingt icônes, en plus de celles de toutes les structures de la carte.
 
 Chaque repère peut avoir jusqu'à trois photos : une capture d'écran, une image de votre galerie ou, sur Android, une photo prise sur le moment. L'application garde une copie plus légère, sans sa position, et vous pouvez l'ouvrir en grand.
 

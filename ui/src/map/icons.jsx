@@ -47,5 +47,5 @@ const LAYER_MARKER = { category: 'base' };
 
 /** Un pin como los tuyos: la capa "Mis marcadores". */
 export function MarkerShape() {
-  return <GridImage grid={markerPinGrid(LAYER_MARKER)} size={24} />;
+  return <GridImage grid={markerPinGrid(LAYER_MARKER, { small: true })} size={24} />;
 }

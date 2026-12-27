@@ -164,7 +164,7 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {number|null} y
  * @property {number} z
  * @property {string|null} color        Llave de un color ("blue") o "#RRGGBB"; null = el de la categoría.
- * @property {string|null} icon         Llave de un ícono ("chest"); null = el de la categoría.
+ * @property {string|null} icon         Llave de un ícono ("chest", "structure:village"); null = el de la categoría.
  *   Una llave que la interfaz no conoce se dibuja como null, pero se guarda, exporta y
  *   sincroniza tal cual (ui/src/map/marker-style.mjs).
  * @property {string|null} note

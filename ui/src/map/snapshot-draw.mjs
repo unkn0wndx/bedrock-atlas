@@ -1,7 +1,7 @@
 // Dibujo en la foto del mapa (canvas 2D) de lo que en pantalla es HTML: los pines de
 // los marcadores con su color e ícono y la ruta de "Medir" con sus etiquetas.
 
-import { FRAME_GRID, PIN_ROWS, markerPinGrid } from './marker-pin.mjs';
+import { markerPinGrid } from './marker-pin.mjs';
 import { PIN_BOX, PIN_OUTLINE, markerStyle, pinCenter } from './marker-style.mjs';
 import { formatBlocks } from './measure.mjs';
 import { drawGrid } from './pin-sprites.mjs';
@@ -15,7 +15,7 @@ export function drawMarkerPin(ctx, x, y, marker, tilt) {
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
   if (tilt === undefined) {
-    drawGrid(ctx, markerPinGrid(marker), 0, 0, { cell: PIN_BOX.width / FRAME_GRID, originY: PIN_ROWS });
+    drawGrid(ctx, markerPinGrid(marker), 0, 0, { originX: PIN_BOX.tipX, originY: PIN_BOX.tipY });
   } else {
     // En abanico: un tallo desde el bloque y el marco más chico en la otra punta.
     const c = pinCenter(tilt);
@@ -28,7 +28,7 @@ export function drawMarkerPin(ctx, x, y, marker, tilt) {
       ctx.lineWidth = width;
       ctx.stroke();
     }
-    drawGrid(ctx, markerPinGrid(marker, { tip: false }), c.x, c.y);
+    drawGrid(ctx, markerPinGrid(marker, { tip: false, small: true }), c.x, c.y);
   }
   ctx.restore();
 }
