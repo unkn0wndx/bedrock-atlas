@@ -10,6 +10,7 @@
 // dibujar toda la pantalla. Afuera se avisa con onViewChange, como mucho cada 200 ms.
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { DIM_COLOR, biomeInCell, dimPixels } from './biome-cells.mjs';
 import { BIOMES, biomeLabel, shownBiome } from './biomes.mjs';
 import { isDoubleTap, movedBeyond, pinchFrame, pinchStep } from './gestures.mjs';
@@ -301,7 +302,9 @@ export default function MapView({
       setSize((s) => (s.width === next.width && s.height === next.height ? s : next));
     };
     measure();
-    const ro = new ResizeObserver(measure);
+    // Se redibuja antes de que se pinte la pantalla: si no, por un cuadro el lienzo de antes se vería
+    // estirado al ancho nuevo y los íconos corridos.
+    const ro = new ResizeObserver(() => flushSync(measure));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);

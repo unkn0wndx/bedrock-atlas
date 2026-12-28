@@ -13,8 +13,9 @@ export function useMapCamera(mapRef, bodyRef, layout) {
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
   return useMemo(() => {
-    // El mapa tarda dos cuadros en medirse otra vez cuando se abre el panel de al lado. Si antes de
-    // eso se pide otro movimiento, solo cuenta el último: los dos juntos dejarían la vista en otro lado.
+    // El mapa se mide otra vez al final del cuadro en que se abre el panel de al lado: se espera al que
+    // sigue. Si antes de eso se pide otro movimiento, solo cuenta el último: los dos juntos dejarían la
+    // vista en otro lado.
     let pending = 0;
     const cancel = () => cancelAnimationFrame(pending);
     const afterResize = (fn) => {

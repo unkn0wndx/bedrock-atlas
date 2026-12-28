@@ -3,7 +3,8 @@
 //
 //   1. Sin mundos: window.atlas responde, cada pantalla se dibuja y el motor compila en la ventana.
 //   2. Con un mundo: el mapa se dibuja (biomas y estructuras), se marca una como encontrada y queda
-//      guardada, y las pantallas se vuelven a recorrer.
+//      guardada, y las pantallas se vuelven a recorrer. Al esconder el panel de al lado, el mapa se
+//      redibuja en el mismo cuadro: si no, se ve un parpadeo.
 //   3. Ctrl + y Ctrl 0 cambian el tamaño de la app.
 //
 // Cualquier error de consola la hace fallar. Busca las cosas por sus atributos (data-screen, data-pin,
@@ -44,8 +45,8 @@ export async function runSmokeChecks(win, url, { wasmUrl }) {
     result.screensWithWorld = screens;
     result.zoom = await smokeZoom(contents);
 
-    const { tiles, structure, mark } = result.map;
-    result.ok = tiles && !!structure && mark?.status === 'found' && screensOk(screens) && result.zoom.ok && consoleErrors.length === 0;
+    const { tiles, resize, structure, mark } = result.map;
+    result.ok = tiles && resize?.ok && !!structure && mark?.status === 'found' && screensOk(screens) && result.zoom.ok && consoleErrors.length === 0;
   } catch (err) {
     result.error = err?.message || String(err);
   }
@@ -141,6 +142,23 @@ async function smokeMap() {
   };
   const tiles = !!(await until(painted, 20_000));
 
+  // Lo que mide el lienzo justo antes de pintarse, al cambiar el ancho del mapa (MapView.jsx).
+  const section = document.querySelector('.map-section');
+  const canvas = section?.querySelector('canvas.map-canvas');
+  const toggle = document.querySelector('[data-spot="map-panel"]');
+  const sizes = [];
+  const observer = new ResizeObserver(() => sizes.push({ map: Math.round(section.getBoundingClientRect().width * devicePixelRatio), canvas: canvas.width }));
+  if (section && toggle) {
+    observer.observe(section);
+    for (const times of [2, 3]) {
+      await until(() => sizes.length >= times - 1, 5000);
+      toggle.click(); // lo esconde y lo vuelve a mostrar
+      await until(() => sizes.length >= times, 5000);
+    }
+    observer.disconnect();
+  }
+  const resize = { sizes, ok: sizes.length >= 3 && sizes.every((s) => Math.abs(s.map - s.canvas) <= 1) };
+
   // Con muchas a la vista, las estructuras van en un lienzo o en grupos: se acerca hasta tener una como botón.
   let clicks = 0;
   const pin = await until(
@@ -154,12 +172,12 @@ async function smokeMap() {
     20_000,
     1000,
   );
-  if (!pin) return { tiles, structure: null, mark: null };
+  if (!pin) return { tiles, resize, structure: null, mark: null };
   const structure = { id: pin.dataset.pin, x: Number(pin.dataset.x), z: Number(pin.dataset.z) };
   pin.click();
   const found = await until(() => document.querySelector('button[data-status="found"]:not(:disabled)'), 5000);
   found?.click();
   const [world] = await window.atlas.worlds.list();
   const mark = await until(async () => (await window.atlas.marks.list(world.id, 'overworld')).find((m) => m.predX === structure.x && m.predZ === structure.z), 5000);
-  return { tiles, structure, mark: mark && { type: mark.type, status: mark.status, genVersion: mark.genVersion } };
+  return { tiles, resize, structure, mark: mark && { type: mark.type, status: mark.status, genVersion: mark.genVersion } };
 }
