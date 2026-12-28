@@ -23,10 +23,12 @@ import {
   parseFilterViews,
   putBackView,
   removeView,
+  restoreBuiltIn,
   serializeFilterViews,
   settingsMatch,
   viewSettings,
   withActive,
+  withoutView,
 } from '../../map/filter-views.mjs';
 import { readStorage, writeStorage } from './storage.js';
 import { t } from '../../../../core/i18n/index.mjs';
@@ -40,7 +42,7 @@ import { t } from '../../../../core/i18n/index.mjs';
  *   real: boolean,
  *   typeChoices: ReturnType<typeof import('./use-map-filters.js').useTypeChoices>,
  *   statusFilter: ReturnType<typeof import('./use-map-filters.js').useStatusFilter>,
- *   layers: { markers: boolean, spawn: boolean, grid: boolean },
+ *   layers: import('./use-map-filters.js').MapLayers,
  *   onLayers: (layers: object) => void,
  *   slimes: { on: boolean, show: (on: boolean|null) => void },
  *   style: { now: object, show: (patch: object|null) => void },
@@ -125,10 +127,11 @@ export function useFilterViews({ settings, real, typeChoices, statusFilter, laye
     onNotice(t('Vista «{name}» actualizada', { name: old.name }), () => setStore((s) => changeView(s, old.id, old)));
   };
 
-  /** @param {FilterView} old */
+  /** Borra una de las tuyas; una de la app solo sale de la lista. @param {FilterView} old */
   const remove = (old) => {
     setStore((s) => removeView(s, old.id));
-    onNotice(t('Vista «{name}» borrada', { name: old.name }), () => setStore((s) => putBackView(s, store, old.id)));
+    const said = old.builtIn ? t('Vista «{name}» quitada de la lista', { name: old.name }) : t('Vista «{name}» borrada', { name: old.name });
+    onNotice(said, () => setStore((s) => putBackView(s, store, old.id)));
   };
 
   return {
@@ -137,9 +140,14 @@ export function useFilterViews({ settings, real, typeChoices, statusFilter, laye
     view,
     changed,
     apply,
+    /** Sin ninguna vista: nada cambia en el mapa. */
+    leave: () => setStore(withoutView),
     create,
     update,
     remove,
+    /** true si quitaste de la lista alguna de la app. */
+    anyGone: Boolean(store.gone),
+    restore: () => setStore((s) => restoreBuiltIn(s)),
     rename: (id, name) => setStore((s) => changeView(s, id, { name })),
     move: (id, step) => setStore((s) => moveView(s, id, step)),
     problem: (name, id) => nameProblem(name, store, id),

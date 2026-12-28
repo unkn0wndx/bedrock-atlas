@@ -25,12 +25,14 @@ import {
   parseFilterViews,
   putBackView,
   removeView,
+  restoreBuiltIn,
   serializeFilterViews,
   settingsMatch,
   shownTypes,
   viewSettings,
   viewSummary,
   withActive,
+  withoutView,
 } from './filter-views.mjs';
 import { onlyUnchecked } from './marks.mjs';
 import { STRUCTURE_TYPES } from './structure-types.mjs';
@@ -222,12 +224,57 @@ test('ordenar, renombrar, borrar y deshacer', () => {
   assert.equal(moveView(store, 'app-main', 1), store);
   assert.equal(findView(changeView(store, 'b', { name: 'Otra', id: 'z' }), 'b').name, 'Otra');
   const without = removeView(store, 'b');
-  assert.deepEqual([ids(without), without.active], ['ac', null]);
+  assert.deepEqual([ids(without), without.active, without.free], ['ac', null, true], 'era la puesta: sigues sin vista');
   assert.deepEqual(putBackView(without, store, 'b'), store);
   // Si mientras tanto se puso otra, esa sigue puesta… salvo que la borrada fuera la puesta.
   assert.equal(putBackView(withActive(removeView(store, 'a'), 'c'), store, 'a').active, 'c');
   assert.equal(putBackView(store, store, 'b'), store, 'ya está: no se repite');
   assert.deepEqual(allViews(store).map((v) => v.id).slice(0, 4), ['a', 'b', 'c', 'app-main']);
+});
+
+test('las de la app se quitan de la lista y se regresan, sin perder las tuyas', () => {
+  const ids = (s) => allViews(s).map((v) => v.id);
+  const store = { active: 'app-loot', views: [own('a')] };
+  const without = removeView(store, 'app-loot');
+  assert.deepEqual([without.active, without.gone], [null, ['app-loot']]);
+  assert.deepEqual(ids(without), ['a', 'app-main', 'app-all', 'app-left', 'app-trade']);
+  assert.deepEqual(removeView(without, 'app-loot').gone, ['app-loot'], 'no se repite');
+  assert.deepEqual(putBackView(without, store, 'app-loot'), store, 'deshacer');
+  // Lo demás que se hace con las tuyas no las regresa.
+  const both = removeView(without, 'app-all');
+  for (const s of [addView(both, own('b')), removeView(both, 'a'), moveView(both, 'a', 1), changeView(both, 'a', { name: 'Otra' }), withActive(both, 'a'), putBackView(removeView(both, 'a'), both, 'a')]) assert.deepEqual(s.gone, ['app-loot', 'app-all']);
+  assert.deepEqual(putBackView(both, without, 'app-all').gone, ['app-loot'], 'deshacer solo regresa la última');
+  assert.deepEqual(restoreBuiltIn(both), { active: null, free: true, views: [own('a')] });
+  // Se guarda, y lo que no se entiende se ignora.
+  assert.deepEqual(parseFilterViews(serializeFilterViews(both)).gone, ['app-all', 'app-loot']);
+  assert.deepEqual(parseFilterViews('{"active":"app-loot","gone":["app-loot","otra",3]}'), { active: null, views: [], gone: ['app-loot'] });
+  assert.equal('gone' in parseFilterViews('{"gone":"app-loot"}'), false);
+  // Su nombre queda libre, y ya no se reconoce sola.
+  assert.equal(nameProblem('Botín', without), null);
+  assert.equal(currentView(removeView(NO_VIEWS, 'app-main'), fresh()).view, null);
+  // Sin ninguna, la lista queda vacía.
+  const none = BUILT_IN_VIEWS().reduce((s, v) => removeView(s, v.id), NO_VIEWS);
+  assert.deepEqual(allViews(none), []);
+});
+
+test('se puede seguir sin vista, y nada se pone solo ni dice que cambió', () => {
+  const store = withoutView({ active: 'app-main', views: [own('a')] });
+  for (const state of [fresh(), fresh({ choices: { village: false } })]) assert.deepEqual(currentView(store, state), { view: null, changed: false });
+  assert.deepEqual(parseFilterViews(serializeFilterViews(store)), store, 'se recuerda');
+  assert.deepEqual(withActive(store, 'a'), { active: 'a', views: [own('a')] }, 'poner una lo quita');
+  assert.equal('free' in addView(store, own('b')), false, 'guardar una la deja puesta');
+  assert.equal('free' in parseFilterViews('{"active":"app-loot","free":true}'), false);
+});
+
+test('«Mis estructuras» va en las vistas nuevas; las de la app y las de antes no la tocan', () => {
+  const on = fresh({ layers: { ...DEFAULT_MAP_LAYERS, mine: true } });
+  for (const view of BUILT_IN_VIEWS()) assert.equal(put(view, on).layers.mine, true, view.id);
+  const [old] = parseFilterViews('{"views":[{"id":"a","name":"De antes","layers":{"markers":true,"spawn":true,"grid":false}}]}').views;
+  assert.equal(put(old, on).layers.mine, true);
+  assert.ok(matchesView(old, put(old, on)));
+  const mine = captureView(on, { id: 'b', name: 'Con las mías' });
+  assert.equal(put(mine, fresh()).layers.mine, true);
+  assert.equal(matchesView(mine, fresh()), false);
 });
 
 test('un nombre no puede faltar ni repetirse', () => {

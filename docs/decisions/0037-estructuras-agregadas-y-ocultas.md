@@ -30,6 +30,12 @@ También faltaba quitar de la vista algo que estorba sin borrarlo, y poder ver e
 
 - Filtros tiene la sección "Estado", con los seis. "Oculto" empieza apagado y va por su cuenta: "Todos los estados" no lo prende, y tenerlo apagado no cuenta como un filtro puesto.
 
+**«Mis estructuras»: las tuyas, aunque su tipo esté apagado** (2026-12-28)
+
+- Apagar un tipo apagaba también las que ya tenían una marca. Con los poco confiables era peor: agregabas un lago de lava, la app prendía todos los calculados, y al volver al mapa se apagaban junto con el tuyo.
+- Es una capa más de Filtros (`layers.mine`), apagada al principio para no cambiarle el mapa a nadie. Lo que calcula el motor sigue apagado, y los estados se respetan.
+- **Al agregar una, o al ir a una que ya tiene tu marca, se prende esta capa y no el tipo.** Es lo mismo que ya hacía «Mis marcadores».
+
 **Entre versiones de la app**
 
 - Migración 7: `structure_mark.added` y `marker.hidden`. La columna `status` pierde la lista de valores permitidos, que ya solo vive en `STRUCTURE_STATUS` del contrato.

@@ -47,6 +47,7 @@ import { nearestStart } from '../map/nearest-tool.mjs';
 import { addPicks, pickedKeys, seenItems, seenRect, setDrag, togglePicks } from '../map/pick-tool.mjs';
 import { stylesFor } from '../map/map-style.mjs';
 import { portalsPartlySavedNotice, portalsRemovedNotice, portalsSavedNotice } from '../map/nether-tool.mjs';
+import { PinImage } from '../map/PinImage.jsx';
 import { LAYER_PIXEL_ICONS } from '../map/pixel-icons.mjs';
 import { leftoverOf, pastedNotice, pastedUndoneNotice, rememberLeftover } from '../map/paste-list.mjs';
 import { portalsOf } from '../map/portals-tool.mjs';
@@ -385,9 +386,9 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
 
   const bpp = viewInfo?.bpp ?? DEFAULT_BPP;
   const active = useMemo(() => {
-    const types = activeTypesFor(typesHere, enabled, bpp);
+    const types = activeTypesFor(typesHere, enabled, bpp, layers.mine);
     return onlyMarked ? { ...types, predicted: NO_TYPES, farTypes: NO_TYPES, tooFar: false } : types;
-  }, [typesHere, enabled, bpp, onlyMarked]);
+  }, [typesHere, enabled, bpp, layers.mine, onlyMarked]);
   const onStructuresError = useCallback(
     (err, retry) =>
       fail('structures', t('No se pudieron calcular las estructuras de una parte del mapa'), err, () => {
@@ -818,8 +819,9 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     if (!(await data.clearMark(item)) || !before) return;
     await data.saveMark({ ...item, mark: null }, markFields(before));
   };
-  const showStructure = (item, status) => {
-    showType(item.type);
+  /** marked: ya tiene tu marca. */
+  const showStructure = (item, status, marked = true) => {
+    (marked ? showMine : showType)(item.type);
     statusFilter.onShow(status);
     focusItem(item);
   };
@@ -839,7 +841,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     setStructureDialog(null);
     if (!ok) return;
     const status = patch.status ?? item.status;
-    showStructure(item, status);
+    showStructure(item, status, Boolean(item.mark) || Object.keys(patch).length > 0);
     setNotice(t('{structure}: {status}', { structure: typeInfo(item.type).label, status: statusLabel(status) }), Object.keys(patch).length ? () => putBack(item, item.mark) : null);
   };
   const removeStructure = async (item) => {
@@ -1091,6 +1093,10 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   const showType = (type) => {
     if (!typeChoices.isOn(type)) typeChoices.set(type, true);
   };
+  /** Para ver una que ya tiene tu marca no se prende su tipo, que traería todas las calculadas. */
+  const showMine = (type) => {
+    if (!typeChoices.isOn(type)) setLayer('mine', true);
+  };
 
   // Un marcador o una nota de la búsqueda puede estar en otra dimensión: se elige cuando llegan
   // sus datos. Si su tipo o su estado estaba oculto en los filtros, se vuelve a mostrar.
@@ -1108,7 +1114,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     const m = [...marks.values()].find((k) => (type == null || k.type === type) && ((k.predX === x && k.predZ === z) || (k.realX === x && k.realZ === z)));
     if (!m) return;
     const key = markKey(m.type, m.predX, m.predZ);
-    showType(m.type);
+    showMine(m.type);
     statusFilter.onShow(m.status);
     select({ kind: 'structure', key, item: toItem(m.type, m.predX, m.predZ, m, orphanKeys.has(key)) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1198,8 +1204,10 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
         const zoom = Math.min(bpp, PLACE_BPP);
         if (type && isKnownType(type)) {
           const mark = marks.get(markKey(type, x, z)) ?? null;
-          showType(type);
-          if (mark) statusFilter.onShow(mark.status);
+          if (mark) {
+            showMine(type);
+            statusFilter.onShow(mark.status);
+          } else showType(type);
           const item = toItem(type, x, z, mark);
           select({ kind: 'structure', key: item.key, item });
           camera.centerOn(item.x, item.z, zoom);
@@ -1211,6 +1219,9 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
         break;
       case 'structure':
         setStructureDialog({ ...centerOfView(), y: null, atCenter: true });
+        break;
+      case 'companion':
+        openCompanion();
         break;
       case 'paste-list':
         openPasteList(asked.text);
@@ -1253,6 +1264,12 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     }
   }
 
+  /** La ventana compañera (ADR 0039). Sale en una orilla de la pantalla: el aviso dice que ya está. */
+  async function openCompanion() {
+    const opened = await attempt('companion', t('No se pudo abrir la ventana compañera'), () => atlas.companion.open());
+    if (opened) setNotice(t('La ventana compañera ya está abierta, siempre encima. Arrástrala a donde no estorbe.'));
+  }
+
   /** Lo que explica una ficha: aquí mismo si es del mapa; si solo se lee, su página. */
   function openCard(feature) {
     const { screen, page, intent: does } = feature.open;
@@ -1275,7 +1292,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   const readPlayer = useMemo(() => (canReadPlayer ? () => atlas.worlds.player(world.id) : null), [canReadPlayer, world.id]);
 
   /** Con qué se cuenta lo que hay dentro de una zona (use-zone-contents.js). */
-  const zoneContents = { client, world: worldArg, dim, typesHere, enabled, onlyMarked, marks, orphanKeys, hidden: statusFilter.hidden, markers: visibleMarkers };
+  const zoneContents = { client, world: worldArg, dim, typesHere, enabled, mine: layers.mine, onlyMarked, marks, orphanKeys, hidden: statusFilter.hidden, markers: visibleMarkers };
 
   /** Lo que tapa el panel de abajo. */
   const covered = layout === 'sheet' && sheet !== 'peek' ? SHEET_HALF_SHOWN : 0;
@@ -1355,6 +1372,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   // Capas que no son estructuras, en el mismo panel de filtros.
   const filterExtras = [
     { key: 'markers', label: t('Mis marcadores'), on: layers.markers, icon: <MarkerShape width={22} height={26} />, hint: markers.some((m) => m.area) ? t('Con tus zonas') : null, onToggle: () => setLayer('markers') },
+    { key: 'mine', label: t('Mis estructuras'), on: layers.mine, icon: <PinImage look={{ type: 'village', status: 'found' }} size={32} />, hint: t('Aunque su tipo esté apagado'), title: t('Las que marcaste o agregaste se ven aunque apagues su tipo'), onToggle: () => setLayer('mine') },
     ...(custom && dim !== 'end'
       ? []
       : [{ key: 'spawn', label: dim === 'end' ? t('Centro del End') : t('Spawn'), on: layers.spawn, icon: <Icon name="spawn" size={24} />, onToggle: () => setLayer('spawn') }]),

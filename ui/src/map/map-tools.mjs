@@ -255,17 +255,19 @@ const inGroups = (items) => menuGroups(items).flatMap((g) => g.items);
 
 const deathItem = () => ({ id: 'death', label: t('Morí aquí'), icon: 'skull', group: /** @type {const} */ ('note') });
 
-/** Las opciones de los menús que no son una herramienta: abren un diálogo (map-intent.mjs, mismo nombre). */
-export const DIALOG_ITEMS = Object.freeze(['death', 'structure']);
+/** Las opciones de los menús que no son una herramienta: abren un diálogo u otra ventana (map-intent.mjs, mismo nombre). */
+export const DIALOG_ITEMS = Object.freeze(['death', 'structure', 'companion']);
 
 /**
  * Lo que sale en el botón "Herramientas": las que sirven aquí, "Morí aquí" y agregar una estructura que
- * el mapa no trae.
+ * el mapa no trae. Donde existe, junto a «Estoy aquí» va la ventana compañera.
  * @param {Dim} dim
+ * @param {{ companion?: boolean }} [can]  lo que hay en esta plataforma
  * @returns {MenuItem[]}
  */
-export function toolMenuItems(dim) {
+export function toolMenuItems(dim, { companion = false } = {}) {
   const tools = toolsForDim(dim).map(({ id, label, icon, group }) => ({ id, label, icon, group }));
+  if (companion) tools.splice(tools.findIndex((tool) => tool.id === 'here') + 1, 0, { id: 'companion', label: t('Ventana compañera'), icon: 'monitor', group: 'move' });
   return inGroups([...tools, { id: 'structure', label: t('Agregar estructura'), icon: 'structure', group: 'note' }, deathItem()]);
 }
 

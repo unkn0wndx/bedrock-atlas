@@ -26,20 +26,22 @@ const TYPE_LIST_LIMIT = 20;
 function TypeRow({ type, label, count, on, open, onToggleOpen, onToggleVisible, items, from, selectedKey, onPick }) {
   const listId = useId();
   const eyeLabel = on ? t('Ocultar en el mapa: {label}', { label }) : t('Mostrar en el mapa: {label}', { label });
-  const listed = on && open ? visibleOfType(items, type, from) : [];
+  // Con «Mis estructuras», de un tipo apagado siguen a la vista las que marcaste.
+  const seen = on || count > 0;
+  const listed = seen && open ? visibleOfType(items, type, from) : [];
   return (
-    <li className="map-type" data-off={on ? undefined : 'true'}>
+    <li className="map-type" data-off={seen ? undefined : 'true'}>
       <div className="map-type-row">
-        <button type="button" className="map-type-main" aria-expanded={on && open} aria-controls={listed.length ? listId : undefined} disabled={!on || count === 0} onClick={onToggleOpen}>
+        <button type="button" className="map-type-main" aria-expanded={seen && open} aria-controls={listed.length ? listId : undefined} disabled={count === 0} onClick={onToggleOpen}>
           <span className="map-toggle-icon" aria-hidden="true">
             <StructureIcon type={type} size={32} />
           </span>
           <span className="map-toggle-text">
             <span className="map-toggle-label">{label}</span>
-            {!on && <span className="map-toggle-hint">{t('Oculto en el mapa')}</span>}
+            {!on && <span className="map-toggle-hint">{seen ? t('Solo las que marcaste') : t('Oculto en el mapa')}</span>}
           </span>
-          {on && <span className="map-toggle-count">{count}</span>}
-          {on && count > 0 && (
+          {seen && <span className="map-toggle-count">{count}</span>}
+          {count > 0 && (
             <span className="map-type-chevron" aria-hidden="true">
               <Icon name="down" size={16} />
             </span>
@@ -132,7 +134,7 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
   }
   rows.sort((a, b) => b.sortCount - a.sortCount || compareText(a.label, b.label));
 
-  const hidden = typeFilter ? typeFilter.types.filter((type) => !enabled.has(type) && !kept.has(type)) : [];
+  const hidden = typeFilter ? typeFilter.types.filter((type) => !enabled.has(type) && !kept.has(type) && !counts.has(type)) : [];
   const far = typeFilter ? typeFilter.types.filter((type) => typeFilter.farTypes.has(type)) : [];
   const categories = countByCategory(markers);
   const onlyMarked = Boolean(typeFilter?.onlyMarked);

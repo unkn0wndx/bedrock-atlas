@@ -5,8 +5,8 @@
 //   Nunca un lugar ni un acercamiento.
 // - Los tipos van como en type-filter.mjs: solo lo que se eligió. Un tipo nuevo del motor sale con su
 //   valor por defecto también en una vista vieja, y uno que ya no existe no estorba.
-// - Las de la app no se cambian ni se borran. No dicen nada del estilo ni de la cuadrícula: eso es
-//   gusto de cada quien y se queda como esté.
+// - Las de la app no se cambian. Se pueden quitar de la lista (`gone`) y regresar. No dicen nada del
+//   estilo ni de la cuadrícula: eso es gusto de cada quien y se queda como esté.
 // - Una vista "cambió" cuando volver a ponerla haría algo. Así, una con mapa real no sale cambiada
 //   en un mundo que no lo tiene.
 
@@ -49,8 +49,10 @@ export const VIEW_NAME_MAX = 30;
  * @property {{ showTerrain?: boolean, showRealMap?: boolean, showSlimeChunks?: boolean, showUnreliable?: boolean }|null} settings
  * @property {boolean} real  este mundo tiene mapa real
  *
- * @typedef {{ active: string|null, views: FilterView[], changed?: boolean }} ViewStore
- *   active: la última que se puso. changed: si había cambiado la última vez que se guardó
+ * @typedef {{ active: string|null, views: FilterView[], changed?: boolean, gone?: string[], free?: true }} ViewStore
+ *   active: la última que se puso. changed: si había cambiado la última vez que se guardó. gone: las de
+ *   la app que quitaste de la lista; si no hay, no va. free: elegiste seguir sin vista, así que no se
+ *   reconoce ninguna aunque lo que se ve sea igual
  */
 
 // --- Las de la app ----------------------------------------------------------------------------
@@ -134,8 +136,8 @@ export const BUILT_IN_VIEWS = perLanguage(() =>
 
 const isBuiltIn = (id) => BUILT_IN_VIEWS().some((v) => v.id === id);
 
-/** Todas, en el orden en que salen: las tuyas primero. @param {ViewStore} store */
-export const allViews = (store) => [...store.views, ...BUILT_IN_VIEWS()];
+/** Las que salen en la lista, en su orden: las tuyas primero. @param {ViewStore} store */
+export const allViews = (store) => [...store.views, ...BUILT_IN_VIEWS().filter((v) => !store.gone?.includes(v.id))];
 export const findView = (store, id) => allViews(store).find((v) => v.id === id) ?? null;
 
 // --- Guardar y leer ---------------------------------------------------------------------------
@@ -154,6 +156,8 @@ function readView(data) {
   const name = cleanName(data.name);
   if (!name) return null;
   const layers = Object.fromEntries(Object.entries(DEFAULT_MAP_LAYERS).map(([key, value]) => [key, typeof data.layers?.[key] === 'boolean' ? data.layers[key] : value]));
+  // Una de antes de «Mis estructuras» no dice nada de ellas: se quedan como estén.
+  if (typeof data.layers?.mine !== 'boolean') delete layers.mine;
   return {
     id: data.id,
     name,
@@ -179,12 +183,14 @@ export function parseFilterViews(text) {
     const view = readView(item);
     if (view && views.length < MAX_VIEWS && !views.some((v) => v.id === view.id)) views.push(view);
   }
-  const active = typeof data?.active === 'string' && (isBuiltIn(data.active) || views.some((v) => v.id === data.active)) ? data.active : null;
-  return { active, views, ...(data?.changed === true && { changed: true }) };
+  const gone = Array.isArray(data?.gone) ? BUILT_IN_VIEWS().map((v) => v.id).filter((id) => data.gone.includes(id)) : [];
+  const store = { active: null, views, ...(data?.changed === true && { changed: true }), ...(gone.length > 0 && { gone }) };
+  if (typeof data?.active === 'string' && findView(store, data.active)) return { ...store, active: data.active };
+  return data?.free === true ? { ...store, free: true } : store;
 }
 
 /** @param {ViewStore} store */
-export const serializeFilterViews = ({ active, views, changed }) => JSON.stringify({ active, changed: Boolean(changed), views });
+export const serializeFilterViews = ({ active, views, changed, gone, free }) => JSON.stringify({ active, changed: Boolean(changed), views, gone, free });
 
 // --- Comparar, aplicar y capturar ----------------------------------------------------------------
 
@@ -274,7 +280,7 @@ export function currentView(store, state) {
   const chosen = store.active && findView(store, store.active);
   if (chosen) return { view: chosen, changed: !matchesView(chosen, state) };
   // Sin los ajustes todavía no se sabe qué se ve.
-  return { view: (state.settings && allViews(store).find((v) => matchesView(v, state))) || null, changed: false };
+  return { view: (state.settings && !store.free && allViews(store).find((v) => matchesView(v, state))) || null, changed: false };
 }
 
 // --- Tus vistas -------------------------------------------------------------------------------
@@ -289,11 +295,13 @@ export function nameProblem(name, store, id = null) {
 
 export const isFull = (store) => store.views.length >= MAX_VIEWS;
 
-/** @param {ViewStore} store @returns {ViewStore} */
-export const withActive = (store, id) => (store.active === id ? store : { ...store, active: id });
+/** La deja puesta. @param {ViewStore} store @returns {ViewStore} */
+export const withActive = ({ free, ...store }, id) => ({ ...store, active: id });
+/** Ninguna puesta: los filtros quedan como están y ya nada dice que cambió. @param {ViewStore} store @returns {ViewStore} */
+export const withoutView = (store) => ({ ...store, active: null, free: true });
 
 /** Agrega una al final de las tuyas y la deja puesta. Si ya no cabe, no cambia nada. @param {ViewStore} store @param {FilterView} view */
-export const addView = (store, view) => (isFull(store) ? store : { active: view.id, views: [...store.views, view] });
+export const addView = (store, view) => (isFull(store) ? store : withActive({ ...store, views: [...store.views, view] }, view.id));
 
 /** Cambia una de las tuyas. @param {ViewStore} store @param {string} id @param {Partial<FilterView>} patch */
 export const changeView = (store, id, patch) => ({ ...store, views: store.views.map((v) => (v.id === id ? { ...v, ...patch, id } : v)) });
@@ -308,16 +316,28 @@ export function moveView(store, id, step) {
   return { ...store, views };
 }
 
-/** Quita una de las tuyas. Lo que se ve en el mapa no cambia. */
-export const removeView = (store, id) => ({ active: store.active === id ? null : store.active, views: store.views.filter((v) => v.id !== id) });
+/** Borra una de las tuyas, o quita de la lista una de la app. Lo que se ve en el mapa no cambia; si era la puesta, sigues sin vista. @returns {ViewStore} */
+export function removeView(store, id) {
+  const rest = store.active === id ? withoutView(store) : store;
+  if (isBuiltIn(id)) return { ...rest, gone: [...new Set([...(store.gone ?? []), id])] };
+  return { ...rest, views: store.views.filter((v) => v.id !== id) };
+}
+
+/** Regresa a la lista las de la app que quitaste; con `id`, solo esa. @param {ViewStore} store @returns {ViewStore} */
+export function restoreBuiltIn({ gone = [], ...store }, id = null) {
+  const left = id ? gone.filter((g) => g !== id) : [];
+  return left.length ? { ...store, gone: left } : store;
+}
 
 /** Regresa la que se quitó a su lugar, si todavía cabe y no se guardó otra con su id. @param {ViewStore} store @param {ViewStore} before cómo estaba */
 export function putBackView(store, before, id) {
+  const back = (s) => (before.active === id ? withActive(s, id) : s);
+  if (isBuiltIn(id)) return back(restoreBuiltIn(store, id));
   const index = before.views.findIndex((v) => v.id === id);
   if (index < 0 || isFull(store) || store.views.some((v) => v.id === id)) return store;
   const views = [...store.views];
   views.splice(index, 0, before.views[index]);
-  return { active: before.active === id ? id : store.active, views };
+  return back({ ...store, views });
 }
 
 // --- Cómo se ve su ficha ------------------------------------------------------------------------

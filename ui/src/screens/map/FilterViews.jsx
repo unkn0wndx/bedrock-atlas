@@ -1,7 +1,9 @@
 // Las vistas guardadas en la pantalla (use-filter-views.js, ADR 0040):
-// - ViewSwitch: junto al botón «Filtros», dice cuál está puesta y las cambia sin abrir el panel.
+// - ViewSwitch: junto al botón «Filtros», dice cuál está puesta y las cambia sin abrir el panel. Los tres
+//   puntos de cada una cambian la lista por lo que se le puede hacer.
 // - ViewStrip: arriba del panel, una ficha por vista con un mosaico de lo que muestra. Es una barra de
 //   botones: una sola parada de Tab, y adentro se pasa con las flechas.
+//   Las dos traen «Sin vista»: los filtros se usan solos y nada dice que cambió.
 // - ViewChanged: si la que está puesta cambió, qué hacer con el cambio.
 // - ViewNameDialog: el nombre, al guardar una o al cambiárselo.
 // Estilos en filter-views.css.
@@ -34,7 +36,7 @@ import './filter-views.css';
 const showsSlimes = (view, here) => view.slimes && here.dim === 'overworld';
 
 /** Casillas del paisaje; cada una mide 4 px (filter-views.css). */
-const LAND = [27, 14];
+const LAND = [30, 14];
 
 /** El mosaico grande: los pines que muestra, sobre un pedacito de mapa. */
 function ViewPicture({ view, here }) {
@@ -86,31 +88,136 @@ function ViewTile({ view, here }) {
   );
 }
 
+/**
+ * Lo que se le puede hacer a una vista: en su ficha y en la lista del mapa. Las de la app solo se quitan de
+ * la lista.
+ * @param {FilterView} view
+ * @param {{ at: number, count: number, onRename: () => void, onMove: (step: number) => void, onRemove: () => void }} does
+ *   at y count: su lugar entre las tuyas
+ */
+function viewActions(view, { at, count, onRename, onMove, onRemove }) {
+  if (view.builtIn) return [{ id: 'remove', icon: 'eye_off', label: t('Quitar de la lista'), run: onRemove }];
+  return [
+    { id: 'rename', icon: 'edit', label: t('Cambiar el nombre'), run: onRename },
+    ...(at > 0 ? [{ id: 'before', icon: 'back', label: t('Mover antes'), run: () => onMove(-1) }] : []),
+    ...(at < count - 1 ? [{ id: 'after', icon: 'next', label: t('Mover después'), run: () => onMove(1) }] : []),
+    { id: 'remove', icon: 'trash', label: t('Borrar'), run: onRemove, danger: true },
+  ];
+}
+
+function ActionItem({ item, onClick }) {
+  return (
+    <button type="button" role="menuitem" tabIndex={-1} data-danger={item.danger || undefined} onClick={onClick}>
+      <Icon name={item.icon} size={18} />
+      {item.label}
+    </button>
+  );
+}
+
+/** El lugar del mosaico cuando no hay ninguna. */
+const NoViewTile = () => (
+  <span className="map-view-tile" data-count={0} aria-hidden="true">
+    <Icon name="filter" size={26} art={32} />
+  </span>
+);
+
 // --- Junto al botón Filtros -------------------------------------------------------------------
 
-/** @param {{ views: Views, here: Here, onNew: () => void }} props */
-export function ViewSwitch({ views, here, onNew }) {
+/** @param {{ views: Views, here: Here, onNew: () => void, onRename: (view: FilterView) => void }} props */
+export function ViewSwitch({ views, here, onNew, onRename }) {
   const { open, close, buttonProps, menuProps } = useMenu({ align: 'start' });
   const { view, changed, own, all } = views;
+  /** La vista de la que se ve qué hacerle, en lugar de la lista. */
+  const [actingId, setActing] = useState(/** @type {string|null} */ (null));
+  const acting = all.find((v) => v.id === actingId) ?? null;
+  const listRef = useRef(null);
+  /** Al cambiar lo de adentro, el botón que tenía el foco ya no está: a dónde va. */
+  const focusNext = useRef(/** @type {string|null} */ (null));
+  useLayoutEffect(() => {
+    if (!focusNext.current) return;
+    const menu = listRef.current?.closest('[role="menu"]');
+    (menu?.querySelector(focusNext.current) ?? menu?.querySelector('[role^="menuitem"]'))?.focus();
+    focusNext.current = null;
+  });
+  useEffect(() => {
+    if (!open) setActing(null);
+  }, [open]);
+  const showActions = (v) => {
+    setActing(v.id);
+    focusNext.current = '.map-views-back + button';
+  };
+  /** De regreso a la lista, en los tres puntos de donde se vino. */
+  const showList = (id = actingId) => {
+    setActing(null);
+    focusNext.current = `[data-more="${id}"]`;
+  };
   const pick = (v) => {
     close();
     views.apply(v);
   };
   const row = (v) => {
     const on = v.id === view?.id;
+    const more = t('Más opciones de {name}', { name: v.name });
     return (
-      <button key={v.id} type="button" role="menuitemradio" aria-checked={on} tabIndex={-1} title={v.hint} data-off={viewServes(v, here.dim) ? undefined : 'true'} onClick={() => pick(v)}>
-        <ViewTile view={v} here={here} />
-        <span className="map-view-text">
-          <span className="map-view-name">{v.name}</span>
-          <span className="map-view-meta" data-changed={(on && changed) || undefined}>
-            {on && changed ? t('Cambió: tócala para dejarla como estaba') : viewSummary(v, here)}
+      <div key={v.id} className="map-views-row" role="none" data-on={on || undefined}>
+        <button type="button" role="menuitemradio" aria-checked={on} tabIndex={-1} title={v.hint} data-off={viewServes(v, here.dim) ? undefined : 'true'} onClick={() => pick(v)}>
+          <ViewTile view={v} here={here} />
+          <span className="map-view-text">
+            <span className="map-view-name">{v.name}</span>
+            <span className="map-view-meta" data-changed={(on && changed) || undefined}>
+              {on && changed ? t('Cambió: tócala para dejarla como estaba') : viewSummary(v, here)}
+            </span>
           </span>
-        </span>
-        {on && !changed && <Icon name="check" size={16} color="var(--accent)" />}
-      </button>
+          {on && !changed && <Icon name="check" size={16} color="var(--accent)" />}
+        </button>
+        <button type="button" role="menuitem" className="map-views-more" tabIndex={-1} aria-label={more} title={more} data-more={v.id} onClick={() => showActions(v)}>
+          <Icon name="more" size={18} />
+        </button>
+      </div>
     );
   };
+  const builtIn = all.filter((v) => v.builtIn);
+  const at = own.findIndex((v) => v.id === actingId);
+
+  function onMenuKeyDown(e) {
+    // Esc y la flecha de regreso vuelven a la lista antes de cerrar.
+    if (acting && (e.key === 'Escape' || e.key === 'ArrowLeft')) {
+      e.preventDefault();
+      e.stopPropagation();
+      showList();
+      return;
+    }
+    menuProps.onKeyDown(e);
+  }
+
+  const actions = acting && (
+    <div role="group" aria-label={acting.name} ref={listRef}>
+      <button type="button" role="menuitem" className="map-views-back" tabIndex={-1} title={t('Volver a la lista')} onClick={() => showList()}>
+        <Icon name="back" size={18} />
+        <span className="map-sr-only">{t('Volver a la lista')} </span>
+        <ViewTile view={acting} here={here} />
+        <span className="map-view-name">{acting.name}</span>
+      </button>
+      {viewActions(acting, {
+        at,
+        count: own.length,
+        onRename: () => {
+          close();
+          onRename(acting);
+        },
+        onMove: (step) => {
+          views.move(acting.id, step);
+          showList();
+        },
+        onRemove: () => {
+          views.remove(acting);
+          showList(all[all.indexOf(acting) + 1]?.id);
+        },
+      }).map((item) => (
+        <ActionItem key={item.id} item={item} onClick={item.run} />
+      ))}
+    </div>
+  );
   return (
     <>
       <button type="button" className="map-view-switch" title={t('Cambiar de vista')} data-spot="filter-views" {...buttonProps}>
@@ -120,51 +227,91 @@ export function ViewSwitch({ views, here, onNew }) {
             <span className="map-sr-only">{t('Vista:')} </span>
           </>
         )}
-        <span className="map-view-switch-name">{view?.name ?? t('Vistas')}</span>
+        <span className="map-view-switch-name">{view?.name ?? t('Sin vista')}</span>
         {changed && <span className="map-view-tag">{t('Cambió||vista')}</span>}
         <Icon name="down" size={14} />
       </button>
       {open &&
         createPortal(
-          <div aria-label={t('Cambiar de vista')} className="menu map-views-menu" data-map-overlay {...menuProps}>
-            <div className="map-views-menu-list">
-              {own.length > 0 && (
-                <div role="group" aria-label={t('Tus vistas')}>
-                  <p aria-hidden="true">{t('Tus vistas')}</p>
-                  {own.map(row)}
-                </div>
-              )}
-              <div role="group" aria-label={t('De la app')}>
-                {own.length > 0 && <p aria-hidden="true">{t('De la app')}</p>}
-                {all.filter((v) => v.builtIn).map(row)}
-              </div>
-            </div>
-            {changed && !view.builtIn && (
-              <button
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                onClick={() => {
-                  close();
-                  views.update(view);
-                }}
-              >
-                <Icon name="check" size={18} />
-                {t('Actualizar «{name}»', { name: view.name })}
-              </button>
+          <div aria-label={t('Cambiar de vista')} className="menu map-views-menu" data-map-overlay {...menuProps} onKeyDown={onMenuKeyDown}>
+            {actions || (
+              <>
+                {all.length > 0 && (
+                  <div className="map-views-menu-list" ref={listRef}>
+                    <button
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={!view}
+                      tabIndex={-1}
+                      className="map-views-none"
+                      onClick={() => {
+                        close();
+                        views.leave();
+                      }}
+                    >
+                      <NoViewTile />
+                      <span className="map-view-text">
+                        <span className="map-view-name">{t('Sin vista')}</span>
+                        <span className="map-view-meta">{t('Los filtros, como los dejes')}</span>
+                      </span>
+                      {!view && <Icon name="check" size={16} color="var(--accent)" />}
+                    </button>
+                    {own.length > 0 && (
+                      <div role="group" aria-label={t('Tus vistas')}>
+                        <p aria-hidden="true">{t('Tus vistas')}</p>
+                        {own.map(row)}
+                      </div>
+                    )}
+                    {builtIn.length > 0 && (
+                      <div role="group" aria-label={t('De la app')}>
+                        {own.length > 0 && <p aria-hidden="true">{t('De la app')}</p>}
+                        {builtIn.map(row)}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {changed && !view.builtIn && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    tabIndex={-1}
+                    onClick={() => {
+                      close();
+                      views.update(view);
+                    }}
+                  >
+                    <Icon name="check" size={18} />
+                    {t('Actualizar «{name}»', { name: view.name })}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  role="menuitem"
+                  tabIndex={-1}
+                  onClick={() => {
+                    close();
+                    onNew();
+                  }}
+                >
+                  <Icon name="plus" size={18} />
+                  {t('Guardar esta vista')}
+                </button>
+                {views.anyGone && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    tabIndex={-1}
+                    onClick={() => {
+                      views.restore();
+                      focusNext.current = '[aria-checked]';
+                    }}
+                  >
+                    <Icon name="undo" size={18} />
+                    {t('Regresar las de la app')}
+                  </button>
+                )}
+              </>
             )}
-            <button
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              onClick={() => {
-                close();
-                onNew();
-              }}
-            >
-              <Icon name="plus" size={18} />
-              {t('Guardar esta vista')}
-            </button>
           </div>,
           document.body,
         )}
@@ -174,41 +321,29 @@ export function ViewSwitch({ views, here, onNew }) {
 
 // --- Arriba del panel ---------------------------------------------------------------------------
 
-/** Lo que se le puede hacer a una de las tuyas. */
-function CardMenu({ view, at, count, stop, onRename, onMove, onRemove }) {
+/** Los tres puntos de una ficha. */
+function CardMenu({ view, stop, ...does }) {
   const { open, close, buttonProps, menuProps } = useMenu();
   const label = t('Más opciones de {name}', { name: view.name });
-  const items = [
-    { id: 'rename', icon: 'edit', label: t('Cambiar el nombre'), run: onRename },
-    ...(at > 0 ? [{ id: 'before', icon: 'back', label: t('Mover antes'), run: () => onMove(-1) }] : []),
-    ...(at < count - 1 ? [{ id: 'after', icon: 'next', label: t('Mover después'), run: () => onMove(1) }] : []),
-    { id: 'remove', icon: 'trash', label: t('Borrar'), run: onRemove, danger: true },
-  ];
   return (
     <>
       <button type="button" className="map-view-more" aria-label={label} title={label} {...stop} {...buttonProps}>
         <span>
-          <Icon name="more" size={14} />
+          <Icon name="more" size={16} />
         </span>
       </button>
       {open &&
         createPortal(
           <div aria-label={label} className="menu" data-map-overlay data-filter-part {...menuProps}>
-            {items.map((it) => (
-              <button
-                key={it.id}
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                data-danger={it.danger || undefined}
+            {viewActions(view, does).map((item) => (
+              <ActionItem
+                key={item.id}
+                item={item}
                 onClick={() => {
                   close();
-                  it.run();
+                  item.run();
                 }}
-              >
-                <Icon name={it.icon} size={18} />
-                {it.label}
-              </button>
+              />
             ))}
           </div>,
           document.body,
@@ -224,8 +359,8 @@ export function ViewStrip({ views, here, onNew, onRename }) {
   const [said, setSaid] = useState('');
   // Una sola parada de Tab: la última que se usó o, si ya no está, la vista puesta.
   const [last, setLast] = useState(null);
-  const stops = ['new', ...all.flatMap((v) => (v.builtIn ? [v.id] : [v.id, `${v.id}/more`]))];
-  const tabStop = stops.includes(last) ? last : (view?.id ?? 'new');
+  const stops = ['new', 'none', ...all.flatMap((v) => [v.id, `${v.id}/more`]), ...(views.anyGone ? ['restore'] : [])];
+  const tabStop = stops.includes(last) ? last : (view?.id ?? 'none');
   const stop = (key) => ({ 'data-stop': key, tabIndex: key === tabStop ? 0 : -1, onFocus: () => setLast(key) });
 
   const focusStop = (key) => stripRef.current?.querySelector(`[data-stop="${key}"]`)?.focus();
@@ -271,10 +406,14 @@ export function ViewStrip({ views, here, onNew, onRename }) {
         <Icon name="plus" size={20} />
         <span>{t('Guardar esta vista')}</span>
       </button>
+      <button type="button" className="map-view-new map-view-none" aria-pressed={!view} title={t('Los filtros, como los dejes')} {...stop('none')} onClick={views.leave}>
+        <Icon name="filter" size={26} art={32} />
+        <span>{t('Sin vista')}</span>
+      </button>
       {all.map((v, i) => {
         const on = v.id === view?.id;
         return (
-          <div key={v.id} className="map-view" data-own={v.builtIn ? undefined : 'true'} data-on={on || undefined} data-changed={(on && changed) || undefined} data-off={viewServes(v, here.dim) ? undefined : 'true'}>
+          <div key={v.id} className="map-view" data-on={on || undefined} data-changed={(on && changed) || undefined} data-off={viewServes(v, here.dim) ? undefined : 'true'}>
             <button type="button" className="map-view-pick" aria-pressed={on} title={v.hint ?? v.name} {...stop(v.id)} onClick={() => views.apply(v)}>
               <ViewPicture view={v} here={here} />
               {on && (
@@ -287,23 +426,35 @@ export function ViewStrip({ views, here, onNew, onRename }) {
                 <span className="map-view-meta">{on && changed ? t('Cambió||vista') : viewSummary(v, here)}</span>
               </span>
             </button>
-            {!v.builtIn && (
-              <CardMenu
-                view={v}
-                at={i}
-                count={own.length}
-                stop={stop(`${v.id}/more`)}
-                onRename={() => onRename(v)}
-                onMove={(step) => move(v, i, step)}
-                onRemove={() => {
-                  views.remove(v);
-                  focusNext.current = all[i + 1]?.id ?? 'new';
-                }}
-              />
-            )}
+            <CardMenu
+              view={v}
+              at={i}
+              count={own.length}
+              stop={stop(`${v.id}/more`)}
+              onRename={() => onRename(v)}
+              onMove={(step) => move(v, i, step)}
+              onRemove={() => {
+                views.remove(v);
+                focusNext.current = all[i + 1]?.id ?? 'new';
+              }}
+            />
           </div>
         );
       })}
+      {views.anyGone && (
+        <button
+          type="button"
+          className="map-view-new"
+          {...stop('restore')}
+          onClick={() => {
+            views.restore();
+            focusNext.current = 'new';
+          }}
+        >
+          <Icon name="undo" size={20} />
+          <span>{t('Regresar las de la app')}</span>
+        </button>
+      )}
       <span className="map-sr-only" role="status">
         {said}
       </span>
@@ -345,6 +496,9 @@ export function ViewChanged({ views, onNew, onDone }) {
               {t('Dejarla como estaba')}
             </button>
           )}
+          <button type="button" className="map-btn-ghost" onClick={then(views.leave)}>
+            {t('Sin vista')}
+          </button>
         </div>
       )}
     </>

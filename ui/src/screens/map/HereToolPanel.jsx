@@ -40,7 +40,6 @@ function CompanionButton() {
       <button
         type="button"
         className="map-btn-secondary"
-        data-spot="companion"
         onClick={() => {
           setError(null);
           atlas.companion.open().catch((err) => setError(err.message));

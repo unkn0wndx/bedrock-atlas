@@ -18,8 +18,8 @@ export const TYPE_CHOICES_KEY = 'atlas.map.typeChoices';
 /** Llave de localStorage de las capas extra. */
 export const MAP_LAYERS_KEY = 'atlas.map.layers';
 
-/** Capas extra y su valor si nunca se tocaron. */
-export const DEFAULT_MAP_LAYERS = Object.freeze({ markers: true, spawn: true, grid: false });
+/** Capas extra y su valor si nunca se tocaron. `mine`: las estructuras con una marca tuya, aunque su tipo esté apagado. */
+export const DEFAULT_MAP_LAYERS = Object.freeze({ markers: true, mine: false, spawn: true, grid: false });
 
 const TYPE_NAME = /^[a-z0-9_]{1,64}$/;
 
@@ -110,13 +110,15 @@ export function parseMapLayers(text) {
  * Tipos que hay que dibujar a este acercamiento.
  * @param {string[]} types     los tipos de la dimensión
  * @param {Set<string>} enabled los que el usuario quiere ver
+ * @param {number} bpp
+ * @param {boolean} [mine]  «Mis estructuras»: también las que ya marcaste de los apagados
  * @returns {{ predicted: Set<string>, marked: Set<string>, farTypes: Set<string>, tooFar: boolean }}
  *   predicted: se piden al motor; marked: se dibujan si ya tienen una marca tuya (a cualquier
  *   acercamiento); farTypes: prendidos pero ocultos por estar muy lejos.
  */
-export function activeTypesFor(types, enabled, bpp) {
+export function activeTypesFor(types, enabled, bpp, mine = false) {
   const predicted = new Set();
-  const marked = new Set();
+  const marked = new Set(mine ? types : []);
   const farTypes = new Set();
   const on = types.filter((type) => enabled.has(type));
   const fit = typesThatFit(on, bpp);

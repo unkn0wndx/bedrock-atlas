@@ -1,7 +1,8 @@
 // Menú del botón "Herramientas" del mapa (junto a "Medir"): las herramientas que sirven en
-// esta dimensión, "Morí aquí" y agregar una estructura, por grupos (toolMenuItems en map-tools.mjs), con la
+// esta dimensión, "Morí aquí", agregar una estructura y, en la PC, la ventana compañera, por grupos (toolMenuItems en map-tools.mjs), con la
 // abierta marcada. Tocar el mapa lo cierra sin quitar la selección ni elegir un pin.
 
+import { useCapabilities } from '../../api/capabilities.js';
 import { toolMenuItems } from '../../map/map-tools.mjs';
 import MapMenu from './MapMenu.jsx';
 import { t } from '../../../../core/i18n/index.mjs';
@@ -18,7 +19,8 @@ const toggle = () => document.querySelector('[data-tools-toggle]');
  * }} props
  */
 export default function MapToolsMenu({ anchor, dim, active, onStart, onClose }) {
-  const items = toolMenuItems(dim).map((item) => ({ ...item, checked: active === item.id }));
+  const { companion } = useCapabilities();
+  const items = toolMenuItems(dim, { companion }).map((item) => ({ ...item, checked: active === item.id }));
   return (
     <MapMenu
       anchor={anchor}

@@ -73,7 +73,7 @@ function goesBeside(root) {
  *   onShowAll: (types: string[]) => void,
  *   onHideAll: (types: string[]) => void,
  *   statuses: ReturnType<typeof import('./use-map-filters.js').useStatusFilter>,
- *   extras: { key: string, label: string, on: boolean, icon: import('react').ReactNode, hint?: string|null, onToggle: () => void }[],
+ *   extras: { key: string, label: string, on: boolean, icon: import('react').ReactNode, hint?: string|null, title?: string, onToggle: () => void }[],
  *   gridOn?: boolean,
  *   stylePicker?: import('react').ReactNode,
  *   biomePicker?: import('react').ReactNode,
@@ -137,11 +137,11 @@ export default function StructureFilter({ views, here, sections, enabled, farTyp
     close(true);
   }
 
-  /** El botón que se tocó ya no está: el foco pasa a la vista puesta, sin mover el panel. */
+  /** El botón que se tocó ya no está: el foco pasa a la vista puesta (o a «Sin vista»), sin mover el panel. */
   const focusView = () =>
     requestAnimationFrame(() => {
       if (document.activeElement && document.activeElement !== document.body) return;
-      (rootRef.current?.querySelector('.map-view[data-on] .map-view-pick') ?? buttonRef.current)?.focus({ preventScroll: true });
+      (rootRef.current?.querySelector('.map-view[data-on] .map-view-pick, .map-view-none[aria-pressed="true"]') ?? buttonRef.current)?.focus({ preventScroll: true });
     });
   const namedFrom = useRef(null);
   function openNaming(view = null) {
@@ -151,7 +151,7 @@ export default function StructureFilter({ views, here, sections, enabled, farTyp
   }
   function closeNaming() {
     // Se pidió desde un menú que ya se cerró: el foco vuelve al botón que lo abrió.
-    const from = naming?.view ? rootRef.current?.querySelector(`[data-stop="${naming.view.id}/more"]`) : namedFrom.current;
+    const from = naming?.view ? (rootRef.current?.querySelector(`[data-stop="${naming.view.id}/more"]`) ?? rootRef.current?.querySelector('.map-view-switch')) : namedFrom.current;
     setNaming(null);
     requestAnimationFrame(() => {
       if (from?.isConnected) from.focus({ preventScroll: true });
@@ -223,7 +223,7 @@ export default function StructureFilter({ views, here, sections, enabled, farTyp
               </span>
             )}
           </button>
-          {!open && <ViewSwitch views={views} here={here} onNew={() => openNaming()} />}
+          {!open && <ViewSwitch views={views} here={here} onNew={() => openNaming()} onRename={openNaming} />}
         </div>
         {!open && chip}
         {(anyFar || emptyHint) && !open && (
@@ -293,7 +293,7 @@ export default function StructureFilter({ views, here, sections, enabled, farTyp
               </h3>
               <div className="map-filter-grid">
                 {extras.map((x) => (
-                  <ToggleTile key={x.key} icon={x.icon} label={x.label} on={x.on} hint={x.hint} onClick={x.onToggle} />
+                  <ToggleTile key={x.key} icon={x.icon} label={x.label} on={x.on} hint={x.hint} title={x.title} onClick={x.onToggle} />
                 ))}
               </div>
             </div>

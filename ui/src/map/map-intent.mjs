@@ -17,9 +17,9 @@ import { perLanguage, t } from '../../../core/i18n/index.mjs';
  *   pick: un resultado como los de la búsqueda del mapa (map-search.mjs, `kind`)
  * @typedef {{ type: 'marker', initial?: object, dim?: Dim }} MarkerIntent
  * @typedef {{ type: 'layer', layer: keyof typeof INTENT_LAYERS, dim?: Dim }} LayerIntent
- * @typedef {{ type: 'death'|'structure'|'goto'|'filters'|'zone'|'point-menu'|'spawn', dim?: Dim }} PlainIntent
+ * @typedef {{ type: 'death'|'structure'|'companion'|'goto'|'filters'|'zone'|'point-menu'|'spawn', dim?: Dim }} PlainIntent
  *   death: el marcador de "Morí aquí", con el camino de regreso al guardarlo; structure: "Agregar
- *   estructura"; goto: "Ir a coordenadas"; zone: el panel "En esta zona"; point-menu: el menú del centro del mapa; spawn:
+ *   estructura"; companion: abre la ventana compañera (solo en la PC); goto: "Ir a coordenadas"; zone: el panel "En esta zona"; point-menu: el menú del centro del mapa; spawn:
  *   lo centra
  * @typedef {{ type: 'search', text?: string, dim?: Dim }} SearchIntent
  * @typedef {{ type: 'paste-list', text?: string, dim?: Dim }} PasteListIntent  text: la lista, si ya se pegó
@@ -28,7 +28,7 @@ import { perLanguage, t } from '../../../core/i18n/index.mjs';
  */
 
 /** Todo lo que se le puede pedir al mapa. */
-export const INTENT_TYPES = Object.freeze(['tool', 'pick', 'place', 'marker', 'paste-list', 'death', 'structure', 'goto', 'search', 'filters', 'layer', 'zone', 'point-menu', 'spawn']);
+export const INTENT_TYPES = Object.freeze(['tool', 'pick', 'place', 'marker', 'paste-list', 'death', 'structure', 'companion', 'goto', 'search', 'filters', 'layer', 'zone', 'point-menu', 'spawn']);
 
 /** Las capas que se prenden desde otra pantalla: en qué dimensión y qué se avisa. */
 export const INTENT_LAYERS = perLanguage(() => Object.freeze({

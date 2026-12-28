@@ -84,7 +84,9 @@ test('los dos menús van por grupos, cada uno con su título y en el orden en qu
     ['Moverte', ['here', 'route', 'measure', 'nether', 'portals']],
   ]);
   for (const dim of ['overworld', 'nether', 'end']) {
-    for (const items of [pointMenuItems(dim, null, everything), toolMenuItems(dim)]) {
+    const moving = shape(toolMenuItems(dim, { companion: true })).at(-1)[1];
+    assert.deepEqual(moving.slice(0, 2), ['here', 'companion'], `${dim}: donde existe, la ventana compañera va junto a «Estoy aquí»`);
+    for (const items of [pointMenuItems(dim, null, everything), toolMenuItems(dim), toolMenuItems(dim, { companion: true })]) {
       const grouped = menuGroups(items).flatMap((g) => g.items);
       assert.deepEqual(grouped, items, `${dim}: ninguna opción se queda sin grupo`);
     }

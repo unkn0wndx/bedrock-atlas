@@ -22,15 +22,20 @@ La duda era dónde guardarlas: en la base, con los mundos y los marcadores, o en
 - Tipos de estructura, estados, capas, estilo del mapa y bioma resaltado. No el lugar ni el acercamiento: para eso el mapa ya recuerda dónde estabas.
 - De los tipos se guarda solo lo que se eligió, igual que en los filtros. Así, un tipo nuevo del motor sale también en una vista vieja en vez de desaparecer.
 
-**Las de la app no se cambian ni se borran**
+**Las de la app no se cambian, pero se pueden quitar de la lista**
 
+- Quien no las usa solo quiere ver las suyas. No se borran: se guarda cuáles se quitaron (`gone`) y «Regresar las de la app» las trae otra vez. El nombre de una que se quitó queda libre.
 - Tampoco dicen nada de la cuadrícula ni del estilo del mapa: son gusto de cada quien y se quedan como estén.
 - **"Botín" sigue una regla, no una opinión:** entra la estructura que en un cofre o una bóveda da, al menos 1 de cada 20 veces, un tesoro que no se fabrica o una plantilla de herrería. Sale de las tablas de `core/guides/loot`, y una prueba hace la cuenta: si el juego cambia el botín, la prueba dice cuál sobra o falta.
 
 **Una vista "cambió" cuando volver a ponerla haría algo**
 
 - Se compara el resultado, no los botones que se tocaron. Si regresas todo a como estaba, deja de decir que cambió, y una vista con mapa real no sale cambiada en un mundo que no lo tiene.
-- El cambio no se guarda solo: se elige entre actualizar la vista, guardar otra o dejarla como estaba.
+- El cambio no se guarda solo: se elige entre actualizar la vista, guardar otra, dejarla como estaba o seguir sin vista.
+
+**No hace falta usar una**
+
+- «Sin vista» deja los filtros como estén, y se recuerda (`free`). Sin eso, la app reconocía sola la que fuera igual a lo que se veía, y después cada cambio decía «Cambió». Lo mismo pasa al borrar la que está puesta: no se pone otra en su lugar.
 
 ## Alternativas que descartamos
 
@@ -42,5 +47,6 @@ La duda era dónde guardarlas: en la base, con los mundos y los marcadores, o en
 ## Consecuencias
 
 - Las vistas no van en los respaldos, ni al exportar un mundo, ni a otros equipos. En la web se pierden si se borran los datos del sitio.
+- Lo que se le puede hacer a una vista (cambiarle el nombre, moverla, borrarla o quitarla) está en los tres puntos de su ficha y también en la lista que sale junto a «Filtros». En la 0.17.0 solo estaba en la ficha, y no se encontraba.
 - Si un día hacen falta en varios equipos, la forma guardada ya sirve: cada una tiene su id y no depende de los números del motor.
 - El mapa olvida al salir los tipos poco confiables y el bioma resaltado. Si la vista puesta los lleva y no había cambiado, regresan con ella.

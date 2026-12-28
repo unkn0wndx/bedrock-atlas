@@ -49,6 +49,7 @@ Brújula, paisaje y cifras se calculan pixel por pixel en `ui/src/companion/`, s
 
 ## Consecuencias
 
+- Se abre desde el menú Herramientas, junto a «Estoy aquí», y también desde ese panel. En la 0.17.0 solo estaba al final del panel, y no se encontraba.
 - En consola y en el teléfono no hay ventana: el teléfono junto a la consola ya hace ese papel. En la PC también sirve para un mundo de consola, escribiendo X y Z.
 - La posición llega con el retraso del juego. Para algo que está a unos pasos, mandan las coordenadas en pantalla del propio juego.
 - Se probó con un mundo armado. Falta verla con el juego abierto: si deja leer su base mientras juega y si la ventana se queda encima.

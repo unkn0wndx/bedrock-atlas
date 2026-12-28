@@ -89,7 +89,7 @@ test('leer lo guardado tolera basura y descarta lo que no es un tipo con sí o n
 test('capas extra: marcadores y spawn prendidos, cuadrícula apagada, y se leen con tolerancia', () => {
   assert.deepEqual(parseMapLayers(null), DEFAULT_MAP_LAYERS);
   assert.deepEqual(parseMapLayers('basura'), DEFAULT_MAP_LAYERS);
-  assert.deepEqual(parseMapLayers('{"grid":true,"markers":"no","otra":true}'), { markers: true, spawn: true, grid: true });
+  assert.deepEqual(parseMapLayers('{"grid":true,"markers":"no","otra":true}'), { markers: true, mine: false, spawn: true, grid: true });
 });
 
 test('de lejos se ocultan los tipos que más hay y avisa cuáles', () => {
@@ -124,6 +124,14 @@ test('si ya está en los filtros porque tienes una, se puede apagar y se ve a cu
   const off = activeTypesFor(['village', 'dungeon'], new Set(['village']), 1);
   assert.equal(off.marked.has('dungeon'), false);
   assert.ok(off.marked.has('end_gateway'));
+});
+
+test('con «Mis estructuras», de un tipo apagado se ven solo las que ya marcaste', () => {
+  const types = ['village', 'lavalake'];
+  const { predicted, marked, farTypes } = activeTypesFor(types, new Set(['village']), 1, true);
+  assert.ok(marked.has('lavalake') && marked.has('village'));
+  assert.deepEqual([[...predicted], [...farTypes]], [['village'], []], 'las calculadas siguen apagadas, y no pide acercarse');
+  assert.equal(activeTypesFor(types, new Set(['village']), 1).marked.has('lavalake'), false);
 });
 
 test('el panel agrupa las comunes, luego minas y tesoros, y al final las poco confiables', () => {

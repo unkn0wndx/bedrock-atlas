@@ -44,7 +44,7 @@
   position: relative;
   flex: none;
   display: block;
-  width: 108px;
+  width: 120px;
   height: 56px;
   overflow: hidden;
   background: #0b0f0d;
@@ -170,8 +170,35 @@
   gap: 12px;
   padding: 7px 12px 7px 8px;
 }
-.map-views-menu [aria-checked='true'] {
+/* La vista y sus tres puntos, en un renglón: cada uno es su botón. */
+.map-views-row {
+  display: flex;
+  align-items: stretch;
+  border-radius: 8px;
+}
+.map-views-row[data-on] {
   background: var(--hover);
+}
+.map-views-row > [role='menuitemradio'] {
+  flex: 1;
+  min-width: 0;
+}
+.map-views-menu .map-views-row > .map-views-more {
+  flex: none;
+  width: 44px;
+  justify-content: center;
+  padding: 0;
+  color: var(--text-2);
+}
+.map-views-menu .map-views-row > .map-views-more:is(:hover, :focus-visible) {
+  color: var(--text);
+}
+/* De quién son las opciones, y el regreso a la lista. */
+.map-views-menu .map-views-back[role='menuitem'] {
+  gap: 10px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+  border-radius: 8px 8px 0 0;
 }
 .map-views-menu .map-view-name {
   font-size: 14px;
@@ -224,7 +251,7 @@
 }
 .map-view {
   position: relative;
-  width: 110px;
+  width: 122px;
   overflow: hidden;
   border: 1px solid var(--line-strong);
   background: var(--surface);
@@ -297,11 +324,11 @@
   background: var(--warn);
   color: #2a1f08;
 }
-/* A la derecha del nombre. 44 px para el dedo; se ve de 24. */
+/* A la derecha del nombre. 44 px para el dedo; se ve de 28, con fondo para que se note que es un botón. */
 .map-view-more {
   position: absolute;
   right: 0;
-  top: 48px;
+  top: 50px;
   width: 44px;
   height: 44px;
   display: grid;
@@ -309,25 +336,25 @@
   padding: 0 5px 0 0;
   border: 0;
   background: transparent;
-  color: var(--text-2);
+  color: var(--text);
 }
 .map-view-more > span {
-  width: 24px;
-  height: 22px;
+  width: 28px;
+  height: 24px;
   display: grid;
   place-items: center;
   border-radius: 6px;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
 }
 .map-view-more:hover > span,
 .map-view-more[aria-expanded='true'] > span {
-  background: color-mix(in srgb, var(--text) 14%, transparent);
-  color: var(--text);
+  background: color-mix(in srgb, var(--text) 24%, transparent);
 }
 .map-view-more:focus-visible > span {
   outline: 2px solid var(--info);
 }
-.map-view[data-own] .map-view-name {
-  padding-right: 20px;
+.map-view .map-view-name {
+  padding-right: 28px;
 }
 .map-view-new {
   width: 78px;
@@ -344,6 +371,16 @@
   font-weight: 600;
   line-height: 1.25;
   text-align: center;
+}
+.map-view-none {
+  width: 64px;
+  border: 1px solid var(--line-strong);
+}
+.map-view-none[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  box-shadow: 0 0 0 1px var(--accent);
+  color: var(--text);
 }
 .map-view-new:hover {
   background: var(--hover);

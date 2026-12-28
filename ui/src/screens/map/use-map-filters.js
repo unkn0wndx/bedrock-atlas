@@ -3,7 +3,7 @@
 //   menos lo de las poco confiables, que sigue al ajuste "Estructuras poco confiables".
 // - useStatusFilter: qué estados se ven (en Filtros y en la leyenda de abajo). También en localStorage.
 //   "Oculto" arranca apagado: vale también para los marcadores.
-// - useMapLayers: marcadores, spawn y cuadrícula con coordenadas. También en localStorage.
+// - useMapLayers: marcadores, tus estructuras de tipos apagados, spawn y cuadrícula con coordenadas. También en localStorage.
 // - useSettingSwitch: un ajuste de sí o no (los chunks de slimes) que también se cambia desde
 //   el mapa. Se guarda en los ajustes, así el mapa y Ajustes siempre dicen lo mismo.
 // - useMapStyle: Biomas, Relieve o Real. También son ajustes (map-style.mjs).
@@ -79,7 +79,10 @@ export function useStatusFilter() {
   );
 }
 
-/** @returns {[{ markers: boolean, spawn: boolean, grid: boolean }, (key: string, on?: boolean) => void, (layers: { markers: boolean, spawn: boolean, grid: boolean }) => void]} */
+/**
+ * @typedef {{ markers: boolean, mine: boolean, spawn: boolean, grid: boolean }} MapLayers
+ * @returns {[MapLayers, (key: string, on?: boolean) => void, (layers: MapLayers) => void]}
+ */
 export function useMapLayers() {
   const [layers, setLayers] = useState(() => parseMapLayers(readStorage(MAP_LAYERS_KEY)));
   useEffect(() => {
