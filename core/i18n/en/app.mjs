@@ -79,12 +79,14 @@ export default {
   "Escribe un nombre para el mundo.": "Enter a name for the world.",
   "El nombre es muy largo (máximo 80 letras).": "The name is too long (80 characters max).",
 
+  // ui/src/companion/CompanionApp.jsx
+  "No se pudieron abrir tus datos.": "Couldn’t open your data.",
+  "Reintentar": "Retry",
+
   // ui/src/components/LoadError.jsx
   "Hay una versión nueva lista, y quizá con ella abran. Instalarla no borra nada.": "A new version is ready, and your data might open with it. Installing it doesn’t delete anything.",
   "Abriendo…": "Opening…",
   "Reiniciar e instalar": "Restart and install",
-  "No se pudieron abrir tus datos.": "Couldn’t open your data.",
-  "Reintentar": "Retry",
 
   // ui/src/components/Modal.jsx
   "¿Descartar lo que escribiste?": "Discard what you typed?",
@@ -230,11 +232,11 @@ export default {
   // ui/src/main.jsx
   "A la app le falta la parte que los lee. No se borró nada. Cierra Bedrock Atlas y ábrelo otra vez; si sigue igual, instálalo de nuevo sin quitar el que tienes.": "The app is missing the part that reads it. Nothing was deleted. Close Bedrock Atlas and open it again; if nothing changes, reinstall it without removing the one you have.",
 
+  // ui/src/map/filter-views.mjs
+  "Chunks de slimes": "Slime chunks",
+
   // ui/src/map/map-tools.mjs
   "Compartir este lugar": "Share this place",
-
-  // ui/src/map/marker-icons.mjs
-  "Chunks de slimes": "Slime chunks",
 
   // ui/src/map/measure.mjs
   "En la superficie": "In the Overworld",
@@ -321,7 +323,9 @@ export default {
   "Versión más nueva que sabe calcular": "Newest version it can calculate",
   "Los mundos de la {version} usan la generación {gen}, que ya trae las cuevas de hielo.": "Worlds on {version} use generation {gen}, which already has ice caves.",
   "Cada mundo guarda la versión con la que se calcula su mapa. Actualizar la app o el juego no cambia tus mapas sin preguntarte.": "Each world keeps the version its map is calculated with. Updating the app or the game doesn’t change your maps without asking you.",
-  "Las versiones del juego más nuevas que {version} todavía no están soportadas. Esos mundos usan la generación {gen} y pueden no mostrar lo que agregó el juego después.": "Game versions newer than {version} aren’t supported yet. Those worlds use generation {gen} and may not show what the game added later.",
+  "Si juegas en una versión más nueva, tu mapa usa la generación {gen} y puede faltarle lo último que agregó el juego.": "If you play on a newer version, your map uses generation {gen} and may be missing the game’s latest additions.",
+  "Uno de tus mundos es de una versión más nueva que la {version}. Su mapa usa la generación {gen} y puede faltarle lo último que agregó el juego.": "One of your worlds is on a version newer than {version}. Its map uses generation {gen} and may be missing the game’s latest additions.",
+  "{n} de tus mundos son de una versión más nueva que la {version}. Sus mapas usan la generación {gen} y puede faltarles lo último que agregó el juego.": "{n} of your worlds are on a version newer than {version}. Their maps use generation {gen} and may be missing the game’s latest additions.",
   "App": "App",
   "Tus datos": "Your data",
   "Guarda una copia de todos tus mundos (marcadores, estructuras revisadas y fotos del mapa) en tu carpeta de respaldos. Para pasar un solo mundo a otra PC, usa Exportar en Mis mundos.": "Saves a copy of all your worlds (markers, checked structures and map snapshots) in your backups folder. To move just one world to another PC, use Export in My worlds.",
@@ -696,6 +700,7 @@ export default {
   "Es la misma semilla que ya tenía. Escribe la correcta.": "That’s the same seed it already had. Enter the right one.",
 
   // ui/src/screens/guide/GuideList.jsx
+  "Quizás buscabas «{query}»": "Maybe you meant “{query}”",
   "En las guías del juego": "In the game guides",
   "Qué puedes hacer": "What you can do",
   "{n} resultado": "{n} result",
@@ -727,15 +732,19 @@ export default {
   "Ir a Sincronización": "Go to Sync",
 
   // ui/src/screens/home/FirstWorld.jsx
+  "Semilla {seed}": "Seed {seed}",
+  "Hecho a mano: al agregarlo, la app lee también su mapa real.": "Custom: when you add it, the app reads its real map too.",
   "No se pudo agregar: {message}": "Couldn’t add: {message}",
   "Buscando mundos del juego…": "Looking for game worlds…",
   "No hay mundos del juego en esta PC. Si juegas en consola o teléfono, escribe tu semilla.": "There are no game worlds on this PC. If you play on console or phone, enter your seed.",
-  "Semilla {seed}": "Seed {seed}",
-  "Hecho a mano: al agregarlo, la app lee también su mapa real.": "Custom: when you add it, the app reads its real map too.",
   "Y {count} más, en Mis mundos.": "And {count} more, in My worlds.",
-  "Aquí va tu mundo": "Your world goes here",
-  "El mapa está en blanco hasta que le des una semilla.": "The map is blank until you give it a seed.",
   "Dibujar mi mapa": "Draw my map",
+  "Aquí va tu mundo": "Your world goes here",
+  "El mapa está en blanco hasta que elijas uno.": "The map is blank until you choose one.",
+  "El mapa está en blanco hasta que le des una semilla.": "The map is blank until you give it a seed.",
+  "¿Juegas en consola, en el teléfono o en otra PC?": "Playing on a console, a phone or another PC?",
+  "Escribe la semilla de ese mundo.": "Enter that world’s seed.",
+  "Busca una semilla con lo que quieres cerca.": "Find a seed with what you want nearby.",
   "¿Ya la usas en la PC?": "Already using it on your PC?",
   "Une este teléfono con tu PC y llegan tus mundos.": "Link this phone with your PC and your worlds come over.",
   "¿Ya tienes un mundo guardado?": "Already have a saved world?",
@@ -767,6 +776,7 @@ export default {
   "Ver toda la Guía": "See the whole Guide",
 
   // ui/src/screens/home/HomeSearch.jsx
+  "Lo que anotaste en {name}": "What you noted in {name}",
   "Buscar lo más cercano en tu mapa": "Find the nearest on your map",
   "Busca una función, un marcador o unas coordenadas": "Search for a feature, a marker or coordinates",
   "Me morí, hierro, 184 -96": "I died, iron, 184 -96",
@@ -777,7 +787,6 @@ export default {
   "Solo en PC y Android. {summary}": "PC and Android only. {summary}",
   "Solo en la PC. {summary}": "PC only. {summary}",
   "Cómo se usa: {title}": "How to use it: {title}",
-  "Lo que anotaste en {name}": "What you noted in {name}",
   "No se pudo buscar en tus marcadores y notas: {error}": "Couldn’t search your markers and notes: {error}",
   "Nada con «{query}». Prueba con otra palabra: algo que te pasó, el nombre de un marcador, una estructura o unas coordenadas.": "Nothing for “{query}”. Try another word: something that happened to you, a marker’s name, a structure or coordinates.",
 

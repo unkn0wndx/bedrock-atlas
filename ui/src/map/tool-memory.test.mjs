@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { intentStart } from './map-intent.mjs';
 import { ME_ID, setBase, setNearest, startTool } from './map-tools.mjs';
-import { forgetOrigin, rememberTool, toolChoice } from './tool-memory.mjs';
+import { forgetOrigin, forgetZone, rememberTool, toolChoice, unsavedZone } from './tool-memory.mjs';
+import { setSize, startZone } from './zone-tool.mjs';
 
 const village = { kind: 'structure', id: 'village' };
 const open = (world, id, dim) => startTool(id, { origin: { x: 0, z: 0 }, originId: 'center', ...toolChoice(world, id, dim) });
@@ -42,4 +43,19 @@ test('«Desde» sigue al volver de otra pantalla, pero empieza de nuevo si la ce
   assert.deepEqual([open('c', 'nearest', 'overworld').origin, open('c', 'nearest', 'overworld').target], [{ x: 0, z: 0 }, village]);
   rememberTool('c', { ...tool, originId: ME_ID }, 'overworld');
   assert.deepEqual(open('c', 'nearest', 'overworld').origin, { x: 0, z: 0 }, '«Tú» pudo cambiar de lugar');
+});
+
+test('una zona sin guardar sigue ahí al volver al mapa, hasta que se cierra', () => {
+  const drawn = setSize(startZone(), 32, 32, { x: 0, z: 0 });
+  rememberTool('mundo-z', drawn, 'overworld');
+  rememberTool('mundo-z', null, 'overworld'); // así se abre el mapa otra vez
+  assert.deepEqual(unsavedZone('mundo-z').zone, drawn.zone);
+  assert.equal(unsavedZone('otro'), null);
+  const back = startTool('zone', { dim: 'nether', draft: unsavedZone('mundo-z') });
+  assert.deepEqual([back.dim, back.away.overworld.zone], ['nether', drawn.zone], 'si se vuelve en otra dimensión, sigue en la suya');
+  forgetZone('mundo-z');
+  assert.equal(unsavedZone('mundo-z'), null);
+  rememberTool('mundo-z', drawn, 'overworld');
+  rememberTool('mundo-z', startZone(), 'overworld');
+  assert.equal(unsavedZone('mundo-z'), null, 'se quitó lo dibujado');
 });

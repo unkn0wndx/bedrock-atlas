@@ -21,10 +21,15 @@
 //     onSaveSpot(marker)       lo mismo, con "Deshacer" en el aviso
 //     onNether(from, to, info) abre el atajo por el Nether entre esos dos lugares
 //     zoneItems                las estructuras que se ven
+//     seen                     { items, rect }: lo mismo, sin lo que tapa el panel de abajo
+//     farTypes, marksReady, routeStops(), onMarkPicked(items, status), onAddToRoute(stops, said)  ver PickTool.jsx
 //     onGo(point, info)        abre "Estoy aquí" con ese lugar como destino
 //     onShowMarker(marker)     lo muestra en el mapa y abre su detalle
 //     onChangeMarkers(list, patch), onRemoveMarkers(list)  varios a la vez, con "Deshacer"
 //     onPasteList()            abre "Pegar una lista"
+//     onSaveZone(tool, name)   guarda la zona dibujada o su forma nueva, y cierra; da false si falló
+//     zoneContents             lo que hace falta para saber qué hay dentro de una zona (use-zone-contents.js)
+//     touch                    se usa con el dedo
 //     onSavePortals(list), onCopy(text, notice)
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -41,16 +46,20 @@ import { slimeCopyText } from '../../map/slime-tool.mjs';
 import { typeInfo } from '../../map/structure-types.mjs';
 import { useEngineValue } from '../../map/use-structures.mjs';
 import { markerName } from '../../map/tool-text.js';
+import { suggestedName } from '../../map/zone-tool.mjs';
 import BaseToolPanel from './BaseToolPanel.jsx';
 import HereToolPanel from './HereToolPanel.jsx';
 import MarkersToolPanel from './MarkersToolPanel.jsx';
 import MeasurePanel from './MeasurePanel.jsx';
 import NearestToolPanel from './NearestToolPanel.jsx';
 import NetherToolPanel from './NetherToolPanel.jsx';
+import PickTool from './PickTool.jsx';
 import PortalsToolPanel from './PortalsToolPanel.jsx';
 import { rescueFocus } from './rescue-focus.js';
 import RouteToolPanel from './RouteToolPanel.jsx';
 import SlimeToolPanel from './SlimeToolPanel.jsx';
+import { useZoneContents } from './use-zone-contents.js';
+import ZoneToolPanel from './ZoneToolPanel.jsx';
 import { t } from '../../../../core/i18n/index.mjs';
 
 function MeasureTool({ session, data }) {
@@ -377,7 +386,38 @@ function PortalsTool({ session, data }) {
   );
 }
 
-const PANELS = { nearest: NearestTool, base: BaseTool, here: HereTool, markers: MarkersTool, measure: MeasureTool, nether: NetherTool, portals: PortalsTool, route: RouteTool, slime: SlimeTool };
+function ZoneTool({ session, data }) {
+  const { tool, draw, end } = session;
+  const { worldMarkers } = data;
+  const inside = useZoneContents({ ...data.zoneContents, zone: tool.zone, zoneId: tool.editing?.id ?? null });
+  const suggested = useMemo(() => suggestedName(tool, { markers: worldMarkers, structures: inside.items }), [tool, worldMarkers, inside]);
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    setSaving(true);
+    // Si se pudo, la herramienta ya se cerró, salvo que mientras tanto la hayas cambiado.
+    await data.onSaveZone(tool, tool.name?.trim() || suggested);
+    setSaving(false);
+  }
+
+  return (
+    <ZoneToolPanel
+      tool={tool}
+      touch={data.touch}
+      inside={inside}
+      me={data.me?.dim === tool.dim ? data.me : null}
+      suggested={suggested}
+      saving={saving}
+      centerOfView={data.centerOfView}
+      onChange={draw.onChange}
+      onDim={(next) => data.onDim(next)}
+      onSave={save}
+      onClose={end}
+    />
+  );
+}
+
+const PANELS = { nearest: NearestTool, base: BaseTool, here: HereTool, markers: MarkersTool, measure: MeasureTool, nether: NetherTool, pick: PickTool, portals: PortalsTool, route: RouteTool, slime: SlimeTool, zone: ZoneTool };
 
 export default function ToolPanel({ session, data }) {
   // Al abrirla desde un menú o volver del detalle de un pin, el botón que se tocó ya no existe: el

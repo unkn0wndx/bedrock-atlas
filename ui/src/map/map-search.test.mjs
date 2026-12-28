@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { matchTypes, parseCoords, resultTitle, typeSections, visibleOfType, withoutListed } from './map-search.mjs';
+import { matchTypes, notYetFound, parseCoords, resultTitle, typeSections, visibleOfType, withoutListed } from './map-search.mjs';
 import { toItem } from './marks.mjs';
 import { STRUCTURE_TYPES } from './structure-types.mjs';
 import { perLanguage } from '../../../core/i18n/index.mjs';
@@ -97,4 +97,13 @@ test('los resultados de notas salen con el nombre en español y sin repetir los 
     { kind: 'mark', type: 'village', title: 'village', x: 9000, z: 0 },
   ];
   assert.deepEqual(withoutListed(found, typeSections('aldea', map)).map((r) => [r.kind, r.x]), [['marker', -40], ['mark', 9000]]);
+});
+
+test('con la palabra corregida solo se agrega lo que no había salido', () => {
+  const farm = { kind: 'marker', markerId: 'a', title: 'Granja', dim: 'overworld', x: 1, z: 2 };
+  const home = { kind: 'marker', markerId: 'b', title: 'Casa', dim: 'overworld', x: 1, z: 2 };
+  const village = { kind: 'mark', type: 'village', dim: 'overworld', x: 1, z: 2 };
+  assert.deepEqual(notYetFound([farm, home, village], [{ ...farm }]), [home, village]);
+  assert.deepEqual(notYetFound([village], [village]), []);
+  assert.deepEqual(notYetFound([farm], []), [farm]);
 });

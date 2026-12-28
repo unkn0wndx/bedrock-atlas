@@ -52,7 +52,7 @@ function WorldHome({ world, worlds, startText, settings, dataVersion, onNavigate
   const searching = text.trim() !== '';
   const toMap = (intent = null) => onNavigate('map', { intent });
   const show = (pick) => toMap({ type: 'pick', pick });
-  // En el teléfono la Guía no está abajo: lleva su propio regreso.
+  // En el teléfono, Atrás regresa aquí y no al mapa.
   const openGuide = () => onNavigate('guide', { returnTo: phone ? HERE() : null });
   useBackHandler(searching, () => setText(''));
   const empty = notes.ready && !notes.error && !notes.marks.length && !notes.markers.length;

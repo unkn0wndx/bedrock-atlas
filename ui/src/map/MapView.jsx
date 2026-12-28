@@ -9,7 +9,7 @@
 // La vista (centro y acercamiento) vive aquí para que mover el mapa no vuelva a
 // dibujar toda la pantalla. Afuera se avisa con onViewChange, como mucho cada 200 ms.
 
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { DIM_COLOR, biomeInCell, dimPixels } from './biome-cells.mjs';
 import { BIOMES, biomeLabel, shownBiome } from './biomes.mjs';
@@ -18,6 +18,7 @@ import { drawGrid, gridColorsFrom } from './grid-lines.mjs';
 import { Icon } from './icons.jsx';
 import MeasureLayer from './MeasureLayer.jsx';
 import { LONG_PRESS_MS, pinPointOf } from './point-menu.mjs';
+import { PickBox, PickDragSwitch, usePickBox } from './PickBox.jsx';
 import ToolLayer from './ToolLayer.jsx';
 import { drawMarkerPin, drawMeasureRoute } from './snapshot-draw.mjs';
 import { formatBlocks, measureRoute } from './measure.mjs';
@@ -25,6 +26,10 @@ import { HIT_HALF_PX, bppToSplit, centerOfItems, groupingOrder, isFar, layoutPin
 import { StatusBadge } from './PinImage.jsx';
 import { drawPin, lookOf } from './pin-sprites.mjs';
 import PinLayer from './PinLayer.jsx';
+import ZoneLayer, { ZoneDraft } from './ZoneLayer.jsx';
+import { drawZones } from './zone-canvas.mjs';
+import { zoneAt } from './zone-shapes.mjs';
+import { closeZone, dragZone, drawsByDragging, letGo, pressZone, releaseZone } from './zone-tool.mjs';
 import { blockBiome, blockHeight, levelOf, pickRealScale, realDrawList, realTileKey, realTileRect, realTilesToAsk } from './real-tiles.mjs';
 import { createSlimeChunks } from './slime-chunks.mjs';
 import { STATUS_INFO } from './structure-types.mjs';
@@ -41,6 +46,7 @@ import {
   panBy,
   pickScale,
   rectOnScreen,
+  screenToWorld,
   tileKey,
   tileScreenRect,
   tileSpan,
@@ -52,7 +58,7 @@ import {
   zoomAt,
 } from './view.mjs';
 import { NEAR_BLOCKS, findTile } from '../../../core/real-map/index.mjs';
-import { t } from '../../../core/i18n/index.mjs';
+import { t, tn } from '../../../core/i18n/index.mjs';
 
 const MAX_SCALE = SCALES[SCALES.length - 1];
 const MAP_BG = '#0B0F0D'; // --map-bg
@@ -65,7 +71,13 @@ const PIN_EDGE_PX = 26;
 const GROUP_QUIET_MS = 450;
 /** Tras tocar un ícono del lienzo, el clic que manda el navegador después no cuenta otra vez. */
 const TAP_QUIET_MS = 120;
+/** Los dos clics de un doble clic: al dibujar una zona no acercan el mapa, y sobre las encimadas cuentan como uno. */
+const DOUBLE_CLICK_MS = 500;
+/** Tan cerca de la primera esquina de una zona, un clic o un toque la cierra. */
+const CLOSE_PX = 14;
+const CLOSE_TOUCH_PX = 26;
 const slimeChunks = createSlimeChunks();
+const NO_KEYS = new Set();
 /** La altura de cada celda de los cuadros con relieve; se va con su imagen. @type {WeakMap<ImageBitmap, Int16Array>} */
 const tileHeights = new WeakMap();
 /** El bioma de cada celda de los cuadros de la semilla; también se va con su imagen. @type {WeakMap<ImageBitmap, import('./biome-cells.mjs').BiomeCells>} */
@@ -83,6 +95,12 @@ const REAL_GROUNDS = 6;
 const REAL_ROOM = 0.6;
 /** Lo que se deja el último bioma mientras se lee el de un lugar nuevo: si se borrara enseguida, el nombre parpadearía. */
 const BIOME_HOLD_MS = 250;
+/** Lo más que mide la barra de escala, y en un mapa angosto (el corte es el de la leyenda, en map.css). */
+const SCALE_BAR_PX = 110;
+const NARROW_SCALE_BAR_PX = 64;
+const NARROW_MAP_PX = 480;
+/** Lo que tardan los botones y la leyenda en llegar a su lugar cuando se mueve el panel de abajo (map.css). */
+const CONTROLS_MOVE_MS = 240;
 /** Una celda del mapa real que en pantalla no mide pixeles enteros se suaviza si es más chica que esto. */
 const SMOOTH_BELOW_PX = 3;
 
@@ -168,6 +186,11 @@ function nextMarkerAt(clientX, clientY, id) {
  * @param {{ onPick: (p: {x: number, z: number}, info: {markerId?: string}) => void }|null} [props.pick]
  *   una herramienta espera un punto: un clic o toque en el mapa (o en un pin, con su lugar
  *   exacto) lo da en vez de elegir; Enter da el centro de la vista.
+ * @param {{ keys: Set<string>, drag: 'move'|'box', onToggle: (items: import('./marks.mjs').StructureItem[]) => void, onDrag: (drag: 'move'|'box') => void }|null} [props.picking]
+ *   "Marcar varias" (pick-tool.mjs): un clic en un pin lo elige o lo suelta en vez de abrirlo. keys: las elegidas;
+ *   drag: si arrastrar mueve el mapa o encierra estructuras, y onDrag lo cambia
+ * @param {(items: import('./marks.mjs').StructureItem[]) => void} [props.onBox]  se encerraron con un recuadro
+ *   (PickBox.jsx). Sin esto, Mayús + arrastrar mueve el mapa
  * @param {() => void} [props.onCancelTool]  Esc sobre el mapa cierra la herramienta abierta
  * @param {object[]|null} [props.overlay]  figuras de la herramienta abierta (ToolLayer.jsx). Un
  *   punto con onTap también responde al clic si ahí no hay un ícono.
@@ -180,6 +203,13 @@ function nextMarkerAt(clientX, clientY, id) {
  *   abre (o cierra, con null) el menú de un punto: bloque y pixel dentro del mapa. grouped: es un grupo de
  *   estructuras; biome: el del punto, si se sabe.
  * @param {{x: number, z: number}|null} [props.menuPoint]  dónde se dibuja la mira mientras el menú está abierto
+ * @param {{ hidden: Set<string>, filtered: boolean, onToggle: (status: string) => void, onOnlyUnchecked: () => void, onShowAll: () => void }|null} [props.statusFilter]
+ *   la leyenda también filtra (use-map-filters.js)
+ * @param {boolean} [props.legendOpen]  los estados de la leyenda están desplegados. Donde cabe todo en un renglón se ven siempre
+ * @param {() => void} [props.onToggleLegend]
+ * @param {{ tool: import('./zone-tool.mjs').ZoneTool, onChange: (fn: (tool: import('./zone-tool.mjs').ZoneTool) => import('./zone-tool.mjs').ZoneTool) => void }|null} [props.zoneDraft]
+ *   la zona que se está dibujando. Las guardadas son los marcadores con `area`
+ * @param {string|null} [props.freshZone]  la zona recién guardada (ZoneLayer.jsx)
  * @param {boolean} [props.touch]  se usa con el dedo: las instrucciones que lee el lector de pantalla son las del dedo
  */
 export default function MapView({
@@ -204,6 +234,8 @@ export default function MapView({
   showTerrain = false,
   highlight = null,
   statusFilter = null,
+  legendOpen = false,
+  onToggleLegend,
   steady = false,
   onViewChange,
   onCenterSpawn,
@@ -211,7 +243,11 @@ export default function MapView({
   onGoTo,
   onSnapshot,
   measure = null,
+  zoneDraft = null,
+  freshZone = null,
   pick = null,
+  picking = null,
+  onBox,
   onCancelTool,
   overlay = null,
   covered = 0,
@@ -242,7 +278,7 @@ export default function MapView({
   const viewRef = useRef(fullView);
   const sizeRef = useRef(size);
   const propsRef = useRef(null);
-  propsRef.current = { client, world, dim, tileStore, realStore, realMap, readRealTile, showSeed, showChunkGrid, showGridLines, showSlimeChunks, showTerrain, highlight, items, markers, measure, pick, onPointMenu, menuPoint, selection, steady };
+  propsRef.current = { client, world, dim, tileStore, realStore, realMap, readRealTile, showSeed, showChunkGrid, showGridLines, showSlimeChunks, showTerrain, highlight, items, markers, measure, zoneDraft, pick, picking, onBox, onPointMenu, menuPoint, selection, steady };
   const onViewChangeRef = useRef(onViewChange);
   onViewChangeRef.current = onViewChange;
   const onTileErrorRef = useRef(onTileError);
@@ -264,6 +300,8 @@ export default function MapView({
   const hoverTimerRef = useRef(0);
   /** Hasta cuándo se descartan los clics sobre los íconos (GROUP_QUIET_MS, TAP_QUIET_MS). */
   const quietUntilRef = useRef(0);
+  /** Dónde se tocó el último ícono, en la ventana (isQuiet). */
+  const openedAtRef = useRef(null);
   const dragRef = useRef(null);
   const anchorRef = useRef(null);
   const touchesRef = useRef(new Map()); // dedos sobre el mapa: pointerId → {x, y} de la pantalla
@@ -272,6 +310,13 @@ export default function MapView({
   const suppressClickRef = useRef(false);
   const pointerTypeRef = useRef('mouse');
   const gestureRef = useRef({ steps: [], raf: 0 });
+  const zonesRef = useRef(null);
+  const draftRef = useRef(null);
+  /** El trazo de una zona en curso: el último lugar del puntero, para atenderlo una vez por cuadro. */
+  const strokeRef = useRef({ x: 0, y: 0, touch: false, raf: 0 });
+  /** Cuándo fue el último clic que dibujó, y el último sobre una zona guardada. */
+  const drewAtRef = useRef(-Infinity);
+  const zoneTapRef = useRef(-Infinity);
 
   useEffect(() => {
     disposedRef.current = false;
@@ -282,6 +327,7 @@ export default function MapView({
       cancelAnimationFrame(cursorRafRef.current.raf);
       clearTimeout(hoverTimerRef.current);
       cancelAnimationFrame(gestureRef.current.raf);
+      cancelAnimationFrame(strokeRef.current.raf);
     };
   }, []);
 
@@ -323,6 +369,14 @@ export default function MapView({
     ro.observe(info);
     return () => ro.disconnect();
   }, []);
+
+  // Las etiquetas de una herramienta no van debajo de los botones ni de la leyenda (labelRoom): cuando
+  // llegan a su lugar nuevo se acomodan otra vez.
+  const [, settle] = useState(0);
+  useEffect(() => {
+    const timer = setTimeout(() => settle((n) => n + 1), CONTROLS_MOVE_MS);
+    return () => clearTimeout(timer);
+  }, [covered, legendOpen]);
 
   // --- Dibujo -----------------------------------------------------------------
 
@@ -825,6 +879,12 @@ export default function MapView({
     return blockAt(viewRef.current, clientX - r.left, clientY - r.top);
   }, []);
 
+  /** Lo mismo, con decimales: las esquinas de una zona van en las líneas entre bloques. */
+  const spotAtClient = useCallback((clientX, clientY) => {
+    const r = sectionRef.current.getBoundingClientRect();
+    return screenToWorld(viewRef.current, clientX - r.left, clientY - r.top);
+  }, []);
+
   // Cerrar el menú del punto: al empezar a mover el mapa o con la rueda.
   function closeMenu() {
     const p = propsRef.current;
@@ -849,9 +909,38 @@ export default function MapView({
   function tapEmpty(clientX, clientY) {
     const p = propsRef.current.pick;
     const s = tappedShape(clientX, clientY);
-    if (p) p.onPick(s ? { x: s.x, z: s.z } : blockAtClient(clientX, clientY), {});
-    else if (s) s.onTap();
-    else onSelect?.(null);
+    if (p) {
+      drewAtRef.current = performance.now();
+      const near = (pointerTypeRef.current === 'touch' ? CLOSE_TOUCH_PX : CLOSE_PX) * viewRef.current.bpp;
+      p.onPick(s ? { x: s.x, z: s.z } : blockAtClient(clientX, clientY), { at: spotAtClient(clientX, clientY), near });
+    } else if (s) s.onTap();
+    else {
+      const zone = tappedZone(clientX, clientY);
+      onSelect?.(zone && { kind: 'marker', id: zone.id });
+    }
+  }
+
+  /** El centro de la vista, para una herramienta que espera un punto. */
+  function pickMiddle() {
+    const middle = centerBlock();
+    propsRef.current.pick.onPick(middle, { at: { x: middle.x + 0.5, z: middle.z + 0.5 }, near: CLOSE_PX * viewRef.current.bpp });
+  }
+
+  /** La zona guardada bajo un punto de la pantalla. Mientras se dibuja otra o se eligen estructuras, ninguna. `next`: la que sigue de las encimadas. */
+  function zoneUnder(clientX, clientY, after = null) {
+    if (propsRef.current.zoneDraft || propsRef.current.pick || propsRef.current.picking || !zones.length) return null;
+    const v = viewRef.current;
+    const { x, z } = blockAtClient(clientX, clientY);
+    return zoneAt(zones, x, z, { rect: visibleRect(v), bpp: v.bpp, after });
+  }
+
+  function tappedZone(clientX, clientY) {
+    const now = performance.now();
+    const again = now - zoneTapRef.current > DOUBLE_CLICK_MS;
+    const chosen = propsRef.current.selection;
+    const zone = zoneUnder(clientX, clientY, again && chosen?.kind === 'marker' ? chosen.id : null);
+    if (zone) zoneTapRef.current = now;
+    return zone;
   }
 
   /** Figura de overlay que responde al toque ("Tú"). Va al final: lo que haya encima o debajo se elige primero. */
@@ -866,9 +955,9 @@ export default function MapView({
 
   /** Clic o toque sin arrastrar: primero lo que esté dibujado ahí en el lienzo de los íconos. */
   function tapAt(clientX, clientY, dismiss) {
-    if (performance.now() < quietUntilRef.current) return;
+    if (isQuiet(clientX, clientY)) return;
     const o = drawnAt(clientX, clientY);
-    if (o) openObject(o);
+    if (o) openObject(o, clientX, clientY);
     else if (!dismiss) tapEmpty(clientX, clientY);
   }
 
@@ -878,8 +967,19 @@ export default function MapView({
     return pinsRef.current?.objectAt(clientX - r.left, clientY - r.top) ?? null;
   }
 
-  function openObject(o) {
+  /**
+   * ¿Este toque es el segundo de un doble clic sobre lo que se acaba de abrir? Al marcar varias se toca un
+   * ícono tras otro: ahí solo cuenta como repetido el que cae en el mismo lugar.
+   */
+  function isQuiet(clientX, clientY) {
+    if (performance.now() >= quietUntilRef.current) return false;
+    const last = openedAtRef.current;
+    return !propsRef.current.picking || !last || Math.hypot(clientX - last.x, clientY - last.y) <= HIT_HALF_PX;
+  }
+
+  function openObject(o, clientX, clientY) {
     quietUntilRef.current = performance.now() + TAP_QUIET_MS;
+    openedAtRef.current = { x: clientX, y: clientY };
     if (o.kind === 'group') openGroup(o);
     else pickStructure(o.item);
   }
@@ -887,12 +987,22 @@ export default function MapView({
   // Lo que está bajo el cursor se resalta (en el lienzo hay que decírselo a PinLayer).
   function updateHover() {
     const c = cursorRafRef.current;
-    pinsRef.current?.hover(c.onMap && cursorPxRef.current && !dragRef.current ? pinsRef.current.objectAt(cursorPxRef.current.x, cursorPxRef.current.y) : null);
+    const free = c.onMap && cursorPxRef.current && !dragRef.current;
+    const pin = free ? pinsRef.current?.objectAt(cursorPxRef.current.x, cursorPxRef.current.y) ?? null : null;
+    pinsRef.current?.hover(pin);
+    hoverZone(free && !pin && !c.onPin ? zoneUnder(c.clientX, c.clientY)?.id ?? null : c.markerId);
+  }
+
+  /** La zona se ilumina con el puntero adentro o sobre su marcador. */
+  function hoverZone(id) {
+    zonesRef.current?.hover(id);
+    sectionRef.current?.toggleAttribute('data-over-zone', Boolean(id));
   }
 
   // Mientras el mapa se mueve bajo el cursor no se resalta nada; al parar, lo que haya quedado.
   function settleHover() {
     pinsRef.current?.hover(null);
+    hoverZone(null);
     clearTimeout(hoverTimerRef.current);
     hoverTimerRef.current = window.setTimeout(updateHover, 150);
   }
@@ -904,6 +1014,36 @@ export default function MapView({
       // Sin captura el arrastre sigue funcionando mientras el puntero esté sobre el mapa.
     }
   }
+
+  // --- Dibujar una zona arrastrando (zone-tool.mjs) -----------------------------------------
+
+  function startStroke(clientX, clientY) {
+    propsRef.current.zoneDraft?.onChange((tool) => pressZone(tool, spotAtClient(clientX, clientY)));
+  }
+  function moveStroke(e) {
+    const s = strokeRef.current;
+    Object.assign(s, { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' });
+    s.raf ||= requestAnimationFrame(() => {
+      s.raf = 0;
+      const spot = spotAtClient(s.x, s.y);
+      draftRef.current?.point(spot, s.touch);
+      propsRef.current.zoneDraft?.onChange((tool) => dragZone(tool, spot));
+    });
+  }
+  /** `keep`: se soltó y la forma queda. Si no (un segundo dedo, el sistema lo cortó), todo vuelve a como estaba. */
+  function endStroke(e, keep) {
+    cancelAnimationFrame(strokeRef.current.raf);
+    strokeRef.current.raf = 0;
+    drewAtRef.current = performance.now();
+    draftRef.current?.point(null);
+    const spot = spotAtClient(e.clientX, e.clientY);
+    propsRef.current.zoneDraft?.onChange((tool) => (keep ? releaseZone(tool, spot) : letGo(tool)));
+  }
+
+  // --- Encerrar estructuras con un recuadro (PickBox.jsx) ------------------------------------
+
+  /** Con Mayús o con el botón "Elegir" prendido, si nada más espera un punto ni un trazo. */
+  const boxes = (e) => Boolean(onBox) && !pick && !zoneDraft && (e.shiftKey || picking?.drag === 'box');
 
   function onContextMenu(e) {
     if (e.target.closest('[data-map-overlay]')) return;
@@ -920,14 +1060,17 @@ export default function MapView({
       return;
     }
     suppressClickRef.current = false;
-    if (e.button !== 0 || e.target.closest('a, input, textarea, select, [data-map-overlay]')) return;
+    const { zoneDraft: drawn } = propsRef.current;
+    // Mientras se dibuja una zona arrastrando, el mapa se mueve con el botón de en medio.
+    if ((e.button !== 0 && !(e.button === 1 && drawn)) || e.target.closest('a, input, textarea, select, [data-map-overlay]')) return;
+    const stroke = e.button === 0 && drawsByDragging(drawn?.tool);
     // Con el menú abierto, el primer clic solo lo cierra.
     const dismiss = Boolean(propsRef.current.menuPoint);
     closeMenu();
     // Empezar sobre un pin también mueve el mapa, como con el dedo. El puntero se captura hasta
     // que se mueve: si no, el pin no recibiría su clic.
     const onPin = Boolean(e.target.closest('button'));
-    dragRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, dismiss, onPin };
+    dragRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, dismiss, onPin, stroke, box: e.button === 0 && boxes(e), middle: e.button === 1 };
     if (onPin) return;
     capturePointer(e);
     canvasRef.current?.focus({ preventScroll: true });
@@ -943,10 +1086,17 @@ export default function MapView({
       if (!d.moved && Math.abs(e.clientX - d.sx) + Math.abs(e.clientY - d.sy) > 4) {
         d.moved = true;
         pinsRef.current?.hover(null);
+        hoverZone(null);
         if (d.onPin) capturePointer(e);
+        if (d.stroke) startStroke(d.sx, d.sy);
+        if (d.box) box.start(localPoint({ clientX: d.sx, clientY: d.sy }));
       }
-      // Un clic en un pin con la mano un poco inquieta no mueve el mapa.
-      if (d.moved || !d.onPin) {
+      if (d.stroke) {
+        if (d.moved) moveStroke(e);
+      } else if (d.box) {
+        if (d.moved) box.move(localPoint(e));
+      } else if (d.moved || !d.onPin) {
+        // Un clic en un pin con la mano un poco inquieta no mueve el mapa.
         const dx = e.clientX - d.x;
         const dy = e.clientY - d.y;
         d.x = e.clientX;
@@ -956,13 +1106,19 @@ export default function MapView({
     }
     const c = cursorRafRef.current;
     c.pos = localPoint(e);
-    c.onMap = !e.target.closest('[data-map-overlay], .map-marker, .map-measure-point');
+    c.clientX = e.clientX;
+    c.clientY = e.clientY;
+    c.onMap = !e.target.closest('[data-map-overlay], .map-marker, .map-measure-point, .zone-handle');
+    c.onPin = Boolean(e.target.closest('button'));
+    c.markerId = e.target.closest('.map-marker')?.dataset.markerId ?? null;
     if (!c.raf) {
       c.raf = requestAnimationFrame(() => {
         c.raf = 0;
         cursorPxRef.current = c.pos;
         showCoords();
-        if (!dragRef.current) updateHover();
+        if (dragRef.current) return;
+        updateHover();
+        if (propsRef.current.zoneDraft?.tool.waiting) draftRef.current?.point(c.onMap ? spotAtClient(c.clientX, c.clientY) : null);
       });
     }
   }
@@ -975,6 +1131,8 @@ export default function MapView({
     const d = dragRef.current;
     if (!d || d.id !== e.pointerId) return;
     dragRef.current = null;
+    if (d.stroke && d.moved) endStroke(e, e.type !== 'pointercancel');
+    if (d.box && d.moved) box.end(e.type !== 'pointercancel');
     if (d.onPin) {
       if (!d.moved) return; // el pin recibe su clic
       suppressClickRef.current = true;
@@ -983,7 +1141,7 @@ export default function MapView({
       }, 0);
       return;
     }
-    if (!d.moved && e.type !== 'pointercancel') tapAt(e.clientX, e.clientY, d.dismiss);
+    if (!d.moved && !d.middle && e.type !== 'pointercancel') tapAt(e.clientX, e.clientY, d.dismiss);
   }
 
   function onPointerLeave() {
@@ -993,6 +1151,8 @@ export default function MapView({
       cursorPxRef.current = null;
       showCoords();
       pinsRef.current?.hover(null);
+      hoverZone(null);
+      draftRef.current?.point(null);
     }
   }
 
@@ -1013,10 +1173,10 @@ export default function MapView({
       // Empezar sobre un pin también mueve el mapa; si el dedo no se movió, el pin recibe su clic.
       const dismiss = Boolean(propsRef.current.menuPoint);
       closeMenu();
-      const touch = { start: { x: e.clientX, y: e.clientY }, at: e.timeStamp, moved: false, multi: false, onPin: Boolean(e.target.closest('button')), dismiss, longPress: false, timer: 0 };
-      // Mantener el dedo quieto abre el menú de ese punto.
+      const touch = { start: { x: e.clientX, y: e.clientY }, at: e.timeStamp, moved: false, multi: false, onPin: Boolean(e.target.closest('button')), dismiss, longPress: false, timer: 0, stroke: drawsByDragging(propsRef.current.zoneDraft?.tool), box: boxes(e) };
+      // Mantener el dedo quieto abre el menú de ese punto. Al dibujar una zona no: se puede empezar despacio.
       const target = e.target;
-      touch.timer = window.setTimeout(() => {
+      if (!touch.stroke) touch.timer = window.setTimeout(() => {
         if (touchRef.current !== touch || touch.moved || touch.multi) return;
         touch.longPress = true;
         openMenuAt(touch.start.x, touch.start.y, target);
@@ -1026,8 +1186,14 @@ export default function MapView({
     if (!touchRef.current) return;
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (touches.size > 1) {
-      touchRef.current.multi = true;
-      clearTimeout(touchRef.current.timer);
+      const touch = touchRef.current;
+      touch.multi = true;
+      clearTimeout(touch.timer);
+      // Con dos dedos se mueve y se acerca el mapa, aunque el primero ya estuviera dibujando.
+      if (touch.stroke && touch.moved) endStroke(e, false);
+      touch.stroke = false;
+      if (touch.box) box.end(false);
+      touch.box = false;
     }
   }
 
@@ -1063,9 +1229,15 @@ export default function MapView({
     if (!touch.moved && movedBeyond(touch.start, p)) {
       touch.moved = true;
       clearTimeout(touch.timer);
+      if (touch.stroke) startStroke(touch.start.x, touch.start.y);
+      if (touch.box) box.start(localPoint({ clientX: touch.start.x, clientY: touch.start.y }));
     }
     if (touch.moved) keepTouch(e, p);
-    if (dx || dy) queuePan(dx, dy);
+    if (touch.stroke) {
+      if (touch.moved) moveStroke(e);
+    } else if (touch.box) {
+      if (touch.moved) box.move(localPoint(e));
+    } else if (dx || dy) queuePan(dx, dy);
   }
 
   function onTouchUp(e) {
@@ -1075,6 +1247,8 @@ export default function MapView({
     if (touches.size > 0 || !touch) return; // el dedo que queda sigue moviendo el mapa
     touchRef.current = null;
     clearTimeout(touch.timer);
+    if (touch.stroke && touch.moved) endStroke(e, e.type !== 'pointercancel');
+    if (touch.box && touch.moved) box.end(e.type !== 'pointercancel');
     if (e.type === 'pointercancel') return;
     if (touch.longPress && e.timeStamp - touch.at < LONG_PRESS_MS) {
       // Fue un toque corto que llegó tarde (la página estaba ocupada): no era para el menú.
@@ -1094,27 +1268,28 @@ export default function MapView({
       return;
     }
     if (touch.onPin) return;
-    if (performance.now() < quietUntilRef.current) return;
+    if (isQuiet(e.clientX, e.clientY)) return;
     const o = drawnAt(e.clientX, e.clientY);
     if (o) {
       lastTapRef.current = null;
-      openObject(o);
+      openObject(o, e.clientX, e.clientY);
       return;
     }
     const tap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
-    if (isDoubleTap(lastTapRef.current, tap)) {
+    const drawing = Boolean(propsRef.current.zoneDraft?.tool.waiting); // cada toque pone un punto, aunque vayan seguidos
+    if (!drawing && isDoubleTap(lastTapRef.current, tap)) {
       lastTapRef.current = null;
       const p = localPoint(e);
       zoomAround(2, p.x, p.y);
       return;
     }
-    lastTapRef.current = tap;
+    lastTapRef.current = drawing ? null : tap;
     if (!touch.dismiss) tapEmpty(e.clientX, e.clientY);
   }
 
   function onClickCapture(e) {
     // detail es 0 cuando el clic viene del teclado: ese siempre cuenta.
-    const quiet = e.detail > 0 && performance.now() < quietUntilRef.current && e.target.closest('.map-pins');
+    const quiet = e.detail > 0 && isQuiet(e.clientX, e.clientY) && e.target.closest('.map-pins');
     if (!suppressClickRef.current && !quiet) return;
     suppressClickRef.current = false;
     e.stopPropagation();
@@ -1124,6 +1299,11 @@ export default function MapView({
   function onDoubleClick(e) {
     if (pointerTypeRef.current === 'touch') return; // el doble toque ya se atendió en onTouchUp
     if (e.target.closest('button, a, input, [data-map-overlay]')) return;
+    const { zoneDraft: drawn } = propsRef.current;
+    if (drawn && performance.now() - drewAtRef.current < DOUBLE_CLICK_MS) {
+      drawn.onChange(closeZone); // en "Libre", doble clic termina
+      return;
+    }
     if (performance.now() < quietUntilRef.current || drawnAt(e.clientX, e.clientY)) return;
     const p = localPoint(e);
     zoomAround(2, p.x, p.y);
@@ -1162,7 +1342,7 @@ export default function MapView({
       case 'Enter':
         // Si una herramienta espera un punto (al medir, por ejemplo), Enter da el centro de la vista.
         if (!pick) return;
-        pick.onPick(centerBlock(), {});
+        pickMiddle();
         break;
       default:
         return;
@@ -1200,11 +1380,14 @@ export default function MapView({
     [items, ordered, markers, view.bpp, selectedKey],
   );
 
+  const box = usePickBox({ view: fullView, objects, keys: picking?.keys ?? NO_KEYS, onBox });
+
   // Si una herramienta espera un punto, tocar un pin lo da en su lugar exacto en vez de elegirlo.
   // `keyboard`: se eligió con el teclado (detail 0), y el foco debe pasar al panel.
   const pickStructure = useCallback((item, e) => {
-    const p = propsRef.current.pick;
-    if (p) p.onPick({ x: item.x, z: item.z }, {});
+    const { pick: p, picking: many } = propsRef.current;
+    if (many) many.onToggle([item]);
+    else if (p) p.onPick({ x: item.x, z: item.z }, {});
     else onSelect?.({ kind: 'structure', key: item.key, item }, { keyboard: e?.detail === 0 });
   }, [onSelect]);
   const pickMarker = useCallback((marker, e) => {
@@ -1222,7 +1405,11 @@ export default function MapView({
   // Un grupo acerca el mapa hasta que sus estructuras se ven una por una.
   const openGroup = useCallback(
     (group) => {
-      const p = propsRef.current.pick;
+      const { pick: p, picking: many } = propsRef.current;
+      if (many) {
+        many.onToggle(group.members);
+        return;
+      }
       if (p) {
         p.onPick({ x: group.item.x, z: group.item.z }, {});
         return;
@@ -1234,6 +1421,7 @@ export default function MapView({
     [ordered],
   );
 
+  const zones = useMemo(() => markers.filter((m) => m.area), [markers]);
   const focusMap = useCallback(() => canvasRef.current?.focus({ preventScroll: true }), []);
 
   // Con las flechas se llegó a un ícono que no se ve: el mapa se mueve lo justo para mostrarlo.
@@ -1264,8 +1452,9 @@ export default function MapView({
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(src, 0, 0, out.width, out.height);
     const rect = visibleRect(v);
-    // En el mismo orden que en pantalla: estructuras, marcadores y la ruta de "Medir".
+    // En el mismo orden que en pantalla: zonas, estructuras, marcadores y la ruta de "Medir".
     const { items: shownItems, markers: shownMarkers, selection: chosen } = propsRef.current;
+    drawZones(ctx, shownMarkers.filter((m) => m.area), v, shownMarkers); // no `zones`: esta función se queda con las del primer dibujo
     const chosenKey = chosen?.kind === 'structure' ? chosen.key : null;
     for (const o of layoutPins(shownItems, { bpp: v.bpp, selectedKey: chosenKey, markers: shownMarkers })) {
       const x = Math.round(o.x - v.cx / v.bpp + v.width / 2);
@@ -1298,7 +1487,10 @@ export default function MapView({
 
   // --- Información ----------------------------------------------------------------
 
-  const bar = niceScaleBar(fullView.bpp, 110);
+  const legendId = useId();
+  const bar = niceScaleBar(fullView.bpp, size.width > NARROW_MAP_PX ? SCALE_BAR_PX : NARROW_SCALE_BAR_PX);
+  /** Los estados apagados. "Oculto" no cuenta: es lo normal. */
+  const statusesOff = statusFilter?.filtered ? STATUS_INFO().filter((s) => s.key !== 'hidden' && statusFilter.hidden.has(s.key)).length : 0;
 
   return (
     <section
@@ -1314,6 +1506,7 @@ export default function MapView({
       onClickCapture={onClickCapture}
       onContextMenu={onContextMenu}
       data-picking={pick ? 'true' : undefined}
+      data-pick={picking?.drag}
     >
       <canvas
         ref={canvasRef}
@@ -1328,6 +1521,8 @@ export default function MapView({
         onKeyDown={onKeyDown}
       />
 
+      <ZoneLayer ref={zonesRef} zones={zones} markers={markers} view={fullView} anchor={anchor} selectedId={selection?.kind === 'marker' ? selection.id : null} freshId={freshZone} />
+
       <PinLayer
         ref={pinsRef}
         view={fullView}
@@ -1336,6 +1531,7 @@ export default function MapView({
         markers={markers}
         spawn={spawn}
         selection={selection}
+        picked={picking || box.effect ? box.keys : null}
         onPickItem={pickStructure}
         onPickMarker={pickMarker}
         onOpenGroup={openGroup}
@@ -1344,26 +1540,53 @@ export default function MapView({
         onLeave={focusMap}
       >
         {overlay && <ToolLayer shapes={overlay} px={px} pz={pz} bpp={fullView.bpp} {...labelRoom()} />}
+        {zoneDraft && <ZoneDraft ref={draftRef} tool={zoneDraft.tool} px={px} pz={pz} bpp={fullView.bpp} area={labelRoom().area} toSpot={spotAtClient} onChange={zoneDraft.onChange} />}
         {measure && <MeasureLayer points={measure.points} px={px} pz={pz} toBlock={blockAtClient} onMove={measure.onMove} />}
         {menuPoint && <span className="map-point-mark" style={{ left: px(menuPoint.x), top: pz(menuPoint.z) }} aria-hidden="true" />}
       </PinLayer>
+
+      <PickBox box={box} width={fullView.width} />
 
       {/* Mira del centro: en el teléfono las coordenadas de abajo son las de este punto. */}
       <span className="map-crosshair" aria-hidden="true" style={{ top: `${(1 - covered) * 50}%` }} />
 
       {children}
+      {picking && <PickDragSwitch drag={picking.drag} onDrag={picking.onDrag} />}
 
-      <div className="map-info" data-map-overlay ref={infoRef}>
-        <span className="map-under" aria-live="off">
-          <span className="map-biome" ref={biomeRef} />
-          <span className="map-coords" ref={coordsRef} />
-        </span>
-        <span className="map-scale">
-          <span className="map-scale-bar" style={{ width: `${bar.px}px` }} aria-hidden="true" />
-          {formatBlocks(bar.blocks)}
-        </span>
-        {statusFilter ? (
-          <span className="map-legend-filter" role="group" aria-label={t('Mostrar estructuras por estado')}>
+      <div className="map-info" data-map-overlay data-legend={legendOpen ? 'open' : undefined} ref={infoRef}>
+        <div className="map-info-line">
+          <span className="map-under" aria-live="off">
+            <span className="map-biome" ref={biomeRef} />
+            <span className="map-coords" ref={coordsRef} />
+          </span>
+          <span className="map-scale">
+            {formatBlocks(bar.blocks)}
+            <span className="map-scale-bar" style={{ width: `${bar.px}px` }} aria-hidden="true" />
+          </span>
+          {statusFilter && onToggleLegend && (
+            <button
+              type="button"
+              className="map-legend-toggle"
+              data-filtered={statusesOff ? 'true' : undefined}
+              aria-expanded={legendOpen}
+              aria-controls={legendId}
+              aria-label={statusesOff ? tn(statusesOff, 'Estados: {n} apagado', 'Estados: {n} apagados') : undefined}
+              title={statusesOff ? tn(statusesOff, 'Estados: {n} apagado', 'Estados: {n} apagados') : t('Qué significa cada color, y cuáles se ven')}
+              onClick={onToggleLegend}
+            >
+              {t('Estados')}
+              {statusesOff > 0 && (
+                <span className="map-legend-off">
+                  <Icon name="eye_off" size={16} />
+                  {statusesOff}
+                </span>
+              )}
+              <Icon name={legendOpen ? 'down' : 'up'} size={14} />
+            </button>
+          )}
+        </div>
+        {statusFilter && (
+          <div className="map-legend-filter" id={legendId} role="group" aria-label={t('Mostrar estructuras por estado')}>
             {STATUS_INFO().map((s) => {
               const shown = !statusFilter.hidden.has(s.key);
               return (
@@ -1389,14 +1612,7 @@ export default function MapView({
                 {t('Solo sin revisar')}
               </button>
             )}
-          </span>
-        ) : (
-          STATUS_INFO().map((s) => (
-            <span key={s.key} className="map-legend-item">
-              <StatusBadge status={s.key} size={10} />
-              {s.label}
-            </span>
-          ))
+          </div>
         )}
       </div>
       {loading && <span className="map-loading">{loading === 'real' ? t('Cargando el mapa…') : t('Calculando el mapa…')}</span>}

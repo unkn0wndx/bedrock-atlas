@@ -96,7 +96,7 @@ test('busca en nombre, nota y contenido de marcadores, sin importar acentos', ()
     { ...diam[0], markerId: undefined },
     {
       kind: 'marker', dim: 'overworld', x: 10, z: -20, title: 'Bodega principal', snippet: 'Diamantes, hierro y redstone', markerId: undefined,
-      category: 'storage', color: null, icon: null,
+      category: 'storage', color: null, icon: null, area: null,
     },
   );
   assert.equal(repos.search.query(world.id, 'hierro').length, 2);
@@ -164,4 +164,29 @@ test('createMany y updateMany deshacen todo si algo falla a la mitad; removeMany
   repos.markers.removeMany(created.map((m) => m.id));
   assert.deepEqual(repos.markers.list(world.id), []);
   assert.equal(db.prepare('SELECT count(*) AS n FROM deleted_marker').get().n, 3);
+});
+
+test('una zona se guarda en el marcador y solo cambia cuando se dice', () => {
+  const { repos, db, world } = setup();
+  const circle = { shape: 'circle', r: 128 };
+  const polygon = { shape: 'polygon', points: [[-8, -8], [8, -8], [8, 8], [-8, 8]] };
+  const farm = repos.markers.create(world.id, { ...chest, category: 'farm', area: circle });
+  assert.deepEqual([farm.area, repos.markers.get(farm.id).area], [circle, circle]);
+  assert.equal(repos.markers.create(world.id, chest).area, null);
+
+  const moved = repos.markers.update(farm.id, { x: 500, name: 'Granja' });
+  assert.deepEqual([moved.x, moved.area], [500, circle]);
+  const redrawn = repos.markers.update(farm.id, { x: 0, z: 0, area: polygon });
+  assert.deepEqual([redrawn.x, redrawn.area], [0, polygon]);
+  assert.deepEqual(repos.markers.update(farm.id, { area: polygon }), redrawn, 'la misma no es una edición');
+  assert.deepEqual(repos.markers.updateMany([farm.id], { color: 'green' })[0].area, polygon);
+  assert.throws(() => repos.markers.update(farm.id, { name: 'Otra', area: { shape: 'circle', r: 0 } }), /de 1 a/);
+  assert.equal(repos.markers.get(farm.id).name, 'Granja', 'un área mala no guarda lo demás');
+  const plain = repos.markers.update(farm.id, { area: null });
+  assert.deepEqual([plain.area, plain.updatedAt > redrawn.updatedAt], [null, true]);
+
+  // Una que esta versión no entiende no se ve, y guardar otra cosa no la da por borrada.
+  db.prepare('UPDATE marker SET area = ? WHERE id = ?').run('{"shape":"star"}', farm.id);
+  assert.equal(repos.markers.update(farm.id, { name: 'Estrella', area: null }).area, null);
+  assert.equal('area' in repos.sync.exportState().markers.find((m) => m.id === farm.id), false);
 });

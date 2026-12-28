@@ -2,7 +2,7 @@
 // de la app en pestañas, donde cada cosa dice qué hace. El buscador también da los temas de
 // adentro de las guías del juego ("fortuna", "veneno").
 
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { featuresByTheme, gameGuideFeatures } from '../../../../core/guide/features.mjs';
 import { useCapabilities } from '../../api/capabilities.js';
 import Icon from '../../components/Icon.jsx';
@@ -11,10 +11,11 @@ import { topicMeta } from '../guides/topics.mjs';
 import PcOnly from './PcOnly.jsx';
 import { searchGuide } from './feature-search.mjs';
 import { SITUATIONS } from './situations.mjs';
+import { guessInGuide } from './typo-guess.mjs';
 import { t, tn } from '../../../../core/i18n/index.mjs';
 
 const MAX_TOPICS = 6;
-const NOTHING = { features: [], topics: [], cardsFirst: false };
+const NOTHING = { features: [], topics: [], cardsFirst: false, guess: null };
 
 /** Qué se tocó, para volver a dejarlo a la vista (data-key). */
 const featureKey = (id) => `feature:${id}`;
@@ -133,8 +134,18 @@ export default function GuideList({ world, start, returnTo, onOpen }) {
   const caps = useCapabilities();
   const rootRef = useRef(null);
   const searching = text.trim().length > 1;
-  const { features, topics, cardsFirst } = searching ? searchGuide(text, caps, MAX_TOPICS, world?.gameVersion) : NOTHING;
+  const gameVersion = world?.gameVersion;
+  const { features, topics, cardsFirst, guess } = useMemo(() => {
+    if (!searching) return NOTHING;
+    const search = (words) => searchGuide(words, caps, MAX_TOPICS, gameVersion);
+    const meant = guessInGuide(text, (words) => {
+      const found = search(words);
+      return found.features.length + found.topics.length > 0;
+    });
+    return { ...search(meant ?? text), guess: meant };
+  }, [searching, text, caps, gameVersion]);
   const total = features.length + topics.length;
+  const guessText = guess && t('Quizás buscabas «{query}»', { query: guess });
 
   /** Enter abre lo que sale primero. */
   function openFirst() {
@@ -212,7 +223,10 @@ export default function GuideList({ world, start, returnTo, onOpen }) {
 
         <p className="visually-hidden" role="status">
           {searching ? tn(total, '{n} resultado', '{n} resultados') : ''}
+          {guess ? `. ${guessText}` : ''}
         </p>
+
+        {guess && <p className="fguide-guess">{guessText}</p>}
 
         <div className="page-group fguide-body">
           {searching ? (

@@ -26,3 +26,7 @@ for (const name of Array.isArray(methods) ? methods : []) {
 contextBridge.exposeInMainWorld('atlas', api);
 // Los idiomas del sistema, del preferido al último: la interfaz elige con ellos antes de dibujar (ADR 0021).
 contextBridge.exposeInMainWorld('atlasSystem', { languages });
+
+// La ventana compañera no se entera del puntero donde se arrastra (app/electron/companion.mjs): sus estilos
+// enseñan los controles con esta marca.
+ipcRenderer.on('companion:pointer', (_event, over) => document.documentElement.toggleAttribute('data-pointer', over === true));

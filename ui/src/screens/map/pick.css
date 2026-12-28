@@ -1,0 +1,670 @@
+/* "Marcar varias": el recuadro y el botón de arrastrar sobre el mapa (ui/src/map/PickBox.jsx) y su
+   panel (PickToolPanel.jsx). El color es el de la casilla de un pin elegido (pick-mark.mjs). */
+
+.map-screen {
+  --pick: #4ff3e4;
+  /* Sobre el panel: el mismo tono, legible en cada tema. */
+  --pick-line: #35c9bc;
+  --pick-face: #123f3c;
+  --pick-text: #a9fff6;
+}
+[data-theme='light'] .map-screen {
+  --pick-line: #12867c;
+  --pick-face: #d3f5f1;
+  --pick-text: #0a4f49;
+}
+
+/* --- "En esta zona": desde dónde se mide y "Elegir varias" --------------------------------- */
+
+.map-zone-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.map-zone-pick {
+  padding: 0 12px;
+}
+
+/* --- Sobre el mapa --------------------------------------------------------------------- */
+
+.map-section[data-pick='box'],
+.map-section[data-pick='box']:active {
+  cursor: crosshair;
+}
+.map-section[data-pick] .map-group {
+  cursor: pointer; /* aquí no acerca: elige las suyas */
+}
+/* Al elegirlo, el pin da un salto corto. */
+.map-pin[data-picked] .pin-image {
+  animation: pick-pop 0.18s ease-out;
+}
+@keyframes pick-pop {
+  from {
+    transform: scale(0.82);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+}
+
+.pick-box {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pick-box svg {
+  position: absolute;
+  overflow: visible;
+}
+.pick-box rect {
+  fill: none;
+  shape-rendering: crispEdges;
+}
+.pick-box-halo {
+  stroke: #0b0f0d;
+  stroke-width: 5px;
+}
+.pick-box .pick-box-line {
+  stroke: var(--pick);
+  stroke-width: 3px;
+  stroke-dasharray: 12 6;
+  fill: color-mix(in srgb, var(--pick) 16%, transparent);
+  animation: pick-march 0.9s linear infinite;
+}
+@keyframes pick-march {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+/* Soltar: el mismo recuadro, en blanco y sin relleno. */
+.pick-box[data-drop] .pick-box-line {
+  stroke: #fff;
+  fill: rgba(11, 15, 13, 0.28);
+}
+.pick-box-label {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 2px solid var(--pick);
+  background: #0b0f0d;
+  color: #e6ece8;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 8px));
+}
+.pick-box-label[data-side='below'] {
+  transform: translate(-50%, 8px);
+}
+.pick-box[data-drop] .pick-box-label {
+  border-color: #fff;
+}
+.pick-box-label strong {
+  color: var(--pick);
+  font: 600 20px/1 var(--font-display);
+}
+.pick-box[data-drop] .pick-box-label strong {
+  color: #fff;
+}
+.pick-box-label > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Abajo al centro, arriba de la leyenda: cerca del pulgar. */
+.pick-drag {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--map-cover, 0px) + var(--map-info-h, 44px) + 24px);
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--overlay-line);
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  transform: translateX(-50%);
+  cursor: default;
+}
+.pick-drag button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 600;
+}
+.pick-drag button:hover {
+  background: var(--hover);
+}
+.pick-drag button[aria-pressed='true'] {
+  background: var(--pick-face);
+  color: var(--pick-text);
+  box-shadow: inset 0 0 0 2px var(--pick-line);
+}
+/* El aviso sube para no taparlo. */
+.map-section:has(.pick-drag) > .map-toast {
+  bottom: calc(var(--map-info-h, 56px) + 86px);
+}
+.map-body:has(.pick-drag):not([data-sheet='full']) > .map-toast {
+  bottom: calc(var(--map-cover, 0px) + var(--map-info-h, 44px) + 84px);
+}
+
+/* --- Panel: sin nada elegido, cómo se elige ----------------------------------------------- */
+
+.pick-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pick-scene {
+  display: grid;
+  place-items: center;
+  height: 132px;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  /* A los lados del dibujo siguen el pasto y el mar. */
+  background: linear-gradient(90deg, #86b05c 50%, #2f4a8c 0);
+}
+/* Un pedazo de mapa: pasto con bosque, playa y mar. */
+.pick-scene-map {
+  position: relative;
+  width: 264px;
+  height: 132px;
+  background:
+    linear-gradient(#5f8f43 0 0) 0 96px / 60px 36px no-repeat,
+    linear-gradient(#6f9d4c 0 0) 24px 72px / 72px 24px no-repeat,
+    linear-gradient(#6f9d4c 0 0) 96px 0 / 48px 24px no-repeat,
+    linear-gradient(#d9cf94 0 0) 192px 0 / 12px 48px no-repeat,
+    linear-gradient(#d9cf94 0 0) 204px 48px / 12px 48px no-repeat,
+    linear-gradient(#d9cf94 0 0) 192px 96px / 12px 36px no-repeat,
+    linear-gradient(#3f5fa8 0 0) 204px 0 / 24px 48px no-repeat,
+    linear-gradient(#3f5fa8 0 0) 216px 48px / 24px 48px no-repeat,
+    linear-gradient(#3f5fa8 0 0) 204px 96px / 24px 36px no-repeat,
+    linear-gradient(90deg, #86b05c 204px, #2f4a8c 0);
+}
+.pick-scene-pin {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+}
+.pick-scene-pin > .pin-image {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.pick-scene-box {
+  position: absolute;
+  left: 52px;
+  top: 14px;
+  width: 148px;
+  height: 100px;
+  box-sizing: border-box;
+  border: 2px dashed #eafffc;
+  background: color-mix(in srgb, var(--pick) 18%, transparent);
+  outline: 1px solid rgba(11, 15, 13, 0.6);
+}
+.pick-scene-pointer {
+  position: absolute;
+  left: 198px;
+  top: 112px;
+  width: 0;
+  height: 0;
+}
+.pick-scene-pointer::before {
+  content: '';
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  width: 18px;
+  height: 22px;
+  background: #fff;
+  clip-path: polygon(0 0, 0 78%, 24% 60%, 42% 100%, 58% 93%, 41% 54%, 74% 54%);
+  filter: drop-shadow(0 0 1px #0b0f0d) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.7));
+}
+.pick-scene-pointer[data-touch]::before {
+  left: -14px;
+  top: -14px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+  border: 2px solid #fff;
+  box-sizing: border-box;
+  clip-path: none;
+}
+/* El recuadro crece hasta la esquina y cada pin se elige cuando le llega. */
+@media (prefers-reduced-motion: no-preference) {
+  .pick-scene-box {
+    animation: pick-scene-box 5s cubic-bezier(0.45, 0, 0.35, 1) infinite;
+  }
+  .pick-scene-pointer {
+    animation: pick-scene-pointer 5s cubic-bezier(0.45, 0, 0.35, 1) infinite;
+  }
+  .pick-scene-pin > .pin-image + .pin-image {
+    animation: pick-scene-on 5s step-end infinite;
+  }
+  .pick-scene-pin[data-box='2'] > .pin-image + .pin-image {
+    animation-name: pick-scene-on-2;
+  }
+  .pick-scene-pin[data-box='3'] > .pin-image + .pin-image {
+    animation-name: pick-scene-on-3;
+  }
+}
+@keyframes pick-scene-box {
+  0%,
+  12% {
+    width: 0;
+    height: 0;
+    opacity: 0;
+  }
+  13% {
+    opacity: 1;
+  }
+  52%,
+  90% {
+    width: 148px;
+    height: 100px;
+    opacity: 1;
+  }
+  95%,
+  100% {
+    width: 148px;
+    height: 100px;
+    opacity: 0;
+  }
+}
+@keyframes pick-scene-pointer {
+  0% {
+    transform: translate(-104px, -56px);
+    opacity: 0;
+  }
+  12% {
+    transform: translate(-148px, -100px);
+    opacity: 1;
+  }
+  52%,
+  90% {
+    transform: none;
+    opacity: 1;
+  }
+  95%,
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+@keyframes pick-scene-on {
+  0% {
+    opacity: 0;
+  }
+  27% {
+    opacity: 1;
+  }
+  95% {
+    opacity: 0;
+  }
+}
+@keyframes pick-scene-on-2 {
+  0% {
+    opacity: 0;
+  }
+  34% {
+    opacity: 1;
+  }
+  95% {
+    opacity: 0;
+  }
+}
+@keyframes pick-scene-on-3 {
+  0% {
+    opacity: 0;
+  }
+  42% {
+    opacity: 1;
+  }
+  95% {
+    opacity: 0;
+  }
+}
+
+.pick-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pick-steps li {
+  display: grid;
+  grid-template-columns: minmax(132px, max-content) 1fr;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-2);
+}
+.pick-keys {
+  display: flex;
+  gap: 4px;
+}
+.pick-keys kbd {
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 3px;
+  background: var(--raised);
+  color: var(--text);
+  font: 600 12px/1.4 var(--font-body);
+  white-space: nowrap;
+}
+
+/* --- Panel: lo que llevas ------------------------------------------------------------------ */
+
+.pick-total {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--pick-line);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--pick) 14%, var(--surface)), var(--surface) 70%);
+}
+.pick-total-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: var(--text-2);
+}
+.pick-total-line strong {
+  display: inline-block;
+  color: var(--text);
+  font: 600 44px/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pick-total-line strong {
+    animation: pick-count 0.16s ease-out;
+  }
+}
+@keyframes pick-count {
+  from {
+    transform: translateY(4px);
+    opacity: 0.4;
+  }
+}
+.pick-now {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.pick-now li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pick-now strong {
+  color: var(--text);
+}
+
+/* Lo que avisa; vacío no ocupa la separación del panel. */
+.pick-said:empty {
+  display: none;
+}
+.pick-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 8px;
+  margin: 0;
+  padding: 4px 8px 4px 14px;
+  min-height: 44px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 13px;
+}
+.pick-note > span:first-child {
+  flex: 1 1 160px;
+  padding: 6px 0;
+}
+.pick-note[data-kind='full'] {
+  border-color: var(--warn-line);
+  background: var(--warn-bg);
+  color: var(--warn-body);
+}
+.pick-note .map-btn-ghost {
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.pick-note-actions {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+/* Casillas de inventario: el ícono y, abajo a la derecha, cuántas son. */
+.pick-slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 10px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pick-slot {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+}
+.pick-slot-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 58px;
+  border-radius: 4px;
+  border: 2px dashed var(--field-line);
+  background: var(--surface);
+}
+.pick-slot[data-picked] .pick-slot-face {
+  border: 2px solid var(--pick-line);
+  background: var(--pick-face);
+}
+.pick-slot:hover .pick-slot-face {
+  border-color: var(--text);
+}
+.pick-slot-count {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  color: var(--text);
+  font: 600 16px/1.2 var(--font-display);
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 0 2px var(--surface),
+    0 0 3px var(--surface),
+    1px 1px 0 var(--surface);
+}
+.pick-slot[data-picked] .pick-slot-count {
+  color: var(--pick-text);
+  text-shadow:
+    0 0 2px var(--pick-face),
+    0 0 3px var(--pick-face),
+    1px 1px 0 var(--pick-face);
+}
+.pick-slot-drop {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  display: grid;
+  color: var(--pick-text);
+  opacity: 0.7;
+}
+.pick-slot:hover .pick-slot-drop {
+  opacity: 1;
+}
+.pick-slot-label {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.pick-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.pick-section h3 {
+  margin: 0;
+}
+.pick-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pick-section-head .map-btn-ghost {
+  padding: 0 10px;
+  white-space: nowrap;
+}
+.pick-quick {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+}
+.pick-quick .map-btn-secondary {
+  padding: 0 12px;
+  white-space: nowrap;
+}
+.pick-quick strong {
+  margin-left: 4px;
+  color: var(--pick-line);
+  font-variant-numeric: tabular-nums;
+}
+.pick-more {
+  align-self: center;
+}
+
+/* --- Panel: los estados ---------------------------------------------------------------------- */
+
+/* Se quedan a la vista al deslizar, como los botones de "Mis marcadores". */
+.pick-mark {
+  container: pick-mark / inline-size;
+  position: sticky;
+  bottom: -20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: auto -20px -20px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.pick-mark-row {
+  display: grid;
+  /* Tres y dos: en el panel de la PC, cinco en fila no caben sin partir "Completada". */
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.pick-mark-btn {
+  grid-column: span 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 64px;
+  padding: 7px 2px 5px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line-strong);
+  border-bottom: 3px solid var(--st-ring);
+  background: var(--raised);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.pick-mark-btn:nth-child(n + 4) {
+  grid-column: span 3;
+}
+.pick-mark-btn:hover:not(:disabled) {
+  border-color: var(--st-ring);
+  background: var(--hover);
+}
+.pick-mark-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.pick-mark-label {
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.pick-mark-btn small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+/* A lo ancho del teléfono sí caben los cinco, y así le dejan más lugar a la lista. */
+@container pick-mark (min-width: 318px) {
+  .pick-mark-row {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .pick-mark-btn,
+  .pick-mark-btn:nth-child(n + 4) {
+    grid-column: auto;
+    justify-content: flex-start;
+    font-size: 11px;
+  }
+}
+@container pick-mark (min-width: 440px) {
+  .pick-mark-btn {
+    font-size: 13px;
+  }
+}
+@media (max-width: 900px), (pointer: coarse) and (max-height: 499px) {
+  .pick-mark {
+    bottom: -24px;
+    margin: auto -16px -24px;
+    padding: 10px 16px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-pin[data-picked] .pin-image,
+  .pick-box .pick-box-line {
+    animation: none;
+  }
+}

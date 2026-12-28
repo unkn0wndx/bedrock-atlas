@@ -78,6 +78,7 @@ import {
   replaceDatabase,
 } from './database.mjs';
 import { assertOutsideGameFolder, isInside } from './folders.mjs';
+import { createPlayerReader } from './local-player.mjs';
 import { createCopyChecks, detectLocalWorlds } from './local-worlds.mjs';
 import { PHOTOS_FOLDER, createDiskPhotoStore } from './photo-store.mjs';
 import { TEMP_FOLDER, createCopyReading } from './real-map/reading.mjs';
@@ -600,6 +601,8 @@ export async function createServices({
   const mapStore = createDiskStore(join(dir, MAPS_FOLDER));
   const maps = createRealMaps({ store: mapStore, repos: r, exclusive, now });
   const reading = createCopyReading({ store: mapStore, tempRoot: join(dir, TEMP_FOLDER), now, readWorldCopy, onSaved: maps.keep });
+  // La ventana compañera lo pide seguido: solo lee la base si el juego guardó algo (ADR 0039).
+  const playerIn = createPlayerReader(readWorldPlayer ?? (async (folder) => (await import('./real-map/read.mjs')).readWorldPlayer(folder)));
   const findCustom = createCopyChecks(checkWorldCopy ?? (async (folder, options) => (await import('./real-map/read.mjs')).checkWorldCopy(folder, options)), checkTiming);
   /** Borra lo que ya no se usa, sin retrasar el arranque. Si no se puede, se intenta la próxima vez. */
   const tidying = Promise.allSettled([reading.cleanTemp(), maps.cleanUp(), photos.cleanUp(), recoverPhotos()]);
@@ -926,9 +929,7 @@ export async function createServices({
 
       player: async (id) => {
         const folder = await exclusive(async () => r().worlds.get(id)?.sourceFolder ?? null);
-        if (!folder) return null;
-        const read = readWorldPlayer ?? (await import('./real-map/read.mjs')).readWorldPlayer; // fuera de la cola: lee del disco
-        return read(folder);
+        return folder ? playerIn(folder) : null; // fuera de la cola: lee del disco
       },
 
       add: (input) =>
@@ -1021,9 +1022,19 @@ export async function createServices({
           if (isObject(input) && typeof input.genVersion === 'string') await assertGenVersion(input.genVersion);
           return r().marks.set(worldId, input);
         })),
+      setMany: (worldId, inputs) =>
+        afterChange(exclusive(async () => {
+          const versions = new Set(Array.isArray(inputs) ? inputs.map((input) => input?.genVersion) : []);
+          for (const version of versions) if (typeof version === 'string') await assertGenVersion(version);
+          return r().marks.setMany(worldId, inputs);
+        })),
       clear: (worldId, key) =>
         afterChange(exclusive(async () => {
           r().marks.clear(worldId, key);
+        })),
+      clearMany: (worldId, keys) =>
+        afterChange(exclusive(async () => {
+          r().marks.clearMany(worldId, keys);
         })),
     },
 

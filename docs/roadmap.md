@@ -124,8 +124,13 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] Compartir un mapa o un lugar con un enlace. (ADR 0032)
 - [x] "Ruta de exploración": en qué orden visitar varios lugares.
 - [x] "Buscar una semilla" por lo que tiene cerca del spawn, también para empezar en una isla.
+- [x] "Zonas": granjas, territorios y radios del juego dibujados en el mapa. (ADR 0038)
+- [x] "Marcar varias": elegir estructuras con un recuadro y ponerles el mismo estado de una vez.
+- [x] "Vistas guardadas": combinaciones de filtros con nombre. (ADR 0040)
+- [x] "Ventana compañera" en la PC: tu posición y tu destino en una ventana siempre encima. (ADR 0039)
 - [ ] Publicar la web con una versión que entienda los enlaces.
 - [ ] Probar la cama con un mundo de verdad que tenga una puesta.
+- [ ] Probar la ventana compañera con el juego abierto: que se quede encima y que se pueda leer dónde estás.
 
 **Terminado cuando:** un enlace mandado desde la PC abre el mismo lugar en un iPhone y en un teléfono Android.
 

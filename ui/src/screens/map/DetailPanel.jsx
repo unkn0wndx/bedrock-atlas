@@ -2,6 +2,8 @@
 // (con cualquier estado), notas, progreso de la zona, lo que hay en la zona
 // por tipo (cada tipo despliega sus estructuras y se puede ocultar: ZoneSummary), la lista de
 // una por una (alternativa en texto al mapa) y las marcas huérfanas.
+// En una ventana chica (compact) el título ya se lee en la manija del panel (sheet-head.jsx): aquí queda solo
+// para el lector de pantalla, y lo primero que se ve es lo que se usa.
 // El foco no se pierde: al elegir una de la lista, al borrar o al elegir un ícono del mapa con el
 // teclado pasa al título del panel, y Esc regresa al ícono.
 
@@ -10,11 +12,12 @@ import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { AddedBadge, StatusBadge } from '../../map/PinImage.jsx';
 import { initialChoice } from '../../map/marker-style.mjs';
-import { MARKER_CATEGORY_LABELS, STATUS_INFO, statusChoices, typeInfo } from '../../map/structure-types.mjs';
+import { markerKindText, markerPlaceText, structurePlaceText } from '../../map/detail-text.mjs';
+import { STATUS_INFO, statusChoices, typeInfo } from '../../map/structure-types.mjs';
 import { NOTE_MAX, limitHint } from '../../map/text-limits.mjs';
 import { coordinateProblem } from '../../map/tool-text.js';
 import { distance } from '../../map/view.mjs';
-import ItemButton, { axis as c } from './ItemButton.jsx';
+import ItemButton, { axis as c, blocksText } from './ItemButton.jsx';
 import { canCount } from '../../map/zone-text.mjs';
 import ZoneSummary from './ZoneSummary.jsx';
 import { MarkerPhotoStrip } from './MarkerPhotos.jsx';
@@ -22,7 +25,7 @@ import { ColorPicker } from './MarkerStylePicker.jsx';
 import SignedNumberInput from './SignedNumberInput.jsx';
 import { useConfirm } from './use-confirm.js';
 import { readCoordinate } from '../../../../core/tools/coords.mjs';
-import { formatNumber, t, tn } from '../../../../core/i18n/index.mjs';
+import { t } from '../../../../core/i18n/index.mjs';
 
 const ZONE_LIST_LIMIT = 80;
 const SAVE_DELAY_MS = 600;
@@ -50,18 +53,6 @@ function useDebouncedSave(onSave) {
   );
   useEffect(() => flush, [flush]);
   return { schedule, flush };
-}
-
-/** "a 1,240 bloques del spawn": el número no queda solo en otro renglón. Null si no se sabe dónde es. */
-function spawnDistanceText(x, z, spawn) {
-  if (!spawn) return null;
-  const blocks = distance(x, z, spawn.x, spawn.z);
-  const values = { n: formatNumber(blocks) };
-  const text =
-    spawn.dim === 'end'
-      ? tn(blocks, 'a {n} bloque del centro del End', 'a {n} bloques del centro del End', values)
-      : tn(blocks, 'a {n} bloque del spawn', 'a {n} bloques del spawn', values);
-  return text.replace(/ (?=\d)|(?<=\d) /g, '\u00a0');
 }
 
 function CoordField({ axis, value, onChange, invalid, disabled }) {
@@ -245,8 +236,6 @@ function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn
   const mark = item.mark;
   const confirm = useConfirm();
   const askId = useId();
-  const away = spawnDistanceText(item.x, item.z, spawn);
-  const place = { x: c('X', item.x), z: c('Z', item.z) };
   const copyY = mark?.realY ?? null;
 
   return (
@@ -261,8 +250,7 @@ function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn
           </h2>
           <p>
             {item.added && <AddedBadge />}
-            {item.added ? t('Agregada por ti en {x} · {z}', place) : item.moved ? t('Está en {x} · {z}', place) : t('Predicha en {x} · {z}', place)}
-            {away && ` · ${away}`}
+            {structurePlaceText(item, spawn)}
           </p>
         </div>
         <button type="button" className="map-icon-btn" aria-label={t('Quitar selección')} title={t('Quitar selección')} onClick={onClose}>
@@ -399,17 +387,9 @@ function ShareButton({ onClick }) {
   );
 }
 
-function MarkerDetail({ marker, spawn, titleRef, onCopy, onGo, onShare, onEdit, onRemove, onRestyle, onHide, onOpenPhoto, onClose }) {
+function MarkerDetail({ marker, zone, spawn, titleRef, onCopy, onGo, onShare, onEdit, onRemove, onRestyle, onHide, onOpenPhoto, onClose }) {
   const confirm = useConfirm();
   const askId = useId();
-  const facts = [
-    t('Mi marcador'),
-    MARKER_CATEGORY_LABELS()[marker.category] ?? marker.category,
-    c('X', marker.x),
-    marker.y == null ? null : c('Y', marker.y),
-    c('Z', marker.z),
-    spawnDistanceText(marker.x, marker.z, spawn),
-  ];
   return (
     <>
       <div className="map-detail-head">
@@ -418,12 +398,13 @@ function MarkerDetail({ marker, spawn, titleRef, onCopy, onGo, onShare, onEdit, 
           <h2 ref={titleRef} tabIndex={-1}>
             {marker.name}
           </h2>
-          <p>{facts.filter(Boolean).join(' · ')}</p>
+          <p>{markerPlaceText(marker, spawn)}</p>
         </div>
         <button type="button" className="map-icon-btn" aria-label={t('Quitar selección')} title={t('Quitar selección')} onClick={onClose}>
           <Icon name="close" size={18} />
         </button>
       </div>
+      {zone}
       {marker.note && (
         <div className="map-field">
           <span className="map-label">{t('Nota')}</span>
@@ -484,9 +465,11 @@ const FOCUS_TRIES = 12;
 const FOCUS_RETRY_MS = 40;
 
 /**
- * takeFocus: lo elegido se eligió con el teclado en el mapa; el foco pasa al título y se avisa con
- * onFocusTaken. inside: qué hay adentro de la estructura (InsideSection.jsx). onGo(point, info): el camino
- * hasta ahí ("Estoy aquí"). onShare: un enlace a ese lugar; sin él no se ofrece. onOpenPhoto(marker, i): ver una de sus fotos en grande. onAllMarkers: abre "Mis marcadores", si hay alguno. onAddStructure: agregar una que el mapa no trae. onBackToMap: Esc en el panel regresa al ícono (sin esto, Esc no se atiende aquí).
+ * compact: el panel va en una ventana chica, con lo elegido o la zona en su manija. from: desde dónde se miden las
+ * distancias (measureFrom en zone-text.mjs). takeFocus: lo elegido se eligió con el teclado en el mapa; el foco pasa al título y se avisa con
+ * onFocusTaken. inside: qué hay adentro de la estructura (InsideSection.jsx). zonePart: lo de la zona del marcador
+ * (ZoneDetail.jsx). onGo(point, info): el camino
+ * hasta ahí ("Estoy aquí"). onShare: un enlace a ese lugar; sin él no se ofrece. onOpenPhoto(marker, i): ver una de sus fotos en grande. onAllMarkers: abre "Mis marcadores", si hay alguno. onPickMany: abre "Marcar varias". onAddStructure: agregar una que el mapa no trae. onBackToMap: Esc en el panel regresa al ícono (sin esto, Esc no se atiende aquí).
  */
 export default function DetailPanel({
   item,
@@ -499,11 +482,13 @@ export default function DetailPanel({
   onBackToMap,
   genVersion,
   spawn,
-  center,
+  from,
+  compact = false,
   progress,
   zoneItems,
   zoneMarkers,
   onAllMarkers,
+  onPickMany,
   orphans,
   hiddenByZoom,
   statusFiltered,
@@ -528,6 +513,7 @@ export default function DetailPanel({
   onFocusItem,
   before = null,
   inside = null,
+  zonePart = null,
 }) {
   const panelRef = useRef(null);
   const titleRef = useRef(null);
@@ -569,10 +555,91 @@ export default function DetailPanel({
   const close = thenFocusTitle(() => onSelect(null));
   const pickItem = thenFocusTitle(onFocusItem);
   const pickMarker = thenFocusTitle((m) => onSelect({ kind: 'marker', id: m.id }));
-  const sorted = center
-    ? [...zoneItems].sort((a, b) => Math.hypot(a.x - center.x, a.z - center.z) - Math.hypot(b.x - center.x, b.z - center.z))
-    : zoneItems;
-  const shown = sorted.slice(0, ZONE_LIST_LIMIT);
+  const away = (p) => distance(p.x, p.z, from.x, from.z);
+  const byDistance = (list) => (from ? [...list].sort((a, b) => away(a) - away(b)) : list);
+  const shown = byDistance(zoneItems).slice(0, ZONE_LIST_LIMIT);
+  const empty = !item && !marker;
+  /** Sin nada elegido, en una ventana chica la lista va primero y esto al final. */
+  const help = empty && (
+    <div key="help" className="map-empty-detail">
+      {!compact && (
+        <h2 ref={titleRef} tabIndex={-1}>
+          {t('Elige una estructura')}
+        </h2>
+      )}
+      <p>{t('Toca un ícono del mapa, o abre un tipo de la lista y elige una. Verás su estado y podrás cambiarlo y escribir tus notas.')}</p>
+      {onAddStructure && (
+        <button type="button" className="map-btn-ghost" onClick={onAddStructure}>
+          <Icon name="plus" size={18} />
+          {t('Agregar una que falta')}
+        </button>
+      )}
+    </div>
+  );
+  const orphanBox = orphans.length > 0 && (
+    <section key="orphans" className="map-warn-box" aria-labelledby="map-orphans-title">
+      <h3 id="map-orphans-title" className="map-warn-title">
+        <Icon name="warning" size={16} />
+        {t('Marcas huérfanas ({count})', { count: orphans.length })}
+      </h3>
+      <span>
+        {t('Ya no coinciden con ninguna estructura que predice la generación {genVersion}. No se borran solas: revísalas y decide qué hacer con cada una.', { genVersion })}
+      </span>
+      <ul className="map-zone-list">
+        {orphans.map((it) => (
+          <li key={it.key}>
+            <ItemButton item={it} selected={selection?.kind === 'structure' && selection.key === it.key} onPick={pickItem} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+  const zone = (
+    <ZoneSummary
+      key="zone"
+      items={zoneItems}
+      markers={zoneMarkers}
+      typeFilter={typeFilter}
+      statusFiltered={statusFiltered}
+      from={from}
+      titled={!compact || !empty}
+      selectedKey={item?.key ?? null}
+      onPick={pickItem}
+      onAllMarkers={onAllMarkers}
+      onPickMany={onPickMany}
+    >
+      {zoneMarkers.length > 0 && (
+        <ul className="map-zone-list">
+          {byDistance(zoneMarkers).map((m) => (
+            <li key={m.id}>
+              <button
+                type="button"
+                className="map-zone-item"
+                aria-pressed={selection?.kind === 'marker' && selection.id === m.id}
+                onClick={() => pickMarker(m)}
+              >
+                <span className="map-zone-marker" aria-hidden="true">
+                  <MarkerChip marker={m} />
+                </span>
+                <span className="map-zone-text">
+                  <span className="map-zone-name">{m.name}</span>
+                  <span className="map-zone-meta">{[markerKindText(m), c('X', m.x), c('Z', m.z), from && blocksText(away(m))].filter(Boolean).join(' · ')}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <ul className="map-zone-list">
+        {shown.map((it) => (
+          <li key={it.key}>
+            <ItemButton item={it} selected={selection?.kind === 'structure' && selection.key === it.key} onPick={pickItem} from={from} />
+          </li>
+        ))}
+      </ul>
+      {zoneItems.length > shown.length && <p className="map-zone-hint">{t('Se muestran las {count} más cercanas. Acércate para ver el resto.', { count: shown.length })}</p>}
+    </ZoneSummary>
+  );
 
   return (
     <aside ref={panelRef} className="map-panel" aria-label={t('Detalle de la estructura')} onKeyDown={onKeyDown}>
@@ -603,6 +670,7 @@ export default function DetailPanel({
         <MarkerDetail
           key={marker.id}
           marker={marker}
+          zone={zonePart}
           spawn={spawn}
           titleRef={titleRef}
           onCopy={onCopy}
@@ -615,93 +683,22 @@ export default function DetailPanel({
           onOpenPhoto={onOpenPhoto}
           onClose={close}
         />
+      ) : compact ? (
+        <h2 ref={titleRef} tabIndex={-1} className="map-sr-only">
+          {t('Elige una estructura')}
+        </h2>
       ) : (
-        <div className="map-empty-detail">
-          <h2 ref={titleRef} tabIndex={-1}>
-            {t('Elige una estructura')}
-          </h2>
-          <p>{t('Toca un ícono del mapa, o abre un tipo de la lista de abajo y elige una. Verás su estado y podrás cambiarlo y escribir tus notas.')}</p>
-          {onAddStructure && (
-            <button type="button" className="map-btn-ghost" onClick={onAddStructure}>
-              <Icon name="plus" size={18} />
-              {t('Agregar una que falta')}
-            </button>
-          )}
-        </div>
+        help
       )}
 
-      {orphans.length > 0 && (
-        <section className="map-warn-box" aria-labelledby="map-orphans-title">
-          <h3 id="map-orphans-title" className="map-warn-title">
-            <Icon name="warning" size={16} />
-            {t('Marcas huérfanas ({count})', { count: orphans.length })}
-          </h3>
-          <span>
-            {t('Ya no coinciden con ninguna estructura que predice la generación {genVersion}. No se borran solas: revísalas y decide qué hacer con cada una.', { genVersion })}
-          </span>
-          <ul className="map-zone-list">
-            {orphans.map((it) => (
-              <li key={it.key}>
-                <ItemButton item={it} selected={selection?.kind === 'structure' && selection.key === it.key} onPick={pickItem} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <ZoneSummary
-        items={zoneItems}
-        markers={zoneMarkers}
-        typeFilter={typeFilter}
-        statusFiltered={statusFiltered}
-        center={center}
-        selectedKey={item?.key ?? null}
-        onPick={pickItem}
-        onAllMarkers={onAllMarkers}
-      >
-        {zoneMarkers.length > 0 && (
-          <ul className="map-zone-list">
-            {zoneMarkers.map((m) => (
-              <li key={m.id}>
-                <button
-                  type="button"
-                  className="map-zone-item"
-                  aria-pressed={selection?.kind === 'marker' && selection.id === m.id}
-                  onClick={() => pickMarker(m)}
-                >
-                  <span className="map-zone-marker" aria-hidden="true">
-                    <MarkerChip marker={m} />
-                  </span>
-                  <span className="map-zone-text">
-                    <span className="map-zone-name">{m.name}</span>
-                    <span className="map-zone-meta">{[t('Mi marcador'), c('X', m.x), c('Z', m.z)].join(' · ')}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <ul className="map-zone-list">
-          {shown.map((it) => (
-            <li key={it.key}>
-              <ItemButton item={it} selected={selection?.kind === 'structure' && selection.key === it.key} onPick={pickItem} center={center} />
-            </li>
-          ))}
-        </ul>
-        {sorted.length > shown.length && (
-          <p className="map-zone-hint">
-            {t('Se muestran las {count} más cercanas al centro. Acércate para ver el resto.', { count: shown.length })}
-          </p>
-        )}
-      </ZoneSummary>
+      {/* Con su llave, la zona conserva lo que tenías desplegado aunque cambie de lugar. */}
+      {compact && empty ? [zone, orphanBox, help] : [orphanBox, zone]}
 
       {canCount(progress, typeFilter?.farTypes, typeFilter?.onlyMarked) && (
         <div className="map-progress">
           <div className="map-progress-head">
             <span className="map-progress-title">{t('Progreso en esta zona')}</span>
-            <span className="map-progress-count">
-              {t('{checked} de {total} revisadas', { checked: progress.checked, total: progress.total })}
-            </span>
+            {(!compact || !empty) && <span className="map-progress-count">{t('{checked} de {total} revisadas', { checked: progress.checked, total: progress.total })}</span>}
           </div>
           <div
             className="map-progress-bar"

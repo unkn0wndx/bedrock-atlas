@@ -1,12 +1,51 @@
 // Elegir el color y el ícono de un marcador (en el diálogo y en el panel del marcador).
 // Son botones de opción nativos (escondidos): Tab entra al grupo y las flechas cambian.
 // "Automático" (null) usa el color y el ícono de la categoría (marker-style.mjs).
+// En el diálogo van plegados en un renglón (StyleToggle) que muestra cómo queda el pin: son 64 opciones, y casi
+// siempre basta con las de la categoría.
 
-import { Fragment, useId } from 'react';
-import { MarkerIconArt } from '../../map/MarkerBadge.jsx';
+import { Fragment, useEffect, useId, useRef } from 'react';
+import { calmBehavior } from '../../components/calm-scroll.js';
+import { markerLookText } from '../../map/detail-text.mjs';
+import { Icon } from '../../map/icons.jsx';
+import { MarkerIconArt, MarkerPinShape } from '../../map/MarkerBadge.jsx';
 import { MARKER_ICONS, MARKER_ICON_GROUPS } from '../../map/marker-icons.mjs';
 import { MARKER_COLORS, markerColorHex, markerIconId } from '../../map/marker-style.mjs';
 import { currentLocale, t } from '../../../../core/i18n/index.mjs';
+
+/** @typedef {{ color: string|null, icon: string|null }} MarkerChoice */
+
+/**
+ * El renglón que abre y cierra las opciones, con el pin como va a quedar.
+ * @param {{ value: MarkerChoice, category: string, open: boolean, controls: string, onToggle: () => void }} props
+ */
+export function StyleToggle({ value, category, open, controls, onToggle }) {
+  return (
+    <button type="button" className="marker-style-toggle" aria-expanded={open} aria-controls={open ? controls : undefined} onClick={onToggle}>
+      <MarkerPinShape marker={{ category, ...value }} />
+      <span className="marker-style-text">
+        <span>{t('Color e ícono')}</span>
+        <small>{markerLookText({ category, ...value })}</small>
+      </span>
+      <Icon name={open ? 'up' : 'down'} size={18} />
+    </button>
+  );
+}
+
+/** Lo que abre StyleToggle. @param {{ id: string, value: MarkerChoice, category: string, onChange: (value: MarkerChoice) => void }} props */
+export function StyleOptions({ id, value, category, onChange }) {
+  const ref = useRef(null);
+  // Su renglón es lo último del diálogo: sin deslizarlo, lo que se abre no se vería.
+  useEffect(() => {
+    ref.current.scrollIntoView({ block: 'nearest', behavior: calmBehavior() });
+  }, []);
+  return (
+    <div ref={ref} id={id} className="marker-style-options">
+      <ColorPicker value={value.color} category={category} onChange={(color) => onChange({ ...value, color })} />
+      <IconPicker value={value.icon} category={category} onChange={(icon) => onChange({ ...value, icon })} />
+    </div>
+  );
+}
 
 /**
  * @param {{ value: string|null, category: string, onChange: (color: string|null) => void, legend?: string }} props

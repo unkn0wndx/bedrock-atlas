@@ -1,6 +1,6 @@
 # 0033. Leer dónde te quedaste en el juego
 
-Fecha: 2026-12-26. Estado: aceptada. Cambia en parte la [0018](0018-lo-mas-cercano-estoy-aqui-y-portales.md): «Tú» ya no depende siempre de escribir X y Z.
+Fecha: 2026-12-26. Estado: aceptada. Cambia en parte la [0018](0018-lo-mas-cercano-estoy-aqui-y-portales.md): «Tú» ya no depende siempre de escribir X y Z. La cambia en parte la [0039](0039-ventana-companera.md): con la ventana compañera abierta se puede prender «Seguir mi partida», que sí lee mientras se juega.
 
 ## Contexto
 

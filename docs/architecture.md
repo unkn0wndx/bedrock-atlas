@@ -21,6 +21,7 @@
 - **engine** solo calcula: biomas, estructuras y qué hay adentro de ellas (`structureDetails()`, [ADR 0024](decisions/0024-que-hay-adentro.md)), spawn. No guarda nada.
 - **core** define el contrato que cada plataforma implementa (`core/api/contract.mjs`) y toda la lógica que no depende de dónde corre. `core/layers.test.mjs` revisa que ni él ni el motor importen algo de fuera.
 - **platform/desktop** (Electron): el proceso principal abre la base SQLite, lee mundos de la carpeta del juego y escribe respaldos. El renderer (UI) le habla por IPC con una API tipada y limitada (`contextIsolation`, sin `nodeIntegration`).
+- **Ventana compañera** (solo escritorio): la misma página con `?ventana=companera`, en otra ventana siempre encima. Comparte «Tú» y el destino por `localStorage` y no carga el mapa ni el motor. Detalles: [ADR 0039](decisions/0039-ventana-companera.md).
 - **platform/mobile** (Android con Capacitor): la base es sqlite-wasm en OPFS, dentro de un Web Worker. La ventana le habla por `postMessage` con el mismo contrato. Lo que el teléfono no tiene (mundos de la PC, respaldos en carpeta, archivos) lo dice `app.info().capabilities` y la interfaz lo esconde. La sincronización usa un plugin propio para la carpeta compartida. Detalles: [ADR 0010](decisions/0010-app-de-android.md), [ADR 0011](decisions/0011-sincronizacion-en-el-telefono.md) y [`android.md`](android.md).
 - **platform/web** (página instalable): los servicios del teléfono sin plugins, con archivos `.atlas.json` y un service worker. Detalles: [ADR 0028](decisions/0028-version-web-instalable.md) y [`web.md`](web.md).
 - El motor corre en **Web Workers** del renderer para no trabar la interfaz (`ui/src/map/shared-engines.js`): un grupo para el mapa, con sus cachés, y uno solo para imágenes fijas y cuentas sueltas (miniaturas, Inicio y la foto antes de cambiar la generación). Se comparten entre pantallas y se cierran tras un minuto sin usarse o al irse la app al fondo: volver al mapa no lo calcula otra vez.
@@ -55,7 +56,7 @@ Qué tipos se piden al motor según el acercamiento lo decide `structure-density
 
 Una sola base, `atlas.db`, en la carpeta de datos de la app (`app.getPath('userData')`). La abre `platform/desktop/database.mjs` con el `node:sqlite` integrado, en modo WAL y con llaves foráneas activas; `core/db/` recibe la conexión ya abierta y no importa nada de Node (ADR 0003). Seeds y versiones son texto, nunca ids del motor (AGENTS.md, reglas 2 y 3). Decisiones y porqués: [ADR 0004](decisions/0004-datos-y-respaldos.md).
 
-El esquema vive en `core/db/migrations.mjs` (versión 5). Una migración que ya salió no se edita: `core/db/published-migrations.test.mjs` guarda la huella de cada una. Resumido:
+El esquema vive en `core/db/migrations.mjs` (versión 8). Una migración que ya salió no se edita: `core/db/published-migrations.test.mjs` guarda la huella de cada una. Resumido:
 
 ```sql
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -149,12 +150,16 @@ ALTER TABLE marker ADD COLUMN photos_at TEXT;          -- cuándo cambió la lis
 -- Versión 7: estructuras que agrega el usuario y lo que oculta (ADR 0037)
 ALTER TABLE structure_mark ADD COLUMN added INTEGER NOT NULL DEFAULT 0;  -- 1: el motor no la predice, la puso el usuario
 ALTER TABLE marker ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;         -- 1: no se ve en el mapa
+
+-- Versión 8: zonas, que son marcadores con área (ADR 0038)
+ALTER TABLE marker ADD COLUMN area TEXT;               -- JSON: { shape: 'circle', r } o { shape: 'polygon', points }; 'null' si no tiene; NULL si no se sabe
 ```
 
 - Las estructuras predichas **no** se guardan: se recalculan con el motor (son deterministas para seed + versión). Solo se guardan las marcas del usuario.
 - Una estructura que agrega el usuario es una marca con `added`: su llave es donde la puso y su posición va siempre en `real_x`, `real_z`. Nunca es huérfana (ADR 0037).
+- Una zona (una granja, un territorio, un radio) es un marcador con `area` ([ADR 0038](decisions/0038-zonas.md)). Las esquinas se cuentan desde el marcador: al moverlo se mueve la zona. Lo que se calcula de ella está en `core/zones/area.mjs`.
 - Una marca nunca se borra porque cambie la predicción (regla 5). `marks.list` devuelve todas; la interfaz, que tiene el motor, decide cuáles quedaron huérfanas.
-- `marks.set` conserva lo opcional que no viene (nota, coordenadas reales) y borra lo que viene en `null`. `marks.clear` borra la marca: la estructura vuelve a "sin revisar".
+- `marks.set` conserva lo opcional que no viene (nota, coordenadas reales) y borra lo que viene en `null`. `marks.clear` borra la marca: la estructura vuelve a "sin revisar". `marks.setMany` y `marks.clearMany` hacen lo mismo con varias, todas o ninguna; para deshacer, `setMany` con las marcas de antes y `clearMany` con las que no tenían.
 - Borrar un mundo o un marcador, o quitar una marca, deja una lápida con la fecha; volver a marcar la misma estructura la quita. Las usa la sincronización, y la importación para saber qué se está recuperando.
 - La fecha de un cambio es la de ahora o, si un reloj iba adelantado, un milisegundo después de lo que reemplaza (`stamp` en `core/db/repositories.mjs`): lo que el usuario hace viendo un dato siempre le gana a ese dato.
 - Ajustes por defecto: tema oscuro, respaldo diario al cerrar, 30 copias, idioma del dispositivo, cuadrícula de chunks encendida, mapa real encendido (solo cuenta en los mundos que tienen uno), chunks de slimes, relieve y estructuras poco confiables apagados, buscar actualizaciones encendido, sincronización apagada (`syncFolder: null`). La carpeta de respaldos y el nombre del dispositivo (`deviceName`, el de la PC) por defecto los pone la plataforma.
@@ -222,13 +227,14 @@ Son iguales. Se escribe `2` si el mundo es de una plataforma que las apps 0.5.0 
   "exportedAt": "2026-12-22T21:05:00.000Z",
   "world": { "name": "Mundo de prueba", "seed": "-899768065723880815", "platform": "pc", "gameVersion": "1.21.132", "genVersion": "1.21.60", "isCustomMap": false },
   "marks": [{ "dim": "overworld", "type": "village", "predX": 96, "predZ": -208, "status": "moved", "realX": 120, "realY": 70, "realZ": -190, "note": "…", "genVersion": "1.21.60", "updatedAt": "…" }],
-  "markers": [{ "id": "…", "dim": "overworld", "category": "storage", "name": "Bodega", "x": 10, "y": null, "z": 20, "color": null, "icon": null, "note": null, "contents": "…", "hidden": false, "photos": [{ "id": "<32 hex>", "width": 2560, "height": 1440, "sizeBytes": 612000 }], "photosAt": "…", "createdAt": "…", "updatedAt": "…" }],
+  "markers": [{ "id": "…", "dim": "overworld", "category": "storage", "name": "Bodega", "x": 10, "y": null, "z": 20, "color": null, "icon": null, "note": null, "contents": "…", "hidden": false, "photos": [{ "id": "<32 hex>", "width": 2560, "height": 1440, "sizeBytes": 612000 }], "photosAt": "…", "area": { "shape": "circle", "r": 64 }, "createdAt": "…", "updatedAt": "…" }],
   "photos": [{ "id": "<32 hex>", "data": "<base64>" }],
   "snapshots": [{ "dim": "overworld", "genVersion": "1.21.60", "x0": -256, "z0": -256, "x1": 256, "z1": 256, "scale": 2, "createdAt": "…", "png": "<base64>" }]
 }
 ```
 
 - Una marca lleva `"added": true` si la estructura la agregó el usuario, y una oculta va como `"status": "unchecked", "hidden": true`, para que una versión que no conoce ese estado la pueda leer (ADR 0037). El archivo de la sincronización hace lo mismo.
+- `area` es lo que abarca un marcador, o `null` si no abarca nada. Si falta, no se sabe: el marcador es de antes o pasó por una versión que no la conoce, y al unir se queda la que ya había. Lo mismo si trae una forma que esta versión no entiende: no tira el archivo (ADR 0038). El archivo de la sincronización hace lo mismo.
 - La seed va como texto (entero de 64 bits con signo, escrito en su forma normal: sin `+`, ceros a la izquierda ni `-0`). Nada de ids del motor: tipos y versiones van por nombre.
 - No lleva ids de mundos, de marcas ni de fotos, ni la carpeta del juego (`sourceFolder`): son de cada base. Los marcadores sí llevan su id, que es lo que permite unir dos veces sin duplicar.
 - `photos` lleva las imágenes de los marcadores, una vez cada una. Se pueden dejar fuera al exportar (`{ photos: false }`): los marcadores van entonces sin su lista. Las versiones hasta la 0.14.0 las ignoran.
@@ -298,7 +304,7 @@ Formatos 1 y 2, con la misma regla que el [archivo de un mundo](#formatos-1-y-2)
   "marks": [{ "worldId": "…", "dim": "overworld", "type": "village", "predX": 96, "predZ": -208, "status": "moved",
               "realX": 120, "realY": null, "realZ": -190, "note": "Con herrería", "genVersion": "26.60", "updatedAt": "…" }],
   "markers": [{ "id": "…", "worldId": "…", "dim": "nether", "category": "portal", "name": "Portal", "x": 1, "y": 70, "z": 1,
-                "color": null, "icon": null, "note": null, "contents": null, "hidden": false, "createdAt": "…", "updatedAt": "…" }],
+                "color": null, "icon": null, "note": null, "contents": null, "hidden": false, "area": null, "createdAt": "…", "updatedAt": "…" }],
   "deleted": {
     "worlds": [{ "id": "…", "deletedAt": "…" }],
     "markers": [{ "id": "…", "worldId": "…", "deletedAt": "…" }],
@@ -321,7 +327,7 @@ Al leer, todo se valida como en `.atlas.json`. Lo que no se conoce se ignora (as
 |---|---|---|---|
 | Mundo | `id`, sus alias, o la misma seed + plataforma + nombre (sin mayúsculas) | nombre, versiones y "mapa descargado" del `updatedAt` más nuevo; la plataforma, del `platformAt` más nuevo; el mapa real, del `realMapAt` más nuevo | la lápida gana si es más nueva que el mundo **y** todo lo de adentro, también lo que se borró; antes, respaldo `pre-sync` |
 | Marca de estructura | (mundo, dimensión, tipo, X y Z predichas) | gana el `updatedAt` más nuevo; cada marca conserva su generación | la lápida gana si es más nueva |
-| Marcador | su mundo y su `id` | gana el `updatedAt` más nuevo; su lista de fotos, del `photosAt` más nuevo | la lápida gana si es más nueva |
+| Marcador | su mundo y su `id` | gana el `updatedAt` más nuevo; su lista de fotos, del `photosAt` más nuevo; su área, del más nuevo que la sepa | la lápida gana si es más nueva |
 
 - Una edición con la misma fecha que un borrado gana. Con la misma fecha y distinto contenido gana siempre el mismo en todos los dispositivos (el de texto "mayor"); con el mismo contenido no se toca nada.
 - Un mundo unido por nombre guarda el id del otro como alias (`world_alias`) y lo publica: después ya no depende del nombre ni de la plataforma. Dos mundos que algún dispositivo tiene por separado nunca se unen por el nombre.

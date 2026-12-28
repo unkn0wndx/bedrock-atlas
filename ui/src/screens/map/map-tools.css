@@ -87,6 +87,28 @@
   border-bottom: 1px solid var(--line);
   margin-bottom: 4px;
 }
+/* Las opciones, por grupos. En dos columnas, la línea que separa los grupos sobra en el que empieza la segunda:
+   todos la llevan y se recorta la de arriba, que en las dos queda a la misma altura. */
+.map-menu-groups {
+  margin-top: -5px;
+  clip-path: inset(1px 0 0);
+  column-gap: 13px;
+  column-rule: 1px solid var(--line);
+}
+.map-menu-group {
+  break-inside: avoid;
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+.map-menu-label {
+  display: block;
+  padding: 6px 10px 2px;
+}
+@container map-area (min-width: 540px) {
+  .map-menu-groups {
+    columns: 2;
+  }
+}
 .map-point-menu [role^='menuitem'] {
   width: 100%;
   min-height: var(--control-h);
@@ -962,6 +984,102 @@
 }
 .marker-dialog-preview + h2 {
   margin-right: auto;
+}
+
+/* En el diálogo van plegados. Abiertos quedan debajo de su renglón, que no se va mientras eliges. */
+.marker-dialog-cols {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.marker-dialog-main {
+  display: contents;
+}
+/* Qué hace el diálogo y, al lado si cabe, "Pegar una lista". */
+.marker-dialog-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: -8px;
+}
+.marker-dialog-intro .map-dialog-sub {
+  flex: 1 1 230px;
+  margin: 0;
+}
+/* Uno junto al otro si caben. */
+.marker-dialog-name {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+.marker-style-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 5px 12px 5px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: left;
+}
+.marker-style-toggle:hover {
+  background: var(--hover);
+}
+.marker-style-toggle[aria-expanded='true'] {
+  position: sticky;
+  z-index: 1;
+  top: calc(12px - var(--dialog-pad));
+  background: var(--surface);
+  box-shadow: 0 -12px 0 var(--panel), 0 8px 12px -6px rgba(0, 0, 0, 0.4);
+}
+.marker-style-toggle .marker-pin-shape {
+  flex: none;
+}
+.marker-style-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  font-weight: 500;
+}
+.marker-style-text small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.marker-style-options {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scroll-margin-top: 86px; /* al abrir, queda debajo de su renglón */
+}
+/* Con lugar, al lado: lo que ya escribiste no se mueve. */
+@media (min-width: 980px) {
+  .map-dialog:has(.marker-style-options) {
+    width: 900px;
+  }
+  .marker-dialog-cols[data-styling] {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 24px;
+  }
+  .marker-dialog-cols[data-styling] .marker-dialog-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .marker-dialog-cols[data-styling] .marker-style-toggle {
+    position: static;
+    box-shadow: none;
+  }
+  .marker-style-options {
+    flex: none;
+    width: 390px;
+    scroll-margin-top: 20px;
+  }
 }
 
 .marker-picker {

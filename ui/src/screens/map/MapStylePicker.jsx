@@ -1,5 +1,5 @@
-// "Estilo del mapa", arriba en el panel de filtros: Biomas, Relieve o Real (map-style.mjs). Con mapa
-// real dice de cuándo es la copia y, donde se puede leer otra, ofrece actualizarlo.
+// "Estilo del mapa", en el panel de filtros: Biomas, Relieve o Real (map-style.mjs). Con mapa real dice
+// de cuándo es la copia y, donde se puede leer otra, ofrece actualizarlo.
 
 import { useId } from 'react';
 import { formatDate } from '../../components/format.js';

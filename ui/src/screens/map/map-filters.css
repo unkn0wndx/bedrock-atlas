@@ -1,5 +1,6 @@
-/* Filtros del mapa (StructureFilter.jsx y MapStylePicker.jsx), tipos de "En esta zona" (ZoneSummary.jsx) y colores
-   de la cuadrícula con coordenadas (grid-lines.mjs). Colores: ui/src/styles/tokens.css. */
+/* Filtros del mapa (StructureFilter.jsx y MapStylePicker.jsx; las vistas guardadas, en filter-views.css),
+   tipos de "En esta zona" (ZoneSummary.jsx) y colores de la cuadrícula con coordenadas (grid-lines.mjs).
+   Colores: ui/src/styles/tokens.css. */
 
 /* --- Cuadrícula: el lienzo lee estas variables al dibujar ------------------------- */
 
@@ -16,14 +17,20 @@
   --grid-label-fg: #121a16;
 }
 
-/* --- Botón y panel de filtros sobre el mapa ---------------------------------------- */
+/* --- Botón y panel de filtros sobre el mapa ----------------------------------------
+   El panel es una columna a la izquierda: a su lado el mapa se sigue viendo y usando, y cambia con
+   cada botón. En un mapa angosto ocupa el ancho. */
 
+.map-section {
+  --filter-w: 376px;
+}
 .map-filter {
   position: absolute;
   left: 16px;
   top: 14px;
   z-index: 3;
-  width: min(620px, calc(100% - 32px));
+  /* A la derecha queda el botón que esconde el detalle. */
+  width: calc(100% - 92px);
   max-height: calc(100% - var(--sheet-peek, 0px) - 28px);
   display: flex;
   flex-direction: column;
@@ -36,7 +43,7 @@
 .map-filter[data-grid='true'] {
   left: 72px;
   top: 28px;
-  width: min(620px, calc(100% - 88px));
+  width: calc(100% - 148px);
   max-height: calc(100% - var(--sheet-peek, 0px) - 42px);
 }
 .map-filter-bar {
@@ -45,37 +52,50 @@
   align-items: center;
   gap: 6px 8px;
 }
-.map-filter-btn,
+.map-filter-main,
 .map-filter-panel {
   pointer-events: auto;
 }
-.map-filter-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: var(--control-h);
-  padding: 0 16px 0 14px;
+/* Una sola pieza: «Filtros» y la vista puesta. Si no caben, se corta el nombre de la vista. */
+.map-filter-main {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
   border-radius: 999px;
   border: 1px solid var(--overlay-line);
   background: color-mix(in srgb, var(--panel) 92%, transparent);
   color: var(--text);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.map-filter-main:has(> .map-filter-btn[aria-expanded='true']) {
+  border-color: var(--accent);
+}
+.map-filter-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-h);
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
   font-size: 14px;
   font-weight: 600;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.map-filter-btn:not(:last-child) {
+  border-radius: 999px 0 0 999px;
 }
 .map-filter-btn:hover {
   background: var(--hover);
-}
-.map-filter-btn[aria-expanded='true'] {
-  border-color: var(--accent);
 }
 .map-filter-btn-count {
   font-weight: 400;
   color: var(--muted);
   white-space: nowrap;
 }
-/* En un mapa muy angosto queda "17 de 21". */
-@container map-area (max-width: 340px) {
+/* En un mapa angosto queda "17 de 21". */
+@container map-area (max-width: 480px) {
   .map-filter-btn-unit {
     display: none;
   }
@@ -121,14 +141,20 @@
 }
 
 .map-filter-panel {
+  --pad: 14px;
+  width: min(var(--filter-w), 100%);
   min-height: 0;
   flex: 0 1 auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
   box-sizing: border-box;
-  padding: 12px 16px 16px;
+  padding: 0 var(--pad) var(--pad);
+  /* Lo que tapan el título y, si la vista cambió, los botones de abajo. */
+  scroll-padding: 56px 0 72px;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--overlay-line) transparent;
   overscroll-behavior: contain;
   border-radius: var(--radius-lg);
   border: 1px solid var(--overlay-line);
@@ -136,31 +162,30 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   cursor: default;
 }
+/* El título y la X se quedan arriba al deslizar. */
 .map-filter-head {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-right: -10px;
+  margin: 0 calc(-1 * var(--pad)) -8px;
+  padding: 4px 4px 4px var(--pad);
+  background: var(--panel);
 }
 .map-filter-head h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
-}
-.map-filter-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.map-filter-actions > button {
-  padding: 0 14px;
 }
 .map-filter-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .map-filter-title {
   display: flex;
@@ -179,6 +204,34 @@
   justify-content: space-between;
   gap: 8px;
 }
+/* «Mostrar todas», «Solo sin revisar»: en el renglón del título. Miden 44 px, pero se encima con el
+   aire de arriba y de abajo para que el renglón no crezca. */
+.map-filter-links {
+  display: flex;
+}
+.map-filter-link {
+  min-height: 44px;
+  margin: -8px 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--link);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: right;
+}
+.map-filter-link:last-child {
+  margin-right: -8px;
+}
+.map-filter-link:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.map-filter-link:focus-visible {
+  outline-offset: -4px;
+}
 .map-filter-title[data-warn='true'] {
   color: var(--warn-text);
 }
@@ -186,14 +239,14 @@
   color: var(--warn);
 }
 .map-filter-note {
-  margin: -4px 0 0;
+  margin: -3px 0 0;
   font-size: 12px;
   color: var(--muted);
 }
 .map-filter-grid {
   display: grid;
   /* Lo que ocupa "Puesto de saqueadores" en dos renglones, sin partir la palabra. */
-  grid-template-columns: repeat(auto-fill, minmax(min(178px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
   gap: 6px;
 }
 
@@ -202,13 +255,14 @@
    texto tenue e ícono apagado. Así el color no es la única pista. */
 
 .map-toggle {
+  position: relative;
   width: 100%;
-  min-height: 48px;
+  min-height: 46px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   box-sizing: border-box;
-  padding: 5px 10px 5px 5px;
+  padding: 5px 8px 5px 5px;
   border-radius: var(--radius);
   border: 1px dashed var(--line-strong);
   background: transparent;
@@ -232,8 +286,8 @@
 }
 .map-toggle-icon {
   flex: none;
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   display: grid;
   place-items: center;
   border-radius: var(--radius-sm);
@@ -265,8 +319,12 @@
   line-height: 1.3;
   color: var(--muted);
 }
+/* En la esquina del ícono: el renglón queda para el nombre. Apagado no sale: ya lo dicen el borde
+   punteado y el ícono tenue. */
 .map-toggle-check {
-  flex: none;
+  position: absolute;
+  left: 27px;
+  top: calc(50% - 22px);
   width: 18px;
   height: 18px;
   box-sizing: border-box;
@@ -274,6 +332,13 @@
   place-items: center;
   border-radius: 5px;
   border: 1.5px solid var(--line-strong);
+}
+.map-toggle[aria-pressed='false'] .map-toggle-check {
+  display: none;
+}
+/* Los estados son cuadritos con su propia seña: ahí la palomita estorba, y el nombre es corto. */
+.map-filter-statuses .map-toggle-check {
+  position: static;
 }
 .map-toggle[aria-pressed='true'] .map-toggle-check {
   border-color: var(--accent);
@@ -302,14 +367,16 @@
   grid-auto-columns: minmax(0, 1fr);
   gap: 6px;
 }
+/* Tres a lo ancho: el nombre va debajo del dibujo. */
 .map-style {
   position: relative;
-  min-height: 48px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
   box-sizing: border-box;
-  padding: 5px 10px 5px 5px;
+  padding: 7px 4px;
+  text-align: center;
   border-radius: var(--radius);
   border: 1px solid var(--line-strong);
   color: var(--text-2);
@@ -531,38 +598,65 @@
     margin-left: -56px;
   }
   .map-filter-btn {
-    padding: 0 14px 0 12px;
+    padding: 0 10px 0 12px;
     font-size: 13px;
   }
   .map-filter-panel {
-    padding: 10px 12px 14px;
+    --pad: 12px;
   }
-  .map-filter-grid {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+
+@media (max-width: 599px) {
+  .map-filter-panel {
+    width: auto;
   }
-  .map-toggle {
+}
+
+/* Teléfono acostado: casi no hay alto, y el panel usa también el lugar del botón (se cierra con la X). */
+@container map-area (max-height: 320px) {
+  .map-filter-bar + .map-filter-panel {
     position: relative;
-    gap: 8px;
+    z-index: 1;
+    margin-top: calc(-10px - var(--control-h));
   }
-  .map-toggle-icon {
-    width: 34px;
-    height: 34px;
+}
+
+/* --- El mapa al lado del panel abierto ---------------------------------------------------
+   Si es ancho, el cuadro de las coordenadas y los avisos se corren a la derecha del panel. Los estados
+   de la leyenda no hacen falta: están en el panel. */
+@container map-area (min-width: 640px) {
+  .map-filter[data-open] ~ :is(.map-info, .map-loading, .map-toast) {
+    --from: calc(var(--filter-w) + 28px); /* donde termina el panel */
   }
-  /* Tres a lo ancho: el nombre va debajo del dibujo. */
-  .map-style {
-    flex-direction: column;
-    gap: 4px;
-    padding: 8px 4px;
-    text-align: center;
+  .map-filter[data-open][data-grid='true'] ~ :is(.map-info, .map-loading, .map-toast) {
+    --from: calc(var(--filter-w) + 84px);
   }
-  /* La palomita va en la esquina del ícono: el renglón queda para el nombre. Apagado, ya lo dicen
-     el borde punteado y el ícono tenue. */
-  .map-toggle-check {
-    position: absolute;
-    left: 27px;
-    top: calc(50% - 23px);
+  .map-filter[data-open] ~ .map-info {
+    left: var(--from);
+    max-width: calc(100% - var(--from) - 76px);
   }
-  .map-toggle[aria-pressed='false'] .map-toggle-check {
+  .map-filter[data-open] ~ .map-info :is(.map-legend-toggle, .map-legend-filter) {
     display: none;
+  }
+  .map-filter[data-open] ~ .map-loading {
+    left: var(--from);
+    top: 14px;
+  }
+  /* En medio de lo que queda entre el panel y los botones de la derecha. */
+  .map-filter[data-open] ~ .map-toast {
+    left: calc((100% + var(--from) - 68px) / 2);
+    max-width: calc(100% - var(--from) - 76px);
+  }
+}
+@container map-area (min-width: 640px) and (max-width: 860px) {
+  .map-filter[data-open] ~ .map-info .map-scale {
+    display: none;
+  }
+  .map-filter[data-open] ~ .map-info .map-under {
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    gap: 0;
+    width: 14.5em;
   }
 }

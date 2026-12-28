@@ -190,7 +190,7 @@ export default {
   "Saqueadores e invasión": "Pillards et invasion",
   "illagers bandera tótem ballesta": "illageois bannière totem arbalète",
   "Ballesta, tótems y descuentos con aldeanos": "Arbalète, totems et remises chez les villageois",
-  "Héroe de la aldea: 30 % de descuento por 40 minutos.": "Héros du village : 30 % de remise pendant 40 minutes.",
+  "Héroe de la aldea: 30 % de descuento por 40 minutos.": "Héros du village : 30 % de remise pendant 40 minutes.",
   "En Normal y Difícil, los evocadores de la invasión dejan tótems.": "En Normal et en Difficile, les évocateurs de l’invasion laissent des totems.",
   "Aliados (allays) presos junto al puesto: libéralos.": "Des Allays prisonniers près de l’avant-poste : libérez-les.",
   "El puesto es llevadero; la invasión son 3 oleadas en Fácil, 5 en Normal y 7 en Difícil.": "L’avant-poste est supportable ; l’invasion compte 3 vagues en Facile, 5 en Normal et 7 en Difficile.",
@@ -242,8 +242,8 @@ export default {
   "Los monstruos salen mejor armados.": "Les monstres sortent mieux armés.",
   "Para aguantar cada cuarto.": "Pour tenir à chaque salle.",
   "Bebe la botella cerca de un generador y se vuelve siniestro.": "Buvez la fiole près d’un générateur et il devient funeste.",
-  "Al vencerlo, 30 % de las veces da una llave de desafío siniestro.": "Une fois vaincu, 30 % du temps il donne une clé des épreuves funestes.",
-  "Úsala en una bóveda siniestra: 7.5 % de que salga el núcleo pesado.": "Utilisez-la sur un coffre-fort funeste : 7.5 % de chances d’obtenir le noyau lourd.",
+  "Al vencerlo, 30 % de las veces da una llave de desafío siniestro.": "Une fois vaincu, 30 % du temps il donne une clé des épreuves funestes.",
+  "Úsala en una bóveda siniestra: 7.5 % de que salga el núcleo pesado.": "Utilisez-la sur un coffre-fort funeste : 7.5 % de chances d’obtenir le noyau lourd.",
   "También caen proyectiles y pociones sobre ti: no te quedes quieto.": "Des projectiles et des potions vous tombent aussi dessus : ne restez pas immobile.",
   "guardián anciano esponja prismarina": "gardien ancien éponge prismarine",
   "Esponjas, oro y prismarina": "Éponges, or et prismarine",
@@ -386,7 +386,7 @@ export default {
   "Su golpe te va quitando vida por 10 segundos.": "Leur coup vous retire de la vie pendant 10 secondes.",
   "netherita piglins trueque": "netherite piglins troc",
   "Bloques de oro y netherita": "Blocs d’or et Netherite",
-  "La mejora de inframundita, la del equipo de netherita: segura en el cofre del tesoro y 10 % en los demás.": "L’amélioration de Netherite, pour l’équipement en Netherite : garantie dans le coffre au trésor et 10 % dans les autres.",
+  "La mejora de inframundita, la del equipo de netherita: segura en el cofre del tesoro y 10 % en los demás.": "L’amélioration de Netherite, pour l’équipement en Netherite : garantie dans le coffre au trésor et 10 % dans les autres.",
   "Bloques de oro.": "Des blocs d’or.",
   "Con suerte, netherita y el disco Pigstep.": "Avec de la chance, de la Netherite et le disque Pigstep.",
   "Muchos piglins juntos y poco espacio.": "Beaucoup de piglins et peu de place.",
@@ -1180,7 +1180,7 @@ export default {
   "La rebaja es para ti y no se quita. Solo cuenta la primera vez que lo curas.": "La remise est pour vous et ne disparaît pas. Seule la première guérison compte.",
   "La rebaja es para ti y no se quita. En tu versión, curarlo otra vez la hace más grande.": "La remise est pour vous et ne disparaît pas. Dans votre version, le soigner à nouveau l’augmente.",
   "Héroe de la aldea.": "Héros du village.",
-  "Lo ganas al vencer una invasión. Por 40 minutos todo cuesta 30 % menos, salvo lo que ya vale 1 esmeralda.": "Vous l’obtenez en repoussant une invasion. Pendant 40 minutes, tout coûte 30 % de moins, sauf ce qui vaut déjà 1 émeraude.",
+  "Lo ganas al vencer una invasión. Por 40 minutos todo cuesta 30 % menos, salvo lo que ya vale 1 esmeralda.": "Vous l’obtenez en repoussant une invasion. Pendant 40 minutes, tout coûte 30 % de moins, sauf ce qui vaut déjà 1 émeraude.",
   "No agotes siempre lo mismo.": "N’épuisez pas toujours la même offre.",
   "Lo que más compras sube de precio. Deja que reponga sin comprarlo y vuelve a bajar.": "Ce que vous achetez le plus augmente de prix. Laissez-le se réapprovisionner sans l’acheter et le prix redescend.",
   "Reequilibrio de intercambios de los aldeanos": "Rééquilibrage des échanges des villageois",
@@ -1551,6 +1551,9 @@ export default {
   "26.30 o 26.40": "26.30 ou 26.40",
   "26.50 o 26.60": "26.50 ou 26.60",
 
+  // ui/src/companion/CompanionApp.jsx
+  "¿A dónde vas?": "Où allez-vous ?",
+
   // ui/src/screens/guides/achievements/AchievementsGuide.jsx
   "Lo que sigue": "À suivre",
   "Llevas {done} de {total}": "Vous avez {done} sur {total}",
@@ -1605,7 +1608,6 @@ export default {
   "Sigue: {title}": "Ensuite : {title}",
 
   // ui/src/screens/guides/adventure/TripPicker.jsx
-  "¿A dónde vas?": "Où allez-vous ?",
   "Con experimento": "Avec expérimentation",
 
   // ui/src/screens/guides/adventure/text.js

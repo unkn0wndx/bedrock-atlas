@@ -7,6 +7,7 @@
 
 import { dropReturned, keepRemoved, parseRemoved } from '../sync/merge.mjs';
 import { photosText, storedPhotos } from '../photos/format.mjs';
+import { areaColumn, rowArea } from '../zones/area.mjs';
 import { createMetaRepository } from './meta.mjs';
 import { transaction } from './sql.mjs';
 import { storedReference } from './worlds.mjs';
@@ -107,7 +108,7 @@ export function createSyncRepository(q, db, { tombstones }) {
           updatedAt: r.updated_at,
         }));
       const markers = q(
-        `SELECT id, world_id, dim, category, name, x, y, z, color, icon, note, contents, hidden, photos, photos_at, created_at, updated_at
+        `SELECT id, world_id, dim, category, name, x, y, z, color, icon, note, contents, hidden, photos, photos_at, area, created_at, updated_at
          FROM marker ORDER BY id`,
       )
         .all()
@@ -126,6 +127,7 @@ export function createSyncRepository(q, db, { tombstones }) {
           contents: r.contents,
           hidden: r.hidden === 1,
           ...storedPhotos(r),
+          ...rowArea(r.area),
           createdAt: r.created_at,
           updatedAt: r.updated_at,
         }));
@@ -187,15 +189,15 @@ export function createSyncRepository(q, db, { tombstones }) {
         for (const m of plan.markers.remove) q('DELETE FROM marker WHERE id = ?').run(m.id);
         for (const m of plan.markers.insert) {
           q(
-            `INSERT INTO marker (id, world_id, dim, category, name, x, y, z, color, icon, note, contents, hidden, photos, photos_at, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          ).run(m.id, m.worldId, m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, m.hidden ? 1 : 0, photosText(m.photos) || null, m.photosAt, m.createdAt, m.updatedAt);
+            `INSERT INTO marker (id, world_id, dim, category, name, x, y, z, color, icon, note, contents, hidden, photos, photos_at, area, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(m.id, m.worldId, m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, m.hidden ? 1 : 0, photosText(m.photos) || null, m.photosAt, areaColumn(m.area), m.createdAt, m.updatedAt);
         }
         for (const m of plan.markers.update) {
           q(
-            `UPDATE marker SET dim = ?, category = ?, name = ?, x = ?, y = ?, z = ?, color = ?, icon = ?, note = ?, contents = ?, hidden = ?, photos = ?, photos_at = ?, updated_at = ?
+            `UPDATE marker SET dim = ?, category = ?, name = ?, x = ?, y = ?, z = ?, color = ?, icon = ?, note = ?, contents = ?, hidden = ?, photos = ?, photos_at = ?, area = ?, updated_at = ?
              WHERE id = ?`,
-          ).run(m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, m.hidden ? 1 : 0, photosText(m.photos) || null, m.photosAt, m.updatedAt, m.id);
+          ).run(m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, m.hidden ? 1 : 0, photosText(m.photos) || null, m.photosAt, areaColumn(m.area), m.updatedAt, m.id);
         }
 
         for (const m of plan.marks.remove) q(`DELETE FROM structure_mark WHERE ${markWhere}`).run(m.worldId, m.dim, m.type, m.predX, m.predZ);

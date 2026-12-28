@@ -2,22 +2,51 @@
 // (MapToolsMenu.jsx). Va dentro del mapa (MapView lo dibuja como hijo) y se ubica junto a
 // `anchor` sin salirse.
 //
-// Teclado: se enfoca la primera opción, flechas, Inicio y Fin para moverse, Esc o Tab lo
-// cierran. Se cierra también con Atrás en el teléfono y tocando fuera de él. Un toque sobre
+// Las opciones van por grupos con su título (menuGroups en map-tools.mjs), en dos columnas donde caben:
+// así no hay que deslizar para ver las últimas.
+//
+// Teclado: se enfoca la primera opción; arriba, abajo, Inicio y Fin recorren todas, y los lados pasan a
+// la otra columna. Esc o Tab lo cierran. Se cierra también con Atrás en el teléfono y tocando fuera de él. Un toque sobre
 // el mapa mismo lo atiende MapView (el menú del punto: el primer clic solo lo cierra) o, con
 // closeOnMapPress, lo cierra este menú sin que llegue al mapa (ver outside-press.js).
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useBackHandler } from '../../components/back-button.js';
 import { Icon } from '../../map/icons.jsx';
-import { placeMenu } from '../../map/point-menu.mjs';
+import { menuGroups } from '../../map/map-tools.mjs';
+import { besideOf, placeMenu } from '../../map/point-menu.mjs';
 import { dismissPress, pressIsOnMap } from './outside-press.js';
+
+/** Un grupo de opciones con su título. `radio`: una de todas puede estar elegida (la herramienta abierta). */
+function MenuGroup({ label, items, radio, onAction }) {
+  const id = useId();
+  return (
+    <div className="map-menu-group" role="group" aria-labelledby={id}>
+      <span className="map-label map-menu-label" id={id}>
+        {label}
+      </span>
+      {items.map((it) => (
+        <button
+          key={it.id}
+          type="button"
+          role={radio ? 'menuitemradio' : 'menuitem'}
+          aria-checked={radio ? Boolean(it.checked) : undefined}
+          data-action={it.id}
+          onClick={() => onAction(it.id)}
+        >
+          <Icon name={it.icon} size={18} />
+          <span>{it.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /**
  * @param {{
  *   anchor: { sx: number, sy: number },
  *   title: import('react').ReactNode,
- *   items: { id: string, label: string, icon: string, checked?: boolean }[],
+ *   items: (import('../../map/map-tools.mjs').MenuItem & { checked?: boolean })[],
  *   onAction: (id: string) => void,
  *   onClose: () => void,
  *   closeOnMapPress?: boolean,
@@ -67,8 +96,9 @@ export default function MapMenu({ anchor, title, items, onAction, onClose, close
   function onKeyDown(e) {
     const list = [...ref.current.querySelectorAll('[role^="menuitem"]')];
     const i = list.indexOf(document.activeElement);
-    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') list[(i + 1) % list.length]?.focus();
-    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') list[(i - 1 + list.length) % list.length]?.focus();
+    if (e.key === 'ArrowDown') list[(i + 1) % list.length]?.focus();
+    else if (e.key === 'ArrowUp') list[(i - 1 + list.length) % list.length]?.focus();
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') list[besideOf(list.map((el) => el.getBoundingClientRect()), i, e.key === 'ArrowRight' ? 1 : -1)]?.focus();
     else if (e.key === 'Home') list[0]?.focus();
     else if (e.key === 'End') list[list.length - 1]?.focus();
     else if (e.key === 'Escape' || e.key === 'Tab') {
@@ -95,19 +125,11 @@ export default function MapMenu({ anchor, title, items, onAction, onClose, close
       </div>
       <div role="menu" aria-labelledby={titleId}>
         {children}
-        {items.map((it) => (
-          <button
-            key={it.id}
-            type="button"
-            role={radio ? 'menuitemradio' : 'menuitem'}
-            aria-checked={radio ? Boolean(it.checked) : undefined}
-            data-action={it.id}
-            onClick={() => onAction(it.id)}
-          >
-            <Icon name={it.icon} size={18} />
-            {it.label}
-          </button>
-        ))}
+        <div className="map-menu-groups" role="none">
+          {menuGroups(items).map((g) => (
+            <MenuGroup key={g.id} label={g.label} items={g.items} radio={radio} onAction={onAction} />
+          ))}
+        </div>
       </div>
     </div>
   );

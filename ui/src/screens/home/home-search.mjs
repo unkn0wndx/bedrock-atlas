@@ -8,6 +8,7 @@ import { STRUCTURE_TYPES, isListedType, typeInfo } from '../../map/structure-typ
 import { findInside } from '../../map/map-finds.mjs';
 import { matchName as nameMatch, splitWords } from '../../../../core/guides/search-text.mjs';
 import { searchGuide, searchTerms } from '../guide/feature-search.mjs';
+import { guessAnywhere } from '../guide/typo-guess.mjs';
 
 const MAX_FEATURES = 5;
 const FEW_FEATURES = 3;
@@ -59,6 +60,20 @@ export function searchHome(text, { world, caps }) {
   const nearestFirst = nearest.length > 0 && searchTerms(nearest[0].label).join(' ').startsWith(searchTerms(text).join(' '));
   const { features, topics } = searchGuide(text, caps, MAX_TOPICS, world?.gameVersion);
   return { coords: null, topics, features: features.slice(0, nearestFirst ? FEW_FEATURES : MAX_FEATURES), nearest, nearestFirst };
+}
+
+/**
+ * «Quizás buscabas…»: lo escrito sin su error de dedo («aldeaa» → «aldea»), o null si está bien escrito o
+ * si con eso tampoco sale nada.
+ * @param {string} text
+ * @param {Parameters<typeof searchHome>[1]} ctx
+ */
+export function guessHome(text, ctx) {
+  if (parseCoords(text)) return null;
+  return guessAnywhere(text, (other) => {
+    const { features, topics, nearest } = searchHome(other, ctx);
+    return features.length + topics.length + nearest.length > 0;
+  });
 }
 
 /** matchName de search-text.mjs: coincide por el nombre. */

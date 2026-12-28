@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { DESKTOP_CAPABILITIES } from '../../../../core/api/capabilities.mjs';
 import { STRUCTURE_TYPES, isListedType } from '../../map/structure-types.mjs';
 import { topicMeta } from '../guides/topics.mjs';
-import { dimOfType, nearestTargets, savedQuery, searchHome, splitSaved } from './home-search.mjs';
+import { dimOfType, guessHome, nearestTargets, savedQuery, searchHome, splitSaved } from './home-search.mjs';
 
 const world = { id: 'w', genVersion: '1.21.60' };
 const search = (text, w = world) => searchHome(text, { world: w, caps: DESKTOP_CAPABILITIES });
@@ -85,4 +85,13 @@ test('un tema que la versión del mundo no tiene va al final y dice desde cuál 
     assert.deepEqual(lacks, [...lacks].sort(), text);
   }
   assert.match(topicMeta(topics('ancient city', '1.18.30').find((entry) => entry.params.trip === 'ancient_city'), '1.18.30'), /solo con su experimento/);
+});
+
+test('con un error de dedo se propone lo que se quiso escribir, si con eso sale algo', () => {
+  const guess = (text, w = world) => guessHome(text, { world: w, caps: DESKTOP_CAPABILITIES });
+  assert.equal(guess('aldeaa'), 'aldea');
+  assert.equal(guess('naufrajio'), 'naufragio');
+  assert.equal(guess('aldea'), null);
+  assert.equal(guess('184 -96'), null, 'son coordenadas');
+  assert.equal(guess('cuevas de hilo'), null, 'esa generación no las tiene');
 });

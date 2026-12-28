@@ -2,21 +2,14 @@
 // huérfanas. Las marcas se guardan con mark-saver.mjs (vuelve atrás si algo no se guardó).
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { MARKER_BATCH_MAX } from '../../../../core/api/contract.mjs';
 import { atlas } from '../../api/atlas.js';
+import { inBatches } from '../../map/batches.mjs';
 import { createMarkSaver } from '../../map/mark-saver.mjs';
 import { markKey, orphanMarks, toItem } from '../../map/marks.mjs';
 import { useWorldMarkers } from '../tools/useWorldMarkers.js';
 
 const NO_MARKS = new Map();
 const NO_KEYS = new Set();
-
-/** Una lista en partes del tamaño que se puede guardar de una vez. */
-function inBatches(list) {
-  const parts = [];
-  for (let i = 0; i < list.length; i += MARKER_BATCH_MAX) parts.push(list.slice(i, i + MARKER_BATCH_MAX));
-  return parts;
-}
 
 /** Uno por mundo mientras la app está abierta: lo que no se guardó sigue ahí al volver al mapa. */
 const savers = new Map();
@@ -28,6 +21,9 @@ function saverFor(world) {
     saver = createMarkSaver({
       set: (payload) => atlas.marks.set(world.id, payload),
       clear: (mark) => atlas.marks.clear(world.id, mark),
+      list: (dim) => atlas.marks.list(world.id, dim),
+      setMany: (payloads) => atlas.marks.setMany(world.id, payloads),
+      clearMany: (keys) => atlas.marks.clearMany(world.id, keys),
       genVersion: world.genVersion,
     });
     savers.set(key, saver);
@@ -181,6 +177,9 @@ export function useWorldData(world, dim, { client, worldArg, dataVersion }) {
     failures,
     saveMark: saver.save,
     clearMark: saver.clear,
+    /** El mismo cambio en varias a la vez, y deshacerlo: { done, error } (mark-saver.mjs). */
+    saveMarks: saver.saveMany,
+    restoreMarks: saver.restoreMany,
     retryMark: saver.retry,
     orphanKeys,
     orphans,

@@ -3,6 +3,7 @@
 // lector de pantalla; de eso se encarga PinLayer con lo que hay bajo el cursor.
 
 import { useLayoutEffect, useRef } from 'react';
+import { pickedPart } from './pick-tool.mjs';
 import { PIN_SIDE, PIN_SIDE_FAR, drawPin, lookKey, lookOf } from './pin-sprites.mjs';
 import { LruCache } from './tile-cache.mjs';
 
@@ -17,7 +18,7 @@ const sprites = new LruCache(300);
  *   far: boolean,        con los íconos chicos (isFar)
  * }} props
  */
-export default function PinCanvas({ view, objects, skip, far }) {
+export default function PinCanvas({ view, objects, skip, far, picked = null }) {
   const canvasRef = useRef(null);
   const looksRef = useRef(new WeakMap());
 
@@ -44,11 +45,12 @@ export default function PinCanvas({ view, objects, skip, far }) {
       if (x <= -2 * half || y <= -2 * half || x >= W || y >= H) continue;
       ctx.drawImage(spriteFor(o, dpr, half), x, y);
     }
-  }, [view, objects, skip, far]);
+  }, [view, objects, skip, far, picked]);
 
   function spriteFor(o, dpr, half) {
     let look = looksRef.current.get(o);
-    if (look?.far !== far) looksRef.current.set(o, (look = { ...lookOf(o), far }));
+    const part = pickedPart(o, picked);
+    if (look?.far !== far || look.picked !== part) looksRef.current.set(o, (look = { ...lookOf(o), far, picked: part }));
     const key = `${lookKey(look)}|${dpr}`;
     let sprite = sprites.get(key);
     if (!sprite) {

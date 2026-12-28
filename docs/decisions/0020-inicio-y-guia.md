@@ -63,5 +63,15 @@ Los logros son la excepción (2026-12-24): van con la cuenta del juego y no con 
 - Cambiar el texto de un botón que nombra una ficha también. Es a propósito.
 - Lo palomeado en la PC no se ve en el teléfono y no va en los respaldos. Si alguien lo pide, hay que pasarlo a la base.
 - Las guías del juego dependen de datos que cambian con Minecraft. Cada dato dice desde qué versión vale y hay que revisarlos cuando sale una nueva.
-- En el teléfono la Guía no está en la barra de abajo, donde no caben seis botones: se abre desde Inicio.
+- En el teléfono la Guía no está en la barra de abajo, donde no caben seis botones: se abre desde Inicio. (Cambió el 2026-12-28, ver abajo.)
 - Con seis pantallas, en la ventana más chica la navegación va sin íconos para quedar en un renglón.
+
+## Cambio del 2026-12-28: la Guía en la barra del teléfono
+
+La cuenta de los seis botones estaba mal: en el teléfono no hay respaldos en carpeta, así que la barra tenía cuatro y caben cinco. Para abrirla había que saber que estaba en Inicio.
+
+- **La Guía va entre Mis mundos y Ajustes**, y queda marcada también dentro de sus páginas. Tocarla estando en una página regresa a la portada.
+- **Los nombres no se parten ni se enciman** en 320 px de ancho, en los cuatro idiomas. Con la letra grande del sistema crecen hasta 1.25 veces: más ya no cabe «Configurações» junto a los otros cuatro (`--text-scale` en `app.css`, que se mide en `components/text-scale.js`).
+- **En una ventana de la PC con el tamaño de la app al 200 %** (720 px que se ven como 360) salen los seis, también Respaldos: miden justo, pero caben.
+- **Atrás** desde la portada va al mapa, como en las demás pantallas. Si se abrió desde Inicio, regresa a Inicio.
+- **En la barra rápida del teléfono, el espacio «Guía» pasa a ser «Mis marcadores»** (`PHONE_SLOTS`): con la Guía en la barra ese espacio sobraba, y la lista de tus lugares estaba a tres toques. En la PC siguen los mismos nueve, para no cambiar las teclas.

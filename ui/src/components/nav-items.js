@@ -8,7 +8,6 @@ export const NAV_ITEMS = perLanguage(() => [
   { id: 'map', label: t('Mapa'), icon: 'map' },
   { id: 'worlds', label: t('Mis mundos'), icon: 'worlds' },
   { id: 'backups', label: t('Respaldos'), icon: 'backups' },
-  // En el teléfono la barra de abajo no tiene lugar para la guía: se abre desde Inicio.
-  { id: 'guide', label: t('Guía'), icon: 'guide', phone: false },
+  { id: 'guide', label: t('Guía'), icon: 'guide' },
   { id: 'settings', label: t('Ajustes'), icon: 'settings' },
 ]);

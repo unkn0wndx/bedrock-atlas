@@ -221,6 +221,31 @@ chunk de slimes  ⇔  MT19937(semilla).primera_salida % 10 == 0
 
 **Sin confirmar.** No comparamos contra el juego ni contra Chunkbase. Para revisarlo en el juego: el chunk (−1, 0) va de X −16 a −1 y de Z 0 a 15, y debajo de Y 40 deberían aparecer slimes aunque haya luz.
 
+## Zonas
+
+Una zona es un marcador con área ([ADR 0038](decisions/0038-zonas.md)). Se dibuja en el mapa con un círculo, un rectángulo o una forma libre, o se pone con una **medida del juego** de un toque. Lo que se calcula de una zona (superficie, chunks que toca, si algo queda adentro) está en [`core/zones/area.mjs`](../core/zones/area.mjs).
+
+Las medidas están en [`ui/src/map/zone-templates.mjs`](../ui/src/map/zone-templates.mjs). Se ponen con el centro de lo dibujado o, si no hay nada, en medio del mapa; después se llevan a su lugar tocando el mapa, arrastrándolas o escribiendo X y Z. Las que van por chunks usan el chunk de ese punto. Los datos son de la Minecraft Wiki, de lo que dice de **Bedrock Edition**, leídos el 2026-12-28. Sin comparar dentro del juego.
+
+| Medida | Qué se dibuja | De dónde sale |
+|---|---|---|
+| Dónde aparecen mobs: **No aparecen** | Círculo de radio 24 | [Mob spawning](https://minecraft.wiki/w/Mob_spawning): no aparecen a menos de 24 bloques de un jugador. |
+| **Simulación 4** | Círculo de radio 44 | [Simulation distance](https://minecraft.wiki/w/Simulation_distance), *Spawning and despawning*: con simulación 4 aparecen entre 24 y 44 bloques, y desaparecen a más de 44. |
+| **Simulación 6 o más** | Círculo de radio 128 | La misma página: entre 24 y 128 bloques, sin pasar de n − 1 chunks. Con simulación 6 y 8 ese otro límite queda más cerca que los 128; el texto lo avisa. |
+| Distancia de simulación: **4, 6, 8, 10, 12** | Los chunks activos alrededor del tuyo, en escalones | [Chunk](https://minecraft.wiki/w/Chunk), *Bedrock Edition chunk loading*: hasta n + 1 chunks sumando los pasos de lado y de frente, sin pasar de n en línea recta. |
+| Chunks: **1, 3 × 3, 5 × 5** | Chunks completos | Un chunk mide 16 × 16 bloques. |
+| Nivel del Faro: **1 a 4** | Rectángulo | [Beacon](https://minecraft.wiki/w/Beacon), Bedrock Edition: 20, 30, 40 y 50 bloques al sur y al este; 21, 31, 41 y 51 al norte y al oeste. |
+| Aldea: **Gólems** | 17 × 17 bloques | [Village mechanics](https://minecraft.wiki/w/Village_mechanics): los gólems de hierro aparecen en 17 × 13 × 17 bloques alrededor del centro de la aldea. |
+| Aldea: **Aldea nueva** | 32 bloques a cada lado | La misma página: lo que abarca al empezar, contado desde la almohada de la primera cama. |
+| Conducto: **Mínimo** y **Completo** | Círculos de radio 32 y 96 | [Conduit](https://minecraft.wiki/w/Conduit): 32 bloques con un marco de 16, y 96 con uno de 42. |
+| Portal: **Búsqueda** | 128 bloques a cada lado | Lo mismo que usa el [atajo por el Nether](#atajo-por-el-nether-nethermjs) (`PORTAL_SEARCH_RADIUS`). |
+
+- **Todo es a lo ancho.** Una zona no tiene altura: lo que en el juego es una esfera o una caja se dibuja como se ve desde arriba.
+- **Las esquinas van sobre las líneas entre bloques.** «50 bloques al este» de un bloque termina 51 líneas después de su orilla oeste.
+- **La orilla de la simulación va en escalones**, chunk por chunk: 28 esquinas con 4, 44 con 6, 60 con 8, 76 con 10 y 92 con 12. Por eso una zona puede tener hasta 96. Abarca justo los chunks activos: 57, 109, 177, 261 y 361.
+- **Una medida solo se mueve.** No tiene esquinas para arrastrar: «Cambiarle la forma a mano» la convierte en una zona normal. Al abrir con «Cambiar forma» una guardada, se reconoce si mide lo mismo y conserva el nombre sugerido; la simulación, también con otro nombre.
+- Sin una fuente que se pueda citar, no se agrega una medida.
+
 ## En el mapa
 
 Las herramientas están en el mapa: todas en el botón de la llave y algunas también con clic derecho en un punto. Cómo se ven y se usan: [`design/README.md`](design/README.md#herramientas-en-el-mapa).
@@ -237,6 +262,9 @@ Las herramientas están en el mapa: todas en el botón de la llave y algunas tam
 | [`ui/src/map/inside.mjs`](../ui/src/map/inside.mjs) | Qué hay adentro de una estructura: lo que se dice de cada dato del motor, sus lugares y las condiciones con las que se puede buscar (`WANTS`). |
 | [`ui/src/map/here-tool.mjs`](../ui/src/map/here-tool.mjs) y [`here-memory.mjs`](../ui/src/map/here-memory.mjs) | "Estoy aquí": el camino al destino, el marcador de "Morí aquí" y lo que se recuerda de cada mundo en este equipo. |
 | [`core/worlds/player.mjs`](../core/worlds/player.mjs) y [`HereFromGame.jsx`](../ui/src/screens/map/HereFromGame.jsx) | Dónde te quedaste en el juego y tu cama, leídos de un mundo de esta PC ([ADR 0033](decisions/0033-leer-la-posicion-del-jugador.md)). |
+| [`ui/src/map/zone-tool.mjs`](../ui/src/map/zone-tool.mjs) | "Zonas": lo que pasa con cada trazo, arrastre, tecla y medida escrita, deshacer, y el marcador que se guarda. |
+| [`ui/src/map/pick-tool.mjs`](../ui/src/map/pick-tool.mjs) | "Marcar varias": cuáles van elegidas, qué hace un recuadro y qué cambia de verdad al aplicar un estado. |
+| [`ui/src/map/zone-shapes.mjs`](../ui/src/map/zone-shapes.mjs) | Cuáles zonas se dibujan y con qué fuerza, dónde va su nombre y cuál se elige al tocar adentro. |
 | [`ui/src/map/marker-list.mjs`](../ui/src/map/marker-list.mjs) | "Mis marcadores": la lista por dimensión, cómo se filtra y se ordena, y lo que hace falta para deshacer un cambio en varios. |
 | [`ui/src/map/route-tool.mjs`](../ui/src/map/route-tool.mjs) | "Ruta de exploración": los lugares en orden, lo que falta revisar de lo que se ve y lo que se dibuja. |
 | [`ui/src/map/biome-cells.mjs`](../ui/src/map/biome-cells.mjs) | El bioma de un punto y el resaltado de uno solo. |

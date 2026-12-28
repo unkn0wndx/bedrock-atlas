@@ -1,7 +1,7 @@
 // "En esta zona" del panel de detalle: cuántas estructuras de cada tipo y cuántos marcadores
 // de cada categoría hay en lo que se ve, con sus íconos. Tocar un tipo despliega sus
-// estructuras (de la más cercana al centro a la más lejana) para ir a una; el botón del ojo,
-// aparte, lo oculta o lo muestra en el mapa (el mismo filtro de "Filtros").
+// estructuras, de la más cercana a la más lejana, para ir a una; el botón del ojo, aparte, lo oculta
+// o lo muestra en el mapa (el mismo filtro de "Filtros"). Desde dónde se mide se dice una vez, arriba.
 // Un tipo que ocultas desde aquí se queda en su lugar (como "Oculto") para que lo puedas
 // volver a mostrar; los demás tipos ocultos salen abajo como botones chicos. Al mostrar uno,
 // su renglón espera un momento a que lleguen sus números (KEEP_MS) antes de irse si no hay.
@@ -14,7 +14,7 @@ import { visibleOfType } from '../../map/map-search.mjs';
 import { markerIconId } from '../../map/marker-style.mjs';
 import { countByCategory, countByType, isUnreliable } from '../../map/type-filter.mjs';
 import { typeInfo } from '../../map/structure-types.mjs';
-import { zoneTitle } from '../../map/zone-text.mjs';
+import { measuredFromText, zoneTitle } from '../../map/zone-text.mjs';
 import ItemButton from './ItemButton.jsx';
 import { compareText, t } from '../../../../core/i18n/index.mjs';
 
@@ -23,10 +23,10 @@ const KEEP_MS = 2500;
 const TYPE_LIST_LIMIT = 20;
 
 /** Un tipo: el renglón que se despliega y, aparte, el ojo que lo oculta o lo muestra. */
-function TypeRow({ type, label, count, on, open, onToggleOpen, onToggleVisible, items, center, selectedKey, onPick }) {
+function TypeRow({ type, label, count, on, open, onToggleOpen, onToggleVisible, items, from, selectedKey, onPick }) {
   const listId = useId();
   const eyeLabel = on ? t('Ocultar en el mapa: {label}', { label }) : t('Mostrar en el mapa: {label}', { label });
-  const listed = on && open ? visibleOfType(items, type, center) : [];
+  const listed = on && open ? visibleOfType(items, type, from) : [];
   return (
     <li className="map-type" data-off={on ? undefined : 'true'}>
       <div className="map-type-row">
@@ -54,11 +54,11 @@ function TypeRow({ type, label, count, on, open, onToggleOpen, onToggleVisible, 
           <ul className="map-zone-list" aria-label={label}>
             {listed.slice(0, TYPE_LIST_LIMIT).map(({ item }) => (
               <li key={item.key}>
-                <ItemButton item={item} selected={selectedKey === item.key} onPick={onPick} center={center} inType />
+                <ItemButton item={item} selected={selectedKey === item.key} onPick={onPick} from={from} inType />
               </li>
             ))}
           </ul>
-          {listed.length > TYPE_LIST_LIMIT && <p className="map-zone-hint">{t('Se muestran las {max} más cercanas al centro. Acércate para ver el resto.', { max: TYPE_LIST_LIMIT })}</p>}
+          {listed.length > TYPE_LIST_LIMIT && <p className="map-zone-hint">{t('Se muestran las {count} más cercanas. Acércate para ver el resto.', { count: TYPE_LIST_LIMIT })}</p>}
         </div>
       )}
     </li>
@@ -71,16 +71,21 @@ function TypeRow({ type, label, count, on, open, onToggleOpen, onToggleVisible, 
  *   markers: { category: string }[],
  *   typeFilter: { types: string[], enabled: Set<string>, farTypes: Set<string>, onlyMarked?: boolean, onToggle: (type: string) => void } | null,
  *   statusFiltered: boolean,
- *   center: { x: number, z: number }|null,
+ *   from: ReturnType<typeof import('../../map/zone-text.mjs').measureFrom>,
+ *   titled?: boolean,
  *   selectedKey: string|null,
  *   onPick: (item: import('../../map/marks.mjs').StructureItem) => void,
  *   onAllMarkers?: () => void,
+ *   onPickMany?: () => void,
  *   children: import('react').ReactNode,
  * }} props
- *   selectedKey: la estructura elegida (StructureItem.key). onPick: ir a una de la lista.
+ *   from: desde dónde se miden las distancias. titled: false si su título ya se lee arriba (la manija del
+ *   panel, en una ventana chica): queda solo para el lector de pantalla.
+ *   selectedKey: la estructura elegida (StructureItem.key). onPick: ir a una de la lista. onPickMany: abre
+ *   "Marcar varias".
  *   typeFilter.onlyMarked: un mundo hecho a mano, donde solo se ven las que ya marcaste.
  */
-export default function ZoneSummary({ items, markers, typeFilter, statusFiltered, center, selectedKey, onPick, onAllMarkers, children }) {
+export default function ZoneSummary({ items, markers, typeFilter, statusFiltered, from, titled = true, selectedKey, onPick, onAllMarkers, onPickMany, children }) {
   const titleId = useId();
   const titleRef = useRef(null);
   // Tipos que ocultaste desde aquí, con cuántos había (para que no cambien de lugar).
@@ -167,11 +172,28 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
 
   return (
     <section className="map-zone" aria-labelledby={titleId}>
-      <h3 id={titleId} ref={titleRef} tabIndex={-1} className="map-zone-title">
+      <h3 id={titleId} ref={titleRef} tabIndex={-1} className={titled ? 'map-zone-title' : 'map-sr-only'}>
         {zoneTitle({ items, markers, farTypes: typeFilter?.farTypes ?? null, filtered: statusFiltered, onlyMarked })}
       </h3>
       {onlyMarked && <p className="map-zone-hint">{t('Este mundo no salió de su semilla, así que las estructuras que se calculan con ella no se muestran. Se prenden en Filtros.')}</p>}
       {statusFiltered && <p className="map-zone-hint">{t('Algunos estados están apagados. Se prenden en Filtros.')}</p>}
+
+      {items.length + markers.length > 0 && (
+        <div className="map-zone-bar">
+          {from && (
+            <p className="map-zone-hint map-zone-from">
+              <Icon name={from.me ? 'here' : 'target'} size={14} />
+              {measuredFromText(from)}
+            </p>
+          )}
+          {onPickMany && items.length > 1 && (
+            <button type="button" className="map-btn-ghost map-zone-pick" onClick={onPickMany}>
+              <Icon name="pick" size={20} />
+              {t('Elegir varias')}
+            </button>
+          )}
+        </div>
+      )}
 
       {rows.length > 0 && (
         <ul className="map-zone-types" aria-label={t('Por tipo')}>
@@ -186,7 +208,7 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
               onToggleOpen={() => toggleOpen(r.type)}
               onToggleVisible={() => toggleVisible(r.type)}
               items={items}
-              center={center}
+              from={from}
               selectedKey={selectedKey}
               onPick={onPick}
             />

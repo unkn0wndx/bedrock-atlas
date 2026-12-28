@@ -103,6 +103,31 @@ test('lo oculto viaja en un campo que las versiones de antes ignoran', () => {
   assert.equal(plan.markers.update[0].hidden, true, 'un archivo que no lo dice no lo vuelve a mostrar');
 });
 
+test('el área de un marcador va siempre que se sepa, y lo que no se entiende no tira el archivo', () => {
+  const circle = { shape: 'circle', r: 128 };
+  const polygon = { shape: 'polygon', points: [[-8, -8], [8, -8], [8, 8], [-8, 8]] };
+  const built = sampleFile({ markers: [marker({ area: circle }), marker({ id: 'marker-2', area: polygon }), marker({ id: 'marker-3', area: null })] });
+  assert.equal(built.format, 1);
+  const parsed = parseWorldFile(serializeWorldFile(built));
+  assert.deepEqual(parsed.markers.map((m) => m.area), [circle, polygon, null]);
+
+  const target = (area) => ({ worldId: 'w1', marks: [], snapshots: [], markerOwner: () => null, newId: () => 'x', markers: [{ id: 'marker-1', updatedAt: T1, area }] });
+  const merged = (area, here) => {
+    const file = parseWorldFile(tampered((f) => (f.markers = [{ ...f.markers[0], area, updatedAt: T2 }])));
+    return planImport(file, target(here)).markers.update[0];
+  };
+  assert.deepEqual(merged(undefined, circle).area, circle, 'una versión de antes no la quita');
+  assert.deepEqual(merged({ shape: 'star' }, circle).area, circle, 'una forma que no se entiende tampoco');
+  assert.deepEqual(merged(polygon, circle).area, polygon);
+  assert.equal(merged(null, circle).area, null, 'quitarla sí');
+  assert.equal('area' in merged(undefined, undefined), false, 'nadie la sabe');
+
+  // El mismo archivo otra vez, después de actualizar la app: aquí el marcador llegó sin su área.
+  const again = (area, here, updatedAt = T1) => planImport(parseWorldFile(tampered((f) => (f.markers = [{ ...f.markers[0], area, updatedAt }]))), target(here)).markers;
+  assert.deepEqual([again(circle).areas, again(circle).update], [[{ id: 'marker-1', area: circle }], []]);
+  assert.deepEqual([again(circle, null).areas, again(circle, polygon).areas, again(null).areas, again(undefined).areas], [[], [], [], []], 'si aquí ya se sabe, o el archivo no trae una, no cambia');
+});
+
 test('el archivo solo lleva los campos del formato', () => {
   const built = buildWorldFile({
     appVersion: '0.1.0',
@@ -269,7 +294,7 @@ test('al unir se queda lo más reciente, se agrega lo que falta y no se borra na
   assert.deepEqual(plan.snapshots.insert, []);
   // El plan no tiene nada para borrar.
   assert.deepEqual(Object.keys(plan.marks), ['insert', 'update']);
-  assert.deepEqual(Object.keys(plan.markers), ['insert', 'update', 'photos']);
+  assert.deepEqual(Object.keys(plan.markers), ['insert', 'update', 'photos', 'areas']);
   assert.deepEqual(Object.keys(plan.snapshots), ['insert']);
 });
 

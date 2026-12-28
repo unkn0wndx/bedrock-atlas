@@ -15,6 +15,8 @@
 // - focus(tool, result, dim): lo que se muestra en cuanto hay resultado: { key, points, minBpp?,
 //   maxBpp?, onlyIfHidden? }. El mapa se mueve cuando cambia `key`; con onlyIfHidden, solo si
 //   algún punto no se ve.
+//   `fits(rect)`, si la trae, dice si ya se ve bien en esa parte del mapa: entonces no se mueve.
+// - cancel(tool): cómo queda con Esc o Atrás; null la cierra, que es lo que pasa sin esto.
 // - step(tool, i): la herramienta al tocar una figura con `step: i` (otro de los lugares).
 
 import { advanceBase, baseKey, startBase } from './base-search.mjs';
@@ -27,8 +29,10 @@ import { advance, requestKey, startSearch } from './nearest-search.mjs';
 import { nearestFocus, nearestRequest, nearestResult, nearestShapes, nearestSummary, nearestWantsMore } from './nearest-tool.mjs';
 import { netherShapes, netherSummary, netherToolPlan, netherViewPoints } from './nether-tool.mjs';
 import { portalShapes, portalsResult, portalsSummary } from './portals-tool.mjs';
+import { clearPicks, pickResult, pickSummary } from './pick-tool.mjs';
 import { routeFocus, routeResult, routeShapes, routeSummary } from './route-tool.mjs';
 import { slimeResult, slimeShapes, slimeSummary } from './slime-tool.mjs';
+import { cancelZone, needsMap, zoneFocus, zoneSummaryText } from './zone-tool.mjs';
 
 /** Acercamiento al mostrar el chunk de slimes: de 4 pixeles por bloque (el chunk mide 64) a 2 bloques por pixel. */
 const SLIME_FOCUS = { minBpp: 0.25, maxBpp: 2 };
@@ -70,6 +74,11 @@ export const TOOL_VIEWS = Object.freeze({
     result: (_tool, { worldMarkers }) => markersResult(worldMarkers),
     summary: (_tool, result) => markersSummary(result),
   },
+  pick: {
+    result: pickResult,
+    summary: pickSummary,
+    cancel: (tool) => (tool.picked.length ? clearPicks(tool) : null),
+  },
   route: {
     result: routeResult,
     shapes: routeShapes,
@@ -95,5 +104,12 @@ export const TOOL_VIEWS = Object.freeze({
     shapes: (tool, result, dim) => (dim === 'overworld' ? slimeShapes(tool, result) : null),
     summary: slimeSummary,
     focus: slimeFocus,
+  },
+  // La dibuja ZoneLayer.jsx.
+  zone: {
+    summary: zoneSummaryText,
+    focus: zoneFocus,
+    needsMap,
+    cancel: cancelZone,
   },
 });

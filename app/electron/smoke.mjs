@@ -6,11 +6,12 @@
 //      guardada, y las pantallas se vuelven a recorrer. Al esconder el panel de al lado, el mapa se
 //      redibuja en el mismo cuadro: si no, se ve un parpadeo.
 //   3. Ctrl + y Ctrl 0 cambian el tamaño de la app.
+//   4. La ventana compañera se abre encima de las demás, se dibuja sin cargar el motor y se cierra.
 //
 // Cualquier error de consola la hace fallar. Busca las cosas por sus atributos (data-screen, data-pin,
 // data-status) y no por su texto, que cambia con el idioma del sistema.
 //
-// smokeScreens() y smokeMap() corren dentro de la página: se mandan con toString(), así que solo usan
+// smokeScreens(), smokeMap() y smokeCompanion() corren dentro de la página: se mandan con toString(), así que solo usan
 // lo que reciben.
 
 /** Un mundo con el spawn entre varios biomas y estructuras cerca. La generación es una que nunca se quita. */
@@ -19,16 +20,19 @@ const SMOKE_WORLD = { name: 'Mundo de prueba', seed: '4242', platform: 'otro', g
 /**
  * @param {import('electron').BrowserWindow} win
  * @param {string} url
- * @param {{ wasmUrl: string|null }} options
+ * @param {{ wasmUrl: string|null, companionWindow: () => import('electron').BrowserWindow|null }} options
  * @returns {Promise<{ ok: boolean, [detail: string]: unknown }>}
  */
-export async function runSmokeChecks(win, url, { wasmUrl }) {
+export async function runSmokeChecks(win, url, { wasmUrl, companionWindow }) {
   const contents = win.webContents;
   const consoleErrors = [];
-  contents.on('console-message', (details) => {
-    if (details.level === 'error') consoleErrors.push(String(details.message));
-  });
-  contents.on('preload-error', (_event, _path, err) => consoleErrors.push(`preload: ${err?.message ?? err}`));
+  const listen = (from) => {
+    from.on('console-message', (details) => {
+      if (details.level === 'error') consoleErrors.push(String(details.message));
+    });
+    from.on('preload-error', (_event, _path, err) => consoleErrors.push(`preload: ${err?.message ?? err}`));
+  };
+  listen(contents);
   const inPage = (fn, options) => contents.executeJavaScript(`(${fn.toString()})(${JSON.stringify(options)})`, true);
 
   const result = { ok: false, consoleErrors };
@@ -44,9 +48,10 @@ export async function runSmokeChecks(win, url, { wasmUrl }) {
     const { screens } = await inPage(smokeScreens, {});
     result.screensWithWorld = screens;
     result.zoom = await smokeZoom(contents);
+    result.companion = await smokeCompanion(contents, companionWindow, listen);
 
     const { tiles, resize, structure, mark } = result.map;
-    result.ok = tiles && resize?.ok && !!structure && mark?.status === 'found' && screensOk(screens) && result.zoom.ok && consoleErrors.length === 0;
+    result.ok = tiles && resize?.ok && !!structure && mark?.status === 'found' && screensOk(screens) && result.zoom.ok && result.companion.ok && consoleErrors.length === 0;
   } catch (err) {
     result.error = err?.message || String(err);
   }
@@ -66,6 +71,28 @@ async function smokeZoom(contents) {
   const bigger = await press('=');
   const back = await press('0');
   return { bigger, back, ok: bigger === 1.1 && back === 1 };
+}
+
+/** La abre como el botón del mapa y espera a que se dibuje. */
+async function smokeCompanion(contents, companionWindow, listen) {
+  await contents.executeJavaScript('window.atlas.companion.open()', true);
+  const win = companionWindow();
+  if (!win) return { ok: false, opened: false };
+  listen(win.webContents);
+  const page = await win.webContents.executeJavaScript(`(${smokeCompanionPage.toString()})()`, true);
+  const onTop = win.isAlwaysOnTop();
+  await contents.executeJavaScript('window.atlas.companion.close()', true);
+  for (let i = 0; i < 40 && companionWindow(); i++) await new Promise((done) => setTimeout(done, 50));
+  const closed = !companionWindow();
+  return { ...page, onTop, closed, ok: page.drawn && !page.engine && onTop && closed };
+}
+
+/** Dentro de la ventana compañera. */
+async function smokeCompanionPage() {
+  const t0 = Date.now();
+  const drawn = () => !!document.querySelector('[data-companion] canvas');
+  while (!drawn() && Date.now() - t0 < 10_000) await new Promise((done) => setTimeout(done, 50));
+  return { drawn: drawn(), engine: performance.getEntriesByType('resource').some((r) => r.name.endsWith('.wasm')) };
 }
 
 /** Dentro de la página: recorre las pantallas por la barra de navegación. */

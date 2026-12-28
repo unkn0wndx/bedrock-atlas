@@ -1,13 +1,10 @@
 import { PinImage } from '../../map/PinImage.jsx';
 import { statusLabel, typeInfo } from '../../map/structure-types.mjs';
+import { axis, blocksText } from '../../map/detail-text.mjs';
 import { distance } from '../../map/view.mjs';
-import { formatNumber, t, tn } from '../../../../core/i18n/index.mjs';
+import { t } from '../../../../core/i18n/index.mjs';
 
-/** "X 136" sin que el número quede solo en otra línea. */
-export const axis = (name, v) => `${name}\u00a0${v}`;
-
-/** "a 1,240 bloques" sin que el número quede solo. */
-export const blocksText = (n) => tn(n, 'a {n} bloque', 'a {n} bloques', { n: formatNumber(n) }).replaceAll(' ', '\u00a0');
+export { axis, blocksText };
 
 /**
  * Una estructura en una lista: tocarla la muestra en el mapa y abre su detalle.
@@ -15,17 +12,17 @@ export const blocksText = (n) => tn(n, 'a {n} bloque', 'a {n} bloques', { n: for
  *   item: import('../../map/marks.mjs').StructureItem,
  *   selected: boolean,
  *   onPick: (item: import('../../map/marks.mjs').StructureItem) => void,
- *   center?: { x: number, z: number }|null,
+ *   from?: { x: number, z: number }|null,
  *   inType?: boolean,
  * }} props
- *   center: desde dónde se mide la distancia. inType: va dentro de su tipo, así que en lugar
+ *   from: desde dónde se mide la distancia (measureFrom en zone-text.mjs); sin él no se dice. inType: va dentro de su tipo, así que en lugar
  *   de repetir el nombre pone las coordenadas.
  */
-export default function ItemButton({ item, selected, onPick, center = null, inType = false }) {
+export default function ItemButton({ item, selected, onPick, from = null, inType = false }) {
   const label = typeInfo(item.type).label;
   const coords = `${axis('X', item.x)} · ${axis('Z', item.z)}`;
   const status = [item.orphan ? t('Huérfana') : statusLabel(item.status), item.added && t('Agregada por ti')].filter(Boolean).join(' · ');
-  const away = center ? ` · ${blocksText(distance(item.x, item.z, center.x, center.z))}` : '';
+  const away = from ? ` · ${blocksText(distance(item.x, item.z, from.x, from.z))}` : '';
   return (
     <button type="button" className="map-zone-item" aria-pressed={selected} onClick={() => onPick(item)}>
       <PinImage look={item} />

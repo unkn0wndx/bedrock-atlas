@@ -4,6 +4,7 @@ import { toNether } from '../../../core/tools/coords.mjs';
 import {
   MAP_TOOLS,
   ME_ID,
+  menuGroups,
   netherStart,
   pickPoint,
   pointFromText,
@@ -42,18 +43,18 @@ test('cada herramienta declara lo que necesita el mapa', () => {
 });
 
 test('en qué dimensiones sirve cada una: el atajo no va en el End y los slimes solo en la superficie', () => {
-  assert.deepEqual(ids(toolsForDim('overworld')), ['nearest', 'base', 'here', 'markers', 'route', 'measure', 'nether', 'portals', 'slime']);
-  assert.deepEqual(ids(toolsForDim('nether')), ['nearest', 'here', 'markers', 'route', 'measure', 'nether', 'portals']);
-  assert.deepEqual(ids(toolsForDim('end')), ['nearest', 'here', 'markers', 'route', 'measure']);
+  assert.deepEqual(ids(toolsForDim('overworld')), ['nearest', 'base', 'here', 'markers', 'zone', 'pick', 'route', 'measure', 'nether', 'portals', 'slime']);
+  assert.deepEqual(ids(toolsForDim('nether')), ['nearest', 'here', 'markers', 'zone', 'pick', 'route', 'measure', 'nether', 'portals']);
+  assert.deepEqual(ids(toolsForDim('end')), ['nearest', 'here', 'markers', 'zone', 'pick', 'route', 'measure']);
   assert.equal(toolAvailable('portals', 'end'), false);
   assert.equal(toolAvailable('nether', 'end'), false);
   assert.equal(toolAvailable('slime', 'nether'), false);
 });
 
 test('menú del punto según la dimensión', () => {
-  assert.deepEqual(ids(pointMenuItems('overworld')), ['marker', 'structure', 'here', 'death', 'route', 'measure', 'nether-from', 'nether-to', 'slime', 'copy']);
-  assert.deepEqual(ids(pointMenuItems('nether')), ['marker', 'structure', 'here', 'death', 'route', 'measure', 'nether-from', 'nether-to', 'copy']);
-  assert.deepEqual(ids(pointMenuItems('end')), ['marker', 'structure', 'here', 'death', 'route', 'measure', 'copy']);
+  assert.deepEqual(ids(pointMenuItems('overworld')), ['marker', 'structure', 'death', 'zone', 'pick', 'slime', 'here', 'route', 'measure', 'nether-from', 'nether-to', 'copy']);
+  assert.deepEqual(ids(pointMenuItems('nether')), ['marker', 'structure', 'death', 'zone', 'pick', 'here', 'route', 'measure', 'nether-from', 'nether-to', 'copy']);
+  assert.deepEqual(ids(pointMenuItems('end')), ['marker', 'structure', 'death', 'zone', 'pick', 'here', 'route', 'measure', 'copy']);
   assert.equal(ids(pointMenuItems('end', null, { share: true })).at(-1), 'share');
   assert.ok(!ids(pointMenuItems('end', null, { taken: true })).includes('structure'), 'donde ya hay una estructura no se agrega otra');
   const hide = (hidden) => pointMenuItems('end', null, { marker: { hidden } }).find((i) => i.id === 'hide').label;
@@ -67,11 +68,47 @@ test('menú del punto según la dimensión', () => {
   assert.equal(labels.copy, 'Copiar coordenadas');
 });
 
+test('los dos menús van por grupos, cada uno con su título y en el orden en que se recorren', () => {
+  const shape = (items) => menuGroups(items).map((g) => [g.label, ids(g.items)]);
+  const everything = { biome: 'plains', share: true, marker: { hidden: false } };
+  assert.deepEqual(shape(pointMenuItems('overworld', null, everything)), [
+    ['Anotar', ['marker', 'structure', 'death', 'zone', 'pick']],
+    ['Ver', ['slime', 'highlight', 'hide']],
+    ['Moverte', ['here', 'route', 'measure', 'nether-from', 'nether-to']],
+    ['Copiar y compartir', ['copy', 'share']],
+  ]);
+  assert.deepEqual(shape(pointMenuItems('end')).map(([label]) => label), ['Anotar', 'Moverte', 'Copiar y compartir'], 'un grupo vacío no sale');
+  assert.deepEqual(shape(toolMenuItems('overworld')), [
+    ['Buscar', ['nearest', 'base', 'slime']],
+    ['Anotar', ['markers', 'zone', 'pick', 'structure', 'death']],
+    ['Moverte', ['here', 'route', 'measure', 'nether', 'portals']],
+  ]);
+  for (const dim of ['overworld', 'nether', 'end']) {
+    for (const items of [pointMenuItems(dim, null, everything), toolMenuItems(dim)]) {
+      const grouped = menuGroups(items).flatMap((g) => g.items);
+      assert.deepEqual(grouped, items, `${dim}: ninguna opción se queda sin grupo`);
+    }
+  }
+});
+
 test('mientras se mide, la opción de medir agrega a la medición', () => {
   const measuring = pointMenuItems('overworld', startTool('measure'));
   assert.equal(measuring.find((i) => i.id === 'measure').label, 'Agregar a la medición');
   const other = pointMenuItems('overworld', startTool('nether'));
   assert.equal(other.find((i) => i.id === 'measure').label, 'Medir desde aquí');
+});
+
+test('con "Marcar varias" abierta, el menú del punto ya no la ofrece: ahí se elige con un clic', () => {
+  assert.ok(!ids(pointMenuItems('overworld', startTool('pick', { dim: 'overworld' }))).includes('pick'));
+  assert.ok(ids(pointMenuItems('overworld', startTool('zone', { dim: 'overworld' }))).includes('pick'));
+});
+
+test('"Marcar varias" sigue abierta en otra dimensión y guarda ahí lo que llevas', () => {
+  const tool = startTool('pick', { dim: 'overworld' });
+  const picked = [{ key: 'village:0:0', type: 'village', predX: 0, predZ: 0 }];
+  const nether = toolAfterDimChange({ ...tool, picked }, 'nether');
+  assert.deepEqual([nether.id, nether.dim, nether.picked], ['pick', 'nether', []]);
+  assert.deepEqual(toolAfterDimChange(nether, 'overworld').picked, picked);
 });
 
 test('un punto del Nether se guarda en la superficie y vuelve al mismo bloque del Nether', () => {
@@ -175,7 +212,7 @@ test('"Morí aquí" sale en Herramientas y en el menú del punto, en las tres di
     assert.ok(ids(toolMenuItems(dim)).includes('death'), dim);
     assert.ok(ids(pointMenuItems(dim)).includes('death'), dim);
   }
-  assert.deepEqual(ids(toolMenuItems('overworld')), ['nearest', 'base', 'here', 'death', 'markers', 'route', 'measure', 'nether', 'portals', 'slime', 'structure']);
+  assert.deepEqual(ids(toolMenuItems('overworld')), ['nearest', 'base', 'slime', 'markers', 'zone', 'pick', 'structure', 'death', 'here', 'route', 'measure', 'nether', 'portals']);
 });
 
 test('con "Tú" puesto, el atajo y los slimes empiezan ahí', () => {
@@ -328,4 +365,27 @@ test('al cambiar de dimensión: "Estoy aquí" y los portales siguen; lo más cer
   assert.equal(toolAfterDimChange(portals, 'end'), null);
   assert.equal(toolAfterDimChange(startTool('nearest'), 'nether'), null);
   assert.equal(waitFor(portals, 'x'), portals, 'no pide puntos');
+});
+
+test('"Zonas" espera el dibujo, un toque pone puntos y en otra dimensión empieza otra', () => {
+  const tool = startTool('zone', { dim: 'nether', mode: 'free' });
+  assert.equal(tool.id, 'zone');
+  assert.equal(tool.mode, 'free');
+  assert.equal(tool.dim, 'nether');
+  const one = pickPoint(tool, { x: 10, z: 20 }, 'nether', { at: { x: 10.1, z: 20.2 } });
+  assert.deepEqual(one.path, [[10, 20]]);
+  // Desde un pin no hay punto exacto: cuenta el centro de su bloque, que cae en la línea que sigue.
+  assert.deepEqual(pickPoint(tool, { x: 10, z: 20 }, 'nether').path, [[11, 21]]);
+  const there = toolAfterDimChange(one, 'overworld');
+  assert.deepEqual([there.dim, there.path, there.away.nether.path], ['overworld', [], [[10, 20]]]);
+});
+
+test('"Dibujar una zona aquí" empieza con una forma lista, alrededor de ese punto', () => {
+  const tool = toolAfterMenu(null, 'zone', { x: 100, z: -40 }, 'overworld', {}, { zone: { dim: 'overworld', mode: 'rect', seen: 400 } });
+  assert.equal(tool.id, 'zone');
+  assert.ok(tool.zone);
+  assert.ok(Math.abs(tool.zone.x - 100) <= 1 && Math.abs(tool.zone.z + 40) <= 1);
+  // Con una sin guardar, el punto nuevo la mueve ahí y se puede deshacer.
+  const moved = toolAfterMenu(tool, 'zone', { x: 500, z: 500 }, 'overworld', {}, { zone: { dim: 'overworld', mode: 'rect', seen: 400 } });
+  assert.ok(moved.steps.length > 0);
 });

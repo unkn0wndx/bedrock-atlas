@@ -8,7 +8,7 @@ Mapa de la semilla y bitácora para tus mundos de **Minecraft Bedrock**, juegues
 
 La app está en **español, inglés, portugués de Brasil y francés**. Usa el idioma de tu dispositivo y se cambia en *Ajustes*.
 
-![Mapa de un mundo con sus estructuras](docs/screenshots/mapa.png)
+![Mapa de un mundo con sus estructuras](docs/screenshots/es/seed-map.png)
 
 Es gratis y todo pasa en tu PC y en tu teléfono: no hay cuentas, servidores ni anuncios. La app solo lee los archivos del juego, nunca los cambia.
 
@@ -48,7 +48,7 @@ Lo que anotas se guarda solo en ese iPhone, y el sistema puede borrarlo si falta
 
 ### Muestra el mapa de tu semilla
 
-Biomas de la superficie, el Nether y el End, con las estructuras de cada dimensión: aldeas, templos, iglús, monumentos oceánicos, mansiones del bosque, portales en ruinas, cámaras de desafío, ciudades antiguas, fortalezas, fortalezas del Nether, bastiones, ciudades del End y más. Puedes moverte, acercarte, ir a unas coordenadas o buscar. En **Filtros** eliges qué estructuras ver, tus marcadores, los chunks de slimes, una **cuadrícula con coordenadas** y el **relieve**: montañas y valles con sombras, costas más exactas y la altura aproximada bajo el cursor.
+Biomas de la superficie, el Nether y el End, con las estructuras de cada dimensión: aldeas, templos, iglús, monumentos oceánicos, mansiones del bosque, portales en ruinas, cámaras de desafío, ciudades antiguas, fortalezas, fortalezas del Nether, bastiones, ciudades del End y más. Puedes moverte, acercarte, ir a unas coordenadas o buscar. En **Filtros** eliges qué estructuras ver, tus marcadores, los chunks de slimes, una **cuadrícula con coordenadas** y el **relieve**: montañas y valles con sombras, costas más exactas y la altura aproximada bajo el cursor. Guarda una combinación como **vista**, por ejemplo solo aldeas o solo lo que te falta, y cambia de una a otra con un toque.
 
 ### Muestra cómo es de verdad un mundo hecho a mano
 
@@ -56,25 +56,28 @@ En un mundo hecho con WorldPainter o descargado de internet, la semilla no dice 
 
 ### Lleva la cuenta de cada estructura
 
-![Panel de una aldea con su estado y sus notas](docs/screenshots/estructura.png)
+![Panel de una aldea con su estado y lo que hay adentro](docs/screenshots/es/structure-details.png)
 
-Toca una estructura y márcala como **encontrada**, **completada**, **no existe** o **movida** (con su posición real), y escribe una nota. Si encontraste una que el mapa no muestra, **agrégala**: queda como las demás. Y si algo te estorba, una estructura o un marcador, márcalo como **oculto**. En Filtros eliges qué estados ver: por ejemplo, solo lo que te falta revisar.
+Toca una estructura y márcala como **encontrada**, **completada**, **no existe** o **movida** (con su posición real), y escribe una nota. Si encontraste una que el mapa no muestra, **agrégala**: queda como las demás. Y si algo te estorba, una estructura o un marcador, márcalo como **oculto**. Si revisaste varias, **elígelas juntas** con un recuadro en el mapa y márcalas de una vez. En Filtros eliges qué estados ver: por ejemplo, solo lo que te falta revisar.
 
 ### Guarda tus propios marcadores
 
-Tu base, almacenes, portales y granjas, con notas y lo que guardas en cada lugar. Busca una palabra, como "hierro", y el mapa te lleva al lugar donde lo tienes. Hay doce colores y veinte íconos, además de los de todas las estructuras del mapa.
+Tu base, almacenes, portales y granjas, con notas y lo que guardas en cada lugar. Busca una palabra, como "hierro", y el mapa te lleva al lugar donde lo tienes. Hay doce colores y más de veinte íconos, además de los de todas las estructuras del mapa.
 
 Cada marcador puede llevar hasta tres fotos: una captura de pantalla, una imagen de tu galería o, en Android, una que tomes ahí mismo. La app guarda una copia más ligera, sin su ubicación, y la puedes abrir en grande.
 
+También puedes dibujar **zonas**: un círculo, un rectángulo o cualquier forma alrededor de tu granja o tu territorio, o hasta dónde llega algo del juego, como un faro. Toca una para ver cuánto mide y qué hay adentro.
+
 ### Te ayuda a moverte
 
-![Atajo por el Nether dibujado en el mapa](docs/screenshots/herramientas.png)
+![Atajo por el Nether dibujado en el mapa](docs/screenshots/es/nether-shortcut.png)
 
 Las herramientas están en el mapa, en el botón de la llave, y algunas también con clic derecho o dejando el dedo.
 
 - **Lo más cercano:** la aldea, el bioma de cerezos o lo que busques, con la distancia y hacia dónde caminar.
 - **Dónde hacer mi base:** pide lo que quieres cerca, como una aldea junto al mar, y te da los mejores lugares, con la distancia a cada cosa.
 - **Estoy aquí:** escribe tu X y tu Z, elige a dónde vas y te dice cuánto falta y hacia dónde. En un mundo de tu PC, lee dónde te quedaste y dónde está tu cama. **Morí aquí** guarda el lugar para que regreses por tus cosas.
+- **Ventana compañera (Windows):** una ventana chica que se queda encima, junto a tu juego, con tu posición, una brújula hacia donde vas y los bloques que faltan. En un mundo de tu PC se puede actualizar cada vez que el juego guarda.
 - **Ruta de exploración:** elige varios lugares, o todo lo que te falta revisar, y te da el orden para caminar menos.
 - **Mis marcadores:** todos en una lista, para encontrar uno o cambiar varios a la vez.
 - **Atajo por el Nether:** dónde poner cada portal, dónde sales y cuántos bloques te ahorras.
@@ -83,13 +86,13 @@ Las herramientas están en el mapa, en el botón de la llave, y algunas también
 
 ### Encuentra la herramienta por lo que te pasó
 
-![Inicio, con su buscador y la barra rápida](docs/screenshots/inicio.png)
+![Inicio, con su buscador y la barra rápida](docs/screenshots/es/home.png)
 
 **Inicio** tiene un buscador que entiende situaciones, como "me morí", y también coordenadas y objetos. Debajo están la barra rápida, el lugar donde dejaste el mapa y lo que te falta completar. La **Guía** explica paso por paso todo lo que hace la app, y su botón **Probar** abre justo esa función.
 
 ### Trae ocho guías del juego
 
-![Guía para minar con la mejor altura para el diamante](docs/screenshots/guia-minar.png)
+![Guía para minar con la mejor altura para el diamante](docs/screenshots/es/mining-guide.png)
 
 Son de Bedrock y se ajustan a la versión de tu mundo:
 
@@ -104,7 +107,7 @@ Son de Bedrock y se ajustan a la versión de tu mundo:
 
 ### Respalda y sincroniza lo que anotas
 
-![Pantalla de respaldos](docs/screenshots/respaldos.png)
+![Pantalla de respaldos](docs/screenshots/es/backups.png)
 
 - **Respaldo automático (Windows):** cada día, si no lo cambias, a la carpeta que elijas. Si la PC tiene OneDrive, usa esa. Guarda las últimas 30 copias y puedes volver a cualquiera, también en otra PC.
 - **Un mundo en un archivo (Windows y web):** exporta un mundo a un archivo `.atlas.json` y mándaselo a un amigo, que lo une con el suyo sin perder nada.
@@ -123,9 +126,9 @@ Cada mundo queda fijado a la versión con la que se calcula su mapa: actualizar 
 
 ### Lo que no tienen la app de Android y la versión web
 
-La app de Android tiene el mismo mapa, las herramientas, los marcadores, las guías y la sincronización. Los respaldos en una carpeta, las fotos del mapa, encontrar los mundos del dispositivo, leer el mapa real de una copia, los archivos `.atlas.json` y la actualización automática no están en ella.
+La app de Android tiene el mismo mapa, las herramientas, los marcadores, las guías y la sincronización. Los respaldos en una carpeta, las fotos del mapa, la ventana compañera, encontrar los mundos del dispositivo, leer el mapa real de una copia, los archivos `.atlas.json` y la actualización automática no están en ella.
 
-La versión web tiene el mapa, las herramientas, los marcadores, las guías y los archivos `.atlas.json`. No tiene sincronización, así que no muestra el mapa real de un mundo, ni respaldos en una carpeta, ni fotos del mapa.
+La versión web tiene el mapa, las herramientas, los marcadores, las guías y los archivos `.atlas.json`. No tiene sincronización, así que no muestra el mapa real de un mundo, ni respaldos en una carpeta, ni fotos del mapa, ni ventana compañera.
 
 ## Qué tan confiable es el mapa
 

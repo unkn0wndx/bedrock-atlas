@@ -9,6 +9,7 @@ import { pickPoint, startTool, toolAfterDimChange, toolAfterMenu, typePoint } fr
 import { TOOL_VIEWS } from '../../map/tool-views.mjs';
 import { movePoint } from '../../map/measure.mjs';
 import { inRect } from '../../map/view.mjs';
+import { SHEET_HALF_SHOWN } from './layout.js';
 import { useToolSearch } from './use-tool-search.js';
 
 /**
@@ -59,11 +60,11 @@ export function useMapTool({ dim, client, world, saved, camera, viewRect, covere
   const end = useCallback(() => setTool(null), []);
 
   // Esc, Atrás y cerrar: si encima de la herramienta se ve el detalle de un pin, se vuelve a
-  // ella; si no, se cierra.
+  // ella; si no, se cierra. "Zonas" primero cancela lo que se está dibujando.
   const cancel = useCallback(() => {
     if (detailOpen) onCloseDetail();
-    else end();
-  }, [detailOpen, onCloseDetail, end]);
+    else setTool((t) => (t && TOOL_VIEWS[t.id].cancel?.(t)) ?? null);
+  }, [detailOpen, onCloseDetail]);
   useBackHandler(Boolean(tool), cancel);
   // Si el foco está en el mapa, MapView ya atendió Esc.
   useEffect(() => {
@@ -79,7 +80,7 @@ export function useMapTool({ dim, client, world, saved, camera, viewRect, covere
   // Un clic o toque en el mapa mientras la herramienta espera un punto.
   const waiting = tool?.waiting ?? null;
   const pick = useMemo(
-    () => (waiting ? { onPick: (p, info) => setTool((t) => pickPoint(t, p, dim, info?.markerId ? info : placeInfo(p))) } : null),
+    () => (waiting ? { onPick: (p, info) => setTool((t) => pickPoint(t, p, dim, info?.markerId ? info : { ...info, ...placeInfo(p) })) } : null),
     [waiting, dim, placeInfo],
   );
   const measure = useMemo(
@@ -89,6 +90,9 @@ export function useMapTool({ dim, client, world, saved, camera, viewRect, covere
         : null,
     [tool],
   );
+
+  /** La zona que se dibuja, para el mapa (MapView.jsx). */
+  const draw = useMemo(() => (tool?.id === 'zone' ? { tool, onChange: (fn) => setTool((t) => (t?.id === 'zone' ? fn(t) : t)) } : null), [tool]);
 
   /** Una opción del menú del punto (map-tools.mjs). */
   const fromMenu = (itemId, p) => {
@@ -112,6 +116,10 @@ export function useMapTool({ dim, client, world, saved, camera, viewRect, covere
   };
   useEffect(() => {
     if (!focus) return;
+    if (focus.fits && viewRect) {
+      const { z0, z1 } = viewRect;
+      if (focus.fits(covered ? { ...viewRect, z1: z0 + (z1 - z0) * (1 - SHEET_HALF_SHOWN) } : viewRect)) return;
+    }
     if (focus.onlyIfHidden && !covered && viewRect && focus.points.every((p) => inRect(viewRect, p.x, p.z))) return;
     showFocus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -134,13 +142,14 @@ export function useMapTool({ dim, client, world, saved, camera, viewRect, covere
     finder,
     shapes,
     summary: view ? view.summary(tool, result, dim) : null,
-    /** 'wait' si espera un punto, 'ready' si no, null sin herramienta. */
-    stage: tool ? (tool.waiting ? 'wait' : 'ready') : null,
+    /** 'wait' si lo que sigue es en el mapa, 'ready' si es en el panel, null sin herramienta. */
+    stage: tool ? ((view.needsMap ? view.needsMap(tool) : tool.waiting) ? 'wait' : 'ready') : null,
     begin,
     end,
     cancel,
     pick,
     measure,
+    draw,
     fromMenu,
     type,
     showFocus,

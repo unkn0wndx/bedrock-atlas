@@ -8,6 +8,7 @@
 
 import {
   DIMENSIONS,
+  MARKER_BATCH_MAX,
   STRUCTURE_STATUS,
   bool,
   checkKeys,
@@ -19,7 +20,8 @@ import {
   requireObject,
   requiredText,
 } from './validate.mjs';
-import { t } from '../i18n/index.mjs';
+import { transaction } from './sql.mjs';
+import { formatNumber, t } from '../i18n/index.mjs';
 
 const COLUMNS = 'dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, added, gen_version, updated_at';
 const KEY_FIELDS = ['dim', 'type', 'predX', 'predZ'];
@@ -54,6 +56,13 @@ export function markKey(input) {
   };
 }
 
+/** Lo que se marca o se quita de una vez: una lista que no pasa del límite. @returns {any[]} */
+export function parseMarkBatch(list) {
+  if (!Array.isArray(list)) throw new Error(t('Estructuras: falta la lista'));
+  if (list.length > MARKER_BATCH_MAX) throw new Error(t('Son demasiadas estructuras juntas: se pueden {max} a la vez', { max: formatNumber(MARKER_BATCH_MAX) }));
+  return list;
+}
+
 /**
  * La marca como se guarda, sin su fecha. Los campos opcionales que no vienen (`undefined`) conservan
  * lo que tenía `previous`; `null` los borra. Así cambiar solo el estado no borra la nota ni las
@@ -84,10 +93,11 @@ export function mergeMark(input, previous) {
 
 /**
  * @param {(sql: string) => any} q
+ * @param {any} db
  * @param {{ now: (...seen: Array<string|null|undefined>) => string, worldExists: (id: string) => boolean,
  *   tombstones: ReturnType<typeof import('./tombstones.mjs').createTombstones> }} ctx
  */
-export function createMarkRepository(q, { now, worldExists, tombstones }) {
+export function createMarkRepository(q, db, { now, worldExists, tombstones }) {
   function get(worldId, key) {
     const row = q(
       `SELECT ${COLUMNS} FROM structure_mark WHERE world_id = ? AND dim = ? AND type = ? AND pred_x = ? AND pred_z = ?`,
@@ -133,6 +143,13 @@ export function createMarkRepository(q, { now, worldExists, tombstones }) {
       return get(worldId, key);
     },
 
+    /** Varias de una vez, en ese orden: si una no se puede guardar, no cambia ninguna. */
+    setMany(worldId, inputs) {
+      const list = parseMarkBatch(inputs);
+      if (!worldExists(worldId)) throw new Error(t('No existe ese mundo'));
+      return transaction(db, () => list.map((input) => this.set(worldId, input)));
+    },
+
     /**
      * Quita la marca: la estructura vuelve a "sin revisar" y se pierde su nota.
      * Deja una lápida para que el borrado viaje al sincronizar.
@@ -149,6 +166,12 @@ export function createMarkRepository(q, { now, worldExists, tombstones }) {
         key.predX,
         key.predZ,
       );
+    },
+
+    /** Quita varias de una vez: todas o ninguna. */
+    clearMany(worldId, keys) {
+      const list = parseMarkBatch(keys).map(markKey);
+      transaction(db, () => list.forEach((key) => this.clear(worldId, key)));
     },
   };
 }

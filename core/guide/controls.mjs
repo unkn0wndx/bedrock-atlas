@@ -73,6 +73,35 @@ export const CONTROL_GROUPS = perLanguage(() => Object.freeze([
     ],
   },
   {
+    id: 'pick',
+    title: t('Al marcar varias'),
+    items: [
+      { on: t('Clic o un toque'), does: t('Elige la estructura, o la suelta si ya estaba elegida') },
+      { on: t('Mayús y arrastrar'), does: t('Encierra varias en un recuadro. También abre la herramienta') },
+      { on: t('Arrastrar, con «Elegir» encendido'), does: t('Lo mismo, con el dedo o el ratón') },
+      { on: t('Dos dedos'), does: t('Mueven y acercan el mapa, sin elegir') },
+      { keys: [t('Ctrl'), 'A'], does: t('Elige todas las que se ven') },
+      { keys: [t('Espacio||tecla')], does: t('Elige o suelta el ícono que tiene el marco') },
+      { keys: [t('Esc')], does: t('Suelta las elegidas. Otra vez, cierra la herramienta') },
+    ],
+  },
+  {
+    id: 'zones',
+    title: t('Al dibujar una zona'),
+    items: [
+      { on: t('Arrastrar'), does: t('Dibuja el círculo o el rectángulo') },
+      { on: t('Dos dedos'), does: t('Mueven y acercan el mapa, sin dibujar') },
+      { on: t('Arrastrar con el botón de en medio'), does: t('Mueve el mapa, con el ratón') },
+      { on: t('Doble clic'), does: t('Termina la forma libre') },
+      { on: t('Toca el mapa'), does: t('Lleva ahí la medida del juego que elegiste') },
+      { keys: ['↑', '↓', '←', '→'], does: t('Mueven el punto que tenga el foco') },
+      { keys: [t('Supr||tecla')], does: t('Quita la esquina elegida, en la forma libre') },
+      { keys: [t('Retroceso||tecla')], does: t('Deshace lo último que dibujaste') },
+      { keys: [t('Enter||tecla')], does: t('Guarda la zona') },
+      { keys: [t('Esc')], does: t('Quita lo que dibujaste. Otra vez, cierra la herramienta') },
+    ],
+  },
+  {
     id: 'app',
     title: t('Teclado, en toda la app'),
     items: [

@@ -2,22 +2,22 @@
 // estructuras y biomas cercanos, y coordenadas. Mientras hay algo escrito, los resultados toman el
 // lugar del resto de la pantalla. Qué entiende está en home-search.mjs.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { featureAvailable } from '../../../../core/guide/features.mjs';
 import { atlas } from '../../api/atlas.js';
-import { useCapabilities, usePlatform } from '../../api/capabilities.js';
+import { useCapabilities } from '../../api/capabilities.js';
 import { useFindKey } from '../../components/find-key.js';
 import Icon from '../../components/Icon.jsx';
 import { StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { findIntent } from '../../map/map-intent.mjs';
-import { resultTitle } from '../../map/map-search.mjs';
+import { notYetFound, resultTitle } from '../../map/map-search.mjs';
 import { pasteListHandler } from '../../map/paste-list.mjs';
 import { DIM_LABELS } from '../../map/structure-types.mjs';
 import FeatureIcon from '../guide/FeatureIcon.jsx';
 import { openFeature } from '../guide/open-feature.js';
 import { topicMeta } from '../guides/topics.mjs';
-import { savedQuery, searchHome, splitSaved } from './home-search.mjs';
+import { guessHome, savedQuery, searchHome, splitSaved } from './home-search.mjs';
 import { t, tn } from '../../../../core/i18n/index.mjs';
 
 const SEARCH_DELAY_MS = 200;
@@ -100,16 +100,22 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
   });
   const query = text.trim();
   const { list: saved, error } = useSaved(world, query);
-  const found = searchHome(query, { world, caps });
-  const { coords, features, topics, nearest, nearestFirst } = found;
-  const total = (coords ? 1 : 0) + features.length + topics.length + nearest.length + (saved?.length ?? 0);
-
-  const { named, rest } = splitSaved(saved ?? [], query, found);
+  const written = useMemo(() => searchHome(query, { world, caps }), [query, world, caps]);
+  const { named, rest } = splitSaved(saved ?? [], query, written);
+  // Con un marcador tuyo que se llama así no hay error que corregir.
+  const fixed = useMemo(() => guessHome(query, { world, caps }), [query, world, caps]);
+  const guess = named.length ? null : fixed;
+  const { coords, features, topics, nearest, nearestFirst } = useMemo(() => (guess ? searchHome(guess, { world, caps }) : written), [guess, written, world, caps]);
+  // Tus marcadores también se buscan con la palabra corregida: «granha» encuentra tu granja.
+  const { list: savedAlike } = useSaved(world, fixed ?? '');
+  const alike = splitSaved(guess ? notYetFound(savedAlike ?? [], saved ?? []) : [], guess ?? '', { features, topics, nearestFirst });
+  const ready = Boolean(saved && (!guess || savedAlike));
+  const total = (coords ? 1 : 0) + features.length + topics.length + nearest.length + (saved?.length ?? 0) + alike.named.length + alike.rest.length;
 
   // Enter antes de que lleguen los marcadores: se abre el primero cuando ya están, no una función
   // que iba a quedar debajo.
   useEffect(() => {
-    if (enterFor.current === null || !saved) return;
+    if (enterFor.current === null || !ready) return;
     if (enterFor.current === query) rows()[0]?.click();
     enterFor.current = null;
   });
@@ -134,7 +140,7 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
     const list = rows();
     if (e.key === 'Enter' && e.target === inputRef.current) {
       e.preventDefault();
-      if (saved || coords) list[0]?.click();
+      if (ready || coords) list[0]?.click();
       else enterFor.current = query;
       return;
     }
@@ -156,6 +162,9 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
     />
   );
 
+  const guessText = guess && t('Quizás buscabas «{query}»', { query: guess });
+  const namedGroup = (list) => list.length > 0 && <Group title={t('Tus marcadores')}>{list.map(savedRow)}</Group>;
+  const restGroup = (list) => list.length > 0 && <Group title={t('Lo que anotaste en {name}', { name: world.name })}>{list.map(savedRow)}</Group>;
   const nearestGroup = nearest.length > 0 && (
     <Group title={t('Buscar lo más cercano en tu mapa')}>
       {nearest.map((n) => (
@@ -189,11 +198,16 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
         />
       </label>
       <p className="visually-hidden" role="status">
-        {query && saved ? tn(total, '{n} resultado', '{n} resultados') : ''}
+        {query && ready ? tn(total, '{n} resultado', '{n} resultados') : ''}
+        {query && ready && guess ? `. ${guessText}` : ''}
       </p>
       {query && (
         <div className="home-results">
-          {named.length > 0 && <Group title={t('Tus marcadores')}>{named.map(savedRow)}</Group>}
+          {namedGroup(named)}
+          {/* Lo que salió por parecido va después de lo que sí coincide. */}
+          {guess && restGroup(rest)}
+          {guess && <p className="home-guess">{guessText}</p>}
+          {namedGroup(alike.named)}
           {nearestFirst && nearestGroup}
           {coords && (
             <Group title={t('Coordenadas')}>
@@ -239,7 +253,7 @@ export default function HomeSearch({ world, phone, text, dim, onText, onNavigate
               ))}
             </Group>
           )}
-          {rest.length > 0 && <Group title={t('Lo que anotaste en {name}', { name: world.name })}>{rest.map(savedRow)}</Group>}
+          {restGroup(guess ? alike.rest : rest)}
           {!nearestFirst && nearestGroup}
           {error && <p className="home-empty">{t('No se pudo buscar en tus marcadores y notas: {error}', { error })}</p>}
           {!error && saved && !total && (

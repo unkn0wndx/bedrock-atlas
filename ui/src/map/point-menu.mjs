@@ -22,6 +22,24 @@ export function placeMenu(anchor, menu, area, { gap = 12, margin = 8 } = {}) {
 }
 
 /**
+ * A qué opción se pasa con las flechas de los lados: la que está a la misma altura en la columna de al lado o, si
+ * no hay otra, la siguiente (o la anterior).
+ * @param {{ left: number, top: number, width: number, height: number }[]} boxes  las opciones, en orden
+ * @param {number} from
+ * @param {1|-1} way  1 a la derecha
+ * @returns {number}
+ */
+export function besideOf(boxes, from, way) {
+  const at = boxes[from];
+  if (!at) return 0;
+  const middle = (b) => b.top + b.height / 2;
+  const beside = boxes.map((b, i) => ({ i, gap: way * (b.left - at.left), off: Math.abs(middle(b) - middle(at)) })).filter((b) => b.gap >= at.width / 2);
+  if (!beside.length) return (from + way + boxes.length) % boxes.length;
+  const near = Math.min(...beside.map((b) => b.gap));
+  return beside.filter((b) => b.gap === near).reduce((best, b) => (b.off < best.off ? b : best)).i;
+}
+
+/**
  * Coordenadas del pin que está bajo el puntero, si hay uno (lee data-x y data-z del pin).
  * Así el menú sobre una estructura o un marcador usa su lugar exacto. Sobre un marcador
  * (data-marker-id) también dice cuál es, para que una herramienta use su nombre; `grouped`, si es

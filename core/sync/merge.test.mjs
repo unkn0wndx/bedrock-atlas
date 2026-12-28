@@ -629,6 +629,77 @@ describe('lo oculto', () => {
   });
 });
 
+describe('el área de un marcador', () => {
+  const circle = (r) => ({ shape: 'circle', r });
+  const one = (name, extra) => device(name, state({ worlds: [world('w1')], markers: [marker('m1', 'w1', extra)] }));
+  const has = (dev) => dev.state.markers[0].area;
+  /** Lo que publica una versión que no la conoce. */
+  const old = (dev, extra = {}) => device('phone', { ...dev.state, markers: dev.state.markers.map(({ area, ...m }) => ({ ...m, ...extra })) });
+
+  test('pasa a los demás, y cambiarla o quitarla también', () => {
+    const pc = one('pc', { area: circle(10) });
+    const phone = device('phone');
+    sync(phone, [pc]);
+    assert.deepEqual(has(phone), circle(10));
+    noWork(sync(phone, [pc]));
+    noWork(sync(pc, [phone]));
+    phone.state.markers[0] = { ...phone.state.markers[0], area: { shape: 'polygon', points: [[0, 0], [9, 0], [0, 9]] }, updatedAt: T(5) };
+    assert.equal(sync(pc, [phone]).summary.markers, 1);
+    assert.deepEqual(has(pc), has(phone));
+    pc.state.markers[0] = { ...pc.state.markers[0], area: null, updatedAt: T(8) };
+    sync(phone, [pc]);
+    assert.equal(has(phone), null, 'quitarla no es lo mismo que no saberlo');
+    noWork(sync(pc, [phone]));
+  });
+
+  test('una versión que no la conoce puede mover el marcador, y la zona se mueve con él', () => {
+    const pc = one('pc', { area: circle(10) });
+    noWork(sync(pc, [old(pc)]));
+    sync(pc, [old(pc, { x: 500, updatedAt: T(9) })]);
+    assert.deepEqual([pc.state.markers[0].x, has(pc)], [500, circle(10)]);
+    // Quien la recibe de los dos se queda con la que se sabe.
+    const tablet = device('tablet');
+    sync(tablet, [old(pc), pc]);
+    assert.deepEqual(has(tablet), circle(10));
+    // Quien solo tiene lo de esa versión no dice que no hay: al editarlo tampoco la borra.
+    const late = device('tablet');
+    sync(late, [old(pc)]);
+    assert.equal('area' in late.state.markers[0], false);
+    late.state.markers[0] = { ...late.state.markers[0], name: 'Otro nombre', updatedAt: T(12) };
+    sync(pc, [late]);
+    assert.deepEqual([pc.state.markers[0].name, has(pc)], ['Otro nombre', circle(10)]);
+  });
+
+  test('una forma que esta versión no entiende no borra la de aquí', () => {
+    const pc = one('pc', { area: circle(10) });
+    const file = JSON.parse(serializeSyncFile(buildSyncFile({ appVersion: '9.0.0', device: { id: ID.phone, name: 'Teléfono' }, writtenAt: T(9), state: one('phone', { name: 'Otra', updatedAt: T(9) }).state })));
+    file.markers[0].area = { shape: 'star', arms: 5 };
+    const plan = planSync({ local: pc.state, remotes: [{ deviceId: ID.phone, state: parseSyncFile(JSON.stringify(file)).state }], now: T(10) });
+    assert.deepEqual(applySyncPlan(pc.state, plan).markers.map((m) => [m.name, m.area]), [['Otra', circle(10)]]);
+  });
+
+  test('con la misma fecha todos terminan igual, y el área es la del marcador que dio la posición', () => {
+    const start = () => [['pc', 5, 10], ['phone', 90, 20], ['tablet', 40, null]].map(([name, x, r]) => one(name, { x, area: r && circle(r), updatedAt: T(5) }));
+    const ends = [[0, 1, 2], [2, 1, 0], [1, 0, 2]].map((order) => {
+      const all = start();
+      for (const i of [...order, ...order]) sync(all[i], all.filter((d) => d !== all[i]));
+      for (const d of all) noWork(sync(d, all.filter((x) => x !== d)));
+      const [first, ...rest] = all.map((d) => [d.state.markers[0].x, has(d)]);
+      for (const other of rest) assert.deepEqual(other, first);
+      return first;
+    });
+    assert.deepEqual(ends, [ends[0], ends[0], ends[0]]);
+    assert.ok(start().some((d) => d.state.markers[0].x === ends[0][0] && JSON.stringify(has(d)) === JSON.stringify(ends[0][1])), 'no mezcla dos');
+  });
+
+  test('se guarda con lo de un mundo que otro dispositivo borró', () => {
+    const pc = one('pc', { area: circle(10) });
+    const plan = planSync({ local: pc.state, remotes: [{ deviceId: ID.phone, state: state({ deleted: { worlds: [{ id: 'w1', deletedAt: T(9) }] } }) }], now: T(10) });
+    const removed = parseRemoved(JSON.stringify(keepRemoved(pc.state, plan)));
+    assert.deepEqual(removed.markers[0].area, circle(10));
+  });
+});
+
 describe('las fotos de un marcador', () => {
   const photo = (n) => ({ id: String(n).repeat(32), width: 2560, height: 1440, sizeBytes: 100 });
   const has = (dev) => dev.state.markers.map((m) => m.photos.map((p) => p.id[0]).join(''));

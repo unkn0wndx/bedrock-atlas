@@ -275,7 +275,9 @@ export const FEATURE_ART = {
   spyglass: MARKER_ICONS().eye.art,
   compass: UI_ICONS.spawn,
   ruler: UI_ICONS.measure,
-  portals: MARKER_ICONS().portal.art,
+  portals: UI_ICONS.flint_and_steel,
+  zone_area: UI_ICONS.zone,
+  pick: UI_ICONS.pick,
   // Brote que sale de la semilla.
   sprout: [
     '................',

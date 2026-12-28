@@ -1,11 +1,18 @@
-/* "Buscar una semilla": lo que se pide a un lado y las semillas al otro; en una ventana angosta, abajo. */
-.seed-layout {
-  display: grid;
-  grid-template-columns: minmax(300px, 26%) minmax(0, 1fr);
-  align-items: start;
-  gap: 32px;
+/* "Buscar una semilla". En una ventana angosta, lo que se pide y abajo las semillas; con más ancho, lado a
+   lado. "Buscar" se queda siempre a la vista, abajo. El mismo corte está en use-side-by-side.js. */
+.page.seed-page {
+  padding-bottom: 0;
 }
+.seed-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+/* Sin caja propia: así "Buscar" se puede quedar abajo de la ventana también mientras se ven las semillas. */
 .seed-ask {
+  display: contents;
+}
+.seed-fields {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -15,6 +22,19 @@
   border-radius: var(--radius-xl);
   background: var(--surface);
 }
+.seed-go {
+  order: 1;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-inline: -16px;
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
 .seed-go .btn {
   width: 100%;
 }
@@ -23,6 +43,11 @@
   flex: 1 1 auto;
   padding-inline: 4px;
 }
+.seed-ideas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 8px;
+}
 .btn.seed-idea {
   height: auto;
   justify-content: flex-start;
@@ -30,6 +55,9 @@
   padding: 6px 12px;
   text-align: left;
   white-space: normal;
+}
+.seed-ask .map-target-search {
+  background: var(--surface);
 }
 .seed-ask .map-target-list {
   max-height: 44vh;
@@ -41,6 +69,10 @@
   gap: 16px;
   min-width: 0;
   scroll-margin-top: 16px;
+}
+/* Al empezar a buscar se baja hasta aquí (SeedFinder.jsx): aunque todavía no haya ninguna, tiene que caber. */
+.seed-results:has(.seed-progress) {
+  min-height: calc(100vh - 190px);
 }
 .seed-progress {
   margin: 0;
@@ -57,14 +89,54 @@
 }
 .seed-preview {
   position: relative;
+  display: block;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   background: var(--map-bg);
 }
 .seed-preview img {
-  position: absolute;
   max-width: none;
   image-rendering: pixelated;
+}
+.seed-preview > img {
+  position: absolute;
+}
+
+/* ---------- las ideas, mientras no se ha buscado nada ---------- */
+
+.seed-ideas-title {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+.seed-idea-card {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  color: var(--text);
+  text-align: left;
+}
+.seed-idea-card:hover,
+.seed-idea-card:focus-visible {
+  border-color: var(--accent);
+}
+.seed-idea-map {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.seed-idea-name {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 14px;
+  font-weight: 500;
+}
+.seed-idea-name > svg {
+  flex: none;
 }
 .seed-pin {
   position: absolute;
@@ -99,7 +171,7 @@
 }
 .seed-message {
   position: sticky;
-  bottom: 16px;
+  bottom: 84px; /* arriba de "Buscar" */
   align-self: center;
   margin: 0;
   padding: 8px 16px;
@@ -111,9 +183,73 @@
   display: none;
 }
 
-@media (max-width: 900px) {
+@media (min-width: 900.02px) {
+  .page.seed-page {
+    padding-bottom: 28px;
+  }
   .seed-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
+    display: grid;
+    grid-template-columns: clamp(300px, 26%, 460px) minmax(0, 1fr);
+    align-items: start;
+    gap: 32px;
+  }
+  .seed-ask {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xl);
+    background: var(--surface);
+  }
+  .seed-fields {
+    border: 0;
+    background: none;
+  }
+  .seed-go {
+    margin-inline: 0;
+    padding: 12px 16px 16px;
+    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    background: var(--surface);
+  }
+  .seed-results:has(.seed-progress) {
+    min-height: 0;
+  }
+  .seed-message {
+    bottom: 16px;
+  }
+}
+
+/* Con alto suficiente, cada lado se desliza por su cuenta: lo que se pide sigue ahí al bajar entre las
+   semillas. La lista para elegir toma el alto que sobra. */
+@media (min-width: 900.02px) and (min-height: 620px) {
+  .seed-screen {
+    overflow: hidden;
+  }
+  .page.seed-page {
+    height: 100%;
+    padding-bottom: 0;
+  }
+  .seed-layout {
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .seed-ask {
+    max-height: calc(100% - 24px);
+  }
+  .seed-fields {
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-color: var(--overlay-line) transparent;
+  }
+  .seed-ask .map-target-list {
+    max-height: clamp(180px, 100vh - 640px, 640px);
+  }
+  .seed-results {
+    height: 100%;
+    margin-right: -20px;
+    padding: 0 20px 28px 0;
+    overflow-y: auto;
+    scrollbar-color: var(--overlay-line) transparent;
   }
 }

@@ -8,7 +8,7 @@
 //   { kind: "bedrock-atlas-sync", format: 1, app: { version }, device: { id, name }, writtenAt,
 //     worlds:  [{ id, aliases, name, seed, platform, platformAt, gameVersion, genVersion, isCustomMap, realMap, realMapAt, createdAt, updatedAt }],
 //     marks:   [{ worldId, dim, type, predX, predZ, status, realX, realY, realZ, note, hidden, added, genVersion, updatedAt }],
-//     markers: [{ id, worldId, dim, category, name, x, y, z, color, icon, note, contents, hidden, photos, photosAt, createdAt, updatedAt }],
+//     markers: [{ id, worldId, dim, category, name, x, y, z, color, icon, note, contents, hidden, photos, photosAt, area, createdAt, updatedAt }],
 //     deleted: { worlds: [{ id, deletedAt }], markers: [{ id, worldId, deletedAt }],
 //                marks: [{ worldId, dim, type, predX, predZ, deletedAt }] } }
 //
@@ -18,7 +18,8 @@
 // referencia; los datos van en archivos aparte. `added` solo va en las estructuras que agregó el usuario (ADR 0037):
 // si falta puede ser que la escribiera una versión que no lo conoce, así que no dice que no lo sea. Lo oculto va en
 // `hidden`: en una marca, junto a un estado que cualquier versión lee (`markStatus`); en un marcador va siempre, y si
-// falta es que no se sabe.
+// falta es que no se sabe. Igual `area` (ADR 0038): null si el marcador no abarca nada; si falta, o si trae una forma que
+// no se entiende, no se sabe.
 //
 // No lleva las fotos del mapa, ajustes, respaldos, la carpeta del juego ni la última vez que
 // se abrió un mundo: son de cada dispositivo. Los campos que no se conocen se ignoran;
@@ -28,6 +29,7 @@ import { DIMENSIONS, PLATFORMS, SYNC_FILE_FORMAT, platformFileFormat } from '../
 import { bool, gameVersionText, genVersionText, int, oneOf, requiredText } from '../db/validate.mjs';
 import { badMark, badMarker, inFile, isPlainObject, isoText, markKeyOf, markStatus, parseList, parseMark, parseMarker, seedFromFile } from '../worlds/atlas-file.mjs';
 import { cleanReference } from '../real-map/format.mjs';
+import { cleanArea } from '../zones/area.mjs';
 import { t } from '../i18n/index.mjs';
 
 export const SYNC_FILE_KIND = 'bedrock-atlas-sync';
@@ -63,8 +65,8 @@ const MAX_ALIASES = 100;
  * @property {string} updatedAt
  *
  * @typedef {StructureMark & { worldId: string }} SyncMark
- * @typedef {Omit<Marker, 'hidden'> & { hidden?: boolean, photosAt?: string|null, photosUnread?: boolean }} SyncMarker
- *   hidden: sin él, no se sabe. photosAt: cuándo se cambiaron sus fotos; null si nunca tuvo. photosUnread: tiene unas que esta versión no
+ * @typedef {Omit<Marker, 'hidden'|'area'> & { hidden?: boolean, area?: Marker['area'], photosAt?: string|null, photosUnread?: boolean }} SyncMarker
+ *   hidden, area: sin él, no se sabe. photosAt: cuándo se cambiaron sus fotos; null si nunca tuvo. photosUnread: tiene unas que esta versión no
  *   entiende (solo al leer: no se escribe).
  * @typedef {{ worldId: string, dim: string, type: string, predX: number, predZ: number, deletedAt: string }} DeletedMark
  * @typedef {{ id: string, worldId?: string|null, deletedAt: string }} DeletedMarker   worldId: null si no se sabe.
@@ -183,6 +185,7 @@ export function canonicalState(state) {
         photos: (m.photos ?? []).map((p) => ({ id: p.id, width: p.width, height: p.height, sizeBytes: p.sizeBytes })),
         photosAt: m.photosAt ?? null,
         ...(m.photosUnread && { photosUnread: true }),
+        ...(m.area !== undefined && { area: cleanArea(m.area) }),
         createdAt: m.createdAt,
         updatedAt: m.updatedAt,
       }))

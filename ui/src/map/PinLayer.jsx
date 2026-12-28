@@ -8,12 +8,15 @@
 //   ellas.
 // - Los íconos se pueden encimar: un clic es para el que tiene el centro más cerca del cursor.
 // - Teclado: una sola parada de Tab. Las flechas pasan al ícono más cercano hacia ese lado (y el
-//   mapa se mueve si no se ve), Enter lo elige (y el foco pasa al panel) o, si son varias, acerca.
+//   mapa se mueve si no se ve), Enter lo elige (y el foco pasa al panel) o, si son varias, acerca. Con "Marcar varias" abierta,
+//   Enter y Espacio lo eligen o lo sueltan, y el foco se queda ahí.
 
 import { memo, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { MarkerPinShape } from './MarkerBadge.jsx';
+import { markerKindText } from './detail-text.mjs';
 import { markerStyle, pinCenter } from './marker-style.mjs';
+import { pickGroupName, pickedPart } from './pick-tool.mjs';
 import PinCanvas from './PinCanvas.jsx';
 import {
   HIT_HALF_FAR_PX,
@@ -50,7 +53,7 @@ const sameObject = (a, b) =>
 
 /** Una estructura, o varias en el mismo punto: entonces lleva cuántas son y tocarla acerca el mapa. */
 const StructurePin = memo(
-  function StructurePin({ object, left, top, far, selected, onTap }) {
+  function StructurePin({ object, left, top, far, selected, picking, part, onTap }) {
     const { kind, item, members } = object;
     const group = kind === 'group';
     return (
@@ -59,8 +62,9 @@ const StructurePin = memo(
         tabIndex={-1}
         className={group ? 'map-pin map-group' : 'map-pin'}
         style={{ left, top }}
-        aria-label={group ? groupName(object) : pinName(item)}
-        aria-pressed={group ? undefined : selected}
+        aria-label={group ? (picking ? pickGroupName(object) : groupName(object)) : pinName(item)}
+        aria-pressed={picking ? (part === 'some' ? 'mixed' : part === 'all') : group ? undefined : selected}
+        data-picked={part ?? undefined}
         data-pin={structureId(object.id)}
         data-far={far ? 'true' : undefined}
         data-x={item.x}
@@ -68,7 +72,7 @@ const StructurePin = memo(
         data-grouped={group ? 'true' : undefined}
         onClick={(e) => onTap(object, e)}
       >
-        <PinImage look={{ ...lookOf(object), far, selected }} />
+        <PinImage look={{ ...lookOf(object), far, selected, picked: part }} />
         {group && (
           <span className="map-group-label" aria-hidden="true">
             {groupSummary(members)}
@@ -77,7 +81,7 @@ const StructurePin = memo(
       </button>
     );
   },
-  (a, b) => a.left === b.left && a.top === b.top && a.far === b.far && a.selected === b.selected && a.onTap === b.onTap && sameObject(a.object, b.object),
+  (a, b) => a.left === b.left && a.top === b.top && a.far === b.far && a.selected === b.selected && a.picking === b.picking && a.part === b.part && a.onTap === b.onTap && sameObject(a.object, b.object),
 );
 
 const MarkerPin = memo(function MarkerPin({ marker, left, top, tilt, selected, crowded, onPick }) {
@@ -87,7 +91,7 @@ const MarkerPin = memo(function MarkerPin({ marker, left, top, tilt, selected, c
       tabIndex={-1}
       className="map-marker"
       style={{ left, top, '--marker-color': markerStyle(marker).color }}
-      aria-label={t('Mi marcador: {name}, X {x}, Z {z}', { name: marker.name, x: marker.x, z: marker.z })}
+      aria-label={t('{kind}: {name}, X {x}, Z {z}', { kind: markerKindText(marker), name: marker.name, x: marker.x, z: marker.z })}
       aria-pressed={selected}
       data-fanned={tilt === undefined ? undefined : 'true'}
       data-crowded={crowded && tilt === undefined ? 'true' : undefined}
@@ -107,7 +111,7 @@ const MarkerPin = memo(function MarkerPin({ marker, left, top, tilt, selected, c
 });
 
 /** Los botones. Aparte y con memo: al mover el mapa solo cambia el transform del contenedor. */
-const Buttons = memo(function Buttons({ objects, markers, tilts, crowded, ax, ay, bpp, selection, onTap, onPickMarker }) {
+const Buttons = memo(function Buttons({ objects, markers, tilts, crowded, ax, ay, bpp, selection, picked, onTap, onPickMarker }) {
   const far = isFar(bpp);
   const selectedKey = selection?.kind === 'structure' ? selection.key : null;
   const selectedId = selection?.kind === 'marker' ? selection.id : null;
@@ -115,7 +119,7 @@ const Buttons = memo(function Buttons({ objects, markers, tilts, crowded, ax, ay
     <>
       <div className="map-pins-structures">
         {objects.map((o) => (
-          <StructurePin key={o.id} object={o} left={o.x - ax} top={o.y - ay} far={far} selected={o.id === selectedKey} onTap={onTap} />
+          <StructurePin key={o.id} object={o} left={o.x - ax} top={o.y - ay} far={far} selected={o.id === selectedKey} picking={Boolean(picked)} part={pickedPart(o, picked)} onTap={onTap} />
         ))}
       </div>
       {markers.map((m) => (
@@ -153,6 +157,7 @@ const NOTHING = [];
  * @param {import('./view.mjs').View} props.view
  * @param {{x: number, z: number}} props.anchor  bloque respecto al que se ubican los botones
  * @param {import('./pin-layout.mjs').MapObject[]} props.objects  de layoutPins, a view.bpp
+ * @param {Set<string>|null} [props.picked]  las elegidas en "Marcar varias"; null si no se están eligiendo
  * @param {(item: import('./marks.mjs').StructureItem, e: MouseEvent) => void} props.onPickItem
  * @param {(marker: object, e: MouseEvent) => void} props.onPickMarker
  * @param {(group: import('./pin-layout.mjs').MapObject) => void} props.onOpenGroup
@@ -161,7 +166,7 @@ const NOTHING = [];
  * @param {() => void} props.onLeave  lo que tenía el foco ya no existe: el foco vuelve al mapa
  * @param {React.ReactNode} props.children  lo que va encima, en el mismo contenedor que se mueve
  */
-export default function PinLayer({ ref, view, anchor, objects, markers, spawn, selection, onPickItem, onPickMarker, onOpenGroup, onMapKey, onReveal, onLeave, children }) {
+export default function PinLayer({ ref, view, anchor, objects, markers, spawn, selection, picked = null, onPickItem, onPickMarker, onOpenGroup, onMapKey, onReveal, onLeave, children }) {
   const { bpp } = view;
   const rect = useReadyRect(view);
   const layerRef = useRef(null);
@@ -362,7 +367,7 @@ export default function PinLayer({ ref, view, anchor, objects, markers, spawn, s
         )}
       </div>
 
-      {canvas && <PinCanvas view={view} objects={ready} skip={skip} far={isFar(bpp)} />}
+      {canvas && <PinCanvas view={view} objects={ready} skip={skip} far={isFar(bpp)} picked={picked} />}
 
       <div ref={layerRef} role="application" aria-label={t('Íconos del mapa')} onKeyDown={onKeyDown} onFocus={onFocus} onBlur={onBlur}>
         {total > 0 && (
@@ -380,6 +385,7 @@ export default function PinLayer({ ref, view, anchor, objects, markers, spawn, s
             ay={ay}
             bpp={bpp}
             selection={selection}
+            picked={picked}
             onTap={onTap}
             onPickMarker={onPickMarker}
           />

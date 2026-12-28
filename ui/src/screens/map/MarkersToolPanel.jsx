@@ -9,6 +9,7 @@ import { Icon } from '../../map/icons.jsx';
 import { markerSorts } from '../../map/marker-list.mjs';
 import { MARKER_COLORS } from '../../map/marker-style.mjs';
 import { formatNumber, perLanguage, t, tn } from '../../../../core/i18n/index.mjs';
+import { markerKindText } from '../../map/detail-text.mjs';
 import { markerName } from '../../map/tool-text.js';
 import { axis, blocksText } from './ItemButton.jsx';
 import { rescueFocus } from './rescue-focus.js';
@@ -29,7 +30,7 @@ function RowText({ marker, distance }) {
   return (
     <span className="map-zone-text">
       <span className="map-zone-name">{markerName(marker)}</span>
-      <span className="map-zone-meta">{[marker.hidden && t('Oculto'), coords, distance !== null && blocksText(distance)].filter(Boolean).join(' · ')}</span>
+      <span className="map-zone-meta">{[marker.hidden && t('Oculto'), marker.area && markerKindText(marker), coords, distance !== null && blocksText(distance)].filter(Boolean).join(' · ')}</span>
     </span>
   );
 }

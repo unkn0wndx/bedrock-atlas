@@ -412,6 +412,7 @@ const OWN = perLanguage(() => ({
   key: { label: t('Llave'), art: ART.key },
   gem: { label: t('Gema'), art: ART.gem },
   torch: { label: t('Antorcha'), art: ART.torch },
+  fence: { label: t('Valla'), art: UI_ICONS.zone },
 }));
 
 /** Las estructuras, en el orden de sus capas. También las que el motor no calcula: esas se marcan a mano. */

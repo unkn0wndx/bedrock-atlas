@@ -1,7 +1,8 @@
 // "Buscar una semilla", dentro de Mis mundos: dices qué quieres cerca del spawn, o que quieres empezar en una
 // isla, y prueba semillas hasta encontrar algunas. Cada una se ve en miniatura con lo que tiene cerca, y se agrega como cualquier mundo.
 // Qué se puede pedir y cómo se busca: ui/src/map/seed-search.mjs. Con menos texto que las herramientas del
-// mapa, pero con sus mismas piezas (TargetPicker.jsx).
+// mapa, pero con sus mismas piezas (TargetPicker.jsx). Primero va lo que se quiere cerca, y "Buscar" se queda
+// siempre a la vista. Mientras no se busca nada, las ideas llenan el lugar de los resultados (IdeaCards.jsx).
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { genForGame, loadGenVersions } from '../../api/generations.js';
@@ -22,9 +23,11 @@ import { isListedType } from '../../map/structure-types.mjs';
 import SharedWorldDialog from '../dialogs/SharedWorldDialog.jsx';
 import { versionOptions } from '../dialogs/world-form.js';
 import TargetPicker, { TargetIcon } from '../map/TargetPicker.jsx';
+import IdeaCards from './IdeaCards.jsx';
 import '../map/map-tools.css';
 import '../tools/tools.css';
 import { useSeedSearch } from './use-seed-search.js';
+import { useSideBySide } from './use-side-by-side.js';
 import './seeds.css';
 
 const sameQuery = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -186,6 +189,9 @@ export default function SeedFinder({ worlds, gameVersion, onOpenWorld, onWorldsC
   const nearId = useId();
   const startId = useId();
   const sizeId = useId();
+  const missingId = useId();
+  const wishesId = useId();
+  const side = useSideBySide();
   const askRef = useRef(null);
   const resultsRef = useRef(null);
   const headRef = useRef(null);
@@ -213,6 +219,11 @@ export default function SeedFinder({ worlds, gameVersion, onOpenWorld, onWorldsC
   const query = { gameVersion: chosen, genVersion, near, wishes: asked, island };
   const same = Boolean(search.query) && sameQuery(search.query, query);
 
+  // Sin resultados todavía, las ideas van a la derecha, con su dibujo; en una ventana angosta, arriba de todo.
+  const ideasAside = side && !search.query;
+  const showIdeas = !asked.length && !ideasAside && ideas.length > 0;
+  const nothingAsked = !asked.length && !island;
+
   /** Lo que se tocó desaparece (una idea, "Quitar", la lista): el foco pasa a "Buscar". */
   const settle = () => keepFocus({ currentTarget: askRef.current }, 'section', '.seed-go button:not(:disabled), .seed-idea');
 
@@ -225,6 +236,13 @@ export default function SeedFinder({ worlds, gameVersion, onOpenWorld, onWorldsC
     setPicking(false);
     search.start(next);
   }
+  function startIdea(idea) {
+    const place = idea.island ? island ?? idea.island : null;
+    setWishes(idea.wishes);
+    setIsland(place);
+    start({ ...query, wishes: idea.wishes, island: place });
+    settle();
+  }
   function open(seed) {
     const known = worlds.find((w) => w.seed === seed && w.genVersion === search.query.genVersion && !w.isCustomMap);
     if (known) onOpenWorld(known.id);
@@ -232,8 +250,8 @@ export default function SeedFinder({ worlds, gameVersion, onOpenWorld, onWorldsC
   }
 
   return (
-    <div className="screen">
-      <div className="page">
+    <div className="screen seed-screen">
+      <div className="page seed-page">
         <header className="page-header">
           <div className="page-intro">
             <h1 className="page-title" ref={headRef} tabIndex={-1}>
@@ -245,145 +263,153 @@ export default function SeedFinder({ worlds, gameVersion, onOpenWorld, onWorldsC
 
         <div className="seed-layout">
           <section className="seed-ask" ref={askRef} aria-label={t('Qué quieres cerca del spawn')}>
-            <div className="field">
-              <label htmlFor={versionId} className="field-label">
-                {t('Versión del juego')}
-              </label>
-              <Select id={versionId} options={versions.map((v) => ({ value: v, label: v }))} value={chosen ?? ''} disabled={!versions.length} onChange={setVersion} />
-            </div>
-            <div className="field">
-              <span id={startId} className="field-label">
-                {t('Dónde empiezas')}
-              </span>
-              <div className="segmented" role="group" aria-labelledby={startId}>
-                <button type="button" aria-pressed={!island} onClick={() => setIsland(null)}>
-                  {t('Donde sea')}
+            <div className="seed-fields">
+              {loadFailed && (
+                <div className="notice notice-error" role="alert">
+                  <span>{t('No se pudo iniciar el motor del mapa')}</span>
+                </div>
+              )}
+              {asked.length > 0 && (
+                <div className="field">
+                  <span id={wishesId} className="field-label">
+                    {t('Lo que quieres cerca')}
+                  </span>
+                  <ul className="map-base-wishes" aria-labelledby={wishesId}>
+                    {asked.map((wish) => (
+                      <li key={wishKey(wish)} className="map-base-wish">
+                        <TargetIcon target={wish} colors={colors} />
+                        <span className="map-base-wish-text">
+                          <strong>{seedWishLabel(wish)}</strong>
+                        </span>
+                        <button
+                          type="button"
+                          className="btn-icon"
+                          aria-label={t('Quitar {name}', { name: seedWishLabel(wish) })}
+                          title={t('Quitar')}
+                          onClick={() => {
+                            setWishes(asked.filter((w) => !sameWish(w, wish)));
+                            settle();
+                          }}
+                        >
+                          <Icon name="close" size={16} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {showIdeas && (
+                <div className="map-base-ideas" role="group" aria-label={t('Ideas para empezar')}>
+                  <span className="map-label" aria-hidden="true">
+                    {t('Ideas para empezar')}
+                  </span>
+                  <div className="seed-ideas">
+                    {ideas.map((idea) => (
+                      <button key={idea.id} type="button" className="btn seed-idea" onClick={() => startIdea(idea)}>
+                        <span className="map-base-idea-icons">
+                          {idea.wishes.map((w) => (
+                            <TargetIcon key={w.id} target={w} colors={colors} />
+                          ))}
+                        </span>
+                        {idea.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {asked.length > 0 && asked.length < MAX_WISHES && !picking && (
+                <button type="button" className="btn" onClick={() => setPicking(true)}>
+                  <Icon name="plus" size={16} />
+                  {t('Agregar otra cosa')}
                 </button>
-                <button type="button" aria-pressed={Boolean(island)} onClick={() => setIsland(island ?? 'any')}>
-                  {t('En una isla')}
-                </button>
-              </div>
-            </div>
-            {island && (
+              )}
+              {asked.length < MAX_WISHES ? (
+                options.length > 0 && (picking || !asked.length) && (
+                  <TargetPicker
+                    label={island ? t('Qué quieres en la isla') : asked.length ? t('Qué más quieres cerca') : showIdeas ? t('O elige tú qué quieres cerca') : t('Qué quieres cerca del spawn')}
+                    options={options.filter((o) => !asked.some((w) => sameWish(w, o)))}
+                    colors={colors}
+                    dim="overworld"
+                    hint={t('Aquí solo sale lo de la superficie: prueba con otro nombre.')}
+                    takeFocus={picking}
+                    onCancel={picking ? () => setPicking(false) : undefined}
+                    onPick={(wish) => {
+                      setWishes(addSeedWish(asked, wish));
+                      setPicking(false);
+                      settle();
+                    }}
+                  />
+                )
+              ) : (
+                <p className="field-help">{t('Se pueden pedir hasta {max} cosas a la vez.', { max: MAX_WISHES })}</p>
+              )}
+
               <div className="field">
-                <span id={sizeId} className="field-label">
-                  {t('Tamaño de la isla')}
+                <span id={nearId} className="field-label">
+                  {t('Bloques desde el spawn, como mucho')}
                 </span>
-                <div className="segmented" role="group" aria-labelledby={sizeId}>
-                  {ISLAND_SIZES.map((size) => (
-                    <button key={size} type="button" aria-pressed={island === size} onClick={() => setIsland(size)}>
-                      {ISLAND_TEXTS()[size].choice}
+                <div className="segmented" role="group" aria-labelledby={nearId}>
+                  {NEAR_CHOICES.map((n) => (
+                    <button key={n} type="button" aria-pressed={near === n} onClick={() => setNear(n)}>
+                      {formatNumber(n)}
                     </button>
                   ))}
                 </div>
-                <p className="field-help">{t('Una chica mide hasta unos {small} bloques de largo; una grande, más de {large}.', { small: formatNumber(500), large: formatNumber(1000) })}</p>
               </div>
-            )}
-            <div className="field">
-              <span id={nearId} className="field-label">
-                {t('Bloques desde el spawn, como mucho')}
-              </span>
-              <div className="segmented" role="group" aria-labelledby={nearId}>
-                {NEAR_CHOICES.map((n) => (
-                  <button key={n} type="button" aria-pressed={near === n} onClick={() => setNear(n)}>
-                    {formatNumber(n)}
+              <div className="field">
+                <span id={startId} className="field-label">
+                  {t('Dónde empiezas')}
+                </span>
+                <div className="segmented" role="group" aria-labelledby={startId}>
+                  <button type="button" aria-pressed={!island} onClick={() => setIsland(null)}>
+                    {t('Donde sea')}
                   </button>
-                ))}
+                  <button type="button" aria-pressed={Boolean(island)} onClick={() => setIsland(island ?? 'any')}>
+                    {t('En una isla')}
+                  </button>
+                </div>
+              </div>
+              {island && (
+                <div className="field">
+                  <span id={sizeId} className="field-label">
+                    {t('Tamaño de la isla')}
+                  </span>
+                  <div className="segmented" role="group" aria-labelledby={sizeId}>
+                    {ISLAND_SIZES.map((size) => (
+                      <button key={size} type="button" aria-pressed={island === size} onClick={() => setIsland(size)}>
+                        {ISLAND_TEXTS()[size].choice}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="field-help">{t('Una chica mide hasta unos {small} bloques de largo; una grande, más de {large}.', { small: formatNumber(500), large: formatNumber(1000) })}</p>
+                  <p className="field-help">{t('Todo sale en la misma isla. Lo del mar, como naufragios y monumentos, se busca alrededor.')}</p>
+                </div>
+              )}
+              <div className="field">
+                <label htmlFor={versionId} className="field-label">
+                  {t('Versión del juego')}
+                </label>
+                <Select id={versionId} options={versions.map((v) => ({ value: v, label: v }))} value={chosen ?? ''} disabled={!versions.length} onChange={setVersion} />
               </div>
             </div>
 
-            {asked.length > 0 && (
-              <ul className="map-base-wishes" aria-label={t('Lo que quieres cerca')}>
-                {asked.map((wish) => (
-                  <li key={wishKey(wish)} className="map-base-wish">
-                    <TargetIcon target={wish} colors={colors} />
-                    <span className="map-base-wish-text">
-                      <strong>{seedWishLabel(wish)}</strong>
-                    </span>
-                    <button type="button" className="btn-icon" aria-label={t('Quitar {name}', { name: seedWishLabel(wish) })} title={t('Quitar')} onClick={() => {
-                        setWishes(asked.filter((w) => !sameWish(w, wish)));
-                        settle();
-                      }}>
-                      <Icon name="close" size={16} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-
             <div className="seed-go">
+              {!search.running && nothingAsked && (
+                <p id={missingId} className="field-help">
+                  {t('Falta decir qué quieres cerca o que empiezas en una isla.')}
+                </p>
+              )}
               {search.running ? (
                 <button type="button" className="btn" onClick={search.stop}>
                   {t('Detener')}
                 </button>
               ) : (
-                <button type="button" className="btn btn-primary" disabled={!(asked.length || island) || !genVersion} onClick={() => (same && search.found.length ? search.more() : start())}>
+                <button type="button" className="btn btn-primary" disabled={nothingAsked || !genVersion} aria-describedby={nothingAsked ? missingId : undefined} onClick={() => (same && search.found.length ? search.more() : start())}>
                   <Icon name="search" size={16} />
                   {same && search.found.length ? t('Buscar más') : t('Buscar')}
                 </button>
               )}
             </div>
-
-            {loadFailed && (
-              <div className="notice notice-error" role="alert">
-                <span>{t('No se pudo iniciar el motor del mapa')}</span>
-              </div>
-            )}
-            {!asked.length && ideas.length > 0 && (
-              <div className="map-base-ideas" role="group" aria-label={t('Ideas para empezar')}>
-                <span className="map-label" aria-hidden="true">
-                  {t('Ideas para empezar')}
-                </span>
-                {ideas.map((idea) => (
-                  <button
-                    key={idea.id}
-                    type="button"
-                    className="btn seed-idea"
-                    onClick={() => {
-                      const place = idea.island ? island ?? idea.island : null;
-                      setWishes(idea.wishes);
-                      setIsland(place);
-                      start({ ...query, wishes: idea.wishes, island: place });
-                      settle();
-                    }}
-                  >
-                    <span className="map-base-idea-icons">
-                      {idea.wishes.map((w) => (
-                        <TargetIcon key={w.id} target={w} colors={colors} />
-                      ))}
-                    </span>
-                    {idea.label}
-                  </button>
-                ))}
-              </div>
-            )}
-            {island && <p className="field-help">{t('Todo sale en la misma isla. Lo del mar, como naufragios y monumentos, se busca alrededor.')}</p>}
-            {asked.length > 0 && asked.length < MAX_WISHES && !picking && (
-              <button type="button" className="btn" onClick={() => setPicking(true)}>
-                <Icon name="plus" size={16} />
-                {t('Agregar otra cosa')}
-              </button>
-            )}
-            {asked.length < MAX_WISHES ? (
-              options.length > 0 && (picking || !asked.length) && (
-                <TargetPicker
-                  label={island ? t('Qué quieres en la isla') : asked.length ? t('Qué más quieres cerca') : t('O elige tú qué quieres cerca')}
-                  options={options.filter((o) => !asked.some((w) => sameWish(w, o)))}
-                  colors={colors}
-                  dim="overworld"
-                  hint={t('Aquí solo sale lo de la superficie: prueba con otro nombre.')}
-                  takeFocus={picking}
-                  onCancel={picking ? () => setPicking(false) : undefined}
-                  onPick={(wish) => {
-                    setWishes(addSeedWish(asked, wish));
-                    setPicking(false);
-                    settle();
-                  }}
-                />
-              )
-            ) : (
-              <p className="field-help">{t('Se pueden pedir hasta {max} cosas a la vez.', { max: MAX_WISHES })}</p>
-            )}
           </section>
 
           <section className="seed-results" ref={resultsRef} aria-label={t('Semillas encontradas')} aria-busy={search.running}>
@@ -410,7 +436,10 @@ export default function SeedFinder({ worlds, gameVersion, onOpenWorld, onWorldsC
                 )}
               </>
             ) : (
-              <p className="muted">{t('Aquí salen las semillas. Son números cortos, fáciles de escribir en cualquier plataforma.')}</p>
+              <>
+                {ideasAside && <IdeaCards ideas={island ? ideas : [...ideas, ...seedIdeas(options, 'any').filter((idea) => !ideas.some((i) => i.id === idea.id))]} colors={colors} onPick={startIdea} />}
+                <p className="muted">{t('Aquí salen las semillas. Son números cortos, fáciles de escribir en cualquier plataforma.')}</p>
+              </>
             )}
             <p className="seed-message" role="status">
               {message}

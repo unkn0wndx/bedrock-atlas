@@ -1,5 +1,7 @@
 // Búsqueda de texto (FTS5) en marcadores (nombre, nota, contenido) y notas de estructuras.
 
+import { storedArea } from '../zones/area.mjs';
+
 const MAX_TERMS = 12;
 
 /** Las palabras de lo que escribe el usuario: letras y números, sin signos. */
@@ -43,7 +45,7 @@ export function createSearchRepository(q) {
       if (!match) return [];
 
       const markers = q(
-        `SELECT m.id, m.dim, m.x, m.z, m.name, m.note, m.contents, m.category, m.color, m.icon,
+        `SELECT m.id, m.dim, m.x, m.z, m.name, m.note, m.contents, m.category, m.color, m.icon, m.area,
                 snippet(marker_fts, -1, '', '', '…', 12) AS snip,
                 bm25(marker_fts, 10.0, 2.0, 4.0) AS rank
          FROM marker_fts JOIN marker m ON m.seq = marker_fts.rowid
@@ -65,6 +67,7 @@ export function createSearchRepository(q) {
             category: r.category,
             color: r.color,
             icon: r.icon,
+            area: storedArea(r.area),
           },
         }));
 

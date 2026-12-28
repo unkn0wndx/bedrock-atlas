@@ -154,3 +154,31 @@ test('la migración 5 deja los mundos sin mapa real, y ligar uno cuenta para el 
   repos.worlds.setRealMap('a', { id: '5a3c1d10-0000-4000-8000-000000000001', name: 'Copia', readAt: '2026-12-24T10:00:00.000Z', parts: 1, sizeBytes: 10 });
   assert.ok(repos.meta.changeSeq() > seq);
 });
+
+test('la migración 8 conserva los marcadores, sus fotos y lo oculto, y no dice que no tengan área', () => {
+  const db = new DatabaseSync(':memory:');
+  migrate(db, MIGRATIONS.filter((m) => m.version <= 7));
+  const photos = [{ id: 'a'.repeat(32), width: 10, height: 10, sizeBytes: 100 }];
+  db.exec(`
+    INSERT INTO world (id, name, seed, platform, gen_version, created_at, updated_at) VALUES ('a', 'Isla', '4242', 'xbox', '26.60', 't0', 't0');
+    INSERT INTO marker (id, world_id, dim, category, name, x, z, note, hidden, photos, photos_at, created_at, updated_at)
+      VALUES ('m', 'a', 'nether', 'farm', 'Granja', 1, 2, 'De blazes', 1, '${JSON.stringify(photos)}', '2026-12-26T10:00:00.000Z', 't0', '2026-12-26T10:00:00.000Z');
+    INSERT INTO structure_mark (world_id, dim, type, pred_x, pred_z, status, gen_version, updated_at) VALUES ('a', 'overworld', 'village', 8, 8, 'hidden', '26.60', 't0');
+  `);
+  const seq = createRepositories(db).meta.changeSeq();
+  assert.deepEqual(migrate(db, MIGRATIONS.filter((m) => m.version <= 8)).applied, [8]);
+  const repos = createRepositories(db);
+  assert.equal(repos.meta.changeSeq(), seq);
+  const [m] = repos.markers.list('a');
+  assert.deepEqual([m.name, m.note, m.hidden, m.photos, m.area], ['Granja', 'De blazes', true, photos, null]);
+  assert.equal(repos.marks.list('a')[0].status, 'hidden');
+  assert.equal(repos.search.query('a', 'blazes').length, 1);
+  // Otro dispositivo, ya con esta versión, pudo ponerle una zona: no se le dice que no tiene.
+  assert.equal('area' in repos.sync.exportState().markers[0], false);
+  assert.equal('area' in repos.transfer.exportData('a').markers[0], false);
+
+  const area = { shape: 'circle', r: 40 };
+  assert.deepEqual(repos.markers.update('m', { area }).area, area);
+  assert.ok(repos.meta.changeSeq() > seq, 'ponerle un área cuenta para el próximo respaldo');
+  assert.deepEqual(repos.sync.exportState().markers[0].area, area);
+});

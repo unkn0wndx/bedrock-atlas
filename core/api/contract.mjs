@@ -39,11 +39,27 @@ export function platformFileFormat(platforms) {
 }
 
 export const MARKER_CATEGORIES = /** @type {const} */ (['base', 'storage', 'portal', 'farm', 'other']);
-/** Cuántos marcadores se guardan, se cambian o se borran juntos, como mucho (markers.createMany). */
+/** Cuántos marcadores, o marcas de estructuras, se guardan, se cambian o se borran juntos, como mucho (markers.createMany). */
 export const MARKER_BATCH_MAX = 200;
+/** El área de un marcador (ADR 0038): el radio más grande y las esquinas que puede tener, y qué tan lejos del marcador llegan. */
+export const AREA_RADIUS_MAX = 10_000;
+export const AREA_POINTS_MAX = 96;
+export const AREA_OFFSET_MAX = 30_000;
 /** Cuántas fotos se le pueden poner a un marcador (ADR 0036). */
 export const MARKER_PHOTOS_MAX = 3;
 export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restore', 'pre-migration', 'pre-gen-change', 'pre-import', 'pre-sync', 'pre-delete']);
+
+/**
+ * Cómo se acomoda la ventana compañera según lo que mide (ADR 0039). mini: solo la flecha, los bloques y las
+ * coordenadas; compact: la brújula a un lado; full: una cosa abajo de la otra.
+ * @param {{ width: number, height: number }} size
+ * @returns {'mini'|'compact'|'full'}
+ */
+export function companionLayout({ width, height }) {
+  if (height >= 372) return 'full';
+  return height >= 280 && width >= 290 ? 'compact' : 'mini';
+}
+export const COMPANION_OPACITY = Object.freeze({ min: 0.4, max: 1 });
 
 /** Versión más nueva del formato `.atlas.json` (exportar e importar un mundo) que se sabe leer. */
 export const WORLD_FILE_FORMAT = 2;
@@ -138,6 +154,10 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {{ dim: Dimension, x: number, y: number, z: number }|null} bed   La cama o el nexo de reaparición; null si no hay.
  * @property {string} savedAt
  *
+ * @typedef {object} CompanionState       La ventana compañera, en este equipo (ADR 0039).
+ * @property {number} opacity            De COMPANION_OPACITY.min a max.
+ * @property {boolean} mini              ¿Va en chico? Ver companionLayout().
+ *
  * @typedef {object} StructureMark       Lo que el usuario sabe de una estructura predicha, o una que agregó él (ADR 0037).
  * @property {Dimension} dim
  * @property {string} type               Nombre del motor: "village", "igloo"...
@@ -174,8 +194,15 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {string|null} contents     "Qué guardo aquí". Entra en la búsqueda.
  * @property {boolean} hidden            El usuario no lo quiere ver en el mapa. Es el único estado que tiene un marcador.
  * @property {MarkerPhoto[]} photos      Sus fotos, en orden; [] si no tiene.
+ * @property {MarkerArea|null} area      Lo que abarca, si es una zona: una granja, un territorio, un radio. Null en un marcador normal.
  * @property {string} createdAt
  * @property {string} updatedAt
+ *
+ * @typedef {{ shape: 'circle', r: number } | { shape: 'polygon', points: Array<[number, number]> }} MarkerArea
+ *   El área de una zona (ADR 0038). Se arma y se calcula con core/zones/area.mjs.
+ *   circle: `r` bloques alrededor del marcador, de 1 a AREA_RADIUS_MAX.
+ *   polygon: de 3 a AREA_POINTS_MAX esquinas, enteras y contadas desde el marcador ([dx, dz]), hasta AREA_OFFSET_MAX: al
+ *   mover el marcador se mueve la zona. Van sobre las líneas entre bloques: de 0 a 16 es un chunk. Un rectángulo son cuatro.
  *
  * @typedef {object} MarkerPhoto         Una foto de un marcador (ADR 0036). La imagen va en un archivo aparte que nunca cambia.
  * @property {string} id                 Sale del contenido: la misma imagen tiene el mismo id en todos los dispositivos.
@@ -194,6 +221,7 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {string} [category]         Solo en marcadores, con color e icon: para dibujarlo igual que en el mapa.
  * @property {string|null} [color]
  * @property {string|null} [icon]
+ * @property {MarkerArea|null} [area]    Solo en marcadores: si es una zona, para decir lo que mide.
  * @property {string} [type]
  * @property {number} [predX]            Solo en estructuras: la llave para seleccionarla (x, z es donde está).
  * @property {number} [predZ]
@@ -318,10 +346,16 @@ export const API = {
   'updates.check': '() => UpdateStatus  // busca ahora (si checkUpdates está apagado también, a pedido del usuario)',
   'updates.install': '() => void  // cierra la app (con su respaldo al cerrar) e instala la versión descargada',
 
+  // La ventana compañera (ADR 0039), solo en la PC
+  'companion.open': '() => void  // la abre; si ya está abierta, la trae al frente',
+  'companion.close': '() => void',
+  'companion.state': '() => CompanionState',
+  'companion.update': '({ opacity?, mini? }) => CompanionState  // mini: true la hace chica y recuerda cómo estaba; false la regresa',
+
   'worlds.list': '() => World[]',
   'worlds.get': '(id) => World|null',
   'worlds.detectLocal': '({ sizes? }) => DetectedWorld[]  // anota la versión del juego en los ya agregados si subió, sin contar como edición (conserva updatedAt); sizes: false no mide las carpetas (más rápido)',
-  'worlds.player': '(id) => WorldPlayer|null  // solo en la PC: lo lee de la carpeta del mundo (sourceFolder). Null si no vino de esta PC, ya no está ahí o el juego todavía no guarda a nadie',
+  'worlds.player': '(id) => WorldPlayer|null  // solo en la PC: lo lee de la carpeta del mundo (sourceFolder). Null si no vino de esta PC, ya no está ahí o el juego todavía no guarda a nadie. Se puede pedir seguido: si los archivos del mundo no cambiaron, da lo mismo de antes sin volver a leer la base',
   'worlds.add': '({ name, seed, platform, gameVersion, genVersion?, sourceFolder?, isCustomMap? }) => World  // sin genVersion, se calcula con el motor. Con sourceFolder, si ya está el mismo mundo sin carpeta (o con una que ya no existe en esta PC), le pone esta y devuelve ese',
   'worlds.update': '(id, { name?, platform?, gameVersion?, genVersion?, isCustomMap?, lastOpenedAt? }) => World  // cambiar genVersion hace antes un respaldo pre-gen-change',
   'worlds.remove': '(id) => void  // antes respalda (pre-delete; en el teléfono, una copia interna); si no se puede, no borra y falla',
@@ -340,10 +374,12 @@ export const API = {
 
   'marks.list': '(worldId, dim) => StructureMark[]',
   'marks.set': '(worldId, { dim, type, predX, predZ, status, realX?, realY?, realZ?, note?, added?, genVersion }) => StructureMark  // lo opcional que no viene se conserva; null lo borra. added: true agrega una estructura que el mapa no predice; para quitarla, marks.clear',
+  'marks.setMany': '(worldId, input[]) => StructureMark[]  // lo mismo que marks.set con cada una: todas o ninguna, en ese orden; hasta MARKER_BATCH_MAX. Con todos los campos de unas marcas de antes, las deja como estaban',
   'marks.clear': '(worldId, { dim, type, predX, predZ }) => void  // vuelve a "unchecked"',
+  'marks.clearMany': '(worldId, key[]) => void  // todas o ninguna; la que no tiene marca se ignora',
 
   'markers.list': '(worldId, dim?) => Marker[]',
-  'markers.create': '(worldId, { dim, category, name, x, y?, z, color?, icon?, note?, contents?, hidden?, photos? }) => Marker  // photos: las que devolvió photos.save, hasta MARKER_PHOTOS_MAX',
+  'markers.create': '(worldId, { dim, category, name, x, y?, z, color?, icon?, note?, contents?, hidden?, photos?, area? }) => Marker  // photos: las que devolvió photos.save, hasta MARKER_PHOTOS_MAX',
   'markers.createMany': '(worldId, input[]) => Marker[]  // todos o ninguno, en ese orden; hasta MARKER_BATCH_MAX',
   'markers.update': '(id, patch) => Marker',
   'markers.updateMany': '(id[], patch) => Marker[]  // el mismo cambio en todos, o en ninguno; el que ya no está se ignora',
@@ -382,7 +418,7 @@ export const API_METHODS = Object.keys(API);
 
 /**
  * Métodos que responde el proceso principal de Electron y no `createServices()`:
- * diálogos del sistema, el Explorador y las actualizaciones de la app instalada.
+ * diálogos del sistema, el Explorador, las actualizaciones de la app instalada y la ventana compañera.
  */
 export const MAIN_PROCESS_METHODS = /** @type {const} */ ([
   'dialog.pickFolder',
@@ -393,4 +429,8 @@ export const MAIN_PROCESS_METHODS = /** @type {const} */ ([
   'updates.status',
   'updates.check',
   'updates.install',
+  'companion.open',
+  'companion.close',
+  'companion.state',
+  'companion.update',
 ]);

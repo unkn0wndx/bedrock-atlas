@@ -1,6 +1,6 @@
 // Menú del botón "Herramientas" del mapa (junto a "Medir"): las herramientas que sirven en
-// esta dimensión y "Morí aquí" (toolMenuItems en map-tools.mjs), con la abierta marcada. Tocar el mapa lo
-// cierra sin quitar la selección ni elegir un pin.
+// esta dimensión, "Morí aquí" y agregar una estructura, por grupos (toolMenuItems en map-tools.mjs), con la
+// abierta marcada. Tocar el mapa lo cierra sin quitar la selección ni elegir un pin.
 
 import { toolMenuItems } from '../../map/map-tools.mjs';
 import MapMenu from './MapMenu.jsx';

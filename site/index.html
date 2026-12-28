@@ -3,57 +3,98 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bedrock Atlas: seed map and world journal for Minecraft Bedrock</title>
-<meta name="description" content="Free seed map app for Minecraft Bedrock on Windows, Android and iPhone. Find villages, temples and strongholds, mark what you found and keep your own markers.">
+<title>Seed Map &amp; Structure Finder for Minecraft Bedrock | Bedrock Atlas</title>
+<meta name="description" content="Type your seed to find villages, strongholds, ancient cities, biomes and slime chunks on the map. Free app for Windows, Android and iPhone.">
 <link rel="canonical" href="https://unkn0wndx.github.io/bedrock-atlas/">
 <link rel="alternate" hreflang="en" href="https://unkn0wndx.github.io/bedrock-atlas/">
 <link rel="alternate" hreflang="es" href="https://unkn0wndx.github.io/bedrock-atlas/es/">
 <link rel="alternate" hreflang="x-default" href="https://unkn0wndx.github.io/bedrock-atlas/">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Bedrock Atlas: seed map and world journal for Minecraft Bedrock">
-<meta property="og:description" content="Free seed map app for Minecraft Bedrock on Windows, Android and iPhone. Find villages, temples and strongholds, mark what you found and keep your own markers.">
+<meta property="og:site_name" content="Bedrock Atlas">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="es_MX">
+<meta property="og:title" content="Bedrock Atlas: seed map and structure finder for Minecraft Bedrock">
+<meta property="og:description" content="Type your seed to find villages, strongholds, ancient cities, biomes and slime chunks on the map. Free app for Windows, Android and iPhone.">
 <meta property="og:url" content="https://unkn0wndx.github.io/bedrock-atlas/">
-<meta property="og:image" content="https://unkn0wndx.github.io/bedrock-atlas/img/mapa.png">
+<meta property="og:image" content="https://unkn0wndx.github.io/bedrock-atlas/img/en/social.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Bedrock Atlas, a seed map for Minecraft Bedrock, with part of a map and its structures">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0E1311" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F3F6F4" media="(prefers-color-scheme: light)">
 <link rel="icon" href="img/icon.png">
 <link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "@id": "https://unkn0wndx.github.io/bedrock-atlas/#app",
+  "name": "Bedrock Atlas",
+  "description": "Seed map, structure finder and world journal for Minecraft Bedrock Edition.",
+  "url": "https://unkn0wndx.github.io/bedrock-atlas/",
+  "applicationCategory": "UtilitiesApplication",
+  "operatingSystem": "Windows 10, Windows 11, Android 8.0, iOS",
+  "downloadUrl": "https://github.com/unkn0wndx/bedrock-atlas/releases/latest",
+  "screenshot": "https://unkn0wndx.github.io/bedrock-atlas/img/en/seed-map.png",
+  "image": "https://unkn0wndx.github.io/bedrock-atlas/img/icon.png",
+  "inLanguage": ["en", "es", "pt-BR", "fr"],
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
 </head>
 <body>
 <header class="wrap top">
   <a class="brand" href="./"><img src="img/icon.png" alt="" width="32" height="32">Bedrock Atlas</a>
-  <nav aria-label="Main"><a href="https://github.com/unkn0wndx/bedrock-atlas">GitHub</a><a href="privacy/">Privacy</a><a href="es/" hreflang="es" lang="es">Español</a></nav>
+  <nav aria-label="Main"><a href="#start">How to start</a><a href="https://github.com/unkn0wndx/bedrock-atlas">GitHub</a><a href="privacy/">Privacy</a><a href="es/" hreflang="es" lang="es">Español</a></nav>
 </header>
 <main class="wrap">
 <section class="hero">
-  <h1>A map of your Minecraft Bedrock world that you can write on</h1>
+  <h1>A seed map for Minecraft Bedrock that you can write on</h1>
   <p class="lead">Type your seed to see where the villages, temples, strongholds and other structures should be. Mark the ones you found, add your own places and plan your next trip.</p>
   <div class="actions"><a class="btn" href="https://github.com/unkn0wndx/bedrock-atlas/releases/latest">Download for Windows</a><a class="btn alt" href="https://github.com/unkn0wndx/bedrock-atlas/releases/latest">Download for Android</a><a class="btn alt" href="app/">Open on iPhone</a></div>
-  <p class="small">Free. Windows 10 or 11 (64-bit), Android 8 and newer, or iPhone with Safari. Works with worlds from PC, Xbox, PlayStation, Nintendo Switch and mobile.</p>
+  <p class="small">Free and open source. Windows 10 or 11 (64-bit), Android 8 and newer, or iPhone with Safari. Works with worlds from PC, Xbox, PlayStation, Nintendo Switch and mobile. To take a look without installing anything, open the <a href="app/">web version</a> in your browser.</p>
   <p class="note">The app speaks <strong>English, Spanish, Brazilian Portuguese and French</strong>, and starts in the language of your device.</p>
 </section>
-<img class="shot main" src="img/mapa.png" width="1280" height="840" alt="Seed map with biomes, structure icons and personal markers">
-<section class="feature">
-  <div><h2>Remember what you already explored</h2><p>Mark each structure as found, completed, missing or moved, and write a note. Then show only the ones you have not checked.</p><p>Save your base, storage, portals and farms too, with a list of what you keep in each place.</p></div>
-  <img class="shot" src="img/estructura.png" width="1280" height="840" alt="Details of a village marked as completed, with a note" loading="lazy">
+<img class="shot main" src="img/en/seed-map.png" width="1280" height="840" alt="Seed map of a Minecraft Bedrock world, with its biomes, terrain, structures and personal markers" fetchpriority="high">
+<section class="plain">
+  <h2>What you can find with your seed</h2>
+  <div class="cards">
+    <div><h3>Structures</h3><p>Villages, temples, igloos, pillager outposts, trial chambers, ancient cities, strongholds, ocean monuments, woodland mansions, shipwrecks and ruined portals. In the other dimensions, Nether fortresses, bastion remnants and end cities.</p></div>
+    <div><h3>Biomes</h3><p>Find the nearest cherry grove, mangrove swamp or any other biome you need, and highlight it on the map.</p></div>
+    <div><h3>Slime chunks</h3><p>See them on the map or get the way to the nearest one, for your slime farm.</p></div>
+    <div><h3>Where your portals lead</h3><p>Mark your Nether portals and check where each one comes out, which ones are crossed and where to put a missing one.</p></div>
+    <div><h3>A place for your base</h3><p>Choose what you want nearby and get the best spots in your world, with the distance to each thing.</p></div>
+    <div><h3>A seed for a new world</h3><p>Ask for a village by the sea, or an island to start on, and the app tries seeds until it finds some.</p></div>
+  </div>
 </section>
 <section class="feature">
-  <div><h2>Find your way</h2><p>Find the nearest village or biome, get the direction back to your base, or plan a shortcut through the Nether with the exact place for each portal.</p><p>Did you die far away? Save the spot and follow the direction back to your things.</p></div>
-  <img class="shot" src="img/herramientas.png" width="1280" height="840" alt="Nether shortcut that saves 495 blocks, drawn on the map" loading="lazy">
+  <div><h2>Remember what you already explored</h2><p>Mark each structure as found, completed, missing or moved, and write a note. Then show only the ones you have not checked.</p><p>Save your base, storage, portals and farms too, with a list of what you keep in each place.</p></div>
+  <img class="shot" src="img/en/structure-details.png" width="1280" height="840" alt="A village on the map, marked as completed, with its buildings and the coordinates of its weaponsmiths" loading="lazy">
+</section>
+<section class="feature">
+  <div><h2>Find your way</h2><p>Find the nearest village, get the direction back to your base, or plan a shortcut through the Nether with the exact place for each portal.</p><p>Did you die far away? Save the spot and follow the direction back to your things.</p></div>
+  <img class="shot" src="img/en/nether-shortcut.png" width="1280" height="840" alt="Nether shortcut from a base to an iron farm that saves 561 blocks, drawn on the map" loading="lazy">
 </section>
 <section class="feature">
   <div><h2>Look things up without leaving the app</h2><p>Guides made for Bedrock Edition: potions, enchantments, mining levels, villagers, what to pack for each adventure, which chests have the item you want, the achievements that ask you to find a place, and what each version added. They adjust to the version of your world.</p></div>
-  <img class="shot" src="img/guia-minar.png" width="1280" height="840" alt="Mining guide with the best height for diamonds" loading="lazy">
+  <img class="shot" src="img/en/mining-guide.png" width="1280" height="840" alt="Mining guide with the best height for diamonds" loading="lazy">
 </section>
-<section class="plain start">
+<section class="plain start" id="start">
   <h2>How to start</h2>
-  <ol><li>In Minecraft, edit your world and look for its seed in the game settings. Copy it with its minus sign, if it has one.</li><li>In Bedrock Atlas, open <em>Mis mundos</em> (My worlds) and tap <em>Agregar mundo</em> (Add world).</li><li>Type the seed, choose your game version and open the map.</li></ol><p>If you play on the same Windows PC, the app finds your worlds by itself.</p>
+  <ol><li>In Minecraft, open <strong>Edit World</strong>, then <strong>Game</strong>, and look for <strong>Seed</strong>. Copy it with its minus sign, if it has one.</li><li>In Bedrock Atlas, open <strong>My worlds</strong> and tap <strong>Add world</strong>.</li><li>Type the seed, choose your game version and open the map.</li></ol><p>If you play on the same Windows PC, the app finds your worlds by itself.</p>
 </section>
-<section class="plain">
+<section class="plain" id="questions">
   <h2>Questions</h2>
   <details><summary>Does it change my Minecraft world?</summary><p>No. The app only reads your game files. What you mark is saved in the app.</p></details>
 <details><summary>Do I need an account?</summary><p>No. There are no ads and no servers of ours, and the app works without any account. If you want the same data on your PC and your phone, you can connect your own Google account on both, or choose the same shared folder of another cloud.</p></details>
 <details><summary>How do I use it on an iPhone?</summary><p>Open <a href="app/">the web version</a> in Safari, choose “Add to Home Screen” in the Share menu and always open it from its icon. It has the map, the tools, the markers and the guides, and after that it works without internet. It does not sync with your other devices or show the real map of custom worlds. What you write down is saved only on that iPhone, and the system could delete it: export your worlds to a file now and then.</p></details>
 <details><summary>Are the structures always there?</summary><p>Not always. The map is a calculation. It matches in most cases, but desert temples, jungle temples and mansions are sometimes shown where they do not exist. You can mark those as missing.</p></details>
-<details><summary>Which game versions does it support?</summary><p>The map can be calculated up to Bedrock 26.70, including its ice caves.</p></details>
+<details><summary>How do I find slime chunks in Bedrock?</summary><p>On the map, open <strong>Filters</strong> and turn on <strong>Slime chunks</strong>, or choose <strong>Nearest slime chunk</strong> in the tools. In those chunks, slimes appear below Y 40. In Bedrock Edition they are the same chunks in every world, whatever its seed.</p></details>
+<details><summary>Which game versions does it support?</summary><p>The map can be calculated up to Bedrock 26.70, including its ice caves. Each world keeps the version you choose: updating the app or the game does not change its map without asking you.</p></details>
+<details><summary>Does it work with Java Edition?</summary><p>No, only with Bedrock Edition. The two editions do not put structures in the same places, so a Bedrock map does not work for a Java world.</p></details>
 <details><summary>Why does Windows show a warning when I install it?</summary><p>Because the installer is not signed. Choose “More info” and then “Run anyway”. The code is public, so anyone can review it.</p></details>
 </section>
 </main>

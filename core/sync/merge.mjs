@@ -22,6 +22,7 @@
 //   Una estructura que agregó el usuario (`added`, ADR 0037) lo sigue siendo aunque la edición más nueva
 //   no lo diga: puede venir de una versión que no lo conoce. Lo oculto igual: en un marcador se queda lo último que
 //   se dijo, y una marca que con la misma fecha está oculta y sin revisar está oculta (así la guardan esas versiones).
+//   El área de un marcador (ADR 0038) es la del registro más nuevo que la sepa.
 // - Un mismo id de marcador en dos mundos distintos (el mismo .atlas.json importado en dos PC)
 //   son dos marcadores: uno de los mundos les cambia el id, el mismo en todos los dispositivos.
 // - Borrados: una lápida más nueva que lo último que se editó borra; algo editado después
@@ -44,6 +45,7 @@
 
 import { deriveMarkerId } from '../worlds/atlas-file.mjs';
 import { photosText } from '../photos/format.mjs';
+import { areaText } from '../zones/area.mjs';
 import { compareVersions, normalizeGameVersion } from '../worlds/game-version.mjs';
 
 /** Orden de textos que no depende del idioma del sistema (igual en todos los dispositivos). */
@@ -70,7 +72,7 @@ const worldContent = (w) => JSON.stringify([w.updatedAt, w.name, w.gameVersion ?
 const markContent = (m) =>
   JSON.stringify([m.updatedAt, m.status, m.realX ?? null, m.realY ?? null, m.realZ ?? null, m.note ?? null, m.genVersion, !!m.added]);
 const markerContent = (m) =>
-  JSON.stringify([m.updatedAt, m.dim, m.category, m.name, m.x, m.y ?? null, m.z, m.color ?? null, m.icon ?? null, m.note ?? null, m.contents ?? null, !!m.hidden]);
+  JSON.stringify([m.updatedAt, m.dim, m.category, m.name, m.x, m.y ?? null, m.z, m.color ?? null, m.icon ?? null, m.note ?? null, m.contents ?? null, !!m.hidden, areaText(m.area)]);
 
 /**
  * El más nuevo por `updatedAt`; con la misma fecha, el de contenido "mayor" (igual en todos
@@ -161,6 +163,15 @@ function pickHidden(records) {
   const known = records.filter((r) => typeof r.hidden === 'boolean');
   const last = latest(known.map((r) => r.updatedAt));
   return known.some((r) => r.hidden && time(r.updatedAt) === time(last));
+}
+
+/**
+ * El área de un marcador, para ponerla con `...`: la del registro más nuevo que la sepa, o vacío si ninguno la sabe.
+ * Con la misma fecha gana el mismo registro que da la posición: el área se cuenta desde ahí.
+ */
+function pickArea(records) {
+  const known = pickWinner(records.filter((r) => r.area !== undefined), markerContent);
+  return known ? { area: known.area } : {};
 }
 
 const samePhotos = (a, b) => (a.photosAt ?? null) === (b.photosAt ?? null) && photosText(a.photos) === photosText(b.photos);
@@ -560,7 +571,7 @@ export function planSync({ local, remotes = [], now, revive = null, removed = nu
       }
       liveMarkers.add(id);
       const records = entries.map((e) => e.rec);
-      const next = { ...markerFields(winner), hidden: pickHidden(records), ...pickPhotos(records), id, worldId: g.localId };
+      const next = { ...markerFields(winner), hidden: pickHidden(records), ...pickPhotos(records), ...pickArea(records), id, worldId: g.localId };
       if (!row) {
         plan.markers.insert.push({ ...next, createdAt: winner.createdAt });
         continue;
@@ -570,7 +581,7 @@ export function planSync({ local, remotes = [], now, revive = null, removed = nu
         next.updatedAt = laterThan(now, tomb);
         plan.revived++;
       }
-      if (revived || markerContent(row) !== markerContent({ ...winner, hidden: next.hidden }) || !samePhotos(row, next)) plan.markers.update.push({ ...next, createdAt: row.createdAt });
+      if (revived || markerContent(row) !== markerContent({ ...winner, hidden: next.hidden, area: next.area }) || !samePhotos(row, next)) plan.markers.update.push({ ...next, createdAt: row.createdAt });
     }
   }
   for (const [id, t] of looseTombs) if (!wantedTombs.has(id) && !liveMarkers.has(id)) wantedTombs.set(id, t);
@@ -691,6 +702,7 @@ function markerFields(m) {
     hidden: Boolean(m.hidden),
     photos: m.photos ?? [],
     photosAt: m.photosAt ?? null,
+    ...(m.area !== undefined && { area: m.area }),
     updatedAt: m.updatedAt,
   };
 }

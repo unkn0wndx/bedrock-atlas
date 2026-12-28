@@ -28,6 +28,7 @@ core/                   Dominio sin dependencias de plataforma (corre igual en e
   real-map/             El mapa real de un mundo hecho a mano: lee la base LevelDB del juego, arma los cuadros, los pinta y revisa el formato (ADR 0031)
   photos/               Las fotos de los marcadores: qué se acepta, su id y dónde se guardan (ADR 0036)
   share/link.mjs        Los enlaces para compartir un mapa o un lugar (ADR 0032)
+  zones/area.mjs        Las zonas: revisar el área de un marcador, armarla, moverle esquinas y medirla (ADR 0038)
   tools/                Coordenadas, listas pegadas, viajes, rutas, atajo por el Nether, revisión de portales, slimes, lo más cercano y dónde hacer la base (ver docs/tools.md)
   guide/                Lo que explica la Guía: una ficha por función (features.mjs) y las teclas y gestos (controls.mjs) (ADR 0020)
   guides/               Las guías del juego: lista (registry.mjs), datos y cuentas de cada una en su carpeta
@@ -40,6 +41,7 @@ app/electron/           Proceso principal, preload (expone window.atlas) y lanza
   recover-database.mjs  Pregunta qué hacer si atlas.db está dañada (ADR 0015)
   lifecycle.mjs         Lo que corre solo: respaldo al cerrar, sincronización, respaldos y búsqueda de versiones
   updater.mjs           Actualizaciones con electron-updater (ADR 0007)
+  companion.mjs         La ventana compañera: abrirla, su lugar, tamaño y opacidad (ADR 0039)
   path-guard.mjs        La ventana solo puede usar archivos y carpetas que se eligieron en un diálogo
   csp.mjs, zoom.mjs     Qué puede cargar la ventana; Ctrl +, Ctrl - y Ctrl 0
   smoke.mjs             La prueba de humo: pantallas, mapa, una marca y el tamaño de la app
@@ -51,6 +53,7 @@ ui/                     Interfaz en React (Vite). Solo usa window.atlas, el moto
   src/App.jsx           Barra lateral y cambio de pantalla
   src/api/              Cliente de window.atlas, la API en memoria (mock.js) y qué puede cada plataforma (capabilities.js)
   src/map/              Mapa: cuadros de biomas en un worker, caché, capas y cálculos de la vista
+  src/companion/        La ventana compañera, sin el mapa ni el motor (ADR 0039)
   src/screens/          Una pantalla por archivo (props en src/screens/README.md) y sus partes
     home/, guide/       Las partes de Inicio y de la Guía; guides/, las pantallas de las guías del juego; seeds/, el buscador de semillas
   src/styles/tokens.css Colores y tipos del diseño (tema oscuro y claro)
@@ -59,6 +62,7 @@ platform/
   desktop/              Adaptadores de Node/Electron
     services.mjs        Implementa el contrato: abre la base, respaldos, mundos de la PC
     bedrock-worlds.mjs  Busca los mundos de Bedrock en esta PC (solo lectura)
+    local-player.mjs    Dónde quedó el jugador: revisa las fechas y solo lee la base si cambió (ADR 0033 y 0039)
     real-map/           Lee la copia de un mundo con varios hilos, también un .mcworld, y guarda su mapa real (ADR 0031)
     photo-store.mjs     Los archivos de las fotos; backup-photos.mjs, su copia junto a los respaldos (ADR 0036)
     folders.mjs         Dónde no se puede escribir: la carpeta del juego

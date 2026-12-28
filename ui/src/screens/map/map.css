@@ -557,17 +557,18 @@
 
 /* --- Información y controles sobre el mapa (los filtros: map-filters.css) ------ */
 
+/* --map-cover: lo que tapa el panel de abajo en una ventana chica (al final). Los botones y la leyenda suben con él. */
 .map-info {
   position: absolute;
   left: 16px;
-  bottom: 14px;
-  max-width: calc(100% - 108px);
+  bottom: calc(var(--map-cover, 0px) + 14px);
+  max-width: calc(100% - 92px);
   box-sizing: border-box;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  padding: 8px 12px;
+  /* Los estados salen hacia arriba: el renglón y su botón no se mueven. */
+  flex-direction: column-reverse;
+  gap: 4px;
+  padding: 3px 6px 3px 12px;
   border-radius: var(--radius);
   background: var(--bg); /* opaco: abajo pasan íconos y el texto se tiene que leer */
   border: 1px solid var(--line);
@@ -575,32 +576,86 @@
   color: var(--text-2);
   cursor: default;
 }
-/* El bioma y las coordenadas de lo que está bajo el cursor. Con ancho fijo, la leyenda no se mueve con cada nombre. */
+.map-info-line {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+/* El bioma y las coordenadas de lo que está bajo el cursor. Con ancho fijo, el cuadro no cambia de tamaño con
+   cada nombre: cabe el más largo y, si con las coordenadas ya no, se corta el nombre. */
 .map-under {
+  flex: none;
   display: flex;
   flex-direction: column;
-  min-width: 14.5em;
+  width: 14.5em;
   line-height: 1.35;
+  white-space: nowrap;
 }
 .map-biome {
   /* Su renglón se queda aunque todavía no se sepa el bioma: sin él, todo el cuadro brincaba al mover el cursor. */
   min-height: 1.35em;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 600;
   color: var(--text);
 }
 .map-coords {
+  flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
+/* Cuánto mide la barra, encima de ella: a un lado ocupaba el doble. */
 .map-scale {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.map-scale-bar {
+  height: 4px;
+  border: 1.5px solid var(--text-2);
+  border-top: 0;
+}
+.map-legend-toggle {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 32px;
+  margin-left: auto;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-weight: 500;
 }
-.map-scale-bar {
-  height: 6px;
-  border: 1.5px solid var(--text-2);
-  border-top: 0;
+.map-legend-toggle:hover {
+  background: var(--hover);
+}
+/* Hay estados que no se ven: se nota también con la leyenda plegada. */
+.map-legend-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--warn-line);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-weight: 600;
+}
+.map-legend-off .pixel-glyph {
+  margin: 0 3px; /* el dibujo es más ancho que su lugar */
 }
 .map-legend-item {
   white-space: nowrap;
@@ -610,10 +665,20 @@
 }
 /* La leyenda también filtra: cada estado se puede ocultar del mapa. */
 .map-legend-filter {
-  display: inline-flex;
+  display: none;
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 4px;
+  margin-left: -8px; /* el relleno del primer botón: queda alineada con las coordenadas */
+}
+.map-info[data-legend='open'] .map-legend-filter {
+  display: flex;
+  /* No ensancha el cuadro: si lo hiciera, el botón que la abre se movería de lugar. */
+  width: 0;
+  min-width: calc(100% + 8px);
+  box-sizing: border-box;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--line);
 }
 .map-legend-btn,
 .map-legend-link {
@@ -644,16 +709,39 @@
 .map-legend-link:hover {
   color: var(--link-hover);
 }
-/* Si no cabe todo en un renglón (1160 px, con el idioma más largo), la leyenda va abajo y el cuadro mide lo que
-   ocupa: partido por flex-wrap, se quedaba a todo lo ancho y tapaba el mapa con un hueco. */
-@container map-area (min-width: 480.1px) and (max-width: 1160px) and (min-height: 400.1px) {
-  .map-info {
-    display: grid;
-    grid-template-columns: auto 1fr;
+/* Con lugar, las coordenadas y el bioma van en el mismo renglón: el cuadro mide la mitad de alto. Primero las
+   coordenadas: después del nombre, se correrían con cada uno. */
+@container map-area (min-width: 700.1px) and (max-width: 1160px) and (min-height: 400.1px) {
+  .map-under {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    align-items: baseline;
+    gap: 12px;
+    width: 26em;
   }
-  .map-legend-filter {
-    grid-column: 1 / -1;
-    margin-left: -8px; /* el relleno del primer botón: queda alineada con las coordenadas */
+  .map-coords {
+    min-width: 10em;
+  }
+}
+/* Donde todo cabe en un renglón (1160 px, con el idioma más largo), los estados se ven siempre y no hay qué desplegar. */
+@container map-area (min-width: 1160.1px) and (min-height: 400.1px) {
+  .map-info {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    padding: 5px 8px 5px 12px;
+  }
+  .map-legend-toggle {
+    display: none;
+  }
+  .map-legend-filter,
+  .map-info[data-legend='open'] .map-legend-filter {
+    display: flex;
+    width: auto;
+    min-width: 0;
+    margin-left: 0;
+    padding: 0;
+    border: 0;
   }
 }
 /* Abajo del botón Filtros y no en la leyenda, que cambiaba de alto con cada cálculo. Las medidas
@@ -696,7 +784,7 @@
 .map-controls {
   position: absolute;
   right: 16px;
-  bottom: 14px;
+  bottom: calc(var(--map-cover, 0px) + 14px);
   display: flex;
   flex-direction: column;
   border-radius: var(--radius);
@@ -785,15 +873,12 @@
   opacity: 0;
 }
 /* Con el panel de abajo del teléfono ('sheet') el aviso va junto a él y no dentro del mapa: el
-   panel lo taparía. Queda arriba de lo que se ve del panel y, con el panel completo, sobre él. */
+   panel lo taparía. Queda arriba de la leyenda y, con el panel completo, sobre él. */
 .map-body > .map-toast {
   z-index: 3;
   /* Entre los controles de la derecha y su espejo a la izquierda. */
   max-width: calc(100% - 132px);
-  bottom: calc(var(--sheet-peek, 0px) + var(--map-info-h, 44px) + 18px);
-}
-.map-body[data-sheet='half'] > .map-toast {
-  bottom: calc(45% + 12px);
+  bottom: calc(var(--map-cover, 0px) + var(--map-info-h, 44px) + 18px);
 }
 .map-body[data-sheet='full'] > .map-toast {
   bottom: calc(24px + env(safe-area-inset-bottom));
@@ -1149,6 +1234,11 @@
   font-size: 12px;
   color: var(--muted);
 }
+.map-zone-from {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 
 .map-progress {
   margin-top: auto;
@@ -1365,7 +1455,7 @@
 .map-sheet {
   display: contents;
 }
-.map-sheet-handle,
+.map-sheet-head,
 .map-crosshair {
   display: none;
 }
@@ -1454,22 +1544,81 @@
     flex-direction: column;
     background: var(--panel);
   }
-  .map-sheet-handle {
+  /* La manija es el título del panel (sheet-head.jsx): lo elegido, la herramienta o la zona. */
+  .map-sheet-head {
+    position: relative;
     flex: none;
     display: flex;
     align-items: center;
-    gap: 8px;
-    width: 100%;
+  }
+  .map-sheet-handle {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
     border: 0;
     background: transparent;
     color: var(--text);
-    font-weight: 600;
+    text-align: left;
+  }
+  .map-sheet-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
   }
   .map-sheet-summary {
-    max-width: 100%;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+  }
+  .map-sheet-title,
+  .map-sheet-note {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .map-sheet-title {
+    font-weight: 600;
+  }
+  .map-sheet-note {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  /* Abierto, lo que no cabe en un renglón sigue en otro. */
+  .map-sheet:not([data-sheet='peek']) :is(.map-sheet-title, .map-sheet-note) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
+  .map-sheet:not([data-sheet='peek']) .map-sheet-note {
+    -webkit-line-clamp: 3; /* adentro no se repite */
+  }
+  /* El encabezado del panel ya se leyó en la manija, con su X. Su título se queda para el lector de pantalla, que
+     recibe ahí el foco, y de una herramienta también la frase que dice cómo se usa. */
+  .map-panel > .map-detail-head > :not(.map-detail-title),
+  .map-panel:not(.map-tool-panel, .map-measure-panel) > .map-detail-head p {
+    display: none;
+  }
+  .map-panel > .map-detail-head,
+  .map-panel > .map-detail-head > .map-detail-title {
+    display: contents; /* sin nada a la vista, que tampoco deje su separación */
+  }
+  .map-panel > .map-detail-head h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .map-panel > .map-detail-head p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
   }
 
   .map-panel {
@@ -1491,14 +1640,36 @@
 }
 
 /* "sheet": el mapa ocupa todo y el detalle sube desde abajo. Cerrado deja ver solo la manija;
-   a media pantalla tapa el 45 % (SHEET_HALF_SHOWN en MapSheet.jsx); completo tapa el mapa. */
+   a media pantalla tapa el 45 % (SHEET_HALF_SHOWN en layout.js); completo tapa el mapa.
+   Los botones, la leyenda y el aviso van justo arriba del panel, también mientras se desliza (--map-cover), pero
+   no más arriba que a media pantalla: con el panel completo quedan debajo de él. */
 @media (max-width: 599px), (max-width: 900px) and (min-height: 720.02px) {
   .map-screen {
     --sheet-peek: 60px;
+    --sheet-half: 45cqh;
+  }
+  .map-body {
+    container: map-body / size;
+    --sheet-cover: var(--sheet-peek);
+    --map-cover: clamp(var(--sheet-peek), calc(var(--sheet-cover) - var(--sheet-drag, 0px)), var(--sheet-half));
+  }
+  .map-body[data-sheet='half'] {
+    --sheet-cover: var(--sheet-half);
+  }
+  .map-body[data-sheet='full'] {
+    --sheet-cover: 100cqh;
   }
   .map-section {
     position: absolute;
     inset: 0;
+  }
+  .map-controls,
+  .map-info,
+  .map-body > .map-toast {
+    transition: bottom 0.22s ease-out;
+  }
+  .map-body:has(> .map-sheet[data-dragging]) :is(.map-controls, .map-info, .map-toast) {
+    transition: none;
   }
   .map-sheet {
     position: absolute;
@@ -1518,7 +1689,7 @@
     --sheet-offset: calc(100% - var(--sheet-peek));
   }
   .map-sheet[data-sheet='half'] {
-    --sheet-offset: 55%;
+    --sheet-offset: calc(100% - var(--sheet-half));
   }
   .map-sheet[data-sheet='full'] {
     --sheet-offset: 0%;
@@ -1531,35 +1702,32 @@
     transition: none;
   }
   .map-sheet-handle {
-    flex-direction: column;
-    gap: 6px;
     min-height: var(--sheet-peek);
-    padding: 6px 16px;
+    padding: 14px 16px 6px;
     touch-action: none;
   }
-  /* Un resumen largo ocupa dos renglones: caben en --sheet-peek. */
-  .map-sheet-summary {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    margin: auto 0;
-    font-size: 13px;
-    line-height: 1.2;
-    white-space: normal;
+  .map-sheet[data-sheet='peek'] .map-sheet-handle {
+    max-height: var(--sheet-peek);
   }
   .map-sheet-grip {
+    position: absolute;
+    left: calc(50% - 20px);
+    top: 6px;
     width: 40px;
     height: 4px;
     border-radius: 2px;
     background: var(--line-strong);
   }
+  .map-sheet-close {
+    margin: 10px 6px 0 0;
+  }
   .map-sheet-chevron {
     display: none;
   }
   /* A media pantalla el panel mide lo que se ve, para poder deslizarlo hasta el final. */
-  .map-sheet[data-sheet='half']:not([data-dragging]) .map-panel {
-    flex: none;
-    max-height: calc(45% - var(--sheet-peek));
+  .map-sheet[data-sheet='half']:not([data-dragging]) {
+    box-sizing: border-box;
+    padding-bottom: calc(100cqh - var(--sheet-half));
   }
   /* Cerrado, lo de adentro no se ve: tampoco se llega con Tab. */
   .map-sheet[data-sheet='peek']:not([data-dragging]) .map-panel {
@@ -1594,9 +1762,17 @@
     display: none;
   }
   .map-sheet-handle {
-    justify-content: space-between;
     min-height: 44px;
-    padding: 0 12px 0 16px;
+    padding: 4px 12px 4px 16px;
+  }
+  .map-sheet-grip {
+    display: none;
+  }
+  /* Cerrado es una barra: todo en un renglón. */
+  .map-sheet[data-sheet='peek'] .map-sheet-summary {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 10px;
   }
   .map-sheet-handle:hover {
     background: var(--hover);
@@ -1604,7 +1780,7 @@
   .map-sheet-handle:focus-visible {
     outline-offset: -3px;
   }
-  .map-body:not([data-sheet='peek']) .map-sheet-handle {
+  .map-body:not([data-sheet='peek']) .map-sheet-head {
     border-bottom: 1px solid var(--line);
   }
   .map-body:not([data-sheet='peek']) .map-sheet-chevron {
@@ -1727,6 +1903,7 @@
 @media (max-width: 599px), (pointer: coarse) {
   .map-dims button,
   .map-legend-btn,
+  .map-legend-toggle,
   .map-legend-link {
     min-height: 44px;
   }
@@ -1736,8 +1913,18 @@
   }
 }
 
+/* Con menos movimiento, el panel y lo que lo sigue cambian de lugar sin deslizarse. */
+@media (prefers-reduced-motion: reduce) {
+  .map-sheet,
+  .map-controls,
+  .map-info,
+  .map-body > .map-toast {
+    transition: none;
+  }
+}
+
 /* --- Leyenda y controles según lo que mide el mapa ----------------------------------------
-   En un mapa angosto o bajito la leyenda va en un renglón que se desliza de lado. La flecha del
+   En un mapa angosto o bajito los estados van en un renglón que se desliza de lado. La flecha del
    borde avisa que sigue, y se va al llegar al final; con el ratón, además, hay una barra. */
 
 @keyframes map-legend-more {
@@ -1753,18 +1940,22 @@
 @container map-area (max-width: 480px) or (max-height: 400px) {
   .map-info {
     left: 8px;
-    bottom: calc(var(--sheet-peek, 0px) + 8px);
+    bottom: calc(var(--map-cover, 0px) + 8px);
     max-width: calc(100% - 68px);
-    flex-wrap: nowrap;
-    gap: 10px;
     padding-left: 10px;
-    padding-right: 0;
+    padding-right: 2px;
+  }
+  .map-info-line {
+    gap: 10px;
+  }
+  .map-legend-filter {
+    flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
     white-space: nowrap;
     touch-action: pan-x;
   }
-  .map-info::after {
+  .map-legend-filter::after {
     content: '\203A' / '';
     position: sticky;
     right: 0;
@@ -1785,32 +1976,77 @@
     animation-timeline: scroll(nearest inline);
   }
   @media (pointer: fine) {
-    .map-info {
+    .map-legend-filter {
       scrollbar-width: thin;
       scrollbar-color: var(--line-strong) transparent;
     }
   }
-  .map-info > *,
   .map-legend-filter > * {
     flex: none;
     touch-action: pan-x;
   }
-  .map-legend-filter {
-    flex-wrap: nowrap;
-  }
-  .map-coords {
-    min-width: 0;
-  }
   .map-controls {
     right: 8px;
-    bottom: calc(var(--sheet-peek, 0px) + 8px);
+    bottom: calc(var(--map-cover, 0px) + 8px);
   }
   .map-toast {
-    bottom: calc(var(--sheet-peek, 0px) + var(--map-info-h, 44px) + 18px);
+    bottom: calc(var(--map-cover, 0px) + var(--map-info-h, 44px) + 18px);
   }
 }
 
-/* Mapa bajito: los controles no caben en columna. Van en fila, arriba de la leyenda. */
+/* Mapa angosto: el cuadro llega hasta los botones y el bioma usa lo que sobra. */
+@container map-area (max-width: 480px) {
+  .map-info {
+    width: 100%;
+  }
+  .map-under {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+}
+@container map-area (max-width: 375px) {
+  .map-info {
+    padding-left: 8px;
+  }
+  .map-info-line {
+    gap: 8px;
+  }
+  .map-legend-toggle {
+    padding: 0 4px;
+  }
+}
+/* Donde ya no caben las dos, las coordenadas van antes que la escala. */
+@container map-area (max-width: 340px) {
+  .map-scale {
+    display: none;
+  }
+}
+@container map-area (max-width: 430px) {
+  .map-info:has(.map-legend-off) .map-scale {
+    display: none;
+  }
+}
+
+/* Mapa bajito: los estados siguen en el mismo renglón, si no es también angosto. */
+@container map-area (max-height: 400px) and (min-width: 480.1px) {
+  .map-info,
+  .map-info[data-legend='open'] {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+  }
+  .map-legend-filter,
+  .map-info[data-legend='open'] .map-legend-filter {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    margin-left: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+/* Y los controles no caben en columna: van en fila, arriba de la leyenda. */
 @container map-area (max-height: 400px) {
   .map-info {
     max-width: calc(100% - 16px);
@@ -1818,7 +2054,7 @@
   .map-controls {
     flex-direction: row;
     max-width: calc(100% - 16px);
-    bottom: calc(var(--sheet-peek, 0px) + var(--map-info-h, 44px) + 16px);
+    bottom: calc(var(--map-cover, 0px) + var(--map-info-h, 44px) + 16px);
   }
   .map-controls button {
     flex: 0 1 44px;
@@ -1829,7 +2065,34 @@
     border-left: 1px solid var(--line);
   }
   .map-toast {
-    bottom: calc(var(--sheet-peek, 0px) + var(--map-info-h, 44px) + 72px);
+    bottom: calc(var(--map-cover, 0px) + var(--map-info-h, 44px) + 72px);
+  }
+}
+/* Teléfono chico con el panel a media pantalla: en lo que queda del mapa tampoco cabe la columna. */
+@container map-area (max-height: 520px) {
+  .map-body[data-sheet='half'] .map-controls {
+    flex-direction: row;
+    bottom: calc(var(--map-cover, 0px) + var(--map-info-h, 44px) + 16px);
+  }
+  .map-body[data-sheet='half'] .map-controls button + button {
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+  .map-body[data-sheet='half'] .map-info {
+    max-width: calc(100% - 16px);
+  }
+}
+/* El aviso, arriba de esa fila (no está en el mapa sino en lo que lo contiene). */
+@container map-body (max-height: 400px) {
+  .map-body[data-sheet='peek'] > .map-toast {
+    max-width: calc(100% - 16px);
+    bottom: calc(var(--map-cover, 0px) + var(--map-info-h, 44px) + 72px);
+  }
+}
+@container map-body (max-height: 520px) {
+  .map-body[data-sheet='half'] > .map-toast {
+    max-width: calc(100% - 16px);
+    bottom: calc(var(--map-cover, 0px) + var(--map-info-h, 44px) + 72px);
   }
 }
 

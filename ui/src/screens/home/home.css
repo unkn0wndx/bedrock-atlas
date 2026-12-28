@@ -123,6 +123,13 @@
   color: var(--text-2);
 }
 
+/* «Quizás buscabas «aldea»»: encabeza lo que salió por parecido. */
+.home-guess {
+  grid-column: 1 / -1;
+  font-size: 15px;
+  font-weight: 600;
+}
+
 /* ---------- renglones ---------- */
 
 .home-row {
@@ -485,7 +492,7 @@ button.home-row:hover {
   font-size: 32px;
 }
 
-.home-sheet-main form {
+.home-sheet form {
   margin-top: 8px;
   padding: 20px;
   border: 2px solid var(--line-strong);
@@ -493,7 +500,7 @@ button.home-row:hover {
   background: var(--surface);
 }
 
-.home-sheet-main .modal-actions .btn {
+.home-sheet .modal-actions .btn {
   flex: 1 1 auto;
 }
 
@@ -503,10 +510,26 @@ button.home-row:hover {
   gap: 12px;
 }
 
+/* Los mundos de la PC son lo principal: van grandes y el formulario queda a un lado, cerrado. */
+.home-sheet[data-local] {
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+}
+
+/* En una pantalla muy ancha crecen las tarjetas, y lo demás se queda junto a ellas. */
+@media (min-width: 1800px) {
+  .home-sheet[data-local] {
+    grid-template-columns: minmax(0, 1300px) minmax(300px, 480px);
+  }
+
+  .home-sheet[data-local] .home-found ul {
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+  }
+}
+
 .home-found ul {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -514,21 +537,41 @@ button.home-row:hover {
 
 .home-found-world {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px;
-  border: 1px solid var(--line);
+  flex-direction: column;
+  border: 2px solid var(--line-strong);
   border-radius: var(--radius-lg);
   background: var(--surface);
+  overflow: hidden;
 }
 
 .home-found-thumb {
-  flex: none;
-  width: 56px;
-  height: 56px;
-  border: 2px solid var(--line-strong);
-  border-radius: 50%;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
   object-fit: cover;
+}
+
+.home-found-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px;
+}
+
+.home-found-name {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.home-found-body .btn {
+  margin-top: auto;
+}
+
+.home-found-body .home-row-meta + .btn {
+  margin-top: 10px;
 }
 
 .home-first-link {
@@ -576,7 +619,8 @@ button.home-row:hover {
 
 /* Con la barra lateral, abajo de esto ya no caben dos columnas: los nombres de los mundos se cortan. */
 @media (max-width: 980px) {
-  .home-sheet {
+  .home-sheet,
+  .home-sheet[data-local] {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
     padding: 28px;
@@ -656,7 +700,7 @@ button.home-row:hover {
     font-size: 26px;
   }
 
-  .home-sheet-main form {
+  .home-sheet form {
     padding: 14px 12px;
   }
 }

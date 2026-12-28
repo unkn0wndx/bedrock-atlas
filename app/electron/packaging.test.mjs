@@ -99,6 +99,14 @@ test('todo lo que pide la ventana pasa por path-guard.mjs', () => {
   assert.match(mainSource, /async function dispatch\(name, args, event\) \{\n {2}paths\.check\(name, args\);\n {2}const value = await run\(name, args, event\);\n {2}paths\.learn\(name, value\);/);
 });
 
+test('la ventana compañera es igual de segura que la otra, y no detiene el cierre de la app', () => {
+  const [preferences] = mainSource.match(/const WEB_PREFERENCES = Object\.freeze\(\{[^}]+\}\)/) ?? [''];
+  for (const line of ['preload: PRELOAD', 'contextIsolation: true', 'nodeIntegration: false', 'sandbox: true', 'webSecurity: true']) assert.ok(preferences.includes(line), line);
+  assert.equal(mainSource.match(/new BrowserWindow\(/g)?.length, mainSource.match(/webPreferences: \{ \.\.\.WEB_PREFERENCES/g)?.length);
+  // Con ella abierta no llega window-all-closed: se cierra con la principal.
+  assert.match(mainSource, /mainWindow = null;\n.*\n {4}companion\?\.close\(\);/);
+});
+
 // ---------- lo que puede cargar la ventana ----------
 
 test('la política de contenido es la misma en la página y en la cabecera de app://', () => {

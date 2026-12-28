@@ -261,3 +261,39 @@ test('volver a importar para unir no duplica los marcadores que la sincronizaci�
     }
   }
 });
+
+test('las zonas van en el archivo; uno de antes no las quita, y uno más nuevo que dice que no hay, sí', () => {
+  const a = database('a');
+  const { world, base, chest } = fill(a.repos);
+  const [circle, polygon] = [{ shape: 'circle', r: 64 }, { shape: 'polygon', points: [[0, 0], [30, 0], [0, 30]] }];
+  a.repos.markers.update(base.id, { area: circle });
+  a.repos.markers.update(chest.id, { area: polygon });
+  const file = roundTrip(a.repos, world.id);
+  const b = database('b');
+  const copy = b.repos.transfer.importFile(file, { mode: 'new' }).worldId;
+  const areas = () => b.repos.markers.list(copy).map((m) => m.area);
+  assert.deepEqual(areas(), [circle, polygon]);
+
+  const later = (change) => ({ ...file, markers: file.markers.map((m) => change({ ...m, updatedAt: '2027-01-01T00:00:00.000Z' })) });
+  b.repos.transfer.importFile(later(({ area, ...m }) => ({ ...m, name: `${m.name} 2` })), { mode: 'merge', targetWorldId: copy });
+  assert.deepEqual([areas(), b.repos.markers.list(copy)[0].name], [[circle, polygon], 'Casa 2']);
+  const { updated } = b.repos.transfer.importFile(later((m) => ({ ...m, area: null, updatedAt: '2027-01-02T00:00:00.000Z' })), { mode: 'merge', targetWorldId: copy });
+  assert.deepEqual([areas(), updated.markers], [[null, null], 2]);
+});
+
+test('un mundo que se importó con una versión que no conocía las zonas las recibe al importar otra vez', () => {
+  const a = database('a');
+  const { world, base } = fill(a.repos);
+  const circle = { shape: 'circle', r: 64 };
+  a.repos.markers.update(base.id, { area: circle });
+  const file = roundTrip(a.repos, world.id);
+  const b = database('b');
+  const copy = b.repos.transfer.importFile(file, { mode: 'new' }).worldId;
+  b.db.exec('UPDATE marker SET area = NULL'); // como las deja la migración 8
+  const read = () => b.repos.markers.list(copy).map((m) => [m.area, m.updatedAt]);
+  const dates = read().map(([, at]) => at);
+  const again = () => b.repos.transfer.importFile(file, { mode: 'merge', targetWorldId: copy }).updated.markers;
+  assert.equal(again(), 1);
+  assert.deepEqual(read(), [[circle, dates[0]], [null, dates[1]]], 'con su misma fecha');
+  assert.equal(again(), 0, 'la segunda vez ya no cambia nada');
+});

@@ -13,6 +13,12 @@ import { useEffect, useState } from 'react';
 export const SHEET_QUERY = '(max-width: 599px), (max-width: 900px) and (min-height: 720.02px)';
 export const DRAWER_QUERY = '(min-width: 600px) and (max-width: 900px) and (max-height: 720px), (min-width: 600px) and (pointer: coarse) and (max-height: 499px)';
 
+/**
+ * Parte del alto del mapa que tapa el panel de abajo a media pantalla. En los estilos es `--sheet-half`, y los
+ * botones del mapa y la leyenda suben eso mismo.
+ */
+export const SHEET_HALF_SHOWN = 0.45;
+
 /** @typedef {'wide'|'sheet'|'drawer'} MapLayout */
 
 /** @returns {MapLayout} */

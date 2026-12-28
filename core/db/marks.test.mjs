@@ -135,3 +135,36 @@ test('la posición real se conserva al cambiar el estado, y la búsqueda lleva a
   repos.marks.set(world.id, { ...key, predX: 500, status: 'found', realY: 70, note: 'faro', genVersion: '1.21.60' });
   assert.deepEqual(repos.search.query(world.id, 'faro').map((r) => [r.x, r.z]), [[500, -208]]);
 });
+
+test('setMany marca varias, en orden, y deshace todo si una falla', () => {
+  const { db, repos, world } = setup();
+  const place = (predX, data) => ({ dim: 'overworld', type: 'village', predX, predZ: 0, genVersion: '1.21.60', status: 'found', ...data });
+  const first = repos.marks.set(world.id, place(1, { note: 'Con herrero', realX: 3, realZ: 4 }));
+  const seen = repos.marks.setMany(world.id, [place(2), place(1, { status: 'completed' })]);
+  assert.deepEqual(seen.map((m) => [m.predX, m.status, m.note, m.realX]), [[2, 'found', null, null], [1, 'completed', 'Con herrero', 3]], 'lo que no viene se conserva');
+
+  const before = repos.marks.list(world.id);
+  assert.throws(() => repos.marks.setMany(world.id, [place(3), place(1, { status: 'moved' }), place(4, { status: 'nada' })]), /no es una opción válida/);
+  db.exec(`CREATE TRIGGER falla BEFORE INSERT ON structure_mark WHEN NEW.pred_x = 9 BEGIN SELECT RAISE(ABORT, 'disco lleno'); END`);
+  assert.throws(() => repos.marks.setMany(world.id, [place(3), place(9)]), /disco lleno/);
+  assert.deepEqual(repos.marks.list(world.id), before);
+  assert.throws(() => repos.marks.setMany('nada', [place(1)]), /No existe ese mundo/);
+  assert.ok(first);
+});
+
+test('para deshacer: setMany con las marcas de antes y clearMany con las que no tenían', () => {
+  const { db, repos, world } = setup();
+  const place = (predX, data) => ({ dim: 'overworld', type: 'village', predX, predZ: 0, genVersion: '1.21.60', ...data });
+  repos.marks.set(world.id, place(1, { status: 'moved', realX: 5, realY: 70, realZ: 6, note: 'Al norte' }));
+  repos.marks.set(world.id, place(2, { status: 'unchecked', added: true }));
+  const plain = (list) => list.map(({ updatedAt, ...m }) => m);
+  const before = plain(repos.marks.list(world.id));
+  repos.marks.setMany(world.id, [1, 2, 3, 4].map((x) => place(x, { status: 'completed' })));
+
+  assert.deepEqual(plain(repos.marks.setMany(world.id, before)), before);
+  repos.marks.clearMany(world.id, [place(3), place(4), place(5)]);
+  assert.deepEqual(plain(repos.marks.list(world.id)), before);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM deleted_mark').get().n, 2, 'el borrado también viaja; la que no tenía marca no deja nada');
+  assert.throws(() => repos.marks.clearMany(world.id, [place(1), { dim: 'overworld' }]));
+  assert.equal(repos.marks.list(world.id).length, 2, 'todas o ninguna');
+});

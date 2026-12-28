@@ -8,7 +8,7 @@ A seed map and world journal for **Minecraft Bedrock Edition**, whether you play
 
 The app speaks **English, Spanish, Brazilian Portuguese and French**. It uses the language of your device, and you can change it in *Settings*.
 
-![Seed map of a world with its structures](docs/screenshots/mapa.png)
+![Seed map of a world with its structures](docs/screenshots/en/seed-map.png)
 
 It is free and it runs on your own PC and phone: no accounts, no servers and no ads. The app only reads your game files; it never changes them.
 
@@ -48,7 +48,7 @@ What you write down is saved only on that iPhone, and the system may delete it i
 
 ### Shows the map of your seed
 
-Biomes of the Overworld, the Nether and the End, with the structures of each one: villages, temples, igloos, ocean monuments, woodland mansions, ruined portals, trial chambers, ancient cities, strongholds, Nether fortresses, bastion remnants, end cities and more. Move around, zoom in, jump to coordinates or search. In *Filters* you choose which structures to show, your markers, slime chunks, a **coordinate grid** and the **terrain**: mountains and valleys with shading, more accurate coastlines and the approximate height under the cursor.
+Biomes of the Overworld, the Nether and the End, with the structures of each one: villages, temples, igloos, ocean monuments, woodland mansions, ruined portals, trial chambers, ancient cities, strongholds, Nether fortresses, bastion remnants, end cities and more. Move around, zoom in, jump to coordinates or search. In *Filters* you choose which structures to show, your markers, slime chunks, a **coordinate grid** and the **terrain**: mountains and valleys with shading, more accurate coastlines and the approximate height under the cursor. Save a combination as a **view**, such as only villages or only what is left to check, and switch between them with one tap.
 
 ### Shows what a custom world really looks like
 
@@ -56,25 +56,28 @@ In a world made with WorldPainter or downloaded from the internet, the seed does
 
 ### Keeps track of every structure
 
-![Panel of a village with its status and notes](docs/screenshots/estructura.png)
+![Panel of a village with its status and what is inside](docs/screenshots/en/structure-details.png)
 
-Tap a structure and mark it as **found**, **completed**, **missing** or **moved** (with its real position), and write a note. If you found one the map does not show, **add it**: it works like the rest. And if something gets in your way, a structure or a marker, mark it as **hidden**. In Filters you choose which statuses to show: for example, only what you have not checked yet.
+Tap a structure and mark it as **found**, **completed**, **missing** or **moved** (with its real position), and write a note. If you found one the map does not show, **add it**: it works like the rest. And if something gets in your way, a structure or a marker, mark it as **hidden**. If you checked several, **pick them together** with a box on the map and mark them all at once. In Filters you choose which statuses to show: for example, only what you have not checked yet.
 
 ### Holds your own markers
 
-Your base, storage, portals and farms, with notes and a list of what you keep in each place. Search for a word, such as "iron", and the map takes you to the place where you keep it. There are twelve colors and twenty icons, plus the ones for every structure on the map.
+Your base, storage, portals and farms, with notes and a list of what you keep in each place. Search for a word, such as "iron", and the map takes you to the place where you keep it. There are twelve colors and more than twenty icons, plus the ones for every structure on the map.
 
 Each marker can have up to three photos: a screenshot, a picture from your gallery or, on Android, one you take right there. The app keeps a lighter copy without its location, and you can open it large.
 
+Draw **zones** too: a circle, a rectangle or any shape around your farm or your territory, or how far something in the game reaches, such as a beacon. Tap one to see its size and what is inside.
+
 ### Helps you get around
 
-![Nether shortcut drawn on the map](docs/screenshots/herramientas.png)
+![Nether shortcut drawn on the map](docs/screenshots/en/nether-shortcut.png)
 
 The tools are on the map, under the wrench button, and some also with a right click or a long press.
 
 - **Nearest**: the closest village, cherry grove or anything else you look for, with its distance and direction.
 - **Where to build my base**: ask for what you want nearby, such as a village by the sea, and get the best spots, with the distance to each thing.
 - **I'm here**: type your X and Z, choose where you are going, and it tells you how far and which way. In a world from your PC, it reads where you left off and where your bed is. **I died here** saves the spot so you can go back for your things.
+- **Companion window (Windows):** a small window that stays on top, next to your game, with your position, a compass to where you are going and how many blocks are left. In a world on your PC it can update each time the game saves.
 - **Exploration route**: pick several places, or everything you have not checked yet, and get the order that makes you walk the least.
 - **My markers**: all of them in one list, to find one or to change several at once.
 - **Nether shortcut**: where to build each portal, where you come out and how many blocks you save.
@@ -83,13 +86,13 @@ The tools are on the map, under the wrench button, and some also with a right cl
 
 ### Finds the right tool by what happened to you
 
-![Home screen with its search box and quick bar](docs/screenshots/inicio.png)
+![Home screen with its search box and quick bar](docs/screenshots/en/home.png)
 
 *Home* has a search box that understands situations, such as "I died", and also takes coordinates and items. Below it are a quick bar, the place where you left the map, and what you still have to finish. *Guide* explains everything the app does step by step, and its *Try it* button opens that exact feature.
 
 ### Includes eight game guides
 
-![Mining guide with the best height for diamonds](docs/screenshots/guia-minar.png)
+![Mining guide with the best height for diamonds](docs/screenshots/en/mining-guide.png)
 
 Made for Bedrock Edition and adjusted to the version of your world:
 
@@ -104,7 +107,7 @@ Made for Bedrock Edition and adjusted to the version of your world:
 
 ### Backs up and syncs your notes
 
-![Backups screen](docs/screenshots/respaldos.png)
+![Backups screen](docs/screenshots/en/backups.png)
 
 - **Automatic backups (Windows):** daily by default, to the folder you choose. If the PC has OneDrive, it uses that folder. It keeps the last 30 copies, and you can restore any of them, also on another PC.
 - **One world in a file (Windows and web):** export a world to an `.atlas.json` file and share it with a friend, who can merge it with theirs without losing anything.
@@ -123,9 +126,9 @@ Each world stays pinned to the version its map is calculated with: updating the 
 
 ### What the Android app and the web version do not have
 
-The Android app has the same map, tools, markers, guides and sync. Backups to a folder, map snapshots, finding worlds on the device, reading the real map from a copy, `.atlas.json` files and automatic updates are not in it.
+The Android app has the same map, tools, markers, guides and sync. Backups to a folder, map snapshots, the companion window, finding worlds on the device, reading the real map from a copy, `.atlas.json` files and automatic updates are not in it.
 
-The web version has the map, the tools, the markers, the guides and `.atlas.json` files. It does not have sync, so it does not show the real map of a world, and it has no backups to a folder or map snapshots.
+The web version has the map, the tools, the markers, the guides and `.atlas.json` files. It does not have sync, so it does not show the real map of a world, and it has no backups to a folder, map snapshots or companion window.
 
 ## How reliable the map is
 

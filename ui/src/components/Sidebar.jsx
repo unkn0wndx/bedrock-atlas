@@ -9,6 +9,7 @@ import { DownloadLink, ReleaseLink } from './ReleaseLinks.jsx';
 import WorldSwitch from './WorldSwitch.jsx';
 import { NAV_ITEMS } from './nav-items.js';
 import { useFullSidebar, usePhoneLayout } from './phone.js';
+import { useTextScale } from './text-scale.js';
 import { folderPlace, formatTimeAgo, keepText } from './format.js';
 import { showSyncSection, syncFailure, useSyncStatus } from './sync-status.js';
 import { useUpdateStatus } from './update-status.js';
@@ -41,9 +42,10 @@ export default function Sidebar({ screen, world, worlds, backupStatus, settings,
   /** Al pasar el puntero por un ícono: su nombre y, en Respaldos, cómo va el último. */
   const hint = (item) => (compact ? [item.label, item.id === 'backups' ? backup?.headline : alerts[item.id]].filter(Boolean).join(' · ') : undefined);
   const toggleLabel = compact ? t('Mostrar la barra lateral completa') : t('Encoger la barra lateral');
-  const items = NAV_ITEMS().filter((item) => (item.id !== 'backups' || caps.backups) && (item.phone !== false || !phone));
+  const textScale = useTextScale();
+  const items = NAV_ITEMS().filter((item) => item.id !== 'backups' || caps.backups);
   return (
-    <nav aria-label={t('Principal')} className="sidebar" data-compact={compact ? '' : undefined}>
+    <nav aria-label={t('Principal')} className="sidebar" data-compact={compact ? '' : undefined} style={{ '--text-scale': textScale }}>
       <div className="brand">
         <Icon name="logo" size={26} />
         <span className="brand-name">{t('Bedrock Atlas')}</span>

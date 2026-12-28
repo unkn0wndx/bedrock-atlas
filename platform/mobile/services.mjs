@@ -46,6 +46,7 @@ export const UNAVAILABLE = perLanguage(() => Object.freeze({
   showInFolder: t('En el teléfono no hay explorador de archivos.'),
   google: t('Conectar con Google solo funciona en la app del teléfono.'),
   updates: t('La app del teléfono se actualiza instalando la versión nueva.'),
+  companion: t('En el teléfono no hay ventana compañera. Ábrela en la app de la PC.'),
 }));
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -327,9 +328,19 @@ export async function createMobileServices({
           if (isObject(input) && typeof input.genVersion === 'string') await assertGenVersion(input.genVersion);
           return r().marks.set(worldId, input);
         })),
+      setMany: (worldId, inputs) =>
+        afterChange(exclusive(async () => {
+          const versions = new Set(Array.isArray(inputs) ? inputs.map((input) => input?.genVersion) : []);
+          for (const version of versions) if (typeof version === 'string') await assertGenVersion(version);
+          return r().marks.setMany(worldId, inputs);
+        })),
       clear: (worldId, key) =>
         afterChange(exclusive(async () => {
           r().marks.clear(worldId, key);
+        })),
+      clearMany: (worldId, keys) =>
+        afterChange(exclusive(async () => {
+          r().marks.clearMany(worldId, keys);
         })),
     },
 
@@ -400,6 +411,13 @@ export async function createMobileServices({
       saveFile: unavailable('dialogs'),
       openFile: unavailable('dialogs'),
       deliverFile: unavailable('dialogs'),
+    },
+
+    companion: {
+      open: unavailable('companion'),
+      close: unavailable('companion'),
+      state: unavailable('companion'),
+      update: unavailable('companion'),
     },
 
     /**

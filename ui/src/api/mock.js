@@ -13,7 +13,7 @@ import { MOBILE_CAPABILITIES, WEB_CAPABILITIES } from '../../../core/api/capabil
 import { STRUCTURE_STATUS } from '../../../core/api/contract.mjs';
 import { backupDeviceTag, backupsToRotate, compareNewestFirst, formatBackupName, isOwnBackup, parseBackupName } from '../../../core/backup/index.mjs';
 import { parseMarker, parseMarkerIds, parseMarkerPatch, parseMarkers } from '../../../core/db/markers.mjs';
-import { markKey, mergeMark } from '../../../core/db/marks.mjs';
+import { markKey, mergeMark, parseMarkBatch } from '../../../core/db/marks.mjs';
 import { createPhotos } from '../../../core/db/photos.mjs';
 import { searchTerms, shorten } from '../../../core/db/search.mjs';
 import { DEFAULT_SETTINGS, parseSettings } from '../../../core/db/settings.mjs';
@@ -54,6 +54,7 @@ import {
 import { infoOf, referenceOf } from '../../../core/real-map/index.mjs';
 import { photosText } from '../../../core/photos/format.mjs';
 import { createMemoryPhotoStore } from '../../../core/photos/store.mjs';
+import { sameArea } from '../../../core/zones/area.mjs';
 import { t } from '../../../core/i18n/index.mjs';
 import { normalizeGameVersion } from '../../../core/worlds/game-version.mjs';
 import { toSeed } from '../../../engine/index.mjs';
@@ -84,6 +85,7 @@ const FULL_PATH = /^([a-z]:[\\/]|\\\\|\/)/i;
  * @property {boolean} [phone]                Se presenta como el teléfono: sin respaldos ni archivos, y sin
  *                                             la promesa del sistema de cuidar los datos.
  * @property {string} [newVersion]            La versión nueva que ya se puede descargar (Android).
+ * @property {boolean} [playing]              El jugador del mundo de la PC camina hacia su base y el juego guarda cada tanto.
  */
 
 /** Casos para ver en el navegador, además del normal: `http://localhost:5173/?ejemplo=sin-carpeta`. */
@@ -91,6 +93,7 @@ export const SAMPLE_CASES = Object.freeze({
   'sin-carpeta': { missingBackupFolder: true },
   telefono: { phone: true },
   'version-nueva': { phone: true, newVersion: '9.9.0' }, // el aviso de Android
+  jugando: { playing: true }, // para la ventana compañera: ?ventana=companera&ejemplo=jugando
   web: { web: true }, // también lee un enlace compartido: ?ejemplo=web#seed=…
 });
 
@@ -142,6 +145,9 @@ export function createMockAtlas(options = {}) {
   /** La lectura en curso. @type {{ canceled: boolean, step: 'reading'|'saving', done: number }|null} */
   let reading = null;
 
+  /** Cómo está la ventana compañera. */
+  let companion = { opacity: 1, mini: false };
+
   // ---------- utilidades internas ----------
 
   const clone = (v) => structuredClone(v);
@@ -171,7 +177,20 @@ export function createMockAtlas(options = {}) {
   }
 
   function publicMarker({ photosAt, ...m }) {
-    return clone({ ...m, hidden: Boolean(m.hidden), photos: m.photos ?? [] }); // esa fecha es solo de la sincronización
+    return clone({ ...m, hidden: Boolean(m.hidden), photos: m.photos ?? [], area: m.area ?? null }); // esa fecha es solo de la sincronización
+  }
+
+  /** Guarda una marca. Sin await: marks.setMany puede dejar todo como estaba si una falla. */
+  function putMark(worldId, input) {
+    const key = markKey(input);
+    const i = state.marks.findIndex((m) => sameMark(m, worldId, key));
+    const previous = state.marks[i] ?? null;
+    const tomb = state.deleted.marks.find((m) => sameMark(m, worldId, key));
+    const mark = { worldId, ...mergeMark(input, previous), updatedAt: nowIso(previous?.updatedAt, tomb?.deletedAt) };
+    if (previous) state.marks[i] = mark;
+    else state.marks.push(mark);
+    state.deleted.marks = state.deleted.marks.filter((m) => m !== tomb);
+    return publicMark(mark);
   }
 
   /** Un marcador nuevo. */
@@ -386,6 +405,23 @@ export function createMockAtlas(options = {}) {
       },
     },
 
+    // La ventana la abre Electron. Lo demás sirve para dibujarla en el navegador (?ventana=companera).
+    companion: {
+      async open() {
+        throw new Error(t('La ventana compañera solo se abre en la app de la PC.'));
+      },
+      async close() {
+        throw new Error(t('La ventana compañera solo se abre en la app de la PC.'));
+      },
+      async state() {
+        return clone(companion);
+      },
+      async update({ opacity = companion.opacity, mini = companion.mini } = {}) {
+        companion = { opacity, mini };
+        return clone(companion);
+      },
+    },
+
     updates: {
       async status() {
         const version = options.newVersion ?? null;
@@ -425,7 +461,8 @@ export function createMockAtlas(options = {}) {
 
       async player(id) {
         const w = state.worlds.find((x) => x.id === id);
-        return w?.sourceFolder ? { ...clone(SAMPLE_PLAYER), savedAt: w.lastOpenedAt ?? w.createdAt } : null;
+        if (!w?.sourceFolder) return null;
+        return options.playing ? samplePlay(start, now()) : { ...clone(SAMPLE_PLAYER), savedAt: w.lastOpenedAt ?? w.createdAt };
       },
 
       async add(input) {
@@ -575,14 +612,14 @@ export function createMockAtlas(options = {}) {
           const i = next.markers.findIndex((x) => x.id === m.id);
           next.markers[i] = { ...m, worldId, createdAt: next.markers[i].createdAt };
         }
-        for (const { id, ...changed } of plan.markers.photos) next.markers = next.markers.map((m) => (m.id === id ? { ...m, ...changed } : m));
+        for (const { id, ...changed } of [...plan.markers.photos, ...plan.markers.areas]) next.markers = next.markers.map((m) => (m.id === id ? { ...m, ...changed } : m));
         for (const s of plan.snapshots.insert) next.snapshots.push({ ...s, id: newId('snapshot'), worldId, png: new Uint8Array(s.png) });
         state = next;
         return {
           world: withStats(target),
           mode,
           added: { marks: plan.marks.insert.filter(isAnnotatedMark).length, markers: plan.markers.insert.length, snapshots: plan.snapshots.insert.length },
-          updated: { marks: plan.marks.update.length, markers: plan.markers.update.length + plan.markers.photos.length },
+          updated: { marks: plan.marks.update.length, markers: plan.markers.update.length + new Set([...plan.markers.photos, ...plan.markers.areas].map((m) => m.id)).size },
           safetyBackupId: safety.id,
         };
       },
@@ -646,15 +683,20 @@ export function createMockAtlas(options = {}) {
       async set(worldId, input) {
         if (typeof input?.genVersion === 'string') await assertGenVersion(input.genVersion);
         findWorld(worldId);
-        const key = markKey(input);
-        const i = state.marks.findIndex((m) => sameMark(m, worldId, key));
-        const previous = state.marks[i] ?? null;
-        const tomb = state.deleted.marks.find((m) => sameMark(m, worldId, key));
-        const mark = { worldId, ...mergeMark(input, previous), updatedAt: nowIso(previous?.updatedAt, tomb?.deletedAt) };
-        if (previous) state.marks[i] = mark;
-        else state.marks.push(mark);
-        state.deleted.marks = state.deleted.marks.filter((m) => m !== tomb);
-        return publicMark(mark);
+        return putMark(worldId, input);
+      },
+
+      async setMany(worldId, inputs) {
+        const list = parseMarkBatch(inputs);
+        for (const version of new Set(list.map((input) => input?.genVersion))) if (typeof version === 'string') await assertGenVersion(version);
+        findWorld(worldId);
+        const before = { marks: [...state.marks], deleted: { ...state.deleted } };
+        try {
+          return list.map((input) => putMark(worldId, input));
+        } catch (error) {
+          Object.assign(state, before);
+          throw error;
+        }
       },
 
       async clear(worldId, input) {
@@ -663,6 +705,10 @@ export function createMockAtlas(options = {}) {
         if (!current) return;
         putTomb(state.deleted.marks, (m) => sameMark(m, worldId, key), { worldId, ...key, deletedAt: nowIso(current.updatedAt) });
         state.marks = state.marks.filter((m) => m !== current);
+      },
+
+      async clearMany(worldId, keys) {
+        for (const key of parseMarkBatch(keys).map(markKey)) await this.clear(worldId, key);
       },
     },
 
@@ -695,8 +741,9 @@ export function createMockAtlas(options = {}) {
       async update(id, patch) {
         const i = state.markers.findIndex((m) => m.id === id);
         if (i < 0) throw new Error(t('No existe ese marcador'));
-        const changes = parseMarkerPatch(patch);
+        const { area, ...changes } = parseMarkerPatch(patch);
         const current = state.markers[i];
+        if (area !== undefined && !sameArea(area, current.area)) Object.assign(changes, { area }); // la misma no es un cambio
         const otherPhotos = changes.photos && photosText(changes.photos) !== photosText(current.photos);
         if (Object.keys(changes).length) state.markers[i] = { ...current, ...changes, updatedAt: nowIso(current.updatedAt), ...(otherPhotos && { photosAt: nowIso(current.photosAt) }) };
         return publicMarker(state.markers[i]);
@@ -749,6 +796,7 @@ export function createMockAtlas(options = {}) {
               category: m.category,
               color: m.color,
               icon: m.icon,
+              area: clone(m.area ?? null),
             },
           });
         }
@@ -996,6 +1044,15 @@ function at(base, { days = 0, hours = 0, minutes = 0, clock } = {}) {
 /** Dónde se quedó el jugador en los mundos de ejemplo que están en la PC. */
 const SAMPLE_PLAYER = { dim: 'overworld', x: 214, y: 71, z: -138, bed: { dim: 'overworld', x: 96, y: 66, z: -52 } };
 
+/** Un viaje de ejemplo hasta la base: el juego guarda cada 8 segundos y llega en unos 3 minutos. */
+function samplePlay(start, now) {
+  const [from, to, every, saves] = [{ x: 868, z: 474 }, { x: 122, z: -117 }, 8_000, 24];
+  const n = Math.floor((now.getTime() - start.getTime()) / every);
+  const done = Math.min(1, n / saves);
+  const along = (axis) => Math.round(from[axis] + (to[axis] - from[axis]) * done);
+  return { ...structuredClone(SAMPLE_PLAYER), x: along('x'), y: 64 + ((n * 5) % 11), z: along('z'), savedAt: new Date(start.getTime() + n * every).toISOString() };
+}
+
 function sampleState(base) {
   const worlds = [
     {
@@ -1107,11 +1164,13 @@ function sampleState(base) {
     updatedAt: at(base, { days: 3 }),
     ...extra,
   });
+  // Dos son zonas: el terreno de la base, que abarca el almacén y el portal, y el alcance de la granja.
+  const land = { shape: 'polygon', points: [[-56, -56], [56, -56], [56, 40], [8, 64], [-56, 40]] };
   const markers = [
-    marker('marker-base', P, 'overworld', 'base', 'Base principal', 120, 64, -120, { note: 'Casa grande junto al río.', contents: 'Camas, mesa de encantamientos y yunque' }),
+    marker('marker-base', P, 'overworld', 'base', 'Base principal', 120, 64, -120, { note: 'Casa grande junto al río.', contents: 'Camas, mesa de encantamientos y yunque', area: land }),
     marker('marker-almacen', P, 'overworld', 'storage', 'Almacén', 140, 63, -96, { contents: 'Hierro, redstone, comida y madera', color: 'blue' }),
     marker('marker-portal', P, 'overworld', 'portal', 'Portal al Nether', 96, 65, -150, { color: 'purple' }),
-    marker('marker-granja', P, 'overworld', 'farm', 'Granja de hierro', -240, 72, 410, { note: 'Funciona con tres aldeanos.', color: 'green', icon: 'pickaxe' }),
+    marker('marker-granja', P, 'overworld', 'farm', 'Granja de hierro', -240, 72, 410, { note: 'Funciona con tres aldeanos.', color: 'green', icon: 'pickaxe', area: { shape: 'circle', r: 64 } }),
   ];
   const islaMarkers = [
     ['base', 'Casa en la playa', 12, 63, 40, { contents: 'Cofres de bloques y herramientas' }],

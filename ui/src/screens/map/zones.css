@@ -1,0 +1,904 @@
+/* Zonas: cómo se ven en el mapa (ui/src/map/ZoneLayer.jsx), el panel para dibujarlas y su detalle. Las clases
+   "map-zone…" son otra cosa: el resumen de "En esta zona" (map.css).
+   En el mapa los colores no cambian con el tema: van sobre los biomas. --zone es el del marcador. */
+
+/* --- En el mapa ------------------------------------------------------------------------- */
+
+.zone-shapes {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+.zone-shape path,
+.zone-shape polyline,
+.zone-shape polygon {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.zone-shape .zone-fill {
+  fill: var(--zone);
+  transition: fill-opacity 140ms ease-out;
+}
+.zone-halo {
+  stroke: rgba(11, 15, 13, 0.85);
+}
+.zone-line {
+  stroke: var(--zone);
+}
+/* El borde brilla hacia adentro: la zona se distingue sin tapar el mapa. */
+.zone-glow {
+  stroke: var(--zone);
+  stroke-opacity: 0.16;
+  transition: stroke-opacity 140ms ease-out;
+}
+.zone-aura {
+  stroke: var(--zone);
+  stroke-opacity: 0;
+  transition: stroke-opacity 140ms ease-out;
+}
+.zone-shape[data-hidden] {
+  opacity: 0.5;
+}
+
+/* Con el puntero encima, o elegida. */
+.zone-shape[data-lit] .zone-glow,
+.zone-shape[data-selected] .zone-glow {
+  stroke-opacity: 0.34;
+}
+.zone-shape[data-lit] .zone-aura {
+  stroke-opacity: 0.28;
+}
+.zone-shape[data-selected] .zone-aura {
+  stroke-opacity: 0.45;
+}
+.zone-shape[data-selected] .zone-halo {
+  stroke: #ffffff;
+}
+.map-section[data-over-zone] {
+  cursor: pointer;
+}
+
+.zone-name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  text-anchor: middle;
+  fill: var(--zone-name);
+  stroke: rgba(11, 15, 13, 0.85);
+  stroke-width: 0.24em;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.zone-name[data-hidden] {
+  opacity: 0.5;
+}
+.zone-size {
+  fill: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Recién guardada: su orilla se dibuja sola y después se llena. */
+.zone-shape[data-fresh] .zone-line,
+.zone-shape[data-fresh] .zone-halo {
+  stroke-dasharray: 1 1;
+  animation: zone-trace 620ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+.zone-shape[data-fresh] .zone-fill,
+.zone-shape[data-fresh] .zone-glow {
+  animation: zone-appear 420ms 260ms ease-out both;
+}
+@keyframes zone-trace {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes zone-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* --- La que se está dibujando ------------------------------------------------------------- */
+
+/* Sin z-index propio: su dibujo va debajo de los íconos y sus puntos, encima. */
+.zone-draft {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.zone-draft > .zone-shapes {
+  z-index: -1;
+}
+.zone-chunks {
+  fill: none;
+  stroke: #ffffff;
+  stroke-opacity: 0.3;
+  stroke-width: 1;
+}
+/* Rayas que caminan por la orilla: dicen que todavía no se guarda. */
+.zone-march {
+  stroke: #ffffff;
+  stroke-dasharray: 7 9;
+  animation: zone-march 900ms linear infinite;
+}
+@keyframes zone-march {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+.zone-live .zone-glow {
+  stroke-opacity: 0.2;
+}
+.zone-radius {
+  stroke: #ffffff;
+  stroke-width: 1.5;
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+}
+
+/* Los puntos para arrastrar: 44 px para tocarlos, menos en pantalla. */
+.zone-handle {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+  z-index: 4;
+}
+.zone-draft[data-dragging],
+.zone-draft[data-dragging] .zone-handle {
+  cursor: grabbing;
+}
+.zone-handle > span {
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  border: 2px solid #0b0f0d;
+  border-radius: 5px;
+  background: #ffffff;
+  color: #0b0f0d;
+  box-shadow: 0 0 0 2px var(--zone), 0 2px 6px rgba(0, 0, 0, 0.55);
+  transition: transform 120ms ease-out;
+}
+.zone-handle:hover > span,
+.zone-handle:focus-visible > span {
+  transform: scale(1.25);
+}
+.zone-handle[data-picked] > span {
+  background: var(--zone);
+}
+.zone-handle[data-kind='edge'] > span {
+  border-radius: 50%;
+}
+.zone-handle[data-kind='move'] {
+  z-index: 5;
+}
+.zone-handle[data-kind='move'] > span {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+/* Donde puede nacer una esquina: más chico y transparente que las que ya hay. */
+.zone-handle[data-kind='add'] > span {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--zone);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85);
+  opacity: 0.9;
+}
+.zone-handle:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: -6px;
+  border-radius: 50%;
+}
+
+/* Lo que ya se puso y falta cerrar. */
+.zone-dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  box-sizing: border-box;
+  border: 2px solid #0b0f0d;
+  border-radius: 4px;
+  background: #ffffff;
+  box-shadow: 0 0 0 1.5px var(--zone);
+  pointer-events: none;
+  z-index: 4;
+}
+/* La primera, cuando tocarla cierra la forma. */
+.zone-dot[data-close] {
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border-radius: 50%;
+  background: var(--zone);
+  animation: zone-pulse 1.2s ease-in-out infinite;
+}
+@keyframes zone-pulse {
+  50% {
+    box-shadow: 0 0 0 1.5px var(--zone), 0 0 0 9px color-mix(in srgb, var(--zone) 35%, transparent);
+  }
+}
+
+/* Las medidas en vivo, junto al puntero. Su tamaño lo usa noteSpot (zone-shapes.mjs). */
+.zone-note {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  padding: 5px 10px 6px;
+  border: 1px solid var(--zone);
+  border-radius: var(--radius-sm);
+  background: rgba(11, 15, 13, 0.92);
+  color: #a3b1aa;
+  font-size: 12px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.zone-note strong {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zone-shape[data-fresh] *,
+  .zone-march,
+  .zone-dot[data-close] {
+    animation: none;
+  }
+  .zone-shape *,
+  .zone-handle > span {
+    transition: none;
+  }
+}
+
+/* --- El panel ------------------------------------------------------------------------------ */
+
+.zone-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.zone-mode {
+  min-height: 76px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 500;
+}
+.zone-mode:hover {
+  background: var(--hover);
+}
+.zone-mode[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--raised);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.zone-sizes {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.zone-sizes-by {
+  padding-top: 32px;
+  color: var(--muted);
+}
+.zone-size-field {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.zone-size-field input {
+  width: 100%;
+  min-height: var(--control-h);
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.zone-size-field input::placeholder {
+  color: var(--muted);
+}
+.zone-size-field input[aria-invalid] {
+  border-color: var(--danger);
+}
+.zone-corners {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-weight: 600;
+}
+
+.zone-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+}
+.zone-facts-size {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.zone-facts-note {
+  font-size: 12px;
+  color: var(--muted);
+}
+.zone-facts-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 10px 0 0;
+}
+.zone-facts-list > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.zone-facts-list dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.zone-facts-list dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Mientras se dibuja: lo mismo, en menos lugar. */
+.zone-brief .zone-facts-size {
+  font-size: 20px;
+}
+.zone-brief .zone-inside-count {
+  margin-top: 10px;
+}
+.zone-look {
+  width: 100%;
+  min-height: 52px;
+  padding-left: 14px;
+}
+.zone-look[aria-expanded='true'] {
+  position: static;
+  box-shadow: none;
+}
+
+.zone-inside-count {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.zone-inside-count ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.zone-inside-count li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dibujarla o poner una medida del juego. */
+.zone-ways {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 4px;
+  gap: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.zone-ways button {
+  min-height: var(--control-h);
+  padding: 6px 4px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text-2);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.zone-ways button:hover {
+  background: var(--hover);
+}
+.zone-ways button[aria-pressed='true'] {
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Un título con lo suyo. */
+.zone-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.zone-block .map-zone-hint {
+  margin: 0;
+}
+.zone-block > .map-btn-secondary {
+  align-self: flex-start;
+}
+.zone-snap {
+  display: flex;
+  gap: 10px;
+  cursor: pointer;
+}
+.zone-snap input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.zone-snap small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.zone-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.zone-card {
+  min-height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+}
+.zone-card:hover {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+.zone-card[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: var(--raised);
+}
+.zone-game {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  scroll-margin-top: 8px;
+}
+.zone-game-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.zone-game-head strong {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.zone-game-head .map-btn-ghost {
+  flex: none;
+  padding: 0 12px;
+  font-size: 13px;
+}
+.zone-ask {
+  font-size: 14px;
+  font-weight: 500;
+}
+.zone-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* Qué es lo que se ve, al lado de una raya del color de la app. */
+.zone-says {
+  margin: 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--accent);
+  color: var(--text-2);
+  line-height: 1.45;
+}
+.zone-chip {
+  min-width: var(--control-h);
+  min-height: var(--control-h);
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 13px;
+}
+.zone-chip:hover {
+  border-color: var(--accent);
+}
+.zone-chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+/* --- El ejemplo animado, sobre el pedazo de mapa de pick.css --- */
+
+.zone-scene {
+  --scene: #f0b43c;
+}
+.zone-scene > svg {
+  position: absolute;
+  inset: 0;
+}
+.zone-scene-shape {
+  position: absolute;
+  left: 52px;
+  top: 14px;
+  width: 148px;
+  height: 100px;
+  box-sizing: border-box;
+  border: 3px solid var(--scene);
+  background: color-mix(in srgb, var(--scene) 28%, transparent);
+  outline: 1.5px solid rgba(11, 15, 13, 0.75);
+}
+.zone-scene[data-mode='circle'] .zone-scene-shape {
+  left: 76px;
+  top: 16px;
+  width: 100px;
+  border-radius: 50%;
+}
+.zone-scene[data-mode='circle'] .pick-scene-pointer {
+  left: 161px;
+  top: 101px;
+}
+.zone-scene[data-mode='free'] .pick-scene-pointer {
+  left: 60px;
+  top: 30px;
+}
+.zone-scene-fill {
+  fill: color-mix(in srgb, var(--scene) 28%, transparent);
+}
+.zone-scene-line {
+  fill: none;
+  stroke: var(--scene);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1;
+}
+.zone-scene-corner {
+  fill: #ffffff;
+  stroke: #0b0f0d;
+  stroke-width: 1.5;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .zone-scene-shape {
+    animation: pick-scene-box 5s cubic-bezier(0.45, 0, 0.35, 1) infinite;
+  }
+  .zone-scene[data-mode='circle'] .zone-scene-shape {
+    animation-name: zone-scene-grow;
+  }
+  .zone-scene[data-mode='circle'] .pick-scene-pointer {
+    animation-name: zone-scene-out;
+  }
+  .zone-scene[data-mode='free'] .pick-scene-pointer {
+    animation: zone-scene-walk 7s cubic-bezier(0.45, 0, 0.35, 1) infinite;
+  }
+  .zone-scene-line {
+    animation: zone-scene-trace 7s cubic-bezier(0.45, 0, 0.35, 1) infinite;
+  }
+  .zone-scene-fill {
+    animation: zone-scene-fill 7s ease-out infinite;
+  }
+  .zone-scene-corner {
+    animation: zone-scene-corner-0 7s step-end infinite;
+  }
+  .zone-scene-corner[data-corner='1'] {
+    animation-name: zone-scene-corner-1;
+  }
+  .zone-scene-corner[data-corner='2'] {
+    animation-name: zone-scene-corner-2;
+  }
+  .zone-scene-corner[data-corner='3'] {
+    animation-name: zone-scene-corner-3;
+  }
+  .zone-scene-corner[data-corner='4'] {
+    animation-name: zone-scene-corner-4;
+  }
+}
+@keyframes zone-scene-grow {
+  0%,
+  12% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  13% {
+    opacity: 1;
+  }
+  52%,
+  90% {
+    transform: none;
+    opacity: 1;
+  }
+  95%,
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+@keyframes zone-scene-out {
+  0% {
+    transform: translate(-10px, -10px);
+    opacity: 0;
+  }
+  12% {
+    transform: translate(-35px, -35px);
+    opacity: 1;
+  }
+  52%,
+  90% {
+    transform: none;
+    opacity: 1;
+  }
+  95%,
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+/* De esquina en esquina: el puntero, la línea y cada punto van a la par. */
+@keyframes zone-scene-walk {
+  0% {
+    transform: translate(-24px, 24px);
+    opacity: 0;
+  }
+  8%,
+  12% {
+    transform: none;
+    opacity: 1;
+  }
+  20%,
+  24% {
+    transform: translate(90px, -12px);
+  }
+  32%,
+  36% {
+    transform: translate(144px, 30px);
+  }
+  44%,
+  48% {
+    transform: translate(100px, 80px);
+  }
+  56%,
+  60% {
+    transform: translate(24px, 66px);
+  }
+  68%,
+  90% {
+    transform: none;
+    opacity: 1;
+  }
+  95%,
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+@keyframes zone-scene-trace {
+  0%,
+  12% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  20%,
+  24% {
+    stroke-dashoffset: 0.757;
+  }
+  32%,
+  36% {
+    stroke-dashoffset: 0.574;
+  }
+  44%,
+  48% {
+    stroke-dashoffset: 0.395;
+  }
+  56%,
+  60% {
+    stroke-dashoffset: 0.188;
+  }
+  68%,
+  90% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  95%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes zone-scene-fill {
+  0%,
+  66% {
+    opacity: 0;
+  }
+  72%,
+  90% {
+    opacity: 1;
+  }
+  95%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes zone-scene-corner-0 {
+  0% {
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 0;
+  }
+}
+@keyframes zone-scene-corner-1 {
+  0% {
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 0;
+  }
+}
+@keyframes zone-scene-corner-2 {
+  0% {
+    opacity: 0;
+  }
+  32% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 0;
+  }
+}
+@keyframes zone-scene-corner-3 {
+  0% {
+    opacity: 0;
+  }
+  44% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 0;
+  }
+}
+@keyframes zone-scene-corner-4 {
+  0% {
+    opacity: 0;
+  }
+  56% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 0;
+  }
+}
+
+.zone-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.zone-form > .zone-size-field {
+  flex: none;
+}
+
+/* Deshacer y Guardar quedan siempre a la vista, como en la lista de marcadores. */
+.zone-actions {
+  position: sticky;
+  bottom: -20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 -20px -20px;
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+.zone-actions .map-btn-primary {
+  flex: 1 1 auto;
+}
+.zone-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+  filter: none;
+}
+/* En el panel que sube o que entra de lado (map.css, las mismas condiciones), sus orillas. */
+@media (max-width: 900px), (pointer: coarse) and (max-height: 499px) {
+  .zone-actions {
+    bottom: -24px;
+    margin: 0 -16px -24px;
+    padding: 12px 16px 20px;
+  }
+}
+.zone-undo {
+  flex: none;
+  width: var(--control-h);
+  padding: 0;
+}
+
+/* --- El detalle ------------------------------------------------------------------------------ */
+
+.zone-link {
+  align-self: flex-start;
+  min-height: var(--control-h);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font-size: 13px;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.zone-link:hover {
+  color: var(--link-hover);
+}

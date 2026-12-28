@@ -8,13 +8,12 @@ import { useBackHandler } from '../../components/back-button.js';
 import Select from '../../components/Select.jsx';
 import { newStatuses } from '../../map/added-structures.mjs';
 import { Icon, StructureIcon } from '../../map/icons.jsx';
-import { MarkerPinShape } from '../../map/MarkerBadge.jsx';
 import { StatusBadge } from '../../map/PinImage.jsx';
 import { initialChoice, stylePatch } from '../../map/marker-style.mjs';
 import { coordinateProblem } from '../../map/tool-text.js';
 import { NAME_MAX, NOTE_MAX, limitHint } from '../../map/text-limits.mjs';
 import { PhotoField, photoEntries, savePhotoEntries } from './MarkerPhotos.jsx';
-import { ColorPicker, IconPicker } from './MarkerStylePicker.jsx';
+import { StyleOptions, StyleToggle } from './MarkerStylePicker.jsx';
 import { rescueFocus } from './rescue-focus.js';
 import { axis as c, blocksText } from './ItemButton.jsx';
 import { categoryOptions, dimOptions, structureOptions } from './select-options.jsx';
@@ -103,13 +102,16 @@ function CoordField({ axis, label = axis, value, error, onChange, ...rest }) {
   );
 }
 
+/** De dónde salieron X y Z cuando el diálogo no se abrió desde un punto. */
+const centerHint = () => t('X y Z son el centro del mapa: cámbialas si es en otro lado.');
+
 /**
- * Agregar o editar un marcador: nombre, categoría, coordenadas, color, ícono, nota, contenido y fotos.
+ * Agregar o editar un marcador: nombre, categoría, coordenadas, nota, contenido, fotos y, plegados, color e ícono.
  * Si `initial` trae `id`, se edita ese marcador. Al editar, color e ícono solo se mandan si
  * cambiaron (uno de una versión más nueva no se pierde: ver marker-style.mjs).
  * Con `death` es el de "Morí aquí" (deathDraft): pide en qué dimensión, empieza en X y onSubmit
- * recibe también `dim`.
- * @param {{ initial: {id?: string, x: number|null, y: number|null, z: number|null, death?: boolean, dim?: string, hint?: string, name?: string, category?: string, color?: string|null, icon?: string|null, note?: string|null, contents?: string|null, photos?: import('../../../../core/api/contract.mjs').MarkerPhoto[]}, dimLabel: string,
+ * recibe también `dim`. Con `atCenter`, X y Z son el centro del mapa y el diálogo lo dice.
+ * @param {{ initial: {id?: string, x: number|null, y: number|null, z: number|null, atCenter?: boolean, death?: boolean, dim?: string, hint?: string, name?: string, category?: string, color?: string|null, icon?: string|null, note?: string|null, contents?: string|null, photos?: import('../../../../core/api/contract.mjs').MarkerPhoto[]}, dimLabel: string,
  *   onSubmit: (data: object) => Promise<void>, onPasteList: () => void, onClose: () => void }} props
  */
 export function MarkerDialog({ initial, dimLabel, onSubmit, onPasteList, onClose }) {
@@ -123,6 +125,7 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onPasteList, onClose
   const [note, setNote] = useState(initial.note ?? '');
   const [contents, setContents] = useState(initial.contents ?? '');
   const [style, setStyle] = useState(() => initialChoice(initial));
+  const [styling, setStyling] = useState(false);
   const [photos, setPhotos] = useState(() => photoEntries(initial.photos));
   const [preparing, setPreparing] = useState(false);
   const editing = Boolean(initial.id);
@@ -192,6 +195,7 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onPasteList, onClose
     }
   }
 
+  const hint = death ? initial.hint : initial.atCenter ? centerHint() : null;
   const place = (
     <>
       {death && (
@@ -204,6 +208,7 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onPasteList, onClose
         <CoordField axis="Y" label={t('Y (opcional)')} value={y} error={tried && errorY} onChange={setY} />
         <CoordField axis="Z" value={z} error={tried && errorZ} onChange={setZ} />
       </div>
+      {hint && <p className="map-dialog-sub">{hint}</p>}
     </>
   );
 
@@ -211,41 +216,45 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onPasteList, onClose
     <dialog ref={ref} className="map-dialog" aria-labelledby={titleId}>
       <form onSubmit={submit} onChange={onWrite} noValidate>
         <div className="map-dialog-head">
-          <span className="marker-dialog-preview" aria-hidden="true">
-            <MarkerPinShape marker={{ category, color: style.color, icon: style.icon }} />
-          </span>
           <h2 id={titleId}>{death ? t('Morí aquí') : editing ? t('Editar marcador') : t('Agregar marcador')}</h2>
           <button type="button" className="map-icon-btn" aria-label={t('Cerrar')} onClick={dismiss}>
             <Icon name="close" size={18} />
           </button>
         </div>
-        <p className="map-dialog-sub">
-          {death ? t('Escribe dónde fue. Al guardarlo queda como destino, para volver por tus cosas.') : t('En {dimLabel}. Solo se guarda en esta app, no en tu mundo.', { dimLabel })}
-        </p>
-        {!editing && !death && written === untouched && (
-          <button type="button" className="map-btn-secondary paste-list-open" onClick={onPasteList}>
-            <Icon name="copy" size={18} />
-            {t('Pegar una lista')}
-          </button>
-        )}
-        {death && place}
-        {death && initial.hint && <p className="map-dialog-sub">{initial.hint}</p>}
-        <Field label={t('Nombre')} error={tried && badName ? t('Ponle un nombre.') : null}>
-          <input type="text" value={name} maxLength={NAME_MAX} data-autofocus={death ? undefined : ''} aria-invalid={(tried && badName) || undefined} onChange={(e) => setName(e.target.value)} placeholder={t('Base principal')} />
-        </Field>
-        <Field label={t('Categoría')}>
-          <Select options={categoryOptions()} value={category} onChange={setCategory} />
-        </Field>
-        {!death && place}
-        <ColorPicker value={style.color} category={category} onChange={(color) => setStyle((s) => ({ ...s, color }))} />
-        <IconPicker value={style.icon} category={category} onChange={(icon) => setStyle((s) => ({ ...s, icon }))} />
-        <Field label={t('Nota')} hint={limitHint(note.length)}>
-          <textarea rows={2} value={note} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)} placeholder={t('Cómo llegar, qué falta…')} />
-        </Field>
-        <Field label={t('Qué guardas aquí')} hint={limitHint(contents.length) ?? t('Entra en la búsqueda: escribe lo que hay en los cofres.')}>
-          <textarea rows={2} value={contents} maxLength={NOTE_MAX} onChange={(e) => setContents(e.target.value)} placeholder={t('Diamantes, libros encantados, cobre…')} />
-        </Field>
-        <PhotoField entries={photos} onChange={setPhotos} onPreparing={setPreparing} />
+        <div className="marker-dialog-intro">
+          <p className="map-dialog-sub">
+            {death ? t('Escribe dónde fue. Al guardarlo queda como destino, para volver por tus cosas.') : t('En {dimLabel}. Solo se guarda en esta app, no en tu mundo.', { dimLabel })}
+          </p>
+          {!editing && !death && written === untouched && (
+            <button type="button" className="map-btn-secondary paste-list-open" onClick={onPasteList}>
+              <Icon name="copy" size={18} />
+              {t('Pegar una lista')}
+            </button>
+          )}
+        </div>
+        <div className="marker-dialog-cols" data-styling={styling || undefined}>
+          <div className="marker-dialog-main">
+            {death && place}
+            <div className="map-dialog-row marker-dialog-name">
+              <Field label={t('Nombre')} error={tried && badName ? t('Ponle un nombre.') : null}>
+                <input type="text" value={name} maxLength={NAME_MAX} data-autofocus={death ? undefined : ''} aria-invalid={(tried && badName) || undefined} onChange={(e) => setName(e.target.value)} placeholder={t('Base principal')} />
+              </Field>
+              <Field label={t('Categoría')}>
+                <Select options={categoryOptions()} value={category} onChange={setCategory} />
+              </Field>
+            </div>
+            {!death && place}
+            <Field label={t('Nota')} hint={limitHint(note.length)}>
+              <textarea rows={2} value={note} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)} placeholder={t('Cómo llegar, qué falta…')} />
+            </Field>
+            <Field label={t('Qué guardas aquí')} hint={limitHint(contents.length) ?? t('Entra en la búsqueda: escribe lo que hay en los cofres.')}>
+              <textarea rows={2} value={contents} maxLength={NOTE_MAX} onChange={(e) => setContents(e.target.value)} placeholder={t('Diamantes, libros encantados, cobre…')} />
+            </Field>
+            <PhotoField entries={photos} onChange={setPhotos} onPreparing={setPreparing} />
+            <StyleToggle value={style} category={category} open={styling} controls={`${titleId}-style`} onToggle={() => setStyling(!styling)} />
+          </div>
+          {styling && <StyleOptions id={`${titleId}-style`} value={style} category={category} onChange={setStyle} />}
+        </div>
         <div className="map-dialog-actions">
           {error && (
             <p className="map-field-error" role="alert">
@@ -286,7 +295,7 @@ const NEARBY_DELAY_MS = 250;
 /**
  * Agregar una estructura que el mapa no trae (added-structures.mjs): tipo, coordenadas, estado y nota.
  * Si el mapa ya marca una del mismo tipo cerca, pregunta si es esa antes de poner otra.
- * @param {{ initial: { x: number|null, y: number|null, z: number|null }, dim: 'overworld'|'nether'|'end', dimLabel: string,
+ * @param {{ initial: { x: number|null, y: number|null, z: number|null, atCenter?: boolean }, dim: 'overworld'|'nether'|'end', dimLabel: string,
  *   findSame: (place: { type: string, x: number, z: number }) => Promise<ReturnType<typeof import('../../map/added-structures.mjs').sameNearby>>,
  *   onSubmit: (values: { type: string, x: number, y: number|null, z: number, status: string, note: string|null }) => Promise<void>,
  *   onUseSame: (item: import('../../map/marks.mjs').StructureItem, values: object) => Promise<void>, onClose: () => void }} props
@@ -384,6 +393,7 @@ export function StructureDialog({ initial, dim, dimLabel, findSame, onSubmit, on
           <CoordField axis="Y" label={t('Y (opcional)')} value={y} error={tried && errorY} onChange={setY} />
           <CoordField axis="Z" value={z} error={tried && errorZ} onChange={setZ} />
         </div>
+        {initial.atCenter && <p className="map-dialog-sub">{centerHint()}</p>}
         {same && (
           <div className="map-warn-box" role="status">
             <span>

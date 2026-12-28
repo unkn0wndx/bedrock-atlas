@@ -26,9 +26,10 @@
  * @property {boolean} camera         Tomar una foto con la cámara desde un botón aparte (ADR 0036). En la PC se elige un
  *   archivo; en la web, el navegador del teléfono ya ofrece la cámara al elegir una imagen.
  * @property {boolean} windowZoom     Agrandar toda la app con Ctrl + y Ctrl - (app/electron/zoom.mjs).
+ * @property {boolean} companion      La ventana compañera: chica y siempre encima, para tenerla junto al juego (companion.*, ADR 0039).
  */
 
-export const CAPABILITY_KEYS = /** @type {const} */ (['localWorlds', 'worldFiles', 'backups', 'fileDialogs', 'showInFolder', 'updates', 'folderPaths', 'googleDrive', 'sync', 'camera', 'windowZoom']);
+export const CAPABILITY_KEYS = /** @type {const} */ (['localWorlds', 'worldFiles', 'backups', 'fileDialogs', 'showInFolder', 'updates', 'folderPaths', 'googleDrive', 'sync', 'camera', 'windowZoom', 'companion']);
 
 /** @type {Readonly<Capabilities>} */
 export const DESKTOP_CAPABILITIES = Object.freeze(

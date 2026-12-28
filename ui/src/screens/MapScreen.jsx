@@ -12,13 +12,15 @@
 //                         panel es ToolPanel.jsx, y ahí dice cómo agregar otra
 //     use-view-memory.js  dónde estabas en cada mundo (dimensión, centro, acercamiento)
 //     use-here.js         "Tú": dónde dijiste que está tu personaje en cada mundo
+//     use-legend.js       si la leyenda de abajo está desplegada
 //     use-map-camera.js   mover el mapa contando lo que tapa el panel
 //     use-real-map.js     el mapa real del mundo: si tiene y si sus datos están en este dispositivo
 //     use-map-filters.js  qué se ve: estilo, tipos, estados, capas y los chunks de slimes (el estilo
 //                         y los slimes son ajustes: cambiarlos aquí también los cambia en Ajustes,
 //                         con onSettingsChanged)
+//     use-filter-views.js las vistas guardadas: combinaciones de lo anterior con nombre
 //     use-notices.js      avisos cortos (map-toast) y de lo que falló (MapAlerts.jsx)
-//     layout.js           dónde va el detalle según la ventana (MapSheet.jsx)
+//     layout.js           dónde va el detalle según la ventana (MapSheet.jsx; su título, sheet-head.jsx)
 //     use-side-panel.js   esconder el panel de al lado, en una ventana grande
 // - Una herramienta abierta pone su panel en lugar del detalle. Mientras espera un punto, un
 //   clic lo da en vez de elegir. Elegir un pin con una abierta muestra su detalle con
@@ -35,13 +37,14 @@ import { baseStart } from '../map/base-tool.mjs';
 import { sheetAfterTool } from '../map/gestures.mjs';
 import { deathDraft, findIntent, intentDim, intentNotice, intentStart, targetProblem } from '../map/map-intent.mjs';
 import { drawnBiomes } from '../map/biomes.mjs';
-import { DIALOG_ITEMS, ME_ID, netherStart, pointFromView, pointMenuItems, setDestination, setNetherPoint, slimeStart, toolDef } from '../map/map-tools.mjs';
+import { DIALOG_ITEMS, ME_ID, addStops, netherStart, pointFromView, pointMenuItems, setDestination, setNetherPoint, slimeStart, toolDef } from '../map/map-tools.mjs';
 import MapView, { SLIME_MAX_BPP } from '../map/MapView.jsx';
 import { buildItems, coordsText, filterByStatus, filterHiddenMarkers, markKey, progressOf, toItem } from '../map/marks.mjs';
 import { meShape } from '../map/here-tool.mjs';
 import { planChange } from '../map/marker-list.mjs';
 import { markerCopy, withMarkerId } from '../map/marker-undo.mjs';
 import { nearestStart } from '../map/nearest-tool.mjs';
+import { addPicks, pickedKeys, seenItems, seenRect, setDrag, togglePicks } from '../map/pick-tool.mjs';
 import { stylesFor } from '../map/map-style.mjs';
 import { portalsPartlySavedNotice, portalsRemovedNotice, portalsSavedNotice } from '../map/nether-tool.mjs';
 import { LAYER_PIXEL_ICONS } from '../map/pixel-icons.mjs';
@@ -51,11 +54,13 @@ import { readRealTile } from '../map/real-index.js';
 import { seedDoubt } from '../map/real-text.mjs';
 import { realCorners, realIsAt } from '../map/real-tiles.mjs';
 import { DIM_LABELS, isKnownType, isListedType, statusLabel, typeInfo } from '../map/structure-types.mjs';
-import { forgetOrigin, rememberTool, toolChoice } from '../map/tool-memory.mjs';
+import { forgetOrigin, forgetZone, rememberTool, toolChoice, unsavedZone } from '../map/tool-memory.mjs';
 import { activeTypesFor, emptyViewHint, filterSections } from '../map/type-filter.mjs';
 import { useEngineValue, useStructurePredictions } from '../map/use-structures.mjs';
+import { isInSight } from '../map/zone-shapes.mjs';
+import { ZONE_FIT, afterSave, editZone, lostZone, newZoneMarker, sameZone, suggestedColor, zoneCorners, zoneInDim, zonePatch } from '../map/zone-tool.mjs';
 import { inRect } from '../map/view.mjs';
-import { zoneSummary } from '../map/zone-text.mjs';
+import { measureFrom } from '../map/zone-text.mjs';
 import { copyText } from '../components/clipboard.js';
 import RealMapDialog from './dialogs/RealMapDialog.jsx';
 import ShareDialog from './dialogs/ShareDialog.jsx';
@@ -77,15 +82,20 @@ import MapSearch from './map/MapSearch.jsx';
 import MapSheet, { SHEET_HALF_SHOWN } from './map/MapSheet.jsx';
 import MapStylePicker from './map/MapStylePicker.jsx';
 import MapToolsMenu from './map/MapToolsMenu.jsx';
+import { markerHead, structureHead, toolHead, zoneHead } from './map/sheet-head.jsx';
 import StructureFilter from './map/StructureFilter.jsx';
 import PasteListDialog from './map/PasteListDialog.jsx';
 import ToolPanel from './map/ToolPanel.jsx';
+import ZoneDetail from './map/ZoneDetail.jsx';
 import { useEngineClient } from './map/use-engine-client.js';
 import { useHere } from './map/use-here.js';
+import { useLegend } from './map/use-legend.js';
 import { useMapCamera } from './map/use-map-camera.js';
+import { useFilterViews } from './map/use-filter-views.js';
 import { useMapLayers, useMapStyle, useSeedStructures, useSettingSwitch, useStatusFilter, useTypeChoices } from './map/use-map-filters.js';
 import { useMapTool } from './map/use-map-tool.js';
 import { useNotices } from './map/use-notices.js';
+import { usePickMarks } from './map/use-pick-marks.js';
 import { useRealMap } from './map/use-real-map.js';
 import { useRoute } from './map/use-route.js';
 import { useViewMemory } from './map/use-view-memory.js';
@@ -93,11 +103,14 @@ import { useWorldData } from './map/use-world-data.js';
 import './map/map.css';
 import './map/map-filters.css';
 import './map/map-tools.css';
+import './map/pick.css';
 import { t, tn } from '../../../core/i18n/index.mjs';
 
 const DEFAULT_BPP = 2;
 /** Al ir a un lugar, el mapa se acerca al menos a esto (bloques por pixel). */
 const PLACE_BPP = 2;
+/** Lo que dura la animación de una zona recién guardada, y un poco más. */
+const FRESH_ZONE_MS = 900;
 const EMPTY_PROGRESS = { total: 0, checked: 0, counts: {}, pct: 0 };
 /** Lo que se espera antes de decir que no hay estructuras: el motor puede estar calculando. */
 const EMPTY_HINT_DELAY_MS = 900;
@@ -203,10 +216,20 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
 
   const typeChoices = useTypeChoices(settings);
   const statusFilter = useStatusFilter();
-  const [layers, setLayer] = useMapLayers();
-  const onSlimeError = useCallback((err, retry) => fail('slimes', t('No se pudo cambiar el ajuste'), err, retry), [fail]);
-  const onStyleError = useCallback((err, retry) => fail('style', t('No se pudo cambiar el ajuste'), err, retry), [fail]);
-  const [slimes, toggleSlimes] = useSettingSwitch(settings, 'showSlimeChunks', onSettingsChanged, onSlimeError);
+  const [layers, setLayer, setLayers] = useMapLayers();
+  const [legendOpen, toggleLegend] = useLegend();
+  /** Al reintentar, el aviso se quita; si vuelve a fallar, sale otra vez. */
+  const failSetting = useCallback(
+    (id, err, retry) =>
+      fail(id, t('No se pudo cambiar el ajuste'), err, () => {
+        closeAlert(id);
+        return retry();
+      }),
+    [fail, closeAlert],
+  );
+  const onSlimeError = useCallback((err, retry) => failSetting('slimes', err, retry), [failSetting]);
+  const onStyleError = useCallback((err, retry) => failSetting('style', err, retry), [failSetting]);
+  const [slimes, toggleSlimes, showSlimes] = useSettingSwitch(settings, 'showSlimeChunks', onSettingsChanged, onSlimeError);
 
   const layout = useMapLayout();
   const [sheet, setSheet] = useState('peek');
@@ -239,7 +262,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   /** Si el mapa real trae esta dimensión. Mientras se lee su índice, se cuenta con que trae la superficie. */
   const hasReal = real.status === 'loading' ? dim === 'overworld' : Boolean(real.index?.dims[dim]);
   const stylePlace = { dim, real: hasReal };
-  const [style, setStyle, terrain] = useMapStyle(settings, stylePlace, onSettingsChanged, onStyleError);
+  const [style, setStyle, terrain, looks] = useMapStyle(settings, stylePlace, onSettingsChanged, onStyleError);
   const styles = stylesFor(stylePlace);
   const shownReal = style === 'real' && hasReal ? real.index : null;
   /** En un mundo hecho a mano, con el mapa real no va nada calculado debajo. */
@@ -264,6 +287,21 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   /** El bioma que se resalta. Sale de la semilla: solo cuenta si se dibuja lo de ella. */
   const [highlightChoice, setHighlight] = useState(/** @type {string|null} */ (null));
   const highlight = showSeed && highlightChoice && drawnBiomes(dim, world.genVersion).includes(highlightChoice) ? highlightChoice : null;
+  const filterViews = useFilterViews({
+    settings,
+    real: Boolean(world.realMap),
+    typeChoices,
+    statusFilter,
+    layers,
+    onLayers: setLayers,
+    slimes: { on: slimes, show: showSlimes },
+    style: looks,
+    highlight: highlightChoice,
+    onHighlight: setHighlight,
+    onSettingsChanged,
+    onError: onStyleError,
+    onNotice: setNotice,
+  });
 
   // --- Marcas y marcadores ----------------------------------------------------------
 
@@ -375,7 +413,8 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     [predictions, marks, orphanKeys, active, viewInfo],
   );
   const shownItems = useMemo(() => filterByStatus(items, statusFilter.hidden), [items, statusFilter.hidden]);
-  const shownMarkers = useMemo(() => (layers.markers ? filterHiddenMarkers(markers, statusFilter.hidden) : NO_MARKERS), [layers.markers, markers, statusFilter.hidden]);
+  const visibleMarkers = useMemo(() => filterHiddenMarkers(markers, statusFilter.hidden), [markers, statusFilter.hidden]);
+  const shownMarkers = layers.markers ? visibleMarkers : NO_MARKERS;
   const shownOrphans = useMemo(() => filterByStatus(data.orphans, statusFilter.hidden), [data.orphans, statusFilter.hidden]);
 
   const viewRect = viewInfo?.viewRect ?? null;
@@ -471,7 +510,9 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     () => ({ world: worldArg, worldMarkers, portals: portalsOf(worldMarkers), marks, orphanKeys }),
     [worldArg, worldMarkers, marks, orphanKeys],
   );
-  const [here, rememberHere] = useHere(world.id);
+  const [here, rememberHere, onHereElsewhere] = useHere(world.id);
+  /** Desde dónde se miden las distancias de "En esta zona" y de la búsqueda. */
+  const from = measureFrom(here.me, dim, center);
   const latestRef = useRef(null);
   latestRef.current = { here, dim };
   /** Qué estructura se ve justo en un punto (al tocar su pin, el punto es el suyo). */
@@ -482,6 +523,13 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     return it ? { type: it.type, status: it.status } : {};
   }, []);
   const { routeOf, keepRoute } = useRoute(worldKeyOf(world));
+  /** Con qué forma se dibujó la última zona. */
+  const zoneChoiceRef = useRef({});
+  /** Los bloques que caben en el lado más corto de lo que se ve. */
+  const seenBlocks = () => {
+    const rect = mapRef.current?.getRect();
+    return rect ? Math.min(rect.x1 - rect.x0, (rect.z1 - rect.z0) * (layout === 'sheet' ? 1 - SHEET_HALF_SHOWN : 1)) : 0;
+  };
   const toolSession = useMapTool({
     dim,
     client,
@@ -492,8 +540,10 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
       here,
       markers: { sort: here.me ? 'me' : 'center' },
       nether: netherStart(here.me),
+      pick: { dim },
       route: { ...nearestStart(here.me, dim, centerOfView()), ...routeOf(dim) },
       slime: slimeStart(here.me),
+      zone: { ...zoneChoiceRef.current, dim, color: suggestedColor(markers), seen: seenBlocks(), draft: unsavedZone(worldKeyOf(world)) },
     }),
     camera,
     viewRect,
@@ -506,7 +556,37 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
       select(null);
     }, [closeMenus, select]),
   });
+  // La ventana compañera también cambia «Tú» y el destino: la herramienta abierta los toma.
+  onHereElsewhere.current = ({ me, dest }) => toolSession.setTool((prev) => (prev?.id === 'here' ? { ...prev, me, dest } : prev));
   const { tool, begin: beginTool } = toolSession;
+  // "Marcar varias": lo elegido va en la herramienta; aquí, lo que el mapa necesita para dibujarlo y cambiarlo.
+  const pickTool = tool?.id === 'pick' ? tool : null;
+  const picks = pickTool?.picked;
+  const drag = pickTool?.drag;
+  const { setTool } = toolSession;
+  const picking = useMemo(
+    () =>
+      picks
+        ? {
+            keys: pickedKeys({ id: 'pick', picked: picks }),
+            drag,
+            onToggle: (list) => {
+              setSelection(null); // si encima se veía el detalle de un marcador, se vuelve a lo que llevas
+              setTool((prev) => togglePicks(prev, list));
+            },
+            onDrag: (next) => setTool((prev) => setDrag(prev, next)),
+          }
+        : null,
+    [picks, drag, setTool],
+  );
+  /** Un recuadro con Mayús también abre la herramienta, con lo que encerró. */
+  const onBox = (list) => {
+    if (pickTool) {
+      setSelection(null);
+      setTool((prev) => togglePicks(prev, list, center));
+    } else beginTool('pick', (open) => addPicks(open, list, center));
+  };
+  const { mark: markPicked, alert: pickAlert } = usePickMarks({ ...data, worldId: world.id, setTool, setNotice, hiddenOff: statusFilter.hidden.has('hidden') });
   const worldKey = worldKeyOf(world);
   const openToolRef = useRef({ tool: null, dim });
   useEffect(() => {
@@ -515,7 +595,20 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     rememberTool(worldKey, tool, dim);
     // Se cerró sin cambiar de dimensión: la cerraste tú (al salir del mapa esto ya no corre).
     if (before.tool && before.tool.id !== tool?.id && before.dim === dim) forgetOrigin(worldKey, before.tool.id, dim);
-  }, [worldKey, tool, dim]);
+    if (before.tool?.id === 'zone' && tool?.id !== 'zone') forgetZone(worldKey);
+    const lost = lostZone(before.tool, tool);
+    if (lost) setNotice(t('Se cerró sin guardar la zona'), () => beginTool('zone', () => zoneInDim(lost, openToolRef.current.dim)));
+  }, [worldKey, tool, dim, setNotice, beginTool]);
+  const zoneTool = tool?.id === 'zone' ? tool : null;
+  const zoneMode = zoneTool && !zoneTool.editing ? zoneTool.mode : null;
+  const zoneSource = zoneTool?.source;
+  const zoneSnap = zoneTool?.chunks;
+  useEffect(() => {
+    if (zoneMode) zoneChoiceRef.current = { source: zoneSource, mode: zoneMode, chunks: zoneSnap };
+  }, [zoneMode, zoneSource, zoneSnap]);
+  /** La que se está cambiando se ve como la dibuja la herramienta, no como está guardada. */
+  const reshapingId = zoneTool?.editing?.id ?? null;
+  const mapMarkers = useMemo(() => (reshapingId ? shownMarkers.filter((m) => m.id !== reshapingId) : shownMarkers), [shownMarkers, reshapingId]);
   // La ruta también: dura varios días de juego.
   const routeTool = tool?.id === 'route' ? tool : null;
   const routeStops = routeTool?.stops;
@@ -621,7 +714,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     else if (toolStage === 'ready') setSheet((s) => (s === 'peek' ? 'half' : s));
   }, [toolStage, tool?.id]);
   // Al elegir varios marcadores, a media pantalla los botones de abajo taparían la lista: se abre completo.
-  const pickingMarkers = Boolean(tool?.picked);
+  const pickingMarkers = tool?.id === 'markers' && Boolean(tool.picked);
   useEffect(() => {
     if (pickingMarkers) setSheet('full');
     else setSheet((s) => (s === 'full' ? 'half' : s));
@@ -642,7 +735,13 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   const panelOpen = layout === 'wide' ? panel.passing : layout === 'drawer' ? sheet !== 'peek' : sheet === 'half';
   const revealKey = panelOpen && selectedPoint ? selectionKey : null;
   useEffect(() => {
-    if (revealKey) camera.reveal(selectedPoint.x, selectedPoint.z);
+    if (!revealKey) return;
+    if (selectedMarker?.area) {
+      const rect = mapRef.current?.getRect();
+      // Se tocó adentro de la zona: el mapa no se va a buscar su marcador.
+      if (rect && isInSight(selectedMarker, layout === 'sheet' ? { ...rect, z1: rect.z0 + (rect.z1 - rect.z0) * (1 - SHEET_HALF_SHOWN) } : rect)) return;
+    }
+    camera.reveal(selectedPoint.x, selectedPoint.z);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealKey]);
 
@@ -651,14 +750,16 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     else setSheet('peek');
   });
 
-  const summary =
+  /** El título del panel, en una ventana chica. */
+  const unselect = () => select(null);
+  const sheetHead =
     tool && !selection
-      ? toolSession.summary
+      ? toolHead(tool.id, toolSession.summary, toolSession.end)
       : selectedItem
-        ? `${typeInfo(selectedItem.type).label} · ${selectedItem.orphan ? t('Huérfana') : statusLabel(selectedItem.status)}`
+        ? structureHead(selectedItem, spawn, unselect)
         : selectedMarker
-          ? t('Mi marcador · {name}', { name: selectedMarker.name })
-          : zoneSummary({ items: zoneItems, farTypes: active.farTypes, progress, onlyMarked });
+          ? markerHead(selectedMarker, spawn, unselect)
+          : zoneHead({ items: zoneItems, markers: zoneMarkers, farTypes: active.farTypes, filtered: statusFilter.filtered, onlyMarked, progress });
 
   // --- Guardar ------------------------------------------------------------------------
 
@@ -775,6 +876,71 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     setMarkerDialog(null);
     select({ kind: 'marker', id: m.id });
     setNotice(id ? t('Marcador “{name}” actualizado', { name: m.name }) : t('Marcador “{name}” guardado', { name: m.name }));
+  };
+
+  // --- Zonas (zone-tool.mjs) ---------------------------------------------------------------
+
+  /** La recién guardada, mientras dura su animación (zones.css). */
+  const [freshZone, setFreshZone] = useState(/** @type {string|null} */ (null));
+  useEffect(() => {
+    if (!freshZone) return undefined;
+    const timer = setTimeout(() => setFreshZone(null), FRESH_ZONE_MS);
+    return () => clearTimeout(timer);
+  }, [freshZone]);
+
+  /**
+   * Cierra "Zonas" si lo abierto es eso que se acaba de guardar. "Deshacer" y "Reintentar" pueden llegar
+   * cuando ya dibujas otra: esa se queda como va. Da false si hay otra cosa abierta.
+   */
+  const toolRef = useRef(tool);
+  toolRef.current = tool;
+  const closeZoneTool = (isIt) => {
+    const open = toolRef.current;
+    if (!open) return true;
+    if (open.id !== 'zone' || !isIt(open)) return false;
+    openToolRef.current = { ...openToolRef.current, tool: null }; // ya se guardó: no se perdió nada
+    forgetZone(worldKey);
+    setTool(afterSave(open));
+    return true;
+  };
+
+  /** Guarda la zona dibujada o, si se estaba cambiando una, su forma nueva. Da false si no se pudo. */
+  const saveZone = async (drawn, name) => {
+    if (drawn.editing) return reshapeZone(worldMarkers.find((m) => m.id === drawn.editing.id) ?? { ...drawn.editing, ...drawn.editing.zone }, zonePatch(drawn));
+    const { created, error } = await data.createMarkers([newZoneMarker(drawn, name)]);
+    if (error) {
+      fail('new-zone', t('No se pudo guardar la zona “{name}”', { name }), error, () => saveZone(drawn, name));
+      return false;
+    }
+    const [m] = created;
+    closeAlert('new-zone');
+    setLayer('markers', true);
+    setFreshZone(m.id);
+    if (closeZoneTool((open) => !open.editing && sameZone(open.zone, drawn.zone))) {
+      select({ kind: 'marker', id: m.id });
+      setTakeFocus(true); // el botón o la esquina que tenía el foco ya no existe
+    }
+    setNotice(t('Zona “{name}” guardada', { name: m.name }), () => removeMarker(m));
+    return true;
+  };
+
+  /** Le cambia la forma o el lugar a una zona; con `area: null` queda solo su marcador. El aviso la regresa. */
+  const reshapeZone = (marker, patch) =>
+    attempt(`marker-${marker.id}`, t('No se pudo cambiar la zona “{name}”', { name: marker.name }), async () => {
+      await data.updateMarker(marker.id, patch);
+      if (closeZoneTool((open) => open.editing?.id === marker.id)) {
+        select({ kind: 'marker', id: marker.id });
+        setTakeFocus(true);
+      }
+      setNotice(patch.area ? t('Zona “{name}” actualizada', { name: patch.name ?? marker.name }) : t('“{name}” quedó como un marcador', { name: marker.name }), () =>
+        reshapeZone({ ...marker, ...patch }, { x: marker.x, z: marker.z, area: marker.area, ...(patch.name && { name: marker.name }) }),
+      );
+    });
+
+  const startReshape = (marker) => beginTool('zone', () => editZone(marker));
+  const showWholeZone = (marker) => {
+    camera.fit(zoneCorners(marker), ZONE_FIT);
+    showMap();
   };
 
   // "Pegar una lista": todos o ninguno, y un solo "Deshacer". El error se ve en el diálogo.
@@ -960,6 +1126,8 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     const v = { cx: r.x + 0.5, cz: r.z + 0.5, bpp: Math.min(bpp, PLACE_BPP) };
     if (r.dim && r.dim !== dim) switchDim(r.dim, v);
     else camera.setView(v);
+    const zone = r.kind === 'marker' ? worldMarkers.find((m) => m.id === r.markerId && m.area) : null;
+    if (zone) camera.fit(zoneCorners(zone), ZONE_FIT);
     setPendingPick({ ...r, dim: r.dim ?? dim });
   };
 
@@ -1039,10 +1207,10 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
         break;
       }
       case 'marker':
-        setMarkerDialog({ ...centerOfView(), y: null, ...asked.initial });
+        setMarkerDialog({ ...centerOfView(), y: null, atCenter: asked.initial?.x == null, ...asked.initial });
         break;
       case 'structure':
-        setStructureDialog({ ...centerOfView(), y: null });
+        setStructureDialog({ ...centerOfView(), y: null, atCenter: true });
         break;
       case 'paste-list':
         openPasteList(asked.text);
@@ -1106,9 +1274,25 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   const canReadPlayer = caps.localWorlds && Boolean(world.sourceFolder);
   const readPlayer = useMemo(() => (canReadPlayer ? () => atlas.worlds.player(world.id) : null), [canReadPlayer, world.id]);
 
+  /** Con qué se cuenta lo que hay dentro de una zona (use-zone-contents.js). */
+  const zoneContents = { client, world: worldArg, dim, typesHere, enabled, onlyMarked, marks, orphanKeys, hidden: statusFilter.hidden, markers: visibleMarkers };
+
+  /** Lo que tapa el panel de abajo. */
+  const covered = layout === 'sheet' && sheet !== 'peek' ? SHEET_HALF_SHOWN : 0;
+  const seen = useMemo(() => ({ items: seenItems(shownItems, viewRect, covered), rect: seenRect(viewRect, covered) }), [shownItems, viewRect, covered]);
+
   /** Lo que los paneles de las herramientas necesitan (ver ToolPanel.jsx). */
   const toolData = {
     dim,
+    seen,
+    farTypes: active.farTypes,
+    marksReady: data.ready,
+    routeStops: () => routeOf(dim)?.stops ?? [],
+    onMarkPicked: markPicked,
+    onAddToRoute: (stops, said) => {
+      beginTool('route', (open) => addStops(open, stops));
+      if (said) setNotice(said);
+    },
     genVersion: world.genVersion,
     client,
     typesHere,
@@ -1150,6 +1334,9 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     onRemoveMarkers: removeMarkers,
     onPasteList: () => openPasteList(),
     onSavePortals: savePortals,
+    onSaveZone: saveZone,
+    zoneContents,
+    touch: isTouch(),
     onNether: (from, to, info) =>
       beginTool('nether', (current) =>
         setNetherPoint(setNetherPoint(current, 'from', pointFromView(from, from.dim), { markerId: ME_ID }), 'to', pointFromView(to, to.dim), info),
@@ -1167,7 +1354,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
 
   // Capas que no son estructuras, en el mismo panel de filtros.
   const filterExtras = [
-    { key: 'markers', label: t('Mis marcadores'), on: layers.markers, icon: <MarkerShape width={22} height={26} />, onToggle: () => setLayer('markers') },
+    { key: 'markers', label: t('Mis marcadores'), on: layers.markers, icon: <MarkerShape width={22} height={26} />, hint: markers.some((m) => m.area) ? t('Con tus zonas') : null, onToggle: () => setLayer('markers') },
     ...(custom && dim !== 'end'
       ? []
       : [{ key: 'spawn', label: dim === 'end' ? t('Centro del End') : t('Spawn'), on: layers.spawn, icon: <Icon name="spawn" size={24} />, onToggle: () => setLayer('spawn') }]),
@@ -1218,7 +1405,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
             genVersion={world.genVersion}
             gameVersion={world.gameVersion}
             dim={dim}
-            scope={{ types: typesHere, enabled, farTypes: active.farTypes, items: zoneItems, center, onlyMarked }}
+            scope={{ types: typesHere, enabled, farTypes: active.farTypes, items: zoneItems, center: from, fromMe: Boolean(from?.me), onlyMarked }}
             onPick={onSearchPick}
             onShowType={showType}
             onDo={setFound}
@@ -1228,10 +1415,10 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
             ask={searchAsk}
           />
         }
-        onAddMarker={() => setMarkerDialog({ ...centerOfView(), y: null })}
+        onAddMarker={() => setMarkerDialog({ ...centerOfView(), y: null, atCenter: true })}
       />
       <MapBanner custom={custom} real={real} on={settings?.showRealMap !== false} canLink={canLink} onLink={openLink} />
-      <MapAlerts alerts={[...(markAlert ? [markAlert] : []), ...alerts.map((a) => ({ ...a, onClose: () => closeAlert(a.id) }))]} />
+      <MapAlerts alerts={[markAlert, pickAlert, ...alerts.map((a) => ({ ...a, onClose: () => closeAlert(a.id) }))].filter(Boolean)} />
       {returnTo && (
         <button type="button" className="map-return" onClick={returnTo.onReturn}>
           <Icon name="back" size={18} />
@@ -1252,8 +1439,12 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
             showSeed={showSeed}
             initialView={memory.view ?? { cx: 0.5, cz: 0.5, bpp: DEFAULT_BPP }}
             items={shownItems}
-            markers={shownMarkers}
+            markers={mapMarkers}
+            zoneDraft={toolSession.draw}
+            freshZone={freshZone}
             statusFilter={statusFilter}
+            legendOpen={legendOpen}
+            onToggleLegend={toggleLegend}
             steady={layout === 'wide'}
             spawn={spawn && layers.spawn ? { x: spawn.x, z: spawn.z, label: spawn.aria } : null}
             selection={selection}
@@ -1273,7 +1464,9 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
             pick={toolSession.pick}
             onCancelTool={tool ? toolSession.cancel : undefined}
             overlay={overlay}
-            covered={layout === 'sheet' && sheet !== 'peek' ? SHEET_HALF_SHOWN : 0}
+            covered={covered}
+            picking={picking}
+            onBox={!tool || pickTool ? onBox : undefined}
             onToggleMeasure={() => (tool?.id === 'measure' ? toolSession.end() : toolSession.begin('measure'))}
             onOpenTools={(anchor) => {
               setPointMenu(null);
@@ -1289,6 +1482,8 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
             label={shownReal ? t('Mapa real · {dimension}', { dimension: DIM_LABELS()[dim] }) : t('Mapa de la semilla · {dimension}', { dimension: DIM_LABELS()[dim] })}
           >
             <StructureFilter
+              views={filterViews}
+              here={{ dim, types: typesHere, settings }}
               sections={sections}
               enabled={enabled}
               farTypes={active.farTypes}
@@ -1358,6 +1553,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
                   else if (id === 'death') setMarkerDialog(deathDraft(here.me, dim, new Date(), p));
                   else if (id === 'copy') copyCoords(p.x, null, p.z);
                   else if (id === 'share') setSharing(menuItem ? structurePlace(menuItem) : { dim, x: p.x, z: p.z, name: menuMarker?.name ?? null });
+                  else if (id === 'pick') beginTool('pick', (open) => (menuItem ? addPicks(open, [menuItem]) : open));
                   else toolSession.fromMenu(id, p);
                 }}
                 onClose={closePointMenu}
@@ -1378,7 +1574,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
             )}
           </MapView>
         )}
-        <MapSheet layout={layout} state={sheet} onChange={setSheet} summary={summary}>
+        <MapSheet layout={layout} state={sheet} onChange={setSheet} head={sheetHead}>
           {tool && !selection ? (
             <ToolPanel session={toolSession} data={toolData} />
           ) : (
@@ -1397,6 +1593,25 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
                   <InsideSection client={client} world={worldArg} dim={dim} item={selectedItem} onShow={showInside} onCopy={copyCoords} />
                 )
               }
+              zonePart={
+                selectedMarker?.area && (
+                  <ZoneDetail
+                    marker={selectedMarker}
+                    contents={zoneContents}
+                    onReshape={startReshape}
+                    onShowWhole={showWholeZone}
+                    onRemoveArea={(m) => reshapeZone(m, { x: m.x, z: m.z, area: null })}
+                    onPickItem={(item) => {
+                      focusItem(item);
+                      setTakeFocus(true); // el botón que se tocó ya no existe
+                    }}
+                    onPickMarker={(m) => {
+                      select({ kind: 'marker', id: m.id });
+                      setTakeFocus(true);
+                    }}
+                  />
+                )
+              }
               marker={selectedMarker}
               unsaved={failedEdit && !failedEdit.clear ? failedEdit.patch : null}
               ready={data.ready}
@@ -1406,11 +1621,13 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
               onBackToMap={tool ? undefined : backToMap}
               genVersion={world.genVersion}
               spawn={spawn}
-              center={center}
+              from={from}
+              compact={layout !== 'wide'}
               progress={progress}
               zoneItems={zoneItems}
               zoneMarkers={zoneMarkers}
               onAllMarkers={worldMarkers.length ? () => beginTool('markers') : undefined}
+              onPickMany={pickTool ? undefined : () => beginTool('pick')}
               orphans={shownOrphans}
               hiddenByZoom={active.tooFar}
               statusFiltered={statusFilter.filtered}

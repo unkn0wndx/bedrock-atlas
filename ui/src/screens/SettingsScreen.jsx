@@ -14,8 +14,9 @@ import { installReason, installSteps } from '../components/install-hint.js';
 import { applyLanguage } from '../components/language.js';
 import { DownloadLink, ReleaseLink, installHelp } from '../components/ReleaseLinks.jsx';
 import { describeUpdate, useUpdateStatus } from '../components/update-status.js';
+import { newerWorlds } from './settings/newer-worlds.mjs';
 import SyncSection from './settings/SyncSection.jsx';
-import { LANGUAGES, perLanguage, t } from '../../../core/i18n/index.mjs';
+import { LANGUAGES, perLanguage, t, tn } from '../../../core/i18n/index.mjs';
 
 const THEMES = perLanguage(() => [
   ['dark', t('Oscuro')],
@@ -35,12 +36,13 @@ const KEEP_CHOICES = [10, 30, 60];
 /**
  * @param {{
  *   settings: import('../../../core/api/contract.mjs').Settings,
+ *   worlds: import('../../../core/api/contract.mjs').World[],
  *   onSettingsChanged: (settings: object) => void,
  *   onBackupsChanged?: () => void,   se guardó una copia desde aquí
  *   onNavigate?: (screen: string, to?: object) => void,
  * }} props
  */
-export default function SettingsScreen({ settings, onSettingsChanged, onBackupsChanged, onNavigate }) {
+export default function SettingsScreen({ settings, worlds, onSettingsChanged, onBackupsChanged, onNavigate }) {
   const [info, setInfo] = useState(null);
   const caps = useCapabilities(); // en el teléfono no hay respaldos ni actualizaciones
   const platform = usePlatform();
@@ -116,6 +118,7 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
   const keepChoices = KEEP_CHOICES.includes(current.backupKeep) ? KEEP_CHOICES : [...KEEP_CHOICES, current.backupKeep].sort((a, b) => a - b);
   const newest = info?.newestGenVersion;
   const upTo = newest ? gameUpTo(newest) : null;
+  const tooNew = newerWorlds(worlds, upTo);
 
   return (
     <div className="screen">
@@ -241,13 +244,28 @@ export default function SettingsScreen({ settings, onSettingsChanged, onBackupsC
                 <span className="setting-help">
                   {t('Cada mundo guarda la versión con la que se calcula su mapa. Actualizar la app o el juego no cambia tus mapas sin preguntarte.')}
                 </span>
+                {newest && !tooNew.length && (
+                  <span className="setting-help">{t('Si juegas en una versión más nueva, tu mapa usa la generación {gen} y puede faltarle lo último que agregó el juego.', { gen: newest })}</span>
+                )}
               </div>
-              {newest && (
+              {tooNew.length > 0 && (
                 <div className="notice notice-warn settings-notice">
                   <Icon name="warning" color="var(--warn)" className="notice-icon" />
-                  <span>
-                    {t('Las versiones del juego más nuevas que {version} todavía no están soportadas. Esos mundos usan la generación {gen} y pueden no mostrar lo que agregó el juego después.', { version: upTo, gen: newest })}
-                  </span>
+                  <div>
+                    <p>
+                      {tn(
+                        tooNew.length,
+                        'Uno de tus mundos es de una versión más nueva que la {version}. Su mapa usa la generación {gen} y puede faltarle lo último que agregó el juego.',
+                        '{n} de tus mundos son de una versión más nueva que la {version}. Sus mapas usan la generación {gen} y puede faltarles lo último que agregó el juego.',
+                        { version: upTo, gen: newest },
+                      )}
+                    </p>
+                    <ul className="settings-newer">
+                      {tooNew.map((w) => (
+                        <li key={w.id}>{`${w.name} (Bedrock ${w.gameVersion})`}</li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
               )}
             </section>

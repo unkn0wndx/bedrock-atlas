@@ -1,7 +1,7 @@
 // Menú de un punto del mapa: se abre con clic derecho (o manteniendo el dedo). Arriba dice qué hay
 // ahí (la estructura o el marcador, el bioma y las coordenadas); si es una estructura, se marca ahí
-// mismo. Después, lo del punto: agregar un marcador o una estructura, medir desde ahí, lo de cada herramienta que
-// sirve en esta dimensión (pointMenuItems en map-tools.mjs) y copiar las coordenadas.
+// mismo. Después, lo del punto, por grupos: anotar algo ahí, moverte (medir, la ruta, el Nether), ver y copiar
+// o compartir (pointMenuItems en map-tools.mjs).
 // MapView pone la mira en el punto y atiende el primer clic sobre el mapa (solo cierra el
 // menú). El resto (teclado, ubicación, cerrar) está en MapMenu.jsx.
 
@@ -39,7 +39,7 @@ function MarkAs({ item, onMark }) {
  *   point: { x: number, z: number, sx: number, sy: number, markerId?: string, biome?: string|null },
  *   item?: import('../../map/marks.mjs').StructureItem|null,
  *   marker?: import('../../../../core/api/contract.mjs').Marker|null,
- *   items: { id: string, label: string, icon: string }[],
+ *   items: import('../../map/map-tools.mjs').MenuItem[],
  *   onAction: (id: string, p: { x: number, z: number, markerId?: string }) => void,
  *   onMark?: (status: import('../../../../core/api/contract.mjs').StructureStatus) => void,
  *   onClose: () => void,

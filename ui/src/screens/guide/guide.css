@@ -122,6 +122,13 @@
   color: var(--text-2);
 }
 
+/* «Quizás buscabas «encantar»»: va con lo que salió, no con el campo. */
+.fguide-guess {
+  margin-bottom: -12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
 .fguide-section,
 .fguide-group {
   display: flex;

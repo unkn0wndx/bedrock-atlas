@@ -95,10 +95,10 @@ export function matchTypes(text, types) {
 }
 
 /**
- * Las estructuras de un tipo que ya se ven, de la más cercana a la más lejana del centro.
+ * Las estructuras de un tipo que ya se ven, de la más cercana a la más lejana.
  * @param {import('./marks.mjs').StructureItem[]} items
  * @param {string} type
- * @param {{ x: number, z: number }|null} center
+ * @param {{ x: number, z: number }|null} center  desde dónde se mide: "Tú" o el centro del mapa (measureFrom, zone-text.mjs)
  */
 export function visibleOfType(items, type, center) {
   return items
@@ -114,7 +114,8 @@ export function visibleOfType(items, type, center) {
  *   types: string[], enabled: Set<string>, farTypes: Set<string>,
  *   items: import('./marks.mjs').StructureItem[], center: { x: number, z: number }|null, onlyMarked?: boolean,
  * }} map  lo que hay en el mapa: tipos de la dimensión, los prendidos, los que se ven solo de
- *   cerca y las estructuras a la vista. onlyMarked: un mundo hecho a mano, solo se ven las marcadas
+ *   cerca y las estructuras a la vista. center: desde dónde se mide, "Tú" o el centro del mapa.
+ *   onlyMarked: un mundo hecho a mano, solo se ven las marcadas
  * @returns {{ type: string, dim: 'overworld'|'nether'|'end', label: string,
  *   state: 'visible'|'none'|'far'|'hidden'|'elsewhere', note: string|null,
  *   action: 'show-type'|'find'|null, results: object[], total: number }[]}
@@ -161,4 +162,15 @@ export function resultTitle(r) {
 export function withoutListed(found, sections) {
   const listed = new Set(sections.flatMap((s) => s.results.filter((r) => r.kind === 'structure').map((r) => `${r.item.type}|${r.item.x}|${r.item.z}`)));
   return found.filter((r) => r.kind !== 'mark' || !listed.has(`${r.type}|${r.x}|${r.z}`));
+}
+
+/**
+ * Lo que salió con la palabra corregida y no había salido con la escrita.
+ * @param {import('../../../core/api/contract.mjs').SearchResult[]} more
+ * @param {import('../../../core/api/contract.mjs').SearchResult[]} already
+ */
+export function notYetFound(more, already) {
+  const key = (r) => `${r.kind}|${r.markerId ?? r.type}|${r.dim}|${r.x}|${r.z}`;
+  const had = new Set(already.map(key));
+  return more.filter((r) => !had.has(key(r)));
 }

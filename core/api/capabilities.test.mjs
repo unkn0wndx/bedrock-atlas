@@ -17,6 +17,7 @@ test('el teléfono no tiene lo de la PC', () => {
   assert.equal(platformOf(info), 'android');
   assert.deepEqual(capabilitiesOf(info), MOBILE_CAPABILITIES);
   assert.deepEqual(CAPABILITY_KEYS.filter((key) => MOBILE_CAPABILITIES[key]), ['updates', 'sync', 'camera']);
+  assert.equal(MOBILE_CAPABILITIES.companion, false, 'la ventana compañera es de la PC');
 });
 
 test('la web solo tiene archivos y actualizaciones', () => {

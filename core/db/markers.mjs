@@ -14,13 +14,14 @@ import {
   requiredText,
 } from './validate.mjs';
 import { inputPhotos, photosText, storedPhotos } from '../photos/format.mjs';
+import { areaColumn, parseArea, sameArea, storedArea } from '../zones/area.mjs';
 import { photosOf } from './photos.mjs';
 import { transaction } from './sql.mjs';
 import { formatNumber, t } from '../i18n/index.mjs';
 
-const COLUMNS = 'id, world_id, dim, category, name, x, y, z, color, icon, note, contents, hidden, photos, photos_at, created_at, updated_at';
+const COLUMNS = 'id, world_id, dim, category, name, x, y, z, color, icon, note, contents, hidden, photos, photos_at, area, created_at, updated_at';
 // Cada campo del contrato se llama igual que su columna.
-const FIELDS = ['dim', 'category', 'name', 'x', 'y', 'z', 'color', 'icon', 'note', 'contents', 'hidden', 'photos'];
+const FIELDS = ['dim', 'category', 'name', 'x', 'y', 'z', 'color', 'icon', 'note', 'contents', 'hidden', 'photos', 'area'];
 
 /** Valida un campo del marcador y lo deja listo para guardar. */
 const PARSERS = {
@@ -36,6 +37,7 @@ const PARSERS = {
   contents: (v) => optionalText(v, t('Contenido')),
   hidden: (v) => v != null && bool(v, t('Oculto')),
   photos: (v) => inputPhotos(v),
+  area: (v) => parseArea(v),
 };
 
 /** Un marcador nuevo, con todos sus campos validados. */
@@ -88,6 +90,7 @@ function toMarker(row) {
     contents: row.contents,
     hidden: row.hidden === 1,
     photos: storedPhotos(row).photos,
+    area: storedArea(row.area),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -121,7 +124,7 @@ export function createMarkerRepository(q, db, { now, newId, worldExists, tombsto
       const m = parseMarker(input);
       const id = newId();
       const at = now();
-      q(`INSERT INTO marker (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      q(`INSERT INTO marker (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
         id,
         worldId,
         m.dim,
@@ -137,6 +140,7 @@ export function createMarkerRepository(q, db, { now, newId, worldExists, tombsto
         m.hidden ? 1 : 0,
         photosText(m.photos) || null,
         m.photos.length ? at : null,
+        areaColumn(m.area),
         at,
         at,
       );
@@ -154,13 +158,18 @@ export function createMarkerRepository(q, db, { now, newId, worldExists, tombsto
       const current = this.get(id);
       if (!current) throw new Error(t('No existe ese marcador'));
       const changes = parseMarkerPatch(patch);
-      const { photos, ...plain } = changes;
+      const { photos, area, ...plain } = changes;
       const sets = Object.keys(plain).map((field) => `${field} = ?`);
       const args = Object.values(plain).map((v) => (typeof v === 'boolean' ? Number(v) : v));
       if (photos && photosText(photos) !== photosText(current.photos)) {
         // Llevan su propia fecha: las versiones de antes no las conocen y no deben borrarlas al editar (ADR 0036).
         sets.push('photos = ?', 'photos_at = ?');
         args.push(photosText(photos) || null, now(q('SELECT photos_at FROM marker WHERE id = ?').get(id).photos_at));
+      }
+      if (area !== undefined && !sameArea(area, current.area)) {
+        // Guardar «sin área» donde no se sabe la borraría en el dispositivo que sí la tiene.
+        sets.push('area = ?');
+        args.push(areaColumn(area));
       }
       if (sets.length) {
         sets.push('updated_at = ?');

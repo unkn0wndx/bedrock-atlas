@@ -18,7 +18,7 @@ El prototipo vive en un lienzo de diseño (privado del dueño del repo). Aquí e
 ## Estilo
 
 - Tema oscuro por defecto, verde como acento. Tipos: **Space Grotesk** para títulos y números grandes, **Inter** para todo lo demás.
-- Barra lateral fija con: Inicio, Mapa, Mis mundos, Respaldos, Guía, Ajustes y el estado del último respaldo.
+- Barra lateral fija con: Inicio, Mapa, Mis mundos, Respaldos, Guía, Ajustes y el estado del último respaldo. En el teléfono es una barra abajo con las mismas pantallas, también la Guía (ADR [0020](../decisions/0020-inicio-y-guia.md)); Respaldos solo sale en la PC. Con la letra grande del sistema los nombres crecen hasta un cuarto más, para que no choquen.
 - Botones y campos de 44 px de alto como mínimo. Foco visible azul (`--info`).
 - Íconos: todo es pixel art propio, con las formas y los colores del juego (ADR [0030](../decisions/0030-iconos-del-juego-y-que-se-ve-de-lejos.md)). Los lugares y las herramientas son objetos a color y los botones chicos, pixeles de un solo color, el del texto (`ui/src/map/ui-icons.mjs`; se usan con `Icon`). Nada de emoji ni texturas del juego.
 - La marca es un bloque de pasto visto de esquina con un mapa encima (`LOGO` en `ui-icons.mjs`). De ahí sale también el ícono de la app (`npm run icon`).
@@ -63,19 +63,29 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un f
 
 ## Filtros del mapa
 
-- Arriba a la izquierda del mapa va un solo botón, **Filtros · 14 de 18 tipos**, que abre un panel encima del mapa (no lo tapa todo el tiempo). Se cierra con la X, con Esc, tocando afuera o con Atrás en el teléfono. En el teléfono el panel ocupa el ancho.
-- El panel tiene **Mostrar todas** y **Ocultar todas** y un botón por tipo de estructura de la dimensión, con su ícono de 32 px y su nombre, en tres secciones: *Estructuras*, *Minas y tesoros* (son muchas: se ven solo de cerca) y *Poco confiables* (con aviso; "Mostrar todas" no las prende). Abajo, *En el mapa*: Mis marcadores, Spawn, Chunks de slimes (solo en la superficie) y Cuadrícula.
-- Cada botón es un interruptor (`aria-pressed`). Prendido: borde sólido de acento, fondo teñido y palomita; las poco confiables prendidas van en ámbar. Apagado: borde punteado, texto tenue, ícono apagado y la casilla vacía. Así el color no es la única pista.
+- Arriba a la izquierda del mapa va una sola pieza con dos botones: **Filtros · 14 de 18 tipos**, que abre el panel, y la **vista** que está puesta, que se cambia ahí mismo sin abrir nada. Si no caben, se corta el nombre de la vista.
+- **El panel es una columna de 376 px a la izquierda y el mapa sigue vivo a su lado:** se mueve, se acerca y cambia con cada toque. El cuadro de las coordenadas y los avisos se corren a la derecha del panel. Se cierra con la X, con Esc o con Atrás en el teléfono; donde tapa más del 60 % del mapa, también tocando afuera. En el teléfono ocupa el ancho; acostado, también el lugar del botón, y las fichas de las vistas van sin dibujo.
+- Va de lo que más se usa a lo que menos: las vistas guardadas, *Estructuras*, *Minas y tesoros* (son muchas: se ven solo de cerca), *Estado*, *En el mapa* (Mis marcadores, Spawn, Chunks de slimes, solo en la superficie, y Cuadrícula), *Estilo del mapa*, *Resaltar un bioma* y *Poco confiables* (con aviso; "Mostrar todas" no las prende). El título y la X se quedan arriba al deslizar.
+- **Mostrar todas**, **Ocultar todas** y **Solo sin revisar** van en el renglón del título de su sección, no en uno aparte: en un teléfono de 390 × 844, al abrir se ven diez tipos. Cada tipo es un botón de 46 px con su ícono de 32 px y su nombre, en dos columnas.
+- Cada botón es un interruptor (`aria-pressed`). Prendido: borde sólido de acento, fondo teñido y palomita en la esquina del ícono; las poco confiables prendidas van en ámbar. Apagado: borde punteado, texto tenue, ícono apagado y sin palomita. Así el color no es la única pista.
 - Si un tipo prendido no se ve porque el mapa está muy lejos, su botón dice "Acércate para verlas" (depende de cuántas hay de ese tipo y de qué más está prendido: `structure-density.mjs`). Junto al botón Filtros aparece "Acércate para ver más estructuras".
 - **Mazmorra** (`dungeon`) y **Portal del End** (`end_gateway`) no salen en los filtros ni en la búsqueda: el motor no calcula dónde están (`UNLISTED_TYPES` en `structure-types.mjs`). Si ya hay una marca guardada de uno de esos tipos, se sigue viendo.
 - Si no hay ninguna estructura a la vista, junto al botón Filtros sale una pista. En el End, cerca del centro, dice que las ciudades están a más de 1 000 bloques.
 - Lo elegido se recuerda en el equipo (`localStorage`: `atlas.map.typeChoices` y `atlas.map.layers`). Sin nada guardado, salen como su capa: minas y tesoros enterrados apagados; las poco confiables siguen el ajuste "Estructuras poco confiables" y lo que se elija en el mapa para ellas no se guarda. Un tipo nuevo del motor sale prendido.
 - **Chunks de slimes** es el mismo ajuste de Ajustes: cambiarlo en un lado lo cambia en el otro.
+- **Vistas guardadas** (ADR [0040](../decisions/0040-vistas-guardadas.md)): una combinación de filtros con nombre. Guarda los tipos, los estados, las capas, el estilo del mapa y el bioma resaltado; nunca el lugar ni el acercamiento.
+  - Arriba del panel, una tira de fichas que se desliza de lado: **Guardar esta vista**, las tuyas (hasta 12) y las de la app (**Lo principal**, **Todo**, **Lo que me falta**, **Botín** y **Aldeas y comercio**). Cada ficha lleva un pedacito de mapa inventado, siempre el mismo para esa vista y con los colores de la dimensión (`view-scenery.mjs`), con hasta tres pines de lo que muestra, y dice cuántos tipos son. Donde una no sirve, se apaga y lo dice: "No aplica en el End".
+  - La puesta lleva borde de acento y palomita. Si después cambias algo, pasa a ámbar con un lápiz y dice "Cambió", y abajo del panel queda pegada una barra: **Actualizar** (si es tuya) o **Dejarla como estaba** (si es de la app), y **Guardar como nueva**. La barra va abajo para no empujar lo que se está tocando.
+  - En las tuyas, los tres puntos abren **Cambiar el nombre**, **Mover antes**, **Mover después** y **Borrar**, que se puede deshacer.
+  - Teclado: la tira es una sola parada de Tab. Las flechas pasan de una ficha a otra y a sus tres puntos; Inicio y Fin van a las orillas.
+  - Al ponerla, todo cambia de una vez: los ajustes (slimes y relieve) van en un solo guardado. Si falla, sale el mismo aviso que al cambiarlos a mano, con Reintentar.
+  - Quedan en el equipo, para todos los mundos (`localStorage`: `atlas.map.filterViews`). La lógica está en `ui/src/map/filter-views.mjs`, con pruebas.
 
 ## En esta zona
 
-- El panel de detalle dice cuántas estructuras y marcadores hay en lo que se ve, y abajo un renglón por tipo con su ícono, su nombre y cuántas hay. Tocarlo despliega sus estructuras, de la más cercana al centro a la más lejana, con sus coordenadas, su estado y su distancia; tocar una abre su detalle. El **ojo** de la derecha oculta el tipo del mapa (el mismo filtro del panel): se queda en su lugar como "Oculto en el mapa" para poder prenderlo otra vez.
+- El panel de detalle dice cuántas estructuras y marcadores hay en lo que se ve, y abajo un renglón por tipo con su ícono, su nombre y cuántas hay. Tocarlo despliega sus estructuras, de la más cercana a la más lejana, con sus coordenadas, su estado y su distancia; tocar una abre su detalle. El **ojo** de la derecha oculta el tipo del mapa (el mismo filtro del panel): se queda en su lugar como "Oculto en el mapa" para poder prenderlo otra vez.
 - Los marcadores van en pastillas ámbar por categoría, con el ícono de la categoría (Base 1, Granja 2). Los tipos que están muy lejos salen en "Acércate para ver" y los demás tipos ocultos en "Ocultos en el mapa", como botones chicos de 44 px que los vuelven a mostrar.
+- Las distancias se miden desde **«Tú»** si dijiste dónde estás en esa dimensión; si no, desde el centro del mapa. Se dice una sola vez, arriba de la lista ("Distancias desde donde estás"), y vale también para el orden y para tus marcadores.
 - La lista de una por una sigue en "Ver la lista". El filtro por estado de la leyenda también cuenta aquí ("con filtro").
 - De lejos, los tipos que todavía no se calculan solo muestran las que ya marcaste, y así se dice: "15 estructuras que ya marcaste". Si no hay nada que contar, el progreso no sale (`ui/src/map/zone-text.mjs`).
 
@@ -87,8 +97,9 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un f
 
 ## Buscar
 
-- El campo de arriba encuentra tres cosas: **coordenadas** ("184 -96", "184, 70, -96" o "X 184 Z -96"; Enter va a ese punto), **tipos de estructura** por su nombre ("aldea", "naufragios": las que ya se ven en el mapa, de la más cercana al centro a la más lejana) y tus **marcadores y notas** de todo el mundo.
+- El campo de arriba encuentra tres cosas: **coordenadas** ("184 -96", "184, 70, -96" o "X 184 Z -96"; Enter va a ese punto), **tipos de estructura** por su nombre ("aldea", "naufragios": las que ya se ven en el mapa, de la más cercana a la más lejana, medidas desde "Tú" o, si no estás en esa dimensión, desde el centro del mapa) y tus **marcadores y notas** de todo el mundo.
 - Si el tipo está oculto, ofrece **Mostrar**; si está muy lejos o no es de esa dimensión, lo dice; lo de otra dimensión se busca allá con un botón (**Buscar en el Nether**). También encuentra estructuras **por lo que tienen adentro** ("elytra", "herrero", "bastión del tesoro"), **biomas**, el **spawn**, las **herramientas** por su nombre y los temas de las **guías del juego**. En la PC, **Ctrl+F** lleva al campo, también en Inicio. Enter abre el primer resultado; las flechas se mueven entre ellos.
+- **Errores de dedo.** Si lo escrito no da nada y se parece a algo que sí ("aldeaa", "naufrajio"), sale **Quizás buscabas «aldea»** con esos resultados, después de lo que sí coincide. Se perdona una letra de más, de menos, cambiada o volteada desde 4 letras, y dos desde 8. Es igual en el mapa, en Inicio y en la Guía (`fixTypos` en `core/guides/search-text.mjs` y `ui/src/screens/guide/typo-guess.mjs`). Un nombre bien escrito nunca lo da: `typo-guess.test.mjs` lo revisa con todas las estructuras y los biomas, en los cuatro idiomas.
 
 ## Cuando algo no se guarda
 
@@ -99,8 +110,10 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un f
 
 - **Ventana de más de 900 px:** el detalle va al lado del mapa.
 - **Ventana chica (hasta 900 × 720, por ejemplo la mínima de 720 × 520) y teléfono acostado:** el mapa ocupa el ancho y abajo queda una barra con lo elegido o lo de la zona. Al tocarla, o al elegir algo, el detalle se abre a la derecha y el mapa se hace más angosto: no tapa nada. El encabezado del mapa va en uno o dos renglones.
-- **Teléfono parado y ventana angosta y alta:** el detalle sube desde abajo (cerrado, a la mitad o completo).
-- La leyenda se acomoda según lo que mide el mapa: si es angosto o bajito va en un renglón que se desliza, con una flecha en el borde mientras hay más; en un mapa bajito los botones pasan a una fila sobre ella.
+- **Teléfono parado y ventana angosta y alta:** el detalle sube desde abajo (cerrado, a la mitad o completo). Los botones del mapa, la leyenda y los avisos suben con él, también mientras lo arrastras, y quedan justo arriba. Si ahí ya no cabe la columna de botones (mapa de 520 px o menos de alto), va en una fila sobre la leyenda.
+- La **manija es el título del panel**: el ícono y el nombre de lo elegido, su estado (cerrado) o dónde está (abierto), y la **X** que lo quita; con una herramienta, su nombre y lo que lleva; sin nada elegido, cuántas hay en la zona y cuántas llevas revisadas. Adentro no se repite: el panel empieza por el estado, la lista o los campos, y "Agregar una que falta" va al final.
+- La **leyenda** es un renglón: bioma, coordenadas y escala, y el botón **Estados**, que despliega los estados hacia arriba. Se recuerda en ese equipo si la dejaste abierta. Con un estado apagado, el botón lleva una pastilla ámbar con cuántos son, también plegada ("Oculto" no cuenta: apagado es lo normal). En un mapa de más de 1160 px cabe todo en el mismo renglón y no hay botón. El cuadro no cambia de tamaño al mover el puntero: si el nombre del bioma no cabe, se corta.
+- En un mapa angosto o bajito los estados se deslizan de lado, con una flecha en el borde mientras hay más; en uno bajito los botones pasan a una fila sobre la leyenda.
 - Con el dedo, todo lo que se toca mide 44 px o más. En los diálogos, Guardar se queda abajo, siempre a la vista.
 - Con el panel a media pantalla, el centro es el de la parte que se ve: ahí va la mira, y de ahí salen las coordenadas de "Agregar marcador" y lo que muestra Inicio. Los botones de acercar también lo dejan fijo.
 - El mapa recuerda dónde estabas en cada mundo y dimensión, también al cerrar la app.
@@ -130,16 +143,48 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un f
 - Cada marcador puede tener un **color** (12 de una paleta: ámbar, naranja, rojo, rosa, morado, índigo, azul, turquesa, verde, lima, café y blanco) y un **ícono** (20 en pixel art: casa, cofre, cama, puerta, portal, trigo, árbol, pico, espada, escudo, corazón, estrella, bandera, peligro, montaña, barco, vista, llave, gema y antorcha). Los íconos se dibujaron aquí, con las formas del juego; no son sus texturas.
 - También se puede elegir el ícono de **cualquier estructura** (las 28, hasta las que el motor no calcula, como la mazmorra), el del spawn y el de los chunks de slimes: son los mismos dibujos de los filtros, cada grupo con su título. Las caras (aldeano, saqueador, blaze, piglin, bruja) son un poco más grandes que el marco y se recortan en su orilla, sin taparla. Un tipo nuevo entra solo.
 - **Automático** (lo de siempre) usa lo de la categoría: todas en ámbar, con casa (Base), cofre (Almacén), portal (Portal), trigo (Granja) y bandera (Otro).
-- Se eligen en el diálogo del marcador (al crear y al editar), con una vista previa del pin arriba. El color también se cambia desde el panel del marcador.
+- Se eligen en el diálogo del marcador (al crear y al editar), al final: van plegados en un renglón, **Color e ícono**, con el pin como va a quedar. Al tocarlo se abren ahí mismo y el renglón sigue a la vista; en una ventana de 980 px o más salen al lado. El color también se cambia desde el panel del marcador.
 - Pin del mapa: un marco cuadrado de pixeles del color elegido con la punta abajo, en su bloque, y el ícono sobre un fondo oscuro teñido de ese color (`marker-pin.mjs`). Así se lee igual con cualquier color y sobre cualquier bioma. La etiqueta del pin elegido lleva una raya del mismo color.
 - Donde no cabe un pin (panel, búsqueda, listas de la zona, herramientas) va el mismo marco sin la punta.
 - Se guardan llaves estables (`"blue"`, `"chest"`, `"structure:village"`, `"layer:spawn"`), nunca colores ni dibujos. Una llave que esta versión no conoce (de una versión más nueva, por la sincronización) se ve como Automático, pero no se borra: el diálogo solo manda lo que cambiaste. El código está en `ui/src/map/marker-style.mjs`, `marker-icons.mjs` y `MarkerBadge.jsx`. Llaves propias nuevas, siempre al final; las que existen no se renombran.
 
+## Zonas
+
+Una zona es un marcador con área: tiene su pin, su nombre, su color y todo lo demás ([ADR 0038](../decisions/0038-zonas.md)).
+
+- **En el mapa.** Relleno tenue del color del marcador, un brillo hacia adentro y un borde de ese color sobre otro oscuro, para que se lea en nieve, océano o Nether. Va debajo de los pines. Son colores fijos, iguales con el tema claro y el oscuro.
+- **El nombre va adentro**, con la letra del tamaño que toque, y su medida abajo si hay lugar. No tapa pines; si no cabe, no se dibuja: está en el detalle.
+- **De lejos** el relleno se apaga y queda el contorno; la que mide unos pocos pixeles no se dibuja y queda su pin. Si llena toda la pantalla, tampoco se rellena. Solo se dibuja lo que se ve.
+- **Elegir.** Se toca por dentro. Un pin siempre gana; entre zonas encimadas gana la más chica, y otro toque en el mismo lugar pasa a la que sigue. Al pasar el puntero o elegirla, brilla.
+- **Dibujar** (herramienta **Zonas**, o **Dibujar una zona aquí** en el menú del punto). Círculo y rectángulo, de un arrastre; libre, un toque por esquina hasta volver a la primera, o doble clic. Junto al puntero se ve lo que mide; con el dedo, arriba, donde la mano no lo tapa.
+- **Con el dedo**, uno dibuja y dos mueven y acercan el mapa: el segundo dedo cancela el trazo. Con el ratón, el mapa se mueve con el botón de en medio.
+- **Ajustar.** Esquinas de 44 px para tocar, el centro para moverla entera y, en la libre, la mitad de cada lado para agregar una esquina. Si las esquinas quedan tan juntas que se enciman, se esconden hasta acercarse. Las flechas mueven de a un bloque, o de a un chunk con **Cuadrarla con los chunks**.
+- **El panel empieza con dos caminos**, y cada uno enseña solo lo suyo:
+  - **Dibujar la mía.** Las tres formas y un ejemplo animado de cómo se dibuja la elegida, con su gesto en dos renglones. Ya dibujada, el ejemplo se va y quedan sus medidas para escribirlas.
+  - **Medida del juego.** Una tarjeta por cosa, con su ícono. Al elegirla se pliegan las demás y queda una pregunta que se contesta sin hacer cuentas («¿Cuántos pisos tiene su pirámide?»), qué es lo que se ve y dónde va: tocando el mapa, con X y Z o donde estás. No tiene esquinas que arrastrar, solo el punto para moverla; **Cambiarle la forma a mano** las da. De dónde sale cada una: [`tools.md`](../tools.md#zonas).
+- **Después**, lo mismo en los dos: lo que mide y tiene adentro en un recuadro chico, el nombre, y el color y la categoría plegados. Abajo quedan pegados **Deshacer**, **Quitar lo dibujado** y **Guardar zona**.
+- **Lo que no se ha guardado no se pierde.** Al cambiar de dimensión se queda en la suya, y el panel lo dice con un botón para volver. Al cerrar la herramienta sale un aviso con **Deshacer**. Si te vas a otra pantalla, sigue ahí al abrir **Zonas** otra vez.
+- **En el teléfono** el panel se abre a media pantalla para elegir. Al tocar una forma baja para dejar ver el mapa, y sube otra vez con la zona ya dibujada. Con una medida del juego no baja.
+- **El detalle** es el del marcador, con sus medidas, **Ver completa en el mapa**, **Cambiar forma**, qué hay adentro (se toca para ir) y **Quitar la zona y dejar solo el marcador**. Guardar, cambiar y quitar se deshacen desde el aviso.
+- Al guardarla hace un destello corto. Con *menos movimiento* en el sistema no hay destello ni borde que camina.
+
+## Marcar varias
+
+Para anotar de una vez lo que ya visitaste en una zona (herramienta **Marcar varias**, o **Elegir varias** en «En esta zona» y en el menú del punto).
+
+- **Un pin elegido va en una casilla**, como lo que tienes en la mano en el juego: orilla color diamante, fondo oscuro y una palomita arriba a la izquierda (`ui/src/map/pick-mark.mjs`). Es cuadrada para no confundirse con el contorno blanco del pin seleccionado ni con el filo del estado, y la insignia del estado sigue a la derecha. De un ícono con número del que solo elegiste algunas, la orilla va a rayas y el signo es una raya.
+- **Elegir.** Un clic o un toque en el pin lo elige o lo suelta; en uno con número, todas las suyas, sin acercar el mapa. **Mayús y arrastrar** encierra varias, y también abre la herramienta. Con el dedo, un botón sobre el mapa cambia entre **Mover** y **Elegir**. Si todo lo de adentro ya estaba elegido, el recuadro lo suelta y se pinta de blanco.
+- **Mientras se arrastra**, los pines ya se ven como van a quedar y la etiqueta dice cuántos son y de qué tipo. Un segundo dedo o Esc lo cancelan.
+- **El panel**: cuántas llevas en grande, una casilla por tipo (tocarla lo suelta), lo que se puede agregar de lo que se ve, y abajo, pegados, los cinco estados con cuántas cambiarían. **Movida** no está: cada una necesita sus coordenadas.
+- **Lo elegido no se pierde** al mover el mapa, cambiar los filtros o pasar a otra dimensión: el panel dice cuántas no se ven y por qué. Caben 1000.
+- **Al ponerles un estado** se sueltan, para que el siguiente no se les ponga sin querer. El aviso dice cuántas cambiaron y **Deshacer** las regresa y las vuelve a elegir.
+- **Esc** suelta las elegidas y otra vez cierra la herramienta. Con *menos movimiento* en el sistema, ni el recuadro ni el dibujo del panel se mueven.
+
 ## Menú del punto
 
-- **Clic derecho** en el mapa (en el teléfono, **mantener el dedo quieto** medio segundo) abre un menú chico en ese punto, con una mira mientras está abierto: **Agregar marcador aquí** (el diálogo ya trae X y Z; la Y queda vacía), **Medir desde aquí**, lo de cada herramienta que sirve en esa dimensión (ver abajo) **Resaltar este bioma**, **Copiar coordenadas** y **Compartir este lugar**. Arriba dice el nombre del bioma. Sobre una estructura sale también **Marcar como**, con los cinco estados. Sobre un pin, el punto es el de la estructura o el marcador; sobre un ícono con número, el de la estructura que le da el lugar.
-- Un clic normal sigue igual: elige estructuras y marcadores, y en un lugar vacío quita la selección. El botón **Agregar marcador** de arriba sigue usando el centro de la vista.
-- Se cierra con Esc, con Atrás en el teléfono, tocando afuera, moviendo el mapa o con la rueda. El primer clic afuera solo lo cierra. Flechas, Inicio y Fin se mueven entre las opciones.
+- **Clic derecho** en el mapa (en el teléfono, **mantener el dedo quieto** medio segundo) abre un menú chico en ese punto, con una mira mientras está abierto. Va en grupos con su título: **Anotar** (**Agregar marcador aquí**, con X y Z ya puestas y la Y vacía; agregar estructura, Morí aquí, **Dibujar una zona aquí** y **Elegir varias**), **Ver** (los slimes y **Resaltar este bioma**), **Moverte** (lo de cada herramienta que sirve en esa dimensión, ver abajo, y **Medir desde aquí**) y **Copiar y compartir**. Con lugar, los grupos van en dos columnas; en ese orden quedan parejas. Arriba dice el nombre del bioma. Sobre una estructura sale también **Marcar como**, con los cinco estados. Sobre un pin, el punto es el de la estructura o el marcador; sobre un ícono con número, el de la estructura que le da el lugar.
+- Un clic normal sigue igual: elige estructuras y marcadores, y en un lugar vacío quita la selección. El botón **Agregar marcador** de arriba usa el centro de la vista, y el diálogo lo dice debajo de X y Z.
+- Se cierra con Esc, con Atrás en el teléfono, tocando afuera, moviendo el mapa o con la rueda. El primer clic afuera solo lo cierra. Las flechas de arriba y abajo, Inicio y Fin recorren todas las opciones, de un grupo al otro; las de los lados pasan a la otra columna.
 
 ## Resaltar un bioma
 
@@ -154,7 +199,21 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un f
 ## Buscar una semilla
 
 - Es una página dentro de Mis mundos: a la izquierda lo que se pide y a la derecha las semillas; en una ventana angosta, una cosa abajo de la otra.
+- Se pregunta en el orden en que se piensa: qué quieres cerca, a cuántos bloques, dónde empiezas y, al final, la versión, que casi siempre ya está bien.
+- **Buscar** siempre está a la vista, pegado abajo. Si está apagado, arriba dice qué falta.
+- Antes de buscar, la derecha lleva las **ideas** como tarjetas, cada una con un mapa inventado de lo que promete (`seeds/idea-art.mjs`), con los colores de biomas del mapa. En una ventana angosta son botones chicos, arriba de la lista.
 - Con una idea se busca de inmediato. Cada tarjeta lleva el pedazo de mapa alrededor del spawn (la brújula), con todo lo pedido señalado, la semilla y a cuántos bloques queda cada cosa.
+
+## La primera vez
+
+- Sin mundos, Inicio es una hoja de mapa en blanco: "Aquí va tu mundo".
+- En la PC, si el juego tiene mundos guardados, van primero, en tarjetas grandes con su mapa y el botón principal: agregarlos es un clic. Escribir la semilla a mano es la segunda opción, plegada a un lado. El de un mundo hecho a mano se queda en blanco, porque su mapa no sale de la semilla.
+- Si no hay ninguno, y siempre en el teléfono, lo principal es el formulario.
+
+## Ajustes
+
+- Un interruptor va siempre a la derecha de su texto, también en el teléfono. Las listas y los botones sí pueden bajar a otro renglón.
+- El amarillo es para algo que te afecta. Hasta qué versión del juego llega la app se dice como texto normal; el aviso amarillo solo sale si uno de tus mundos es de una versión más nueva, y dice cuál.
 
 ## Medir
 
@@ -164,7 +223,7 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un f
 
 ## Herramientas en el mapa
 
-- Junto a la regla hay un botón con una **llave**: **Herramientas**. Abre un menú con las que sirven en la dimensión que ves, con la abierta marcada: Lo más cercano, Dónde hacer mi base (solo superficie), Estoy aquí, Morí aquí (abre el marcador), Mis marcadores, Ruta de exploración, Medir distancia, Atajo por el Nether, Revisar mis portales y Chunk de slimes más cercano (en el Nether, sin la base ni los slimes; en el End, solo Lo más cercano, Estoy aquí, Morí aquí, Mis marcadores, la ruta y Medir distancia). Tocar el mapa lo cierra sin quitar la selección.
+- Junto a la regla hay un botón con una **llave**: **Herramientas**. Abre un menú con las que sirven en la dimensión que ves, con la abierta marcada y en grupos: **Buscar** (Lo más cercano, Dónde hacer mi base, solo en la superficie, y Chunk de slimes más cercano), **Anotar** (Mis marcadores, Zonas, Marcar varias, Agregar estructura y Morí aquí, que abre el marcador) y **Moverte** (Estoy aquí, Ruta de exploración, Medir distancia, Atajo por el Nether y Revisar mis portales) (en el Nether, sin la base ni los slimes; en el End, solo Lo más cercano, Estoy aquí, Morí aquí, Mis marcadores, Marcar varias, la ruta y Medir distancia). Tocar el mapa lo cierra sin quitar la selección.
 - Hay **una herramienta abierta a la vez**. Su panel va en lugar del detalle (abajo en el teléfono, a media pantalla cuando ya tiene resultado) y lo que dibuja va sobre el mapa sin tapar los pines: se siguen tocando.
 - Mientras una herramienta **espera un punto** (el botón de la mira, o **Elegir en el mapa**, se ve apretado y el cursor es una mira), un clic o toque en el mapa da ese punto; sobre un pin, su lugar exacto. Si no espera nada, un clic elige como siempre: el detalle del pin sale con **Volver a «…»** arriba y la herramienta sigue dibujada.
 - **Esc**, **Atrás** en el teléfono, la **X** del panel o **Terminar** cierran la herramienta. Si encima se ve el detalle de un pin, primero se vuelve a ella. En el teléfono, al cerrarla el panel queda como estaba antes de abrirla.
@@ -175,7 +234,7 @@ El color nunca es la única pista: todo estado revisado lleva su insignia y un f
 - **Estoy aquí.** X, Z, dimensión y Enter. **"Tú"** es un círculo azul con una flecha blanca, sigue en el mapa al cerrar la herramienta y tocarlo la vuelve a abrir. Con un destino, el panel dice bloques, rumbo y tiempo, y el mapa lleva una línea punteada. **Morí aquí** deja un marcador rojo con una calavera, que se dibuja encima de "Tú".
 - **Mis marcadores.** Todos los del mundo, por dimensión, con filtro de categoría y orden. Tocar uno lleva el mapa a él. **Elegir varios** cambia la categoría o el color, o los borra después de preguntar; todo con **Deshacer**.
 - **Ruta de exploración.** Se eligen lugares en el mapa o con **Agregar lo que falta revisar**. El mapa los numera en el orden en que se camina menos y los une con una línea. El primero lleva **Cómo llegar** y **Ya fui** con texto; los demás, solo el ícono, para que la lista no crezca. Lo visitado baja al final y se puede regresar.
-- **Revisar mis portales** (superficie y Nether). Un renglón por par o por portal con un problema, los problemas primero, con ícono y palabra (Bien, Probable, Por arreglar). En el mapa, una línea por conexión con el mismo significado; los portales de la otra dimensión se dibujan donde les toca en la que ves, y el que falta, con "Falta uno: …". Si dos se llaman igual, su nombre lleva la dimensión o, en la misma dimensión, también X y Z.
+- **Revisar mis portales** (superficie y Nether). Su ícono es un mechero, con lo que se prende un portal; el portal morado es del atajo. Un renglón por par o por portal con un problema, los problemas primero, con ícono y palabra (Bien, Probable, Por arreglar). En el mapa, una línea por conexión con el mismo significado; los portales de la otra dimensión se dibujan donde les toca en la que ves, y el que falta, con "Falta uno: …". Si dos se llaman igual, su nombre lleva la dimensión o, en la misma dimensión, también X y Z.
 - **Atajo por el Nether** (superficie y Nether; en el End no está). En el menú del punto: **Ir por el Nether desde aquí** e **Ir por el Nether hasta aquí**. El panel tiene arriba el resultado y **Guardar los portales** (solo los que faltan, categoría Portal; el aviso trae **Deshacer**); después Desde y Hasta (un marcador de la lista, **X y Z escritas** o la mira para elegir en el mapa, con el nombre del marcador o la estructura elegida), los pasos y **Copiar coordenadas**. El lugar del resultado mide lo mismo antes de tenerlo, para que los campos no se muevan. En la superficie se ven el punto de salida (portal), el destino (punto azul), por dónde sales (portal, "Sales aquí") y la ruta directa punteada con sus bloques. En el Nether, dónde apareces y dónde construyes (portales naranjas) y el camino entre ellos, en línea continua.
 - **Chunk de slimes más cercano** (solo superficie). Desde el menú del punto, escribiendo X y Z o eligiendo un punto. El mapa se centra en el chunk y lo resalta con borde verde aunque la capa de slimes esté apagada; una línea punteada verde va del punto hasta su borde. El panel dice los bloques del chunk, cuánto caminar y hacia dónde, y que los slimes salen debajo de Y 40. Al cerrar, se quita el resaltado.
 - **X y Z se pueden escribir** en los paneles: en bloques de la superficie en el atajo y los slimes, y de la dimensión que ves en los demás. Los campos se llenan solos con lo que se elige. El resultado cambia al dejar de escribir y, si el punto no se ve, el mapa se mueve hasta ahí. Un campo que no es un entero se marca en rojo y el resultado se quita. En el teléfono el panel sube completo mientras se escribe.

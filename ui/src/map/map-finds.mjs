@@ -54,6 +54,9 @@ export function findInside(text, genVersion) {
     .map(({ score: _, ...w }) => ({ ...w, intent: findIntent({ kind: 'structure', ...w }) }));
 }
 
+/** Las palabras con las que findInside() encuentra algo. */
+export const insideWords = () => Object.values(WANTS()).map((w) => `${w.label} ${w.words}`);
+
 /** Lo que se puede abrir por su nombre. `words`: las de su ficha de la Guía. */
 const COMMANDS = perLanguage(() => {
   const wordsOf = (is) => FEATURES().find(is)?.words ?? '';
@@ -70,6 +73,9 @@ const COMMANDS = perLanguage(() => {
     { id: 'spawn', label: t('Centrar en el spawn'), icon: 'spawn', words: wordsOf((f) => f.id === 'spawn'), intent: { type: 'spawn' } },
   ];
 });
+
+/** Los nombres con los que findCommands() encuentra algo. */
+export const commandWords = () => COMMANDS().map((c) => c.label);
 
 /**
  * Herramientas y capas que coinciden con lo escrito.

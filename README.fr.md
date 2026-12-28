@@ -8,7 +8,7 @@ Carte de la graine et carnet de bord pour vos mondes **Minecraft Bedrock**, que 
 
 L'application est en **français, anglais, espagnol et portugais du Brésil**. Elle utilise la langue de votre appareil, et vous pouvez en changer dans *Paramètres*.
 
-![Carte de la graine d'un monde avec ses structures](docs/screenshots/mapa.png)
+![Carte de la graine d'un monde avec ses structures](docs/screenshots/fr/seed-map.png)
 
 C'est gratuit et tout se passe sur votre PC et votre téléphone : pas de compte, pas de serveur, pas de publicité. L'application lit seulement les fichiers du jeu, elle ne les modifie jamais.
 
@@ -48,7 +48,7 @@ Ce que vous notez est enregistré uniquement sur cet iPhone, et le système peut
 
 ### Affiche la carte de votre graine
 
-Les biomes de la Surface, du Nether et de l'End, avec les structures de chaque dimension : villages, temples, igloos, monuments sous-marins, manoirs des bois, portails en ruines, salles d'épreuve, villes antiques, forts, forteresses du Nether, vestiges de bastion, villes de l'End et plus encore. Vous pouvez déplacer la carte, zoomer, aller à des coordonnées ou faire une recherche. Dans *Filtres*, vous choisissez les structures à afficher, vos repères, les chunks à slimes, une **grille avec les coordonnées** et le **relief** : montagnes et vallées ombrées, côtes plus exactes et hauteur approximative sous le curseur.
+Les biomes de la Surface, du Nether et de l'End, avec les structures de chaque dimension : villages, temples, igloos, monuments sous-marins, manoirs des bois, portails en ruines, salles d'épreuve, villes antiques, forts, forteresses du Nether, vestiges de bastion, villes de l'End et plus encore. Vous pouvez déplacer la carte, zoomer, aller à des coordonnées ou faire une recherche. Dans *Filtres*, vous choisissez les structures à afficher, vos repères, les chunks à slimes, une **grille avec les coordonnées** et le **relief** : montagnes et vallées ombrées, côtes plus exactes et hauteur approximative sous le curseur. Enregistrez une combinaison comme **vue**, par exemple seulement les villages ou seulement ce qu'il vous reste, et passez de l'une à l'autre d'un geste.
 
 ### Montre à quoi ressemble vraiment un monde personnalisé
 
@@ -56,25 +56,28 @@ Dans un monde créé avec WorldPainter ou téléchargé sur Internet, la graine 
 
 ### Garde la trace de chaque structure
 
-![Panneau d'un village avec son état et ses notes](docs/screenshots/estructura.png)
+![Panneau d'un village avec son état et ce qu'il y a à l'intérieur](docs/screenshots/fr/structure-details.png)
 
-Touchez une structure et marquez-la comme **trouvée**, **terminée**, **inexistante** ou **déplacée** (avec sa vraie position), puis écrivez une note. Si vous en avez trouvé une que la carte ne montre pas, **ajoutez-la** : elle sera comme les autres. Et si quelque chose vous gêne, une structure ou un repère, marquez-le comme **masqué**. Dans Filtres, vous choisissez les états à afficher : par exemple, seulement ce qu'il vous reste à vérifier.
+Touchez une structure et marquez-la comme **trouvée**, **terminée**, **inexistante** ou **déplacée** (avec sa vraie position), puis écrivez une note. Si vous en avez trouvé une que la carte ne montre pas, **ajoutez-la** : elle sera comme les autres. Et si quelque chose vous gêne, une structure ou un repère, marquez-le comme **masqué**. Si vous en avez vérifié plusieurs, **choisissez-les ensemble** avec un cadre sur la carte et marquez-les d'un coup. Dans Filtres, vous choisissez les états à afficher : par exemple, seulement ce qu'il vous reste à vérifier.
 
 ### Conserve vos propres repères
 
-Votre base, vos réserves, vos portails et vos fermes, avec des notes et ce que vous rangez à chaque endroit. Cherchez un mot, comme « fer », et la carte vous emmène là où vous l'avez rangé. Il y a douze couleurs et vingt icônes, en plus de celles de toutes les structures de la carte.
+Votre base, vos réserves, vos portails et vos fermes, avec des notes et ce que vous rangez à chaque endroit. Cherchez un mot, comme « fer », et la carte vous emmène là où vous l'avez rangé. Il y a douze couleurs et plus de vingt icônes, en plus de celles de toutes les structures de la carte.
 
 Chaque repère peut avoir jusqu'à trois photos : une capture d'écran, une image de votre galerie ou, sur Android, une photo prise sur le moment. L'application garde une copie plus légère, sans sa position, et vous pouvez l'ouvrir en grand.
 
+Vous pouvez aussi dessiner des **zones** : un cercle, un rectangle ou n'importe quelle forme autour de votre ferme ou de votre territoire, ou la portée de quelque chose du jeu, comme une balise. Touchez-en une pour voir sa taille et ce qu'elle contient.
+
 ### Vous aide à vous déplacer
 
-![Raccourci par le Nether tracé sur la carte](docs/screenshots/herramientas.png)
+![Raccourci par le Nether tracé sur la carte](docs/screenshots/fr/nether-shortcut.png)
 
 Les outils sont sur la carte, sous le bouton en forme de clé, et certains aussi avec un clic droit ou un appui long.
 
 - **Le plus proche** : le village, le bosquet de cerisiers ou ce que vous cherchez, avec la distance et la direction.
 - **Où faire ma base** : demandez ce que vous voulez à proximité, comme un village au bord de la mer, et obtenez les meilleurs endroits, avec la distance de chaque chose.
 - **Je suis ici** : entrez votre X et votre Z, choisissez votre destination, et l'outil vous dit la distance et la direction. Dans un monde de votre PC, il lit où vous vous êtes arrêté et où se trouve votre lit. **Je suis mort ici** enregistre l'endroit pour aller récupérer vos affaires.
+- **Fenêtre compagnon (Windows)** : une petite fenêtre qui reste au premier plan, à côté du jeu, avec votre position, une boussole vers votre destination et le nombre de blocs restants. Dans un monde de votre PC, elle peut se mettre à jour chaque fois que le jeu enregistre.
 - **Itinéraire d'exploration** : choisissez plusieurs endroits, ou tout ce qu'il vous reste à vérifier, et obtenez l'ordre qui vous fait marcher le moins.
 - **Mes repères** : tous dans une liste, pour en trouver un ou en modifier plusieurs à la fois.
 - **Raccourci par le Nether** : où construire chaque portail, où vous sortez et combien de blocs vous économisez.
@@ -83,13 +86,13 @@ Les outils sont sur la carte, sous le bouton en forme de clé, et certains aussi
 
 ### Trouve l'outil selon ce qui vous arrive
 
-![Accueil avec sa recherche et sa barre rapide](docs/screenshots/inicio.png)
+![Accueil avec sa recherche et sa barre rapide](docs/screenshots/fr/home.png)
 
 *Accueil* a une recherche qui comprend les situations, comme « je suis mort », ainsi que les coordonnées et les objets. En dessous se trouvent la barre rapide, l'endroit où vous avez laissé la carte et ce qu'il vous reste à terminer. La *Guide* explique pas à pas tout ce que fait l'application, et son bouton *Essayer* ouvre exactement cette fonction.
 
 ### Contient huit guides du jeu
 
-![Guide de minage avec la meilleure hauteur pour le diamant](docs/screenshots/guia-minar.png)
+![Guide de minage avec la meilleure hauteur pour le diamant](docs/screenshots/fr/mining-guide.png)
 
 Ils sont faits pour Bedrock et s'adaptent à la version de votre monde :
 
@@ -104,7 +107,7 @@ Ils sont faits pour Bedrock et s'adaptent à la version de votre monde :
 
 ### Sauvegarde et synchronise vos notes
 
-![Écran des sauvegardes](docs/screenshots/respaldos.png)
+![Écran des sauvegardes](docs/screenshots/fr/backups.png)
 
 - **Sauvegarde automatique (Windows) :** quotidienne par défaut, dans le dossier de votre choix. Si le PC a OneDrive, elle utilise ce dossier. Elle garde les 30 dernières copies, et vous pouvez restaurer n'importe laquelle, y compris sur un autre PC.
 - **Un monde dans un fichier (Windows et web) :** exportez un monde dans un fichier `.atlas.json` et envoyez-le à un ami, qui peut le fusionner avec le sien sans rien perdre.
@@ -123,9 +126,9 @@ Chaque monde reste fixé à la version avec laquelle sa carte est calculée : me
 
 ### Ce que l'application Android et la version web n'ont pas
 
-L'application Android a la même carte, les outils, les repères, les guides et la synchronisation. Les sauvegardes dans un dossier, les photos de la carte, la recherche des mondes de l'appareil, la lecture de la carte réelle d'une copie, les fichiers `.atlas.json` et la mise à jour automatique n'y sont pas.
+L'application Android a la même carte, les outils, les repères, les guides et la synchronisation. Les sauvegardes dans un dossier, les photos de la carte, la fenêtre compagnon, la recherche des mondes de l'appareil, la lecture de la carte réelle d'une copie, les fichiers `.atlas.json` et la mise à jour automatique n'y sont pas.
 
-La version web a la carte, les outils, les repères, les guides et les fichiers `.atlas.json`. Elle n'a pas de synchronisation : elle n'affiche donc pas la carte réelle d'un monde, et elle n'a ni sauvegardes dans un dossier ni photos de la carte.
+La version web a la carte, les outils, les repères, les guides et les fichiers `.atlas.json`. Elle n'a pas de synchronisation : elle n'affiche donc pas la carte réelle d'un monde, et elle n'a ni sauvegardes dans un dossier, ni photos de la carte, ni fenêtre compagnon.
 
 ## Fiabilité de la carte
 

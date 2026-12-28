@@ -1,0 +1,436 @@
+/* Las vistas guardadas del mapa (FilterViews.jsx): el botón junto a «Filtros» con su lista, las fichas de
+   arriba del panel y lo que se ofrece cuando la puesta cambió. Lo demás del panel: map-filters.css.
+   Colores: ui/src/styles/tokens.css. */
+
+/* --- El mosaico ------------------------------------------------------------------------- */
+
+/* Chico: dos por dos, a pixeles enteros (16 px cada dibujo). */
+.map-view-tile {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 16px 16px;
+  grid-auto-rows: 16px;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--map-bg);
+  color: var(--muted);
+}
+.map-view-tile > span {
+  width: 16px;
+  height: 16px;
+  overflow: hidden;
+}
+.map-view-tile:is([data-count='0'], [data-count='1']) {
+  place-content: center;
+  grid-template-columns: 32px;
+  grid-auto-rows: 32px;
+  justify-items: center;
+  align-items: center;
+}
+.map-view-tile[data-count='1'] > span {
+  width: 32px;
+  height: 32px;
+}
+.map-view-tile[data-count='2'] > :last-child {
+  grid-area: 2 / 2;
+}
+
+/* Grande: los pines sobre un pedacito de mapa, igual en los dos temas, como el mapa. */
+.map-view-pic {
+  position: relative;
+  flex: none;
+  display: block;
+  width: 108px;
+  height: 56px;
+  overflow: hidden;
+  background: #0b0f0d;
+}
+.map-view-pic > img {
+  width: 100%;
+  height: 100%;
+}
+.map-view-pins {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+/* Los pines quedan un poco disparejos, como en el mapa. */
+.map-view-pins > :nth-child(2):not(:last-child) {
+  transform: translateY(-5px);
+}
+.map-view-pins > :nth-child(3) {
+  transform: translateY(3px);
+}
+.map-view-statuses {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  display: flex;
+  gap: 2px;
+}
+
+.map-view-text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.map-view-name {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.map-view-meta {
+  min-height: 1.35em;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+/* --- Junto a «Filtros» --------------------------------------------------------------------- */
+
+.map-view-switch {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: var(--control-h);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px 0 6px;
+  border: 0;
+  border-left: 1px solid var(--overlay-line);
+  border-radius: 0 999px 999px 0;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 600;
+}
+.map-view-switch > svg {
+  flex: none;
+  color: var(--muted);
+}
+.map-view-switch:hover,
+.map-view-switch[aria-expanded='true'] {
+  background: var(--hover);
+}
+.map-view-switch-name {
+  min-width: 0;
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-view-switch-name:first-of-type {
+  padding-left: 8px;
+}
+.map-view-tag {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--warn-line);
+  background: var(--warn-bg);
+  color: var(--warn-text);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* La lista de vistas: con muchas se desplaza, y «Guardar esta vista» queda a la mano. */
+.map-views-menu {
+  display: flex;
+  flex-direction: column;
+  width: min(300px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  box-sizing: border-box;
+}
+.map-views-menu-list {
+  flex: 0 1 auto;
+  max-height: min(440px, 58vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.map-views-menu p {
+  margin: 0;
+  padding: 8px 10px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.map-views-menu [role='menuitemradio'] {
+  gap: 12px;
+  padding: 7px 12px 7px 8px;
+}
+.map-views-menu [aria-checked='true'] {
+  background: var(--hover);
+}
+.map-views-menu .map-view-name {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.map-views-menu .map-view-meta {
+  font-size: 12px;
+}
+.map-view-meta[data-changed] {
+  color: var(--warn-text);
+}
+.map-views-menu [data-off] .map-view-tile {
+  opacity: 0.5;
+  filter: grayscale(0.7);
+}
+
+/* --- Las fichas de arriba del panel ------------------------------------------------------------ */
+
+.map-views {
+  /* Llega hasta las orillas del panel: se nota que sigue. */
+  position: relative;
+  flex: none;
+  display: flex;
+  gap: 8px;
+  margin: 0 calc(-1 * var(--pad));
+  padding: 4px var(--pad) 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-padding: 0 var(--pad);
+  scrollbar-color: auto; /* la del panel se hereda y le gana a la de abajo */
+}
+/* Con ratón hace falta la barra para llegar a las demás; delgada y sin flechas. */
+.map-views::-webkit-scrollbar {
+  height: 6px;
+}
+.map-views::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: var(--overlay-line);
+}
+@media (pointer: coarse) {
+  .map-views::-webkit-scrollbar {
+    display: none;
+  }
+}
+.map-view,
+.map-view-new {
+  flex: none;
+  box-sizing: border-box;
+  border-radius: var(--radius);
+}
+.map-view {
+  position: relative;
+  width: 110px;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  transition: border-color 0.12s, transform 0.12s;
+}
+.map-view:hover {
+  border-color: var(--muted);
+}
+.map-view-pick {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.map-view-pick .map-view-text {
+  padding: 6px 8px 7px;
+  justify-content: space-between;
+}
+/* Dos renglones, y lo demás se corta: el nombre completo sale al pasar el puntero y en la lista. */
+.map-view-pick .map-view-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+/* El foco va alrededor de la ficha: adentro lo cortaría su orilla. */
+.map-view:has(> .map-view-pick:focus-visible) {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+.map-view > .map-view-pick:focus-visible,
+.map-view > .map-view-more:focus-visible {
+  outline: none;
+}
+.map-view[data-on] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.map-view[data-changed] {
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 10%, var(--panel));
+  box-shadow: 0 0 0 1px var(--warn);
+}
+.map-view[data-changed] .map-view-meta {
+  color: var(--warn-text);
+  font-weight: 600;
+}
+.map-view[data-off] .map-view-pic {
+  filter: grayscale(0.8) brightness(0.7);
+}
+.map-view-check {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.map-view[data-changed] .map-view-check {
+  background: var(--warn);
+  color: #2a1f08;
+}
+/* A la derecha del nombre. 44 px para el dedo; se ve de 24. */
+.map-view-more {
+  position: absolute;
+  right: 0;
+  top: 48px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-content: center end;
+  padding: 0 5px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+}
+.map-view-more > span {
+  width: 24px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+}
+.map-view-more:hover > span,
+.map-view-more[aria-expanded='true'] > span {
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+  color: var(--text);
+}
+.map-view-more:focus-visible > span {
+  outline: 2px solid var(--info);
+}
+.map-view[data-own] .map-view-name {
+  padding-right: 20px;
+}
+.map-view-new {
+  width: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 6px;
+  border: 1px dashed var(--field-line);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+}
+.map-view-new:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Teléfono acostado: sin el dibujo, para que abajo se vean las estructuras. */
+@container map-area (max-height: 320px) {
+  .map-view-pic {
+    display: none;
+  }
+  .map-view-pick .map-view-text {
+    min-height: 60px;
+  }
+  .map-view-more {
+    top: 0;
+  }
+  .map-view-new {
+    flex-direction: row;
+  }
+}
+
+/* --- La vista puesta cambió ------------------------------------------------------------------------ */
+
+.map-view-changed {
+  position: sticky;
+  z-index: 2;
+  bottom: calc(-1 * var(--pad));
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 calc(-1 * var(--pad)) calc(-1 * var(--pad));
+  padding: 10px var(--pad) 12px;
+  border-top: 1px solid var(--warn-line);
+  background: var(--panel);
+  box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.28);
+}
+.map-view-changed > span {
+  flex: 1 0 100%;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.map-view-changed > button {
+  flex: 1 1 auto;
+  padding: 0 12px;
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .map-view-changed {
+    animation: map-view-changed 0.18s ease-out;
+  }
+  .map-view:active {
+    transform: scale(0.98);
+  }
+}
+@keyframes map-view-changed {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* --- El diálogo del nombre --------------------------------------------------------------------------- */
+
+.map-view-naming {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+.map-view-naming > .field {
+  flex: 1;
+  min-width: 0;
+}
+.map-view-naming > .map-view-pic {
+  margin-top: 24px;
+  border-radius: var(--radius);
+}
+@media (max-width: 479px) {
+  .map-view-naming {
+    flex-direction: column;
+  }
+  .map-view-naming > .field {
+    width: 100%;
+  }
+  .map-view-naming > .map-view-pic {
+    margin: 0;
+  }
+}

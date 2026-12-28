@@ -7,7 +7,7 @@
 //   { format: 1, app: { version }, exportedAt,
 //     world: { name, seed, platform, gameVersion, genVersion, isCustomMap },
 //     marks: [{ dim, type, predX, predZ, status, realX, realY, realZ, note, hidden, added, genVersion, updatedAt }],
-//     markers: [{ id, dim, category, name, x, y, z, color, icon, note, contents, hidden, photos, photosAt, createdAt, updatedAt }],
+//     markers: [{ id, dim, category, name, x, y, z, color, icon, note, contents, hidden, photos, photosAt, area, createdAt, updatedAt }],
 //     snapshots: [{ dim, genVersion, x0, z0, x1, z1, scale, createdAt, png }],   ← png en base64
 //     photos: [{ id, data }] }   ← las imágenes de los marcadores, en base64 (ADR 0036)
 //
@@ -15,6 +15,8 @@
 // toca las fotos que ya hay. `added` solo va en las estructuras que agregó el usuario (ADR 0037): las versiones de
 // antes lo ignoran y las muestran como marcas huérfanas. Lo oculto va en `hidden`: el estado de una estructura oculta
 // se escribe "unchecked" (`markStatus`), porque esas versiones rechazan el archivo entero si traen un estado que no conocen.
+// `area` es lo que abarca un marcador (ADR 0038), o null si no abarca nada. Si falta, o si trae una forma que no se entiende,
+// no se sabe: se queda la que ya había.
 //
 // El formato 2 es igual y además trae plataformas que el 1 no conocía (PlayStation, Switch, teléfono).
 // Solo se usa cuando hace falta (`platformFileFormat`).
@@ -25,6 +27,7 @@
 import { DIMENSIONS, MARKER_CATEGORIES, PLATFORMS, STRUCTURE_STATUS, WORLD_FILE_EXTENSION, WORLD_FILE_FORMAT, platformFileFormat } from '../api/contract.mjs';
 import { MAX_SNAPSHOT_BYTES } from '../db/snapshots.mjs';
 import { isPhotoId, photoBytes, readPhotos } from '../photos/format.mjs';
+import { cleanArea, fileArea } from '../zones/area.mjs';
 import { bool, gameVersionText, genVersionText, int, oneOf, optionalInt, optionalText, requiredText } from '../db/validate.mjs';
 import { perLanguage, t } from '../i18n/index.mjs';
 
@@ -53,8 +56,8 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
  * @property {string} genVersion
  * @property {boolean} isCustomMap
  *
- * @typedef {Omit<Marker, 'worldId'|'hidden'> & { hidden?: boolean, photosAt?: string|null, photosUnread?: true }} WorldFileMarker
- *   hidden: sin él, no se sabe.
+ * @typedef {Omit<Marker, 'worldId'|'hidden'|'area'> & { hidden?: boolean, area?: Marker['area'], photosAt?: string|null, photosUnread?: true }} WorldFileMarker
+ *   hidden, area: sin él, no se sabe.
  *   photosAt: cuándo se cambiaron sus fotos; null si nunca tuvo, o si el archivo no las lleva.
  *
  * @typedef {object} WorldFileSnapshot
@@ -138,6 +141,7 @@ export function buildWorldFile({ appVersion, exportedAt, world, marks, markers, 
       contents: m.contents ?? null,
       hidden: Boolean(m.hidden),
       ...(photos && m.photosAt != null && { photos: m.photos ?? [], photosAt: m.photosAt }),
+      ...(m.area !== undefined && { area: cleanArea(m.area) }),
       createdAt: m.createdAt,
       updatedAt: m.updatedAt,
     })),
@@ -301,6 +305,7 @@ export function parseMarker(m) {
     contents: optionalText(m.contents, t('Contenido')),
     ...(m.hidden != null && { hidden: bool(m.hidden, t('Oculto')) }), // sin él, lo escribió una versión que no lo conoce
     ...readPhotos(m.photos, m.photosAt, (at) => isoText(at, 'photosAt')),
+    ...fileArea(m.area),
     createdAt: isoText(m.createdAt, t('Fecha de creación')),
     updatedAt: isoText(m.updatedAt, t('Fecha de cambio')),
   };
@@ -461,7 +466,9 @@ export function importedWorldName(name, existingNames, max = 100) {
  *   es de otro mundo de esta base, se usa `deriveMarkerId(id, worldId)`. Si el mundo ya tiene el
  *   derivado (lo importó así, o la sincronización le cambió el id), ese es el marcador.
  *   Sus fotos llevan su propia fecha (`photosAt`): se quedan las que se cambiaron al último, aunque lo demás sea
- *   más viejo. Un archivo que no dice nada de fotos no quita las que hay.
+ *   más viejo. Un archivo que no dice nada de fotos no quita las que hay, y uno que no dice qué área tiene, tampoco.
+ *   Si aquí no se sabe el área (el marcador llegó con una versión que no la conocía), se toma la del archivo
+ *   aunque sea de la misma fecha.
  * - Fotos: se agregan salvo que ya haya una igual (`snapshotKeyOf`).
  *
  * Con fechas iguales gana lo que ya está. Importar el mismo archivo dos veces no cambia nada.
@@ -470,7 +477,7 @@ export function importedWorldName(name, existingNames, max = 100) {
  * @param {{
  *   worldId: string,
  *   marks: Array<{ dim: string, type: string, predX: number, predZ: number, added?: boolean|number, updatedAt: string }>,
- *   markers: Array<{ id: string, updatedAt: string, hidden?: boolean, photos?: import('../api/contract.mjs').MarkerPhoto[], photosAt?: string|null }>,
+ *   markers: Array<{ id: string, updatedAt: string, hidden?: boolean, area?: Marker['area'], photos?: import('../api/contract.mjs').MarkerPhoto[], photosAt?: string|null }>,
  *   snapshots: Array<{ dim: string, genVersion: string, x0: number, z0: number, x1: number, z1: number, createdAt: string }>,
  *   markerOwner: (id: string) => string|null,   mundo dueño de ese id en la base (también si ahí se borró), o null si está libre
  *   aliases?: string[],                         otros ids del mundo en otros dispositivos (sincronización)
@@ -480,7 +487,7 @@ export function importedWorldName(name, existingNames, max = 100) {
 export function planImport(file, { worldId, marks, markers, snapshots, markerOwner, aliases = [], newId }) {
   const plan = {
     marks: { insert: /** @type {StructureMark[]} */ ([]), update: /** @type {StructureMark[]} */ ([]) },
-    markers: { insert: /** @type {WorldFileMarker[]} */ ([]), update: /** @type {WorldFileMarker[]} */ ([]), photos: /** @type {Array<{ id: string } & MarkerPhotos>} */ ([]) },
+    markers: { insert: /** @type {WorldFileMarker[]} */ ([]), update: /** @type {WorldFileMarker[]} */ ([]), photos: /** @type {Array<{ id: string } & MarkerPhotos>} */ ([]), areas: /** @type {Array<{ id: string, area: NonNullable<Marker['area']> }>} */ ([]) },
     snapshots: { insert: /** @type {WorldFileSnapshot[]} */ ([]) },
   };
 
@@ -508,8 +515,14 @@ export function planImport(file, { worldId, marks, markers, snapshots, markerOwn
     }
     const newPhotos = m.photosAt != null && (current.photosAt == null || isNewer(m.photosAt, current.photosAt));
     const { photos = [], photosAt = null } = newPhotos ? m : current;
-    if (isNewer(m.updatedAt, current.updatedAt)) plan.markers.update.push({ ...incoming, hidden: m.hidden ?? Boolean(current.hidden), photos, photosAt });
-    else if (newPhotos) plan.markers.photos.push({ id, photos, photosAt });
+    const area = m.area === undefined ? current.area : m.area;
+    if (isNewer(m.updatedAt, current.updatedAt)) {
+      plan.markers.update.push({ ...incoming, hidden: m.hidden ?? Boolean(current.hidden), photos, photosAt, ...(area !== undefined && { area }) });
+    }
+    else {
+      if (newPhotos) plan.markers.photos.push({ id, photos, photosAt });
+      if (current.area === undefined && m.area) plan.markers.areas.push({ id, area: m.area });
+    }
   }
 
   const snapshotKeys = new Set(snapshots.map(snapshotKeyOf));

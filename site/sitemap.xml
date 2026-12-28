@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!-- Al cambiar el texto o las imágenes de una página, pon aquí la fecha. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://unkn0wndx.github.io/bedrock-atlas/</loc></url>
-  <url><loc>https://unkn0wndx.github.io/bedrock-atlas/es/</loc></url>
-  <url><loc>https://unkn0wndx.github.io/bedrock-atlas/privacy/</loc></url>
-  <url><loc>https://unkn0wndx.github.io/bedrock-atlas/es/privacidad/</loc></url>
+  <url><loc>https://unkn0wndx.github.io/bedrock-atlas/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://unkn0wndx.github.io/bedrock-atlas/es/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://unkn0wndx.github.io/bedrock-atlas/privacy/</loc><lastmod>2026-12-28</lastmod></url>
+  <url><loc>https://unkn0wndx.github.io/bedrock-atlas/es/privacidad/</loc><lastmod>2026-12-28</lastmod></url>
 </urlset>

@@ -224,6 +224,12 @@ CREATE TRIGGER structure_mark_changed_au AFTER UPDATE ON structure_mark BEGIN ${
 ALTER TABLE marker ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1));
 `;
 
+// El área de los marcadores que son una zona (ADR 0038), en JSON (MarkerArea del contrato). `null`, en JSON, es que
+// no tiene; NULL es que no se sabe: así quedan los de antes, que pudieron llegar de un dispositivo que sí la conoce.
+const V8 = `
+ALTER TABLE marker ADD COLUMN area TEXT;
+`;
+
 /**
  * @typedef {{ version: number, name: string, up: (db: any) => void }} Migration
  * @type {readonly Migration[]}
@@ -236,6 +242,7 @@ export const MIGRATIONS = Object.freeze([
   { version: 5, name: 'El mapa real de cada mundo', up: (db) => db.exec(V5) },
   { version: 6, name: 'Fotos en los marcadores', up: (db) => db.exec(V6) },
   { version: 7, name: 'Estructuras agregadas y lo oculto', up: (db) => db.exec(V7) },
+  { version: 8, name: 'Zonas: marcadores con área', up: (db) => db.exec(V8) },
 ]);
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

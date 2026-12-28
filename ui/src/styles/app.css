@@ -1295,6 +1295,11 @@ textarea,
   padding: 14px 18px;
 }
 
+/* Un interruptor va siempre a la derecha de su texto; una lista o un botón, abajo si no caben. */
+.setting-row:has(> .switch) {
+  flex-wrap: nowrap;
+}
+
 .setting-row + .setting-row {
   border-top: 1px solid var(--line);
 }
@@ -1338,6 +1343,12 @@ textarea,
 
 .settings-notice {
   margin: 0 18px 16px;
+}
+
+.settings-newer {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
 }
 
 /* Sincronización (Ajustes) */
@@ -2087,10 +2098,11 @@ textarea,
     overflow: visible;
   }
 
-  /* Cada botón mide según su palabra: «Sauvegardes» necesita más lugar que «Carte». */
+  /* Cada botón mide según su palabra: «Configurações» necesita más lugar que «Mapa». Ninguno mide menos
+     que su palabra más larga: si falta lugar, «Mis mundos» pasa a dos renglones. */
   .nav-list > li {
     flex: 1 1 auto;
-    min-width: 0;
+    min-width: min-content;
   }
 
   .nav-link {
@@ -2101,12 +2113,12 @@ textarea,
     justify-content: center;
     gap: 7px; /* el ícono sobresale 4 px de su lugar */
     padding: 6px 2px;
-    font-size: 12px;
+    /* Con la letra grande del sistema crece hasta 1.25 veces: es lo que cabe con cinco nombres en 320 px. */
+    font-size: calc(12px * min(var(--text-scale, 1), 1.25) / var(--text-scale, 1));
     line-height: 1.2;
     text-align: center;
-    white-space: normal; /* con la letra grande del sistema, «Mis mundos» pasa a dos renglones */
-    overflow-wrap: anywhere;
-    hyphens: auto;
+    white-space: normal;
+    hyphens: manual;
     overflow: hidden;
   }
 
@@ -2190,6 +2202,6 @@ textarea,
 
   .nav-link {
     min-height: 54px;
-    font-size: 11px;
+    font-size: calc(11px * min(var(--text-scale, 1), 1.2) / var(--text-scale, 1));
   }
 }

@@ -250,3 +250,36 @@ test('un cambio hecho después de recibir datos de un reloj adelantado queda má
   syncInto(ahead, here);
   assert.deepEqual([here, ahead].map((d) => d.repos.worlds.list().length), [0, 0]);
 });
+
+test('las zonas viajan entre dos bases; una versión anterior la mueve sin borrarla, y una forma rara no se pierde', () => {
+  const pc = open('2026-12-22T12:00:00.000Z');
+  const phone = open('2026-12-22T13:00:00.000Z');
+  const area = { shape: 'polygon', points: [[-8, -8], [8, -8], [0, 9]] };
+  const w = pc.repos.worlds.add({ name: 'Mundo de prueba', seed: '4242', platform: 'pc', genVersion: '1.21.60' });
+  const zone = pc.repos.markers.create(w.id, { dim: 'overworld', category: 'farm', name: 'Granja', x: 100, z: 100, area });
+  const plain = pc.repos.markers.create(w.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 0, z: 0 });
+  syncInto(phone, pc);
+  assert.deepEqual(phone.repos.markers.list(w.id), pc.repos.markers.list(w.id));
+  assert.deepEqual([syncInto(phone, pc).hasWork, syncInto(pc, phone).hasWork], [false, false]);
+
+  // Así publica una versión anterior: mueve el marcador y no dice nada del área.
+  const old = pc.repos.sync.exportState();
+  old.markers = old.markers.map(({ area: _, ...m }) => (m.id === zone.id ? { ...m, x: 500, updatedAt: '2026-12-22T20:00:00.000Z' } : m));
+  const from = (state) => phone.repos.sync.applyPlan(planSync({ local: phone.repos.sync.exportState(), remotes: [{ deviceId: DEVICES[1], state }], now: phone.at() }));
+  from(old);
+  assert.deepEqual([phone.repos.markers.get(zone.id).x, phone.repos.markers.get(zone.id).area], [500, area]);
+
+  // Quitarla sí llega.
+  phone.repos.markers.update(zone.id, { area: null });
+  syncInto(pc, phone);
+  assert.deepEqual([pc.repos.markers.get(zone.id).area, pc.repos.markers.get(zone.id).x], [null, 500]);
+
+  // Una forma que esta versión no conoce, en un marcador que aquí no estaba: se guarda sin decir que no tiene área.
+  const newer = JSON.parse(serializeSyncFile(buildSyncFile({ appVersion: '9.0.0', device: { id: DEVICES[1], name: 'X' }, writtenAt: '2026-12-22T21:00:00.000Z', state: pc.repos.sync.exportState() })));
+  Object.assign(newer.markers.find((m) => m.id === plain.id), { id: 'estrella', name: 'Estrella', area: { shape: 'star', arms: 5 } });
+  from(parseSyncFile(JSON.stringify(newer)).state);
+  assert.equal(phone.repos.markers.get('estrella').area, null);
+  phone.repos.markers.update('estrella', { name: 'Con otro nombre' });
+  const sent = published(phone.repos, DEVICES[0]).markers.find((m) => m.id === 'estrella');
+  assert.deepEqual([sent.name, 'area' in sent], ['Con otro nombre', false], 'el dispositivo que la dibujó se la queda');
+});

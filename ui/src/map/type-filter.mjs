@@ -76,20 +76,19 @@ export function serializeTypeChoices(choices) {
   return JSON.stringify(withoutUnreliable(choices));
 }
 
+/** De algo que se guardó, solo las elecciones que se entienden. @returns {Record<string, boolean>} */
+export function readChoices(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+  return Object.fromEntries(Object.entries(data).filter(([type, v]) => TYPE_NAME.test(type) && typeof v === 'boolean'));
+}
+
 /** Lee las elecciones guardadas. Sin nada guardado (o con basura) quedan los valores por defecto. */
 export function parseTypeChoices(text) {
-  let data;
   try {
-    data = JSON.parse(text ?? '{}');
+    return withoutUnreliable(readChoices(JSON.parse(text ?? '{}')));
   } catch {
     return {};
   }
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
-  const out = {};
-  for (const [type, v] of Object.entries(data)) {
-    if (TYPE_NAME.test(type) && typeof v === 'boolean' && !isUnreliable(type)) out[type] = v;
-  }
-  return out;
 }
 
 /** Lee las capas extra guardadas; lo que falte o no sea sí/no queda con su valor por defecto. */

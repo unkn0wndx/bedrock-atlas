@@ -150,3 +150,28 @@ test('una plataforma que las versiones viejas no conocen sube el formato, para q
   assert.equal(JSON.parse(text).format, 2);
   assert.equal(parseSyncFile(text).state.worlds[0].platform, 'playstation');
 });
+
+test('el área de un marcador va en el archivo; sin ella, o si no se entiende, lo demás se lee igual', () => {
+  const area = { shape: 'polygon', points: [[-8, -8], [8, -8], [0, 9]] };
+  const state = sampleState();
+  state.markers[0].area = { points: area.points, extra: 1, shape: 'polygon' };
+  const file = build(state);
+  const raw = JSON.parse(serializeSyncFile(file));
+  assert.equal(raw.format, 1, 'las versiones de antes lo leen y la ignoran');
+  assert.deepEqual(raw.markers[0].area, area);
+  assert.deepEqual(parseSyncFile(JSON.stringify(raw)).state, file.state);
+  assert.notEqual(syncFileDataKey(file), syncFileDataKey(build()));
+  state.markers[0].area = null;
+  assert.equal(JSON.parse(serializeSyncFile(build(state))).markers[0].area, null);
+
+  const readWith = (value) => {
+    const markers = [{ ...raw.markers[0], area: value }];
+    const [m] = parseSyncFile(JSON.stringify({ ...raw, markers })).state.markers;
+    assert.equal(m.name, 'Portal');
+    return m;
+  };
+  assert.equal(readWith(null).area, null);
+  for (const unknown of [undefined, { shape: 'star' }, 'texto', { shape: 'circle', r: 1e9 }, { shape: 'polygon', points: [[0, 0]] }]) {
+    assert.equal('area' in readWith(unknown), false, JSON.stringify(unknown));
+  }
+});

@@ -1,0 +1,1036 @@
+/* La ventana compañera (co-): un tablero como los del juego, con marcos de pixeles. Tres tamaños, según lo
+   que mide (data-layout): full, compact y mini. Los colores que no están en tokens.css son de este tablero:
+   el bisel, las ranuras, los ejes y la barra de experiencia. */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.co {
+  --co-face: #1a211e;       /* el tablero */
+  --co-lit: #3b4842;        /* el filo con luz */
+  --co-dark: #0a0e0c;       /* el filo en sombra */
+  --co-slot: #0e1311;       /* adentro de una ranura */
+  --co-digit: #ffffff;
+  --co-digit-shadow: #333d38;
+  --co-grain: rgba(255, 255, 255, 0.022);
+  --co-x: #ff8a7a;
+  --co-y: #8be08f;
+  --co-z: #8ab8ff;
+  --co-bar: #7be24a;
+  --co-bar-lit: #c4ff8f;
+  --co-bar-dark: #3f8a22;
+  --co-gold: #ffd257;
+  --co-tone: var(--accent);
+  --co-pad: 10px;
+
+  position: relative;
+  box-sizing: border-box;
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  max-width: 560px;
+  max-height: 760px;
+  padding: var(--co-pad);
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.3;
+  /* El bisel de los tableros del juego: borde negro, luz arriba a la izquierda y sombra al otro lado. */
+  background:
+    repeating-linear-gradient(90deg, var(--co-grain) 0 3px, transparent 3px 9px),
+    repeating-linear-gradient(0deg, var(--co-grain) 0 3px, transparent 3px 12px),
+    linear-gradient(180deg, color-mix(in srgb, var(--co-tone) 9%, transparent), transparent 46%),
+    var(--co-face);
+  box-shadow:
+    inset 0 0 0 2px #000,
+    inset 4px 4px 0 var(--co-lit),
+    inset -4px -4px 0 var(--co-dark);
+  user-select: none;
+  /* Se arrastra de cualquier lugar vacío. */
+  -webkit-app-region: drag;
+}
+
+[data-theme='light'] .co {
+  --co-face: #d5dcd8;
+  --co-lit: #ffffff;
+  --co-dark: #8b9791;
+  --co-slot: #f4f7f5;
+  --co-digit: #16201b;
+  --co-digit-shadow: #c3cec8;
+  --co-grain: rgba(0, 0, 0, 0.02);
+  --co-x: #b42318;
+  --co-y: #17704a;
+  --co-z: #2256b0;
+  --co-bar: #58b52b;
+  --co-bar-lit: #9be36c;
+  --co-bar-dark: #2f6f15;
+  --co-gold: #e0a92e;
+  --co-tone: #0f6338;       /* más oscuro que --accent: aquí el fondo no es blanco */
+  --muted: #4b5952;
+  --field-line: #5f6e66;
+}
+
+.co[data-dim='nether'] {
+  --co-tone: var(--nether);
+}
+
+.co[data-dim='end'] {
+  --co-tone: #b79ae8;
+}
+
+[data-theme='light'] .co[data-dim='nether'] {
+  --co-tone: #973716;
+}
+
+[data-theme='light'] .co[data-dim='end'] {
+  --co-tone: #5b3fa0;
+}
+
+.co :is(h1, h2, p, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.co :is(button, input, label) {
+  -webkit-app-region: no-drag;
+  font: inherit;
+  color: inherit;
+}
+
+.co button {
+  cursor: pointer;
+}
+
+.co :is(button, input):focus-visible,
+.co-dim:has(:focus-visible) {
+  outline: 2px solid var(--info);
+  outline-offset: 1px;
+}
+
+.co *,
+.co *::before,
+.co *::after {
+  box-sizing: border-box;
+}
+
+.co-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- arriba: el mundo ---------- */
+
+.co-head {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  height: 20px;
+}
+
+.co-head h1 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.co-dim-now {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---------- los controles ---------- */
+
+.co-controls {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  background: var(--co-face);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.co:hover .co-controls,
+[data-pointer] .co-controls,
+.co-controls:focus-within,
+.co-controls[data-open] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Un botón de los del juego: con bisel, y hundido al apretarlo. */
+.co-btn,
+.co-go,
+.co-text-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--co-lit) 55%, var(--co-face));
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 2px 2px 0 color-mix(in srgb, #fff 18%, var(--co-lit)),
+    inset -2px -2px 0 color-mix(in srgb, #000 30%, var(--co-lit));
+}
+
+.co-btn:hover,
+.co-text-btn:hover {
+  background: color-mix(in srgb, var(--co-tone) 30%, var(--co-face));
+}
+
+:is(.co-btn, .co-go, .co-text-btn):active {
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 2px 2px 0 color-mix(in srgb, #000 30%, var(--co-lit));
+}
+
+.co-text-btn {
+  padding: 0 9px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Mientras se cambia la opacidad, ocupan todo el renglón. */
+.co-controls[data-open] {
+  left: 6px;
+}
+
+.co-fade {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 4px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.co-fade input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+}
+
+.co-fade input::-webkit-slider-runnable-track {
+  height: 8px;
+  background: var(--co-slot);
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 2px 2px 0 var(--co-dark);
+}
+
+.co-fade input::-webkit-slider-thumb {
+  width: 10px;
+  height: 20px;
+  margin-top: -6px;
+  background: var(--co-tone);
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 2px 2px 0 rgba(255, 255, 255, 0.45),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.3);
+  appearance: none;
+}
+
+/* ---------- la brújula sobre el paisaje ---------- */
+
+.co-view {
+  grid-area: view;
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 3px;
+  overflow: hidden;
+  background: var(--co-slot);
+}
+
+/* El marco hundido va encima del paisaje. */
+.co-view::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 3px 3px 0 var(--co-dark),
+    inset -3px -3px 0 var(--co-lit);
+  pointer-events: none;
+}
+
+.co-scene,
+.co-compass {
+  image-rendering: pixelated;
+}
+
+.co-scene {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+}
+
+.co-compass {
+  position: relative;
+}
+
+.co-there {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* Orbes de experiencia: suben una vez y se apagan. */
+.co-there i {
+  --a: calc(var(--i) * 30deg);
+  position: absolute;
+  top: calc(50% - 4px);
+  left: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  background: var(--co-bar-lit);
+  box-shadow:
+    0 0 0 2px var(--co-bar),
+    0 0 0 3px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  animation: co-orb 1.5s steps(14) calc(var(--i) * 45ms) 1 both;
+}
+
+.co-there i:nth-of-type(3n) {
+  background: #fff6c9;
+  box-shadow:
+    0 0 0 2px var(--co-gold),
+    0 0 0 3px rgba(0, 0, 0, 0.5);
+}
+
+@keyframes co-orb {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-18px) rotate(calc(-1 * var(--a))) scale(0.4);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-96px) rotate(calc(-1 * var(--a))) scale(1);
+  }
+}
+
+/* ---------- a dónde vas ---------- */
+
+.co-goal {
+  grid-area: goal;
+  min-width: 0;
+}
+
+.co-goal-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.co-goal-name strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.co-num {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+}
+
+.co-num svg {
+  display: block;
+}
+
+.co-num-face {
+  fill: var(--co-digit);
+}
+
+.co-num-shadow {
+  fill: var(--co-digit-shadow);
+}
+
+.co-far {
+  display: flex;
+  align-items: flex-end;
+  gap: 7px;
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.co-head-to {
+  font-weight: 700;
+  color: var(--co-tone);
+}
+
+.co-degrees {
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.co-time {
+  color: var(--muted);
+}
+
+.co-arrived {
+  color: var(--co-gold);
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.1;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.55);
+}
+
+[data-theme='light'] .co-arrived {
+  color: var(--text);
+  text-shadow: 2px 2px 0 var(--co-gold);
+}
+
+.co-there-text {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  min-height: 44px;
+}
+
+.co-cross {
+  padding: 4px 0 2px;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+/* ---------- cuánto llevas ---------- */
+
+.co-bar {
+  grid-area: bar;
+  position: relative;
+  height: 10px;
+  padding: 2px;
+  background: var(--co-slot);
+  box-shadow: inset 0 0 0 1px #000;
+}
+
+.co-bar span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  background: linear-gradient(180deg, var(--co-bar-lit) 0 2px, var(--co-bar) 2px 4px, var(--co-bar-dark) 4px);
+  transition: width 0.9s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+/* Las muescas de la barra de experiencia. */
+.co-bar::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 18 - 2px), rgba(0, 0, 0, 0.6) calc(100% / 18 - 2px) calc(100% / 18));
+}
+
+.co[data-stage='arrived'] .co-bar span {
+  background: linear-gradient(180deg, #fff6c9 0 2px, var(--co-gold) 2px 4px, #a8741a 4px);
+}
+
+/* ---------- las coordenadas ---------- */
+
+.co-coords {
+  grid-area: coords;
+  display: grid;
+  grid-template-columns: 1.3fr 0.95fr 1.3fr;
+  gap: 5px;
+  min-width: 0;
+}
+
+.co-coords[data-flat] {
+  grid-template-columns: 1fr 1fr;
+}
+
+.co-coord {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  min-width: 0;
+  height: 54px;
+  padding: 10px 6px 3px;
+  background: var(--co-slot);
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 3px 3px 0 var(--co-dark),
+    inset -3px -3px 0 var(--co-lit);
+}
+
+.co-axis {
+  position: absolute;
+  top: 5px;
+  left: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.co-coord[data-axis='X'] .co-axis {
+  color: var(--co-x);
+}
+.co-coord[data-axis='Y'] .co-axis {
+  color: var(--co-y);
+}
+.co-coord[data-axis='Z'] .co-axis {
+  color: var(--co-z);
+}
+
+.co[data-roomy] .co-coord {
+  height: 70px;
+}
+
+.co-nothing {
+  color: var(--muted);
+}
+
+.co-until {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.co-until .pixel-glyph {
+  color: var(--co-tone);
+  width: 9px;
+  height: 9px;
+}
+
+/* Lo de las esquinas del paisaje: el mismo lugar en la otra dimensión, y los grados. */
+.co .co-corner {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 5px;
+  background: color-mix(in srgb, var(--co-slot) 88%, transparent);
+  box-shadow: inset 0 0 0 1px #000;
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.co .co-corner-right {
+  right: 8px;
+  left: auto;
+  color: var(--text);
+  font-size: 12px;
+}
+
+/* ---------- a dónde ir ---------- */
+
+.co-places {
+  grid-area: goal;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+}
+
+.co-places h2 {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.co-places ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.co-place {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  background: var(--co-slot);
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 2px 2px 0 var(--co-dark),
+    inset -2px -2px 0 var(--co-lit);
+  text-align: left;
+}
+
+.co-place:hover {
+  background: color-mix(in srgb, var(--co-tone) 22%, var(--co-slot));
+}
+
+.co-place-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.co-place-far {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.co-note {
+  color: var(--text-2);
+}
+
+/* ---------- abajo: la partida, o escribir dónde estás ---------- */
+
+.co-foot {
+  grid-area: foot;
+  min-width: 0;
+}
+
+.co-follow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+}
+
+.co-follow p {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.co-saved {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Una palanca: la perilla de pixeles se corre al prenderla. */
+.co-switch {
+  flex: none;
+  width: 44px;
+  height: 24px;
+  padding: 3px;
+  border: 0;
+  background: var(--co-slot);
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 3px 3px 0 var(--co-dark);
+}
+
+.co-switch span {
+  display: block;
+  width: 18px;
+  height: 18px;
+  background: color-mix(in srgb, var(--muted) 60%, var(--co-face));
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 2px 2px 0 rgba(255, 255, 255, 0.4),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.3);
+  transition: transform 0.12s steps(4);
+}
+
+.co-switch[aria-checked='true'] {
+  background: var(--co-bar-dark);
+}
+
+.co-switch[aria-checked='true'] span {
+  background: var(--co-bar);
+  transform: translateX(20px);
+}
+
+.co-form {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr auto auto;
+  align-items: center;
+  gap: 5px;
+}
+
+.co-dims {
+  display: flex;
+}
+
+.co-dim {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 34px;
+  background: var(--co-slot);
+  box-shadow: inset 0 0 0 1px #000;
+  cursor: pointer;
+}
+
+.co-dim + .co-dim {
+  margin-left: -1px;
+}
+
+.co-dim > .pixel-image {
+  opacity: 0.45;
+}
+
+/* La elegida, con marco claro, como la ranura que tienes en la mano. */
+.co-dim:has(:checked) {
+  z-index: 1;
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 0 0 0 3px var(--text);
+}
+
+.co-dim:has(:checked) > .pixel-image {
+  opacity: 1;
+}
+
+.co-field {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.co-field span {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  font-weight: 800;
+  font-size: 11px;
+  line-height: 34px;
+  pointer-events: none;
+}
+
+.co-field:nth-of-type(1) span {
+  color: var(--co-x);
+}
+.co-field:nth-of-type(2) span {
+  color: var(--co-z);
+}
+
+.co-field input {
+  width: 100%;
+  height: 34px;
+  padding: 0 6px 0 22px;
+  border: 1px solid var(--field-line);
+  border-radius: 0;
+  background: var(--co-slot);
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.co-field input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.co-go {
+  width: 34px;
+  height: 34px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.co-form > .co-btn {
+  height: 34px;
+}
+
+.co-problem {
+  grid-column: 1 / -1;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+/* ---------- sin datos ---------- */
+
+.co-message {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  height: 100%;
+  padding: 12px;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* ---------- completa ---------- */
+
+.co[data-layout='full'] {
+  grid-template: 'head' auto 'view' minmax(0, 1fr) 'goal' auto 'bar' auto 'coords' auto 'foot' auto / minmax(0, 1fr);
+}
+
+.co[data-layout='full'] .co-goal-way {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+/* Al lado derecho, contra la orilla: así no baila cuando cambia el número. */
+.co[data-layout='full'] .co-goal-way > div {
+  flex: 1;
+  min-width: 0;
+  text-align: right;
+}
+
+.co[data-layout='full'] :is(.co-head-to, .co-time) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.co[data-layout='full'] .co-degrees {
+  display: none; /* van en una esquina del paisaje */
+}
+
+/* Angosta: el rumbo va debajo de los bloques. */
+.co[data-layout='full'][data-narrow] .co-goal-way {
+  display: block;
+}
+
+.co[data-layout='full'][data-narrow] .co-goal-way > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 3px;
+  font-size: 12px;
+}
+
+.co[data-layout='full'][data-narrow] .co-coord {
+  padding-inline: 3px;
+}
+
+.co[data-narrow] .co-saved {
+  font-size: 11px;
+}
+
+.co[data-narrow] .co-form {
+  grid-template-columns: 1fr 1fr auto auto;
+}
+
+.co[data-narrow] .co-dims {
+  grid-column: 1 / -1;
+}
+
+/* ---------- compacta: la brújula a un lado ---------- */
+
+.co[data-layout='compact'] {
+  grid-template: 'head head' auto 'view goal' minmax(0, 1fr) 'bar bar' auto 'coords coords' auto 'foot foot' auto / minmax(118px, 1fr) minmax(0, 1.35fr);
+  column-gap: 10px;
+}
+
+.co[data-layout='compact'] .co-corner {
+  display: none;
+}
+
+.co[data-layout='compact'] .co-arrived {
+  font-size: 21px;
+}
+
+/* La dimensión del destino, solo con su dibujo: el nombre del lugar va primero. */
+.co[data-layout='compact'] .co-goal .co-dim-now span {
+  display: none;
+}
+
+.co[data-layout='compact'] .co-goal {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+}
+
+/* El nombre arriba y la distancia abajo: juntos no caben. */
+.co[data-layout='compact'] .co-place {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  height: 42px;
+  align-content: center;
+  line-height: 1.2;
+}
+
+.co[data-layout='compact'] .co-place > .marker-chip {
+  grid-row: 1 / 3;
+}
+
+.co[data-layout='compact'] .co-place-far {
+  grid-column: 2;
+}
+
+/* ---------- chica: la flecha, los bloques y las coordenadas ---------- */
+
+.co[data-layout='mini'] {
+  --co-pad: 7px;
+  grid-template: 'view goal' minmax(0, 1fr) 'view coords' auto 'view saved' auto 'view bar' auto / max(118px, 42%) minmax(0, 1fr);
+  gap: 3px 6px;
+}
+
+.co[data-layout='mini'] :is(.co-head, .co-corner, .co-foot, .co-time, .co-goal-name, .co-degrees, .co-places h2, .co-note-more) {
+  display: none;
+}
+
+/* Sobre la brújula: arriba taparían los bloques que faltan. */
+.co[data-layout='mini'] .co-controls {
+  top: auto;
+  right: auto;
+  bottom: 7px;
+  left: 7px;
+}
+
+.co[data-layout='mini'] .co-controls[data-open] {
+  right: 7px;
+}
+
+.co[data-layout='mini'] .co-fade span {
+  display: none; /* lo dice su aria-label */
+}
+
+.co[data-layout='mini'] .co-note {
+  font-size: 12px;
+}
+
+.co[data-layout='mini'] .co-head-to {
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.co[data-layout='mini'] .co-arrived {
+  font-size: 16px;
+}
+
+.co[data-layout='mini'] .co-text-btn {
+  display: block;
+  max-width: 100%;
+  padding: 0 6px;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.co[data-layout='mini'] .co-cross {
+  font-size: 11px;
+}
+
+.co[data-layout='mini'] .co-coords {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+}
+
+.co[data-layout='mini'] .co-coord {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: auto;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.co[data-layout='mini'] .co-axis {
+  position: static;
+  width: 9px;
+}
+
+.co-saved-mini {
+  grid-area: saved;
+  overflow: hidden;
+  font-size: 10.5px;
+  letter-spacing: -0.1px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.co[data-layout='mini'] .co-place {
+  height: 30px;
+}
+
+.co[data-layout='mini'] .co-place-far {
+  display: none;
+}
+
+/* ---------- con el dedo ---------- */
+
+@media (pointer: coarse) {
+  .co :is(.co-btn, .co-text-btn, .co-go, .co-switch, .co-place, .co-dim, .co-field input) {
+    min-height: 44px;
+  }
+  .co-btn {
+    min-width: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .co *,
+  .co *::before,
+  .co *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

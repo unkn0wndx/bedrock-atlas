@@ -1,6 +1,7 @@
 // Proceso principal de Electron.
 //
-// - Abre una sola ventana segura (contextIsolation, sandbox, sin nodeIntegration).
+// - Abre la ventana de la app y, si la piden, la compañera (app/electron/companion.mjs, ADR 0039). Las dos
+//   con la misma seguridad: contextIsolation, sandbox, sin nodeIntegration.
 // - En desarrollo carga el servidor de Vite (ATLAS_DEV_SERVER_URL); si no, la UI compilada
 //   de dist-ui/ por el protocolo app://atlas (así fetch, WASM y workers tienen un origen propio).
 // - Responde cada método de core/api/contract.mjs por IPC con los servicios de
@@ -23,13 +24,14 @@
 //   ATLAS_MOCK=1    fuerza los datos de ejemplo en memoria (solo en desarrollo)
 //   ATLAS_GOOGLE_CLIENT=<ruta>  las credenciales de Google para probar «Conectar con Google» en desarrollo (ADR 0019)
 
-import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, safeStorage, session, shell } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, safeStorage, screen, session, shell } from 'electron';
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { API_METHODS } from '../../core/api/contract.mjs';
+import { COMPANION_FILE, COMPANION_SIZE, companionUrl, createCompanion } from './companion.mjs';
 import { CONTENT_SECURITY_POLICY } from './csp.mjs';
 import { createLifecycle } from './lifecycle.mjs';
 import { createPathGuard } from './path-guard.mjs';
@@ -98,6 +100,8 @@ let services = null;
 let servicesKind = 'none';
 /** @type {BrowserWindow|null} */
 let mainWindow = null;
+/** La ventana compañera; null mientras la app todavía se está abriendo. */
+let companion = /** @type {ReturnType<typeof createCompanion>|null} */ (null);
 /** Carga la interfaz en la ventana; null mientras la app todavía se está abriendo. */
 let loadUi = /** @type {(() => void)|null} */ (null);
 
@@ -142,6 +146,7 @@ async function start() {
     return;
   }
   await followLanguage();
+  companion = createCompanion({ file: join(dataDir, COMPANION_FILE), screen, createWindow: (place) => createCompanionWindow(place, companionUrl(url)) });
   registerIpc();
   openMainWindow();
 
@@ -165,7 +170,10 @@ function openMainWindow() {
   const win = createWindow();
   mainWindow = win;
   win.on('closed', () => {
-    if (mainWindow === win) mainWindow = null;
+    if (mainWindow !== win) return;
+    mainWindow = null;
+    // Con la compañera abierta, la app no saldría ni haría su respaldo.
+    companion?.close();
   });
   let crashedAt = -Infinity;
   win.webContents.on('render-process-gone', (_event, { reason }) => {
@@ -299,6 +307,10 @@ const MAIN_HANDLERS = {
   'updates.status': () => lifecycle.updater.status(),
   'updates.check': () => lifecycle.updater.check(),
   'updates.install': () => lifecycle.updater.install(),
+  'companion.open': () => companion?.open(),
+  'companion.close': () => companion?.close(),
+  'companion.state': () => companion?.state(),
+  'companion.update': (_event, patch) => companion?.update(patch ?? {}),
 };
 
 /** Después de estos, el idioma elegido pudo cambiar. */
@@ -368,6 +380,47 @@ function showInFolder(filePath) {
 
 // ---------- ventana y seguridad ----------
 
+/** Lo mismo para todas las ventanas. */
+const WEB_PREFERENCES = Object.freeze({
+  preload: PRELOAD,
+  contextIsolation: true,
+  nodeIntegration: false,
+  sandbox: true,
+  webSecurity: true,
+  spellcheck: false,
+});
+
+/** Una ventana sin marco, siempre encima y fuera de la barra de tareas (app/electron/companion.mjs). */
+function createCompanionWindow(place, url) {
+  const { min, max } = COMPANION_SIZE;
+  const win = new BrowserWindow({
+    ...place,
+    minWidth: min.width,
+    minHeight: min.height,
+    maxWidth: max.width,
+    maxHeight: max.height,
+    show: false,
+    frame: false,
+    roundedCorners: false, // el marco es de pixeles
+    backgroundColor: '#0E1311',
+    title: t('Ventana compañera'),
+    alwaysOnTop: true,
+    // Como las paletas de otros programas: no estorba en Alt+Tab. Se llega a ella con «Ventana compañera».
+    skipTaskbar: true,
+    ...(process.platform === 'win32' && { type: 'toolbar' }),
+    maximizable: false,
+    minimizable: false,
+    fullscreenable: false,
+    webPreferences: { ...WEB_PREFERENCES },
+  });
+  // Chromium usa el mismo tamaño para todas las páginas de la app: el Ctrl + de la otra no cuenta aquí.
+  win.webContents.setZoomMode('isolated');
+  win.webContents.on('did-navigate', () => win.webContents.setZoomFactor(1));
+  if (!SMOKE) win.once('ready-to-show', () => win.show());
+  win.loadURL(url).catch((err) => console.error('[atlas] No se pudo cargar la ventana compañera:', err));
+  return win;
+}
+
 function createWindow() {
   const zoomFile = join(app.getPath('userData'), ZOOM_FILE);
   let zoom = readZoom(zoomFile);
@@ -380,15 +433,7 @@ function createWindow() {
     backgroundColor: '#0E1311', // igual que --bg: sin destello blanco al abrir
     title: 'Bedrock Atlas',
     autoHideMenuBar: true,
-    webPreferences: {
-      preload: PRELOAD,
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      webSecurity: true,
-      spellcheck: false,
-      zoomFactor: zoom,
-    },
+    webPreferences: { ...WEB_PREFERENCES, zoomFactor: zoom },
   });
   const contents = win.webContents;
   contents.on('before-input-event', (event, input) => {
@@ -492,7 +537,7 @@ async function runSmoke(win, url) {
   win.webContents.on('render-process-gone', (_e, details) =>
     finishSmoke({ ok: false, error: `La ventana se cerró sola (${details.reason})` }), // i18n: no se ve
   );
-  finishSmoke({ services: servicesKind, ...(await runSmokeChecks(win, url, { wasmUrl: findUiWasmUrl() })) });
+  finishSmoke({ services: servicesKind, ...(await runSmokeChecks(win, url, { wasmUrl: findUiWasmUrl(), companionWindow: () => companion?.window ?? null })) });
 }
 
 let smokeFinished = false;

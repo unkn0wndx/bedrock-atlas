@@ -1551,6 +1551,9 @@ export default {
   "26.30 o 26.40": "26.30 or 26.40",
   "26.50 o 26.60": "26.50 or 26.60",
 
+  // ui/src/companion/CompanionApp.jsx
+  "¿A dónde vas?": "Where are you headed?",
+
   // ui/src/screens/guides/achievements/AchievementsGuide.jsx
   "Lo que sigue": "Up next",
   "Llevas {done} de {total}": "You have {done} of {total}",
@@ -1605,7 +1608,6 @@ export default {
   "Sigue: {title}": "Next: {title}",
 
   // ui/src/screens/guides/adventure/TripPicker.jsx
-  "¿A dónde vas?": "Where are you headed?",
   "Con experimento": "Experimental",
 
   // ui/src/screens/guides/adventure/text.js

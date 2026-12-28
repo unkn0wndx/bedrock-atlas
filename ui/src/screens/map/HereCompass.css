@@ -1,5 +1,11 @@
 /* La brújula de "Estoy aquí". El texto va a su lado y sigue por debajo: así el panel casi no
-   crece. */
+   crece. También el botón de la ventana compañera. */
+
+.map-here-companion {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 
 .map-here-way {
   display: flow-root;

@@ -124,7 +124,10 @@ test('los botones que nombran los pasos existen', () => {
 });
 
 test('la barra rápida de Inicio usa fichas que existen', () => {
-  const ids = /QUICK_IDS = \[([^\]]+)\]/.exec(source)[1].match(/[\w-]+/g);
-  assert.equal(ids.length, 9, 'son nueve espacios, para las teclas 1 a 9');
-  assert.deepEqual(ids.filter((id) => !FEATURES().some((f) => f.id === id)), []);
+  const idsOf = (name) => new RegExp(`\\b${name} = \\[([^\\]]+)\\]`).exec(source)[1].match(/[\w-]+/g);
+  const pc = idsOf('QUICK_IDS');
+  const phone = idsOf('PHONE_SLOTS');
+  assert.equal(pc.length, 9, 'son nueve espacios, para las teclas 1 a 9');
+  assert.equal(phone.length, 8, 'en el teléfono son dos renglones de cuatro');
+  assert.deepEqual([...pc, ...phone].filter((id) => !FEATURES().some((f) => f.id === id)), []);
 });

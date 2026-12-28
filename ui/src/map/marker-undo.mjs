@@ -4,7 +4,7 @@
 // dispositivos y ahí lo borraría de nuevo. Con el id nuevo, allá se borra el viejo y llega este.
 // Funciones puras (marker-undo.test.mjs).
 
-const FIELDS = ['dim', 'category', 'name', 'x', 'y', 'z', 'color', 'icon', 'note', 'contents', 'photos', 'hidden'];
+const FIELDS = ['dim', 'category', 'name', 'x', 'y', 'z', 'color', 'icon', 'note', 'contents', 'photos', 'hidden', 'area'];
 
 /** Lo que hay que crear para recuperar un marcador borrado. */
 export function markerCopy(marker) {

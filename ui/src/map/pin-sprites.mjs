@@ -5,6 +5,7 @@
 
 import { gridRuns, grayGrid, pieceGrid } from './pixel-art.mjs';
 import { structureArt } from './pixel-icons.mjs';
+import { paintPickSlot, paintPickTick } from './pick-mark.mjs';
 import { LruCache } from './tile-cache.mjs';
 
 /** El filo de cada estado: los mismos de tokens.css (--st-ring); una prueba lo revisa. */
@@ -126,10 +127,11 @@ function grow(solid, out, width, paint) {
  * @property {number} [count]     cuántas hay en ese punto
  * @property {boolean} [selected]
  * @property {boolean} [far]
+ * @property {import('./pick-mark.mjs').PickPart|null} [picked]  elegido en "Marcar varias"
  */
 
 /** Dos pines con la misma llave se ven igual y comparten dibujo. */
-export const lookKey = (l) => `${l.type}|${l.status}|${l.orphan ? 1 : 0}|${l.ship ? 1 : 0}|${l.added ? 1 : 0}|${l.count ?? 1}|${l.selected ? 1 : 0}|${l.far ? 1 : 0}`;
+export const lookKey = (l) => `${l.type}|${l.status}|${l.orphan ? 1 : 0}|${l.ship ? 1 : 0}|${l.added ? 1 : 0}|${l.count ?? 1}|${l.selected ? 1 : 0}|${l.far ? 1 : 0}|${l.picked ?? ''}`;
 const grids = new LruCache(400);
 
 /**
@@ -141,7 +143,7 @@ export function pinGrid(look) {
   const key = lookKey(look);
   let out = grids.get(key);
   if (out) return out;
-  const { type, orphan, ship, added, count = 1, selected, far = false } = look;
+  const { type, orphan, ship, added, count = 1, selected, far = false, picked = null } = look;
   const status = STATUS_RING[look.status] ? look.status : 'unchecked';
   const side = far ? PIN_SIDE_FAR : PIN_SIDE;
   out = Array.from({ length: side }, () => Array(side).fill(null));
@@ -159,6 +161,7 @@ export function pinGrid(look) {
     grow(solid, out, 2, (x, y) => (((x >> 1) + (y >> 1)) % 2 ? ORPHAN : null));
   }
 
+  if (picked) paintPickSlot(out, picked, far);
   const half = side / 2;
   if (status !== 'unchecked') {
     if (far) paste(out, statusBadge(status, true), half + 4, half - 13);
@@ -173,6 +176,7 @@ export function pinGrid(look) {
     if (far) paste(out, sign(true), half + 4, half + 4);
     else paste(out, sign(), half + 8, half + 8);
   }
+  if (picked) paintPickTick(out, picked, far);
   grids.set(key, out);
   return out;
 }
@@ -218,7 +222,7 @@ export const HIDDEN_OPACITY = 0.55;
 const ORPHAN_OPACITY = 0.85;
 
 /** Qué tan translúcido se ve un pin. */
-export const pinOpacity = (look) => (look.status === 'hidden' ? HIDDEN_OPACITY : look.orphan ? ORPHAN_OPACITY : 1);
+export const pinOpacity = (look) => (look.picked ? 1 : look.status === 'hidden' ? HIDDEN_OPACITY : look.orphan ? ORPHAN_OPACITY : 1);
 
 /**
  * Un pin con el centro en (x, y).

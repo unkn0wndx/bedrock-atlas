@@ -4,7 +4,7 @@
 // También ofrece buscar lo más cercano de un tipo o un bioma, abrir una herramienta por su
 // nombre (map-finds.mjs) y lo que dicen las guías (guide-finds.mjs). Ctrl+F lleva aquí.
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { atlas } from '../../api/atlas.js';
 import { useCapabilities } from '../../api/capabilities.js';
 import { useBackHandler } from '../../components/back-button.js';
@@ -12,18 +12,20 @@ import { useFindKey } from '../../components/find-key.js';
 import { usePhoneLayout } from '../../components/phone.js';
 import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
+import { markerKindText } from '../../map/detail-text.mjs';
 import { findBiomes, findCommands, findInside } from '../../map/map-finds.mjs';
 import { findIntent } from '../../map/map-intent.mjs';
 import { pasteListHandler } from '../../map/paste-list.mjs';
-import { parseCoords, resultTitle, typeSections, withoutListed } from '../../map/map-search.mjs';
+import { notYetFound, parseCoords, resultTitle, typeSections, withoutListed } from '../../map/map-search.mjs';
 import { DIM_LABELS, statusLabel } from '../../map/structure-types.mjs';
 import FeatureIcon from '../guide/FeatureIcon.jsx';
+import { guessAnywhere } from '../guide/typo-guess.mjs';
 import { topicMeta } from '../guides/topics.mjs';
 import { findInGuide } from './guide-finds.mjs';
 import { isTouch } from './is-touch.js';
 import { axis } from './ItemButton.jsx';
 import { rescueFocus } from './rescue-focus.js';
-import { aroundMatch, orderResults } from './search-order.mjs';
+import { aroundMatch, nameScore, orderResults } from './search-order.mjs';
 import { formatNumber, perLanguage, t, tn } from '../../../../core/i18n/index.mjs';
 
 /** Dónde queda lo que se escribe como coordenadas. */
@@ -65,9 +67,33 @@ const GuideIcon = ({ icon }) => (
   </span>
 );
 
-const NO_GUIDE = { topics: [], features: [] };
+const NOTHING = { sections: [], places: [], commands: [], guide: { topics: [], features: [] } };
 
-function TypeSection({ section, onPick, onShowType, onDo }) {
+/**
+ * Lo que se encuentra sin ir a la base de datos: estructuras a la vista, lo que se busca con "Lo más
+ * cercano" (por lo que hay adentro, "elytra", y los biomas), herramientas y la Guía.
+ * @param {string} text
+ * @param {{ scope: object, dim: string, genVersion: string, gameVersion: string|null, caps: object, hasSaved: boolean, byWords: boolean }} ctx
+ *   hasSaved: hay marcadores o notas con ese texto. byWords: si no hay nada más, las herramientas también se
+ *   buscan por otras palabras
+ */
+function lookUp(text, { scope, dim, genVersion, gameVersion, caps, hasSaved, byWords }) {
+  const sections = typeSections(text, scope);
+  const places = [...findInside(text, genVersion), ...findBiomes(text, { dim, genVersion })];
+  const byName = findCommands(text);
+  const placesFound = hasSaved || sections.length > 0 || places.length > 0;
+  const guide = findInGuide(text, { caps, gameVersion, commands: byName, placesFound: placesFound || byName.length > 0 });
+  const nothing = !placesFound && !byName.length && !guide.topics.length && !guide.features.length;
+  return { sections, places, guide, commands: byWords && nothing ? findCommands(text, { byWords: true }) : byName };
+}
+
+const isEmpty = ({ sections, places, commands, guide }) => !sections.length && !places.length && !commands.length && !guide.topics.length && !guide.features.length;
+
+/** `fromMe`: se mide desde "Tú"; si no, desde el centro del mapa. */
+const distanceText = (n, fromMe) =>
+  fromMe ? tn(n, 'a {n} bloque de ti', 'a {n} bloques de ti', { n: formatNumber(n) }) : tn(n, 'a {n} bloque del centro', 'a {n} bloques del centro', { n: formatNumber(n) });
+
+function TypeSection({ section, fromMe, onPick, onShowType, onDo }) {
   const { type, dim, label, state, results, note, action } = section;
   return (
     <section className="map-search-section" aria-label={label}>
@@ -79,7 +105,7 @@ function TypeSection({ section, onPick, onShowType, onDo }) {
               <Result
                 icon={<TypeIcon type={type} />}
                 title={`${axis('X', r.item.x)} · ${axis('Z', r.item.z)}`}
-                meta={`${r.item.orphan ? t('Huérfana') : statusLabel(r.item.status)} · ${tn(r.distance, 'a {n} bloque del centro', 'a {n} bloques del centro', { n: formatNumber(r.distance) })}`}
+                meta={`${r.item.orphan ? t('Huérfana') : statusLabel(r.item.status)} · ${distanceText(r.distance, fromMe)}`}
                 onClick={() => onPick(r)}
               />
             </li>
@@ -108,7 +134,7 @@ function TypeSection({ section, onPick, onShowType, onDo }) {
 
 /** Un marcador o la nota de una estructura. `note`: lo que coincidió, en su propio renglón. */
 function SavedResult({ result: r, note = null, onPick }) {
-  const place = `${DIM_LABELS()[r.dim] ?? r.dim} · ${axis('X', r.x)} · ${axis('Z', r.z)}`;
+  const place = [r.area && markerKindText(r), DIM_LABELS()[r.dim] ?? r.dim, axis('X', r.x), axis('Z', r.z)].filter(Boolean).join(' · ');
   return (
     <Result
       icon={r.kind === 'marker' ? <MarkerChip marker={r} size={28} /> : <TypeIcon type={r.type} />}
@@ -126,7 +152,7 @@ const savedKey = (r, i) => `${r.kind}-${r.markerId ?? r.type}-${r.x}-${r.z}-${i}
  * @param {{
  *   worldId: string,
  *   dim: 'overworld'|'nether'|'end',
- *   scope: Parameters<typeof typeSections>[1],
+ *   scope: Parameters<typeof typeSections>[1] & { fromMe: boolean },
  *   onPick: (result: object) => void,
  *   onShowType: (type: string) => void,
  *   onDo: (intent: import('../../map/map-intent.mjs').MapIntent) => void,
@@ -137,9 +163,9 @@ const savedKey = (r, i) => `${r.kind}-${r.markerId ?? r.type}-${r.x}-${r.z}-${i}
  *   onFeature: (feature: import('../../../../core/guide/features.mjs').Feature) => void,
  *   ask?: { text: string, key: number }|null,
  * }} props
- *   scope: lo que hay en el mapa (typeSections). onPick recibe uno de los resultados que
- *   describe map-search.mjs. onShowType: muestra en el mapa un tipo oculto. onDo: lo que hay que abrir (una
- *   herramienta, buscar lo más cercano). onPasteList: se pegó una lista de lugares. onGuide: abre un tema de
+ *   scope: lo que hay en el mapa (typeSections); `fromMe` si `center` es "Tú". onPick recibe uno de los
+ *   resultados que describe map-search.mjs. onShowType: muestra en el mapa un tipo oculto. onDo: lo que hay
+ *   que abrir (una herramienta, buscar lo más cercano). onPasteList: se pegó una lista de lugares. onGuide: abre un tema de
  *   las guías. onFeature: abre lo que explica una ficha. ask: otra pantalla pidió buscar: con `key` nueva, pone ese texto y deja el campo listo para escribir.
  */
 export default function MapSearch({ worldId, genVersion, gameVersion, dim, scope, onPick, onShowType, onDo, onPasteList, onGuide, onFeature, ask = null }) {
@@ -173,6 +199,14 @@ export default function MapSearch({ worldId, genVersion, gameVersion, dim, scope
   }, [askKey]);
 
   const query = text.trim();
+  const coords = parseCoords(query);
+  // Un error de dedo («aldeaa»): se busca lo que seguramente se quiso escribir.
+  const fixed = useMemo(
+    () => (query.length < 2 || parseCoords(query) ? null : guessAnywhere(query, (words) => !isEmpty(lookUp(words, { scope, dim, genVersion, gameVersion, caps, hasSaved: false, byWords: true })))),
+    // Sin `scope`, que cambia al mover el mapa: solo se quiere saber si con eso sale algo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [query, dim, genVersion, gameVersion, caps, scope.types.length],
+  );
   useEffect(() => {
     const seq = ++seqRef.current;
     enterRef.current = null;
@@ -182,16 +216,19 @@ export default function MapSearch({ worldId, genVersion, gameVersion, dim, scope
     }
     const timer = setTimeout(async () => {
       let list = [];
+      let alike = [];
       let failure = null;
       try {
         list = (await atlas.search.query(worldId, query)) ?? [];
+        // Tus marcadores también, con la palabra corregida: «granha» encuentra tu granja.
+        if (fixed) alike = notYetFound((await atlas.search.query(worldId, fixed)) ?? [], list);
       } catch (err) {
         failure = String(err?.message ?? err);
       }
-      if (seq === seqRef.current) setFound({ worldId, query, list, error: failure });
+      if (seq === seqRef.current) setFound({ worldId, query, list, alike, error: failure });
     }, SEARCH_DELAY_MS);
     return () => clearTimeout(timer);
-  }, [query, worldId]);
+  }, [query, worldId, fixed]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -202,21 +239,20 @@ export default function MapSearch({ worldId, genVersion, gameVersion, dim, scope
     return () => document.removeEventListener('pointerdown', onDoc);
   }, [open]);
 
-  const coords = parseCoords(query);
-  const sections = open && !coords ? typeSections(query, scope) : [];
-  const saved = found ? withoutListed(found.list, sections) : [];
-  // Mientras llega lo nuevo se ven los resultados de antes, ordenados con lo que los encontró.
-  const { blocks, notes, first: firstFound } = orderResults(found?.query ?? query, saved, sections);
   const error = found?.error ?? null;
   const searching = open && !coords;
-  // Lo que se busca con "Lo más cercano": por lo que hay adentro ("elytra") y los biomas.
-  const places = searching ? [...findInside(query, genVersion), ...findBiomes(query, { dim, genVersion })] : [];
-  const placesFound = saved.length > 0 || sections.length > 0 || places.length > 0;
-  const byName = searching ? findCommands(query) : [];
-  const guide = searching ? findInGuide(query, { caps, gameVersion, commands: byName, placesFound: placesFound || byName.length > 0 }) : NO_GUIDE;
-  const nothing = !placesFound && !byName.length && !guide.topics.length && !guide.features.length;
-  const commands = searching && nothing && found !== null ? findCommands(query, { byWords: true }) : byName;
-  const total = (coords ? 1 : 0) + saved.length + sections.reduce((sum, s) => sum + s.results.length, 0) + places.length + commands.length + guide.topics.length + guide.features.length;
+  // Si un marcador tuyo se llama así, no hay error que corregir.
+  const guess = !searching || found?.list.some((r) => nameScore(found.query, resultTitle(r)) > 0) ? null : fixed;
+  const { sections, places, commands, guide } = searching ? lookUp(guess ?? query, { scope, dim, genVersion, gameVersion, caps, hasSaved: !guess && Boolean(found?.list.length), byWords: found !== null }) : NOTHING;
+  const saved = found ? withoutListed(found.list, sections) : [];
+  // Mientras llega lo nuevo se ven los resultados de antes, ordenados con lo que los encontró. Lo que salió por
+  // parecido va después de lo que anotaste, que sí coincide.
+  const exact = orderResults(found?.query ?? query, saved, guess ? [] : sections);
+  const savedAlike = guess ? withoutListed(found?.alike ?? [], sections) : [];
+  const alike = guess ? orderResults(guess, savedAlike, sections) : null;
+  const { blocks } = alike ?? exact;
+  const firstFound = exact.first ?? alike?.first ?? null;
+  const total = (coords ? 1 : 0) + saved.length + savedAlike.length + sections.reduce((sum, s) => sum + s.results.length, 0) + places.length + commands.length + guide.topics.length + guide.features.length;
   const showList = open && query.length >= 2 && (found !== null || Boolean(coords) || sections.length > 0 || places.length > 0 || commands.length > 0 || guide.topics.length > 0 || guide.features.length > 0);
   useBackHandler(showList, () => setOpen(false));
 
@@ -295,6 +331,21 @@ export default function MapSearch({ worldId, genVersion, gameVersion, dim, scope
     if (e.relatedTarget && !boxRef.current?.contains(e.relatedTarget)) setOpen(false);
   }
 
+  const guessText = guess && t('Quizás buscabas «{query}»', { query: guess });
+  const fromNotes = (notes, words) =>
+    notes.length > 0 && (
+      <section className="map-search-section" aria-label={t('En tus notas')}>
+        <h3>{t('En tus notas')}</h3>
+        <ul>
+          {notes.map((r, i) => (
+            <li key={savedKey(r, i)}>
+              <SavedResult result={r} note={aroundMatch(r.snippet, words)} onPick={pick} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
+
   return (
     <div className="map-search" ref={boxRef} onBlur={onBlur}>
       <label htmlFor={`${id}-q`} className="map-sr-only">
@@ -326,6 +377,7 @@ export default function MapSearch({ worldId, genVersion, gameVersion, dim, scope
       />
       <span className="map-sr-only" aria-live="polite">
         {!showList ? '' : error && !total ? t('No se pudo buscar') : tn(total, '{n} resultado', '{n} resultados')}
+        {showList && guess ? `. ${guessText}` : ''}
       </span>
       {showList && (
         <div className="map-search-popup" id={`${id}-list`} onKeyDown={onListKeyDown}>
@@ -342,9 +394,15 @@ export default function MapSearch({ worldId, genVersion, gameVersion, dim, scope
             />
           )}
           {error && <p className="map-search-empty">{t('No se pudieron buscar tus marcadores y notas: {error}', { error })}</p>}
+          {guess && fromNotes(exact.notes, found?.query)}
+          {guess && (
+            <p className="map-search-empty" style={{ color: 'var(--text)' }}>
+              <strong>{guessText}</strong>
+            </p>
+          )}
           {blocks.map((b) =>
             b.kind === 'type' ? (
-              <TypeSection key={b.section.type} section={b.section} onPick={pick} onShowType={onShowType} onDo={doIt} />
+              <TypeSection key={b.section.type} section={b.section} fromMe={scope.fromMe} onPick={pick} onShowType={onShowType} onDo={doIt} />
             ) : (
               <ul key={savedKey(b.results[0], 0)} aria-label={t('Tus marcadores y notas')}>
                 {b.results.map((r, i) => (
@@ -355,18 +413,7 @@ export default function MapSearch({ worldId, genVersion, gameVersion, dim, scope
               </ul>
             ),
           )}
-          {notes.length > 0 && (
-            <section className="map-search-section" aria-label={t('En tus notas')}>
-              <h3>{t('En tus notas')}</h3>
-              <ul>
-                {notes.map((r, i) => (
-                  <li key={savedKey(r, i)}>
-                    <SavedResult result={r} note={aroundMatch(r.snippet, found.query)} onPick={pick} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {guess ? fromNotes(alike.notes, guess) : fromNotes(exact.notes, found?.query)}
           {(places.length > 0 || commands.length > 0) && (
             <ul aria-label={t('También puedes')}>
               {places.map((b) => (

@@ -30,12 +30,22 @@ export function zoneTitle({ items, markers, farTypes, filtered, onlyMarked = fal
 
 const nothingMarked = () => t('En esta zona: todavía no marcas nada');
 
-/** Resumen corto para el panel de abajo del teléfono. */
-export function zoneSummary({ items, farTypes, progress, onlyMarked = false }) {
-  const { counted, marked } = zoneCounts(items, farTypes, onlyMarked);
-  if (!canCount(progress, farTypes, onlyMarked)) {
-    if (marked) return tn(marked, 'En esta zona: {n} estructura que ya marcaste', 'En esta zona: {n} estructuras que ya marcaste');
-    return onlyMarked ? nothingMarked() : t('En esta zona: acércate para ver las estructuras');
-  }
-  return tn(counted, 'En esta zona: {n} estructura · {checked} de {total} revisadas', 'En esta zona: {n} estructuras · {checked} de {total} revisadas', { checked: progress.checked, total: progress.total });
+/** "3 de 14 revisadas", debajo del título en una ventana chica. Null si no hay qué contar. */
+export const zoneProgress = ({ progress, farTypes, onlyMarked = false }) =>
+  progress.total > 0 && canCount(progress, farTypes, onlyMarked) ? t('{checked} de {total} revisadas', { checked: progress.checked, total: progress.total }) : null;
+
+/**
+ * Desde dónde se miden y se ordenan las distancias: "Tú", si dijiste que estás en la dimensión que se ve, o el
+ * centro del mapa. Null si todavía no se sabe.
+ * @param {{ dim: string, x: number, z: number }|null|undefined} me
+ * @param {string} dim
+ * @param {{ x: number, z: number }|null} center
+ * @returns {{ x: number, z: number, me: boolean }|null}
+ */
+export function measureFrom(me, dim, center) {
+  if (me?.dim === dim) return { x: me.x, z: me.z, me: true };
+  return center && { x: center.x, z: center.z, me: false };
 }
+
+/** Se dice una sola vez, arriba de la lista. */
+export const measuredFromText = ({ me }) => (me ? t('Distancias desde donde estás') : t('Distancias desde el centro del mapa'));

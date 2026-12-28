@@ -1,9 +1,11 @@
 // Panel de "Estoy aquí" en el mapa: la X y la Z que ves en el juego (dos campos y Enter), a
 // dónde vas y cuánto falta, y guardar el lugar ("Morí aquí" deja una calavera roja). Va en
 // lugar del detalle (al lado del mapa o en el panel de abajo). Cálculos y textos en
-// ui/src/map/here-tool.mjs.
+// ui/src/map/here-tool.mjs. En la PC, de aquí se abre la ventana compañera (ADR 0039).
 
 import { useEffect, useId, useRef, useState } from 'react';
+import { atlas } from '../../api/atlas.js';
+import { useCapabilities } from '../../api/capabilities.js';
 import Select from '../../components/Select.jsx';
 import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
@@ -28,6 +30,30 @@ function lastPlaceText(me) {
   if (me.dim === 'nether') return t('Tu última posición es {coords} en el Nether.', { coords });
   if (me.dim === 'end') return t('Tu última posición es {coords} en el End.', { coords });
   return t('Tu última posición es {coords} en la superficie.', { coords });
+}
+
+/** Lo mismo que dice este panel, en una ventana chica que se queda encima del juego. */
+function CompanionButton() {
+  const [error, setError] = useState(null);
+  return (
+    <div className="map-here-companion">
+      <button
+        type="button"
+        className="map-btn-secondary"
+        data-spot="companion"
+        onClick={() => {
+          setError(null);
+          atlas.companion.open().catch((err) => setError(err.message));
+        }}
+      >
+        <Icon name="monitor" size={18} />
+        {t('Ventana compañera')}
+      </button>
+      <p className="map-tool-note" role={error ? 'alert' : undefined}>
+        {error ?? t('Chica y siempre encima, para verla junto al juego.')}
+      </p>
+    </div>
+  );
 }
 
 /** X y Z de donde estás. Se mandan juntas, con Enter o el botón: así el mapa no salta a medio escribir. */
@@ -123,6 +149,7 @@ export default function HereToolPanel({ tool, result, dim, markers, saving, onHe
   const waiting = tool.waiting === 'dest';
   const marker = dest?.markerId ? markers.find((m) => m.id === dest.markerId) ?? null : null;
   const converted = result ? hereConvertedText(result, me) : null;
+  const { companion } = useCapabilities();
   return (
     <aside className="map-panel map-tool-panel" aria-label={t('Estoy aquí')}>
       <ToolPanelHead tool="here" onClose={onClose}>
@@ -189,6 +216,8 @@ export default function HereToolPanel({ tool, result, dim, markers, saving, onHe
           </p>
         )}
       </fieldset>
+
+      {companion && <CompanionButton />}
 
       {me && (
         <>

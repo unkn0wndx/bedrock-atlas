@@ -38,7 +38,7 @@ export function createRepositories(db, { now = () => new Date(), newId = () => g
   const withWorld = { ...ctx, worldExists: (id) => worlds.exists(id) };
   return {
     worlds,
-    marks: createMarkRepository(q, withWorld),
+    marks: createMarkRepository(q, db, withWorld),
     markers: createMarkerRepository(q, db, withWorld),
     search: createSearchRepository(q),
     snapshots: createSnapshotRepository(q, withWorld),

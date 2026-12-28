@@ -79,12 +79,14 @@ export default {
   "Escribe un nombre para el mundo.": "Saisissez un nom pour le monde.",
   "El nombre es muy largo (máximo 80 letras).": "Le nom est trop long (80 caractères maximum).",
 
+  // ui/src/companion/CompanionApp.jsx
+  "No se pudieron abrir tus datos.": "Impossible d’ouvrir vos données.",
+  "Reintentar": "Réessayer",
+
   // ui/src/components/LoadError.jsx
   "Hay una versión nueva lista, y quizá con ella abran. Instalarla no borra nada.": "Une nouvelle version est prête, et vos données s’ouvriront peut-être avec elle. L’installer ne supprime rien.",
   "Abriendo…": "Ouverture…",
   "Reiniciar e instalar": "Redémarrer et installer",
-  "No se pudieron abrir tus datos.": "Impossible d’ouvrir vos données.",
-  "Reintentar": "Réessayer",
 
   // ui/src/components/Modal.jsx
   "¿Descartar lo que escribiste?": "Abandonner ce que vous avez écrit ?",
@@ -230,11 +232,11 @@ export default {
   // ui/src/main.jsx
   "A la app le falta la parte que los lee. No se borró nada. Cierra Bedrock Atlas y ábrelo otra vez; si sigue igual, instálalo de nuevo sin quitar el que tienes.": "Il manque à l’appli la partie qui les lit. Rien n’a été supprimé. Fermez Bedrock Atlas et rouvrez-le ; si rien ne change, réinstallez-le sans retirer celui que vous avez.",
 
+  // ui/src/map/filter-views.mjs
+  "Chunks de slimes": "Chunks à slimes",
+
   // ui/src/map/map-tools.mjs
   "Compartir este lugar": "Partager cet endroit",
-
-  // ui/src/map/marker-icons.mjs
-  "Chunks de slimes": "Chunks à slimes",
 
   // ui/src/map/measure.mjs
   "En la superficie": "À la surface",
@@ -321,7 +323,9 @@ export default {
   "Versión más nueva que sabe calcular": "Version la plus récente prise en charge",
   "Los mundos de la {version} usan la generación {gen}, que ya trae las cuevas de hielo.": "Les mondes de la {version} utilisent la génération {gen}, qui a déjà les cavernes de glace.",
   "Cada mundo guarda la versión con la que se calcula su mapa. Actualizar la app o el juego no cambia tus mapas sin preguntarte.": "Chaque monde garde la version avec laquelle sa carte est calculée. Mettre à jour l’appli ou le jeu ne change pas vos cartes sans vous le demander.",
-  "Las versiones del juego más nuevas que {version} todavía no están soportadas. Esos mundos usan la generación {gen} y pueden no mostrar lo que agregó el juego después.": "Les versions du jeu plus récentes que {version} ne sont pas encore prises en charge. Ces mondes utilisent la génération {gen} et peuvent ne pas montrer ce que le jeu a ajouté ensuite.",
+  "Si juegas en una versión más nueva, tu mapa usa la generación {gen} y puede faltarle lo último que agregó el juego.": "Si vous jouez sur une version plus récente, votre carte utilise la génération {gen} et les derniers ajouts du jeu peuvent y manquer.",
+  "Uno de tus mundos es de una versión más nueva que la {version}. Su mapa usa la generación {gen} y puede faltarle lo último que agregó el juego.": "Un de vos mondes est dans une version plus récente que la {version}. Sa carte utilise la génération {gen} et les derniers ajouts du jeu peuvent y manquer.",
+  "{n} de tus mundos son de una versión más nueva que la {version}. Sus mapas usan la generación {gen} y puede faltarles lo último que agregó el juego.": "{n} de vos mondes sont dans une version plus récente que la {version}. Leurs cartes utilisent la génération {gen} et les derniers ajouts du jeu peuvent y manquer.",
   "App": "Appli",
   "Tus datos": "Vos données",
   "Guarda una copia de todos tus mundos (marcadores, estructuras revisadas y fotos del mapa) en tu carpeta de respaldos. Para pasar un solo mundo a otra PC, usa Exportar en Mis mundos.": "Enregistre une copie de tous vos mondes (repères, structures vérifiées et photos de la carte) dans votre dossier de sauvegardes. Pour passer un seul monde sur un autre PC, utilisez Exporter dans Mes mondes.",
@@ -696,6 +700,7 @@ export default {
   "Es la misma semilla que ya tenía. Escribe la correcta.": "C’est la même graine qu’avant. Saisissez la bonne.",
 
   // ui/src/screens/guide/GuideList.jsx
+  "Quizás buscabas «{query}»": "Vous cherchiez peut-être « {query} »",
   "En las guías del juego": "Dans les guides du jeu",
   "Qué puedes hacer": "Ce que vous pouvez faire",
   "{n} resultado": "{n} résultat",
@@ -727,15 +732,19 @@ export default {
   "Ir a Sincronización": "Aller à Synchronisation",
 
   // ui/src/screens/home/FirstWorld.jsx
+  "Semilla {seed}": "Graine {seed}",
+  "Hecho a mano: al agregarlo, la app lee también su mapa real.": "Personnalisé : en l’ajoutant, l’appli lit aussi sa carte réelle.",
   "No se pudo agregar: {message}": "Impossible d’ajouter : {message}",
   "Buscando mundos del juego…": "Recherche des mondes du jeu…",
   "No hay mundos del juego en esta PC. Si juegas en consola o teléfono, escribe tu semilla.": "Aucun monde du jeu sur ce PC. Si vous jouez sur console ou téléphone, saisissez votre graine.",
-  "Semilla {seed}": "Graine {seed}",
-  "Hecho a mano: al agregarlo, la app lee también su mapa real.": "Personnalisé : en l’ajoutant, l’appli lit aussi sa carte réelle.",
   "Y {count} más, en Mis mundos.": "Et {count} de plus, dans Mes mondes.",
-  "Aquí va tu mundo": "Votre monde va ici",
-  "El mapa está en blanco hasta que le des una semilla.": "La carte reste vide tant que vous ne lui donnez pas une graine.",
   "Dibujar mi mapa": "Dessiner ma carte",
+  "Aquí va tu mundo": "Votre monde va ici",
+  "El mapa está en blanco hasta que elijas uno.": "La carte reste vide tant que vous n’en choisissez pas un.",
+  "El mapa está en blanco hasta que le des una semilla.": "La carte reste vide tant que vous ne lui donnez pas une graine.",
+  "¿Juegas en consola, en el teléfono o en otra PC?": "Vous jouez sur console, sur téléphone ou sur un autre PC ?",
+  "Escribe la semilla de ese mundo.": "Écrivez la graine de ce monde.",
+  "Busca una semilla con lo que quieres cerca.": "Cherchez une graine avec ce que vous voulez à proximité.",
   "¿Ya la usas en la PC?": "Vous l’utilisez déjà sur PC ?",
   "Une este teléfono con tu PC y llegan tus mundos.": "Reliez ce téléphone à votre PC et vos mondes arrivent.",
   "¿Ya tienes un mundo guardado?": "Vous avez déjà un monde enregistré ?",
@@ -767,6 +776,7 @@ export default {
   "Ver toda la Guía": "Voir tout le Guide",
 
   // ui/src/screens/home/HomeSearch.jsx
+  "Lo que anotaste en {name}": "Ce que vous avez noté dans {name}",
   "Buscar lo más cercano en tu mapa": "Trouver le plus proche sur votre carte",
   "Busca una función, un marcador o unas coordenadas": "Cherchez une fonction, un repère ou des coordonnées",
   "Me morí, hierro, 184 -96": "Je suis mort, fer, 184 -96",
@@ -777,7 +787,6 @@ export default {
   "Solo en PC y Android. {summary}": "Sur PC et Android uniquement. {summary}",
   "Solo en la PC. {summary}": "Sur PC uniquement. {summary}",
   "Cómo se usa: {title}": "Comment utiliser : {title}",
-  "Lo que anotaste en {name}": "Ce que vous avez noté dans {name}",
   "No se pudo buscar en tus marcadores y notas: {error}": "Impossible de chercher dans vos repères et notes : {error}",
   "Nada con «{query}». Prueba con otra palabra: algo que te pasó, el nombre de un marcador, una estructura o unas coordenadas.": "Rien pour « {query} ». Essayez un autre mot : quelque chose qui vous est arrivé, le nom d’un repère, une structure ou des coordonnées.",
 

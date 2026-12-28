@@ -20,6 +20,9 @@ const FILLER = perLanguage(
     ),
 );
 
+/** Las que sobran también están bien escritas (typo-guess.mjs). */
+export const fillerWords = () => [...FILLER()];
+
 /**
  * Las palabras que dicen qué se busca. Si todas sobran ("cómo", "qué"), se usan tal cual.
  * @param {string} text

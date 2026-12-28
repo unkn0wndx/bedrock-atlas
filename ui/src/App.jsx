@@ -357,7 +357,7 @@ export default function App() {
           />
         );
       case 'settings':
-        return <SettingsScreen settings={settings} onSettingsChanged={onSettingsChanged} onBackupsChanged={refreshBackupStatus} onNavigate={navigate} />;
+        return <SettingsScreen settings={settings} worlds={worlds} onSettingsChanged={onSettingsChanged} onBackupsChanged={refreshBackupStatus} onNavigate={navigate} />;
       default:
         return null;
     }
