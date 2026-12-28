@@ -21,7 +21,7 @@ const T2 = '2026-12-21T10:00:00.000Z';
 const world = { name: 'Mundo de prueba', seed: '-899768065723880815', platform: 'pc', gameVersion: '1.21.132', genVersion: '1.21.60', isCustomMap: false };
 const mark = (extra = {}) => ({
   dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'found',
-  realX: null, realY: null, realZ: null, note: null, genVersion: '1.21.60', updatedAt: T1, ...extra,
+  realX: null, realY: null, realZ: null, note: null, added: false, genVersion: '1.21.60', updatedAt: T1, ...extra,
 });
 const marker = (extra = {}) => ({
   id: 'marker-1', dim: 'overworld', category: 'base', name: 'Casa', x: 10, y: 64, z: 20,
@@ -71,6 +71,36 @@ test('armar y volver a leer un archivo deja los mismos datos', () => {
   // También se lee desde los bytes, con o sin BOM.
   const bytes = new TextEncoder().encode(`\uFEFF${text}`);
   assert.deepEqual(parseWorldFile(bytes).world, world);
+});
+
+test('las estructuras agregadas viajan, y un archivo de antes no las convierte en marcas sueltas', () => {
+  const key = { type: 'dungeon', predX: 40, predZ: 41, status: 'unchecked' };
+  const built = sampleFile({ marks: [mark(), mark({ ...key, added: true })] });
+  assert.deepEqual(built.marks.map((m) => 'added' in m), [false, true], 'solo lo dice la que lo es');
+  const parsed = parseWorldFile(serializeWorldFile(built));
+  assert.deepEqual(parsed.marks.map((m) => m.added), [false, true]);
+  assert.equal(worldFileCounts(parsed).marks, 2);
+  assert.throws(() => parseWorldFile(tampered((f) => (f.marks[0].added = 'sí'))), /debe ser sí o no/);
+
+  const target = { worldId: 'w1', markers: [], snapshots: [], markerOwner: () => null, newId: () => 'x' };
+  const old = { ...sampleFile({ marks: [], markers: [], snapshots: [] }), marks: [mark({ ...key, status: 'found', updatedAt: T2 })], photos: [] };
+  const plan = planImport(old, { ...target, marks: [{ dim: 'overworld', ...key, added: 1, updatedAt: T1 }] });
+  assert.deepEqual(plan.marks.update.map((m) => [m.status, m.added]), [['found', true]]);
+});
+
+test('lo oculto viaja en un campo que las versiones de antes ignoran', () => {
+  const built = sampleFile({ marks: [mark({ status: 'hidden' }), mark({ predX: 1 })], markers: [marker({ hidden: true }), marker({ id: 'marker-2', hidden: false })] });
+  assert.deepEqual(built.marks.map((m) => [m.status, m.hidden]), [['unchecked', true], ['found', undefined]]);
+  const parsed = parseWorldFile(serializeWorldFile(built));
+  assert.deepEqual(parsed.marks.map((m) => [m.status, 'hidden' in m]), [['hidden', false], ['found', false]]);
+  assert.deepEqual(parsed.markers.map((m) => m.hidden), [true, false]);
+
+  const old = parseWorldFile(tampered((f) => f.markers.forEach((m) => delete m.hidden)));
+  assert.equal('hidden' in old.markers[0], false);
+  const plan = planImport({ ...old, markers: [{ ...old.markers[0], updatedAt: T2 }] }, {
+    worldId: 'w1', marks: [], snapshots: [], markerOwner: () => null, newId: () => 'x', markers: [{ id: 'marker-1', updatedAt: T1, hidden: true }],
+  });
+  assert.equal(plan.markers.update[0].hidden, true, 'un archivo que no lo dice no lo vuelve a mostrar');
 });
 
 test('el archivo solo lleva los campos del formato', () => {

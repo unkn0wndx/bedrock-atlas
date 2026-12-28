@@ -191,26 +191,33 @@ export function toolsForDim(dim) {
 /** "Morí aquí" va después de "Estoy aquí": de ahí sale el camino de regreso. */
 const deathItem = () => ({ id: 'death', label: t('Morí aquí'), icon: 'skull' });
 
+/** Las opciones de los menús que no son una herramienta: abren un diálogo (map-intent.mjs, mismo nombre). */
+export const DIALOG_ITEMS = Object.freeze(['death', 'structure']);
+
 /**
- * Lo que sale en el botón "Herramientas".
+ * Lo que sale en el botón "Herramientas": al final, agregar una estructura que el mapa no trae.
  * @param {Dim} dim
  * @returns {{ id: string, label: string, icon: string }[]}
  */
 export function toolMenuItems(dim) {
-  return toolsForDim(dim).flatMap(({ id, label, icon }) => (id === 'here' ? [{ id, label, icon }, deathItem()] : [{ id, label, icon }]));
+  const tools = toolsForDim(dim).flatMap(({ id, label, icon }) => (id === 'here' ? [{ id, label, icon }, deathItem()] : [{ id, label, icon }]));
+  return [...tools, { id: 'structure', label: t('Agregar estructura'), icon: 'structure' }];
 }
 
 /**
- * Opciones del menú del punto, en orden: agregar marcador, lo de cada herramienta que sirve
- * aquí, resaltar su bioma y copiar coordenadas.
+ * Opciones del menú del punto, en orden: agregar un marcador o una estructura, lo de cada herramienta
+ * que sirve aquí, resaltar su bioma y copiar coordenadas. Sobre un marcador, también ocultarlo.
  * @param {Dim} dim
  * @param {MapTool|null} [tool]  la herramienta abierta
- * @param {{ biome?: string|null, highlight?: string|null }} [here]  el bioma del punto, si se puede
- *   resaltar, y el que se está resaltando
+ * @param {{ biome?: string|null, highlight?: string|null, share?: boolean, taken?: boolean, marker?: { hidden: boolean }|null }} [here]
+ *   el bioma del punto, si se puede resaltar, y el que se está resaltando; taken: ya hay una estructura
+ *   ahí; marker: el marcador del punto
  * @returns {{ id: string, label: string, icon: string, tool?: string }[]}
  */
-export function pointMenuItems(dim, tool = null, { biome = null, highlight = null, share = false } = {}) {
+export function pointMenuItems(dim, tool = null, { biome = null, highlight = null, share = false, taken = false, marker = null } = {}) {
   const items = [{ id: 'marker', label: t('Agregar marcador aquí'), icon: 'pin' }];
+  if (!taken) items.push({ id: 'structure', label: t('Agregar estructura aquí'), icon: 'structure' });
+  if (marker) items.push({ id: 'hide', label: marker.hidden ? t('Dejar de ocultar') : t('Ocultar marcador'), icon: marker.hidden ? 'eye' : 'eye_off' });
   for (const def of toolsForDim(dim)) {
     for (const m of def.menu) {
       const label = tool?.id === def.id && m.activeLabel ? m.activeLabel : m.label;

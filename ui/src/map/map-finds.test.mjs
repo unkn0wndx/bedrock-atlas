@@ -17,6 +17,7 @@ test('un bioma se busca por su nombre, en la dimensión donde está', () => {
 test('las herramientas, el spawn y los slimes se abren por su nombre', () => {
   assert.deepEqual(ids(findCommands('mori')), ['death']);
   assert.deepEqual(ids(findCommands('spawn')), ['spawn']);
+  assert.deepEqual(findCommands('agregar estructura').map((c) => [c.id, c.intent]), [['structure', { type: 'structure' }]]);
   assert.deepEqual(ids(findCommands('slime')).sort(), ['slime', 'slime-chunks']);
   assert.deepEqual(ids(findCommands('medir')), ['measure']);
   for (const text of ['mori', 'spawn', 'slime', 'medir']) for (const c of findCommands(text)) assert.ok(INTENT_TYPES.includes(c.intent.type), c.id);

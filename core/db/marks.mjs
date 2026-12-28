@@ -3,10 +3,13 @@
 // La llave es (mundo, dimensión, tipo, X predicha, Z predicha). Las marcas nunca se
 // borran porque cambie la predicción (regla 5): si una versión nueva del motor ya
 // no predice esa estructura, la marca sigue aquí y la interfaz la muestra como huérfana.
+//
+// Una estructura que agregó el usuario (`added`, ADR 0037) es una marca más: su llave es dónde la puso.
 
 import {
   DIMENSIONS,
   STRUCTURE_STATUS,
+  bool,
   checkKeys,
   genVersionText,
   int,
@@ -18,9 +21,9 @@ import {
 } from './validate.mjs';
 import { t } from '../i18n/index.mjs';
 
-const COLUMNS = 'dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, gen_version, updated_at';
+const COLUMNS = 'dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, added, gen_version, updated_at';
 const KEY_FIELDS = ['dim', 'type', 'predX', 'predZ'];
-const SET_FIELDS = [...KEY_FIELDS, 'status', 'realX', 'realY', 'realZ', 'note', 'genVersion'];
+const SET_FIELDS = [...KEY_FIELDS, 'status', 'realX', 'realY', 'realZ', 'note', 'added', 'genVersion'];
 
 /** @returns {import('../api/contract.mjs').StructureMark} */
 function toMark(row) {
@@ -34,6 +37,7 @@ function toMark(row) {
     realY: row.real_y,
     realZ: row.real_z,
     note: row.note,
+    added: row.added === 1,
     genVersion: row.gen_version,
     updatedAt: row.updated_at,
   };
@@ -53,7 +57,7 @@ export function markKey(input) {
 /**
  * La marca como se guarda, sin su fecha. Los campos opcionales que no vienen (`undefined`) conservan
  * lo que tenía `previous`; `null` los borra. Así cambiar solo el estado no borra la nota ni las
- * coordenadas reales.
+ * coordenadas reales. `added` no se quita: la que agregó el usuario lo es hasta que la borra.
  * @param {any} input
  * @param {import('../api/contract.mjs').StructureMark|null} previous  lo guardado con esa llave
  */
@@ -61,6 +65,7 @@ export function mergeMark(input, previous) {
   requireObject(input, t('Estructura'));
   checkKeys(input, SET_FIELDS, t('Estructura'));
   const field = (name, parse) => (input[name] === undefined ? (previous?.[name] ?? null) : parse(input[name]));
+  const added = input.added !== undefined && bool(input.added, t('Agregada por ti'));
   const mark = {
     ...markKey(input),
     status: oneOf(input.status, STRUCTURE_STATUS, t('Estado')),
@@ -68,6 +73,7 @@ export function mergeMark(input, previous) {
     realY: field('realY', (v) => optionalInt(v, t('Y real'))),
     realZ: field('realZ', (v) => optionalInt(v, t('Z real'))),
     note: field('note', (v) => optionalText(v, t('Nota'))),
+    added: added || Boolean(previous?.added),
     genVersion: genVersionText(input.genVersion),
   };
   if (mark.status === 'moved' && (mark.realX == null || mark.realZ == null)) {
@@ -117,11 +123,11 @@ export function createMarkRepository(q, { now, worldExists, tombstones }) {
       // Más nueva que lo que reemplaza: la marca de antes, o su lápida si se había quitado.
       const at = now(previous?.updatedAt, tombstones.markAt(worldId, key));
       q(
-        `INSERT INTO structure_mark (world_id, ${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO structure_mark (world_id, ${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (world_id, dim, type, pred_x, pred_z) DO UPDATE SET
            status = excluded.status, real_x = excluded.real_x, real_y = excluded.real_y, real_z = excluded.real_z,
-           note = excluded.note, gen_version = excluded.gen_version, updated_at = excluded.updated_at`,
-      ).run(worldId, key.dim, key.type, key.predX, key.predZ, mark.status, mark.realX, mark.realY, mark.realZ, mark.note, mark.genVersion, at);
+           note = excluded.note, added = excluded.added, gen_version = excluded.gen_version, updated_at = excluded.updated_at`,
+      ).run(worldId, key.dim, key.type, key.predX, key.predZ, mark.status, mark.realX, mark.realY, mark.realZ, mark.note, mark.added ? 1 : 0, mark.genVersion, at);
       // Si se había borrado antes, esta marca es más nueva: la lápida ya no sirve.
       tombstones.removeMark(worldId, key);
       return get(worldId, key);

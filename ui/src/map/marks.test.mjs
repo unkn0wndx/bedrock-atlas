@@ -1,6 +1,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildItems, coordsText, filterByStatus, indexMarks, markKey, markPayload, onlyUnchecked, orphanMarks, parseHiddenStatuses, progressOf, toItem, toggleStatus } from './marks.mjs';
+import {
+  allStatuses,
+  buildItems,
+  coordsText,
+  filterByStatus,
+  filterHiddenMarkers,
+  indexMarks,
+  isStatusFiltered,
+  markKey,
+  markPayload,
+  onlyUnchecked,
+  orphanMarks,
+  parseHiddenStatuses,
+  progressOf,
+  serializeHiddenStatuses,
+  toItem,
+  toggleStatus,
+} from './marks.mjs';
 
 const mark = (type, predX, predZ, status, extra = {}) => ({
   dim: 'overworld',
@@ -154,10 +171,43 @@ test('alternar un estado y leer lo guardado', () => {
   const one = toggleStatus(new Set(), 'found');
   assert.deepEqual([...one], ['found']);
   assert.deepEqual([...toggleStatus(one, 'found')], []);
-  assert.deepEqual([...parseHiddenStatuses('["completed","otro",3]')], ['completed']);
-  assert.deepEqual([...parseHiddenStatuses('no es json')], []);
-  assert.deepEqual([...parseHiddenStatuses(null)], []);
-  assert.deepEqual([...onlyUnchecked()].sort(), ['completed', 'found', 'missing', 'moved']);
+  assert.deepEqual([...onlyUnchecked()].sort(), ['completed', 'found', 'hidden', 'missing', 'moved']);
+  // Lo que ocultaste arranca sin verse, también con la lista que guardaban las versiones de antes.
+  assert.deepEqual([...parseHiddenStatuses('["completed","otro",3]')], ['completed', 'hidden']);
+  for (const nothing of ['no es json', null, '{}', '7']) assert.deepEqual([...parseHiddenStatuses(nothing)], ['hidden'], String(nothing));
+  // Si lo prendes, se queda prendido.
+  for (const hidden of [new Set(), new Set(['hidden']), onlyUnchecked()]) assert.deepEqual(parseHiddenStatuses(serializeHiddenStatuses(hidden)), hidden);
+  assert.deepEqual([...parseHiddenStatuses('{"hidden":["found","otro"]}')], ['found']);
+});
+
+test('no ver lo que ocultaste no cuenta como un filtro, y "Mostrar todas" no lo prende', () => {
+  assert.equal(isStatusFiltered(new Set()), false);
+  assert.equal(isStatusFiltered(new Set(['hidden'])), false);
+  assert.equal(isStatusFiltered(new Set(['hidden', 'found'])), true);
+  assert.deepEqual([...allStatuses(onlyUnchecked())], ['hidden']);
+  assert.deepEqual([...allStatuses(new Set(['found']))], []);
+});
+
+test('lo oculto: una huérfana que ocultaste tampoco se ve, y los marcadores siguen el mismo filtro', () => {
+  const off = new Set(['hidden']);
+  const items = [{ key: 'a', status: 'hidden' }, { key: 'b', status: 'hidden', orphan: true }, { key: 'c', status: 'found', orphan: true }, { key: 'd', status: 'found' }];
+  assert.deepEqual(filterByStatus(items, off).map((i) => i.key), ['c', 'd']);
+  assert.equal(filterByStatus(items, new Set()), items);
+  const markers = [{ id: 'a', hidden: true }, { id: 'b', hidden: false }];
+  assert.deepEqual(filterHiddenMarkers(markers, off).map((m) => m.id), ['b']);
+  assert.equal(filterHiddenMarkers(markers, new Set(['found'])), markers);
+});
+
+test('una que agregaste se dibuja donde dijiste, sin ser movida ni huérfana', () => {
+  const added = (extra) => mark('village', 10, 20, 'found', { added: true, realX: 10, realZ: 20, ...extra });
+  const it = toItem('village', 10, 20, added({ realX: 40, realZ: 50 }), true);
+  assert.deepEqual([it.x, it.z, it.added, it.moved, it.orphan], [40, 50, true, false, false]);
+  assert.deepEqual([toItem('village', 10, 20, added({ realX: null, realZ: null })).x, toItem('village', 1, 2, null).added], [10, false]);
+  // Sale en el mapa aunque el motor no la prediga, y cuenta en el progreso; las que ocultaste, no.
+  const items = buildItems({ predictions: [], marks: indexMarks([added()]), orphanKeys: new Set(), predictedTypes: all, markedTypes: all, rect });
+  assert.deepEqual(items.map((i) => [i.x, i.added]), [[10, true]]);
+  const p = progressOf([...items, toItem('igloo', 0, 0, mark('igloo', 0, 0, 'hidden')), toItem('igloo', 5, 5, null)], rect);
+  assert.deepEqual([p.total, p.checked], [2, 1]);
 });
 
 test('una ciudad con barco conserva la seña, y las demás no la llevan', () => {

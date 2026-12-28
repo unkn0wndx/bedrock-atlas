@@ -1,4 +1,4 @@
-// Panel de detalle: la estructura (o el marcador) elegida, sus cinco estados, dónde está de verdad
+// Panel de detalle: la estructura (o el marcador) elegida, sus estados, dónde está de verdad
 // (con cualquier estado), notas, progreso de la zona, lo que hay en la zona
 // por tipo (cada tipo despliega sus estructuras y se puede ocultar: ZoneSummary), la lista de
 // una por una (alternativa en texto al mapa) y las marcas huérfanas.
@@ -8,9 +8,9 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
-import { StatusBadge } from '../../map/PinImage.jsx';
+import { AddedBadge, StatusBadge } from '../../map/PinImage.jsx';
 import { initialChoice } from '../../map/marker-style.mjs';
-import { MARKER_CATEGORY_LABELS, STATUS_INFO, typeInfo } from '../../map/structure-types.mjs';
+import { MARKER_CATEGORY_LABELS, STATUS_INFO, statusChoices, typeInfo } from '../../map/structure-types.mjs';
 import { NOTE_MAX, limitHint } from '../../map/text-limits.mjs';
 import { coordinateProblem } from '../../map/tool-text.js';
 import { distance } from '../../map/view.mjs';
@@ -76,7 +76,7 @@ function CoordField({ axis, value, onChange, invalid, disabled }) {
 
 /**
  * Dónde está de verdad la estructura. Empieza en lo corregido o, si no hay, en la predicción; se
- * guarda al escribir.
+ * guarda al escribir. Una que agregaste no tiene predicción a la que volver.
  */
 function RealPosition({ item, written, ready, onWrite, onRemove }) {
   const [text, setText] = useState(() => ({
@@ -116,7 +116,7 @@ function RealPosition({ item, written, ready, onWrite, onRemove }) {
         </span>
       )}
       <span className="map-moved-help">
-        {t('El mapa la dibuja aquí, con cualquier estado. La predicción se conserva: {x} · {z}.', { x: c('X', item.predX), z: c('Z', item.predZ) })}
+        {item.added ? t('El mapa la dibuja aquí.') : t('El mapa la dibuja aquí, con cualquier estado. La predicción se conserva: {x} · {z}.', { x: c('X', item.predX), z: c('Z', item.predZ) })}
       </span>
       {onRemove && (
         <button type="button" className="map-btn-ghost" disabled={!ready} onClick={onRemove}>
@@ -181,13 +181,14 @@ function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect, c
           {t('Estado')}
         </span>
         <div role="group" aria-labelledby={`${noteId}-st`} className="map-status-group">
-          {STATUS_INFO().map((s) => (
+          {statusChoices(item).map((s) => (
             <button key={s.key} type="button" className="map-status-btn" aria-pressed={ready && item.status === s.key} data-status={s.key} disabled={!ready} onClick={() => pickStatus(s.key)}>
               <StatusBadge status={s.key} size={12} />
               {s.label}
             </button>
           ))}
         </div>
+        {item.status === 'hidden' && <span className="map-note-hint">{t('No se ve en el mapa, salvo que prendas «Oculto» en Filtros. Para mostrarla, elige otro estado.')}</span>}
       </div>
 
       {children}
@@ -239,7 +240,7 @@ function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect, c
  * `unsaved`: lo que se escribió aquí y no se pudo guardar (MarkPatch de mark-saver.mjs), o null.
  * `ready`: tus marcas ya llegaron; mientras no, `wait` dice por qué no se puede editar.
  */
-function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn, titleRef, onSave, onRetry, onUncorrect, onClearMark, onCopy, onGo, onShare, onMarkerHere, onClose }) {
+function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn, titleRef, onSave, onRetry, onUncorrect, onClearMark, onRemove, onCopy, onGo, onShare, onMarkerHere, onClose }) {
   const info = typeInfo(item.type);
   const mark = item.mark;
   const confirm = useConfirm();
@@ -259,7 +260,8 @@ function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn
             {info.label}
           </h2>
           <p>
-            {item.moved ? t('Está en {x} · {z}', place) : t('Predicha en {x} · {z}', place)}
+            {item.added && <AddedBadge />}
+            {item.added ? t('Agregada por ti en {x} · {z}', place) : item.moved ? t('Está en {x} · {z}', place) : t('Predicha en {x} · {z}', place)}
             {away && ` · ${away}`}
           </p>
         </div>
@@ -318,7 +320,62 @@ function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn
         </button>
       </div>
       {onShare && <ShareButton onClick={() => onShare(item)} />}
+      {item.added && ready && (
+        <ConfirmDelete label={t('Quitar estructura')} ask={t('¿Quitar esta estructura con su nota? Al quitarla, por unos segundos lo puedes deshacer.')} yes={t('Sí, quitar')} onConfirm={() => onRemove(item)} />
+      )}
     </>
+  );
+}
+
+/** Un botón que pregunta antes de quitar algo. */
+function ConfirmDelete({ label, ask, yes, onConfirm }) {
+  const confirm = useConfirm();
+  const askId = useId();
+  if (!confirm.open) {
+    return (
+      <button type="button" ref={confirm.askRef} className="map-btn-ghost" onClick={confirm.ask}>
+        <Icon name="trash" size={18} />
+        {label}
+      </button>
+    );
+  }
+  return (
+    <div className="map-confirm" role="group" aria-labelledby={askId}>
+      <span id={askId}>{ask}</span>
+      <div className="map-btn-row">
+        <button type="button" ref={confirm.cancelRef} className="map-btn-secondary" onClick={confirm.cancel}>
+          {t('Cancelar')}
+        </button>
+        <button type="button" className="map-btn-danger" onClick={onConfirm}>
+          {yes}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** El único estado que tiene un marcador: si se ve en el mapa o no. */
+function MarkerVisibility({ marker, onHide }) {
+  const id = useId();
+  const choices = [
+    { hidden: false, label: t('Visible'), icon: <Icon name="eye" size={16} /> },
+    { hidden: true, label: t('Oculto'), icon: <StatusBadge status="hidden" size={12} /> },
+  ];
+  return (
+    <div className="map-field">
+      <span className="map-label" id={id}>
+        {t('Estado')}
+      </span>
+      <div role="group" aria-labelledby={id} className="map-status-group">
+        {choices.map((o) => (
+          <button key={o.label} type="button" className="map-status-btn" data-status={o.hidden ? 'hidden' : 'unchecked'} aria-pressed={marker.hidden === o.hidden} onClick={() => marker.hidden !== o.hidden && onHide(marker, o.hidden)}>
+            {o.icon}
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {marker.hidden && <span className="map-note-hint">{t('No se ve en el mapa, salvo que prendas «Oculto» en Filtros.')}</span>}
+    </div>
   );
 }
 
@@ -342,7 +399,7 @@ function ShareButton({ onClick }) {
   );
 }
 
-function MarkerDetail({ marker, spawn, titleRef, onCopy, onGo, onShare, onEdit, onRemove, onRestyle, onOpenPhoto, onClose }) {
+function MarkerDetail({ marker, spawn, titleRef, onCopy, onGo, onShare, onEdit, onRemove, onRestyle, onHide, onOpenPhoto, onClose }) {
   const confirm = useConfirm();
   const askId = useId();
   const facts = [
@@ -380,6 +437,7 @@ function MarkerDetail({ marker, spawn, titleRef, onCopy, onGo, onShare, onEdit, 
         </div>
       )}
       <MarkerPhotoStrip marker={marker} onOpen={(i) => onOpenPhoto(marker, i)} />
+      <MarkerVisibility marker={marker} onHide={onHide} />
       {onRestyle && (
         <ColorPicker legend={t('Color del marcador')} value={initialChoice(marker).color} category={marker.category} onChange={(color) => onRestyle(marker, { color })} />
       )}
@@ -428,7 +486,7 @@ const FOCUS_RETRY_MS = 40;
 /**
  * takeFocus: lo elegido se eligió con el teclado en el mapa; el foco pasa al título y se avisa con
  * onFocusTaken. inside: qué hay adentro de la estructura (InsideSection.jsx). onGo(point, info): el camino
- * hasta ahí ("Estoy aquí"). onShare: un enlace a ese lugar; sin él no se ofrece. onOpenPhoto(marker, i): ver una de sus fotos en grande. onAllMarkers: abre "Mis marcadores", si hay alguno. onBackToMap: Esc en el panel regresa al ícono (sin esto, Esc no se atiende aquí).
+ * hasta ahí ("Estoy aquí"). onShare: un enlace a ese lugar; sin él no se ofrece. onOpenPhoto(marker, i): ver una de sus fotos en grande. onAllMarkers: abre "Mis marcadores", si hay alguno. onAddStructure: agregar una que el mapa no trae. onBackToMap: Esc en el panel regresa al ícono (sin esto, Esc no se atiende aquí).
  */
 export default function DetailPanel({
   item,
@@ -455,6 +513,9 @@ export default function DetailPanel({
   onRetrySave,
   onUncorrect,
   onClearMark,
+  onAddStructure,
+  onRemoveStructure,
+  onHideMarker,
   onCopy,
   onGo,
   onShare,
@@ -531,6 +592,7 @@ export default function DetailPanel({
           onRetry={onRetrySave}
           onUncorrect={onUncorrect}
           onClearMark={thenFocusTitle(onClearMark)}
+          onRemove={thenFocusTitle(onRemoveStructure)}
           onCopy={onCopy}
           onGo={onGo}
           onShare={onShare}
@@ -549,6 +611,7 @@ export default function DetailPanel({
           onEdit={onEditMarker}
           onRemove={thenFocusTitle(onRemoveMarker)}
           onRestyle={onRestyleMarker}
+          onHide={onHideMarker}
           onOpenPhoto={onOpenPhoto}
           onClose={close}
         />
@@ -558,6 +621,12 @@ export default function DetailPanel({
             {t('Elige una estructura')}
           </h2>
           <p>{t('Toca un ícono del mapa, o abre un tipo de la lista de abajo y elige una. Verás su estado y podrás cambiarlo y escribir tus notas.')}</p>
+          {onAddStructure && (
+            <button type="button" className="map-btn-ghost" onClick={onAddStructure}>
+              <Icon name="plus" size={18} />
+              {t('Agregar una que falta')}
+            </button>
+          )}
         </div>
       )}
 
@@ -646,7 +715,7 @@ export default function DetailPanel({
           </div>
           {hiddenByZoom && <p className="map-zone-hint">{t('Acércate para contar todas las estructuras de la zona.')}</p>}
           <div className="map-progress-counts">
-            {STATUS_INFO().map((s) => (
+            {STATUS_INFO().filter((s) => s.key !== 'hidden').map((s) => (
               <span key={s.key}>
                 {s.label} <strong>{progress.counts[s.key] ?? 0}</strong>
               </span>

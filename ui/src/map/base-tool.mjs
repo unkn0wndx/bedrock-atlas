@@ -117,7 +117,8 @@ function fixesOf(types, { marks, orphanKeys }) {
     if (!fix) continue;
     const orphan = orphanKeys.has(key);
     const item = toItem(m.type, m.predX, m.predZ, m, orphan);
-    const seen = item.moved || (orphan && m.status !== 'unchecked');
+    // Una que ocultaste sigue ahí: cuenta igual. Pero ocultar una huérfana no dice que la hayas visto.
+    const seen = item.added || item.moved || (orphan && m.status !== 'unchecked' && m.status !== 'hidden');
     if (m.status !== 'missing' && !seen) continue;
     fix.skip.push(key);
     if (m.status !== 'missing') fix.add.push({ key, x: item.x, z: item.z });
@@ -147,7 +148,7 @@ export function baseRequest(tool, { world, dim, marks, orphanKeys }) {
 
 /** ¿El mapa solo aproxima esta estructura y todavía no dices que existe? */
 function mayNotExist(item) {
-  return (TERRAIN_TYPES.includes(item.type) || isUnreliable(item.type)) && item.status === 'unchecked' && !item.moved;
+  return (TERRAIN_TYPES.includes(item.type) || isUnreliable(item.type)) && ['unchecked', 'hidden'].includes(item.status) && !item.moved && !item.added;
 }
 
 function toThing(near, target, place, { marks, orphanKeys }) {

@@ -24,7 +24,8 @@ import { formatNumber, t } from '../../../../core/i18n/index.mjs';
 function thingNote(thing) {
   if (!thing?.item) return null;
   if (thing.maybe) return t('Puede no existir');
-  return thing.item.status === 'unchecked' ? null : statusLabel(thing.item.status);
+  if (thing.item.status !== 'unchecked') return statusLabel(thing.item.status);
+  return thing.item.added ? t('La agregaste tú') : null;
 }
 
 /** Un renglón de lo que se pidió: dónde queda y cómo quitarlo. */

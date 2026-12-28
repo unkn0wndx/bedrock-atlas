@@ -58,7 +58,7 @@ Dans un monde créé avec WorldPainter ou téléchargé sur Internet, la graine 
 
 ![Panneau d'un village avec son état et ses notes](docs/screenshots/estructura.png)
 
-Touchez une structure et marquez-la comme **trouvée**, **terminée**, **inexistante** ou **déplacée** (avec sa vraie position), puis écrivez une note. La légende sert de filtre : par exemple, pour voir seulement ce qu'il vous reste à vérifier.
+Touchez une structure et marquez-la comme **trouvée**, **terminée**, **inexistante** ou **déplacée** (avec sa vraie position), puis écrivez une note. Si vous en avez trouvé une que la carte ne montre pas, **ajoutez-la** : elle sera comme les autres. Et si quelque chose vous gêne, une structure ou un repère, marquez-le comme **masqué**. Dans Filtres, vous choisissez les états à afficher : par exemple, seulement ce qu'il vous reste à vérifier.
 
 ### Conserve vos propres repères
 

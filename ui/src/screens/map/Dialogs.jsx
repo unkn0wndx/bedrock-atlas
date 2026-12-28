@@ -1,4 +1,4 @@
-// Diálogos del mapa: agregar marcador e ir a coordenadas.
+// Diálogos del mapa: agregar marcador, agregar una estructura que el mapa no trae e ir a coordenadas.
 // Los botones se quedan siempre a la vista, abajo, aunque el diálogo no quepa.
 // Usan <dialog> nativo: atrapa el foco, Esc (o "atrás" en el teléfono) lo cierra y el fondo queda inerte.
 // Si ya escribiste algo, Esc, "atrás", la X y «Cancelar» preguntan antes, igual que en components/Modal.jsx.
@@ -6,15 +6,18 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useBackHandler } from '../../components/back-button.js';
 import Select from '../../components/Select.jsx';
-import { Icon } from '../../map/icons.jsx';
+import { newStatuses } from '../../map/added-structures.mjs';
+import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerPinShape } from '../../map/MarkerBadge.jsx';
+import { StatusBadge } from '../../map/PinImage.jsx';
 import { initialChoice, stylePatch } from '../../map/marker-style.mjs';
 import { coordinateProblem } from '../../map/tool-text.js';
 import { NAME_MAX, NOTE_MAX, limitHint } from '../../map/text-limits.mjs';
 import { PhotoField, photoEntries, savePhotoEntries } from './MarkerPhotos.jsx';
 import { ColorPicker, IconPicker } from './MarkerStylePicker.jsx';
 import { rescueFocus } from './rescue-focus.js';
-import { categoryOptions, dimOptions } from './select-options.jsx';
+import { axis as c, blocksText } from './ItemButton.jsx';
+import { categoryOptions, dimOptions, structureOptions } from './select-options.jsx';
 import SignedNumberInput from './SignedNumberInput.jsx';
 import { useConfirm } from './use-confirm.js';
 import { readCoordinate } from '../../../../core/tools/coords.mjs';
@@ -268,6 +271,165 @@ export function MarkerDialog({ initial, dimLabel, onSubmit, onPasteList, onClose
               </button>
               <button type="submit" className="map-btn-primary" disabled={busy || preparing}>
                 {busy ? t('Guardando…') : editing ? t('Guardar cambios') : t('Guardar marcador')}
+              </button>
+            </>
+          )}
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+/** Cuánto se espera después de escribir para buscar si ya hay una igual ahí. */
+const NEARBY_DELAY_MS = 250;
+
+/**
+ * Agregar una estructura que el mapa no trae (added-structures.mjs): tipo, coordenadas, estado y nota.
+ * Si el mapa ya marca una del mismo tipo cerca, pregunta si es esa antes de poner otra.
+ * @param {{ initial: { x: number|null, y: number|null, z: number|null }, dim: 'overworld'|'nether'|'end', dimLabel: string,
+ *   findSame: (place: { type: string, x: number, z: number }) => Promise<ReturnType<typeof import('../../map/added-structures.mjs').sameNearby>>,
+ *   onSubmit: (values: { type: string, x: number, y: number|null, z: number, status: string, note: string|null }) => Promise<void>,
+ *   onUseSame: (item: import('../../map/marks.mjs').StructureItem, values: object) => Promise<void>, onClose: () => void }} props
+ *   onUseSame: es la que ya estaba; lo escrito pasa a esa.
+ */
+export function StructureDialog({ initial, dim, dimLabel, findSame, onSubmit, onUseSame, onClose }) {
+  const titleId = useId();
+  const [type, setType] = useState('');
+  const [x, setX] = useState(String(initial.x ?? ''));
+  const [y, setY] = useState(initial.y == null ? '' : String(initial.y));
+  const [z, setZ] = useState(String(initial.z ?? ''));
+  const [status, setStatus] = useState('found');
+  const [note, setNote] = useState('');
+  const [same, setSame] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [tried, setTried] = useState(false);
+
+  const discard = useConfirm();
+  const cancelRef = useRef(null);
+  function dismiss() {
+    if (busy) return;
+    if (discard.open) discard.cancel();
+    else if (!note.trim()) onClose(); // lo demás se vuelve a elegir con dos toques
+    else {
+      const at = document.activeElement;
+      discard.askRef.current = at === cancelRef.current ? { focus: () => cancelRef.current?.focus() } : at;
+      discard.ask();
+    }
+  }
+  const ref = useModal(dismiss);
+
+  const px = readCoordinate(x);
+  const py = readCoordinate(y);
+  const pz = readCoordinate(z);
+  const errorX = coordinateProblem(px.problem);
+  const errorY = py.problem === 'empty' ? null : coordinateProblem(py.problem);
+  const errorZ = coordinateProblem(pz.problem);
+  const values = { type, x: px.value, y: py.value ?? null, z: pz.value, status, note: note.trim() || null };
+
+  const findRef = useRef(findSame);
+  findRef.current = findSame;
+  const placeKey = type && !errorX && !errorZ ? `${type}|${px.value}|${pz.value}` : null;
+  useEffect(() => {
+    setSame(null);
+    if (!placeKey) return undefined;
+    let alive = true;
+    const [askType, askX, askZ] = placeKey.split('|');
+    const timer = setTimeout(() => {
+      findRef.current({ type: askType, x: Number(askX), z: Number(askZ) }).then((found) => alive && setSame(found), () => {});
+    }, NEARBY_DELAY_MS);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [placeKey]);
+
+  /** Lo que no se guarda queda en el aviso del mapa, que deja reintentar: el diálogo ya no hace falta. */
+  async function run(action) {
+    setTried(true);
+    if (!type || errorX || errorY || errorZ) {
+      focusFirstBad(ref);
+      return;
+    }
+    setBusy(true);
+    await action();
+  }
+
+  return (
+    <dialog ref={ref} className="map-dialog" aria-labelledby={titleId}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          run(() => onSubmit(values));
+        }}
+        onChange={() => discard.open && discard.cancel()}
+        noValidate
+      >
+        <div className="map-dialog-head">
+          {type && (
+            <span className="marker-dialog-preview" aria-hidden="true">
+              <StructureIcon type={type} size={32} />
+            </span>
+          )}
+          <h2 id={titleId}>{t('Agregar estructura')}</h2>
+          <button type="button" className="map-icon-btn" aria-label={t('Cerrar')} onClick={dismiss}>
+            <Icon name="close" size={18} />
+          </button>
+        </div>
+        <p className="map-dialog-sub">{t('Para una que está en tu mundo y el mapa no muestra. En {dimLabel}.', { dimLabel })}</p>
+        <Field label={t('Tipo de estructura')} error={tried && !type ? t('Elige qué estructura es.') : null}>
+          <Select options={structureOptions(dim)} value={type} placeholder={t('Elegir…')} data-autofocus="" aria-invalid={(tried && !type) || undefined} onChange={setType} />
+        </Field>
+        <div className="map-dialog-row">
+          <CoordField axis="X" value={x} error={tried && errorX} onChange={setX} />
+          <CoordField axis="Y" label={t('Y (opcional)')} value={y} error={tried && errorY} onChange={setY} />
+          <CoordField axis="Z" value={z} error={tried && errorZ} onChange={setZ} />
+        </div>
+        {same && (
+          <div className="map-warn-box" role="status">
+            <span>
+              {same.distance
+                ? t('El mapa ya tiene una de este tipo {away}, en {x} · {z}. ¿Es la misma?', { away: blocksText(same.distance), x: c('X', same.item.x), z: c('Z', same.item.z) })
+                : t('El mapa ya tiene una de este tipo justo aquí.')}
+            </span>
+            <button type="button" className="map-btn-secondary" disabled={busy} onClick={() => run(() => onUseSame(same.item, values))}>
+              {t('Sí, usar esa')}
+            </button>
+          </div>
+        )}
+        <div className="map-dialog-field">
+          <span id={`${titleId}-st`}>{t('Estado')}</span>
+          <div role="group" aria-labelledby={`${titleId}-st`} className="map-status-group">
+            {newStatuses().map((s) => (
+              <button key={s.key} type="button" className="map-status-btn" aria-pressed={status === s.key} data-status={s.key} onClick={() => setStatus(s.key)}>
+                <StatusBadge status={s.key} size={12} />
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <Field label={t('Nota')} hint={limitHint(note.length)}>
+          <textarea rows={2} value={note} maxLength={NOTE_MAX} onChange={(e) => setNote(e.target.value)} placeholder={t('Qué encontraste, qué falta, qué te llevaste…')} />
+        </Field>
+        <div className="map-dialog-actions">
+          {discard.open ? (
+            <>
+              <p id={`${titleId}-discard`} className="map-dialog-ask">
+                {t('¿Descartar lo que escribiste?')}
+              </p>
+              <button ref={discard.cancelRef} type="button" className="map-btn-secondary" aria-describedby={`${titleId}-discard`} onClick={discard.cancel}>
+                {t('Seguir escribiendo')}
+              </button>
+              <button type="button" className="map-btn-danger" onClick={onClose}>
+                {t('Descartar')}
+              </button>
+            </>
+          ) : (
+            <>
+              <button ref={cancelRef} type="button" className="map-btn-secondary" onClick={dismiss}>
+                {t('Cancelar')}
+              </button>
+              <button type="submit" className="map-btn-primary" disabled={busy || same?.distance === 0}>
+                {busy ? t('Guardando…') : t('Guardar estructura')}
               </button>
             </>
           )}

@@ -10,20 +10,31 @@ import { useEffect, useState } from 'react';
 
 export const PHONE_QUERY = '(max-width: 599px), (pointer: coarse) and (max-height: 499px)';
 
-function matches() {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
+/** Más angosta que esto, la barra lateral ya va encogida o arriba (app.css): no hay nada que encoger. */
+const WIDE_QUERY = '(min-width: 900.02px)';
+
+function matches(media) {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(media).matches;
 }
 
-/** true mientras la pantalla tenga el diseño de teléfono. */
-export function usePhoneLayout() {
-  const [phone, setPhone] = useState(matches);
+function useMedia(media) {
+  const [match, setMatch] = useState(() => matches(media));
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return undefined;
-    const query = window.matchMedia(PHONE_QUERY);
-    const onChange = () => setPhone(query.matches);
+    const query = window.matchMedia(media);
+    const onChange = () => setMatch(query.matches);
     onChange();
     query.addEventListener('change', onChange);
     return () => query.removeEventListener('change', onChange);
-  }, []);
-  return phone;
+  }, [media]);
+  return match;
+}
+
+/** true mientras la pantalla tenga el diseño de teléfono. */
+export const usePhoneLayout = () => useMedia(PHONE_QUERY);
+
+/** true si la barra lateral va completa y se puede encoger. */
+export function useFullSidebar() {
+  const wide = useMedia(WIDE_QUERY);
+  return !usePhoneLayout() && wide;
 }

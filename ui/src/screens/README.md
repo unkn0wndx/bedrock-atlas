@@ -91,6 +91,7 @@ Los nombres de estructuras y biomas son los del motor (`"fortress"`, `"cherry_gr
 | `use-map-camera.js` | `centerOn`, `fit` y `reveal`, contando lo que tapa el panel. `fit` acepta `padding`. |
 | `use-real-map.js` | El mapa real del mundo: `none`, `loading`, `missing` (sus datos no están en este dispositivo), `ready` con su índice o `error`. |
 | `use-map-filters.js` | Estilo del mapa, tipos, estados y capas que se ven. |
+| `use-side-panel.js` | Si el panel de la derecha está a la vista, cuando va al lado (`wide`): se esconde con su botón, vuelve solo mientras hay algo elegido o una herramienta abierta, y se recuerda (`localStorage`, `atlas.map.panel`). |
 | `use-notices.js` | Avisos cortos (con **Deshacer** por unos segundos si se pasa `undo` a `setNotice`) y los de algo que falló, que se quedan hasta cerrarlos o reintentar (`MapAlerts.jsx`). |
 | `layout.js` | Dónde va el detalle: `wide` (al lado), `sheet` (sube desde abajo: teléfono parado o ventana angosta y alta) o `drawer` (se abre al lado con una barra abajo: ventana chica y teléfono acostado). Las condiciones están también en `map.css`. |
 
@@ -128,5 +129,6 @@ Las partes con props que conviene conocer:
 - Para cerrar algo de encima del mapa tocando afuera sin que el toque llegue al mapa: `pressIsOnMap` y `dismissPress` de `map/outside-press.js` (los usan los filtros y el menú "Herramientas").
 - `StructureFilter` abre sus filtros cuando cambia `openKey`, y `MapSearch` escribe y enfoca con `ask` (`{ text, key }`): así los abre la Guía.
 - `MarkerDialog` (`map/Dialogs.jsx`): con `initial.death` es el de "Morí aquí": pide la dimensión, empieza en X y `onSubmit` recibe también `dim`. `initial` puede traer `color` e `icon`. Al crear manda los dos (`null` = Automático); al editar, solo los que cambiaron.
+- `StructureDialog` (`map/Dialogs.jsx`): "Agregar estructura". Qué tipos se ofrecen, si ya hay una igual cerca y qué se guarda está en `ui/src/map/added-structures.mjs` (ADR 0037).
 - `DetailPanel` (`map/DetailPanel.jsx`): `onRestyleMarker(marker, { color })` es opcional; sin él no sale el selector de color en el panel del marcador.
 - Para dibujar un marcador: `MarkerPinShape` (pin) y `MarkerChip` (el mismo marco, sin la punta) de `ui/src/map/MarkerBadge.jsx`. Reciben el marcador tal cual y caen en lo de la categoría si el color o el ícono no se conocen.

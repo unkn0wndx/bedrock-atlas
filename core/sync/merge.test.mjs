@@ -36,6 +36,7 @@ const marker = (id, worldId, extra = {}) => ({
   icon: null,
   note: null,
   contents: null,
+  hidden: false,
   createdAt: T(0),
   updatedAt: T(0),
   ...extra,
@@ -51,6 +52,7 @@ const mark = (worldId, extra = {}) => ({
   realY: null,
   realZ: null,
   note: null,
+  added: false,
   genVersion: '26.60',
   updatedAt: T(0),
   ...extra,
@@ -536,6 +538,94 @@ describe('el mapa real del mundo', () => {
     const pc = applySyncPlan(before, plan);
     const back = planSync({ local: pc, remotes: [{ deviceId: ID.tablet, state: state({ worlds: [world('w1', { updatedAt: T(9) })] }) }], now: T(10), removed });
     assert.deepEqual(applySyncPlan(pc, back).worlds.map((w) => w.realMap.name), ['Copia 1']);
+  });
+});
+
+describe('las estructuras agregadas', () => {
+  const one = (name, extra) => device(name, state({ worlds: [world('w1')], marks: [mark('w1', extra)] }));
+  const has = (dev) => dev.state.marks.map((m) => [m.status, Boolean(m.added)]);
+
+  test('pasan a los demás y sincronizar otra vez no cambia nada', () => {
+    const pc = one('pc', { added: true });
+    const phone = device('phone');
+    sync(phone, [pc]);
+    assert.deepEqual(has(phone), [['found', true]]);
+    noWork(sync(phone, [pc]));
+    noWork(sync(pc, [phone]));
+  });
+
+  test('una versión que no las conoce las puede editar, pero siguen siendo agregadas', () => {
+    const pc = one('pc', { added: true });
+    const old = one('phone', { status: 'completed', updatedAt: T(5) });
+    const tablet = device('tablet');
+    sync(pc, [old]);
+    sync(tablet, [old, one('pc', { added: true })]);
+    for (const d of [pc, tablet]) assert.deepEqual(has(d), [['completed', true]]);
+    noWork(sync(pc, [old]));
+    // Aunque no cambie nada más, el que no lo sabía se entera.
+    const late = one('phone');
+    sync(late, [one('pc', { added: true })]);
+    assert.deepEqual(has(late), [['found', true]]);
+  });
+
+  test('si se quitó, lo que se marque después en ese lugar ya no es agregado', () => {
+    const key = { worldId: 'w1', dim: 'overworld', type: 'village', predX: 96, predZ: -208 };
+    const pc = one('pc', { updatedAt: T(9) });
+    pc.state.deleted.marks.push({ ...key, deletedAt: T(5) });
+    const phone = one('phone', { added: true, updatedAt: T(1) });
+    sync(phone, [pc]);
+    sync(pc, [phone]);
+    for (const d of [pc, phone]) assert.deepEqual(has(d), [['found', false]]);
+  });
+
+  test('al juntar dos mundos que eran el mismo no se pierde', () => {
+    const two = state({
+      worlds: [world('w1'), world('w2', { name: 'Otra', createdAt: T(1) })],
+      marks: [mark('w1', { added: true }), mark('w2', { status: 'completed', updatedAt: T(5) })],
+    });
+    const pc = device('pc', two);
+    const phone = device('phone', state({ worlds: [world('w1', { aliases: ['w2'] })] }));
+    sync(pc, [phone]);
+    assert.deepEqual([pc.state.worlds.length, has(pc)], [1, [['completed', true]]]);
+  });
+});
+
+describe('lo oculto', () => {
+  /** Un dispositivo con una versión que no lo conoce: no lo dice de un marcador y ve la estructura sin revisar. */
+  const oldState = (s) => ({ ...s, markers: s.markers.map(({ hidden, ...m }) => m), marks: s.marks.map((m) => (m.status === 'hidden' ? { ...m, status: 'unchecked' } : m)) });
+  const one = (name, { mark: m, marker: k } = {}) => device(name, state({ worlds: [world('w1')], marks: [mark('w1', m)], markers: [marker('m1', 'w1', k)] }));
+  const has = (dev) => [dev.state.marks[0].status, dev.state.markers[0].hidden];
+  const HIDE = { mark: { status: 'hidden', updatedAt: T(5) }, marker: { hidden: true, updatedAt: T(5) } };
+
+  test('pasa a los demás, y volver a mostrarlo también', () => {
+    const pc = one('pc', HIDE);
+    const phone = one('phone');
+    sync(phone, [pc]);
+    assert.deepEqual(has(phone), ['hidden', true]);
+    noWork(sync(phone, [pc]));
+    noWork(sync(pc, [phone]));
+    phone.state.markers[0] = { ...phone.state.markers[0], hidden: false, updatedAt: T(8) };
+    phone.state.marks[0] = { ...phone.state.marks[0], status: 'found', updatedAt: T(8) };
+    sync(pc, [phone]);
+    assert.deepEqual(has(pc), ['found', false]);
+  });
+
+  test('el archivo lo lee cualquier versión', () => {
+    const raw = JSON.parse(serializeSyncFile(buildSyncFile({ appVersion: '0.1.0', device: { id: ID.pc, name: 'PC' }, writtenAt: T(9), state: one('pc', HIDE).state })));
+    assert.equal(raw.format, 1);
+    assert.deepEqual([raw.marks[0].status, raw.marks[0].hidden, raw.markers[0].hidden], ['unchecked', true, true]);
+  });
+
+  test('una versión que no lo conoce no lo vuelve a mostrar', () => {
+    const pc = one('pc', HIDE);
+    const old = device('phone', oldState(pc.state));
+    noWork(sync(pc, [old]));
+    const tablet = device('tablet');
+    sync(tablet, [old, pc]);
+    assert.deepEqual(has(tablet), ['hidden', true]);
+    old.state.markers[0] = { ...old.state.markers[0], name: 'Otro nombre', updatedAt: T(9) };
+    sync(pc, [old]);
+    assert.deepEqual([pc.state.markers[0].name, ...has(pc)], ['Otro nombre', 'hidden', true]);
   });
 });
 

@@ -176,6 +176,27 @@ a:hover {
   font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+/* Encoge la barra a puros íconos. Solo sale donde va completa (useFullSidebar en phone.js). */
+.sidebar-toggle {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 0 -8px 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--muted);
+}
+
+.sidebar-toggle:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 
 .world-switch {
@@ -1914,6 +1935,73 @@ textarea,
     font-size: 11px;
     white-space: normal;
   }
+}
+
+/* ---------- barra lateral encogida (Sidebar.jsx): solo íconos ---------- */
+
+.sidebar[data-compact] {
+  flex-basis: 64px;
+  gap: 16px;
+  padding: 18px 8px;
+  scrollbar-width: thin;
+}
+
+.sidebar[data-compact] .brand {
+  flex-direction: column;
+  gap: 12px;
+  padding: 0;
+}
+
+.sidebar[data-compact] .sidebar-toggle {
+  width: 100%;
+  height: 36px;
+  margin: 0;
+}
+
+.sidebar[data-compact] .brand-name,
+.sidebar[data-compact] .world-switch > svg:last-child {
+  display: none;
+}
+
+/* Los nombres no se ven, pero el lector de pantalla los sigue leyendo. */
+.sidebar[data-compact] .nav-label,
+.sidebar[data-compact] .world-switch-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.sidebar[data-compact] .world-switch {
+  justify-content: center;
+  padding: 4px;
+}
+
+.sidebar[data-compact] .nav-link {
+  position: relative;
+  justify-content: center;
+  padding: 0;
+}
+
+.sidebar[data-compact] .nav-alert {
+  display: block;
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+.sidebar[data-compact] .nav-alert[data-state='ok'] {
+  background: var(--accent);
+}
+
+.update-mini {
+  margin-top: auto;
 }
 
 /* Ventana angosta y baja (la más chica es de 720x520): todo en un renglón, para dejarle alto al

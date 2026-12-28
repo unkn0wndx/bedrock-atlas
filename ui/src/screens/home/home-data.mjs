@@ -81,7 +81,10 @@ function markText(m) {
       return t('Buscaste {what} y no estaba', { what });
     case 'moved':
       return t('Corregiste dónde está {what}', { what });
+    case 'hidden':
+      return t('Ocultaste {what}', { what });
     default:
+      if (m.added) return t('Agregaste {what}', { what });
       return m.note?.trim() ? t('Anotaste algo de {what}', { what }) : null;
   }
 }
@@ -201,7 +204,7 @@ export function placeText({ dim, cx, cz }, markers) {
   const x = Math.floor(cx);
   const z = Math.floor(cz);
   const near = markers
-    .filter((m) => m.dim === dim)
+    .filter((m) => m.dim === dim && !m.hidden)
     .map((m) => ({ m, d: Math.hypot(m.x - x, m.z - z) }))
     .sort((a, b) => a.d - b.d)[0];
   return near && near.d <= NEAR_BLOCKS ? t('Cerca de «{name}»', { name: markerName(near.m) }) : `X ${x}, Z ${z}`;

@@ -19,6 +19,7 @@
 //                         con onSettingsChanged)
 //     use-notices.js      avisos cortos (map-toast) y de lo que falló (MapAlerts.jsx)
 //     layout.js           dónde va el detalle según la ventana (MapSheet.jsx)
+//     use-side-panel.js   esconder el panel de al lado, en una ventana grande
 // - Una herramienta abierta pone su panel en lugar del detalle. Mientras espera un punto, un
 //   clic lo da en vez de elegir. Elegir un pin con una abierta muestra su detalle con
 //   "Volver a …".
@@ -29,13 +30,14 @@ import { atlas } from '../api/atlas.js';
 import { screenAvailable, useCapabilities } from '../api/capabilities.js';
 import { useBackHandler } from '../components/back-button.js';
 import { Icon, MarkerShape, PixelIcon } from '../map/icons.jsx';
+import { SAME_BLOCKS, addedItem, addedPatch, markFields, sameNearby, samePatch } from '../map/added-structures.mjs';
 import { baseStart } from '../map/base-tool.mjs';
 import { sheetAfterTool } from '../map/gestures.mjs';
 import { deathDraft, findIntent, intentDim, intentNotice, intentStart, targetProblem } from '../map/map-intent.mjs';
 import { drawnBiomes } from '../map/biomes.mjs';
-import { ME_ID, netherStart, pointFromView, pointMenuItems, setDestination, setNetherPoint, slimeStart, toolDef } from '../map/map-tools.mjs';
+import { DIALOG_ITEMS, ME_ID, netherStart, pointFromView, pointMenuItems, setDestination, setNetherPoint, slimeStart, toolDef } from '../map/map-tools.mjs';
 import MapView, { SLIME_MAX_BPP } from '../map/MapView.jsx';
-import { buildItems, coordsText, filterByStatus, markKey, progressOf, toItem } from '../map/marks.mjs';
+import { buildItems, coordsText, filterByStatus, filterHiddenMarkers, markKey, progressOf, toItem } from '../map/marks.mjs';
 import { meShape } from '../map/here-tool.mjs';
 import { planChange } from '../map/marker-list.mjs';
 import { markerCopy, withMarkerId } from '../map/marker-undo.mjs';
@@ -61,11 +63,12 @@ import { openFeature } from './guide/open-feature.js';
 import BiomePicker, { BiomeChip } from './map/BiomePicker.jsx';
 import DetailPanel from './map/DetailPanel.jsx';
 import InsideSection from './map/InsideSection.jsx';
-import { GoToDialog, MarkerDialog } from './map/Dialogs.jsx';
+import { GoToDialog, MarkerDialog, StructureDialog } from './map/Dialogs.jsx';
 import { PhotoViewer } from './map/MarkerPhotos.jsx';
 import { axis } from './map/ItemButton.jsx';
 import { isTouch } from './map/is-touch.js';
 import { useMapLayout } from './map/layout.js';
+import { useSidePanel } from './map/use-side-panel.js';
 import MapAlerts from './map/MapAlerts.jsx';
 import MapBanner from './map/MapBanner.jsx';
 import MapContextMenu from './map/MapContextMenu.jsx';
@@ -214,6 +217,8 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   /** Una foto de un marcador, en grande: { markerId, index }. */
   const [photoView, setPhotoView] = useState(null);
   const [goTo, setGoTo] = useState(null);
+  /** "Agregar estructura": { x, y, z } con lo que ya trae. */
+  const [structureDialog, setStructureDialog] = useState(null);
   /** "Pegar una lista": { text } con lo que ya trae. */
   const [pasteList, setPasteList] = useState(null);
   /** Menú del punto: { x, z, sx, sy, markerId?, grouped?, biome? }. */
@@ -260,6 +265,14 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   const [highlightChoice, setHighlight] = useState(/** @type {string|null} */ (null));
   const highlight = showSeed && highlightChoice && drawnBiomes(dim, world.genVersion).includes(highlightChoice) ? highlightChoice : null;
 
+  // --- Marcas y marcadores ----------------------------------------------------------
+
+  const data = useWorldData(world, dim, { client, worldArg, dataVersion });
+  const { marks, orphanKeys, markers, worldMarkers } = data;
+  const slowMarks = useSettled(!data.ready, EMPTY_HINT_DELAY_MS);
+  /** Por qué todavía no se puede editar en el detalle, si ya tardó o falló. */
+  const marksWait = data.ready ? null : data.error ? t('No se pudieron leer tus marcas: {error}', { error: data.error }) : slowMarks ? t('Leyendo tus marcas…') : null;
+
   // --- Datos del motor ------------------------------------------------------------
 
   const spawnState = useEngineValue(() => (custom ? null : (client?.call('spawn', { world: worldArg }, { priority: -200 }) ?? null)), [client, worldArg, custom]);
@@ -271,7 +284,13 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     () => client?.call('typesHere', { world: worldArg, dim }, { priority: -150 }).then((types) => ({ dim, types })) ?? null,
     [client, worldArg, dim],
   );
-  const typesHere = useMemo(() => (typesState.value?.types ?? []).filter(isListedType), [typesState.value]);
+  // Los que calcula el motor aquí y los que solo hay porque los marcaste: los de las estructuras que
+  // agregaste (pueden ser de una versión más nueva) y los que el motor no calcula.
+  const markedTypes = [...new Set([...marks.values()].filter((m) => m.added || !isListedType(m.type)).map((m) => m.type))].sort().join();
+  const typesHere = useMemo(
+    () => (typesState.value ? [...new Set([...typesState.value.types.filter(isListedType), ...markedTypes.split(',').filter(Boolean)])] : []),
+    [typesState.value, markedTypes],
+  );
   const sections = useMemo(() => filterSections(typesHere), [typesHere]);
   const enabled = useMemo(() => new Set(typesHere.filter((type) => typeChoices.isOn(type))), [typesHere, typeChoices]);
 
@@ -324,14 +343,6 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   const { rememberSelection } = memory;
   useEffect(() => rememberSelection(dim, selection), [rememberSelection, dim, selection]);
 
-  // --- Marcas y marcadores ----------------------------------------------------------
-
-  const data = useWorldData(world, dim, { client, worldArg, dataVersion });
-  const { marks, orphanKeys, markers, worldMarkers } = data;
-  const slowMarks = useSettled(!data.ready, EMPTY_HINT_DELAY_MS);
-  /** Por qué todavía no se puede editar en el detalle, si ya tardó o falló. */
-  const marksWait = data.ready ? null : data.error ? t('No se pudieron leer tus marcas: {error}', { error: data.error }) : slowMarks ? t('Leyendo tus marcas…') : null;
-
   // --- Lo que se dibuja ---------------------------------------------------------------
 
   const bpp = viewInfo?.bpp ?? DEFAULT_BPP;
@@ -364,7 +375,8 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     [predictions, marks, orphanKeys, active, viewInfo],
   );
   const shownItems = useMemo(() => filterByStatus(items, statusFilter.hidden), [items, statusFilter.hidden]);
-  const shownMarkers = layers.markers ? markers : NO_MARKERS;
+  const shownMarkers = useMemo(() => (layers.markers ? filterHiddenMarkers(markers, statusFilter.hidden) : NO_MARKERS), [layers.markers, markers, statusFilter.hidden]);
+  const shownOrphans = useMemo(() => filterByStatus(data.orphans, statusFilter.hidden), [data.orphans, statusFilter.hidden]);
 
   const viewRect = viewInfo?.viewRect ?? null;
   const zoneItems = useMemo(
@@ -586,6 +598,16 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   // Elegir algo abre el panel; quitar la selección lo cierra (salvo que vuelva al resultado
   // de una herramienta).
   const selectionKey = selection ? `${selection.kind}|${selection.key ?? selection.id}` : null;
+  const panel = useSidePanel(layout, selectionKey ?? tool?.id ?? null);
+  // Si se escondió con el foco adentro, el foco pasa al mapa.
+  useEffect(() => {
+    if (panel.open) return undefined;
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body || active.closest('.map-panel')) mapRef.current?.focusSelected();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [panel.open]);
   const toolStage = toolSession.stage;
   const toolStageRef = useRef(toolStage);
   toolStageRef.current = toolStage;
@@ -617,7 +639,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
 
   // Si al abrirse el panel lo elegido queda tapado o fuera, el mapa se mueve para que se vea.
   const selectedPoint = selectedItem ?? selectedMarker;
-  const panelOpen = layout === 'drawer' ? sheet !== 'peek' : layout === 'sheet' && sheet === 'half';
+  const panelOpen = layout === 'wide' ? panel.passing : layout === 'drawer' ? sheet !== 'peek' : sheet === 'half';
   const revealKey = panelOpen && selectedPoint ? selectionKey : null;
   useEffect(() => {
     if (revealKey) camera.reveal(selectedPoint.x, selectedPoint.z);
@@ -664,14 +686,68 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   /** Qué hay en el punto del menú: la estructura, si es una sola, o el marcador. */
   const menuItem = pointMenu && !pointMenu.markerId && !pointMenu.grouped ? shownItems.find((it) => it.x === pointMenu.x && it.z === pointMenu.z) ?? null : null;
   const menuMarker = pointMenu?.markerId ? worldMarkers.find((m) => m.id === pointMenu.markerId) ?? null : null;
-  /** "Marcar como…" del menú del punto; el aviso lo puede deshacer. */
-  const markFromMenu = async (shown, status) => {
-    if (status === shown.status) return;
-    const item = { ...shown, dim, predicted: predictions.some((p) => p.type === shown.type && p.x === shown.predX && p.z === shown.predZ) };
+  /** Cambia el estado con un aviso que lo puede deshacer: desde el menú del punto y al ocultar. */
+  const setStatus = async (item, status) => {
+    if (status === item.status) return;
     if (!(await data.saveMark(item, { status }))) return;
-    setNotice(t('{structure}: {status}', { structure: typeInfo(item.type).label, status: statusLabel(status) }), () =>
+    const structure = typeInfo(item.type).label;
+    const gone = status === 'hidden' && statusFilter.hidden.has('hidden');
+    setNotice(gone ? t('{structure}: ya no se ve en el mapa. Para verla, prende «Oculto» en Filtros.', { structure }) : t('{structure}: {status}', { structure, status: statusLabel(status) }), () =>
       item.mark ? data.saveMark(item, { status: item.status }) : data.clearMark(item),
     );
+  };
+  const markFromMenu = (shown, status) =>
+    setStatus({ ...shown, dim, predicted: predictions.some((p) => p.type === shown.type && p.x === shown.predX && p.z === shown.predZ) }, status);
+  /** Lo que se edita en el detalle. Al ocultarla deja de verse: se avisa dónde encontrarla. */
+  const saveFromPanel = (item, patch) => (patch.status === 'hidden' ? setStatus(item, 'hidden') : data.saveMark(item, patch));
+
+  // --- Estructuras que el mapa no trae (added-structures.mjs) ---------------------------
+
+  const knownRef = useRef(null);
+  knownRef.current = { marks, orphanKeys };
+  /** La del mismo tipo que el mapa ya tiene cerca de un punto. En un mundo hecho a mano lo que calcula el motor no cuenta. */
+  const findSame = async ({ type, x, z }) => {
+    const rect = { x0: x - SAME_BLOCKS, z0: z - SAME_BLOCKS, x1: x + SAME_BLOCKS, z1: z + SAME_BLOCKS };
+    const found = seedLies ? null : await client?.call('structures', { world: worldArg, dim, types: [type], rect }).catch(() => null);
+    return sameNearby({ type, x, z }, { predicted: found?.[type] ?? [], ...knownRef.current });
+  };
+  /** Deja una estructura como estaba: con su marca de antes, o sin ninguna. */
+  const putBack = async (item, before) => {
+    if (!before) setSelection((s) => (s?.kind === 'structure' && s.key === item.key ? null : s));
+    if (!(await data.clearMark(item)) || !before) return;
+    await data.saveMark({ ...item, mark: null }, markFields(before));
+  };
+  const showStructure = (item, status) => {
+    showType(item.type);
+    statusFilter.onShow(status);
+    focusItem(item);
+  };
+  const saveStructure = async (values) => {
+    const item = { ...addedItem(values, knownRef.current), dim };
+    const ok = await data.saveMark(item, addedPatch(values));
+    setStructureDialog(null);
+    if (!ok) return; // el aviso de arriba deja reintentar, con lo que se escribió
+    showStructure({ ...item, x: values.x, z: values.z }, values.status);
+    setNotice(t('Estructura agregada: {structure}', { structure: typeInfo(item.type).label }), () => putBack(item, item.mark));
+  };
+  /** "¿Es la misma?" Sí: lo que se escribió pasa a la que ya estaba. */
+  const keepSame = async (same, values) => {
+    const item = { ...same, dim };
+    const patch = samePatch(item, values);
+    const ok = !Object.keys(patch).length || (await data.saveMark(item, patch));
+    setStructureDialog(null);
+    if (!ok) return;
+    const status = patch.status ?? item.status;
+    showStructure(item, status);
+    setNotice(t('{structure}: {status}', { structure: typeInfo(item.type).label, status: statusLabel(status) }), Object.keys(patch).length ? () => putBack(item, item.mark) : null);
+  };
+  const removeStructure = async (item) => {
+    const ok = await data.clearMark(item);
+    if (ok) {
+      setSelection(null);
+      setNotice(t('Estructura quitada: {structure}', { structure: typeInfo(item.type).label }), () => data.saveMark({ ...item, mark: null }, markFields(item.mark)));
+    }
+    return ok;
   };
 
   const clearMark = async (item) => {
@@ -737,6 +813,21 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   // Cambio rápido desde el panel del marcador (por ahora, el color).
   const restyleMarker = (marker, patch) =>
     attempt(`marker-${marker.id}`, t('No se pudo cambiar el marcador “{name}”', { name: marker.name }), () => data.updateMarker(marker.id, patch));
+
+  /** Ocultar un marcador, o volver a mostrarlo. */
+  const hideMarker = (marker, hidden) =>
+    attempt(`marker-${marker.id}`, t('No se pudo cambiar el marcador “{name}”', { name: marker.name }), async () => {
+      await data.updateMarker(marker.id, { hidden });
+      const gone = hidden && statusFilter.hidden.has('hidden');
+      setNotice(
+        gone
+          ? t('El marcador “{name}” ya no se ve en el mapa. Para verlo, prende «Oculto» en Filtros.', { name: marker.name })
+          : hidden
+            ? t('Marcador “{name}” oculto', { name: marker.name })
+            : t('El marcador “{name}” se ve otra vez', { name: marker.name }),
+        () => hideMarker(marker, !hidden),
+      );
+    });
 
   const removeMarker = (marker) =>
     attempt(`marker-${marker.id}`, t('No se pudo borrar el marcador “{name}”', { name: marker.name }), async () => {
@@ -843,6 +934,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     setPendingPick(null);
     if (pendingPick.kind === 'marker') {
       setLayer('markers', true);
+      if (markers.find((m) => m.id === pendingPick.markerId)?.hidden) statusFilter.onShow('hidden');
       if (pendingPick.markerId) select({ kind: 'marker', id: pendingPick.markerId });
       return;
     }
@@ -920,9 +1012,9 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     else setNotice(t('El mapa real no se puede ver en la versión web, solo en la app de la PC y en la de Android.'));
   }
 
-  /** Una estructura para compartir. Si la corregiste, va tu posición: a los demás el mapa se la marca en otra. */
+  /** Una estructura para compartir. Si la corregiste o la agregaste, va tu posición: a los demás el mapa no se la marca ahí. */
   const structurePlace = (item) =>
-    item.moved || item.orphan ? { dim, x: item.x, z: item.z, name: typeInfo(item.type).label } : { dim, x: item.predX, z: item.predZ, type: item.type };
+    item.moved || item.orphan || item.added ? { dim, x: item.x, z: item.z, name: typeInfo(item.type).label } : { dim, x: item.predX, z: item.predZ, type: item.type };
 
   function runIntent(asked) {
     switch (asked.type) {
@@ -948,6 +1040,9 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
       }
       case 'marker':
         setMarkerDialog({ ...centerOfView(), y: null, ...asked.initial });
+        break;
+      case 'structure':
+        setStructureDialog({ ...centerOfView(), y: null });
         break;
       case 'paste-list':
         openPasteList(asked.text);
@@ -978,12 +1073,10 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
           if (v && v.bpp > SLIME_MAX_BPP) camera.setView({ ...v, bpp: SLIME_MAX_BPP });
         }
         break;
-      case 'unchecked':
-        statusFilter.onOnlyUnchecked();
-        break;
       case 'zone':
         select(null);
         setSheet((s) => (s === 'peek' ? 'half' : s));
+        panel.show();
         break;
       case 'point-menu':
         setPointMenu(mapRef.current.getCenter());
@@ -1067,6 +1160,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   const closeMarkerDialog = useCallback(() => setMarkerDialog(null), []);
   const closePasteList = useCallback(() => setPasteList(null), []);
   const closeGoTo = useCallback(() => setGoTo(null), []);
+  const closeStructureDialog = useCallback(() => setStructureDialog(null), []);
   const closeLink = useCallback(() => setLinking(false), []);
   const closePointMenu = useCallback(() => setPointMenu(null), []);
   const closeToolsMenu = useCallback(() => setToolsMenu(null), []);
@@ -1144,7 +1238,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
           {t('Volver a «{label}»', { label: returnTo.label })}
         </button>
       )}
-      <div className="map-body" data-sheet={sheet} ref={bodyRef}>
+      <div className="map-body" data-sheet={sheet} data-panel={panel.open ? undefined : 'closed'} ref={bodyRef}>
         {tileStore && (
           <MapView
             ref={mapRef}
@@ -1160,6 +1254,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
             items={shownItems}
             markers={shownMarkers}
             statusFilter={statusFilter}
+            steady={layout === 'wide'}
             spawn={spawn && layers.spawn ? { x: spawn.x, z: spawn.z, label: spawn.aria } : null}
             selection={selection}
             onSelect={selectOnMap}
@@ -1200,6 +1295,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
               onToggleType={typeChoices.toggle}
               onShowAll={typeChoices.showAll}
               onHideAll={typeChoices.hideAll}
+              statuses={statusFilter}
               extras={filterExtras}
               gridOn={layers.grid}
               stylePicker={
@@ -1214,6 +1310,21 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
               emptyHint={nothingInView && center ? emptyViewHint({ dim, bpp, center }) : null}
               onFind={(type) => setFound(findIntent({ kind: 'structure', id: type, dim }))}
             />
+            {layout === 'wide' && (
+              <button
+                type="button"
+                className="map-panel-toggle"
+                data-map-overlay
+                data-spot="map-panel"
+                data-grid={layers.grid ? 'true' : undefined}
+                aria-expanded={panel.open}
+                aria-label={panel.open ? t('Esconder el panel') : t('Mostrar el panel')}
+                title={panel.open ? t('Esconder el panel') : t('Mostrar el panel')}
+                onClick={panel.toggle}
+              >
+                <Icon name="panel" size={18} />
+              </button>
+            )}
             {(engineError || data.error) && (
               <div className="map-error" role="alert" data-map-overlay>
                 <Icon name="warning" size={18} />
@@ -1230,7 +1341,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
                 point={pointMenu}
                 item={menuItem}
                 marker={menuMarker}
-                items={pointMenuItems(dim, tool, { biome: showSeed ? pointMenu.biome : null, highlight, share: !world.isCustomMap })}
+                items={pointMenuItems(dim, tool, { biome: showSeed ? pointMenu.biome : null, highlight, share: !world.isCustomMap, taken: Boolean(menuItem), marker: menuMarker })}
                 onMark={data.ready ? (status) => {
                   setPointMenu(null);
                   markFromMenu(menuItem, status);
@@ -1242,6 +1353,8 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
                     return;
                   }
                   if (id === 'marker') setMarkerDialog({ x: p.x, y: null, z: p.z });
+                  else if (id === 'structure') setStructureDialog({ x: p.x, y: null, z: p.z });
+                  else if (id === 'hide') hideMarker(menuMarker, !menuMarker.hidden);
                   else if (id === 'death') setMarkerDialog(deathDraft(here.me, dim, new Date(), p));
                   else if (id === 'copy') copyCoords(p.x, null, p.z);
                   else if (id === 'share') setSharing(menuItem ? structurePlace(menuItem) : { dim, x: p.x, z: p.z, name: menuMarker?.name ?? null });
@@ -1257,7 +1370,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
                 active={tool?.id ?? null}
                 onStart={(id) => {
                   setToolsMenu(null);
-                  if (id === 'death') runIntent({ type: 'death' });
+                  if (DIALOG_ITEMS.includes(id)) runIntent({ type: id });
                   else if (tool?.id !== id) toolSession.begin(id);
                 }}
                 onClose={closeToolsMenu}
@@ -1298,15 +1411,18 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
               zoneItems={zoneItems}
               zoneMarkers={zoneMarkers}
               onAllMarkers={worldMarkers.length ? () => beginTool('markers') : undefined}
-              orphans={data.orphans}
+              orphans={shownOrphans}
               hiddenByZoom={active.tooFar}
-              statusFiltered={statusFilter.hidden.size > 0}
+              statusFiltered={statusFilter.filtered}
               typeFilter={zoneTypeFilter}
               selection={selection}
-              onSave={data.saveMark}
+              onSave={saveFromPanel}
               onRetrySave={() => failedEdit && data.retryMark(failedEdit.id)}
               onUncorrect={uncorrect}
               onClearMark={clearMark}
+              onAddStructure={data.ready ? () => runIntent({ type: 'structure' }) : undefined}
+              onRemoveStructure={removeStructure}
+              onHideMarker={hideMarker}
               onCopy={copyCoords}
               onGo={goThere}
               onShare={world.isCustomMap ? undefined : (what) => setSharing(what.key ? structurePlace(what) : { dim: what.dim, x: what.x, z: what.z, name: what.name })}
@@ -1324,6 +1440,17 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
       </div>
       {markerDialog && (
         <MarkerDialog initial={markerDialog} dimLabel={DIM_LABELS()[dim]} onSubmit={(values) => (markerDialog.death ? saveDeath(values) : saveMarker(values, markerDialog.id))} onPasteList={() => openPasteList()} onClose={closeMarkerDialog} />
+      )}
+      {structureDialog && data.ready && (
+        <StructureDialog
+          initial={structureDialog}
+          dim={dim}
+          dimLabel={DIM_LABELS()[dim]}
+          findSame={findSame}
+          onSubmit={saveStructure}
+          onUseSame={keepSame}
+          onClose={closeStructureDialog}
+        />
       )}
       {goTo && (
         <GoToDialog

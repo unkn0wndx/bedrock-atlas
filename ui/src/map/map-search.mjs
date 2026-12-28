@@ -19,7 +19,7 @@ import { perLanguage, t } from '../../../core/i18n/index.mjs';
 export { foldText, parseCoords };
 
 const NETHER_TYPES = new Set(['fortress', 'bastion_remnant', 'ruined_portal_nether']);
-const END_TYPES = new Set(['end_city']);
+const END_TYPES = new Set(['end_city', 'end_gateway']);
 
 /** La dimensión de un tipo de estructura. */
 export function dimOfType(type) {

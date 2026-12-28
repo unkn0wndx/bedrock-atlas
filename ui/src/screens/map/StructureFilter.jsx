@@ -1,6 +1,6 @@
 // Filtros del mapa: un botón arriba a la izquierda ("Filtros · 14 de 18 tipos") que
-// abre un panel con el estilo del mapa (MapStylePicker), un botón por tipo de estructura de esta
-// dimensión (ícono y nombre) y otros para mis marcadores, el spawn, los chunks de slimes y la
+// abre un panel con el estilo del mapa (MapStylePicker), un botón por estado (los mismos de la leyenda
+// de abajo), otro por tipo de estructura de esta dimensión (ícono y nombre) y otros para mis marcadores, el spawn, los chunks de slimes y la
 // cuadrícula. También resalta un bioma (BiomePicker). En un mundo hecho a mano, uno más prende las estructuras que se calculan con la semilla.
 // El panel no tapa el mapa todo el tiempo: se cierra con Esc, con la X, tocando afuera o con
 // el botón Atrás del teléfono. Estilos en map-filters.css.
@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useBackHandler } from '../../components/back-button.js';
 import { Icon, StructureIcon } from '../../map/icons.jsx';
-import { typeInfo } from '../../map/structure-types.mjs';
+import { StatusBadge } from '../../map/PinImage.jsx';
+import { STATUS_INFO, typeInfo } from '../../map/structure-types.mjs';
 import { tnRich } from '../../components/rich-text.js';
 import { dismissPress, pressIsOnMap } from './outside-press.js';
 import { t } from '../../../../core/i18n/index.mjs';
@@ -54,6 +55,7 @@ export function ToggleTile({ icon, label, on, hint, count, title, warn, onClick,
  *   onToggleType: (type: string) => void,
  *   onShowAll: (types: string[]) => void,
  *   onHideAll: (types: string[]) => void,
+ *   statuses: ReturnType<typeof import('./use-map-filters.js').useStatusFilter>,
  *   extras: { key: string, label: string, on: boolean, icon: import('react').ReactNode, hint?: string|null, onToggle: () => void }[],
  *   gridOn?: boolean,
  *   stylePicker?: import('react').ReactNode,
@@ -71,7 +73,7 @@ export function ToggleTile({ icon, label, on, hint, count, title, warn, onClick,
  * onFind: busca el más cercano de un tipo.
  * Con la cuadrícula prendida (gridOn) el botón se corre para no tapar sus etiquetas.
  */
-export default function StructureFilter({ sections, enabled, farTypes, onToggleType, onShowAll, onHideAll, extras, gridOn = false, stylePicker = null, biomePicker = null, chip = null, seed = null, emptyHint = null, onFind, openKey = 0 }) {
+export default function StructureFilter({ sections, enabled, farTypes, onToggleType, onShowAll, onHideAll, statuses, extras, gridOn = false, stylePicker = null, biomePicker = null, chip = null, seed = null, emptyHint = null, onFind, openKey = 0 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const buttonRef = useRef(null);
@@ -174,26 +176,49 @@ export default function StructureFilter({ sections, enabled, farTypes, onToggleT
             />
           )}
 
-          {types.length > 0 ? (
-            <div className="map-filter-actions">
-              <button type="button" className="map-btn-secondary" title={t('Menos las poco confiables, que se prenden una por una')} onClick={() => onShowAll(types)}>
-                {t('Mostrar todas')}
-              </button>
-              <button type="button" className="map-btn-ghost" onClick={() => onHideAll(types)}>
-                {t('Ocultar todas')}
+          <div className="map-filter-section" role="group" aria-labelledby={`${panelId}-status`}>
+            <div className="map-filter-title-row">
+              <h3 id={`${panelId}-status`} className="map-filter-title">
+                {t('Estado')}
+              </h3>
+              <button type="button" className="map-legend-link" onClick={statuses.filtered ? statuses.onShowAll : statuses.onOnlyUnchecked}>
+                {statuses.filtered ? t('Todos los estados') : t('Solo sin revisar')}
               </button>
             </div>
-          ) : (
-            <p className="map-filter-note">{t('Buscando qué estructuras hay en esta dimensión…')}</p>
-          )}
+            <div className="map-filter-grid">
+              {STATUS_INFO().map((s) => (
+                <ToggleTile
+                  key={s.key}
+                  icon={<StatusBadge status={s.key} size={26} cell={2} />}
+                  label={s.label}
+                  on={!statuses.hidden.has(s.key)}
+                  hint={s.key === 'hidden' ? t('También tus marcadores') : null}
+                  onClick={() => statuses.onToggle(s.key)}
+                />
+              ))}
+            </div>
+          </div>
 
-          {sections.map((s) => (
+          {types.length === 0 && <p className="map-filter-note">{t('Buscando qué estructuras hay en esta dimensión…')}</p>}
+
+          {sections.map((s, i) => (
             <div key={s.id} className="map-filter-section" role="group" aria-labelledby={`${panelId}-${s.id}`}>
               <h3 id={`${panelId}-${s.id}`} className="map-filter-title" data-warn={s.unreliable ? 'true' : undefined}>
                 {s.unreliable && <Icon name="warning" size={14} />}
                 {s.label}
               </h3>
               {s.hint && <p className="map-filter-note">{s.hint}</p>}
+              {/* Bajo el primer título, para que no parezcan del estado. */}
+              {i === 0 && (
+                <div className="map-filter-actions">
+                  <button type="button" className="map-btn-secondary" title={t('Menos las poco confiables, que se prenden una por una')} onClick={() => onShowAll(types)}>
+                    {t('Mostrar todas')}
+                  </button>
+                  <button type="button" className="map-btn-ghost" onClick={() => onHideAll(types)}>
+                    {t('Ocultar todas')}
+                  </button>
+                </div>
+              )}
               <div className="map-filter-grid">
                 {s.types.map((type) => (
                   <ToggleTile

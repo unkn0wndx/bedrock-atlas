@@ -3,6 +3,7 @@
 // equipo (localStorage), como "Tú" (here-memory.mjs). Con otra generación u otra semilla los lugares ya
 // no son los mismos: la llave lleva las dos. Funciones puras (route-memory.test.mjs).
 
+import { STRUCTURE_STATUS } from '../../../core/api/contract.mjs';
 import { MAX_COORDINATE, MAX_ROUTE_STOPS } from '../../../core/tools/index.mjs';
 
 /** Llave de localStorage. */
@@ -10,7 +11,6 @@ export const ROUTE_KEY = 'atlas.map.route';
 /** Rutas que se recuerdan; al pasarse, se olvida la que lleva más tiempo sin cambiar. */
 export const MAX_ROUTES = 30;
 
-const STATUSES = ['unchecked', 'found', 'completed', 'missing', 'moved'];
 const text = (v) => (typeof v === 'string' && v.length > 0 && v.length <= 100 ? v : null);
 const block = (v) => Number.isInteger(v) && Math.abs(v) <= MAX_COORDINATE;
 
@@ -19,7 +19,7 @@ function cleanStop(s) {
   if (!block(s?.x) || !block(s?.z)) return null;
   const markerId = text(s.markerId);
   const type = markerId ? null : text(s.type);
-  return { x: s.x, z: s.z, markerId, type, was: type ? (STATUSES.includes(s.was) ? s.was : 'unchecked') : null, done: s.done === true };
+  return { x: s.x, z: s.z, markerId, type, was: type ? (STRUCTURE_STATUS.includes(s.was) ? s.was : 'unchecked') : null, done: s.done === true };
 }
 
 /**

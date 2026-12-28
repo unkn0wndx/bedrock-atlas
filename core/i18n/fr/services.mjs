@@ -96,7 +96,6 @@ export default {
   "No existe ese marcador": "Ce repère n’existe pas",
 
   // core/db/marks.mjs
-  "Tipo de estructura": "Type de structure",
   "X predicha": "X prévu",
   "Z predicha": "Z prévu",
   "X real": "X réel",

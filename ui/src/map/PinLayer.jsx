@@ -44,7 +44,7 @@ const structureId = (key) => `s|${key}`;
 const markerId = (id) => `m|${id}`;
 const hitHalf = (bpp) => (isFar(bpp) ? HIT_HALF_FAR_PX : HIT_HALF_PX);
 
-const sameItem = (a, b) => a.key === b.key && a.x === b.x && a.z === b.z && a.status === b.status && a.orphan === b.orphan && a.ship === b.ship;
+const sameItem = (a, b) => a.key === b.key && a.x === b.x && a.z === b.z && a.status === b.status && a.orphan === b.orphan && a.ship === b.ship && a.added === b.added;
 const sameObject = (a, b) =>
   a === b || (a.id === b.id && a.kind === b.kind && a.members.length === b.members.length && sameItem(a.item, b.item) && a.members.every((m, i) => sameItem(m, b.members[i])));
 
@@ -95,6 +95,7 @@ const MarkerPin = memo(function MarkerPin({ marker, left, top, tilt, selected, c
       data-x={marker.x}
       data-z={marker.z}
       data-marker-id={marker.id}
+      data-hidden={marker.hidden ? 'true' : undefined}
       onClick={(e) => onPick(marker, e)}
     >
       <MarkerPinShape marker={marker} tilt={tilt} />

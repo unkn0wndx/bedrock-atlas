@@ -171,7 +171,7 @@ export default function ZoneSummary({ items, markers, typeFilter, statusFiltered
         {zoneTitle({ items, markers, farTypes: typeFilter?.farTypes ?? null, filtered: statusFiltered, onlyMarked })}
       </h3>
       {onlyMarked && <p className="map-zone-hint">{t('Este mundo no salió de su semilla, así que las estructuras que se calculan con ella no se muestran. Se prenden en Filtros.')}</p>}
-      {statusFiltered && <p className="map-zone-hint">{t('Algunos estados están ocultos. Cámbialo en la leyenda, abajo del mapa.')}</p>}
+      {statusFiltered && <p className="map-zone-hint">{t('Algunos estados están apagados. Se prenden en Filtros.')}</p>}
 
       {rows.length > 0 && (
         <ul className="map-zone-types" aria-label={t('Por tipo')}>

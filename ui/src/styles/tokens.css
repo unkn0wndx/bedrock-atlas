@@ -88,3 +88,4 @@
 [data-status='completed'] { --st-ring: #57D38C; --st-bg: #57D38C; --st-fg: #0B120E; }
 [data-status='missing']   { --st-ring: #F27B6B; --st-bg: #2A1715; --st-fg: #F7B4AA; }
 [data-status='moved']     { --st-ring: #F4B740; --st-bg: #F4B740; --st-fg: #2A1F08; }
+[data-status='hidden']    { --st-ring: #8E9AA6; --st-bg: #1C2126; --st-fg: #C9D1D9; }

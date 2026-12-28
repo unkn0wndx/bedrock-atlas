@@ -58,7 +58,7 @@ En un mundo hecho con WorldPainter o descargado de internet, la semilla no dice 
 
 ![Panel de una aldea con su estado y sus notas](docs/screenshots/estructura.png)
 
-Toca una estructura y márcala como **encontrada**, **completada**, **no existe** o **movida** (con su posición real), y escribe una nota. La leyenda sirve de filtro: por ejemplo, ver solo lo que te falta revisar.
+Toca una estructura y márcala como **encontrada**, **completada**, **no existe** o **movida** (con su posición real), y escribe una nota. Si encontraste una que el mapa no muestra, **agrégala**: queda como las demás. Y si algo te estorba, una estructura o un marcador, márcalo como **oculto**. En Filtros eliges qué estados ver: por ejemplo, solo lo que te falta revisar.
 
 ### Guarda tus propios marcadores
 

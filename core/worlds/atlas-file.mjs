@@ -6,13 +6,15 @@
 // Formato 1 (texto UTF-8, JSON):
 //   { format: 1, app: { version }, exportedAt,
 //     world: { name, seed, platform, gameVersion, genVersion, isCustomMap },
-//     marks: [{ dim, type, predX, predZ, status, realX, realY, realZ, note, genVersion, updatedAt }],
-//     markers: [{ id, dim, category, name, x, y, z, color, icon, note, contents, photos, photosAt, createdAt, updatedAt }],
+//     marks: [{ dim, type, predX, predZ, status, realX, realY, realZ, note, hidden, added, genVersion, updatedAt }],
+//     markers: [{ id, dim, category, name, x, y, z, color, icon, note, contents, hidden, photos, photosAt, createdAt, updatedAt }],
 //     snapshots: [{ dim, genVersion, x0, z0, x1, z1, scale, createdAt, png }],   ← png en base64
 //     photos: [{ id, data }] }   ← las imágenes de los marcadores, en base64 (ADR 0036)
 //
 // `photos` y `photosAt` llegaron con el ADR 0036: las versiones de antes los ignoran, y un archivo sin ellos no
-// toca las fotos que ya hay.
+// toca las fotos que ya hay. `added` solo va en las estructuras que agregó el usuario (ADR 0037): las versiones de
+// antes lo ignoran y las muestran como marcas huérfanas. Lo oculto va en `hidden`: el estado de una estructura oculta
+// se escribe "unchecked" (`markStatus`), porque esas versiones rechazan el archivo entero si traen un estado que no conocen.
 //
 // El formato 2 es igual y además trae plataformas que el 1 no conocía (PlayStation, Switch, teléfono).
 // Solo se usa cuando hace falta (`platformFileFormat`).
@@ -51,7 +53,8 @@ const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
  * @property {string} genVersion
  * @property {boolean} isCustomMap
  *
- * @typedef {Omit<Marker, 'worldId'> & { photosAt?: string|null, photosUnread?: true }} WorldFileMarker
+ * @typedef {Omit<Marker, 'worldId'|'hidden'> & { hidden?: boolean, photosAt?: string|null, photosUnread?: true }} WorldFileMarker
+ *   hidden: sin él, no se sabe.
  *   photosAt: cuándo se cambiaron sus fotos; null si nunca tuvo, o si el archivo no las lleva.
  *
  * @typedef {object} WorldFileSnapshot
@@ -112,11 +115,12 @@ export function buildWorldFile({ appVersion, exportedAt, world, marks, markers, 
       type: m.type,
       predX: m.predX,
       predZ: m.predZ,
-      status: m.status,
+      ...markStatus(m),
       realX: m.realX ?? null,
       realY: m.realY ?? null,
       realZ: m.realZ ?? null,
       note: m.note ?? null,
+      ...(m.added && { added: true }),
       genVersion: m.genVersion,
       updatedAt: m.updatedAt,
     })),
@@ -132,6 +136,7 @@ export function buildWorldFile({ appVersion, exportedAt, world, marks, markers, 
       icon: m.icon ?? null,
       note: m.note ?? null,
       contents: m.contents ?? null,
+      hidden: Boolean(m.hidden),
       ...(photos && m.photosAt != null && { photos: m.photos ?? [], photosAt: m.photosAt }),
       createdAt: m.createdAt,
       updatedAt: m.updatedAt,
@@ -151,6 +156,9 @@ export function buildWorldFile({ appVersion, exportedAt, world, marks, markers, 
   };
 }
 
+/** El estado de una marca como va en un archivo (también en el de sincronización). `parseMark` lo regresa. */
+export const markStatus = (m) => (m.status === 'hidden' || m.hidden === true ? { status: 'unchecked', hidden: true } : { status: m.status });
+
 /** Texto del archivo, listo para escribir como UTF-8. */
 export function serializeWorldFile(file) {
   return `${JSON.stringify(file, null, 2)}\n`;
@@ -161,7 +169,7 @@ export function serializeWorldFile(file) {
  * en el archivo, pero no cuentan como anotadas.
  */
 export function isAnnotatedMark(mark) {
-  return mark.status !== 'unchecked' || !!mark.note || mark.realX != null || mark.realY != null || mark.realZ != null;
+  return mark.status !== 'unchecked' || !!mark.added || !!mark.note || mark.realX != null || mark.realY != null || mark.realZ != null;
 }
 
 /** Cuántas estructuras anotadas, marcadores, fotos del mapa y fotos de marcadores trae. */
@@ -255,16 +263,18 @@ export function seedFromFile(value) {
 
 /** Una marca de estructura del archivo (también la usa el archivo de sincronización). @returns {StructureMark} */
 export function parseMark(m) {
+  const hidden = m.hidden != null && bool(m.hidden, t('Oculto'));
   const mark = {
     dim: oneOf(m.dim, DIMENSIONS, t('Dimensión')),
     type: requiredText(m.type, t('Tipo de estructura'), 64),
     predX: int(m.predX, t('X predicha')),
     predZ: int(m.predZ, t('Z predicha')),
-    status: oneOf(m.status, STRUCTURE_STATUS, t('Estado')),
+    status: hidden ? 'hidden' : oneOf(m.status, STRUCTURE_STATUS, t('Estado')),
     realX: optionalInt(m.realX, t('X real')),
     realY: optionalInt(m.realY, t('Y real')),
     realZ: optionalInt(m.realZ, t('Z real')),
     note: optionalText(m.note, t('Nota')),
+    added: m.added == null ? false : bool(m.added, t('Agregada por ti')),
     genVersion: genVersionText(m.genVersion),
     updatedAt: isoText(m.updatedAt, t('Fecha de cambio')),
   };
@@ -289,6 +299,7 @@ export function parseMarker(m) {
     icon: optionalText(m.icon, t('Ícono'), 32),
     note: optionalText(m.note, t('Nota')),
     contents: optionalText(m.contents, t('Contenido')),
+    ...(m.hidden != null && { hidden: bool(m.hidden, t('Oculto')) }), // sin él, lo escribió una versión que no lo conoce
     ...readPhotos(m.photos, m.photosAt, (at) => isoText(at, 'photosAt')),
     createdAt: isoText(m.createdAt, t('Fecha de creación')),
     updatedAt: isoText(m.updatedAt, t('Fecha de cambio')),
@@ -444,7 +455,8 @@ export function importedWorldName(name, existingNames, max = 100) {
  * borrar nada (regla 5). Es igual para un mundo nuevo (vacío) y para unir.
  *
  * - Marcas: misma (dimensión, tipo, X y Z predichas) = la misma estructura. Si está en los
- *   dos lados se queda la de `updatedAt` más nuevo; si no está, se agrega.
+ *   dos lados se queda la de `updatedAt` más nuevo; si no está, se agrega. Una que agregó el usuario (`added`)
+ *   lo sigue siendo aunque la más nueva no lo diga: puede ser de una versión que no lo conoce.
  * - Marcadores: mismo id = el mismo marcador, con la misma regla de `updatedAt`. Si el id ya
  *   es de otro mundo de esta base, se usa `deriveMarkerId(id, worldId)`. Si el mundo ya tiene el
  *   derivado (lo importó así, o la sincronización le cambió el id), ese es el marcador.
@@ -457,8 +469,8 @@ export function importedWorldName(name, existingNames, max = 100) {
  * @param {WorldFile} file
  * @param {{
  *   worldId: string,
- *   marks: Array<{ dim: string, type: string, predX: number, predZ: number, updatedAt: string }>,
- *   markers: Array<{ id: string, updatedAt: string, photos?: import('../api/contract.mjs').MarkerPhoto[], photosAt?: string|null }>,
+ *   marks: Array<{ dim: string, type: string, predX: number, predZ: number, added?: boolean|number, updatedAt: string }>,
+ *   markers: Array<{ id: string, updatedAt: string, hidden?: boolean, photos?: import('../api/contract.mjs').MarkerPhoto[], photosAt?: string|null }>,
  *   snapshots: Array<{ dim: string, genVersion: string, x0: number, z0: number, x1: number, z1: number, createdAt: string }>,
  *   markerOwner: (id: string) => string|null,   mundo dueño de ese id en la base (también si ahí se borró), o null si está libre
  *   aliases?: string[],                         otros ids del mundo en otros dispositivos (sincronización)
@@ -476,7 +488,7 @@ export function planImport(file, { worldId, marks, markers, snapshots, markerOwn
   for (const m of file.marks) {
     const current = marksByKey.get(markKeyOf(m));
     if (!current) plan.marks.insert.push(m);
-    else if (isNewer(m.updatedAt, current.updatedAt)) plan.marks.update.push(m);
+    else if (isNewer(m.updatedAt, current.updatedAt)) plan.marks.update.push({ ...m, added: m.added || Boolean(current.added) });
   }
 
   const markersById = new Map(markers.map((m) => [m.id, m]));
@@ -496,7 +508,7 @@ export function planImport(file, { worldId, marks, markers, snapshots, markerOwn
     }
     const newPhotos = m.photosAt != null && (current.photosAt == null || isNewer(m.photosAt, current.photosAt));
     const { photos = [], photosAt = null } = newPhotos ? m : current;
-    if (isNewer(m.updatedAt, current.updatedAt)) plan.markers.update.push({ ...incoming, photos, photosAt });
+    if (isNewer(m.updatedAt, current.updatedAt)) plan.markers.update.push({ ...incoming, hidden: m.hidden ?? Boolean(current.hidden), photos, photosAt });
     else if (newPhotos) plan.markers.photos.push({ id, photos, photosAt });
   }
 

@@ -103,6 +103,7 @@ test('cada tipo de respaldo tiene su nombre, y se dice de qué PC es', () => {
 
 test('progreso de revisión', () => {
   assert.deepEqual(reviewProgress({ marks: { unchecked: 8, found: 2, completed: 3, missing: 1, moved: 1 } }), { revised: 7, total: 15, percent: 47 });
+  assert.deepEqual(reviewProgress({ marks: { unchecked: 1, found: 1, hidden: 5 } }), { revised: 1, total: 2, percent: 50 }, 'lo oculto no cuenta');
   assert.deepEqual(reviewProgress({ marks: {} }), { revised: 0, total: 0, percent: 0 });
   assert.deepEqual(reviewProgress(undefined), { revised: 0, total: 0, percent: 0 });
 });

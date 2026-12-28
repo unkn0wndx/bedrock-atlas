@@ -1,6 +1,6 @@
 // Panel de "Mis marcadores": todos los del mundo, por dimensión, con filtro por categoría y orden.
-// Tocar uno lo muestra en el mapa. "Elegir varios" cambia la categoría o el color de los elegidos, o
-// los borra, de una vez. Qué sale y en qué orden lo dice ui/src/map/marker-list.mjs.
+// Tocar uno lo muestra en el mapa. "Elegir varios" cambia la categoría o el color de los elegidos, los
+// oculta o los borra, de una vez. Qué sale y en qué orden lo dice ui/src/map/marker-list.mjs.
 
 import { useId, useMemo, useState } from 'react';
 import Select from '../../components/Select.jsx';
@@ -29,7 +29,7 @@ function RowText({ marker, distance }) {
   return (
     <span className="map-zone-text">
       <span className="map-zone-name">{markerName(marker)}</span>
-      <span className="map-zone-meta">{distance === null ? coords : `${coords} · ${blocksText(distance)}`}</span>
+      <span className="map-zone-meta">{[marker.hidden && t('Oculto'), coords, distance !== null && blocksText(distance)].filter(Boolean).join(' · ')}</span>
     </span>
   );
 }
@@ -39,6 +39,7 @@ function PickedActions({ picked, onChange, onRemove }) {
   const confirm = useConfirm();
   const askId = useId();
   const n = picked.length;
+  const allHidden = n > 0 && picked.every((m) => m.hidden);
   if (confirm.open && n) {
     return (
       <div className="map-confirm" role="group" aria-labelledby={askId}>
@@ -70,6 +71,10 @@ function PickedActions({ picked, onChange, onRemove }) {
           {t('Borrar')}
         </button>
       </div>
+      <button type="button" className="map-btn-secondary" disabled={!n} onClick={() => onChange(picked, { hidden: !allHidden })}>
+        <Icon name={allHidden ? 'eye' : 'eye_off'} size={18} />
+        {allHidden ? t('Mostrar en el mapa') : t('Ocultar en el mapa')}
+      </button>
       <div className="map-markers-change">
         <Select aria-label={t('Cambiar la categoría')} placeholder={t('Categoría…')} options={categoryOptions()} value="" disabled={!n} onChange={(category) => onChange(picked, { category })} />
         <Select aria-label={t('Cambiar el color')} placeholder={t('Color…')} options={colorOptions()} value="" disabled={!n} onChange={(color) => onChange(picked, { color: color === AUTO ? null : color })} />
@@ -138,7 +143,7 @@ export default function MarkersToolPanel({ tool, result, groups, me, onSet, onTo
   return (
     <aside className="map-panel map-tool-panel" aria-label={t('Mis marcadores')}>
       <ToolPanelHead tool="markers" onClose={onClose}>
-        {picking ? t('Cambia o borra varios de una vez.') : t('Toca uno para verlo en el mapa.')}
+        {picking ? t('Cambia, oculta o borra varios de una vez.') : t('Toca uno para verlo en el mapa.')}
       </ToolPanelHead>
 
       {result.categories.length > 1 && (

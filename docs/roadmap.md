@@ -24,7 +24,8 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 ## Fase 2: verificación y marcadores
 
 - [x] Estados por estructura: sin revisar, encontrada, completada, no existe, movida (con X/Y/Z real) y nota.
-- [x] Filtros por estado ("ocultar completadas", "solo sin revisar"): la leyenda del mapa oculta o muestra cada estado y se recuerda.
+- [x] Filtros por estado ("ocultar completadas", "solo sin revisar"): la leyenda del mapa y la sección "Estado" de Filtros ocultan o muestran cada uno, y se recuerda.
+- [x] Agregar una estructura que el motor no encontró, y el estado "Oculto" para estructuras y marcadores. (ADR 0037)
 - [x] Marcadores propios con categoría, nota y contenido (se crean desde el mapa).
 - [x] Editar y borrar marcadores desde el panel del mapa (borrar pide confirmación).
 - [x] Búsqueda de texto (FTS5) que lleva el mapa al resultado.
@@ -118,6 +119,7 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] Cambiar de mundo desde su nombre, sin pasar por Mis mundos.
 - [x] El buscador del mapa encuentra también las guías, y Ctrl+F lleva a él.
 - [x] "Mis marcadores": la lista de todos, con cambios en varios a la vez.
+- [x] Encoger la barra lateral en todas las pantallas y esconder el panel del mapa, para ver más mapa.
 - [x] "Estoy aquí" lee dónde te quedaste y tu cama en los mundos de esta PC. (ADR 0033)
 - [x] Compartir un mapa o un lugar con un enlace. (ADR 0032)
 - [x] "Ruta de exploración": en qué orden visitar varios lugares.

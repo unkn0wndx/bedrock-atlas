@@ -10,7 +10,7 @@
 // - De lejos, los tipos que más hay se dejan de pedir (structure-density.mjs).
 
 import { typesThatFit } from './structure-density.mjs';
-import { LAYER_GROUPS, MARKER_CATEGORY_LABELS, UNLISTED_TYPES, groupOf, typeInfo } from './structure-types.mjs';
+import { LAYER_GROUPS, MARKER_CATEGORY_LABELS, UNLISTED_TYPES, groupOf, isListedType, typeInfo } from './structure-types.mjs';
 import { compareText, formatNumber, t } from '../../../core/i18n/index.mjs';
 
 /** Llave de localStorage de las elecciones por tipo. */
@@ -27,8 +27,9 @@ export function isUnreliable(type) {
   return Boolean(groupOf(type).unreliable);
 }
 
-/** Si un tipo se ve cuando el usuario no eligió nada. */
+/** Si un tipo se ve cuando el usuario no eligió nada. De los que el motor no calcula solo hay los que marcaste: se ven. */
 export function defaultTypeOn(type, settings) {
+  if (!isListedType(type)) return true;
   const g = groupOf(type);
   return g.unreliable ? Boolean(settings?.showUnreliable) : g.defaultOn;
 }
@@ -122,11 +123,11 @@ export function activeTypesFor(types, enabled, bpp) {
   const fit = typesThatFit(on, bpp);
   for (const type of on) {
     marked.add(type);
-    if (fit.has(type)) predicted.add(type);
+    if (fit.has(type) || !isListedType(type)) predicted.add(type);
     else farTypes.add(type);
   }
-  // Los que no salen en los filtros no se pueden apagar: tus marcas de esos tipos se ven siempre.
-  for (const type of UNLISTED_TYPES) marked.add(type);
+  // Los que no salen en los filtros no se pueden apagar: si hay una marca suya, se ve.
+  for (const type of UNLISTED_TYPES) if (!types.includes(type)) marked.add(type);
   return { predicted, marked, farTypes, tooFar: farTypes.size > 0 };
 }
 

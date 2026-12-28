@@ -96,7 +96,6 @@ export default {
   "No existe ese marcador": "That marker doesn’t exist",
 
   // core/db/marks.mjs
-  "Tipo de estructura": "Structure type",
   "X predicha": "Predicted X",
   "Z predicha": "Predicted Z",
   "X real": "Real X",

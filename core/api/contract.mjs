@@ -16,7 +16,7 @@
 // Todo lo que viaja por IPC debe poder clonarse (structuredClone): nada de funciones ni clases.
 // Seeds y versiones siempre como texto. Fechas como texto ISO 8601.
 
-export const STRUCTURE_STATUS = /** @type {const} */ (['unchecked', 'found', 'completed', 'missing', 'moved']);
+export const STRUCTURE_STATUS = /** @type {const} */ (['unchecked', 'found', 'completed', 'missing', 'moved', 'hidden']);
 export const DIMENSIONS = /** @type {const} */ (['overworld', 'nether', 'end']);
 /**
  * Dónde se juega el mundo. Es informativo: la seed da el mismo mapa en todas.
@@ -53,7 +53,8 @@ export const WORLD_FILE_EXTENSION = '.atlas.json';
 export const SYNC_FILE_FORMAT = 2;
 
 /**
- * @typedef {'unchecked'|'found'|'completed'|'missing'|'moved'} StructureStatus
+ * @typedef {'unchecked'|'found'|'completed'|'missing'|'moved'|'hidden'} StructureStatus
+ *   hidden: el usuario no la quiere ver en el mapa (ADR 0037).
  * @typedef {'overworld'|'nether'|'end'} Dimension
  * @typedef {'pc'|'xbox'|'playstation'|'switch'|'mobile'|'otro'} Platform
  *
@@ -137,7 +138,7 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {{ dim: Dimension, x: number, y: number, z: number }|null} bed   La cama o el nexo de reaparición; null si no hay.
  * @property {string} savedAt
  *
- * @typedef {object} StructureMark       Lo que el usuario sabe de una estructura predicha.
+ * @typedef {object} StructureMark       Lo que el usuario sabe de una estructura predicha, o una que agregó él (ADR 0037).
  * @property {Dimension} dim
  * @property {string} type               Nombre del motor: "village", "igloo"...
  * @property {number} predX              (dim, type, predX, predZ) es la llave dentro del mundo.
@@ -151,7 +152,9 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {number|null} realY
  * @property {number|null} realZ
  * @property {string|null} note
- * @property {string} genVersion         Versión con la que se hizo la predicción.
+ * @property {boolean} added             La agregó el usuario: el mapa no la predice. predX y predZ son donde la puso al agregarla
+ *   (la llave); si después la cambia de lugar, el nuevo va en realX y realZ. Nunca es huérfana.
+ * @property {string} genVersion         Versión con la que se hizo la predicción; en una agregada, la del mundo al agregarla.
  * @property {string} updatedAt
  *
  * @typedef {object} Marker              Marcador propio.
@@ -169,6 +172,7 @@ export const SYNC_FILE_FORMAT = 2;
  *   sincroniza tal cual (ui/src/map/marker-style.mjs).
  * @property {string|null} note
  * @property {string|null} contents     "Qué guardo aquí". Entra en la búsqueda.
+ * @property {boolean} hidden            El usuario no lo quiere ver en el mapa. Es el único estado que tiene un marcador.
  * @property {MarkerPhoto[]} photos      Sus fotos, en orden; [] si no tiene.
  * @property {string} createdAt
  * @property {string} updatedAt
@@ -335,11 +339,11 @@ export const API = {
   'realMaps.tile': '(mapId, { dim, level: "near"|"far", tx, tz }) => Uint8Array|null  // un cuadro comprimido (core/real-map/format.mjs); null si ahí no hay nada',
 
   'marks.list': '(worldId, dim) => StructureMark[]',
-  'marks.set': '(worldId, { dim, type, predX, predZ, status, realX?, realY?, realZ?, note?, genVersion }) => StructureMark  // lo opcional que no viene se conserva; null lo borra',
+  'marks.set': '(worldId, { dim, type, predX, predZ, status, realX?, realY?, realZ?, note?, added?, genVersion }) => StructureMark  // lo opcional que no viene se conserva; null lo borra. added: true agrega una estructura que el mapa no predice; para quitarla, marks.clear',
   'marks.clear': '(worldId, { dim, type, predX, predZ }) => void  // vuelve a "unchecked"',
 
   'markers.list': '(worldId, dim?) => Marker[]',
-  'markers.create': '(worldId, { dim, category, name, x, y?, z, color?, icon?, note?, contents?, photos? }) => Marker  // photos: las que devolvió photos.save, hasta MARKER_PHOTOS_MAX',
+  'markers.create': '(worldId, { dim, category, name, x, y?, z, color?, icon?, note?, contents?, hidden?, photos? }) => Marker  // photos: las que devolvió photos.save, hasta MARKER_PHOTOS_MAX',
   'markers.createMany': '(worldId, input[]) => Marker[]  // todos o ninguno, en ese orden; hasta MARKER_BATCH_MAX',
   'markers.update': '(id, patch) => Marker',
   'markers.updateMany': '(id[], patch) => Marker[]  // el mismo cambio en todos, o en ninguno; el que ya no está se ignora',

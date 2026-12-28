@@ -121,7 +121,7 @@ test('marcas, marcadores, búsqueda y fotos sobreviven a cerrar y abrir la app',
     assert.equal((await again.marks.list(w.id, 'nether')).length, 1);
     assert.deepEqual((await again.markers.list(w.id)).map((m) => m.id), [chest.id]);
     assert.deepEqual((await again.worlds.get(w.id)).stats, {
-      marks: { unchecked: 0, found: 0, completed: 1, missing: 0, moved: 1 },
+      marks: { unchecked: 0, found: 0, completed: 1, missing: 0, moved: 1, hidden: 0 },
       markers: 1,
     });
 

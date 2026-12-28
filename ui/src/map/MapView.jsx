@@ -203,6 +203,7 @@ export default function MapView({
   showTerrain = false,
   highlight = null,
   statusFilter = null,
+  steady = false,
   onViewChange,
   onCenterSpawn,
   homeLabel = t('Centrar en el spawn'),
@@ -240,7 +241,7 @@ export default function MapView({
   const viewRef = useRef(fullView);
   const sizeRef = useRef(size);
   const propsRef = useRef(null);
-  propsRef.current = { client, world, dim, tileStore, realStore, realMap, readRealTile, showSeed, showChunkGrid, showGridLines, showSlimeChunks, showTerrain, highlight, items, markers, measure, pick, onPointMenu, menuPoint, selection };
+  propsRef.current = { client, world, dim, tileStore, realStore, realMap, readRealTile, showSeed, showChunkGrid, showGridLines, showSlimeChunks, showTerrain, highlight, items, markers, measure, pick, onPointMenu, menuPoint, selection, steady };
   const onViewChangeRef = useRef(onViewChange);
   onViewChangeRef.current = onViewChange;
   const onTileErrorRef = useRef(onTileError);
@@ -283,12 +284,19 @@ export default function MapView({
     };
   }, []);
 
-  // Tamaño del lienzo.
+  // Tamaño del lienzo. Al abrir o esconder lo de al lado (con `steady`), lo que se ve se queda en su
+  // lugar de la pantalla y el mapa solo crece o se recorta por esa orilla.
+  const placeRef = useRef(null);
   useLayoutEffect(() => {
     const el = sectionRef.current;
     const measure = () => {
       const r = el.getBoundingClientRect();
       const next = { width: Math.round(r.width), height: Math.round(r.height) };
+      const before = placeRef.current;
+      const place = { middle: r.left + r.width / 2, width: r.width, window: window.innerWidth };
+      placeRef.current = place;
+      const moved = before?.width && place.width && before.window === place.window ? place.middle - before.middle : 0;
+      if (moved && propsRef.current.steady) setView((v) => ({ ...v, cx: v.cx + moved * v.bpp }));
       sizeRef.current = next;
       setSize((s) => (s.width === next.width && s.height === next.height ? s : next));
     };
@@ -1369,7 +1377,7 @@ export default function MapView({
                 </button>
               );
             })}
-            {statusFilter.hidden.size > 0 ? (
+            {statusFilter.filtered ? (
               <button type="button" className="map-legend-link" onClick={statusFilter.onShowAll}>
                 {t('Mostrar todas')}
               </button>

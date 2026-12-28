@@ -47,6 +47,13 @@ test('una nota sin estado también cuenta, y un mundo recién agregado tiene alg
   assert.deepEqual(fresh.map((a) => [a.text, a.pick]), [['Agregaste este mundo', null]]);
 });
 
+test('lo que agregaste y lo que ocultaste', () => {
+  const marks = [mark('dungeon', 'unchecked', 1, { added: true }), mark('village', 'found', 2, { added: true }), mark('igloo', 'hidden', 3)];
+  assert.deepEqual(recentActivity({ world, marks, markers: [] }).slice(0, 3).map((a) => a.text), ['Agregaste una mazmorra', 'Encontraste una aldea', 'Ocultaste un iglú']);
+  const view = { dim: 'overworld', cx: 0, cz: 0 };
+  assert.equal(placeText(view, [marker('a', 1, 1, { hidden: true })]), 'X 0, Z 0', 'un marcador oculto no dice dónde estás');
+});
+
 test('lo que falta completar va de lo más cercano a lo más lejano, y lo de otra dimensión al final', () => {
   const list = pendingStructures(
     [

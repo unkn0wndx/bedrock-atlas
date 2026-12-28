@@ -86,7 +86,7 @@ test('worlds.add valida la seed como entero de 64 bits y la guarda como texto', 
   assert.equal(w.seed, '-9223372036854775808');
   assert.equal(typeof w.seed, 'string');
   assert.equal(w.genVersion, '26.60');
-  assert.deepEqual(w.stats, { marks: { unchecked: 0, found: 0, completed: 0, missing: 0, moved: 0 }, markers: 0 });
+  assert.deepEqual(w.stats, { marks: { unchecked: 0, found: 0, completed: 0, missing: 0, moved: 0, hidden: 0 }, markers: 0 });
 
   const normalized = await atlas.worlds.add({ name: 'B', seed: '-0012', platform: 'xbox', gameVersion: '1.21.132' });
   assert.equal(normalized.seed, '-12');

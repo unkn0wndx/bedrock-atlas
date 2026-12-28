@@ -82,7 +82,7 @@ test('de una ficha se pasa a la de al lado sin salir de su tema', () => {
   assert.deepEqual(ids('nether-shortcut'), ['died-here', 'check-portals']);
   assert.deepEqual(ids('nearest'), [null, 'base-finder'], 'la primera del tema');
   assert.deepEqual(ids('nearest-slime'), ['measure', null], 'la última del tema');
-  assert.deepEqual(ids('filters'), ['point-menu', 'zone'], 'cruza de una sección a otra');
+  assert.deepEqual(ids('filters'), ['more-room', 'hide'], 'cruza de una sección a otra');
   assert.deepEqual(ids('potions'), [null, null], 'las guías del juego no están en un tema');
   assert.equal(themeOf(featureOf('add-marker')).id, 'notes');
   assert.equal(themeOf(featureOf('potions')), null);

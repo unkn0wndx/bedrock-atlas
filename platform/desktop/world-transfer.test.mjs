@@ -133,7 +133,7 @@ test('importar como nuevo en otra PC trae todo y antes hace un respaldo pre-impo
   assert.equal(result.world.seed, '-899768065723880815');
   assert.equal(result.world.genVersion, '1.21.60');
   assert.equal(result.world.sourceFolder, null);
-  assert.deepEqual(result.world.stats, { marks: { unchecked: 0, found: 0, completed: 1, missing: 0, moved: 1 }, markers: 2 });
+  assert.deepEqual(result.world.stats, { marks: { unchecked: 0, found: 0, completed: 1, missing: 0, moved: 1, hidden: 0 }, markers: 2 });
   structuredClone(result);
 
   // El respaldo de antes de importar está en la lista y tiene la base como estaba (vacía).

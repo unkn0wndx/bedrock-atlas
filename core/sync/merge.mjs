@@ -19,6 +19,9 @@
 //   las fotos de un marcador también (`photosAt`, ADR 0036): se queda la lista completa que se cambió al último.
 // - Marcas: (mundo, dimensión, tipo, X y Z predichas), como la regla 5. Marcadores: su mundo y
 //   su id. Se queda la versión con el `updatedAt` más nuevo; cada marca conserva su generación.
+//   Una estructura que agregó el usuario (`added`, ADR 0037) lo sigue siendo aunque la edición más nueva
+//   no lo diga: puede venir de una versión que no lo conoce. Lo oculto igual: en un marcador se queda lo último que
+//   se dijo, y una marca que con la misma fecha está oculta y sin revisar está oculta (así la guardan esas versiones).
 // - Un mismo id de marcador en dos mundos distintos (el mismo .atlas.json importado en dos PC)
 //   son dos marcadores: uno de los mundos les cambia el id, el mismo en todos los dispositivos.
 // - Borrados: una lápida más nueva que lo último que se editó borra; algo editado después
@@ -65,9 +68,9 @@ export function normalizeWorldName(name) {
 
 const worldContent = (w) => JSON.stringify([w.updatedAt, w.name, w.gameVersion ?? null, w.genVersion, !!w.isCustomMap]);
 const markContent = (m) =>
-  JSON.stringify([m.updatedAt, m.status, m.realX ?? null, m.realY ?? null, m.realZ ?? null, m.note ?? null, m.genVersion]);
+  JSON.stringify([m.updatedAt, m.status, m.realX ?? null, m.realY ?? null, m.realZ ?? null, m.note ?? null, m.genVersion, !!m.added]);
 const markerContent = (m) =>
-  JSON.stringify([m.updatedAt, m.dim, m.category, m.name, m.x, m.y ?? null, m.z, m.color ?? null, m.icon ?? null, m.note ?? null, m.contents ?? null]);
+  JSON.stringify([m.updatedAt, m.dim, m.category, m.name, m.x, m.y ?? null, m.z, m.color ?? null, m.icon ?? null, m.note ?? null, m.contents ?? null, !!m.hidden]);
 
 /**
  * El más nuevo por `updatedAt`; con la misma fecha, el de contenido "mayor" (igual en todos
@@ -153,6 +156,13 @@ function pickPhotos(records) {
   });
   return { photos: best.photos ?? [], photosAt: best.photosAt ?? null };
 }
+/** ¿Está oculto un marcador? Lo dice el registro más nuevo que lo sepa: una versión de antes no lo conoce. */
+function pickHidden(records) {
+  const known = records.filter((r) => typeof r.hidden === 'boolean');
+  const last = latest(known.map((r) => r.updatedAt));
+  return known.some((r) => r.hidden && time(r.updatedAt) === time(last));
+}
+
 const samePhotos = (a, b) => (a.photosAt ?? null) === (b.photosAt ?? null) && photosText(a.photos) === photosText(b.photos);
 
 /**
@@ -549,7 +559,8 @@ export function planSync({ local, remotes = [], now, revive = null, removed = nu
         continue;
       }
       liveMarkers.add(id);
-      const next = { ...markerFields(winner), ...pickPhotos(entries.map((e) => e.rec)), id, worldId: g.localId };
+      const records = entries.map((e) => e.rec);
+      const next = { ...markerFields(winner), hidden: pickHidden(records), ...pickPhotos(records), id, worldId: g.localId };
       if (!row) {
         plan.markers.insert.push({ ...next, createdAt: winner.createdAt });
         continue;
@@ -559,7 +570,7 @@ export function planSync({ local, remotes = [], now, revive = null, removed = nu
         next.updatedAt = laterThan(now, tomb);
         plan.revived++;
       }
-      if (revived || markerContent(row) !== markerContent(winner) || !samePhotos(row, next)) plan.markers.update.push({ ...next, createdAt: row.createdAt });
+      if (revived || markerContent(row) !== markerContent({ ...winner, hidden: next.hidden }) || !samePhotos(row, next)) plan.markers.update.push({ ...next, createdAt: row.createdAt });
     }
   }
   for (const [id, t] of looseTombs) if (!wantedTombs.has(id) && !liveMarkers.has(id)) wantedTombs.set(id, t);
@@ -584,6 +595,16 @@ export function planSync({ local, remotes = [], now, revive = null, removed = nu
     }
   });
   const markTomb = new Map();
+  /** Las que alguien agregó, y la última vez que lo dijo. De `docs`: cuentan también las que sobran al juntar dos mundos. */
+  const addedAt = new Map();
+  docs.forEach((doc, d) => {
+    for (const m of doc.marks) {
+      const g = m.added ? groupOfRecord[d].get(m.worldId) : null;
+      if (!g || g.dead) continue;
+      const key = keyIn(g, m);
+      if (!addedAt.has(key) || isAfter(m.updatedAt, addedAt.get(key))) addedAt.set(key, m.updatedAt);
+    }
+  });
   const localMarkTombs = new Map();
   states.forEach((doc, d) => {
     for (const t of doc.deleted.marks) {
@@ -614,7 +635,11 @@ export function planSync({ local, remotes = [], now, revive = null, removed = nu
       if (tomb) putMarkTomb();
       continue;
     }
-    const winner = pickWinner(entries, markContent, (e) => e.rec).rec;
+    // Si se borró después de agregarla, lo que haya ahora en ese lugar es otra marca.
+    const added = addedAt.has(key) && !(tomb && isAfter(tomb, addedAt.get(key)));
+    const newest = pickWinner(entries, markContent, (e) => e.rec).rec;
+    const hidden = newest.status === 'unchecked' && entries.some((e) => e.rec.status === 'hidden' && time(e.rec.updatedAt) === time(newest.updatedAt));
+    const winner = { ...newest, ...(hidden && { status: 'hidden' }), added: Boolean(newest.added) || added };
     if (tomb && isAfter(tomb, winner.updatedAt)) {
       if (own && (goneBeforeRevival(g, tomb) || [...g.ids].some((id) => knownAtRestore(revive?.marks, `${id}|${markKeyText(k)}`, tomb)))) {
         plan.marks.update.push({ ...markFields(winner), worldId: g.localId, ...ref, updatedAt: laterThan(now, tomb) });
@@ -663,6 +688,7 @@ function markerFields(m) {
     icon: m.icon ?? null,
     note: m.note ?? null,
     contents: m.contents ?? null,
+    hidden: Boolean(m.hidden),
     photos: m.photos ?? [],
     photosAt: m.photosAt ?? null,
     updatedAt: m.updatedAt,
@@ -676,6 +702,7 @@ function markFields(m) {
     realY: m.realY ?? null,
     realZ: m.realZ ?? null,
     note: m.note ?? null,
+    added: Boolean(m.added),
     genVersion: m.genVersion,
     updatedAt: m.updatedAt,
   };

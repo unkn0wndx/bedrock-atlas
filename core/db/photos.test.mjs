@@ -200,7 +200,7 @@ test('la migración 6 deja los marcadores que ya había sin fotos', () => {
   db.exec("INSERT INTO world (id, name, seed, platform, gen_version, created_at, updated_at) VALUES ('a', 'Isla', '4242', 'xbox', '26.60', 't0', 't0')");
   db.exec("INSERT INTO marker (id, world_id, dim, category, name, x, z, created_at, updated_at) VALUES ('m', 'a', 'overworld', 'base', 'Base', 1, 2, 't0', 't0')");
   const seq = createRepositories(db).meta.changeSeq();
-  assert.deepEqual(migrate(db, MIGRATIONS.filter((m) => m.version <= 6)).applied, [6]);
+  assert.equal(migrate(db).applied[0], 6);
   const repos = createRepositories(db);
   assert.equal(repos.meta.changeSeq(), seq);
   assert.deepEqual(repos.markers.list('a').map((m) => [m.name, m.photos]), [['Base', []]]);

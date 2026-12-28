@@ -24,8 +24,9 @@ const WHAT_IN_DIM = perLanguage(() => ({
 /** Lo que ya sabes de la estructura encontrada, o null si no la has revisado. */
 function knownText(item) {
   if (item.orphan) return t('La marcaste con otra generación');
-  if (item.status === 'unchecked' && !item.moved) return null;
+  if (item.status === 'unchecked' && !item.moved) return item.added ? t('La agregaste tú') : null;
   const status = statusLabel(item.status);
+  if (item.added) return t('{status}: la agregaste tú', { status });
   return item.moved ? t('{status}: es la posición que corregiste', { status }) : status;
 }
 

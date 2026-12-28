@@ -102,11 +102,13 @@ export default {
   "Tus datos no se tocaron. Puedes reintentar o ir a otra sección.": "Vos données n’ont pas été touchées. Vous pouvez réessayer ou aller dans une autre section.",
 
   // ui/src/components/Sidebar.jsx
+  "La sincronización falló": "La synchronisation a échoué",
+  "Mostrar la barra lateral completa": "Afficher toute la barre latérale",
+  "Encoger la barra lateral": "Réduire la barre latérale",
   "Principal": "Principal",
   "Bedrock Atlas": "Bedrock Atlas",
-  "La sincronización falló": "La synchronisation a échoué",
-  "Hay una versión nueva: {version}": "Une nouvelle version est disponible : {version}",
   "Actualización lista": "Mise à jour prête",
+  "Hay una versión nueva: {version}": "Une nouvelle version est disponible : {version}",
   "Versión {version}": "Version {version}",
   "Cerrando…": "Fermeture…",
   "Ver en Ajustes": "Voir dans Paramètres",
@@ -121,8 +123,8 @@ export default {
 
   // ui/src/components/WorldSwitch.jsx
   "versión sin anotar": "version non notée",
-  "Sin mundo": "Aucun monde",
   "Agrega uno para ver su mapa": "Ajoutez-en un pour voir sa carte",
+  "Sin mundo": "Aucun monde",
   "Mundo actual:": "Monde actuel :",
   "Ir a Mis mundos": "Aller à Mes mondes",
 
@@ -823,6 +825,8 @@ export default {
   "Encontraste {what}": "Vous avez trouvé {what}",
   "Buscaste {what} y no estaba": "Vous avez cherché {what} et il n’y avait rien",
   "Corregiste dónde está {what}": "Vous avez corrigé l’emplacement de {what}",
+  "Ocultaste {what}": "Vous avez masqué {what}",
+  "Agregaste {what}": "Vous avez ajouté {what}",
   "Anotaste algo de {what}": "Vous avez noté quelque chose sur {what}",
   "Cambiaste «{name}» en el Nether": "Vous avez modifié « {name} » dans le Nether",
   "Guardaste «{name}» en el Nether": "Vous avez enregistré « {name} » dans le Nether",

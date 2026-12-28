@@ -58,7 +58,7 @@ Em um mundo feito com o WorldPainter ou baixado da internet, a seed não diz com
 
 ![Painel de uma vila com seu estado e suas notas](docs/screenshots/estructura.png)
 
-Toque em uma estrutura e marque como **encontrada**, **completada**, **não existe** ou **movida** (com a posição real), e escreva uma nota. A legenda funciona como filtro: por exemplo, para ver só o que falta conferir.
+Toque em uma estrutura e marque como **encontrada**, **completada**, **não existe** ou **movida** (com a posição real), e escreva uma nota. Se você encontrou uma que o mapa não mostra, **adicione**: ela fica como as outras. E se algo atrapalha, uma estrutura ou um marcador, marque como **oculto**. Em Filtros você escolhe quais estados ver: por exemplo, só o que falta conferir.
 
 ### Guarda os seus marcadores
 

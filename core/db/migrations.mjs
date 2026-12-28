@@ -210,6 +210,20 @@ ALTER TABLE marker ADD COLUMN photos TEXT;
 ALTER TABLE marker ADD COLUMN photos_at TEXT;
 `;
 
+// Las estructuras que agrega el usuario porque el mapa no las predice, que son marcas con added = 1, y lo que
+// oculta (ADR 0037). La columna del estado solo aceptaba cinco: se cambia como la plataforma en V3, y la lista
+// ya no vive en la base (la revisa STRUCTURE_STATUS del contrato). Pasar los estados no cuenta como un cambio.
+const V7 = `
+DROP TRIGGER structure_mark_changed_au;
+ALTER TABLE structure_mark ADD COLUMN status_v7 TEXT NOT NULL DEFAULT 'unchecked';
+UPDATE structure_mark SET status_v7 = status;
+ALTER TABLE structure_mark DROP COLUMN status;
+ALTER TABLE structure_mark RENAME COLUMN status_v7 TO status;
+ALTER TABLE structure_mark ADD COLUMN added INTEGER NOT NULL DEFAULT 0 CHECK (added IN (0, 1));
+CREATE TRIGGER structure_mark_changed_au AFTER UPDATE ON structure_mark BEGIN ${BUMP} END;
+ALTER TABLE marker ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1));
+`;
+
 /**
  * @typedef {{ version: number, name: string, up: (db: any) => void }} Migration
  * @type {readonly Migration[]}
@@ -221,6 +235,7 @@ export const MIGRATIONS = Object.freeze([
   { version: 4, name: 'Sincronización: el mundo de lo borrado y la fecha de la plataforma', up: (db) => db.exec(V4) },
   { version: 5, name: 'El mapa real de cada mundo', up: (db) => db.exec(V5) },
   { version: 6, name: 'Fotos en los marcadores', up: (db) => db.exec(V6) },
+  { version: 7, name: 'Estructuras agregadas y lo oculto', up: (db) => db.exec(V7) },
 ]);
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

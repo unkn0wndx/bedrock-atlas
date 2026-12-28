@@ -117,6 +117,15 @@ test('una huérfana que ya encontraste sale; una sin revisar, no', () => {
   assert.equal(r.hit.item.orphan, true);
 });
 
+test('la que agregaste cuenta aunque el motor no la vea, y la que ocultaste nunca sale', () => {
+  const marks = [mark(50, 0, 'unchecked', { added: true, realX: 50, realZ: 0 }), mark(60, 0, 'hidden', { added: true }), mark(500, 0, 'hidden')];
+  const search = (tool) => ctx(seen(tool, [{ x: 500, z: 0 }, { x: 700, z: 0 }]), marks, [markKey('village', 60, 0)]);
+  const tool = villages();
+  assert.deepEqual(coords(nearestResult(tool, search(tool))), ['50,0', '700,0']);
+  const unchecked = setNearest(tool, { onlyUnchecked: true });
+  assert.deepEqual(coords(nearestResult(unchecked, search(unchecked))), ['50,0', '700,0']);
+});
+
 test('una más lejos de lo ya visto espera al siguiente anillo', () => {
   const tool = villages();
   const corner = [{ x: 1900, z: 1900 }];

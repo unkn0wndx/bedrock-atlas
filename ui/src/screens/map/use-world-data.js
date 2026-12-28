@@ -144,12 +144,13 @@ export function useWorldData(world, dim, { client, worldArg, dataVersion }) {
 
   // --- Huérfanas: marcas que ya no coinciden con una predicción de world.genVersion ---------
 
-  const markKeys = useMemo(() => [...marks.keys()].sort().join(';'), [marks]);
+  const markKeys = useMemo(() => [...marks].filter(([, m]) => !m.added).map(([key]) => key).sort().join(';'), [marks]);
   const [orphanKeys, setOrphanKeys] = useState(NO_KEYS);
   const marksRef = useRef(marks);
   marksRef.current = marks;
   useEffect(() => {
-    const list = [...marksRef.current.values()];
+    // Las que agregaste no salen de una predicción: nunca son huérfanas.
+    const list = [...marksRef.current.values()].filter((m) => !m.added);
     if (!client || !list.length) {
       setOrphanKeys((s) => (s.size ? NO_KEYS : s));
       return undefined;

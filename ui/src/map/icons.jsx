@@ -28,6 +28,7 @@ const ELSEWHERE = {
   portal: () => MARKER_ICONS().portal.art,
   portals: () => MARKER_ICONS().portal.art,
   slime: () => LAYER_PIXEL_ICONS.slime_chunks,
+  structure: () => structureArt('village'),
 };
 
 /**

@@ -107,6 +107,16 @@ test('la búsqueda lleva tus marcas: lo que no existe se salta y lo corregido va
   }
 });
 
+test('la búsqueda cuenta las que agregaste; una que ocultaste sigue ahí, y una huérfana oculta no', () => {
+  const ctx = marksCtx([
+    mark('village', 7, 7, 'unchecked', { added: true, realX: 9, realZ: 9 }),
+    mark('village', 500, 0, 'hidden'),
+    mark('village', 1300, 0, 'hidden'),
+  ], [markKey('village', 1300, 0)]);
+  const key = markKey('village', 7, 7);
+  assert.deepEqual(baseRequest(tool, { world, dim: 'overworld', ...ctx }).fixes.village, { skip: [key], add: [{ key, x: 9, z: 9 }] });
+});
+
 test('un lugar que cumple dice a cuánto y hacia dónde queda cada cosa', () => {
   const r = baseResult(tool, { search: two, ...marksCtx([mark('village', 100, -300, 'completed')]) });
   assert.equal(plain(placeVerdict(tool, r)), 'Todo queda a 500 bloques o menos.');
@@ -144,6 +154,8 @@ test('lo que depende del terreno puede no existir, hasta que digas que está', (
   assert.match(baseNotes(place([]))[0], /Puede no existir/);
   assert.match(baseMarker(place([])).note, /Puede no existir/);
   assert.equal(place([mark('mansion', 100, 0, 'found')]).things[0].maybe, false);
+  assert.equal(place([mark('mansion', 100, 0, 'hidden')]).things[0].maybe, true, 'ocultarla no dice que exista');
+  assert.equal(place([mark('mansion', 100, 0, 'unchecked', { added: true })]).things[0].maybe, false);
   assert.match(baseNotes(place([])).at(-1), /no sabe si el terreno es plano/);
 });
 

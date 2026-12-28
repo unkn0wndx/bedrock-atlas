@@ -25,7 +25,7 @@ function sync(target, source) {
   target.repos.sync.applyPlan(planSync({ local: target.repos.sync.exportState(), remotes: [remote], now: target.at() }));
 }
 
-const CHEST = { dim: 'nether', category: 'storage', name: 'Bodega', x: 10, y: 70, z: -20, color: 'red', icon: 'chest', note: 'Junto al portal', contents: 'Diamantes', photos: [{ id: '0123456789abcdef0123456789abcdef', width: 2560, height: 1440, sizeBytes: 400_000 }] };
+const CHEST = { dim: 'nether', category: 'storage', name: 'Bodega', x: 10, y: 70, z: -20, color: 'red', icon: 'chest', note: 'Junto al portal', contents: 'Diamantes', photos: [{ id: '0123456789abcdef0123456789abcdef', width: 2560, height: 1440, sizeBytes: 400_000 }], hidden: true };
 const data = (m) => markerCopy(m);
 
 function start() {

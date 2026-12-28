@@ -30,6 +30,7 @@ import { worldForShared } from '../../core/share/link.mjs';
 const TITLES = perLanguage(() => Object.fromEntries(NAV_ITEMS().map((item) => [item.id, item.label])));
 const STORAGE_WORLD = 'atlas.currentWorldId';
 const STORAGE_THEME = 'atlas.theme';
+const STORAGE_SIDEBAR = 'atlas.sidebar';
 /** El mapa y la Guía ponen su propio «Volver a …». */
 const OWN_RETURN = new Set(['map', 'guide']);
 /** Donde se cambia el idioma: se elige en Ajustes y puede llegar al restaurar un respaldo. */
@@ -66,6 +67,9 @@ applyTheme(readStorage(STORAGE_THEME) ?? 'dark');
 export default function App() {
   const [screen, setScreen] = useState(null);
   const [route, setRoute] = useState(NO_ROUTE);
+  /** La barra lateral en puros íconos. Se recuerda en este equipo, como el tema. */
+  const [compact, setCompact] = useState(() => readStorage(STORAGE_SIDEBAR) === 'compact');
+  useEffect(() => writeStorage(STORAGE_SIDEBAR, compact ? 'compact' : null), [compact]);
   const [worlds, setWorlds] = useState([]);
   const [currentWorldId, setCurrentWorldId] = useState(() => readStorage(STORAGE_WORLD));
   const [settings, setSettings] = useState(null);
@@ -363,7 +367,7 @@ export default function App() {
     <PlatformContext.Provider value={platform}>
       <CapabilitiesContext.Provider value={caps}>
         <div className="app">
-          <Sidebar screen={screen} world={currentWorld} worlds={worlds} backupStatus={backupStatus} settings={settings} onNavigate={navigate} onSwitchWorld={switchWorld} />
+          <Sidebar screen={screen} world={currentWorld} worlds={worlds} backupStatus={backupStatus} settings={settings} onNavigate={navigate} onSwitchWorld={switchWorld} compact={compact} onCompact={setCompact} />
           <main ref={mainRef} className="app-main" tabIndex={-1} data-return={returnTo && !OWN_RETURN.has(screen) ? '' : undefined}>
             {returnTo && !OWN_RETURN.has(screen) && (
               <button type="button" className="app-return" onClick={goBack}>

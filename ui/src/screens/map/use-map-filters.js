@@ -1,7 +1,8 @@
 // Estado de los filtros del mapa (ver ui/src/map/type-filter.mjs):
 // - useTypeChoices: qué tipos de estructura se ven. Se recuerda en este equipo (localStorage),
 //   menos lo de las poco confiables, que sigue al ajuste "Estructuras poco confiables".
-// - useStatusFilter: qué estados se ven (la leyenda de abajo). También en localStorage.
+// - useStatusFilter: qué estados se ven (en Filtros y en la leyenda de abajo). También en localStorage.
+//   "Oculto" arranca apagado: vale también para los marcadores.
 // - useMapLayers: marcadores, spawn y cuadrícula con coordenadas. También en localStorage.
 // - useSettingSwitch: un ajuste de sí o no (los chunks de slimes) que también se cambia desde
 //   el mapa. Se guarda en los ajustes, así el mapa y Ajustes siempre dicen lo mismo.
@@ -24,7 +25,7 @@ import {
   withoutUnreliable,
 } from '../../map/type-filter.mjs';
 import { stylePatch, styleOf } from '../../map/map-style.mjs';
-import { onlyUnchecked, parseHiddenStatuses, toggleStatus } from '../../map/marks.mjs';
+import { allStatuses, isStatusFiltered, onlyUnchecked, parseHiddenStatuses, serializeHiddenStatuses, toggleStatus } from '../../map/marks.mjs';
 import { atlas } from '../../api/atlas.js';
 import { readStorage, writeStorage } from './storage.js';
 
@@ -56,17 +57,18 @@ export function useTypeChoices(settings) {
   );
 }
 
-/** @returns {{ hidden: Set<string>, onToggle: (status: string) => void, onOnlyUnchecked: () => void, onShow: (status: string) => void, onShowAll: () => void }} */
+/** @returns {{ hidden: Set<string>, filtered: boolean, onToggle: (status: string) => void, onOnlyUnchecked: () => void, onShow: (status: string) => void, onShowAll: () => void }}  hidden: los apagados; filtered: si falta algo por ver además de lo que ocultaste */
 export function useStatusFilter() {
   const [hidden, setHidden] = useState(() => parseHiddenStatuses(readStorage(HIDDEN_STATUSES_KEY)));
-  useEffect(() => writeStorage(HIDDEN_STATUSES_KEY, JSON.stringify([...hidden])), [hidden]);
+  useEffect(() => writeStorage(HIDDEN_STATUSES_KEY, serializeHiddenStatuses(hidden)), [hidden]);
   return useMemo(
     () => ({
       hidden,
+      filtered: isStatusFiltered(hidden),
       onToggle: (status) => setHidden((h) => toggleStatus(h, status)),
       onOnlyUnchecked: () => setHidden(onlyUnchecked()),
       onShow: (status) => setHidden((h) => (h.has(status) ? toggleStatus(h, status) : h)),
-      onShowAll: () => setHidden(new Set()),
+      onShowAll: () => setHidden(allStatuses),
     }),
     [hidden],
   );

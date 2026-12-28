@@ -19,7 +19,8 @@ import { t, tn } from '../../../../core/i18n/index.mjs';
 export async function countOrphans({ listMarks, check, from, to }) {
   const result = { total: 0, orphans: 0, already: 0 };
   for (const dim of DIMENSIONS) {
-    const marks = (await listMarks(dim)).map(({ type, predX, predZ }) => ({ type, predX, predZ }));
+    // Las que agregaste no dependen de la generación: nunca se quedan sin estructura.
+    const marks = (await listMarks(dim)).filter((m) => !m.added).map(({ type, predX, predZ }) => ({ type, predX, predZ }));
     if (!marks.length) continue;
     const [today, next] = await Promise.all([check(dim, from, marks), check(dim, to, marks)]);
     result.total += marks.length;

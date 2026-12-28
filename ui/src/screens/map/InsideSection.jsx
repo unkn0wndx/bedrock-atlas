@@ -65,8 +65,8 @@ function Place({ place, onShow, onCopy }) {
  */
 export default function InsideSection({ client, world, dim, item, onShow, onCopy }) {
   const id = useId();
-  // De una que no existe, o que el mapa ya no predice, no hay nada que decir.
-  const wanted = INSIDE_TYPES.includes(item.type) && insideKnown(world.genVersion) && !item.orphan && item.status !== 'missing';
+  // De una que no existe, que agregaste o que el mapa ya no predice, el cálculo no dice nada.
+  const wanted = INSIDE_TYPES.includes(item.type) && insideKnown(world.genVersion) && !item.orphan && !item.added && item.status !== 'missing';
   const state = useDetails(client, world, dim, item, wanted);
   const [all, setAll] = useState(false);
   if (!wanted) return null;

@@ -24,11 +24,13 @@ const engine = await loadEngine();
 const OFF = { showUnreliable: false };
 const ON = { showUnreliable: true };
 
-test('sin nada elegido, cada tipo sale como su capa: minas, tesoros y mazmorras apagados', () => {
+test('sin nada elegido, cada tipo sale como su capa: minas y tesoros apagados', () => {
   for (const t of ['village', 'pillager_outpost', 'monument', 'stronghold', 'fortress', 'end_city']) {
     assert.equal(defaultTypeOn(t, OFF), true, t);
   }
-  for (const t of ['mineshaft', 'buried_treasure', 'dungeon']) assert.equal(defaultTypeOn(t, OFF), false, t);
+  for (const t of ['mineshaft', 'buried_treasure']) assert.equal(defaultTypeOn(t, OFF), false, t);
+  // De los que el motor no calcula solo hay los que marcaste o agregaste: se ven sin prenderlos.
+  for (const t of ['dungeon', 'end_gateway']) assert.equal(defaultTypeOn(t, OFF), true, t);
 });
 
 test('geodas, lagos de lava y barrancos siguen el ajuste de poco confiables', () => {
@@ -52,7 +54,7 @@ test('prender y apagar un tipo guarda solo lo que difiere del valor por defecto'
   c = setType(c, 'mineshaft', true, OFF);
   assert.deepEqual(c, { mineshaft: true });
   assert.equal(isTypeOn(c, 'mineshaft', OFF), true);
-  assert.deepEqual(['village', 'mineshaft', 'dungeon'].filter((type) => isTypeOn(c, type, OFF)), ['village', 'mineshaft']);
+  assert.deepEqual(['village', 'mineshaft', 'buried_treasure'].filter((type) => isTypeOn(c, type, OFF)), ['village', 'mineshaft']);
 });
 
 test('"Mostrar todas" no prende las poco confiables; "Ocultar todas" apaga todo', () => {
@@ -114,6 +116,14 @@ test('tus marcas de un tipo que no sale en los filtros se siguen viendo', () => 
   assert.ok(marked.has('dungeon') && marked.has('end_gateway'));
   assert.equal(predicted.has('dungeon'), false, 'no se le piden al motor');
   assert.equal(farTypes.has('dungeon'), false, 'no pide acercarse para verlas');
+});
+
+test('si ya está en los filtros porque tienes una, se puede apagar y se ve a cualquier distancia', () => {
+  const on = activeTypesFor(['village', 'dungeon'], new Set(['village', 'dungeon']), 64);
+  assert.ok(on.marked.has('dungeon') && !on.farTypes.has('dungeon'));
+  const off = activeTypesFor(['village', 'dungeon'], new Set(['village']), 1);
+  assert.equal(off.marked.has('dungeon'), false);
+  assert.ok(off.marked.has('end_gateway'));
 });
 
 test('el panel agrupa las comunes, luego minas y tesoros, y al final las poco confiables', () => {

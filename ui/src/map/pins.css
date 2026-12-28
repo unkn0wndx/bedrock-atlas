@@ -32,6 +32,11 @@
   z-index: 2;
 }
 
+/* Uno que ocultaste, cuando pides verlo en los filtros (HIDDEN_OPACITY en pin-sprites.mjs). */
+.map-marker[data-hidden='true'] {
+  opacity: 0.55;
+}
+
 /* Varias estructuras en el mismo punto: llevan cuántas son y tocarlas acerca el mapa. */
 .map-group {
   cursor: zoom-in;

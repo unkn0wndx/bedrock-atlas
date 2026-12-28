@@ -24,7 +24,7 @@ export const blocksText = (n) => tn(n, 'a {n} bloque', 'a {n} bloques', { n: for
 export default function ItemButton({ item, selected, onPick, center = null, inType = false }) {
   const label = typeInfo(item.type).label;
   const coords = `${axis('X', item.x)} · ${axis('Z', item.z)}`;
-  const status = item.orphan ? t('Huérfana') : statusLabel(item.status);
+  const status = [item.orphan ? t('Huérfana') : statusLabel(item.status), item.added && t('Agregada por ti')].filter(Boolean).join(' · ');
   const away = center ? ` · ${blocksText(distance(item.x, item.z, center.x, center.z))}` : '';
   return (
     <button type="button" className="map-zone-item" aria-pressed={selected} onClick={() => onPick(item)}>

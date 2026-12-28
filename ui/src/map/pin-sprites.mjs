@@ -8,7 +8,7 @@ import { structureArt } from './pixel-icons.mjs';
 import { LruCache } from './tile-cache.mjs';
 
 /** El filo de cada estado: los mismos de tokens.css (--st-ring); una prueba lo revisa. */
-export const STATUS_RING = Object.freeze({ unchecked: '#DDE5E0', found: '#6EA8FE', completed: '#57D38C', missing: '#F27B6B', moved: '#F4B740' });
+export const STATUS_RING = Object.freeze({ unchecked: '#DDE5E0', found: '#6EA8FE', completed: '#57D38C', missing: '#F27B6B', moved: '#F4B740', hidden: '#8E9AA6' });
 /** El borde oscuro de afuera: separa el filo de los biomas claros (nieve, desierto). */
 const EDGE = '#0B0F0D';
 /** Contorno punteado de una marca huérfana. */
@@ -17,6 +17,8 @@ const ORPHAN = '#F4B740';
 const CHOSEN = '#FFFFFF';
 /** La marca de una ciudad con barco. */
 const SHIP = Object.freeze({ paper: '#F0E6FF', ink: '#3B2456' });
+/** La marca de una que agregaste tú. */
+const ADDED = Object.freeze({ paper: '#CFF5DF', ink: '#0E3B23' });
 /** El número de cuántas hay en el mismo punto. */
 const COUNT = Object.freeze({ paper: '#151B18', ink: '#FFFFFF' });
 
@@ -31,7 +33,9 @@ const SIGNS = {
   completed: ['....#', '...#.', '#.#..', '.#...', '.....'],
   missing: ['#...#', '.#.#.', '..#..', '.#.#.', '#...#'],
   moved: ['..#..', '...#.', '#####', '...#.', '..#..'],
+  hidden: ['.....', '#...#', '.###.', '#.#.#', '.....'],
   ship: ['..#..', '..##.', '..###', '#####', '.###.'],
+  added: ['..#..', '..#..', '#####', '..#..', '..#..'],
 };
 
 /** Números de 5×7. */
@@ -79,6 +83,9 @@ export function statusBadge(status, small = false) {
 /** La marca de "con barco", también en el panel. */
 export const shipBadge = (small = false) => badge(small ? SIGNS.ship : doubled(SIGNS.ship).slice(0, 9).map((r) => r.slice(0, 9)), SHIP);
 
+/** La marca de una que agregaste, también en el panel. */
+export const addedBadge = (small = false) => badge(small ? SIGNS.added : doubled(SIGNS.added).slice(0, 9).map((r) => r.slice(0, 9)), ADDED);
+
 function countBadge(count) {
   const digits = [...String(Math.min(count, 99))].map((d) => DIGITS[Number(d)]);
   return badge(DIGITS[0].map((_, y) => digits.map((d) => d[y]).join('.')), COUNT);
@@ -115,13 +122,14 @@ function grow(solid, out, width, paint) {
  * @property {string} [status]
  * @property {boolean} [orphan]
  * @property {boolean} [ship]
+ * @property {boolean} [added]    la agregaste tú
  * @property {number} [count]     cuántas hay en ese punto
  * @property {boolean} [selected]
  * @property {boolean} [far]
  */
 
 /** Dos pines con la misma llave se ven igual y comparten dibujo. */
-export const lookKey = (l) => `${l.type}|${l.status}|${l.orphan ? 1 : 0}|${l.ship ? 1 : 0}|${l.count ?? 1}|${l.selected ? 1 : 0}|${l.far ? 1 : 0}`;
+export const lookKey = (l) => `${l.type}|${l.status}|${l.orphan ? 1 : 0}|${l.ship ? 1 : 0}|${l.added ? 1 : 0}|${l.count ?? 1}|${l.selected ? 1 : 0}|${l.far ? 1 : 0}`;
 const grids = new LruCache(400);
 
 /**
@@ -133,7 +141,7 @@ export function pinGrid(look) {
   const key = lookKey(look);
   let out = grids.get(key);
   if (out) return out;
-  const { type, orphan, ship, count = 1, selected, far = false } = look;
+  const { type, orphan, ship, added, count = 1, selected, far = false } = look;
   const status = STATUS_RING[look.status] ? look.status : 'unchecked';
   const side = far ? PIN_SIDE_FAR : PIN_SIDE;
   out = Array.from({ length: side }, () => Array(side).fill(null));
@@ -160,9 +168,10 @@ export function pinGrid(look) {
     const number = countBadge(count);
     const right = half + (far ? 14 : 21);
     paste(out, number, Math.min(side, right) - number[0].length, half + (far ? 3 : 9));
-  } else if (ship && status !== 'missing') {
-    if (far) paste(out, shipBadge(true), half + 4, half + 4);
-    else paste(out, shipBadge(), half + 8, half + 8);
+  } else if (added || (ship && status !== 'missing')) {
+    const sign = added ? addedBadge : shipBadge;
+    if (far) paste(out, sign(true), half + 4, half + 4);
+    else paste(out, sign(), half + 8, half + 8);
   }
   grids.set(key, out);
   return out;
@@ -171,11 +180,11 @@ export function pinGrid(look) {
 /**
  * Cómo se ve un punto del mapa: una estructura o varias en el mismo lugar. Con varias, el filo es el
  * de su estado si todas tienen el mismo; si no, el de sin revisar: ahí todavía hay algo que ver.
- * @param {{ item: { type: string, status: string, orphan?: boolean, ship?: boolean }, members: { status: string, orphan?: boolean }[] }} object
+ * @param {{ item: { type: string, status: string, orphan?: boolean, ship?: boolean, added?: boolean }, members: { status: string, orphan?: boolean }[] }} object
  * @returns {PinLook}
  */
 export function lookOf({ item, members }) {
-  if (members.length < 2) return { type: item.type, status: item.status, orphan: item.orphan, ship: item.ship };
+  if (members.length < 2) return { type: item.type, status: item.status, orphan: item.orphan, ship: item.ship, added: item.added };
   return {
     type: item.type,
     status: members.every((m) => m.status === item.status) ? item.status : 'unchecked',
@@ -203,8 +212,13 @@ export function drawGrid(ctx, grid, x, y, { cell = 1, originX = grid[0].length /
   ctx.restore();
 }
 
-/** Lo que se ve translúcido: una marca que ya no coincide con ninguna predicción. */
-export const ORPHAN_OPACITY = 0.85;
+/** Lo que ocultaste, cuando pides verlo en los filtros. */
+export const HIDDEN_OPACITY = 0.55;
+/** Una marca que ya no coincide con ninguna predicción. */
+const ORPHAN_OPACITY = 0.85;
+
+/** Qué tan translúcido se ve un pin. */
+export const pinOpacity = (look) => (look.status === 'hidden' ? HIDDEN_OPACITY : look.orphan ? ORPHAN_OPACITY : 1);
 
 /**
  * Un pin con el centro en (x, y).
@@ -213,7 +227,7 @@ export const ORPHAN_OPACITY = 0.85;
  */
 export function drawPin(ctx, x, y, look) {
   ctx.save();
-  if (look.orphan) ctx.globalAlpha *= ORPHAN_OPACITY;
+  ctx.globalAlpha *= pinOpacity(look);
   drawGrid(ctx, pinGrid(look), x, y);
   ctx.restore();
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { createRepositories, migrate } from './index.mjs';
+import { MIGRATIONS, createRepositories, migrate } from './index.mjs';
 
 function setup() {
   const db = new DatabaseSync(':memory:');
@@ -24,6 +24,7 @@ test('guarda una marca y la lista por dimensión', () => {
     realY: null,
     realZ: null,
     note: 'Tiene herrería',
+    added: false,
     genVersion: '1.21.60',
     updatedAt: m.updatedAt,
   });
@@ -41,6 +42,38 @@ test('la misma llave actualiza la marca en lugar de duplicarla', () => {
   const list = repos.marks.list(world.id, 'overworld');
   assert.equal(list.length, 1);
   assert.equal(list[0].status, 'completed');
+});
+
+test('una estructura agregada lo sigue siendo al cambiarla, y al quitarla deja su lápida', () => {
+  const { db, repos, world } = setup();
+  const added = repos.marks.set(world.id, { ...key, status: 'found', added: true, genVersion: '1.21.60' });
+  assert.equal(added.added, true);
+  const changed = repos.marks.set(world.id, { ...key, status: 'completed', realX: 100, realZ: -200, genVersion: '1.21.60' });
+  assert.deepEqual([changed.added, changed.status, changed.predX, changed.realX], [true, 'completed', 96, 100]);
+  assert.equal(repos.marks.set(world.id, { ...key, status: 'found', added: false, genVersion: '1.21.60' }).added, true);
+  assert.throws(() => repos.marks.set(world.id, { ...key, status: 'found', added: 1, genVersion: '1.21.60' }), /debe ser sí o no/);
+  repos.marks.clear(world.id, key);
+  assert.equal(repos.marks.get(world.id, key), null);
+  assert.equal(db.prepare('SELECT count(*) AS n FROM deleted_mark').get().n, 1);
+  assert.equal(repos.marks.set(world.id, { ...key, status: 'found', genVersion: '1.21.60' }).added, false, 'marcada de nuevo, ya es una más');
+});
+
+test('la migración 7 conserva las marcas, su búsqueda y el contador de cambios, y ya acepta "oculto"', () => {
+  const db = new DatabaseSync(':memory:');
+  migrate(db, MIGRATIONS.filter((m) => m.version <= 6));
+  db.exec("INSERT INTO world (id, name, seed, platform, gen_version, created_at, updated_at) VALUES ('a', 'Isla', '4242', 'xbox', '26.60', 't0', 't0')");
+  const put = db.prepare("INSERT INTO structure_mark (world_id, dim, type, pred_x, pred_z, status, note, gen_version, updated_at) VALUES ('a', 'overworld', 'village', ?, 0, ?, ?, '26.60', 't0')");
+  const statuses = ['unchecked', 'found', 'completed', 'missing', 'moved'];
+  statuses.forEach((status, i) => put.run(i, status, status === 'found' ? 'Con herrero' : null));
+  const seq = createRepositories(db).meta.changeSeq();
+  migrate(db);
+  const repos = createRepositories(db);
+  assert.equal(repos.meta.changeSeq(), seq);
+  assert.deepEqual(repos.marks.list('a').map((m) => [m.status, m.added]), statuses.map((s) => [s, false]));
+  assert.equal(repos.search.query('a', 'herrero').length, 1);
+  repos.marks.set('a', { dim: 'overworld', type: 'village', predX: 1, predZ: 0, status: 'hidden', genVersion: '26.60' });
+  assert.deepEqual([repos.marks.list('a')[1].status, repos.marks.list('a')[1].note], ['hidden', 'Con herrero']);
+  assert.ok(repos.meta.changeSeq() > seq, 'cambiar una marca sigue contando como cambio');
 });
 
 test('movida guarda las coordenadas reales y la posición predicha sigue siendo la llave', () => {

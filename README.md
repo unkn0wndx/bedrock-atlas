@@ -58,7 +58,7 @@ In a world made with WorldPainter or downloaded from the internet, the seed does
 
 ![Panel of a village with its status and notes](docs/screenshots/estructura.png)
 
-Tap a structure and mark it as **found**, **completed**, **missing** or **moved** (with its real position), and write a note. The legend works as a filter: for example, show only what you have not checked yet.
+Tap a structure and mark it as **found**, **completed**, **missing** or **moved** (with its real position), and write a note. If you found one the map does not show, **add it**: it works like the rest. And if something gets in your way, a structure or a marker, mark it as **hidden**. In Filters you choose which statuses to show: for example, only what you have not checked yet.
 
 ### Holds your own markers
 

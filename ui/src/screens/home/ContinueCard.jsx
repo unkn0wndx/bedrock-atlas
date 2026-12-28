@@ -77,11 +77,13 @@ export default function ContinueCard({ world, settings, dataVersion, place, note
   const image = usePreview(world, view, look);
   const structures = view
     ? pinsOf(
-        notes.marks.filter((m) => m.status !== 'unchecked').map((m) => ({ key: `${m.type}|${m.predX}|${m.predZ}`, type: m.type, status: m.status, ...markPlace(m) })),
+        notes.marks
+          .filter((m) => (m.status !== 'unchecked' || m.added) && m.status !== 'hidden')
+          .map((m) => ({ key: `${m.type}|${m.predX}|${m.predZ}`, type: m.type, status: m.status, added: m.added, ...markPlace(m) })),
         view,
       )
     : [];
-  const markers = view ? pinsOf(notes.markers.map((m) => ({ key: m.id, marker: m, dim: m.dim, x: m.x, z: m.z })), view) : [];
+  const markers = view ? pinsOf(notes.markers.filter((m) => !m.hidden).map((m) => ({ key: m.id, marker: m, dim: m.dim, x: m.x, z: m.z })), view) : [];
 
   return (
     <section className="home-continue" aria-labelledby="inicio-seguir">

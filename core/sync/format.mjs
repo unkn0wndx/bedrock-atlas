@@ -7,15 +7,18 @@
 // Formato 1 (texto UTF-8, JSON):
 //   { kind: "bedrock-atlas-sync", format: 1, app: { version }, device: { id, name }, writtenAt,
 //     worlds:  [{ id, aliases, name, seed, platform, platformAt, gameVersion, genVersion, isCustomMap, realMap, realMapAt, createdAt, updatedAt }],
-//     marks:   [{ worldId, dim, type, predX, predZ, status, realX, realY, realZ, note, genVersion, updatedAt }],
-//     markers: [{ id, worldId, dim, category, name, x, y, z, color, icon, note, contents, photos, photosAt, createdAt, updatedAt }],
+//     marks:   [{ worldId, dim, type, predX, predZ, status, realX, realY, realZ, note, hidden, added, genVersion, updatedAt }],
+//     markers: [{ id, worldId, dim, category, name, x, y, z, color, icon, note, contents, hidden, photos, photosAt, createdAt, updatedAt }],
 //     deleted: { worlds: [{ id, deletedAt }], markers: [{ id, worldId, deletedAt }],
 //                marks: [{ worldId, dim, type, predX, predZ, deletedAt }] } }
 //
 // `platformAt` y el `worldId` de los marcadores borrados llegaron con el ADR 0014: la versión
 // 0.5.0 no los escribe (se leen como null) y los ignora si vienen. Lo mismo `realMap` y `realMapAt`,
 // que llegaron con el mapa real (ADR 0031), y `photos` y `photosAt` de los marcadores (ADR 0036): es solo la
-// referencia; los datos van en archivos aparte.
+// referencia; los datos van en archivos aparte. `added` solo va en las estructuras que agregó el usuario (ADR 0037):
+// si falta puede ser que la escribiera una versión que no lo conoce, así que no dice que no lo sea. Lo oculto va en
+// `hidden`: en una marca, junto a un estado que cualquier versión lee (`markStatus`); en un marcador va siempre, y si
+// falta es que no se sabe.
 //
 // No lleva las fotos del mapa, ajustes, respaldos, la carpeta del juego ni la última vez que
 // se abrió un mundo: son de cada dispositivo. Los campos que no se conocen se ignoran;
@@ -23,7 +26,7 @@
 
 import { DIMENSIONS, PLATFORMS, SYNC_FILE_FORMAT, platformFileFormat } from '../api/contract.mjs';
 import { bool, gameVersionText, genVersionText, int, oneOf, requiredText } from '../db/validate.mjs';
-import { badMark, badMarker, inFile, isPlainObject, isoText, markKeyOf, parseList, parseMark, parseMarker, seedFromFile } from '../worlds/atlas-file.mjs';
+import { badMark, badMarker, inFile, isPlainObject, isoText, markKeyOf, markStatus, parseList, parseMark, parseMarker, seedFromFile } from '../worlds/atlas-file.mjs';
 import { cleanReference } from '../real-map/format.mjs';
 import { t } from '../i18n/index.mjs';
 
@@ -60,8 +63,8 @@ const MAX_ALIASES = 100;
  * @property {string} updatedAt
  *
  * @typedef {StructureMark & { worldId: string }} SyncMark
- * @typedef {Marker & { photosAt?: string|null, photosUnread?: boolean }} SyncMarker
- *   photosAt: cuándo se cambiaron sus fotos; null si nunca tuvo. photosUnread: tiene unas que esta versión no
+ * @typedef {Omit<Marker, 'hidden'> & { hidden?: boolean, photosAt?: string|null, photosUnread?: boolean }} SyncMarker
+ *   hidden: sin él, no se sabe. photosAt: cuándo se cambiaron sus fotos; null si nunca tuvo. photosUnread: tiene unas que esta versión no
  *   entiende (solo al leer: no se escribe).
  * @typedef {{ worldId: string, dim: string, type: string, predX: number, predZ: number, deletedAt: string }} DeletedMark
  * @typedef {{ id: string, worldId?: string|null, deletedAt: string }} DeletedMarker   worldId: null si no se sabe.
@@ -157,6 +160,7 @@ export function canonicalState(state) {
         realY: m.realY ?? null,
         realZ: m.realZ ?? null,
         note: m.note ?? null,
+        ...(m.added && { added: true }),
         genVersion: m.genVersion,
         updatedAt: m.updatedAt,
       }))
@@ -175,6 +179,7 @@ export function canonicalState(state) {
         icon: m.icon ?? null,
         note: m.note ?? null,
         contents: m.contents ?? null,
+        ...(typeof m.hidden === 'boolean' && { hidden: m.hidden }),
         photos: (m.photos ?? []).map((p) => ({ id: p.id, width: p.width, height: p.height, sizeBytes: p.sizeBytes })),
         photosAt: m.photosAt ?? null,
         ...(m.photosUnread && { photosUnread: true }),
@@ -213,7 +218,8 @@ export function buildSyncFile({ appVersion, device, writtenAt, state }) {
 /** Texto del archivo, listo para escribir como UTF-8. */
 export function serializeSyncFile(file) {
   const { state, ...head } = file;
-  return `${JSON.stringify({ ...head, ...state }, null, 2)}\n`;
+  const marks = state.marks.map((m) => ({ ...m, ...markStatus(m) }));
+  return `${JSON.stringify({ ...head, ...state, marks }, null, 2)}\n`;
 }
 
 /**

@@ -4,7 +4,10 @@
 // una dimensión basta con (tipo, x, z): esa es la llave de estas funciones.
 // Una marca cuya llave ya no coincide con ninguna predicción de la generación del
 // mundo es "huérfana": no se borra nunca sola (AGENTS.md, regla 5).
+// Una estructura que agregaste (`added`, ADR 0037) también es una marca, pero de algo que el motor
+// no predijo: su llave es el lugar donde la pusiste y nunca es huérfana.
 
+import { STRUCTURE_STATUS } from '../../../core/api/contract.mjs';
 import { inRect } from './view.mjs';
 
 /** Llave de una estructura dentro de una dimensión. */
@@ -33,6 +36,8 @@ export function indexMarks(marks) {
  * @property {import('../../../core/api/contract.mjs').StructureStatus} status
  * @property {boolean} moved          Se sabe dónde está de verdad y no es donde se predijo. No depende
  *   del estado: una estructura corregida se puede completar.
+ * @property {boolean} added          La agregaste tú: el motor no la encontró. Nunca va como `moved`
+ *   ni como huérfana: su lugar es el que tú dijiste.
  * @property {boolean} orphan
  * @property {boolean} [predicted]   Se comprobó que el mapa la predice ahí. Sin esto puede ser
  *   huérfana aunque `orphan` sea false: el motor tarda en revisar las marcas.
@@ -43,18 +48,21 @@ export function indexMarks(marks) {
 /** @returns {StructureItem} */
 export function toItem(type, predX, predZ, mark, orphan = false) {
   const status = mark?.status ?? 'unchecked';
+  const added = mark?.added === true;
   const real = Number.isFinite(mark?.realX) && Number.isFinite(mark?.realZ);
-  const moved = real && (status === 'moved' || mark.realX !== predX || mark.realZ !== predZ);
+  const moved = !added && real && (status === 'moved' || mark.realX !== predX || mark.realZ !== predZ);
+  const useReal = moved || (added && real);
   return {
     key: markKey(type, predX, predZ),
     type,
     predX,
     predZ,
-    x: moved ? mark.realX : predX,
-    z: moved ? mark.realZ : predZ,
+    x: useReal ? mark.realX : predX,
+    z: useReal ? mark.realZ : predZ,
     status,
     moved,
-    orphan,
+    added,
+    orphan: orphan && !added,
     mark: mark ?? null,
   };
 }
@@ -90,15 +98,16 @@ export function buildItems({ predictions, marks, orphanKeys, predictedTypes, mar
 }
 
 /**
- * Progreso de la zona: cuántas estructuras predichas del área ya revisaste.
- * Las huérfanas no cuentan (no son parte de la predicción actual).
+ * Progreso de la zona: cuántas estructuras del área ya revisaste.
+ * Las huérfanas no cuentan (no son parte de la predicción actual), y las que ocultaste tampoco.
  * @param {StructureItem[]} items
  */
 export function progressOf(items, rect) {
   const counts = { unchecked: 0, found: 0, completed: 0, missing: 0, moved: 0 };
   let total = 0;
   for (const it of items) {
-    if (it.orphan || !inRect(rect, it.predX, it.predZ)) continue;
+    if (it.orphan || it.status === 'hidden') continue;
+    if (!(it.added ? inRect(rect, it.x, it.z) : inRect(rect, it.predX, it.predZ))) continue;
     total++;
     counts[it.status] = (counts[it.status] ?? 0) + 1;
   }
@@ -149,20 +158,30 @@ export function coordsText(x, y, z) {
 
 // --- Filtro por estado --------------------------------------------------------------
 
-const STATUSES = ['unchecked', 'found', 'completed', 'missing', 'moved'];
+/** El estado de lo que no quieres ver: el único que arranca apagado en los filtros. */
+const HIDDEN = 'hidden';
 
 /**
- * Quita del mapa las estructuras cuyo estado está oculto. Las huérfanas siempre se ven:
- * el usuario tiene que decidir qué hacer con ellas (AGENTS.md, regla 5).
+ * Quita del mapa las estructuras cuyo estado está apagado en los filtros. Las huérfanas se ven
+ * con cualquier filtro, porque el usuario tiene que decidir qué hacer con ellas (AGENTS.md, regla 5),
+ * menos las que él mismo ocultó.
  * @param {Array<{status: string, orphan?: boolean}>} items
- * @param {Set<string>} hidden  estados ocultos
+ * @param {Set<string>} hidden  estados apagados
  */
 export function filterByStatus(items, hidden) {
   if (!hidden?.size) return items;
-  return items.filter((it) => it.orphan || !hidden.has(it.status ?? 'unchecked'));
+  return items.filter((it) => {
+    const status = it.status ?? 'unchecked';
+    return !hidden.has(status) || (Boolean(it.orphan) && status !== HIDDEN);
+  });
 }
 
-/** Oculta o muestra un estado. Devuelve un Set nuevo. */
+/** Quita los marcadores que ocultaste, si "Oculto" está apagado en los filtros. */
+export function filterHiddenMarkers(markers, hidden) {
+  return hidden?.has(HIDDEN) ? markers.filter((m) => !m.hidden) : markers;
+}
+
+/** Apaga o prende un estado. Devuelve un Set nuevo. */
 export function toggleStatus(hidden, status) {
   const next = new Set(hidden);
   if (next.has(status)) next.delete(status);
@@ -170,17 +189,38 @@ export function toggleStatus(hidden, status) {
   return next;
 }
 
-/** Estados ocultos para ver solo las estructuras sin revisar. */
+/** Estados apagados para ver solo las estructuras sin revisar. */
 export function onlyUnchecked() {
-  return new Set(STATUSES.filter((s) => s !== 'unchecked'));
+  return new Set(STRUCTURE_STATUS.filter((s) => s !== 'unchecked'));
 }
 
-/** Lee la lista de estados ocultos guardada (tolera basura). */
+/** "Mostrar todas": prende todos los estados. "Oculto" se queda como estaba: se prende por separado. */
+export function allStatuses(hidden) {
+  return new Set(hidden.has(HIDDEN) ? [HIDDEN] : []);
+}
+
+/** ¿Falta algo por ver a causa del filtro? Que no se vea lo que ocultaste es lo normal: no cuenta. */
+export function isStatusFiltered(hidden) {
+  return [...hidden].some((s) => s !== HIDDEN);
+}
+
+/** Texto para localStorage. */
+export function serializeHiddenStatuses(hidden) {
+  return JSON.stringify({ hidden: STRUCTURE_STATUS.filter((s) => hidden.has(s)) });
+}
+
+/**
+ * Lee los estados apagados que se guardaron. Antes de que existiera "Oculto" se guardaba solo la
+ * lista: a esa se le agrega, igual que cuando no hay nada guardado (o es basura).
+ */
 export function parseHiddenStatuses(text) {
+  let data = null;
   try {
-    const list = JSON.parse(text ?? '[]');
-    return new Set(Array.isArray(list) ? list.filter((s) => STATUSES.includes(s)) : []);
+    data = JSON.parse(text ?? 'null');
   } catch {
-    return new Set();
+    data = null;
   }
+  const known = (list) => list.filter((s) => STRUCTURE_STATUS.includes(s));
+  if (Array.isArray(data?.hidden)) return new Set(known(data.hidden));
+  return new Set([...(Array.isArray(data) ? known(data) : []), HIDDEN]);
 }

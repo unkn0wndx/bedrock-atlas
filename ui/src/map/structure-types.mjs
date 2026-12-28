@@ -44,13 +44,13 @@ export const STRUCTURE_TYPES = perLanguage(() => ({
 
 /**
  * Tipos que el motor nombra pero no calcula (sus posiciones siempre salen vacías): las
- * mazmorras y los portales del End. No salen en los filtros ni en la búsqueda; si ya tienes
- * marcas de estos tipos (un mundo importado, otra versión), se siguen viendo en el mapa.
+ * mazmorras y los portales del End. No salen en los filtros ni en la búsqueda, salvo que ya tengas
+ * marcas de estos tipos (las agregaste tú, un mundo importado, otra versión).
  * structure-types.test.mjs avisa si una versión nueva del motor ya los calcula.
  */
 export const UNLISTED_TYPES = Object.freeze(['dungeon', 'end_gateway']);
 
-/** true si el tipo se ofrece en los filtros y en la búsqueda. */
+/** true si el tipo se ofrece siempre en los filtros y en la búsqueda. */
 export function isListedType(type) {
   return !UNLISTED_TYPES.includes(type);
 }
@@ -95,7 +95,19 @@ export const STATUS_INFO = perLanguage(() => [
   { key: 'completed', label: t('Completada') },
   { key: 'missing', label: t('No existe') },
   { key: 'moved', label: t('Movida') },
+  { key: 'hidden', label: t('Oculto') },
 ]);
+
+/** Los que no tienen sentido en una que agregaste: si no existe se quita, y si cambia de lugar se corrige. */
+const NOT_FOR_ADDED = ['missing', 'moved'];
+
+/**
+ * Los estados que se le pueden poner a una estructura. El que ya tiene sale siempre.
+ * @param {{ added?: boolean, status?: string }} item
+ */
+export function statusChoices(item) {
+  return item.added ? STATUS_INFO().filter((s) => !NOT_FOR_ADDED.includes(s.key) || s.key === item.status) : STATUS_INFO();
+}
 
 export function statusLabel(status) {
   return STATUS_INFO().find((s) => s.key === status)?.label ?? t('Sin revisar');

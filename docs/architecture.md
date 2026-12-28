@@ -83,7 +83,7 @@ CREATE TABLE structure_mark (
   type        TEXT NOT NULL,                 -- nombre del motor: 'village', 'monument'...
   pred_x      INTEGER NOT NULL,              -- posición predicha (la llave)
   pred_z      INTEGER NOT NULL,
-  status      TEXT NOT NULL,                 -- 'unchecked'|'found'|'completed'|'missing'|'moved'
+  status      TEXT NOT NULL,                 -- 'unchecked'|'found'|'completed'|'missing'|'moved'|'hidden' (STRUCTURE_STATUS del contrato)
   real_x      INTEGER, real_y INTEGER, real_z INTEGER,  -- si está movida o para guardar la Y exacta
   note        TEXT,
   gen_version TEXT NOT NULL,                 -- versión con la que se hizo la predicción
@@ -145,9 +145,14 @@ ALTER TABLE world ADD COLUMN real_map_at TEXT;         -- cuándo se ligó o se 
 -- Versión 6: fotos de los marcadores (ADR 0036). Solo la lista; las imágenes van en archivos aparte
 ALTER TABLE marker ADD COLUMN photos TEXT;             -- JSON: [{ id, width, height, sizeBytes }]; NULL si nunca tuvo
 ALTER TABLE marker ADD COLUMN photos_at TEXT;          -- cuándo cambió la lista; NULL si nunca
+
+-- Versión 7: estructuras que agrega el usuario y lo que oculta (ADR 0037)
+ALTER TABLE structure_mark ADD COLUMN added INTEGER NOT NULL DEFAULT 0;  -- 1: el motor no la predice, la puso el usuario
+ALTER TABLE marker ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;         -- 1: no se ve en el mapa
 ```
 
 - Las estructuras predichas **no** se guardan: se recalculan con el motor (son deterministas para seed + versión). Solo se guardan las marcas del usuario.
+- Una estructura que agrega el usuario es una marca con `added`: su llave es donde la puso y su posición va siempre en `real_x`, `real_z`. Nunca es huérfana (ADR 0037).
 - Una marca nunca se borra porque cambie la predicción (regla 5). `marks.list` devuelve todas; la interfaz, que tiene el motor, decide cuáles quedaron huérfanas.
 - `marks.set` conserva lo opcional que no viene (nota, coordenadas reales) y borra lo que viene en `null`. `marks.clear` borra la marca: la estructura vuelve a "sin revisar".
 - Borrar un mundo o un marcador, o quitar una marca, deja una lápida con la fecha; volver a marcar la misma estructura la quita. Las usa la sincronización, y la importación para saber qué se está recuperando.
@@ -217,12 +222,13 @@ Son iguales. Se escribe `2` si el mundo es de una plataforma que las apps 0.5.0 
   "exportedAt": "2026-12-22T21:05:00.000Z",
   "world": { "name": "Mundo de prueba", "seed": "-899768065723880815", "platform": "pc", "gameVersion": "1.21.132", "genVersion": "1.21.60", "isCustomMap": false },
   "marks": [{ "dim": "overworld", "type": "village", "predX": 96, "predZ": -208, "status": "moved", "realX": 120, "realY": 70, "realZ": -190, "note": "…", "genVersion": "1.21.60", "updatedAt": "…" }],
-  "markers": [{ "id": "…", "dim": "overworld", "category": "storage", "name": "Bodega", "x": 10, "y": null, "z": 20, "color": null, "icon": null, "note": null, "contents": "…", "photos": [{ "id": "<32 hex>", "width": 2560, "height": 1440, "sizeBytes": 612000 }], "photosAt": "…", "createdAt": "…", "updatedAt": "…" }],
+  "markers": [{ "id": "…", "dim": "overworld", "category": "storage", "name": "Bodega", "x": 10, "y": null, "z": 20, "color": null, "icon": null, "note": null, "contents": "…", "hidden": false, "photos": [{ "id": "<32 hex>", "width": 2560, "height": 1440, "sizeBytes": 612000 }], "photosAt": "…", "createdAt": "…", "updatedAt": "…" }],
   "photos": [{ "id": "<32 hex>", "data": "<base64>" }],
   "snapshots": [{ "dim": "overworld", "genVersion": "1.21.60", "x0": -256, "z0": -256, "x1": 256, "z1": 256, "scale": 2, "createdAt": "…", "png": "<base64>" }]
 }
 ```
 
+- Una marca lleva `"added": true` si la estructura la agregó el usuario, y una oculta va como `"status": "unchecked", "hidden": true`, para que una versión que no conoce ese estado la pueda leer (ADR 0037). El archivo de la sincronización hace lo mismo.
 - La seed va como texto (entero de 64 bits con signo, escrito en su forma normal: sin `+`, ceros a la izquierda ni `-0`). Nada de ids del motor: tipos y versiones van por nombre.
 - No lleva ids de mundos, de marcas ni de fotos, ni la carpeta del juego (`sourceFolder`): son de cada base. Los marcadores sí llevan su id, que es lo que permite unir dos veces sin duplicar.
 - `photos` lleva las imágenes de los marcadores, una vez cada una. Se pueden dejar fuera al exportar (`{ photos: false }`): los marcadores van entonces sin su lista. Las versiones hasta la 0.14.0 las ignoran.
@@ -292,7 +298,7 @@ Formatos 1 y 2, con la misma regla que el [archivo de un mundo](#formatos-1-y-2)
   "marks": [{ "worldId": "…", "dim": "overworld", "type": "village", "predX": 96, "predZ": -208, "status": "moved",
               "realX": 120, "realY": null, "realZ": -190, "note": "Con herrería", "genVersion": "26.60", "updatedAt": "…" }],
   "markers": [{ "id": "…", "worldId": "…", "dim": "nether", "category": "portal", "name": "Portal", "x": 1, "y": 70, "z": 1,
-                "color": null, "icon": null, "note": null, "contents": null, "createdAt": "…", "updatedAt": "…" }],
+                "color": null, "icon": null, "note": null, "contents": null, "hidden": false, "createdAt": "…", "updatedAt": "…" }],
   "deleted": {
     "worlds": [{ "id": "…", "deletedAt": "…" }],
     "markers": [{ "id": "…", "worldId": "…", "deletedAt": "…" }],

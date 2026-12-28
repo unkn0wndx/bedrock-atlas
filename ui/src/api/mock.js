@@ -167,11 +167,11 @@ export function createMockAtlas(options = {}) {
 
   function publicMark(m) {
     const { worldId, ...rest } = m;
-    return clone(rest);
+    return clone({ ...rest, added: Boolean(m.added) });
   }
 
   function publicMarker({ photosAt, ...m }) {
-    return clone({ ...m, photos: m.photos ?? [] }); // esa fecha es solo de la sincronización
+    return clone({ ...m, hidden: Boolean(m.hidden), photos: m.photos ?? [] }); // esa fecha es solo de la sincronización
   }
 
   /** Un marcador nuevo. */

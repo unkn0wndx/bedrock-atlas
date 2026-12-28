@@ -839,6 +839,31 @@
     flex-basis: 420px;
   }
 }
+/* Escondido (use-side-panel.js): el mapa llega hasta la orilla. Solo pasa en una ventana grande. */
+.map-body[data-panel='closed'] .map-panel {
+  display: none;
+}
+/* Arriba a la derecha del mapa: queda junto al panel cuando está abierto. */
+.map-panel-toggle {
+  position: absolute;
+  right: 16px;
+  top: 14px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  color: var(--text);
+}
+.map-panel-toggle:hover {
+  background: var(--raised);
+}
+.map-panel-toggle[data-grid='true'] {
+  top: 28px;
+}
 .map-panel h2:focus {
   outline: none; /* recibe el foco solo desde el código, para no perderlo */
 }
@@ -879,6 +904,14 @@
 .map-empty-detail p {
   margin: 6px 0 0;
   color: var(--muted);
+}
+.map-empty-detail > .map-btn-ghost {
+  margin-top: 8px;
+}
+.map-detail-title p > .pixel-image {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 6px;
 }
 
 .map-field {

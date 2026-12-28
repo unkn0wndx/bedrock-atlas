@@ -6,7 +6,7 @@ import { countOrphans, orphansText } from './gen-change.js';
 
 test('cuenta las marcas de todas las dimensiones que se quedarían sin estructura', async () => {
   const marks = {
-    overworld: [{ type: 'village', predX: 1, predZ: 1 }, { type: 'village', predX: 2, predZ: 2 }, { type: 'igloo', predX: 3, predZ: 3 }],
+    overworld: [{ type: 'village', predX: 1, predZ: 1 }, { type: 'village', predX: 2, predZ: 2 }, { type: 'igloo', predX: 3, predZ: 3 }, { type: 'dungeon', predX: 9, predZ: 9, added: true }],
     nether: [{ type: 'fortress', predX: 4, predZ: 4 }],
     end: [],
   };

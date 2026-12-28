@@ -173,6 +173,12 @@
   text-transform: uppercase;
   color: var(--muted);
 }
+.map-filter-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .map-filter-title[data-warn='true'] {
   color: var(--warn-text);
 }

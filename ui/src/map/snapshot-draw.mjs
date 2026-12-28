@@ -4,7 +4,7 @@
 import { markerPinGrid } from './marker-pin.mjs';
 import { PIN_BOX, PIN_OUTLINE, markerStyle, pinCenter } from './marker-style.mjs';
 import { formatBlocks } from './measure.mjs';
-import { drawGrid } from './pin-sprites.mjs';
+import { HIDDEN_OPACITY, drawGrid } from './pin-sprites.mjs';
 
 /**
  * Pin de un marcador con la punta en (x, y), igual que en pantalla.
@@ -13,6 +13,7 @@ import { drawGrid } from './pin-sprites.mjs';
  */
 export function drawMarkerPin(ctx, x, y, marker, tilt) {
   ctx.save();
+  if (marker.hidden) ctx.globalAlpha *= HIDDEN_OPACITY;
   ctx.translate(Math.round(x), Math.round(y));
   if (tilt === undefined) {
     drawGrid(ctx, markerPinGrid(marker), 0, 0, { originX: PIN_BOX.tipX, originY: PIN_BOX.tipY });

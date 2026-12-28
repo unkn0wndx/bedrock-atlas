@@ -102,11 +102,13 @@ export default {
   "Tus datos no se tocaron. Puedes reintentar o ir a otra sección.": "Your data wasn’t touched. You can retry or go to another section.",
 
   // ui/src/components/Sidebar.jsx
+  "La sincronización falló": "Sync failed",
+  "Mostrar la barra lateral completa": "Show the full sidebar",
+  "Encoger la barra lateral": "Shrink the sidebar",
   "Principal": "Main",
   "Bedrock Atlas": "Bedrock Atlas",
-  "La sincronización falló": "Sync failed",
-  "Hay una versión nueva: {version}": "There’s a new version: {version}",
   "Actualización lista": "Update ready",
+  "Hay una versión nueva: {version}": "There’s a new version: {version}",
   "Versión {version}": "Version {version}",
   "Cerrando…": "Closing…",
   "Ver en Ajustes": "See in Settings",
@@ -121,8 +123,8 @@ export default {
 
   // ui/src/components/WorldSwitch.jsx
   "versión sin anotar": "version not set",
-  "Sin mundo": "No world",
   "Agrega uno para ver su mapa": "Add one to see its map",
+  "Sin mundo": "No world",
   "Mundo actual:": "Current world:",
   "Ir a Mis mundos": "Go to My worlds",
 
@@ -823,6 +825,8 @@ export default {
   "Encontraste {what}": "You found {what}",
   "Buscaste {what} y no estaba": "You looked for {what} and it wasn’t there",
   "Corregiste dónde está {what}": "You corrected where {what} is",
+  "Ocultaste {what}": "You hid {what}",
+  "Agregaste {what}": "You added {what}",
   "Anotaste algo de {what}": "You noted something about {what}",
   "Cambiaste «{name}» en el Nether": "You changed “{name}” in the Nether",
   "Guardaste «{name}» en el Nether": "You saved “{name}” in the Nether",

@@ -156,8 +156,8 @@ const FIELDS = {
   world: ['createdAt', 'gameVersion', 'genVersion', 'id', 'isCustomMap', 'lastOpenedAt', 'name', 'platform', 'realMap', 'seed', 'sourceFolder', 'stats', 'updatedAt'],
   worldRealMap: ['id', 'name', 'parts', 'readAt', 'sizeBytes'],
   realMapInfo: ['bounds', 'chunks', 'custom', 'gameVersion', 'id', 'name', 'parts', 'readAt', 'seed', 'sizeBytes'],
-  mark: ['dim', 'genVersion', 'note', 'predX', 'predZ', 'realX', 'realY', 'realZ', 'status', 'type', 'updatedAt'],
-  marker: ['category', 'color', 'contents', 'createdAt', 'dim', 'icon', 'id', 'name', 'note', 'photos', 'updatedAt', 'worldId', 'x', 'y', 'z'],
+  mark: ['added', 'dim', 'genVersion', 'note', 'predX', 'predZ', 'realX', 'realY', 'realZ', 'status', 'type', 'updatedAt'],
+  marker: ['category', 'color', 'contents', 'createdAt', 'dim', 'hidden', 'icon', 'id', 'name', 'note', 'photos', 'updatedAt', 'worldId', 'x', 'y', 'z'],
   photo: ['height', 'id', 'sizeBytes', 'width'],
   foundMarker: ['category', 'color', 'dim', 'icon', 'kind', 'markerId', 'snippet', 'title', 'x', 'z'],
   foundMark: ['dim', 'kind', 'predX', 'predZ', 'snippet', 'title', 'type', 'x', 'z'],
@@ -201,7 +201,7 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
           isCustomMap: false,
           realMap: null,
           lastOpenedAt: null,
-          stats: { marks: { unchecked: 0, found: 0, completed: 0, missing: 0, moved: 0 }, markers: 0 },
+          stats: { marks: { unchecked: 0, found: 0, completed: 0, missing: 0, moved: 0, hidden: 0 }, markers: 0 },
         },
       );
       const newest = (await atlas.app.info()).newestGenVersion;
@@ -299,7 +299,7 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       const set = (data) => atlas.marks.set(world.id, { ...VILLAGE, genVersion: GEN, ...data });
       const first = await set({ status: 'moved', realX: 140, realY: 70, realZ: -260, note: '  Con herrero ' });
       assertFields(first, 'mark');
-      assert.deepEqual({ ...first, updatedAt: '' }, { ...VILLAGE, status: 'moved', realX: 140, realY: 70, realZ: -260, note: 'Con herrero', genVersion: GEN, updatedAt: '' });
+      assert.deepEqual({ ...first, updatedAt: '' }, { ...VILLAGE, status: 'moved', realX: 140, realY: 70, realZ: -260, note: 'Con herrero', added: false, genVersion: GEN, updatedAt: '' });
 
       const done = await set({ status: 'completed' });
       assert.deepEqual({ ...done, updatedAt: '' }, { ...first, status: 'completed', updatedAt: '' });
@@ -311,6 +311,22 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       assert.deepEqual([cleared.realX, cleared.realY, cleared.realZ, cleared.note], [null, null, null, null]);
       assert.deepEqual(await atlas.marks.list(world.id, 'overworld'), [cleared]);
       assert.equal((await atlas.worlds.get(world.id)).stats.marks.found, 1);
+    });
+
+    test('una estructura agregada se guarda como marca y lo sigue siendo al cambiarla', async () => {
+      const { atlas, world } = await setup();
+      const place = { ...VILLAGE, type: 'dungeon' };
+      const made = await atlas.marks.set(world.id, { ...place, status: 'found', added: true, genVersion: GEN });
+      assertFields(made, 'mark');
+      assert.equal(made.added, true);
+      const done = await atlas.marks.set(world.id, { ...place, status: 'completed', note: 'Dos cofres', genVersion: GEN });
+      assert.deepEqual([done.added, done.status, done.note], [true, 'completed', 'Dos cofres']);
+      assert.deepEqual(await atlas.marks.list(world.id, 'overworld'), [done]);
+      const hidden = await atlas.marks.set(world.id, { ...place, status: 'hidden', genVersion: GEN });
+      assert.deepEqual([hidden.status, hidden.added, hidden.note], ['hidden', true, 'Dos cofres']);
+      assert.equal((await atlas.worlds.get(world.id)).stats.marks.hidden, 1);
+      await atlas.marks.clear(world.id, place);
+      assert.deepEqual(await atlas.marks.list(world.id, 'overworld'), []);
     });
 
     test('marks.set rechaza lo que no se puede guardar', async () => {
@@ -326,6 +342,7 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
         { predZ: '3' },
         { realX: 10.2, realZ: 3 },
         { note: 7 },
+        { added: 'sí' },
         { genVersion: '99.1' },
         { genVersion: undefined },
         { color: 'azul' },
@@ -358,7 +375,7 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       assertFields(m, 'marker');
       assert.deepEqual(
         { ...m, id: '', createdAt: '', updatedAt: '' },
-        { ...base, name: 'Portal', id: '', worldId: world.id, y: null, color: null, icon: null, note: null, contents: null, photos: [], createdAt: '', updatedAt: '' },
+        { ...base, name: 'Portal', id: '', worldId: world.id, y: null, color: null, icon: null, note: null, contents: null, hidden: false, photos: [], createdAt: '', updatedAt: '' },
       );
       const second = await atlas.markers.create(world.id, { ...base, dim: 'overworld', name: 'Casa', y: 64, color: '#12ab34', icon: 'futuro', note: ' ', contents: 'Camas' });
       assert.deepEqual([second.color, second.icon, second.note], ['#12ab34', 'futuro', null], 'un ícono que no conoce se guarda igual');
@@ -369,12 +386,16 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       assert.deepEqual({ ...edited, updatedAt: '' }, { ...second, name: 'Casa nueva', contents: null, updatedAt: '' });
       assert.ok(edited.updatedAt > second.updatedAt);
       assert.deepEqual(await atlas.markers.update(second.id, {}), edited, 'sin cambios no es una edición');
+      assert.equal((await atlas.markers.update(second.id, { hidden: true })).hidden, true);
+      assert.deepEqual((await atlas.markers.updateMany([m.id, second.id], { hidden: false })).map((x) => x.hidden), [false, false]);
+      assert.equal((await atlas.markers.create(world.id, { ...base, hidden: true })).hidden, true, 'como al deshacer un borrado');
+      await atlas.markers.remove((await atlas.markers.list(world.id)).at(-1).id);
 
-      for (const bad of [{ x: 1.5 }, { x: '1' }, { y: 0.5 }, { category: 'castillo' }, { dim: 'cielo' }, { name: '' }, { name: 'x'.repeat(101) }, { note: 5 }, { worldId: 'otro' }]) {
+      for (const bad of [{ x: 1.5 }, { x: '1' }, { y: 0.5 }, { category: 'castillo' }, { dim: 'cielo' }, { name: '' }, { name: 'x'.repeat(101) }, { note: 5 }, { hidden: 'sí' }, { worldId: 'otro' }]) {
         await assert.rejects(atlas.markers.create(world.id, { ...base, ...bad }), Error, `crear ${JSON.stringify(bad)}`);
         await assert.rejects(atlas.markers.update(m.id, bad), Error, `cambiar ${JSON.stringify(bad)}`);
       }
-      assert.deepEqual((await atlas.markers.list(world.id, 'nether')), [m]);
+      assert.deepEqual((await atlas.markers.list(world.id, 'nether')).map((x) => ({ ...x, updatedAt: '' })), [{ ...m, updatedAt: '' }]);
       await assert.rejects(atlas.markers.update('nada', { name: 'x' }), /No existe ese marcador/);
 
       await atlas.markers.remove(m.id);

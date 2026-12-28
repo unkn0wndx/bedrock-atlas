@@ -35,7 +35,7 @@ export function createTransferRepository(q, db, { now, newId, tombstones }, worl
       const world = worlds.get(worldId);
       if (!world) throw new Error(t('No existe ese mundo'));
       const marks = q(
-        `SELECT dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, gen_version, updated_at
+        `SELECT dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, added, gen_version, updated_at
          FROM structure_mark WHERE world_id = ? ORDER BY dim, type, pred_x, pred_z`,
       )
         .all(worldId)
@@ -49,11 +49,12 @@ export function createTransferRepository(q, db, { now, newId, tombstones }, worl
           realY: r.real_y,
           realZ: r.real_z,
           note: r.note,
+          added: r.added === 1,
           genVersion: r.gen_version,
           updatedAt: r.updated_at,
         }));
       const markers = q(
-        `SELECT id, dim, category, name, x, y, z, color, icon, note, contents, photos, photos_at, created_at, updated_at
+        `SELECT id, dim, category, name, x, y, z, color, icon, note, contents, hidden, photos, photos_at, created_at, updated_at
          FROM marker WHERE world_id = ? ORDER BY created_at, seq`,
       )
         .all(worldId)
@@ -69,6 +70,7 @@ export function createTransferRepository(q, db, { now, newId, tombstones }, worl
           icon: r.icon,
           note: r.note,
           contents: r.contents,
+          hidden: r.hidden === 1,
           ...storedPhotos(r),
           createdAt: r.created_at,
           updatedAt: r.updated_at,
@@ -126,10 +128,10 @@ export function createTransferRepository(q, db, { now, newId, tombstones }, worl
 
         const plan = planImport(file, {
           worldId,
-          marks: q('SELECT dim, type, pred_x AS predX, pred_z AS predZ, updated_at AS updatedAt FROM structure_mark WHERE world_id = ?').all(worldId),
-          markers: q('SELECT id, updated_at AS updatedAt, photos, photos_at FROM marker WHERE world_id = ?')
+          marks: q('SELECT dim, type, pred_x AS predX, pred_z AS predZ, added, updated_at AS updatedAt FROM structure_mark WHERE world_id = ?').all(worldId),
+          markers: q('SELECT id, updated_at AS updatedAt, hidden, photos, photos_at FROM marker WHERE world_id = ?')
             .all(worldId)
-            .map((r) => ({ id: r.id, updatedAt: r.updatedAt, ...storedPhotos(r) })),
+            .map((r) => ({ id: r.id, updatedAt: r.updatedAt, hidden: r.hidden === 1, ...storedPhotos(r) })),
           snapshots: q(
             'SELECT dim, gen_version AS genVersion, x0, z0, x1, z1, created_at AS createdAt FROM snapshot WHERE world_id = ?',
           ).all(worldId),
@@ -143,30 +145,30 @@ export function createTransferRepository(q, db, { now, newId, tombstones }, worl
           const updatedAt = returnedAt(m.updatedAt, tombstones.markAt(worldId, m));
           tombstones.removeMark(worldId, m);
           q(
-            `INSERT INTO structure_mark (world_id, dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, gen_version, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          ).run(worldId, m.dim, m.type, m.predX, m.predZ, m.status, m.realX, m.realY, m.realZ, m.note, m.genVersion, updatedAt);
+            `INSERT INTO structure_mark (world_id, dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, added, gen_version, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(worldId, m.dim, m.type, m.predX, m.predZ, m.status, m.realX, m.realY, m.realZ, m.note, m.added ? 1 : 0, m.genVersion, updatedAt);
         }
         for (const m of plan.marks.update) {
           q(
-            `UPDATE structure_mark SET status = ?, real_x = ?, real_y = ?, real_z = ?, note = ?, gen_version = ?, updated_at = ?
+            `UPDATE structure_mark SET status = ?, real_x = ?, real_y = ?, real_z = ?, note = ?, added = ?, gen_version = ?, updated_at = ?
              WHERE world_id = ? AND dim = ? AND type = ? AND pred_x = ? AND pred_z = ?`,
-          ).run(m.status, m.realX, m.realY, m.realZ, m.note, m.genVersion, m.updatedAt, worldId, m.dim, m.type, m.predX, m.predZ);
+          ).run(m.status, m.realX, m.realY, m.realZ, m.note, m.added ? 1 : 0, m.genVersion, m.updatedAt, worldId, m.dim, m.type, m.predX, m.predZ);
         }
         for (const m of plan.markers.insert) {
           const updatedAt = returnedAt(m.updatedAt, tombstones.markerAt(m.id)?.deletedAt);
           tombstones.removeMarker(m.id);
           q(
-            `INSERT INTO marker (id, world_id, dim, category, name, x, y, z, color, icon, note, contents, photos, photos_at, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          ).run(m.id, worldId, m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, photosText(m.photos) || null, m.photosAt ?? null, m.createdAt, updatedAt);
+            `INSERT INTO marker (id, world_id, dim, category, name, x, y, z, color, icon, note, contents, hidden, photos, photos_at, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(m.id, worldId, m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, m.hidden ? 1 : 0, photosText(m.photos) || null, m.photosAt ?? null, m.createdAt, updatedAt);
         }
         for (const m of plan.markers.update) {
           // La fecha de creación se queda la de aquí: es el mismo marcador.
           q(
-            `UPDATE marker SET dim = ?, category = ?, name = ?, x = ?, y = ?, z = ?, color = ?, icon = ?, note = ?, contents = ?, photos = ?, photos_at = ?, updated_at = ?
+            `UPDATE marker SET dim = ?, category = ?, name = ?, x = ?, y = ?, z = ?, color = ?, icon = ?, note = ?, contents = ?, hidden = ?, photos = ?, photos_at = ?, updated_at = ?
              WHERE id = ? AND world_id = ?`,
-          ).run(m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, photosText(m.photos) || null, m.photosAt, m.updatedAt, m.id, worldId);
+          ).run(m.dim, m.category, m.name, m.x, m.y, m.z, m.color, m.icon, m.note, m.contents, m.hidden ? 1 : 0, photosText(m.photos) || null, m.photosAt, m.updatedAt, m.id, worldId);
         }
         for (const m of plan.markers.photos) q('UPDATE marker SET photos = ?, photos_at = ? WHERE id = ? AND world_id = ?').run(photosText(m.photos) || null, m.photosAt, m.id, worldId);
         for (const s of plan.snapshots.insert) {

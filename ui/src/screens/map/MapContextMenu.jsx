@@ -1,6 +1,6 @@
 // Menú de un punto del mapa: se abre con clic derecho (o manteniendo el dedo). Arriba dice qué hay
 // ahí (la estructura o el marcador, el bioma y las coordenadas); si es una estructura, se marca ahí
-// mismo. Después, lo del punto: agregar un marcador, medir desde ahí, lo de cada herramienta que
+// mismo. Después, lo del punto: agregar un marcador o una estructura, medir desde ahí, lo de cada herramienta que
 // sirve en esta dimensión (pointMenuItems en map-tools.mjs) y copiar las coordenadas.
 // MapView pone la mira en el punto y atiende el primer clic sobre el mapa (solo cierra el
 // menú). El resto (teclado, ubicación, cerrar) está en MapMenu.jsx.
@@ -9,23 +9,23 @@ import { useId } from 'react';
 import { StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { StatusBadge } from '../../map/PinImage.jsx';
-import { STATUS_INFO, typeInfo } from '../../map/structure-types.mjs';
+import { statusChoices, typeInfo } from '../../map/structure-types.mjs';
 import { biomeLabel } from '../../map/biomes.mjs';
 import MapMenu from './MapMenu.jsx';
 import { t } from '../../../../core/i18n/index.mjs';
 
 /** "Movida" no está: pide las coordenadas reales, que se escriben en el panel. */
-const quickStatuses = () => STATUS_INFO().filter((s) => s.key !== 'moved');
+const quickStatuses = (item) => statusChoices(item).filter((s) => s.key !== 'moved');
 
-function MarkAs({ status, onMark }) {
+function MarkAs({ item, onMark }) {
   const id = useId();
   return (
     <div className="map-point-menu-marks" role="group" aria-labelledby={id}>
       <span className="map-label" id={id}>
         {t('Marcar como')}
       </span>
-      {quickStatuses().map((s) => (
-        <button key={s.key} type="button" role="menuitemradio" aria-checked={status === s.key} onClick={() => onMark(s.key)}>
+      {quickStatuses(item).map((s) => (
+        <button key={s.key} type="button" role="menuitemradio" aria-checked={item.status === s.key} onClick={() => onMark(s.key)}>
           <StatusBadge status={s.key} size={12} />
           {s.label}
         </button>
@@ -70,7 +70,7 @@ export default function MapContextMenu({ point, item = null, marker = null, item
       onAction={(id) => onAction(id, p)}
       onClose={onClose}
     >
-      {item && onMark && <MarkAs status={item.status} onMark={onMark} />}
+      {item && onMark && <MarkAs item={item} onMark={onMark} />}
     </MapMenu>
   );
 }

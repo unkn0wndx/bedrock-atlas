@@ -33,15 +33,17 @@ function WorldText({ world, prefix = null }) {
  *   worlds: import('../../../core/api/contract.mjs').World[],
  *   onPick: (id: string) => void,
  *   onManage: () => void,
+ *   compact?: boolean,
  * }} props
  *   El botón corta un nombre largo; completo sale en la lista y al pasar el puntero.
- *   onPick: cambia de mundo. onManage: Mis mundos, para agregar o cambiar alguno.
+ *   compact: solo el dibujo (la barra lateral encogida). onPick: cambia de mundo. onManage: Mis mundos, para agregar o cambiar alguno.
  */
-export default function WorldSwitch({ world, worlds, onPick, onManage }) {
+export default function WorldSwitch({ world, worlds, onPick, onManage, compact = false }) {
   const { open, close, buttonProps, menuProps } = useMenu({ align: 'start' });
   if (!world) {
     return (
-      <button type="button" className="world-switch" onClick={onManage}>
+      <button type="button" className="world-switch" title={compact ? t('Agrega uno para ver su mapa') : undefined} onClick={onManage}>
+        {compact && <Icon name="plus" size={18} />}
         <span className="world-switch-text">
           <span className="world-switch-name">{t('Sin mundo')}</span>
           <span className="world-switch-meta">{t('Agrega uno para ver su mapa')}</span>

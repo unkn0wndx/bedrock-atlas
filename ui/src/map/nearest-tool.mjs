@@ -3,8 +3,9 @@
 // (nearest-tool.test.mjs).
 //
 // Con las estructuras mandan tus marcas (AGENTS.md, regla 5):
-// - "No existe" nunca sale; la que corregiste sale en su posición real, con cualquier estado;
-// - una huérfana que marcaste encontrada o completada, o que corregiste, también sale: tú la viste;
+// - "No existe" y "Oculto" nunca salen; la que corregiste sale en su posición real, con cualquier otro estado;
+// - la que agregaste sale siempre, y una huérfana que marcaste encontrada o completada, o que corregiste,
+//   también: tú la viste;
 // - con "Solo sin revisar", ninguna que ya tenga un estado.
 
 import { compareNear, distance, planTravel } from '../../../core/tools/index.mjs';
@@ -156,11 +157,11 @@ function structureHits(search, { marks, orphanKeys, onlyUnchecked }) {
     const orphan = orphanKeys.has(key);
     // Una huérfana sin revisar es solo una predicción vieja: ahí no se sabe que haya algo.
     const item = toItem(type, m.predX, m.predZ, m, orphan);
-    if (item.moved || (orphan && m.status !== 'unchecked')) items.set(key, item);
+    if (item.added || item.moved || (orphan && m.status !== 'unchecked')) items.set(key, item);
   }
   const hits = [];
   for (const item of items.values()) {
-    if (item.status === 'missing' || (onlyUnchecked && item.status !== 'unchecked')) continue;
+    if (item.status === 'missing' || item.status === 'hidden' || (onlyUnchecked && item.status !== 'unchecked')) continue;
     const d = distance(origin, item);
     if (d <= search.reach) hits.push({ key: item.key, x: item.x, z: item.z, distance: d, item });
   }

@@ -185,11 +185,11 @@ export function backupContents(summary) {
 
 /**
  * Progreso de revisión de un mundo a partir de `stats.marks`.
- * Revisadas = todo lo que ya no está "sin revisar".
+ * Revisadas = todo lo que ya no está "sin revisar". Lo que ocultaste no cuenta.
  */
 export function reviewProgress(stats) {
   const marks = stats?.marks ?? {};
-  const total = Object.values(marks).reduce((a, b) => a + (Number(b) || 0), 0);
+  const total = Object.values(marks).reduce((a, b) => a + (Number(b) || 0), 0) - (Number(marks.hidden) || 0);
   const revised = total - (Number(marks.unchecked) || 0);
   return { revised, total, percent: total ? Math.round((revised / total) * 100) : 0 };
 }

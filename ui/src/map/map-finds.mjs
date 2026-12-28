@@ -7,7 +7,7 @@ import { BIOMES, biomeLabel, biomesFor } from './biomes.mjs';
 import { WANTS, insideKnown } from './inside.mjs';
 import { findIntent } from './map-intent.mjs';
 import { dimOfType, foldText, matchName, matchTypes, otherTypeNames } from './map-search.mjs';
-import { MAP_TOOLS, toolMenuItems } from './map-tools.mjs';
+import { DIALOG_ITEMS, MAP_TOOLS, toolMenuItems } from './map-tools.mjs';
 import { perLanguage, t } from '../../../core/i18n/index.mjs';
 
 /** Con menos letras, un nombre coincide con demasiadas cosas. */
@@ -63,8 +63,8 @@ const COMMANDS = perLanguage(() => {
       id,
       label,
       icon,
-      words: wordsOf((f) => f.covers.includes(id === 'death' ? 'menu:death' : `tool:${id}`)),
-      intent: id === 'death' ? { type: 'death' } : { type: 'tool', tool: id },
+      words: wordsOf((f) => f.covers.includes(DIALOG_ITEMS.includes(id) ? `menu:${id}` : `tool:${id}`)),
+      intent: DIALOG_ITEMS.includes(id) ? { type: id } : { type: 'tool', tool: id },
     })),
     { id: 'slime-chunks', label: t('Ver los chunks de slimes'), icon: 'slime', words: wordsOf((f) => f.id === 'slime-chunks'), intent: { type: 'layer', layer: 'slimes' } },
     { id: 'spawn', label: t('Centrar en el spawn'), icon: 'spawn', words: wordsOf((f) => f.id === 'spawn'), intent: { type: 'spawn' } },
