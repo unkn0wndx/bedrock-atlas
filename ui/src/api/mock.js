@@ -1199,7 +1199,8 @@ function sampleBackups(base, state, deviceId) {
   /** @type {Array<[string, string, number, object|string, object|null]>}  tipo, fecha, MB, resumen (o por qué no se lee) y de quién es */
   const rows = [
     ['auto', at(base, { hours: 2 }), 2.1, { worlds, markers, marks, snapshots: 0 }, own],
-    ['manual', at(base, { days: 1, clock: [22, 40] }), 2.0, { worlds, markers: markers - 2, marks: marks - 2, snapshots: 0 }, own],
+    // Antes de las 22:00: pasada la medianoche, el de hace 2 horas también es de ayer y debe seguir siendo el último.
+    ['manual', at(base, { days: 1, clock: [20, 40] }), 2.0, { worlds, markers: markers - 2, marks: marks - 2, snapshots: 0 }, own],
     ['auto', at(base, { days: 2, clock: [21, 14] }), 2.0, { worlds, markers: markers - 3, marks: marks - 6, snapshots: 0 }, laptop],
     ['auto', at(base, { days: 3, clock: [21, 30] }), 2.0, unavailable, laptop],
     ['pre-gen-change', at(base, { days: 4, clock: [19, 2] }), 3.4, { worlds: worlds - 1, markers: markers - 8, marks: marks - 15, snapshots: 1 }, own],
