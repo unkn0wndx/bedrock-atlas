@@ -52,6 +52,14 @@ jobs:
             exit 1
           fi
 
+      # En inglés, con la guía de instalación en los cuatro idiomas (docs/release.md).
+      - name: Están las notas de esta versión
+        run: |
+          if [ ! -f "docs/release-notes/${GITHUB_REF_NAME#v}.md" ]; then
+            echo "::error::Falta docs/release-notes/${GITHUB_REF_NAME#v}.md, con lo que cambió."
+            exit 1
+          fi
+
       # Va antes que todo para que el instalador y el APK, que se suben a la vez, caigan en el
       # mismo borrador (en v0.1.0 quedaron dos, con los archivos repartidos).
       - name: Crear el borrador de la versión
@@ -60,7 +68,7 @@ jobs:
             echo "Ya existe una versión para $GITHUB_REF_NAME"
           else
             gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "${GITHUB_REF_NAME#v}" \
-              --notes "Instalador de Windows: descarga Bedrock-Atlas-Setup-${GITHUB_REF_NAME#v}.exe. Si ya tienes la app, se actualiza sola."
+              --notes-file "docs/release-notes/${GITHUB_REF_NAME#v}.md"
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -281,11 +289,6 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           gh release upload "$GITHUB_REF_NAME" "release/Bedrock-Atlas-$version.apk" --clobber
-          notes="$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)"
-          line="Android: descarga Bedrock-Atlas-$version.apk en el teléfono y ábrelo. Si ya tienes la app, se instala encima y tus datos se quedan."
-          if ! printf '%s' "$notes" | grep -qF "Bedrock-Atlas-$version.apk"; then
-            gh release edit "$GITHUB_REF_NAME" --notes "$(printf '%s\n\n%s' "$notes" "$line")"
-          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}

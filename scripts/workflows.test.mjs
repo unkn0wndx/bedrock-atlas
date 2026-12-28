@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
+import { LANGUAGES } from '../core/i18n/languages.mjs';
 
 const DIR = new URL('../.github/workflows/', import.meta.url);
 const workflows = readdirSync(DIR).map((file) => ({ file, text: readFileSync(new URL(file, DIR), 'utf8').replaceAll('\r\n', '\n') }));
@@ -52,6 +53,7 @@ test('al publicar, quien puede escribir no corre dependencias ni recibe otros se
 test('al publicar no se pierde ninguna revisión', () => {
   const { draft, windows, android, check } = jobsOf(release);
   assert.match(draft, /no coincide con la versión de package\.json/);
+  assert.match(draft, /--draft [\s\S]*--notes-file "docs\/release-notes\//);
   assert.match(windows, /npm test[\s\S]*electron-builder --win --publish never[\s\S]*release-check\.mjs app[\s\S]*--smoke[\s\S]*upload-artifact/);
   assert.match(android, /npm test[\s\S]*assembleRelease[\s\S]*CN=Android Debug[\s\S]*ANDROID_CERT_SHA256[\s\S]*upload-artifact/);
   assert.match(check, /needs: \[draft, windows, publish-windows, android, publish-android\]/);
@@ -69,4 +71,20 @@ test('la versión web está apagada sin su variable, y publica una versión y no
   assert.doesNotMatch(publish, /\bnpm\b|\bnpx\b/, 'quien publica no corre dependencias');
   assert.match(publish, /needs\.web-app\.result == 'success' \|\| needs\.web-app\.result == 'skipped'/);
   assert.match(publish, /download-artifact@.*\n {8}if: needs\.web-app\.result == 'success'\n/);
+});
+
+test('las notas de esta versión nombran sus archivos y están en todos los idiomas', () => {
+  const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+  const notes = readFileSync(new URL(`../docs/release-notes/${version}.md`, import.meta.url), 'utf8');
+  const [english, ...others] = notes.split('<details>');
+  assert.match(english, /^## What's new\r?\n[\s\S]*^## How to install or update\r?$/m);
+  assert.deepEqual(
+    others.map((part) => LANGUAGES.find((l) => part.includes(`<b>${l.name}`))?.id).sort(),
+    LANGUAGES.map((l) => l.id).filter((id) => id !== 'en').sort(),
+  );
+  // Al copiar las de la versión anterior es fácil dejar su número.
+  for (const [i, part] of [english, ...others].entries()) {
+    const files = part.match(/Bedrock-Atlas-[\w.-]+\.(?:exe|apk)/g) ?? [];
+    assert.deepEqual([...new Set(files)].sort(), [`Bedrock-Atlas-${version}.apk`, `Bedrock-Atlas-Setup-${version}.exe`], `parte ${i + 1}`);
+  }
 });

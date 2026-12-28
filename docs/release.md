@@ -76,7 +76,9 @@ La app instalada confía en lo que haya en las versiones de este repositorio y l
 
 ## Publicar una versión
 
-1. Sube la versión en `package.json` y crea el tag (hazlo desde `main`, con todo en orden y `npm test` pasando):
+1. Escribe las notas en `docs/release-notes/<versión>.md`: son lo que se lee en GitHub Releases. **Van en inglés**, y al final llevan, en cada uno de los otros idiomas de la app, un resumen de lo nuevo y cómo instalarla. Parte de las de la versión anterior. `scripts/workflows.test.mjs` revisa que nombren los archivos de esa versión y que no falte un idioma.
+
+2. Sube la versión en `package.json` y crea el tag (hazlo desde `main`, con todo en orden y `npm test` pasando):
 
    ```powershell
    npm version 0.2.0 -m "Publica la versión %s"
@@ -85,12 +87,12 @@ La app instalada confía en lo que haya en las versiones de este repositorio y l
 
    El tag tiene que ser `v` + la versión de `package.json`; si no coinciden, el workflow se detiene.
 
-2. El workflow **Publicar versión** (`release.yml`) tiene seis trabajos. Los que arman no pueden escribir en el repositorio, y los que suben no corren nada del proyecto: así, una dependencia con código malicioso no tiene un permiso con qué cambiar versiones.
-   - **draft** (Linux, unos segundos): revisa que el tag coincida con `package.json` y crea el **borrador** en GitHub Releases. Va primero para que todos los archivos caigan en el mismo (en v0.1.0 quedaron dos).
+3. El workflow **Publicar versión** (`release.yml`) tiene seis trabajos. Los que arman no pueden escribir en el repositorio, y los que suben no corren nada del proyecto: así, una dependencia con código malicioso no tiene un permiso con qué cambiar versiones.
+   - **draft** (Linux, unos segundos): revisa que el tag coincida con `package.json` y que estén las notas, y crea con ellas el **borrador** en GitHub Releases. Va primero para que todos los archivos caigan en el mismo (en v0.1.0 quedaron dos).
    - **windows**: `npm ci`, `npm test`, compila la interfaz, arma el instalador, revisa que la app traiga `resources/app-update.yml` (sin él no puede actualizarse) y vaya con lo de Electron apagado, y le pasa la prueba de humo.
    - **publish-windows**: sube al borrador ese mismo instalador, el `.blockmap` y `latest.yml`.
    - **android** (Linux, al mismo tiempo que el de Windows): `npm ci`, `npm test`, compila la UI del teléfono, arma el APK firmado (`assembleRelease`, con R8) y revisa la firma con `apksigner` (y que sea la llave de siempre, si está la variable `ANDROID_CERT_SHA256`).
-   - **publish-android**: sube el APK al borrador como `Bedrock-Atlas-<versión>.apk` y agrega a las notas una línea para Android.
+   - **publish-android**: sube el APK al borrador como `Bedrock-Atlas-<versión>.apk`.
    - **check**: baja lo que quedó en el borrador y falla si falta el instalador, el `.blockmap`, `latest.yml` o el APK, si `latest.yml` no describe ese instalador (versión, nombre y suma) o si la app salió sin «Conectar con Google». **Con este trabajo en rojo, no publiques.**
 
    Las dos ramas no dependen una de la otra: si el APK falla, el instalador llega igual al borrador. **Si faltan los secretos de la firma**, el trabajo de Android no arma nada y termina en verde con el aviso "Sin APK de Android", pero `check` queda en rojo. Después de crear los secretos se puede volver a correr solo ese trabajo (en la página del workflow, «Re-run jobs» → android; los que dependen de él corren solos).
@@ -99,11 +101,11 @@ La app instalada confía en lo que haya en las versiones de este repositorio y l
 
    Volver a correr un trabajo usa el workflow y el código **del commit del tag**. Si lo que falló fue el propio workflow o el código, sube el arreglo a `main` y mueve el tag a ese commit (`git tag -f v<versión>` y `git push -f origin v<versión>`): el workflow corre otra vez y reemplaza los archivos del mismo borrador (pasó en v0.3.0). Solo mientras la versión siga en borrador; un tag de una versión publicada no se mueve.
 
-3. En GitHub, en la lista de versiones (Releases), abre el borrador con su botón de editar (el lápiz). Revisa que `check` esté en verde, escribe qué cambió, deja marcado «Latest» y dale **Publicar**. Hasta ese momento nadie lo ve: la app instalada solo toma versiones publicadas (no borradores ni pre-release).
+4. En GitHub, en la lista de versiones (Releases), abre el borrador con su botón de editar (el lápiz). Revisa que `check` esté en verde y que las notas se vean bien, deja marcado «Latest» y dale **Publicar**. Hasta ese momento nadie lo ve: la app instalada solo toma versiones publicadas (no borradores ni pre-release).
 
    No abras el borrador escribiendo la dirección `/releases/edit/v<versión>`: como el borrador todavía no tiene ese nombre, GitHub crea otra versión, vacía y publicada, y las apps instaladas dicen "no se encontraron versiones publicadas" hasta que se borra (pasó en v0.2.0).
 
-4. Para la versión web, cambia la variable `WEB_APP_VERSION` y corre el flujo «Página» ([`web.md`](web.md)).
+5. Para la versión web, cambia la variable `WEB_APP_VERSION` y corre el flujo «Página» ([`web.md`](web.md)).
 
 ### Las acciones de GitHub
 
