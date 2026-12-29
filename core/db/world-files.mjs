@@ -15,14 +15,14 @@ import { t } from '../i18n/index.mjs';
  * @param {Repositories} repos
  * @param {string} worldId
  * @param {{ appVersion: string, exportedAt: string }} about
- * @param {Photos|null} photos  de dónde salen las fotos de los marcadores; null: el archivo no las lleva
+ * @param {Photos|null} photos  de dónde salen las fotos de los marcadores y las estructuras; null: el archivo no las lleva
  */
 export async function worldFileText(repos, worldId, { appVersion, exportedAt }, photos) {
   const data = repos.transfer.exportData(worldId);
-  const file = buildWorldFile({ appVersion, exportedAt, ...data, photos: photos && (await photos.collect(data.markers)) });
+  const file = buildWorldFile({ appVersion, exportedAt, ...data, photos: photos && (await photos.collect([...data.markers, ...data.marks])) });
   const text = serializeWorldFile(file);
   // Casi todo es base64: un carácter es un byte. Uno más grande no se podría importar después.
-  if (file.photos && text.length > WORLD_FILE_MAX_BYTES) throw new Error(t('Con las fotos de los marcadores, el archivo pesa demasiado. Expórtalo sin ellas.'));
+  if (file.photos && text.length > WORLD_FILE_MAX_BYTES) throw new Error(t('Con tus fotos, el archivo pesa demasiado. Expórtalo sin ellas.'));
   return { text, counts: worldFileCounts(file) };
 }
 
@@ -65,7 +65,7 @@ export function checkImportOptions(options) {
 
 /**
  * Importa un archivo ya validado. Primero lo que puede fallar sin tocar nada (el mundo destino),
- * después la copia de seguridad, las imágenes de los marcadores y al final los datos, en una sola transacción.
+ * después la copia de seguridad, las fotos de los marcadores y las estructuras, y al final los datos, en una sola transacción.
  * @param {Repositories} repos
  * @param {WorldFile} file
  * @param {{ mode: 'new'|'merge', targetWorldId?: string|null }} options

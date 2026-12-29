@@ -58,13 +58,13 @@ In a world made with WorldPainter or downloaded from the internet, the seed does
 
 ![Panel of a village with its status and what is inside](docs/screenshots/en/structure-details.png)
 
-Tap a structure and mark it as **found**, **completed**, **missing** or **moved** (with its real position), and write a note. If you found one the map does not show, **add it**: it works like the rest. And if something gets in your way, a structure or a marker, mark it as **hidden**. If you checked several, **pick them together** with a box on the map and mark them all at once. In Filters you choose which statuses to show: for example, only what you have not checked yet.
+Tap a structure and mark it as **found**, **completed** or **missing**, and write a note. If it is not where the map says, write its real position: the icon moves there and keeps its status. If you found one the map does not show, **add it**: it works like the rest. And if something gets in your way, a structure or a marker, mark it as **hidden**. If you checked several, **pick them together** with a box on the map and mark them all at once. In Filters you choose which statuses to show: for example, only what you have not checked yet.
 
 ### Holds your own markers
 
 Your base, storage, portals and farms, with notes and a list of what you keep in each place. Search for a word, such as "iron", and the map takes you to the place where you keep it. There are twelve colors and more than twenty icons, plus the ones for every structure on the map.
 
-Each marker can have up to three photos: a screenshot, a picture from your gallery or, on Android, one you take right there. The app keeps a lighter copy without its location, and you can open it large.
+If you like, add up to three photos to a marker or a structure: a screenshot, a picture from your gallery or, on Android, one you take right there. The app keeps a lighter copy without its location, you can open it large, and a small camera on the icon shows which places have photos.
 
 Draw **zones** too: a circle, a rectangle or any shape around your farm or your territory, or how far something in the game reaches, such as a beacon. Tap one to see its size and what is inside.
 
@@ -112,7 +112,7 @@ Made for Bedrock Edition and adjusted to the version of your world:
 - **Automatic backups (Windows):** daily by default, to the folder you choose. If the PC has OneDrive, it uses that folder. It keeps the last 30 copies, and you can restore any of them, also on another PC.
 - **One world in a file (Windows and web):** export a world to an `.atlas.json` file and share it with a friend, who can merge it with theirs without losing anything.
 - **A map in a link:** share your map, or one place on it, with a link that opens in any browser. It carries the seed, not your notes or markers.
-- **PC and phone with the same data:** in *Settings → Sync*, tap *Connect with Google* and use the same account on both. If you prefer another cloud, choose the same shared folder on both instead, for example one from OneDrive. Worlds with their real map, markers with their photos and checked structures travel between them, and so does what you delete.
+- **PC and phone with the same data:** in *Settings → Sync*, tap *Connect with Google* and use the same account on both. If you prefer another cloud, choose the same shared folder on both instead, for example one from OneDrive. Worlds with their real map, and markers and checked structures with their photos, travel between them, and so does what you delete.
 
 This covers what you write down in the app, not your Minecraft worlds themselves.
 

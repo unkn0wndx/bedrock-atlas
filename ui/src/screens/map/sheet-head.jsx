@@ -1,11 +1,11 @@
 // Lo que dice la manija del panel en una ventana chica (MapSheet.jsx): qué está elegido, qué herramienta está
 // abierta o qué hay en la zona. Es el título del panel: adentro no se repite.
 
-import { markerPlaceText, structurePlaceText, toolNoteText } from '../../map/detail-text.mjs';
+import { markerPlaceText, stateText, structurePlaceText, toolNoteText } from '../../map/detail-text.mjs';
 import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { toolDef } from '../../map/map-tools.mjs';
-import { statusLabel, typeInfo } from '../../map/structure-types.mjs';
+import { typeInfo } from '../../map/structure-types.mjs';
 import { zoneProgress, zoneTitle } from '../../map/zone-text.mjs';
 import { t } from '../../../../core/i18n/index.mjs';
 
@@ -23,7 +23,7 @@ import { t } from '../../../../core/i18n/index.mjs';
 export const structureHead = (item, spawn, onClose) => ({
   icon: <StructureIcon type={item.type} size={32} />,
   title: typeInfo(item.type).label,
-  note: item.orphan ? t('Huérfana') : statusLabel(item.status),
+  note: stateText(item),
   detail: structurePlaceText(item, spawn),
   onClose,
   closeLabel: t('Quitar selección'),

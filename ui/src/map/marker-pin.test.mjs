@@ -36,6 +36,16 @@ test('ningún ícono tapa el marco, aunque su dibujo sea más grande', () => {
   }
 });
 
+test('uno con fotos lleva una cámara en la esquina de abajo, sin tapar la punta', () => {
+  for (const look of [{}, { small: true }, { tip: false }, { tip: false, small: true }]) {
+    const [plain, camera] = [markerPinGrid({ category: 'base' }, look), markerPinGrid({ category: 'base', photos: [{ id: 'a' }] }, look)];
+    const side = FRAME_GRID * (look.small ? 1 : 2);
+    const changed = plain.flatMap((row, y) => row.flatMap((c, x) => (c === camera[y][x] ? [] : [[x, y]])));
+    assert.ok(changed.length > 20 && changed.every(([, y]) => y < side), JSON.stringify(look));
+  }
+  assert.deepEqual(markerPinGrid({ category: 'base', photos: [] }), markerPinGrid({ category: 'base' }));
+});
+
 test('sin punta queda solo el marco, y lo desconocido usa el de su categoría', () => {
   assert.equal(markerPinGrid({ category: 'base' }, { tip: false }).length, PIN_BOX.width);
   assert.equal(markerPinGrid({ category: 'base' }, { tip: false, small: true }).length, PIN_BOX.fanSide);

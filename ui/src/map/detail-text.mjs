@@ -3,7 +3,7 @@
 
 import { MARKER_ICONS } from './marker-icons.mjs';
 import { CATEGORY_STYLE, MARKER_COLORS, isKnownColor, markerIconId } from './marker-style.mjs';
-import { MARKER_CATEGORY_LABELS } from './structure-types.mjs';
+import { MARKER_CATEGORY_LABELS, statusLabel } from './structure-types.mjs';
 import { distance } from './view.mjs';
 import { sizeText } from './zone-tool.mjs';
 import { currentLocale, formatNumber, t, tn } from '../../../core/i18n/index.mjs';
@@ -43,6 +43,9 @@ export function structurePlaceText(item, spawn) {
   const text = item.added ? t('Agregada por ti en {x} · {z}', place) : item.moved ? t('Está en {x} · {z}', place) : t('Predicha en {x} · {z}', place);
   return [text, spawnDistanceText(item.x, item.z, spawn)].filter(Boolean).join(' · ');
 }
+
+/** "Encontrada", o "Encontrada · Movida" si está en otro lugar. @param {{ status: string, orphan?: boolean, moved?: boolean }} item */
+export const stateText = (item) => [item.orphan ? t('Huérfana') : statusLabel(item.status), item.moved && t('Movida')].filter(Boolean).join(' · ');
 
 /** "Mi marcador", o "Mi zona · Radio 64". */
 export const markerKindText = (marker) => (marker.area ? `${t('Mi zona')} · ${sizeText(marker)}` : t('Mi marcador'));

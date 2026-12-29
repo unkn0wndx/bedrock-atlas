@@ -86,7 +86,7 @@ test('lo que se crea, edita y borra en un dispositivo llega al otro, y repetir n
   const casa = await pc.services.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 10, z: -20 });
   const bodega = await pc.services.markers.create(world.id, { dim: 'overworld', category: 'storage', name: 'Bodega', x: 30, z: 5, contents: 'Diamantes' });
   const aldea = { dim: 'overworld', type: 'village', predX: 96, predZ: -208 };
-  await pc.services.marks.set(world.id, { ...aldea, status: 'moved', realX: 120, realZ: -190, note: 'Con herrería', genVersion: world.genVersion });
+  await pc.services.marks.set(world.id, { ...aldea, status: 'found', realX: 120, realZ: -190, note: 'Con herrería', genVersion: world.genVersion });
 
   let status = await pc.services.sync.now();
   assert.equal(status.state, 'idle');
@@ -111,7 +111,7 @@ test('lo que se crea, edita y borra en un dispositivo llega al otro, y repetir n
     [[casa.id, 'Casa', casa.updatedAt], [bodega.id, 'Bodega', bodega.updatedAt]].sort(),
   );
   const [mark] = await phone.services.marks.list(world.id, 'overworld');
-  assert.equal(mark.status, 'moved');
+  assert.equal(mark.status, 'found');
   assert.equal(mark.note, 'Con herrería');
   assert.equal(mark.genVersion, world.genVersion);
 

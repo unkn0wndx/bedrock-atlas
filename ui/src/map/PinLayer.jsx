@@ -14,7 +14,7 @@
 import { memo, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from './icons.jsx';
 import { MarkerPinShape } from './MarkerBadge.jsx';
-import { markerKindText } from './detail-text.mjs';
+import { markerKindText, stateText } from './detail-text.mjs';
 import { markerStyle, pinCenter } from './marker-style.mjs';
 import { pickGroupName, pickedPart } from './pick-tool.mjs';
 import PinCanvas from './PinCanvas.jsx';
@@ -34,7 +34,7 @@ import {
 } from './pin-layout.mjs';
 import { PinImage } from './PinImage.jsx';
 import { lookOf } from './pin-sprites.mjs';
-import { statusLabel, typeInfo } from './structure-types.mjs';
+import { typeInfo } from './structure-types.mjs';
 import { inRect, visibleRect } from './view.mjs';
 import './pins.css';
 import { t } from '../../../core/i18n/index.mjs';
@@ -47,7 +47,7 @@ const structureId = (key) => `s|${key}`;
 const markerId = (id) => `m|${id}`;
 const hitHalf = (bpp) => (isFar(bpp) ? HIT_HALF_FAR_PX : HIT_HALF_PX);
 
-const sameItem = (a, b) => a.key === b.key && a.x === b.x && a.z === b.z && a.status === b.status && a.orphan === b.orphan && a.ship === b.ship && a.added === b.added;
+const sameItem = (a, b) => a.key === b.key && a.x === b.x && a.z === b.z && a.status === b.status && a.orphan === b.orphan && a.ship === b.ship && a.added === b.added && a.moved === b.moved && a.hasPhotos === b.hasPhotos;
 const sameObject = (a, b) =>
   a === b || (a.id === b.id && a.kind === b.kind && a.members.length === b.members.length && sameItem(a.item, b.item) && a.members.every((m, i) => sameItem(m, b.members[i])));
 
@@ -91,7 +91,7 @@ const MarkerPin = memo(function MarkerPin({ marker, left, top, tilt, selected, c
       tabIndex={-1}
       className="map-marker"
       style={{ left, top, '--marker-color': markerStyle(marker).color }}
-      aria-label={t('{kind}: {name}, X {x}, Z {z}', { kind: markerKindText(marker), name: marker.name, x: marker.x, z: marker.z })}
+      aria-label={[t('{kind}: {name}, X {x}, Z {z}', { kind: markerKindText(marker), name: marker.name, x: marker.x, z: marker.z }), marker.photos?.length && t('con fotos')].filter(Boolean).join(', ')}
       aria-pressed={selected}
       data-fanned={tilt === undefined ? undefined : 'true'}
       data-crowded={crowded && tilt === undefined ? 'true' : undefined}
@@ -391,7 +391,7 @@ export default function PinLayer({ ref, view, anchor, objects, markers, spawn, s
           />
           {selectedPin && (
             <span className="map-pin-label" style={{ left: selectedPin.x - ax, top: selectedPin.y - ay }} aria-hidden="true">
-              {typeInfo(selectedPin.item.type).label} · {selectedPin.item.orphan ? t('Huérfana') : statusLabel(selectedPin.item.status)}
+              {typeInfo(selectedPin.item.type).label} · {stateText(selectedPin.item)}
             </span>
           )}
           {children}

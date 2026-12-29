@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { axis, blocksText, markerLookText, markerPlaceText, spawnDistanceText, structurePlaceText, toolNoteText } from './detail-text.mjs';
+import { axis, blocksText, markerLookText, markerPlaceText, spawnDistanceText, stateText, structurePlaceText, toolNoteText } from './detail-text.mjs';
 
 const plain = (text) => text.replaceAll('\u00a0', ' ');
 
@@ -18,6 +18,12 @@ test('de una estructura se dice de dónde sale su lugar', () => {
   assert.equal(at({ moved: true }), 'Está en X 136 · Z -264');
   assert.equal(at({ added: true, moved: true }), 'Agregada por ti en X 136 · Z -264');
   assert.equal(plain(structurePlaceText({ x: 3, z: 4 }, { x: 0, z: 0 })), 'Predicha en X 3 · Z 4 · a 5 bloques del spawn');
+});
+
+test('que esté movida se dice junto a su estado, no en lugar de él', () => {
+  assert.equal(stateText({ status: 'completed' }), 'Completada');
+  assert.equal(stateText({ status: 'completed', moved: true }), 'Completada · Movida');
+  assert.equal(stateText({ status: 'found', orphan: true }), 'Huérfana');
 });
 
 test('de un marcador, su categoría y su Y si la tiene', () => {

@@ -58,13 +58,13 @@ En un mundo hecho con WorldPainter o descargado de internet, la semilla no dice 
 
 ![Panel de una aldea con su estado y lo que hay adentro](docs/screenshots/es/structure-details.png)
 
-Toca una estructura y márcala como **encontrada**, **completada**, **no existe** o **movida** (con su posición real), y escribe una nota. Si encontraste una que el mapa no muestra, **agrégala**: queda como las demás. Y si algo te estorba, una estructura o un marcador, márcalo como **oculto**. Si revisaste varias, **elígelas juntas** con un recuadro en el mapa y márcalas de una vez. En Filtros eliges qué estados ver: por ejemplo, solo lo que te falta revisar.
+Toca una estructura y márcala como **encontrada**, **completada** o **no existe**, y escribe una nota. Si no está donde dice el mapa, escribe su posición real: el ícono pasa ahí y conserva su estado. Si encontraste una que el mapa no muestra, **agrégala**: queda como las demás. Y si algo te estorba, una estructura o un marcador, márcalo como **oculto**. Si revisaste varias, **elígelas juntas** con un recuadro en el mapa y márcalas de una vez. En Filtros eliges qué estados ver: por ejemplo, solo lo que te falta revisar.
 
 ### Guarda tus propios marcadores
 
 Tu base, almacenes, portales y granjas, con notas y lo que guardas en cada lugar. Busca una palabra, como "hierro", y el mapa te lleva al lugar donde lo tienes. Hay doce colores y más de veinte íconos, además de los de todas las estructuras del mapa.
 
-Cada marcador puede llevar hasta tres fotos: una captura de pantalla, una imagen de tu galería o, en Android, una que tomes ahí mismo. La app guarda una copia más ligera, sin su ubicación, y la puedes abrir en grande.
+Si quieres, ponle hasta tres fotos a un marcador o a una estructura: una captura de pantalla, una imagen de tu galería o, en Android, una que tomes ahí mismo. La app guarda una copia más ligera, sin su ubicación, la puedes abrir en grande, y una camarita en el ícono dice qué lugares tienen fotos.
 
 También puedes dibujar **zonas**: un círculo, un rectángulo o cualquier forma alrededor de tu granja o tu territorio, o hasta dónde llega algo del juego, como un faro. Toca una para ver cuánto mide y qué hay adentro.
 
@@ -112,7 +112,7 @@ Son de Bedrock y se ajustan a la versión de tu mundo:
 - **Respaldo automático (Windows):** cada día, si no lo cambias, a la carpeta que elijas. Si la PC tiene OneDrive, usa esa. Guarda las últimas 30 copias y puedes volver a cualquiera, también en otra PC.
 - **Un mundo en un archivo (Windows y web):** exporta un mundo a un archivo `.atlas.json` y mándaselo a un amigo, que lo une con el suyo sin perder nada.
 - **Un mapa en un enlace:** comparte tu mapa, o un lugar de él, con un enlace que abre en cualquier navegador. Lleva la semilla, no tus notas ni tus marcadores.
-- **La PC y el teléfono con lo mismo:** en Ajustes → Sincronización, toca «Conectar con Google» y usa la misma cuenta en los dos. Si prefieres otra nube, elige en los dos la misma carpeta compartida, por ejemplo una de OneDrive. Se pasan los mundos con su mapa real, los marcadores con sus fotos y las estructuras revisadas, también lo que borras.
+- **La PC y el teléfono con lo mismo:** en Ajustes → Sincronización, toca «Conectar con Google» y usa la misma cuenta en los dos. Si prefieres otra nube, elige en los dos la misma carpeta compartida, por ejemplo una de OneDrive. Se pasan los mundos con su mapa real, y los marcadores y las estructuras revisadas con sus fotos, también lo que borras.
 
 Esto es lo que anotas en la app, no tus mundos de Minecraft.
 

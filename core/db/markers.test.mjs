@@ -111,7 +111,7 @@ test('busca en nombre, nota y contenido de marcadores, sin importar acentos', ()
 test('busca en las notas de estructuras y usa la posición real si está movida', () => {
   const { repos, world } = setup();
   repos.marks.set(world.id, {
-    dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'moved', realX: 120, realZ: -190,
+    dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'found', realX: 120, realZ: -190,
     note: 'Aldea con herrería y cama', genVersion: '1.21.60',
   });
   repos.marks.set(world.id, { dim: 'nether', type: 'fortress', predX: 0, predZ: 16, status: 'found', note: 'Faltan las verrugas', genVersion: '1.21.60' });

@@ -6,7 +6,7 @@
 //   dice cuántas no se ven y cuántas tienes en otra. Solo se cambian las de la dimensión que se ve.
 // - De cada una se guarda cuál es, no su estado: ese sale siempre de tus marcas de ahora.
 // - Lo que suelta varias a la vez deja las de antes en `past`, para volver a elegirlas.
-// - "Movida" no se pone en grupo: cada una necesita las coordenadas de su lugar.
+// - Corregir dónde está no se hace en grupo: cada una necesita las coordenadas de su lugar.
 
 import { MAX_ROUTE_STOPS } from '../../../core/tools/route.mjs';
 import { formatNumber, perLanguage, t, tn } from '../../../core/i18n/index.mjs';
@@ -248,9 +248,7 @@ export function planStatus(items, status) {
 
 /** Los estados que se ponen en grupo, con cuántas cambiarían. */
 export const pickStatuses = (items) =>
-  STATUS_INFO()
-    .filter((s) => s.key !== 'moved')
-    .map((s) => ({ ...s, change: planStatus(items, s.key).change.length }));
+  STATUS_INFO().map((s) => ({ ...s, change: planStatus(items, s.key).change.length }));
 
 /** Lo que dice el aviso después de cambiarlas. */
 const DONE = perLanguage(() => ({

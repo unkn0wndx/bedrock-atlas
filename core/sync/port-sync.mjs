@@ -13,7 +13,7 @@
 // - Cuándo: al abrir (2 s después), cada 3 minutos y unos segundos después de un cambio local
 //   (solo escribe el archivo propio). En el teléfono, además, al volver al frente y al irse al
 //   fondo (escribe el archivo propio y deja de revisar). En la PC, al cerrar (escribe el propio).
-// - Los datos de los mapas reales (real-map-sync.mjs) y las fotos de los marcadores (photo-sync.mjs) pasan fuera
+// - Los datos de los mapas reales (real-map-sync.mjs) y las fotos (photo-sync.mjs) pasan fuera
 //   de la fila, después de cada vuelta: ninguna los espera, y ellos sí esperan a la fila entre un archivo y otro.
 //
 // Sin Node ni DOM: corre en el Worker de los datos del teléfono y en el proceso principal de la PC.
@@ -366,7 +366,7 @@ export function createPortSync({
       return exclusive(async () => fn());
     };
     realMaps?.run(place, { ...about, wanted: () => inTurn(() => repos().worlds.realMapIds()) });
-    photos?.run(place, { ...about, wanted: () => inTurn(() => repos().markers.usedPhotos()) });
+    photos?.run(place, { ...about, wanted: () => inTurn(() => repos().usedPhotos()) });
   }
 
   /** Anota el error y vuelve a intentar pronto, si la app sigue al frente. */

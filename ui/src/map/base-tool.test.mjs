@@ -89,7 +89,7 @@ test('lo que se pide de adentro se queda al agregarlo: "Aldea" y "Aldea de zombi
 test('la búsqueda lleva tus marcas: lo que no existe se salta y lo corregido va donde está', () => {
   const ctx = marksCtx([
     mark('village', 10, 10, 'missing'),
-    mark('village', 500, 0, 'moved', { realX: 540, realZ: 8 }),
+    mark('village', 500, 0, 'found', { realX: 540, realZ: 8 }),
     mark('village', 900, 0, 'found'),
     mark('village', 1300, 0, 'found'),
     mark('igloo', 0, 0, 'missing'),

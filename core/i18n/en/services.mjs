@@ -103,7 +103,6 @@ export default {
   "X real": "Real X",
   "Y real": "Real Y",
   "Z real": "Real Z",
-  "Para una estructura movida escribe las coordenadas X y Z reales": "For a moved structure, enter the real X and Z coordinates",
 
   // core/db/migrations.mjs
   "La base de datos es de una versión más nueva de la app (esquema {from}; esta versión llega hasta el {latest}). Actualiza la app.": "The database is from a newer version of the app (schema {from}; this version goes up to {latest}). Update the app.",
@@ -159,7 +158,7 @@ export default {
   "{label}: debe ser una fecha ISO 8601": "{label}: must be an ISO 8601 date",
 
   // core/db/world-files.mjs
-  "Con las fotos de los marcadores, el archivo pesa demasiado. Expórtalo sin ellas.": "With the marker photos, the file is too large. Export it without them.",
+  "Con tus fotos, el archivo pesa demasiado. Expórtalo sin ellas.": "With your photos, the file is too large. Export it without them.",
   "Lo hizo una versión más nueva de la app: usa la generación {unknown}, que esta versión todavía no conoce. Actualiza Bedrock Atlas para importarlo.": "It was made by a newer version of the app: it uses generation {unknown}, which this version doesn’t know yet. Update Bedrock Atlas to import it.",
   "No se pudo importar el archivo ({message}). Tus datos quedaron como estaban.": "Couldn’t import the file ({message}). Your data stayed as it was.",
 
@@ -174,8 +173,8 @@ export default {
   // core/photos/format.mjs
   "La foto debe ser una imagen WebP o JPEG": "The photo must be a WebP or JPEG image",
   "La foto pesa demasiado (máximo {max} MB)": "The photo is too large ({max} MB maximum)",
-  "Fotos del marcador: los datos no son válidos": "Marker photos: the data isn’t valid",
-  "Un marcador puede tener hasta {max} fotos": "A marker can have up to {max} photos",
+  "Fotos: los datos no son válidos": "Photos: the data isn’t valid",
+  "Se pueden poner hasta {max} fotos": "You can add up to {max} photos",
 
   // core/real-map/build.mjs
   "Este mundo es demasiado grande para guardar su mapa real.": "This world is too big to save its real map.",
@@ -250,7 +249,7 @@ export default {
   "No se pudo guardar una foto en este dispositivo.": "A photo couldn’t be saved on this device.",
   "Una foto de este dispositivo está dañada y no se puede mandar.": "A photo on this device is damaged and can’t be sent.",
   "No hay espacio en tu Google Drive para las fotos. Libera espacio y se mandan solas.": "There’s no space in your Google Drive for the photos. Free up space and they will be sent on their own.",
-  "No se pudieron pasar las fotos de tus marcadores.": "The photos of your markers couldn’t be transferred.",
+  "No se pudieron pasar tus fotos.": "Your photos couldn’t be transferred.",
 
   // core/sync/port-sync.mjs
   "Aquí solo se puede sincronizar con Google.": "Here you can only sync with Google.",
@@ -285,7 +284,7 @@ export default {
   "Fecha de exportación": "Export date",
   "Los datos del mundo no son válidos": "The world data isn’t valid",
   "El archivo tiene un error en la foto {n}": "The file has an error in snapshot {n}",
-  "El archivo tiene un error en la foto de marcador {n}": "The file has an error in marker photo {n}",
+  "El archivo tiene un error en la foto de un lugar, la {n}": "The file has an error in place photo {n}",
   "Hay dos fotos con el mismo id": "There are two photos with the same id",
   "El archivo tiene un error en la marca {n} ({type})": "The file has an error in mark {n} ({type})",
   "El archivo tiene un error en la marca {n}": "The file has an error in mark {n}",
@@ -293,7 +292,6 @@ export default {
   "El archivo tiene un error en el marcador {n}": "The file has an error in marker {n}",
   "La semilla debe ser un número entero de 64 bits escrito como texto (por ejemplo \"-1835621934\").": "The seed must be a 64-bit whole number written as text (for example \"-1835621934\").",
   "La semilla no cabe en 64 bits.": "The seed doesn’t fit in 64 bits.",
-  "Una estructura movida necesita sus coordenadas X y Z reales": "A moved structure needs its real X and Z coordinates",
   "El id del marcador no es válido": "The marker id isn’t valid",
   "El id de la foto no es válido": "The photo id isn’t valid",
   "La imagen de la foto está dañada": "The snapshot image is damaged",
@@ -381,7 +379,7 @@ export default {
   "No se encuentra la carpeta de respaldos. Si la moviste o le cambiaste el nombre, elígela otra vez. Si está en la nube o en otro disco, revisa que esté conectada.": "The backup folder can’t be found. If you moved or renamed it, choose it again. If it’s in the cloud or on another drive, check that it’s connected.",
   "Una parte de tus datos está dañada y ya no se pueden respaldar. Cierra Bedrock Atlas y vuelve a abrirlo: te va a ofrecer restaurar el último respaldo sano.": "Part of your data is damaged and can no longer be backed up. Close Bedrock Atlas and open it again: it will offer to restore the latest healthy backup.",
   "No se pudo hacer el respaldo en {target}: {why}": "Couldn’t save the backup to {target}: {why}",
-  "El respaldo se hizo, pero no se pudieron guardar todas las fotos de tus marcadores: {why}": "The backup was made, but not all the photos of your markers could be saved: {why}",
+  "El respaldo se hizo, pero no se pudieron guardar todas tus fotos: {why}": "The backup was made, but not all your photos could be saved: {why}",
   "Ahora no se puede leer: otro programa lo tiene abierto o la nube todavía no lo baja.": "It can’t be read right now: another program has it open or the cloud hasn’t downloaded it yet.",
   "El archivo está dañado y no se puede restaurar.": "The file is damaged and can’t be restored.",
   "Cierra Bedrock Atlas y vuelve a abrirlo. Hay una copia de todo como estaba en {path}.": "Close Bedrock Atlas and open it again. There’s a copy of everything as it was at {path}.",

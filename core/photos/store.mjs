@@ -1,4 +1,4 @@
-// Dónde viven las fotos de los marcadores en cada dispositivo. Cada plataforma trae su almacén.
+// Dónde viven las fotos de los marcadores y las estructuras en cada dispositivo. Cada plataforma trae su almacén.
 
 /**
  * @typedef {object} PhotoStore   Un archivo por foto, con su id (core/photos/format.mjs).

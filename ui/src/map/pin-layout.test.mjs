@@ -138,7 +138,7 @@ test('un marcador del usuario no deja una estructura escondida detrás', () => {
 });
 
 test('las huérfanas y las movidas también se agrupan, sin perder sus datos', () => {
-  const moved = { dim: 'overworld', type: 'village', predX: 0, predZ: 0, status: 'moved', realX: 50, realY: 64, realZ: 10, note: null, genVersion: '1.21.60' };
+  const moved = { dim: 'overworld', type: 'village', predX: 0, predZ: 0, status: 'found', realX: 50, realY: 64, realZ: 10, note: null, genVersion: '1.21.60' };
   const items = [toItem('village', 0, 0, moved), toItem('igloo', 60, 0, { ...moved, type: 'igloo', status: 'found', realX: null, realZ: null }, true)];
   const [group] = layoutPins(items, { bpp: 8 });
   assert.equal(group.kind, 'group');
@@ -323,6 +323,7 @@ test('de lejos se toca menos alrededor de cada ícono, porque miden la mitad', (
 
 test('el nombre dice si la ciudad tiene barco, menos si marcaste que no existe', () => {
   const city = { ...toItem('end_city', 0, 0, null), ship: true };
+  assert.match(pinName(toItem('village', 0, 0, { status: 'completed', realX: 5, realZ: 5, photos: [{ id: 'a' }] })), /Completada, movida, con fotos$/);
   assert.match(pinName(city), /con barco/);
   assert.doesNotMatch(pinName({ ...city, status: 'missing' }), /con barco/);
 });

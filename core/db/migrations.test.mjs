@@ -166,7 +166,7 @@ test('la migración 8 conserva los marcadores, sus fotos y lo oculto, y no dice 
     INSERT INTO structure_mark (world_id, dim, type, pred_x, pred_z, status, gen_version, updated_at) VALUES ('a', 'overworld', 'village', 8, 8, 'hidden', '26.60', 't0');
   `);
   const seq = createRepositories(db).meta.changeSeq();
-  assert.deepEqual(migrate(db, MIGRATIONS.filter((m) => m.version <= 8)).applied, [8]);
+  assert.equal(migrate(db).applied[0], 8);
   const repos = createRepositories(db);
   assert.equal(repos.meta.changeSeq(), seq);
   const [m] = repos.markers.list('a');

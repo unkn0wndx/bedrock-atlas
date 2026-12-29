@@ -83,7 +83,7 @@ test('van de la más cercana a la más lejana; un empate siempre igual', () => {
 
 test('"No existe" nunca sale y "Movida" sale donde está de verdad', () => {
   const tool = villages();
-  const marks = [mark(100, 0, 'missing'), mark(200, 0, 'moved', { realX: 0, realZ: 50 }), mark(300, 0, 'found')];
+  const marks = [mark(100, 0, 'missing'), mark(200, 0, 'found', { realX: 0, realZ: 50 }), mark(300, 0, 'found')];
   const r = nearestResult(tool, ctx(seen(tool, [{ x: 100, z: 0 }, { x: 200, z: 0 }, { x: 300, z: 0 }, { x: 400, z: 0 }]), marks));
   assert.deepEqual(coords(r), ['0,50', '300,0', '400,0']);
   assert.equal(r.hit.item.predX, 200, 'el detalle se abre con la posición predicha');
@@ -97,13 +97,13 @@ test('una corregida y completada sale en su lugar real aunque su predicción est
 
 test('una movida cuenta aunque su predicción esté más lejos de lo ya visto', () => {
   const tool = villages();
-  const far = [mark(9000, 0, 'moved', { realX: 60, realZ: 0 })];
+  const far = [mark(9000, 0, 'found', { realX: 60, realZ: 0 })];
   assert.deepEqual(coords(nearestResult(tool, ctx(seen(tool, [{ x: 500, z: 0 }]), far))), ['60,0', '500,0']);
 });
 
 test('"Solo sin revisar" salta las que ya tienen un estado, no las que solo tienen una nota', () => {
   const tool = setNearest(villages(), { onlyUnchecked: true });
-  const marks = [mark(100, 0, 'found'), mark(200, 0, 'completed'), mark(300, 0, 'moved', { realX: 10, realZ: 0 }), mark(400, 0, 'missing'), mark(500, 0, 'unchecked', { note: 'Ir con cama' })];
+  const marks = [mark(100, 0, 'found'), mark(200, 0, 'completed'), mark(300, 0, 'found', { realX: 10, realZ: 0 }), mark(400, 0, 'missing'), mark(500, 0, 'unchecked', { note: 'Ir con cama' })];
   const found = [100, 200, 300, 400, 500, 600].map((x) => ({ x, z: 0 }));
   assert.deepEqual(coords(nearestResult(tool, ctx(seen(tool, found), marks))), ['500,0', '600,0']);
 });
@@ -211,7 +211,7 @@ test('de dónde partir: "Tú" y los marcadores de esta dimensión', () => {
 
 test('con una condición: se piden aparte las que corregiste y solo cuentan las que se vieron por dentro', () => {
   const tool = setNearest(villages(), { target: { kind: 'structure', id: 'village', want: 'weaponsmith' } });
-  const marks = indexMarks([mark(5000, 0, 'moved', { realX: 100, realZ: 0 }), mark(300, 0, 'found'), mark(700, 0, 'moved', { realX: 50, realZ: 0 })]);
+  const marks = indexMarks([mark(5000, 0, 'found', { realX: 100, realZ: 0 }), mark(300, 0, 'found'), mark(700, 0, 'found', { realX: 50, realZ: 0 })]);
   const orphanKeys = new Set([markKey('village', 700, 0)]);
   const request = nearestRequest(tool, { world, dim: 'overworld', marks, orphanKeys });
   assert.deepEqual([request.want, request.extra], ['weaponsmith', [{ x: 5000, z: 0 }]]);

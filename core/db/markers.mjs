@@ -15,7 +15,6 @@ import {
 } from './validate.mjs';
 import { inputPhotos, photosText, storedPhotos } from '../photos/format.mjs';
 import { areaColumn, parseArea, sameArea, storedArea } from '../zones/area.mjs';
-import { photosOf } from './photos.mjs';
 import { transaction } from './sql.mjs';
 import { formatNumber, t } from '../i18n/index.mjs';
 
@@ -178,9 +177,6 @@ export function createMarkerRepository(q, db, { now, newId, worldExists, tombsto
       }
       return this.get(id);
     },
-
-    /** Las fotos que usa algún marcador, de cualquier mundo: id → lo que pesa. */
-    usedPhotos: () => photosOf(q('SELECT photos FROM marker WHERE photos IS NOT NULL').all().map((row) => row.photos)),
 
     /** El mismo cambio en varios: todos o ninguno. Los que ya no están se saltan. Da los que quedaron. */
     updateMany(ids, patch) {

@@ -18,7 +18,7 @@ const AT = '2026-12-22T21:05:00.000Z';
 
 const sampleState = () => ({
   worlds: [{ id: 'w1', aliases: ['w9', 'w1'], name: 'Isla del norte', seed: '-1835621934', platform: 'xbox', gameVersion: '26.60', genVersion: '26.60', isCustomMap: false, createdAt: AT, updatedAt: AT }],
-  marks: [{ worldId: 'w1', dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'moved', realX: 120, realY: null, realZ: -190, note: 'Con herrería', genVersion: '26.60', updatedAt: AT }],
+  marks: [{ worldId: 'w1', dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'found', realX: 120, realY: null, realZ: -190, note: 'Con herrería', genVersion: '26.60', updatedAt: AT }],
   markers: [{ id: 'm1', worldId: 'w1', dim: 'nether', category: 'portal', name: 'Portal', x: 1, y: 70, z: 1, color: null, icon: null, note: null, contents: null, createdAt: AT, updatedAt: AT }],
   deleted: {
     worlds: [{ id: 'w0', deletedAt: AT }],
@@ -149,6 +149,29 @@ test('una plataforma que las versiones viejas no conocen sube el formato, para q
   const text = serializeSyncFile(build(state));
   assert.equal(JSON.parse(text).format, 2);
   assert.equal(parseSyncFile(text).state.worlds[0].platform, 'playstation');
+});
+
+test('una estructura "movida" de una versión de antes se lee como encontrada, en su lugar', () => {
+  const raw = JSON.parse(serializeSyncFile(build()));
+  const read = (mark) => parseSyncFile(JSON.stringify({ ...raw, marks: [{ ...raw.marks[0], ...mark }] })).state.marks[0];
+  const { status, realX, realZ } = read({ status: 'moved' });
+  assert.deepEqual([status, realX, realZ], ['found', 120, -190]);
+  assert.equal(read({ status: 'moved', hidden: true }).status, 'hidden');
+});
+
+test('las fotos de una estructura van en el archivo, y sin ellas se escribe igual que antes', () => {
+  assert.equal(Object.keys(JSON.parse(serializeSyncFile(build())).marks[0]).some((k) => k.startsWith('photos')), false);
+  const photo = { id: 'a'.repeat(32), width: 2560, height: 1440, sizeBytes: 100 };
+  const state = sampleState();
+  Object.assign(state.marks[0], { photos: [{ ...photo, extra: 1 }], photosAt: AT });
+  const file = build(state);
+  const raw = JSON.parse(serializeSyncFile(file));
+  assert.equal(raw.format, 1, 'las versiones de antes lo leen y las ignoran');
+  assert.deepEqual([raw.marks[0].photos, raw.marks[0].photosAt], [[photo], AT]);
+  assert.deepEqual(parseSyncFile(JSON.stringify(raw)).state, file.state);
+  assert.notEqual(syncFileDataKey(file), syncFileDataKey(build()));
+  state.marks[0].photos = [];
+  assert.deepEqual(JSON.parse(serializeSyncFile(build(state))).marks[0].photos, [], 'que se quitaron también se dice');
 });
 
 test('el área de un marcador va en el archivo; sin ella, o si no se entiende, lo demás se lee igual', () => {

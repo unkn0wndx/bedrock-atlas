@@ -1,5 +1,5 @@
-// Las fotos de los marcadores (ADR 0036): qué se guarda de cada una y cómo se revisa. La base solo tiene la
-// lista de cada marcador; las imágenes son archivos aparte que nunca cambian, y su nombre sale de su contenido:
+// Las fotos de los marcadores (ADR 0036) y de las estructuras (ADR 0042): qué se guarda de cada una y cómo se revisa.
+// La base solo tiene la lista de cada uno; las imágenes son archivos aparte que nunca cambian, y su nombre sale de su contenido:
 // la misma foto es el mismo archivo en todos los dispositivos, y con él se comprueba que llegó completa.
 //
 // Sin Node ni DOM. Achicar la foto y quitarle los metadatos es trabajo de la ventana (ui/src/map/photo-file.mjs).
@@ -44,11 +44,11 @@ export async function photoId(bytes) {
   return [...hash.subarray(0, 16)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-const damaged = () => new Error(t('Fotos del marcador: los datos no son válidos'));
+const damaged = () => new Error(t('Fotos: los datos no son válidos'));
 const inRange = (n, max) => Number.isInteger(n) && n >= 1 && n <= max;
 
 /**
- * La lista de fotos de un marcador, revisada. Falla si algo no se entiende. Una repetida cuenta una vez.
+ * La lista de fotos de un marcador o de una estructura, revisada. Falla si algo no se entiende. Una repetida cuenta una vez.
  * @param {unknown} value
  * @param {number} [max]
  * @returns {import('../api/contract.mjs').MarkerPhoto[]}
@@ -62,11 +62,11 @@ export function cleanPhotos(value, max = READ_MAX) {
     if (!inRange(photo.width, 20_000) || !inRange(photo.height, 20_000) || !inRange(photo.sizeBytes, PHOTO_MAX_BYTES)) throw damaged();
     out.set(photo.id, { id: photo.id, width: photo.width, height: photo.height, sizeBytes: photo.sizeBytes });
   }
-  if (out.size > max) throw new Error(t('Un marcador puede tener hasta {max} fotos', { max }));
+  if (out.size > max) throw new Error(t('Se pueden poner hasta {max} fotos', { max }));
   return [...out.values()];
 }
 
-/** Lo que manda la ventana al guardar un marcador. */
+/** Lo que manda la ventana al guardar un marcador o una estructura. */
 export const inputPhotos = (value) => cleanPhotos(value, MARKER_PHOTOS_MAX);
 
 /** Para comparar dos listas; vacío si no hay fotos. */

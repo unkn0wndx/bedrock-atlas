@@ -43,7 +43,7 @@ El 2026-12-26 se probó en un iPhone con Safari y funcionó, sin anotar qué par
 - [ ] Se agrega a la pantalla de inicio, con su ícono, y nada queda bajo la cámara ni la barra de abajo.
 - [ ] Agregar un mundo, mover el mapa con uno y dos dedos, marcar, cerrar del todo y volver a abrir.
 - [ ] En modo avión abre y **el mapa se dibuja**.
-- [ ] Agregarle a un marcador una foto de la galería y otra tomada ahí mismo: salen derechas, se abren en grande y siguen ahí al volver a abrir.
+- [ ] Agregarle a un marcador y a una estructura una foto de la galería y otra tomada ahí mismo: salen derechas, se abren en grande y siguen ahí al volver a abrir.
 - [ ] Exportar abre el menú de compartir y «Guardar en Archivos» deja el archivo; importar ese archivo.
 - [ ] Dejarla un rato en segundo plano (también bloqueado y con otras apps pesadas), volver y anotar algo: se guarda, o avisa y a la segunda se guarda.
 - [ ] Una ventana privada dice que no puede guardar, o funciona.

@@ -21,7 +21,8 @@ import { indexMarks, markPayload } from './marks.mjs';
 
 /**
  * @typedef {import('../../../core/api/contract.mjs').StructureMark} StructureMark
- * @typedef {{ status?: string, note?: string|null, realX?: number|null, realY?: number|null, realZ?: number|null }} MarkPatch
+ * @typedef {{ status?: string, note?: string|null, realX?: number|null, realY?: number|null, realZ?: number|null,
+ *   photos?: import('../../../core/api/contract.mjs').MarkerPhoto[] }} MarkPatch
  * @typedef {import('./marks.mjs').StructureItem & { dim: string }} DimItem
  * @typedef {{ id: string, item: DimItem, patch: MarkPatch, clear: boolean, error: string }} MarkFailure
  * @typedef {{ done: DimItem[], error: Error|null }} ManyResult  done: las que sí quedaron guardadas
@@ -36,10 +37,10 @@ function withoutReplaced(failed, patch) {
 }
 
 /** Lo que se escribió y no se pudo guardar, sin el estado: sigue pendiente aunque la marca se quite. */
-const writtenIn = (patch) => Object.fromEntries(Object.entries(patch).filter(([k, v]) => ['note', 'realX', 'realY', 'realZ'].includes(k) && v != null));
+const writtenIn = (patch) => Object.fromEntries(Object.entries(patch).filter(([k, v]) => (k === 'photos' ? v.length > 0 : ['note', 'realX', 'realY', 'realZ'].includes(k) && v != null)));
 
 /** ¿La marca tiene algo escrito por el usuario, además de su estado? */
-const hasDetails = (mark) => Boolean(mark && (mark.note || mark.realX != null));
+const hasDetails = (mark) => Boolean(mark && (mark.note || mark.realX != null || mark.photos?.length));
 
 const keyOf = ({ dim, type, predX, predZ }) => ({ dim, type, predX, predZ });
 

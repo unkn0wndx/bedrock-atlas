@@ -1,8 +1,9 @@
 // El dibujo de un marcador del usuario: un marco cuadrado del color elegido con su ícono adentro y
-// la punta en su bloque. Sin DOM ni React: lo usan el mapa (MarkerBadge.jsx) y la foto.
+// la punta en su bloque. Si tiene fotos, una cámara en la esquina de abajo, como las estructuras. Sin DOM ni React: lo usan el mapa (MarkerBadge.jsx) y la foto.
 
 import { MARKER_ICONS } from './marker-icons.mjs';
 import { PIN_OUTLINE, markerStyle, mixHex } from './marker-style.mjs';
+import { paste, photoBadge } from './pin-sprites.mjs';
 import { pieceGrid, scaleGrid } from './pixel-art.mjs';
 
 /** Lado del marco, en cuadritos de 2 px: el ícono de 16 y dos de orilla por lado. */
@@ -19,14 +20,15 @@ const grids = new Map();
 /**
  * El pin en pixeles de pantalla. Lo que no cabe en el marco (la nariz de un aldeano, el ala del
  * sombrero de la bruja) se recorta en la orilla, sin taparla.
- * @param {{ category?: string, color?: string|null, icon?: string|null }} marker
+ * @param {{ category?: string, color?: string|null, icon?: string|null, photos?: object[] }} marker
  * @param {{ tip?: boolean, small?: boolean }} [opts]
  *   tip: false da solo el marco; small: a la mitad (los que van en abanico y el de los filtros)
  * @returns {import('./pixel-art.mjs').Grid}  40×48, o 40×40 sin la punta; con small, la mitad
  */
 export function markerPinGrid(marker, { tip = true, small = false } = {}) {
   const { color, face, icon } = markerStyle(marker);
-  const key = `${color}|${icon}|${tip}|${small}`;
+  const hasPhotos = Boolean(marker?.photos?.length);
+  const key = `${color}|${icon}|${tip}|${small}|${hasPhotos}`;
   const ready = grids.get(key);
   if (ready) return ready;
   const light = mixHex('#FFFFFF', color, 0.4);
@@ -65,6 +67,10 @@ export function markerPinGrid(marker, { tip = true, small = false } = {}) {
       if (c && inside(top + y) && inside(left + x)) grid[top + y][left + x] = c;
     }),
   );
+  if (hasPhotos) {
+    const camera = photoBadge(small);
+    paste(grid, camera, 0, side - camera.length);
+  }
   grids.set(key, grid);
   return grid;
 }

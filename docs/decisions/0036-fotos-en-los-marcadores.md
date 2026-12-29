@@ -1,6 +1,6 @@
 # 0036. Fotos en los marcadores
 
-Fecha: 2026-12-27. Estado: aceptada. Completa la [0006](0006-exportar-e-importar-mundos.md) (archivo de un mundo), la [0009](0009-sincronizacion-por-carpeta.md) y la [0014](0014-sincronizacion-que-no-pierde-datos.md) (sincronización) y la [0015](0015-respaldos-por-dispositivo.md) (respaldos).
+Fecha: 2026-12-27. Estado: aceptada. La [0042](0042-fotos-en-las-estructuras.md) las lleva también a las estructuras. Completa la [0006](0006-exportar-e-importar-mundos.md) (archivo de un mundo), la [0009](0009-sincronizacion-por-carpeta.md) y la [0014](0014-sincronizacion-que-no-pierde-datos.md) (sincronización) y la [0015](0015-respaldos-por-dispositivo.md) (respaldos).
 
 ## Contexto
 

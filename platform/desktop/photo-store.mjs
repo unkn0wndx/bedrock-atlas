@@ -1,4 +1,4 @@
-// Las fotos de los marcadores en la PC (ADR 0036): `fotos/<id>.webp` o `.jpg`, junto a atlas.db, para que también se
+// Las fotos de los marcadores y las estructuras en la PC (ADR 0036): `fotos/<id>.webp` o `.jpg`, junto a atlas.db, para que también se
 // puedan ver con cualquier programa. Es el PhotoStore de core/photos/store.mjs. La carpeta «Fotos» de los respaldos
 // es igual (backup-photos.mjs).
 

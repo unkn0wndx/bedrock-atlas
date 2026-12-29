@@ -250,7 +250,7 @@ export async function createServices({
     conn?.close();
   }
 
-  /** Las fotos de los marcadores (ADR 0036). Van aparte de la base, también en los respaldos. */
+  /** Las fotos de los marcadores (ADR 0036) y de las estructuras (ADR 0042). Van aparte de la base, también en los respaldos. */
   const photoStore = createDiskPhotoStore(join(dir, PHOTOS_FOLDER));
   const photos = createPhotos({ store: photoStore, repos: r, exclusive, now });
 
@@ -307,7 +307,7 @@ export async function createServices({
     }
     summaryCache.set(file.path, { sizeBytes: file.sizeBytes, mtimeMs: file.mtimeMs, summary });
     // El de emergencia queda junto a la base, donde ya están las fotos.
-    const photosProblem = folder ? null : await savePhotosTo(target, photosIn(conn).keys(), photoStore).then(() => null, (error) => t('El respaldo se hizo, pero no se pudieron guardar todas las fotos de tus marcadores: {why}', { why: error.message }));
+    const photosProblem = folder ? null : await savePhotosTo(target, photosIn(conn).keys(), photoStore).then(() => null, (error) => t('El respaldo se hizo, pero no se pudieron guardar todas tus fotos: {why}', { why: error.message }));
     rep.meta.setMany({
       'backup.last_at': file.createdAt,
       'backup.last_result': photosProblem ? 'error' : 'ok',
@@ -479,7 +479,7 @@ export async function createServices({
     // Los 30 días de los mapas reales y las fotos que ya nadie usa se cuentan desde hoy, no desde el respaldo.
     restored.meta.set(UNUSED_MAPS_KEY, null);
     restored.meta.set(UNUSED_PHOTOS_KEY, null);
-    await bringPhotosFrom([folder], restored.markers.usedPhotos().keys(), photoStore);
+    await bringPhotosFrom([folder], restored.usedPhotos().keys(), photoStore);
     // Lo restaurado ya está en un respaldo: no cuenta como cambio pendiente.
     restored.meta.set(LAST_SEQ_KEY, restored.meta.changeSeq());
     return { safetyBackupId: safety.id };
@@ -609,7 +609,7 @@ export async function createServices({
 
   /** Trae de los respaldos las fotos que se usan y no están: la base pudo salir de un respaldo (recovery.mjs). */
   async function recoverPhotos() {
-    const { folder, used } = await exclusive(async () => ({ folder: r().settings.get().backupFolder, used: r().markers.usedPhotos() }));
+    const { folder, used } = await exclusive(async () => ({ folder: r().settings.get().backupFolder, used: r().usedPhotos() }));
     if (await bringPhotosFrom([folder], used.keys(), photoStore)) sync.revision++;
   }
 
@@ -712,7 +712,7 @@ export async function createServices({
     const place = createMapFolder(syncConf.folder);
     const about = { ...round, deviceId, onArrived: () => sync.revision++ };
     mapSync.run(place, { ...about, wanted: () => exclusive(async () => r().worlds.realMapIds()) });
-    photoSync.run(place, { ...about, wanted: () => exclusive(async () => r().markers.usedPhotos()) });
+    photoSync.run(place, { ...about, wanted: () => exclusive(async () => r().usedPhotos()) });
   }
 
   /**
@@ -1183,7 +1183,7 @@ export async function createServices({
         await exclusive(async () => {
           if (!repos) return;
           for (const folder of [repos.settings.get().backupFolder, localBackupFolder(dir)]) removeStaleTemps(folder, { deviceId, now: now() });
-          await cleanBackupPhotos(repos.settings.get().backupFolder, { used: repos.markers.usedPhotos().keys(), now: now() });
+          await cleanBackupPhotos(repos.settings.get().backupFolder, { used: repos.usedPhotos().keys(), now: now() });
         }).catch(() => {});
       }, start);
       backupTimers.push(first, setInterval(check, interval));

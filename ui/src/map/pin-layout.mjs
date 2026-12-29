@@ -425,6 +425,8 @@ export function pinName(item) {
   const parts = [typeInfo(item.type).label, `X ${item.x}`, `Z ${item.z}`, statusLabel(item.status)];
   if (item.ship && item.status !== 'missing') parts.push(t('con barco'));
   if (item.added) parts.push(t('agregada por ti'));
+  if (item.moved) parts.push(t('movida'));
+  if (item.hasPhotos) parts.push(t('con fotos'));
   if (item.orphan) parts.push(t('marca huérfana'));
   return parts.join(', ');
 }

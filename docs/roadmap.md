@@ -23,7 +23,7 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 
 ## Fase 2: verificación y marcadores
 
-- [x] Estados por estructura: sin revisar, encontrada, completada, no existe, movida (con X/Y/Z real) y nota.
+- [x] Estados por estructura: sin revisar, encontrada, completada, no existe, y nota. Si está en otro lugar, con su X/Y/Z real y cualquier estado.
 - [x] Filtros por estado ("ocultar completadas", "solo sin revisar"): la leyenda del mapa y la sección "Estado" de Filtros ocultan o muestran cada uno, y se recuerda.
 - [x] Agregar una estructura que el motor no encontró, y el estado "Oculto" para estructuras y marcadores. (ADR 0037)
 - [x] Marcadores propios con categoría, nota y contenido (se crean desde el mapa).

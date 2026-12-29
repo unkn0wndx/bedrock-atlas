@@ -88,7 +88,7 @@ export function createSyncRepository(q, db, { tombstones }) {
           updatedAt: r.updated_at,
         }));
       const marks = q(
-        `SELECT world_id, dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, added, gen_version, updated_at
+        `SELECT world_id, dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, added, photos, photos_at, gen_version, updated_at
          FROM structure_mark ORDER BY world_id, dim, type, pred_x, pred_z`,
       )
         .all()
@@ -104,6 +104,7 @@ export function createSyncRepository(q, db, { tombstones }) {
           realZ: r.real_z,
           note: r.note,
           added: r.added === 1,
+          ...storedPhotos(r),
           genVersion: r.gen_version,
           updatedAt: r.updated_at,
         }));
@@ -203,15 +204,15 @@ export function createSyncRepository(q, db, { tombstones }) {
         for (const m of plan.marks.remove) q(`DELETE FROM structure_mark WHERE ${markWhere}`).run(m.worldId, m.dim, m.type, m.predX, m.predZ);
         for (const m of plan.marks.insert) {
           q(
-            `INSERT INTO structure_mark (world_id, dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, added, gen_version, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          ).run(m.worldId, m.dim, m.type, m.predX, m.predZ, m.status, m.realX, m.realY, m.realZ, m.note, m.added ? 1 : 0, m.genVersion, m.updatedAt);
+            `INSERT INTO structure_mark (world_id, dim, type, pred_x, pred_z, status, real_x, real_y, real_z, note, added, photos, photos_at, gen_version, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ).run(m.worldId, m.dim, m.type, m.predX, m.predZ, m.status, m.realX, m.realY, m.realZ, m.note, m.added ? 1 : 0, photosText(m.photos) || null, m.photosAt, m.genVersion, m.updatedAt);
         }
         for (const m of plan.marks.update) {
           q(
-            `UPDATE structure_mark SET status = ?, real_x = ?, real_y = ?, real_z = ?, note = ?, added = ?, gen_version = ?, updated_at = ?
+            `UPDATE structure_mark SET status = ?, real_x = ?, real_y = ?, real_z = ?, note = ?, added = ?, photos = ?, photos_at = ?, gen_version = ?, updated_at = ?
              WHERE ${markWhere}`,
-          ).run(m.status, m.realX, m.realY, m.realZ, m.note, m.added ? 1 : 0, m.genVersion, m.updatedAt, m.worldId, m.dim, m.type, m.predX, m.predZ);
+          ).run(m.status, m.realX, m.realY, m.realZ, m.note, m.added ? 1 : 0, photosText(m.photos) || null, m.photosAt, m.genVersion, m.updatedAt, m.worldId, m.dim, m.type, m.predX, m.predZ);
         }
 
         for (const t of plan.deleted.worlds.put) tombstones.putWorld(t.id, t.deletedAt);

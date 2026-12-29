@@ -102,7 +102,7 @@ test('tus marcas mandan: la que no existe no cuenta y la que corregiste cuenta d
   const gone = await run(request({ wishes: [village, trials], near: 250, marks: new Map([[before.spots[0].near[0].key, mark]]) }));
   assert.ok(gone.spots.every((s) => s.near[0].key !== before.spots[0].near[0].key));
 
-  const real = { ...mark, status: 'moved', realX: Number(x) + 60, realZ: Number(z) - 40 };
+  const real = { ...mark, status: 'found', realX: Number(x) + 60, realZ: Number(z) - 40 };
   const moved = await run(request({ wishes: [village], near: 250, marks: new Map([[before.spots[0].near[0].key, real]]) }));
   const hit = moved.spots.flatMap((s) => s.near).find((q) => q.key === before.spots[0].near[0].key);
   assert.deepEqual([hit.x, hit.z], [real.realX, real.realZ]);
@@ -135,7 +135,7 @@ test('con una condición, la que corregiste se mira donde la predijo el motor y 
   const keys = async (marks) => (await run(request({ wishes, near: 250, marks }))).spots.map((s) => s.near[0]);
   const [first] = await keys();
   const [type, x, z] = first.key.split('|');
-  const at = (predX, predZ, extra) => ({ type, predX, predZ, status: 'moved', realX: null, realZ: null, ...extra });
+  const at = (predX, predZ, extra) => ({ type, predX, predZ, status: 'found', realX: null, realZ: null, ...extra });
   const [px, pz] = [Number(x), Number(z)];
   const moved = await keys(new Map([[first.key, at(px, pz, { realX: px + 60, realZ: pz - 40 })]]));
   assert.deepEqual([moved[0].key, moved[0].x, moved[0].z], [first.key, px + 60, pz - 40]);

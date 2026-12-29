@@ -107,7 +107,7 @@ test('marcas, marcadores, búsqueda y fotos sobreviven a cerrar y abrir la app',
   const { services, open } = await setup();
   const w = await services.worlds.add(sampleWorld());
   const key = { dim: 'overworld', type: 'village', predX: 96, predZ: -208 };
-  await services.marks.set(w.id, { ...key, status: 'moved', realX: 120, realY: 70, realZ: -190, note: 'Aldea con herrería', genVersion: '1.21.60' });
+  await services.marks.set(w.id, { ...key, status: 'found', realX: 120, realY: 70, realZ: -190, note: 'Aldea con herrería', genVersion: '1.21.60' });
   await services.marks.set(w.id, { dim: 'nether', type: 'fortress', predX: 0, predZ: 16, status: 'completed', genVersion: '1.21.60' });
   await assert.rejects(services.marks.set(w.id, { ...key, status: 'found', genVersion: '0.0.1' }), /no existe/);
   const chest = await services.markers.create(w.id, { dim: 'overworld', category: 'storage', name: 'Bodega', x: 10, y: 64, z: 20, contents: 'Diamantes y hierro' });
@@ -117,11 +117,11 @@ test('marcas, marcadores, búsqueda y fotos sobreviven a cerrar y abrir la app',
   const again = await open();
   try {
     const [moved] = await again.marks.list(w.id, 'overworld');
-    assert.deepEqual([moved.status, moved.predX, moved.predZ, moved.realX, moved.realY, moved.realZ], ['moved', 96, -208, 120, 70, -190]);
+    assert.deepEqual([moved.status, moved.predX, moved.predZ, moved.realX, moved.realY, moved.realZ], ['found', 96, -208, 120, 70, -190]);
     assert.equal((await again.marks.list(w.id, 'nether')).length, 1);
     assert.deepEqual((await again.markers.list(w.id)).map((m) => m.id), [chest.id]);
     assert.deepEqual((await again.worlds.get(w.id)).stats, {
-      marks: { unchecked: 0, found: 0, completed: 1, missing: 0, moved: 1, hidden: 0 },
+      marks: { unchecked: 0, found: 1, completed: 1, missing: 0, hidden: 0 },
       markers: 1,
     });
 

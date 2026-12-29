@@ -1,6 +1,6 @@
 # 0037. Estructuras que agrega el usuario, y lo que oculta
 
-Fecha: 2026-12-27. Estado: aceptada. Completa la [0006](0006-exportar-e-importar-mundos.md) (archivo de un mundo), la [0009](0009-sincronizacion-por-carpeta.md) y la [0014](0014-sincronizacion-que-no-pierde-datos.md) (sincronización).
+Fecha: 2026-12-27. Estado: aceptada. Desde la [0041](0041-movida-no-es-un-estado.md), "Movida" ya no es un estado. Completa la [0006](0006-exportar-e-importar-mundos.md) (archivo de un mundo), la [0009](0009-sincronizacion-por-carpeta.md) y la [0014](0014-sincronizacion-que-no-pierde-datos.md) (sincronización).
 
 ## Contexto
 

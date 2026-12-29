@@ -16,7 +16,7 @@
 //   la PC la anota sola al leer el level.dat, sin contar como edición (ADR 0023).
 //   La plataforma lleva su propia fecha (`platformAt`): la versión 0.5.0 no la conoce, y sin
 //   ella regresaría la de antes cada vez que edita el mundo. El mapa real igual (`realMapAt`, ADR 0031), y
-//   las fotos de un marcador también (`photosAt`, ADR 0036): se queda la lista completa que se cambió al último.
+//   las fotos de un marcador o de una estructura también (`photosAt`, ADR 0036 y 0042): se queda la lista completa que se cambió al último.
 // - Marcas: (mundo, dimensión, tipo, X y Z predichas), como la regla 5. Marcadores: su mundo y
 //   su id. Se queda la versión con el `updatedAt` más nuevo; cada marca conserva su generación.
 //   Una estructura que agregó el usuario (`added`, ADR 0037) lo sigue siendo aunque la edición más nueva
@@ -43,6 +43,7 @@
 //   (`removed`). Es una fuente más: si el mundo vuelve, se une con lo que traigan los demás; si no,
 //   su lápida le gana siempre (ADR 0023).
 
+import { currentStatus } from '../api/contract.mjs';
 import { deriveMarkerId } from '../worlds/atlas-file.mjs';
 import { photosText } from '../photos/format.mjs';
 import { areaText } from '../zones/area.mjs';
@@ -150,7 +151,7 @@ function pickRealMap(records) {
   return { realMap: best.realMap ?? null, realMapAt: best.realMapAt ?? null };
 }
 
-/** Las fotos de un marcador que se cambiaron al último; con la misma fecha, las de texto "mayor" (igual en todos). */
+/** Las fotos de un marcador, o de una estructura, que se cambiaron al último; con la misma fecha, las de texto "mayor" (igual en todos). */
 function pickPhotos(records) {
   const best = records.reduce((a, b) => {
     const dt = time(b.photosAt) - time(a.photosAt) || 0;
@@ -606,14 +607,18 @@ export function planSync({ local, remotes = [], now, revive = null, removed = nu
     }
   });
   const markTomb = new Map();
-  /** Las que alguien agregó, y la última vez que lo dijo. De `docs`: cuentan también las que sobran al juntar dos mundos. */
+  // De `docs`: cuentan también las que sobran al juntar dos mundos.
+  /** Las que alguien agregó, y la última vez que lo dijo. */
   const addedAt = new Map();
+  /** Las que tienen o tuvieron fotos: quién sabe cuáles son. */
+  const withPhotos = new Map();
   docs.forEach((doc, d) => {
     for (const m of doc.marks) {
-      const g = m.added ? groupOfRecord[d].get(m.worldId) : null;
+      const g = m.added || m.photosAt != null ? groupOfRecord[d].get(m.worldId) : null;
       if (!g || g.dead) continue;
       const key = keyIn(g, m);
-      if (!addedAt.has(key) || isAfter(m.updatedAt, addedAt.get(key))) addedAt.set(key, m.updatedAt);
+      if (m.added && (!addedAt.has(key) || isAfter(m.updatedAt, addedAt.get(key)))) addedAt.set(key, m.updatedAt);
+      if (m.photosAt != null) push(withPhotos, key, m);
     }
   });
   const localMarkTombs = new Map();
@@ -650,7 +655,7 @@ export function planSync({ local, remotes = [], now, revive = null, removed = nu
     const added = addedAt.has(key) && !(tomb && isAfter(tomb, addedAt.get(key)));
     const newest = pickWinner(entries, markContent, (e) => e.rec).rec;
     const hidden = newest.status === 'unchecked' && entries.some((e) => e.rec.status === 'hidden' && time(e.rec.updatedAt) === time(newest.updatedAt));
-    const winner = { ...newest, ...(hidden && { status: 'hidden' }), added: Boolean(newest.added) || added };
+    const winner = { ...newest, ...(hidden && { status: 'hidden' }), added: Boolean(newest.added) || added, ...pickPhotos(withPhotos.get(key) ?? [{}]) };
     if (tomb && isAfter(tomb, winner.updatedAt)) {
       if (own && (goneBeforeRevival(g, tomb) || [...g.ids].some((id) => knownAtRestore(revive?.marks, `${id}|${markKeyText(k)}`, tomb)))) {
         plan.marks.update.push({ ...markFields(winner), worldId: g.localId, ...ref, updatedAt: laterThan(now, tomb) });
@@ -663,7 +668,7 @@ export function planSync({ local, remotes = [], now, revive = null, removed = nu
       continue;
     }
     if (own) {
-      if (markContent(own.rec) !== markContent(winner)) plan.marks.update.push({ ...markFields(winner), worldId: g.localId, ...ref });
+      if (markContent(own.rec) !== markContent(winner) || !samePhotos(own.rec, winner)) plan.marks.update.push({ ...markFields(winner), worldId: g.localId, ...ref });
     } else {
       plan.marks.insert.push({ ...markFields(winner), worldId: g.localId, ...ref });
     }
@@ -715,6 +720,8 @@ function markFields(m) {
     realZ: m.realZ ?? null,
     note: m.note ?? null,
     added: Boolean(m.added),
+    photos: m.photos ?? [],
+    photosAt: m.photosAt ?? null,
     genVersion: m.genVersion,
     updatedAt: m.updatedAt,
   };
@@ -756,12 +763,14 @@ export function dropReturned(removed, isHere) {
   return { worlds, marks: removed.marks.filter(inside), markers: removed.markers.filter(inside), deleted: noTombs() };
 }
 
-/** Lee lo que se guardó con keepRemoved; null si no hay o no sirve. */
+/** Lee lo que se guardó con keepRemoved, quizá con una versión anterior; null si no hay o no sirve. */
 export function parseRemoved(text) {
   if (typeof text !== 'string' || !text) return null;
   try {
     const raw = JSON.parse(text);
-    return [raw?.worlds, raw?.marks, raw?.markers].every(Array.isArray) ? { worlds: raw.worlds, marks: raw.marks, markers: raw.markers, deleted: noTombs() } : null;
+    if (![raw?.worlds, raw?.marks, raw?.markers].every(Array.isArray)) return null;
+    const marks = raw.marks.map((m) => (currentStatus(m.status) === m.status ? m : { ...m, status: currentStatus(m.status) }));
+    return { worlds: raw.worlds, marks, markers: raw.markers, deleted: noTombs() };
   } catch {
     return null;
   }

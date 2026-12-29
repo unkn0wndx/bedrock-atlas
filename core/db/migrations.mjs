@@ -230,6 +230,16 @@ const V8 = `
 ALTER TABLE marker ADD COLUMN area TEXT;
 `;
 
+// "Movida" ya no es un estado (ADR 0041): las que lo tenían se encontraron, y su lugar sigue en real_x y real_z. Las
+// fotos de una estructura van como las de un marcador (V6, ADR 0042). Pasar los estados no cuenta como un cambio.
+const V9 = `
+DROP TRIGGER structure_mark_changed_au;
+UPDATE structure_mark SET status = 'found' WHERE status = 'moved';
+ALTER TABLE structure_mark ADD COLUMN photos TEXT;
+ALTER TABLE structure_mark ADD COLUMN photos_at TEXT;
+CREATE TRIGGER structure_mark_changed_au AFTER UPDATE ON structure_mark BEGIN ${BUMP} END;
+`;
+
 /**
  * @typedef {{ version: number, name: string, up: (db: any) => void }} Migration
  * @type {readonly Migration[]}
@@ -243,6 +253,7 @@ export const MIGRATIONS = Object.freeze([
   { version: 6, name: 'Fotos en los marcadores', up: (db) => db.exec(V6) },
   { version: 7, name: 'Estructuras agregadas y lo oculto', up: (db) => db.exec(V7) },
   { version: 8, name: 'Zonas: marcadores con área', up: (db) => db.exec(V8) },
+  { version: 9, name: 'Movida deja de ser un estado, y fotos en las estructuras', up: (db) => db.exec(V9) },
 ]);
 
 export const LATEST_SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

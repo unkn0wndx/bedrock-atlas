@@ -238,7 +238,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
 
   /** Diálogos y menús abiertos (null: cerrado). */
   const [markerDialog, setMarkerDialog] = useState(null);
-  /** Una foto de un marcador, en grande: { markerId, index }. */
+  /** Una foto en grande: { markerId, index } o { structure: su llave, index }. */
   const [photoView, setPhotoView] = useState(null);
   const [goTo, setGoTo] = useState(null);
   /** "Agregar estructura": { x, y, z } con lo que ya trae. */
@@ -803,6 +803,13 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   /** Lo que se edita en el detalle. Al ocultarla deja de verse: se avisa dónde encontrarla. */
   const saveFromPanel = (item, patch) => (patch.status === 'hidden' ? setStatus(item, 'hidden') : data.saveMark(item, patch));
 
+  /** Las fotos de una estructura. before: las que tenía; quitar una se puede deshacer. */
+  const savePhotos = async (item, photos, before) => {
+    const ok = await data.saveMark(item, { photos });
+    if (ok && photos.length < before.length) setNotice(t('Foto quitada'), () => data.saveMark(item, { photos: before }));
+    return ok;
+  };
+
   // --- Estructuras que el mapa no trae (added-structures.mjs) ---------------------------
 
   const knownRef = useRef(null);
@@ -863,7 +870,9 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   };
 
   /** Si se quitó mientras se veía (la sincronización, por ejemplo), se cierra. */
-  const photoMarker = photoView && data.markers.find((m) => m.id === photoView.markerId && m.photos?.[photoView.index]);
+  const photoMarker = photoView?.markerId && data.markers.find((m) => m.id === photoView.markerId);
+  const photoMark = photoView?.structure && marks.get(photoView.structure);
+  const shownPhotos = photoMarker ? { name: photoMarker.name, photos: photoMarker.photos ?? [] } : photoMark ? { name: typeInfo(photoMark.type).label, photos: photoMark.photos ?? [] } : null;
 
   // Los errores de MarkerDialog se ven en el diálogo, que se queda abierto con lo escrito.
   const saveMarker = async (values, id) => {
@@ -1652,6 +1661,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
               typeFilter={zoneTypeFilter}
               selection={selection}
               onSave={saveFromPanel}
+              onSavePhotos={savePhotos}
               onRetrySave={() => failedEdit && data.retryMark(failedEdit.id)}
               onUncorrect={uncorrect}
               onClearMark={clearMark}
@@ -1665,7 +1675,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
               onEditMarker={(m) => setMarkerDialog({ ...m })}
               onRemoveMarker={removeMarker}
               onRestyleMarker={restyleMarker}
-              onOpenPhoto={(marker, index) => setPhotoView({ markerId: marker.id, index })}
+              onOpenPhoto={(what, index) => setPhotoView(what.key ? { structure: what.key, index } : { markerId: what.id, index })}
               onSelect={select}
               onFocusItem={focusItem}
             />
@@ -1698,7 +1708,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
           onClose={closeGoTo}
         />
       )}
-      {photoMarker && <PhotoViewer marker={photoMarker} index={photoView.index} onIndex={(index) => setPhotoView({ ...photoView, index })} onClose={() => setPhotoView(null)} />}
+      {shownPhotos?.photos[photoView.index] && <PhotoViewer {...shownPhotos} index={photoView.index} onIndex={(index) => setPhotoView({ ...photoView, index })} onClose={() => setPhotoView(null)} />}
       <RealMapDialog world={linking ? world : null} onClose={closeLink} onLinked={onLinked} />
       <ShareDialog share={sharing && { world, place: sharing }} onClose={() => setSharing(null)} />
       {pasteList && <PasteListDialog text={pasteList.text} dim={dim} markers={worldMarkers} onSave={savePasted} onClose={closePasteList} />}

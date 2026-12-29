@@ -1,4 +1,4 @@
-// Las fotos de los marcadores entre dispositivos (ADR 0036), con almacenes y lugares en memoria.
+// Las fotos de los marcadores y las estructuras entre dispositivos (ADR 0036), con almacenes y lugares en memoria.
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -38,14 +38,14 @@ function sharedPlace() {
   return { files, place, hooks, moved: () => log.splice(0).filter((l) => l !== 'list'), asked: () => log.splice(0) };
 }
 
-/** @param {Array<typeof A>} photos  las que usan sus marcadores @param {Array<typeof A>} here  las que ya tiene */
-async function device(deviceId, photos = [], here = photos) {
+/** @param {Array<typeof A>} photos  las que usan sus marcadores, o sus estructuras (`on`) @param {Array<typeof A>} here  las que ya tiene */
+async function device(deviceId, photos = [], here = photos, on = 'markers') {
   const store = createMemoryPhotoStore();
   for (const p of here) await store.write(p.photo.id, p.bytes);
   const sync = createPhotoSync({ store, now: clock.now });
   const dev = {
     deviceId, store, sync, photos, arrived: 0,
-    state: () => ({ worlds: [], marks: [], markers: [{ photos: dev.photos.map((p) => p.photo) }], deleted: {} }),
+    state: () => ({ worlds: [], marks: [], markers: [], [on]: [{ photos: dev.photos.map((p) => p.photo) }], deleted: {} }),
     pass: async (shared, { others = null, force = false } = {}) => {
       if (others) for (const d of [dev, ...others]) shared.files.set(syncFileName(d.deviceId), { text: '{}', lastModified: clock.ms });
       await sync.run(shared.place, {
@@ -204,4 +204,23 @@ test('el archivo de una foto: solo sirve el que se pidió', async () => {
   await assert.rejects(decodePhotoFile(text, B.photo.id), /dañada/);
   await assert.rejects(decodePhotoFile(JSON.stringify({ ...JSON.parse(text), format: 2 }), A.photo.id), /más nueva/);
   assert.deepEqual([photoFileName(A.photo.id), `atlas-photo-${A.photo.id}.json.tmp`, 'atlas-photo-x.json'].map(isPhotoFileName), [true, false, false]);
+});
+
+test('las que usa una estructura cuentan igual: no se quitan del lugar', async () => {
+  const shared = sharedPlace();
+  const pc = await device(PC, [A], [A], 'marks');
+  const phone = await device(PHONE, [], []);
+  await pc.pass(shared, { others: [phone] });
+  clock.ms += 40 * DAY;
+  for (let i = 0; i < 3; i++) {
+    await phone.pass(shared, { others: [pc], force: true });
+    clock.ms += 10 * DAY;
+  }
+  assert.ok(shared.files.has(photoFileName(A.photo.id)));
+  pc.photos.length = 0;
+  for (let i = 0; i < 3; i++) {
+    await phone.pass(shared, { others: [pc], force: true });
+    clock.ms += 10 * DAY;
+  }
+  assert.equal(shared.files.has(photoFileName(A.photo.id)), false, 'ya nadie la usa');
 });

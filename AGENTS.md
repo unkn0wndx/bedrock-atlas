@@ -24,9 +24,9 @@ core/                   Dominio sin dependencias de plataforma (corre igual en e
   sync/                 Sincronización: formato del archivo de cada dispositivo y cómo se une (ADR 0009 y 0014), y Google Drive (ADR 0019)
     port-sync.mjs       Cuándo y cómo se sincroniza con la carpeta del teléfono y, en los dos lados, con Google Drive
     real-map-sync.mjs   Pasa los archivos de los mapas reales, de a uno (ADR 0031)
-    photo-sync.mjs      Pasa las fotos de los marcadores, de a una (ADR 0036)
+    photo-sync.mjs      Pasa las fotos de los marcadores y las estructuras, de a una (ADR 0036)
   real-map/             El mapa real de un mundo hecho a mano: lee la base LevelDB del juego, arma los cuadros, los pinta y revisa el formato (ADR 0031)
-  photos/               Las fotos de los marcadores: qué se acepta, su id y dónde se guardan (ADR 0036)
+  photos/               Las fotos de los marcadores y las estructuras: qué se acepta, su id y dónde se guardan (ADR 0036 y 0042)
   share/link.mjs        Los enlaces para compartir un mapa o un lugar (ADR 0032)
   zones/area.mjs        Las zonas: revisar el área de un marcador, armarla, moverle esquinas y medirla (ADR 0038)
   tools/                Coordenadas, listas pegadas, viajes, rutas, atajo por el Nether, revisión de portales, slimes, lo más cercano y dónde hacer la base (ver docs/tools.md)
@@ -73,7 +73,7 @@ platform/
     services.mjs        Implementa el contrato sobre core/db; lo que no hay falla con un mensaje en español
     sqlite.mjs          sqlite-wasm en OPFS con la forma de node:sqlite
     real-map-store.mjs  Los archivos de los mapas reales, en OPFS
-    photo-store.mjs     Los archivos de las fotos de los marcadores, en OPFS
+    photo-store.mjs     Los archivos de las fotos, en OPFS
     updates.mjs         Busca si hay una versión nueva, una vez al día, y avisa (ADR 0035)
     sqlite-patch.mjs    Corrige sqlite-wasm al compilar: si el sistema cierra el archivo, da un error que se entiende
     data-worker.mjs     Lo que hace el Worker de los datos: abre la base y responde cada método
@@ -123,7 +123,7 @@ npm run android:run          # compila la UI del teléfono, arma el APK y lo abr
 2. **Seeds de 64 bits.** Guárdalas como texto y conviértelas con `toSeed()` (BigInt). Nunca como `Number`: pierde precisión.
 3. **No guardes ids del motor.** Los ids de versión y de tipo de estructura son enums de C que cambian entre versiones del motor. En la base de datos guarda los nombres (`"1.21.60"`, `"village"`).
 4. **Versión fijada por mundo.** Cada mundo guarda la versión de generación con la que se calcula su mapa. Actualizar la app o el juego no debe cambiar el mapa de un mundo existente sin que el usuario lo pida.
-5. **Las correcciones del usuario son sagradas.** Un estado o corrección de estructura se identifica por `(mundo, dimensión, tipo, x, z predichos)`. Si una actualización del motor mueve una predicción, la marca vieja no se borra: se muestra como "huérfana" para que el usuario decida. Las estructuras que agregó el usuario (`added`, ADR 0037) no dependen del motor: nunca son huérfanas.
+5. **Las correcciones del usuario son sagradas.** Un estado, una foto o una corrección de estructura se identifica por `(mundo, dimensión, tipo, x, z predichos)`. Si una actualización del motor mueve una predicción, la marca vieja no se borra: se muestra como "huérfana" para que el usuario decida. Las estructuras que agregó el usuario (`added`, ADR 0037) no dependen del motor: nunca son huérfanas.
 6. **`engine/vendor/` no se edita.** Si el motor necesita un cambio, va en `bridge.c` o en flags de `build.mjs`. Si de verdad hay que parchear vendor, documenta el parche en `engine/UPSTREAM.md`.
 7. **Pruebas.** Todo cambio en `engine/` debe pasar `npm run test:engine`. Si cambian posiciones de las fixtures, no actualices el número para que pase: compara contra Chunkbase primero (docs/engine-update.md).
 8. **Idioma.** Los textos de la interfaz se escriben en español latinoamericano dentro del código y pasan por `t()`; en el mismo cambio van sus traducciones a inglés, portugués de Brasil y francés, con los nombres oficiales del juego (`core/i18n/`, ADR 0021). Frases completas, nunca armadas por partes. `core/i18n/coverage.test.mjs` falla si falta algo. La documentación va en español latinoamericano. La excepción es el README: `README.md` va en inglés, con traducciones en `README.es.md`, `README.pt-BR.md` y `README.fr.md`. Llevan las mismas secciones en el mismo orden (para programar, la de portugués y la de francés mandan a la de inglés) y se actualizan juntas, en el mismo cambio. Las notas de cada versión (`docs/release-notes/`) van en inglés, con un resumen y la guía de instalación en los otros idiomas de la app. La página (`site/`) va en inglés y español; si la app guarda, lee o manda algo distinto, se corrige también su política de privacidad. Nombres de código en inglés. En la interfaz se dice "semilla", como en el juego, y nada da por hecho en qué plataforma se juega.

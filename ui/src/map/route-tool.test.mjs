@@ -47,10 +47,10 @@ test('una estructura que ya habías encontrado se puede agregar: sale cuando cam
 });
 
 test('va a donde está de verdad: la estructura corregida y el marcador que moviste', () => {
-  const moved = mark('village', 100, 0, 'moved', { realX: 140, realZ: 8 });
-  const [byPrediction] = routeResult(route(village(100, 0, { status: 'moved' })), ctx({ marks: [moved] })).steps;
+  const moved = mark('village', 100, 0, 'found', { realX: 140, realZ: 8 });
+  const [byPrediction] = routeResult(route(village(100, 0, { status: 'found' })), ctx({ marks: [moved] })).steps;
   assert.deepEqual([byPrediction.x, byPrediction.z], [140, 8]);
-  const [byReal] = routeResult(route(village(140, 8, { status: 'moved' })), ctx({ marks: [moved] })).steps;
+  const [byReal] = routeResult(route(village(140, 8, { status: 'found' })), ctx({ marks: [moved] })).steps;
   assert.deepEqual([byReal.item.predX, byReal.x], [100, 140]);
   const [marker] = routeResult(route({ x: 5, z: 5, markerId: 'm1' }), ctx({ markers: [{ id: 'm1', name: 'Mina', x: 50, z: 60 }] })).steps;
   assert.deepEqual([marker.x, marker.z], [50, 60]);

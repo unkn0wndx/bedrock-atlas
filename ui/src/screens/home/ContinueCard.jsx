@@ -6,6 +6,7 @@ import Icon from '../../components/Icon.jsx';
 import { formatTimeAgo } from '../../components/format.js';
 import { mapPreview } from '../../components/map-image.js';
 import { MarkerPinShape } from '../../map/MarkerBadge.jsx';
+import { isMoved, toItem } from '../../map/marks.mjs';
 import { PinImage } from '../../map/PinImage.jsx';
 import { DIM_LABELS } from '../../map/structure-types.mjs';
 import { markPlace, placeText } from './home-data.mjs';
@@ -78,8 +79,8 @@ export default function ContinueCard({ world, settings, dataVersion, place, note
   const structures = view
     ? pinsOf(
         notes.marks
-          .filter((m) => (m.status !== 'unchecked' || m.added) && m.status !== 'hidden')
-          .map((m) => ({ key: `${m.type}|${m.predX}|${m.predZ}`, type: m.type, status: m.status, added: m.added, ...markPlace(m) })),
+          .filter((m) => (m.status !== 'unchecked' || m.added || isMoved(m) || m.photos?.length) && m.status !== 'hidden')
+          .map((m) => ({ ...toItem(m.type, m.predX, m.predZ, m), ...markPlace(m) })),
         view,
       )
     : [];

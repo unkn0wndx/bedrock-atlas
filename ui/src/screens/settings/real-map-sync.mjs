@@ -1,4 +1,4 @@
-// Cómo van los mapas reales (ADR 0031) y las fotos de los marcadores (ADR 0036) en la sincronización, en
+// Cómo van los mapas reales (ADR 0031) y las fotos de los marcadores y las estructuras (ADR 0036) en la sincronización, en
 // palabras simples. Sin DOM.
 // Van aparte de lo demás: pesan más, tardan más y, si uno falla, los mundos y las marcas pasan igual.
 
@@ -26,7 +26,7 @@ export function describeRealMaps(status) {
 }
 
 /**
- * Lo mismo, de las fotos de los marcadores.
+ * Lo mismo, de las fotos de los marcadores y las estructuras.
  * @param {import('../../../../core/api/contract.mjs').SyncStatus|null} status
  * @returns {{ progress: string|null, error: string|null }}
  */
@@ -36,8 +36,8 @@ export function describePhotos(status) {
   return {
     progress: photos
       ? photos.direction === 'up'
-        ? t('Mandando las fotos de tus marcadores: {done} de {total}', { done: photos.done, total: photos.total })
-        : t('Trayendo las fotos de tus marcadores: {done} de {total}', { done: photos.done, total: photos.total })
+        ? t('Mandando tus fotos: {done} de {total}', { done: photos.done, total: photos.total })
+        : t('Trayendo tus fotos: {done} de {total}', { done: photos.done, total: photos.total })
       : null,
     error: photosError
       ? status.state === 'error'

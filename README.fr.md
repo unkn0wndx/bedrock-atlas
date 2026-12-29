@@ -58,13 +58,13 @@ Dans un monde créé avec WorldPainter ou téléchargé sur Internet, la graine 
 
 ![Panneau d'un village avec son état et ce qu'il y a à l'intérieur](docs/screenshots/fr/structure-details.png)
 
-Touchez une structure et marquez-la comme **trouvée**, **terminée**, **inexistante** ou **déplacée** (avec sa vraie position), puis écrivez une note. Si vous en avez trouvé une que la carte ne montre pas, **ajoutez-la** : elle sera comme les autres. Et si quelque chose vous gêne, une structure ou un repère, marquez-le comme **masqué**. Si vous en avez vérifié plusieurs, **choisissez-les ensemble** avec un cadre sur la carte et marquez-les d'un coup. Dans Filtres, vous choisissez les états à afficher : par exemple, seulement ce qu'il vous reste à vérifier.
+Touchez une structure et marquez-la comme **trouvée**, **terminée** ou **inexistante**, puis écrivez une note. Si elle n'est pas là où la carte l'indique, écrivez sa vraie position : l'icône s'y déplace et garde son état. Si vous en avez trouvé une que la carte ne montre pas, **ajoutez-la** : elle sera comme les autres. Et si quelque chose vous gêne, une structure ou un repère, marquez-le comme **masqué**. Si vous en avez vérifié plusieurs, **choisissez-les ensemble** avec un cadre sur la carte et marquez-les d'un coup. Dans Filtres, vous choisissez les états à afficher : par exemple, seulement ce qu'il vous reste à vérifier.
 
 ### Conserve vos propres repères
 
 Votre base, vos réserves, vos portails et vos fermes, avec des notes et ce que vous rangez à chaque endroit. Cherchez un mot, comme « fer », et la carte vous emmène là où vous l'avez rangé. Il y a douze couleurs et plus de vingt icônes, en plus de celles de toutes les structures de la carte.
 
-Chaque repère peut avoir jusqu'à trois photos : une capture d'écran, une image de votre galerie ou, sur Android, une photo prise sur le moment. L'application garde une copie plus légère, sans sa position, et vous pouvez l'ouvrir en grand.
+Si vous voulez, ajoutez jusqu'à trois photos à un repère ou à une structure : une capture d'écran, une image de votre galerie ou, sur Android, une photo prise sur le moment. L'application garde une copie plus légère, sans sa position, vous pouvez l'ouvrir en grand, et un petit appareil photo sur l'icône montre quels lieux ont des photos.
 
 Vous pouvez aussi dessiner des **zones** : un cercle, un rectangle ou n'importe quelle forme autour de votre ferme ou de votre territoire, ou la portée de quelque chose du jeu, comme une balise. Touchez-en une pour voir sa taille et ce qu'elle contient.
 
@@ -112,7 +112,7 @@ Ils sont faits pour Bedrock et s'adaptent à la version de votre monde :
 - **Sauvegarde automatique (Windows) :** quotidienne par défaut, dans le dossier de votre choix. Si le PC a OneDrive, elle utilise ce dossier. Elle garde les 30 dernières copies, et vous pouvez restaurer n'importe laquelle, y compris sur un autre PC.
 - **Un monde dans un fichier (Windows et web) :** exportez un monde dans un fichier `.atlas.json` et envoyez-le à un ami, qui peut le fusionner avec le sien sans rien perdre.
 - **Une carte dans un lien :** partagez votre carte, ou un endroit précis, avec un lien qui s'ouvre dans n'importe quel navigateur. Il contient la graine, pas vos notes ni vos repères.
-- **Les mêmes données sur PC et téléphone :** dans *Paramètres → Synchronisation*, touchez *Connecter à Google* et utilisez le même compte sur les deux. Si vous préférez un autre cloud, choisissez sur les deux le même dossier partagé, par exemple un dossier OneDrive. Les mondes avec leur carte réelle, les repères avec leurs photos et les structures vérifiées passent de l'un à l'autre, y compris ce que vous supprimez.
+- **Les mêmes données sur PC et téléphone :** dans *Paramètres → Synchronisation*, touchez *Connecter à Google* et utilisez le même compte sur les deux. Si vous préférez un autre cloud, choisissez sur les deux le même dossier partagé, par exemple un dossier OneDrive. Les mondes avec leur carte réelle, ainsi que les repères et les structures vérifiées avec leurs photos, passent de l'un à l'autre, y compris ce que vous supprimez.
 
 Cela concerne ce que vous notez dans l'application, pas vos mondes Minecraft eux-mêmes.
 

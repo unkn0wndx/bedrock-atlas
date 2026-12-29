@@ -95,6 +95,6 @@ export function samePatch(item, { y, status, note }) {
 
 /** Con qué se deja una marca como estaba antes de un cambio (o de quitarla). */
 export function markFields(mark) {
-  const { status, realX, realY, realZ, note, genVersion, added } = mark;
-  return { status, realX, realY, realZ, note, genVersion, ...(added ? { added: true } : {}) };
+  const { status, realX, realY, realZ, note, photos = [], genVersion, added } = mark;
+  return { status, realX, realY, realZ, note, photos, genVersion, ...(added ? { added: true } : {}) };
 }

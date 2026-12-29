@@ -7,7 +7,7 @@
 // Formato 1 (texto UTF-8, JSON):
 //   { kind: "bedrock-atlas-sync", format: 1, app: { version }, device: { id, name }, writtenAt,
 //     worlds:  [{ id, aliases, name, seed, platform, platformAt, gameVersion, genVersion, isCustomMap, realMap, realMapAt, createdAt, updatedAt }],
-//     marks:   [{ worldId, dim, type, predX, predZ, status, realX, realY, realZ, note, hidden, added, genVersion, updatedAt }],
+//     marks:   [{ worldId, dim, type, predX, predZ, status, realX, realY, realZ, note, hidden, added, photos, photosAt, genVersion, updatedAt }],
 //     markers: [{ id, worldId, dim, category, name, x, y, z, color, icon, note, contents, hidden, photos, photosAt, area, createdAt, updatedAt }],
 //     deleted: { worlds: [{ id, deletedAt }], markers: [{ id, worldId, deletedAt }],
 //                marks: [{ worldId, dim, type, predX, predZ, deletedAt }] } }
@@ -20,6 +20,9 @@
 // `hidden`: en una marca, junto a un estado que cualquier versión lee (`markStatus`); en un marcador va siempre, y si
 // falta es que no se sabe. Igual `area` (ADR 0038): null si el marcador no abarca nada; si falta, o si trae una forma que
 // no se entiende, no se sabe.
+//
+// Las estructuras llevan `photos` y `photosAt` desde el ADR 0042, y solo si alguna vez tuvieron una foto: sin ellos, no se
+// sabe. El estado "moved" de las versiones anteriores se lee como "found" (ADR 0041).
 //
 // No lleva las fotos del mapa, ajustes, respaldos, la carpeta del juego ni la última vez que
 // se abrió un mundo: son de cada dispositivo. Los campos que no se conocen se ignoran;
@@ -64,7 +67,8 @@ const MAX_ALIASES = 100;
  * @property {string} createdAt
  * @property {string} updatedAt
  *
- * @typedef {StructureMark & { worldId: string }} SyncMark
+ * @typedef {import('../worlds/atlas-file.mjs').WorldFileMark & { worldId: string }} SyncMark
+ *   photosAt: sin él, nunca tuvo fotos o no se sabe. photosUnread: como en SyncMarker.
  * @typedef {Omit<Marker, 'hidden'|'area'> & { hidden?: boolean, area?: Marker['area'], photosAt?: string|null, photosUnread?: boolean }} SyncMarker
  *   hidden, area: sin él, no se sabe. photosAt: cuándo se cambiaron sus fotos; null si nunca tuvo. photosUnread: tiene unas que esta versión no
  *   entiende (solo al leer: no se escribe).
@@ -123,6 +127,8 @@ const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const markOrder = (a, b) =>
   cmp(a.worldId, b.worldId) || cmp(a.dim, b.dim) || cmp(a.type, b.type) || a.predX - b.predX || a.predZ - b.predZ;
 
+const filePhotos = (photos) => (photos ?? []).map((p) => ({ id: p.id, width: p.width, height: p.height, sizeBytes: p.sizeBytes }));
+
 /**
  * El estado con siempre las mismas llaves, en el mismo orden y con las listas ordenadas.
  * Así dos estados iguales dan el mismo texto, y escribir el archivo sin cambios no lo toca.
@@ -163,6 +169,8 @@ export function canonicalState(state) {
         realZ: m.realZ ?? null,
         note: m.note ?? null,
         ...(m.added && { added: true }),
+        ...(m.photosAt != null && { photos: filePhotos(m.photos), photosAt: m.photosAt }),
+        ...(m.photosUnread && { photosUnread: true }),
         genVersion: m.genVersion,
         updatedAt: m.updatedAt,
       }))
@@ -182,7 +190,7 @@ export function canonicalState(state) {
         note: m.note ?? null,
         contents: m.contents ?? null,
         ...(typeof m.hidden === 'boolean' && { hidden: m.hidden }),
-        photos: (m.photos ?? []).map((p) => ({ id: p.id, width: p.width, height: p.height, sizeBytes: p.sizeBytes })),
+        photos: filePhotos(m.photos),
         photosAt: m.photosAt ?? null,
         ...(m.photosUnread && { photosUnread: true }),
         ...(m.area !== undefined && { area: cleanArea(m.area) }),

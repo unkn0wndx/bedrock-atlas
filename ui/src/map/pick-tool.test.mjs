@@ -42,7 +42,7 @@ const mark = (type, predX, predZ, status, more = {}) => ({ type, predX, predZ, s
 const MARKS = [
   mark('village', 100, 100, 'completed'),
   mark('igloo', 0, 200, 'missing'),
-  mark('shipwreck', 300, 0, 'moved', { realX: 320, realY: 60, realZ: 10 }),
+  mark('shipwreck', 300, 0, 'found', { realX: 320, realY: 60, realZ: 10 }),
   mark('mansion', 900, 900, 'found', { added: true }),
 ];
 const PREDICTED = [
@@ -184,10 +184,10 @@ test('el resumen cuenta por tipo y por estado, con las marcas de ahora', () => {
   const r = pickResult(tool, ctx());
   assert.equal(r.items.length, 6);
   assert.deepEqual(r.types.map((x) => [x.type, x.count])[0], ['village', 2]);
-  assert.deepEqual(Object.fromEntries(r.statuses.map((s) => [s.key, s.count])), { unchecked: 2, found: 1, completed: 1, missing: 1, moved: 1 });
+  assert.deepEqual(Object.fromEntries(r.statuses.map((s) => [s.key, s.count])), { unchecked: 2, found: 2, completed: 1, missing: 1 });
   assert.ok(r.items.every((it) => it.dim === 'overworld'));
   const later = pickResult(tool, ctx([...MARKS.slice(1), mark('village', 100, 100, 'found')]));
-  assert.equal(later.statuses.find((s) => s.key === 'found').count, 2);
+  assert.equal(later.statuses.find((s) => s.key === 'found').count, 3);
 });
 
 test('sin ninguna elegida no hay resultado, como en las demás herramientas', () => {
@@ -227,7 +227,7 @@ test('al poner un estado solo cambian las que no estaban así', () => {
   assert.deepEqual([gone.change.length, gone.same, gone.skipped], [4, 1, 1], 'la que agregaste tú no puede ser "No existe"');
 });
 
-test('"Movida" no se ofrece en grupo: necesita coordenadas propias', () => {
+test('a un grupo se le ofrecen todos los estados', () => {
   const { items } = pickResult(start(...ITEMS), ctx());
   assert.deepEqual(pickStatuses(items).map((s) => s.key).sort(), ['completed', 'found', 'hidden', 'missing', 'unchecked']);
   assert.equal(pickStatuses(items).find((s) => s.key === 'completed').change, 5);

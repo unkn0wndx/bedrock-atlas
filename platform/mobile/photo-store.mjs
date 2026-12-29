@@ -1,4 +1,4 @@
-// Las fotos de los marcadores en el teléfono y en la web (ADR 0036): `fotos/` en el almacenamiento privado del origen
+// Las fotos de los marcadores y las estructuras en el teléfono y en la web (ADR 0036): `fotos/` en el almacenamiento privado del origen
 // (OPFS). Es el PhotoStore de core/photos/store.mjs. Como los mapas reales (real-map-store.mjs), de cada una hay dos
 // archivos: la imagen (`<id>.img`) y, cuando ya está completa, uno vacío que lo dice (`<id>.ok`).
 //

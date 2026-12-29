@@ -16,7 +16,12 @@
 // Todo lo que viaja por IPC debe poder clonarse (structuredClone): nada de funciones ni clases.
 // Seeds y versiones siempre como texto. Fechas como texto ISO 8601.
 
-export const STRUCTURE_STATUS = /** @type {const} */ (['unchecked', 'found', 'completed', 'missing', 'moved', 'hidden']);
+export const STRUCTURE_STATUS = /** @type {const} */ (['unchecked', 'found', 'completed', 'missing', 'hidden']);
+/**
+ * El estado de hoy para uno que guardó una versión anterior. Hasta la 0.17.1 "movida" era un estado: quien la marcó
+ * así la encontró en otro lado, y dónde está de verdad ya lo dicen sus coordenadas reales (ADR 0041).
+ */
+export const currentStatus = (status) => (status === 'moved' ? 'found' : status);
 export const DIMENSIONS = /** @type {const} */ (['overworld', 'nether', 'end']);
 /**
  * Dónde se juega el mundo. Es informativo: la seed da el mismo mapa en todas.
@@ -45,7 +50,7 @@ export const MARKER_BATCH_MAX = 200;
 export const AREA_RADIUS_MAX = 10_000;
 export const AREA_POINTS_MAX = 96;
 export const AREA_OFFSET_MAX = 30_000;
-/** Cuántas fotos se le pueden poner a un marcador (ADR 0036). */
+/** Cuántas fotos se le pueden poner a un marcador (ADR 0036) o a una estructura (ADR 0042). */
 export const MARKER_PHOTOS_MAX = 3;
 export const BACKUP_KINDS = /** @type {const} */ (['auto', 'manual', 'pre-restore', 'pre-migration', 'pre-gen-change', 'pre-import', 'pre-sync', 'pre-delete']);
 
@@ -69,7 +74,7 @@ export const WORLD_FILE_EXTENSION = '.atlas.json';
 export const SYNC_FILE_FORMAT = 2;
 
 /**
- * @typedef {'unchecked'|'found'|'completed'|'missing'|'moved'|'hidden'} StructureStatus
+ * @typedef {'unchecked'|'found'|'completed'|'missing'|'hidden'} StructureStatus
  *   hidden: el usuario no la quiere ver en el mapa (ADR 0037).
  * @typedef {'overworld'|'nether'|'end'} Dimension
  * @typedef {'pc'|'xbox'|'playstation'|'switch'|'mobile'|'otro'} Platform
@@ -164,16 +169,17 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {number} predX              (dim, type, predX, predZ) es la llave dentro del mundo.
  * @property {number} predZ
  * @property {StructureStatus} status
- * @property {number|null} realX         Dónde está de verdad. Obligatoria (con Z) si está movida; se puede anotar con
- *   cualquier estado. **Si hay X y Z reales, la estructura está ahí, diga lo que diga `status`**: el ícono, copiar
- *   coordenadas, la búsqueda y las distancias usan esa posición, y la predicha es solo la llave. Cambiar el estado no
- *   las borra (marks.set conserva lo que no viene): una estructura puede estar movida y ya completada. La Y sola no
+ * @property {number|null} realX         Dónde está de verdad, si no es donde dice el mapa: eso es una estructura movida
+ *   (ADR 0041), y no es un estado. **Si hay X y Z reales, la estructura está ahí, diga lo que diga `status`**: el ícono,
+ *   copiar coordenadas, la búsqueda y las distancias usan esa posición, y la predicha es solo la llave. Cambiar el estado
+ *   no las borra (marks.set conserva lo que no viene): una estructura puede estar movida y ya completada. La Y sola no
  *   mueve nada: guarda la altura exacta.
  * @property {number|null} realY
  * @property {number|null} realZ
  * @property {string|null} note
  * @property {boolean} added             La agregó el usuario: el mapa no la predice. predX y predZ son donde la puso al agregarla
  *   (la llave); si después la cambia de lugar, el nuevo va en realX y realZ. Nunca es huérfana.
+ * @property {MarkerPhoto[]} photos      Sus fotos, en orden; [] si no tiene (ADR 0042).
  * @property {string} genVersion         Versión con la que se hizo la predicción; en una agregada, la del mundo al agregarla.
  * @property {string} updatedAt
  *
@@ -204,7 +210,7 @@ export const SYNC_FILE_FORMAT = 2;
  *   polygon: de 3 a AREA_POINTS_MAX esquinas, enteras y contadas desde el marcador ([dx, dz]), hasta AREA_OFFSET_MAX: al
  *   mover el marcador se mueve la zona. Van sobre las líneas entre bloques: de 0 a 16 es un chunk. Un rectángulo son cuatro.
  *
- * @typedef {object} MarkerPhoto         Una foto de un marcador (ADR 0036). La imagen va en un archivo aparte que nunca cambia.
+ * @typedef {object} MarkerPhoto         Una foto de un marcador (ADR 0036) o de una estructura (ADR 0042). La imagen va en un archivo aparte que nunca cambia.
  * @property {string} id                 Sale del contenido: la misma imagen tiene el mismo id en todos los dispositivos.
  * @property {number} width              En píxeles.
  * @property {number} height
@@ -275,7 +281,7 @@ export const SYNC_FILE_FORMAT = 2;
  * @typedef {object} WorldExport          Resultado de exportar un mundo.
  * @property {string} file                Ruta completa del `.atlas.json` escrito; en la web, su nombre.
  * @property {number} sizeBytes
- * @property {{ marks: number, markers: number, snapshots: number, photos: number }} counts   photos: de marcadores.
+ * @property {{ marks: number, markers: number, snapshots: number, photos: number }} counts   photos: de marcadores y estructuras.
  *
  * @typedef {object} WorldFilePreview     Lo que trae un `.atlas.json`, antes de importarlo.
  * @property {number} format
@@ -315,7 +321,7 @@ export const SYNC_FILE_FORMAT = 2;
  * @property {{ direction: 'up'|'down', done: number, total: number }|null} realMaps   Los mapas reales que se están
  *   mandando (up) o trayendo (down), en archivos; null si no hay nada pendiente. Al terminar de llegar uno sube `revision`.
  * @property {string|null} realMapsError  Por qué no se pudo pasar un mapa real la última vez, o null. No detiene lo demás.
- * @property {{ direction: 'up'|'down', done: number, total: number }|null} photos   Lo mismo con las fotos de los marcadores (ADR 0036).
+ * @property {{ direction: 'up'|'down', done: number, total: number }|null} photos   Lo mismo con las fotos de los marcadores y las estructuras (ADR 0036).
  * @property {string|null} photosError
  * @property {Array<{ name: string, into: string }>} joined   Mundos de aquí que se juntaron en otro desde que se abrió
  *   la app, porque en los otros dispositivos eran el mismo (ADR 0014). Antes se hace un respaldo.
@@ -359,7 +365,7 @@ export const API = {
   'worlds.add': '({ name, seed, platform, gameVersion, genVersion?, sourceFolder?, isCustomMap? }) => World  // sin genVersion, se calcula con el motor. Con sourceFolder, si ya está el mismo mundo sin carpeta (o con una que ya no existe en esta PC), le pone esta y devuelve ese',
   'worlds.update': '(id, { name?, platform?, gameVersion?, genVersion?, isCustomMap?, lastOpenedAt? }) => World  // cambiar genVersion hace antes un respaldo pre-gen-change',
   'worlds.remove': '(id) => void  // antes respalda (pre-delete; en el teléfono, una copia interna); si no se puede, no borra y falla',
-  'worlds.export': '(id, filePath, { photos? }) => WorldExport  // escribe un .atlas.json con el mundo, sus marcas, marcadores y fotos; con photos: false, sin las de los marcadores. En la web no hay rutas: filePath es lo que dio dialog.saveFile, y el archivo queda listo para dialog.deliverFile',
+  'worlds.export': '(id, filePath, { photos? }) => WorldExport  // escribe un .atlas.json con el mundo, sus marcas, marcadores y fotos; con photos: false, sin las de los marcadores y las estructuras. En la web no hay rutas: filePath es lo que dio dialog.saveFile, y el archivo queda listo para dialog.deliverFile',
   'worlds.previewImport': '(filePath) => WorldFilePreview  // lee y valida el archivo sin cambiar nada',
   'worlds.import': '(filePath, { mode: "new"|"merge", targetWorldId? }) => WorldImport  // nunca borra marcas ni marcadores; antes respalda (pre-import)',
 
@@ -373,7 +379,7 @@ export const API = {
   'realMaps.tile': '(mapId, { dim, level: "near"|"far", tx, tz }) => Uint8Array|null  // un cuadro comprimido (core/real-map/format.mjs); null si ahí no hay nada',
 
   'marks.list': '(worldId, dim) => StructureMark[]',
-  'marks.set': '(worldId, { dim, type, predX, predZ, status, realX?, realY?, realZ?, note?, added?, genVersion }) => StructureMark  // lo opcional que no viene se conserva; null lo borra. added: true agrega una estructura que el mapa no predice; para quitarla, marks.clear',
+  'marks.set': '(worldId, { dim, type, predX, predZ, status, realX?, realY?, realZ?, note?, photos?, added?, genVersion }) => StructureMark  // lo opcional que no viene se conserva; null lo borra. photos: como en markers.create. added: true agrega una estructura que el mapa no predice; para quitarla, marks.clear',
   'marks.setMany': '(worldId, input[]) => StructureMark[]  // lo mismo que marks.set con cada una: todas o ninguna, en ese orden; hasta MARKER_BATCH_MAX. Con todos los campos de unas marcas de antes, las deja como estaban',
   'marks.clear': '(worldId, { dim, type, predX, predZ }) => void  // vuelve a "unchecked"',
   'marks.clearMany': '(worldId, key[]) => void  // todas o ninguna; la que no tiene marca se ignora',
@@ -386,8 +392,8 @@ export const API = {
   'markers.remove': '(id) => void',
   'markers.removeMany': '(id[]) => void  // todos o ninguno; el que ya no está se ignora',
 
-  // Fotos de los marcadores (ADR 0036)
-  'photos.save': '({ bytes: Uint8Array, width, height }) => MarkerPhoto  // guarda la imagen (WebP o JPEG, ya achicada y sin metadatos). Queda en un marcador al mandarla en `photos`; si no, se borra sola después de 30 días',
+  // Fotos de los marcadores (ADR 0036) y de las estructuras (ADR 0042)
+  'photos.save': '({ bytes: Uint8Array, width, height }) => MarkerPhoto  // guarda la imagen (WebP o JPEG, ya achicada y sin metadatos). Queda en un marcador o en una estructura al mandarla en `photos`; si no, se borra sola después de 30 días',
   'photos.read': '(id) => Uint8Array|null  // null si todavía no está en este dispositivo',
 
   'search.query': '(worldId, text) => SearchResult[]  // marcadores (nombre, nota, contenido) y notas de estructuras',

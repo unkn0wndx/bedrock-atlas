@@ -109,20 +109,20 @@ test('una nota que no se puede guardar no arrastra a los demás cambios', async 
 test('si fallan varios cambios de la misma estructura, el reintento los manda juntos', async () => {
   const { db, saver } = start([mark()]);
   db.down = true;
-  await Promise.all([saver.save(item(saver), { note: 'uno' }), saver.save(item(saver), { status: 'moved', realX: 1, realY: null, realZ: 2 }), saver.save(item(saver), { note: 'dos' })]);
+  await Promise.all([saver.save(item(saver), { note: 'uno' }), saver.save(item(saver), { status: 'found', realX: 1, realY: null, realZ: 2 }), saver.save(item(saver), { note: 'dos' })]);
   const [f] = saver.getState().failures;
   assert.equal(saver.getState().failures.length, 1);
-  assert.deepEqual(f.patch, { status: 'moved', realX: 1, realY: null, realZ: 2, note: 'dos' });
+  assert.deepEqual(f.patch, { status: 'found', realX: 1, realY: null, realZ: 2, note: 'dos' });
   db.down = false;
   await saver.retry(f.id);
   const m = saver.getState().marks.get(KEY);
-  assert.deepEqual([m.status, m.realX, m.realZ, m.note], ['moved', 1, 2, 'dos']);
+  assert.deepEqual([m.status, m.realX, m.realZ, m.note], ['found', 1, 2, 'dos']);
 });
 
 test('elegir otro estado reemplaza al que no se guardó, pero no la posición corregida', async () => {
   const { db, saver } = start([mark()]);
   db.down = true;
-  await saver.save(item(saver), { status: 'moved', realX: 1, realY: 2, realZ: 3 });
+  await saver.save(item(saver), { status: 'found', realX: 1, realY: 2, realZ: 3 });
   db.down = false;
   await saver.save(item(saver), { status: 'missing' });
   const [f] = saver.getState().failures;
@@ -315,4 +315,25 @@ test('un estado puesto en lote reemplaza al que no se había guardado, pero no a
   await saver.saveMany(several(saver, [8]), { status: 'completed' });
   assert.deepEqual(saver.failureOf('overworld', KEY).patch, { note: 'pendiente' });
   assert.equal(statusOf(saver, 8), 'completed');
+});
+
+test('las fotos se guardan como lo demás: si falla se pueden reintentar, y quitar el estado en grupo no se las lleva', async () => {
+  const db = fakeDb();
+  const saver = createMarkSaver({ ...db, genVersion: '26.60' });
+  saver.load('overworld', []);
+  const item = () => ({ ...toItem('village', 1, 2, saver.getState().marks.get('village|1|2') ?? null), dim: 'overworld' });
+  const photos = [{ id: 'a'.repeat(32), width: 1, height: 1, sizeBytes: 1 }];
+  db.down = true;
+  assert.equal(await saver.save(item(), { photos }), false);
+  const [failure] = saver.getState().failures;
+  assert.deepEqual(failure.patch, { photos });
+  db.down = false;
+  assert.equal(await saver.retry(failure.id), true);
+  assert.deepEqual(item().mark.photos, photos);
+
+  const before = { ...toItem('village', 1, 2, null), dim: 'overworld' };
+  const { error } = await saver.restoreMany([before]);
+  assert.equal(error, null);
+  assert.equal(item().status, 'unchecked');
+  assert.ok(db.rows.has('overworld|village|1|2'), 'la marca sigue, con sus fotos');
 });

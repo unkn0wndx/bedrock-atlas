@@ -1,5 +1,5 @@
 // Panel de detalle: la estructura (o el marcador) elegida, sus estados, dónde está de verdad
-// (con cualquier estado), notas, progreso de la zona, lo que hay en la zona
+// (con cualquier estado), notas, fotos, progreso de la zona, lo que hay en la zona
 // por tipo (cada tipo despliega sus estructuras y se puede ocultar: ZoneSummary), la lista de
 // una por una (alternativa en texto al mapa) y las marcas huérfanas.
 // En una ventana chica (compact) el título ya se lee en la manija del panel (sheet-head.jsx): aquí queda solo
@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
-import { AddedBadge, StatusBadge } from '../../map/PinImage.jsx';
+import { AddedBadge, MovedBadge, StatusBadge } from '../../map/PinImage.jsx';
 import { initialChoice } from '../../map/marker-style.mjs';
 import { markerKindText, markerPlaceText, structurePlaceText } from '../../map/detail-text.mjs';
 import { STATUS_INFO, statusChoices, typeInfo } from '../../map/structure-types.mjs';
@@ -20,7 +20,7 @@ import { distance } from '../../map/view.mjs';
 import ItemButton, { axis as c, blocksText } from './ItemButton.jsx';
 import { canCount } from '../../map/zone-text.mjs';
 import ZoneSummary from './ZoneSummary.jsx';
-import { MarkerPhotoStrip } from './MarkerPhotos.jsx';
+import { MarkerPhotoStrip, StructurePhotos } from './MarkerPhotos.jsx';
 import { ColorPicker } from './MarkerStylePicker.jsx';
 import SignedNumberInput from './SignedNumberInput.jsx';
 import { useConfirm } from './use-confirm.js';
@@ -119,11 +119,11 @@ function RealPosition({ item, written, ready, onWrite, onRemove }) {
 }
 
 /**
- * Lo que se edita de una estructura: estado, coordenadas reales y notas. Se vuelve a montar cuando
+ * Lo que se edita de una estructura: estado, coordenadas reales, notas y fotos. Se vuelve a montar cuando
  * llegan tus marcas (`ready`): antes no se sabe qué había, y guardar encima lo borraría.
  * `children` va después del estado, que es lo primero que se busca al llegar a una.
  */
-function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect, children }) {
+function StructureFields({ item, unsaved, ready, onSave, onSavePhotos, onOpenPhoto, onRetry, onUncorrect, children }) {
   const lastNoteRef = useRef(null);
   /** De la nota: 'saving' desde que se escribe, 'saved' ya guardada; null si no ha cambiado. */
   const [noteState, setNoteState] = useState(null);
@@ -136,8 +136,8 @@ function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect, c
   const written = { ...(item.mark ?? {}), ...(unsaved ?? {}) };
   const [note, setNote] = useState(written.note ?? '');
   /** Se pidió corregir la posición; ya corregida, sus campos se ven siempre. */
-  const [correcting, setCorrecting] = useState(Boolean(unsaved && 'realX' in unsaved));
-  const corrected = item.status === 'moved' || item.moved;
+  const [correcting, setCorrecting] = useState(item.moved || Boolean(unsaved && 'realX' in unsaved));
+  const corrected = item.moved;
   const correctRef = useRef(null);
   const focusCorrectRef = useRef(false);
   const noteId = useId();
@@ -148,8 +148,7 @@ function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect, c
 
   function pickStatus(status) {
     flush();
-    // La posición corregida se queda con cualquier estado; sin una, "Movida" parte de la predicha.
-    onSave(item, { status });
+    onSave(item, { status }); // que esté movida es aparte: se queda como estaba
   }
 
   function uncorrect() {
@@ -185,7 +184,7 @@ function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect, c
       {children}
 
       {corrected || correcting ? (
-        <RealPosition item={item} written={written} ready={ready} onWrite={(real) => schedule(item, real)} onRemove={item.moved && item.status !== 'moved' ? uncorrect : null} />
+        <RealPosition item={item} written={written} ready={ready} onWrite={(real) => schedule(item, real)} onRemove={item.moved ? uncorrect : null} />
       ) : (
         <button type="button" ref={correctRef} className="map-btn-secondary" disabled={!ready} onClick={() => setCorrecting(true)}>
           {t('Corregir la posición')}
@@ -223,6 +222,8 @@ function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect, c
           {t('Reintentar')}
         </button>
       )}
+
+      <StructurePhotos photos={written.photos} disabled={!ready} onSave={(photos, before) => onSavePhotos(item, photos, before)} onOpen={(i) => onOpenPhoto(item, i)} />
     </>
   );
 }
@@ -231,7 +232,7 @@ function StructureFields({ item, unsaved, ready, onSave, onRetry, onUncorrect, c
  * `unsaved`: lo que se escribió aquí y no se pudo guardar (MarkPatch de mark-saver.mjs), o null.
  * `ready`: tus marcas ya llegaron; mientras no, `wait` dice por qué no se puede editar.
  */
-function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn, titleRef, onSave, onRetry, onUncorrect, onClearMark, onRemove, onCopy, onGo, onShare, onMarkerHere, onClose }) {
+function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn, titleRef, onSave, onSavePhotos, onOpenPhoto, onRetry, onUncorrect, onClearMark, onRemove, onCopy, onGo, onShare, onMarkerHere, onClose }) {
   const info = typeInfo(item.type);
   const mark = item.mark;
   const confirm = useConfirm();
@@ -250,6 +251,7 @@ function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn
           </h2>
           <p>
             {item.added && <AddedBadge />}
+            {item.moved && <MovedBadge />}
             {structurePlaceText(item, spawn)}
           </p>
         </div>
@@ -275,7 +277,7 @@ function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn
             </button>
           ) : (
             <div className="map-confirm" role="group" aria-labelledby={askId}>
-              <span id={askId}>{t('¿Borrar esta marca y su nota? No se puede deshacer.')}</span>
+              <span id={askId}>{item.hasPhotos ? t('¿Borrar esta marca, su nota y sus fotos? No se puede deshacer.') : t('¿Borrar esta marca y su nota? No se puede deshacer.')}</span>
               <div className="map-btn-row">
                 <button type="button" ref={confirm.cancelRef} className="map-btn-secondary" onClick={confirm.cancel}>
                   {t('Cancelar')}
@@ -294,7 +296,7 @@ function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn
           {wait}
         </p>
       )}
-      <StructureFields key={String(ready)} item={item} unsaved={unsaved} ready={ready} onSave={onSave} onRetry={onRetry} onUncorrect={onUncorrect}>
+      <StructureFields key={String(ready)} item={item} unsaved={unsaved} ready={ready} onSave={onSave} onSavePhotos={onSavePhotos} onOpenPhoto={onOpenPhoto} onRetry={onRetry} onUncorrect={onUncorrect}>
         <GoButton onClick={() => onGo({ x: item.x, z: item.z }, { type: item.type })} />
         {inside}
       </StructureFields>
@@ -309,7 +311,12 @@ function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn
       </div>
       {onShare && <ShareButton onClick={() => onShare(item)} />}
       {item.added && ready && (
-        <ConfirmDelete label={t('Quitar estructura')} ask={t('¿Quitar esta estructura con su nota? Al quitarla, por unos segundos lo puedes deshacer.')} yes={t('Sí, quitar')} onConfirm={() => onRemove(item)} />
+        <ConfirmDelete
+          label={t('Quitar estructura')}
+          ask={item.hasPhotos ? t('¿Quitar esta estructura con su nota y sus fotos? Al quitarla, por unos segundos lo puedes deshacer.') : t('¿Quitar esta estructura con su nota? Al quitarla, por unos segundos lo puedes deshacer.')}
+          yes={t('Sí, quitar')}
+          onConfirm={() => onRemove(item)}
+        />
       )}
     </>
   );
@@ -469,7 +476,7 @@ const FOCUS_RETRY_MS = 40;
  * distancias (measureFrom en zone-text.mjs). takeFocus: lo elegido se eligió con el teclado en el mapa; el foco pasa al título y se avisa con
  * onFocusTaken. inside: qué hay adentro de la estructura (InsideSection.jsx). zonePart: lo de la zona del marcador
  * (ZoneDetail.jsx). onGo(point, info): el camino
- * hasta ahí ("Estoy aquí"). onShare: un enlace a ese lugar; sin él no se ofrece. onOpenPhoto(marker, i): ver una de sus fotos en grande. onAllMarkers: abre "Mis marcadores", si hay alguno. onPickMany: abre "Marcar varias". onAddStructure: agregar una que el mapa no trae. onBackToMap: Esc en el panel regresa al ícono (sin esto, Esc no se atiende aquí).
+ * hasta ahí ("Estoy aquí"). onShare: un enlace a ese lugar; sin él no se ofrece. onOpenPhoto(what, i): ver en grande una foto del marcador o de la estructura. onSavePhotos(item, photos, before): las de una estructura se guardan al momento. onAllMarkers: abre "Mis marcadores", si hay alguno. onPickMany: abre "Marcar varias". onAddStructure: agregar una que el mapa no trae. onBackToMap: Esc en el panel regresa al ícono (sin esto, Esc no se atiende aquí).
  */
 export default function DetailPanel({
   item,
@@ -495,6 +502,7 @@ export default function DetailPanel({
   typeFilter = null,
   selection,
   onSave,
+  onSavePhotos,
   onRetrySave,
   onUncorrect,
   onClearMark,
@@ -656,6 +664,8 @@ export default function DetailPanel({
           spawn={spawn}
           titleRef={titleRef}
           onSave={onSave}
+          onSavePhotos={onSavePhotos}
+          onOpenPhoto={onOpenPhoto}
           onRetry={onRetrySave}
           onUncorrect={onUncorrect}
           onClearMark={thenFocusTitle(onClearMark)}

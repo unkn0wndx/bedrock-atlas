@@ -26,7 +26,7 @@ function roundTrip(repos, worldId) {
 function fill(repos) {
   const world = repos.worlds.add({ name: 'Mundo de prueba', seed: '4242', platform: 'pc', gameVersion: '1.21.132', genVersion: '1.21.60' });
   repos.marks.set(world.id, { dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'completed', note: 'Con herrería', genVersion: '1.21.60' });
-  repos.marks.set(world.id, { dim: 'nether', type: 'fortress', predX: 0, predZ: 16, status: 'moved', realX: 8, realZ: 30, genVersion: '1.21.60' });
+  repos.marks.set(world.id, { dim: 'nether', type: 'fortress', predX: 0, predZ: 16, status: 'found', realX: 8, realZ: 30, genVersion: '1.21.60' });
   const base = repos.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 0, y: 64, z: 0 });
   const chest = repos.markers.create(world.id, { dim: 'overworld', category: 'storage', name: 'Bodega', x: 5, z: 5, contents: 'Diamantes' });
   const snap = repos.snapshots.save(world.id, { dim: 'overworld', genVersion: '1.21.60', x0: -64, z0: -64, x1: 64, z1: 64, scale: 1, png: PNG });

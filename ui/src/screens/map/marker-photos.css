@@ -1,4 +1,4 @@
-/* Las fotos de un marcador: en su panel, en el diálogo y en grande (MarkerPhotos.jsx). */
+/* Las fotos de un marcador o de una estructura: en su panel, en el diálogo y en grande (MarkerPhotos.jsx). */
 
 .marker-photos {
   display: grid;
@@ -63,6 +63,9 @@
 .marker-photos-field legend {
   padding: 0;
   margin-bottom: 6px;
+}
+/* En el panel de una estructura el título es como el de Notas (.map-label). */
+.marker-photos-field legend:not(.map-label) {
   font-size: 13px;
   font-weight: 500;
   color: var(--text-2);

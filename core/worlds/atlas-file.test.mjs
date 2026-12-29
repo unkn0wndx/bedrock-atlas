@@ -34,7 +34,7 @@ function sampleFile(extra = {}) {
     appVersion: '0.1.0',
     exportedAt: T2,
     world,
-    marks: [mark(), mark({ dim: 'nether', type: 'fortress', predX: 0, predZ: 16, status: 'moved', realX: 8, realZ: 24, note: 'Con blazes' })],
+    marks: [mark(), mark({ dim: 'nether', type: 'fortress', predX: 0, predZ: 16, status: 'found', realX: 8, realZ: 24, note: 'Con blazes' })],
     markers: [marker(), marker({ id: 'marker-2', category: 'storage', name: 'Bodega', y: null, contents: 'Diamantes' })],
     snapshots: [snapshot()],
     ...extra,
@@ -59,7 +59,7 @@ test('armar y volver a leer un archivo deja los mismos datos', () => {
   assert.deepEqual(parsed.world, world);
   assert.equal(parsed.exportedAt, T2);
   assert.deepEqual(parsed.app, { version: '0.1.0' });
-  assert.deepEqual(parsed.marks[1], mark({ dim: 'nether', type: 'fortress', predX: 0, predZ: 16, status: 'moved', realX: 8, realZ: 24, note: 'Con blazes' }));
+  assert.deepEqual(parsed.marks[1], mark({ dim: 'nether', type: 'fortress', predX: 0, predZ: 16, status: 'found', realX: 8, realZ: 24, note: 'Con blazes' }));
   assert.deepEqual(parsed.markers.map((m) => m.id), ['marker-1', 'marker-2']);
   assert.ok(parsed.snapshots[0].png instanceof Uint8Array);
   assert.deepEqual([...parsed.snapshots[0].png], [...PNG]);
@@ -177,7 +177,7 @@ test('estados, dimensiones y categorías deben ser de la lista del contrato', ()
 test('revisa cada marca, marcador y foto', () => {
   const cases = [
     [(f) => (f.marks[0].predX = 1.5), /X predicha/],
-    [(f) => (f.marks[1].realX = null), /movida necesita/],
+    [(f) => (f.marks[1].status = 'perdida'), /Estado/],
     [(f) => (f.marks[0].updatedAt = 'ayer'), /fecha ISO/],
     [(f) => (f.marks[0].updatedAt = 'December 17, 1995 03:24:00'), /fecha ISO/],
     [(f) => (f.marks[0].updatedAt = '9999-12-31T23:59:59.999Z'), /fecha no es posible/],
@@ -199,6 +199,12 @@ test('revisa cada marca, marcador y foto', () => {
     [(f) => (f.world.genVersion = null), /generación/],
   ];
   for (const [change, error] of cases) assert.throws(() => parseWorldFile(tampered(change)), error, change.toString());
+});
+
+test('una "movida" de una versión de antes queda encontrada, con sus coordenadas o sin ellas', () => {
+  const read = (change) => parseWorldFile(tampered((f) => Object.assign(f.marks[1], { status: 'moved' }, change))).marks[1];
+  assert.deepEqual([read().status, read().realX, read().realZ, read().note], ['found', 8, 24, 'Con blazes']);
+  assert.deepEqual([read({ realX: null }).status, read({ realX: null }).realX], ['found', null]);
 });
 
 test('normaliza las fechas e ignora los campos que no conoce', () => {
@@ -293,7 +299,7 @@ test('al unir se queda lo más reciente, se agrega lo que falta y no se borra na
   assert.deepEqual(plan.markers.insert.map((m) => m.id), ['marker-2']);
   assert.deepEqual(plan.snapshots.insert, []);
   // El plan no tiene nada para borrar.
-  assert.deepEqual(Object.keys(plan.marks), ['insert', 'update']);
+  assert.deepEqual(Object.keys(plan.marks), ['insert', 'update', 'photos']);
   assert.deepEqual(Object.keys(plan.markers), ['insert', 'update', 'photos', 'areas']);
   assert.deepEqual(Object.keys(plan.snapshots), ['insert']);
 });

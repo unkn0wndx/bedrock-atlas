@@ -12,12 +12,12 @@ import { useFindKey } from '../../components/find-key.js';
 import { usePhoneLayout } from '../../components/phone.js';
 import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
-import { markerKindText } from '../../map/detail-text.mjs';
+import { markerKindText, stateText } from '../../map/detail-text.mjs';
 import { findBiomes, findCommands, findInside } from '../../map/map-finds.mjs';
 import { findIntent } from '../../map/map-intent.mjs';
 import { pasteListHandler } from '../../map/paste-list.mjs';
 import { notYetFound, parseCoords, resultTitle, typeSections, withoutListed } from '../../map/map-search.mjs';
-import { DIM_LABELS, statusLabel } from '../../map/structure-types.mjs';
+import { DIM_LABELS } from '../../map/structure-types.mjs';
 import FeatureIcon from '../guide/FeatureIcon.jsx';
 import { guessAnywhere } from '../guide/typo-guess.mjs';
 import { topicMeta } from '../guides/topics.mjs';
@@ -105,7 +105,7 @@ function TypeSection({ section, fromMe, onPick, onShowType, onDo }) {
               <Result
                 icon={<TypeIcon type={type} />}
                 title={`${axis('X', r.item.x)} · ${axis('Z', r.item.z)}`}
-                meta={`${r.item.orphan ? t('Huérfana') : statusLabel(r.item.status)} · ${distanceText(r.distance, fromMe)}`}
+                meta={`${stateText(r.item)} · ${distanceText(r.distance, fromMe)}`}
                 onClick={() => onPick(r)}
               />
             </li>

@@ -189,7 +189,7 @@ test('el teléfono y la PC se pasan todo por la carpeta, ida y vuelta, con borra
   const casa = await desk.services.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 10, z: -20 });
   const bodega = await desk.services.markers.create(world.id, { dim: 'overworld', category: 'storage', name: 'Bodega', x: 30, z: 5, contents: 'Diamantes' });
   const aldea = { dim: 'overworld', type: 'village', predX: 96, predZ: -208 };
-  await desk.services.marks.set(world.id, { ...aldea, status: 'moved', realX: 120, realZ: -190, note: 'Con herrería', genVersion: world.genVersion });
+  await desk.services.marks.set(world.id, { ...aldea, status: 'found', realX: 120, realZ: -190, note: 'Con herrería', genVersion: world.genVersion });
   await desk.services.sync.now();
 
   // El teléfono elige la carpeta y se pone al día.

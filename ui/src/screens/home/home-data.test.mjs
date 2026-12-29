@@ -43,6 +43,8 @@ test('un marcador del Nether o del End dice dónde está', () => {
 test('una nota sin estado también cuenta, y un mundo recién agregado tiene algo que decir', () => {
   const noted = recentActivity({ world, marks: [mark('village', 'unchecked', 1, { note: 'Hay herrero' })], markers: [] });
   assert.equal(noted[0].text, 'Anotaste algo de una aldea');
+  const [photo] = recentActivity({ world, marks: [mark('village', 'unchecked', 1, { photos: [{ id: 'a' }] })], markers: [] });
+  assert.equal(photo.text, 'Le pusiste una foto a una aldea');
   const fresh = recentActivity({ world, marks: [], markers: [] });
   assert.deepEqual(fresh.map((a) => [a.text, a.pick]), [['Agregaste este mundo', null]]);
 });

@@ -28,7 +28,7 @@ function sampleWorld() {
     createdAt: t,
     updatedAt: t,
     lastOpenedAt: t,
-    stats: { marks: { unchecked: 0, found: 0, completed: 0, missing: 0, moved: 0 }, markers: 0 },
+    stats: { marks: { unchecked: 0, found: 0, completed: 0, missing: 0, hidden: 0 }, markers: 0 },
   };
 }
 
@@ -52,7 +52,7 @@ function mark(type, predX, predZ, status, extra = {}) {
 function sampleMarks() {
   return [
     mark('village', 136, -264, 'completed', { note: 'Herrero con 2 diamantes. Dejé una cama en la casa grande.' }),
-    mark('village', -200, -856, 'moved', { realX: -168, realY: 71, realZ: -904, note: 'Estaba unos 50 bloques al norte de lo predicho.' }),
+    mark('village', -200, -856, 'found', { realX: -168, realY: 71, realZ: -904, note: 'Estaba unos 50 bloques al norte de lo predicho.' }),
     mark('igloo', 72, 152, 'found'),
     mark('igloo', -296, -280, 'missing', { note: 'Solo hay nieve plana.' }),
     mark('trail_ruins', 88, -424, 'found'),

@@ -98,7 +98,7 @@ describe('dos dispositivos', () => {
   test('un mundo nuevo pasa entero, con el mismo id; sincronizar otra vez no cambia nada', () => {
     const pc = device('pc', state({
       worlds: [world('w1', { platform: 'pc', name: 'Mundo principal' })],
-      marks: [mark('w1', { status: 'moved', realX: 120, realY: 70, realZ: -190, note: 'Con herrería', genVersion: '1.21.60' })],
+      marks: [mark('w1', { status: 'found', realX: 120, realY: 70, realZ: -190, note: 'Con herrería', genVersion: '1.21.60' })],
       markers: [marker('m1', 'w1', { contents: 'Diamantes' })],
     }));
     const phone = device('phone');
@@ -744,6 +744,66 @@ describe('las fotos de un marcador', () => {
       assert.deepEqual(all.map(has), [['2'], ['2'], ['2']]);
       for (const d of all) noWork(sync(d, all.filter((x) => x !== d)));
     }
+  });
+});
+
+describe('las fotos de una estructura', () => {
+  const photo = (n) => ({ id: String(n).repeat(32), width: 2560, height: 1440, sizeBytes: 100 });
+  const has = (dev) => dev.state.marks.map((m) => (m.photos ?? []).map((p) => p.id[0]).join(''));
+  const one = (name, extra) => device(name, state({ worlds: [world('w1')], marks: [mark('w1', extra)] }));
+
+  test('se queda la lista que se cambió al último, sin importar quién cambió el estado después', () => {
+    const pc = one('pc', { photos: [photo(1), photo(2)], photosAt: T(6) });
+    const phone = one('phone', { photos: [photo(3)], photosAt: T(5), status: 'completed', updatedAt: T(8) });
+    sync(pc, [phone]);
+    sync(phone, [pc]);
+    for (const d of [pc, phone]) assert.deepEqual([has(d), d.state.marks[0].status], [['12'], 'completed']);
+    noWork(sync(pc, [phone]));
+    phone.state.marks[0] = { ...phone.state.marks[0], photos: [], photosAt: T(9) };
+    sync(pc, [phone]);
+    assert.deepEqual([has(pc), pc.state.marks[0].photosAt], [[''], T(9)], 'quitarlas también llega');
+    noWork(sync(phone, [pc]));
+  });
+
+  test('una versión de antes no las quita, aunque cambie la marca después; y su "movida" es encontrada', () => {
+    const phone = one('phone', { photos: [photo(1)], photosAt: T(5) });
+    const old = one('pc', { status: 'missing', updatedAt: T(9) }); // no dice nada de fotos
+    sync(phone, [old]);
+    assert.deepEqual([has(phone), phone.state.marks[0].status], [['1'], 'missing']);
+    noWork(sync(phone, [old]));
+    const moved = one('pc', { status: 'moved', realX: 1, realZ: 2, updatedAt: T(10) });
+    sync(phone, [moved]);
+    assert.deepEqual([has(phone), phone.state.marks[0].status, phone.state.marks[0].realX], [['1'], 'found', 1]);
+    noWork(sync(phone, [moved]));
+  });
+
+  test('llegan a un dispositivo sin la marca, y se van con ella', () => {
+    const pc = one('pc', { photos: [photo(1)], photosAt: T(5) });
+    const phone = device('phone');
+    sync(phone, [pc]);
+    assert.deepEqual(has(phone), ['1']);
+    pc.state = { ...pc.state, marks: [], deleted: { ...pc.state.deleted, marks: [{ worldId: 'w1', dim: 'overworld', type: 'village', predX: 96, predZ: -208, deletedAt: T(9) }] } };
+    sync(phone, [pc]);
+    assert.deepEqual(has(phone), []);
+  });
+
+  test('con la misma fecha, todos los dispositivos terminan con las mismas', () => {
+    const start = () => [[photo(1)], [photo(2)], []].map((photos, i) => one(['pc', 'phone', 'tablet'][i], { photos, photosAt: T(5) }));
+    for (const order of [[0, 1, 2], [2, 1, 0], [1, 0, 2]]) {
+      const all = start();
+      for (const i of [...order, ...order]) sync(all[i], all.filter((d) => d !== all[i]));
+      assert.deepEqual(all.map(has), [['2'], ['2'], ['2']]);
+      for (const d of all) noWork(sync(d, all.filter((x) => x !== d)));
+    }
+  });
+
+  test('se guardan con lo de un mundo que otro dispositivo borró, y lo que guardó una versión de antes se entiende', () => {
+    const pc = one('pc', { photos: [photo(1)], photosAt: T(5) });
+    const plan = planSync({ local: pc.state, remotes: [{ deviceId: ID.phone, state: state({ deleted: { worlds: [{ id: 'w1', deletedAt: T(9) }] } }) }], now: T(10) });
+    const kept = keepRemoved(pc.state, plan);
+    assert.deepEqual(parseRemoved(JSON.stringify(kept)).marks[0].photos, [photo(1)]);
+    kept.marks[0] = { ...kept.marks[0], status: 'moved' };
+    assert.equal(parseRemoved(JSON.stringify(kept)).marks[0].status, 'found');
   });
 });
 

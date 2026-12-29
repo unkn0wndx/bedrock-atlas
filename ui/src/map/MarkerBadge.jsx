@@ -6,6 +6,7 @@ import { MARKER_ICONS } from './marker-icons.mjs';
 import { markerPinGrid } from './marker-pin.mjs';
 import { PIN_BOX, PIN_OUTLINE, markerStyle, pinCenter } from './marker-style.mjs';
 import { gridUrl } from './pixel-art.mjs';
+import { PhotoBadge } from './PinImage.jsx';
 import { PixelImage } from './PixelImage.jsx';
 import './marker-badge.css';
 
@@ -16,7 +17,7 @@ export function MarkerIconArt({ icon, size = 16 }) {
 
 /**
  * Pin del mapa.
- * @param {{ marker: { category?: string, color?: string|null, icon?: string|null }, tilt?: number }} props
+ * @param {{ marker: { category?: string, color?: string|null, icon?: string|null, photos?: object[] }, tilt?: number }} props
  *   tilt: grados que se inclina sobre su punta (markerTilts); el marco sigue derecho y más chico.
  */
 export function MarkerPinShape({ marker, tilt }) {
@@ -37,13 +38,14 @@ export function MarkerPinShape({ marker, tilt }) {
 
 /**
  * Ficha: el mismo marco del color elegido, sin la punta. size 24 (listas) o 44 (panel).
- * @param {{ marker: { category?: string, color?: string|null, icon?: string|null }, size?: number }} props
+ * @param {{ marker: { category?: string, color?: string|null, icon?: string|null, photos?: object[] }, size?: number }} props
  */
 export function MarkerChip({ marker, size = 24 }) {
   const s = markerStyle(marker);
   return (
     <span className="marker-chip" style={{ width: size, height: size, '--marker-color': s.color, '--marker-face': s.face }} aria-hidden="true">
       <MarkerIconArt icon={s.icon} size={size >= 40 ? 32 : 16} />
+      {marker?.photos?.length > 0 && <PhotoBadge small={size < 40} className="marker-chip-photo" />}
     </span>
   );
 }

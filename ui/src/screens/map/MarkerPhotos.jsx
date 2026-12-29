@@ -1,4 +1,5 @@
-// Las fotos de un marcador (ADR 0036): elegirlas en el diálogo, verlas en su panel y abrirlas en grande.
+// Las fotos de un marcador (ADR 0036): elegirlas en el diálogo, verlas en su panel y abrirlas en grande. Las de una
+// estructura (ADR 0042) se ponen y se quitan en su panel, que guarda cada cambio al momento.
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { MARKER_PHOTOS_MAX } from '../../../../core/api/contract.mjs';
@@ -79,11 +80,10 @@ export function MarkerPhotoStrip({ marker, onOpen }) {
 }
 
 /**
- * Una foto en toda la ventana, con las demás del marcador a los lados.
- * @param {{ marker: import('../../../../core/api/contract.mjs').Marker, index: number, onIndex: (index: number) => void, onClose: () => void }} props
+ * Una foto en toda la ventana, con las demás del mismo lugar a los lados.
+ * @param {{ name: string, photos: MarkerPhoto[], index: number, onIndex: (index: number) => void, onClose: () => void }} props
  */
-export function PhotoViewer({ marker, index, onIndex, onClose }) {
-  const { photos } = marker;
+export function PhotoViewer({ name, photos, index, onIndex, onClose }) {
   const photo = photos[index];
   const [real, setReal] = useState(false); // tamaño real: se recorre deslizando
   const go = (step) => {
@@ -111,9 +111,9 @@ export function PhotoViewer({ marker, index, onIndex, onClose }) {
   }, [several]);
 
   return (
-    <Modal open onClose={onClose} showClose full title={marker.name} lead={several ? t('Foto {n} de {total}', { n: index + 1, total: photos.length }) : null} initialFocus=".photo-size">
+    <Modal open onClose={onClose} showClose full title={name} lead={several ? t('Foto {n} de {total}', { n: index + 1, total: photos.length }) : null} initialFocus=".photo-size">
       <div ref={stageRef} className={real ? 'photo-stage photo-stage-real' : 'photo-stage'} tabIndex={real ? 0 : undefined}>
-        <PhotoImage key={photo.id} photo={photo} alt={photoAlt(marker.name, index, photos.length)} />
+        <PhotoImage key={photo.id} photo={photo} alt={photoAlt(name, index, photos.length)} />
       </div>
       <div className="photo-stage-actions">
         {several && (
@@ -134,18 +134,18 @@ export function PhotoViewer({ marker, index, onIndex, onClose }) {
   );
 }
 
-// ---------------------------------------------------------------- en el diálogo
+// ---------------------------------------------------------------- elegirlas
 
 /**
  * Una foto en el diálogo: guardada (`photo`), o recién elegida y todavía sin guardar (`draft`).
  * @typedef {{ key: string, photo: MarkerPhoto|null, draft?: { url: string, bytes: Uint8Array, width: number, height: number } }} PhotoEntry
  */
 
-/** @param {MarkerPhoto[]|undefined} photos @returns {PhotoEntry[]} */
+/** @param {MarkerPhoto[]|null|undefined} photos @returns {PhotoEntry[]} */
 export const photoEntries = (photos) => (photos ?? []).map((photo) => ({ key: photo.id, photo }));
 
 /**
- * Guarda las recién elegidas y da la lista para el marcador. Repetir después de un error no las guarda dos veces.
+ * Guarda las recién elegidas y da la lista completa. Repetir después de un error no las guarda dos veces.
  * @param {PhotoEntry[]} entries @returns {Promise<MarkerPhoto[]>}
  */
 export async function savePhotoEntries(entries) {
@@ -157,9 +157,12 @@ export async function savePhotoEntries(entries) {
 let nextKey = 0;
 
 /**
- * @param {{ entries: PhotoEntry[], onChange: (update: (entries: PhotoEntry[]) => PhotoEntry[]) => void, onPreparing: (preparing: boolean) => void }} props
+ * @param {{ entries: PhotoEntry[], onChange: (update: (entries: PhotoEntry[]) => PhotoEntry[]) => void|Promise<void>, onPreparing?: (preparing: boolean) => void,
+ *   direct?: boolean, disabled?: boolean, onOpen?: (index: number) => void }} props
+ *   direct: cada cambio se guarda al momento, aunque mientras tanto se cierre esto; onChange termina cuando ya quedó.
+ *   onOpen: tocar una la abre en grande.
  */
-export function PhotoField({ entries, onChange, onPreparing }) {
+export function PhotoField({ entries, onChange, onPreparing, direct = false, disabled = false, onOpen }) {
   const { camera } = useCapabilities();
   const hintId = useId();
   const pickRef = useRef(null);
@@ -182,6 +185,7 @@ export function PhotoField({ entries, onChange, onPreparing }) {
   }, []);
 
   const room = MARKER_PHOTOS_MAX - entries.length;
+  const off = preparing || disabled;
 
   function ask(input, key = null) {
     replacing.current = key;
@@ -196,17 +200,17 @@ export function PhotoField({ entries, onChange, onPreparing }) {
     const fromCamera = event.target === cameraRef.current;
     const fits = files.slice(0, key ? 1 : room);
     if (!fits.length) return;
-    setError(files.length > fits.length && !key ? t('Un marcador puede tener hasta {max} fotos: solo se agregaron las que caben.', { max: MARKER_PHOTOS_MAX }) : null);
+    setError(files.length > fits.length && !key ? t('Caben hasta {max} fotos: solo se agregaron las primeras.', { max: MARKER_PHOTOS_MAX }) : null);
     setPreparing(true);
-    onPreparing(true);
+    onPreparing?.(true);
     try {
       for (const file of fits) {
         const { blob, bytes, width, height } = await preparePhoto(file);
-        if (!alive.current) return;
-        const url = URL.createObjectURL(blob);
-        urls.current.push(url);
+        if (!alive.current && !direct) return;
+        const url = direct ? '' : URL.createObjectURL(blob); // al guardarse ya se ve la guardada
+        if (url) urls.current.push(url);
         const entry = { key: `nueva-${++nextKey}`, photo: null, draft: { url, bytes, width, height } };
-        onChange((list) => (key ? list.map((e) => (e.key === key ? entry : e)) : [...list, entry]));
+        await onChange((list) => (key ? list.map((e) => (e.key === key ? entry : e)) : [...list, entry]));
       }
     } catch (err) {
       if (alive.current) setError(String(err?.message ?? err));
@@ -214,7 +218,7 @@ export function PhotoField({ entries, onChange, onPreparing }) {
       if (fromCamera) window.dispatchEvent(new Event(CAMERA_DONE));
       if (alive.current) {
         setPreparing(false);
-        onPreparing(false);
+        onPreparing?.(false);
       }
     }
   }
@@ -227,20 +231,27 @@ export function PhotoField({ entries, onChange, onPreparing }) {
 
   return (
     <fieldset className="marker-photos-field" aria-describedby={hintId}>
-      <legend>{t('Fotos (opcional)')}</legend>
+      <legend className={direct ? 'map-label' : undefined}>{t('Fotos (opcional)')}</legend>
       {entries.length > 0 && (
-        <ul className="marker-photos">
+        <ul className="marker-photos" data-count={direct ? entries.length : undefined}>
           {entries.map((entry, i) => {
             const n = i + 1;
             const alt = t('Foto {n}', { n });
+            const image = entry.draft ? <img src={entry.draft.url} alt={alt} /> : <PhotoImage photo={entry.photo} alt={alt} />;
             return (
               <li key={entry.key} className="marker-photo-tile">
-                {entry.draft ? <img src={entry.draft.url} alt={alt} /> : <PhotoImage photo={entry.photo} alt={alt} />}
+                {onOpen ? (
+                  <button type="button" className="marker-photo-open" title={t('Ver en grande')} onClick={() => onOpen(i)}>
+                    {image}
+                  </button>
+                ) : (
+                  image
+                )}
                 <div className="marker-photo-actions">
-                  <button type="button" className="map-icon-btn" aria-label={t('Cambiar la foto {n}', { n })} title={t('Cambiar')} disabled={preparing} onClick={() => ask(pickRef.current, entry.key)}>
+                  <button type="button" className="map-icon-btn" aria-label={t('Cambiar la foto {n}', { n })} title={t('Cambiar')} disabled={off} onClick={() => ask(pickRef.current, entry.key)}>
                     <Icon name="edit" size={18} />
                   </button>
-                  <button type="button" className="map-icon-btn" aria-label={t('Quitar la foto {n}', { n })} title={t('Quitar')} disabled={preparing} onClick={() => remove(entry.key)}>
+                  <button type="button" className="map-icon-btn" aria-label={t('Quitar la foto {n}', { n })} title={t('Quitar')} disabled={off} onClick={() => remove(entry.key)}>
                     <Icon name="trash" size={18} />
                   </button>
                 </div>
@@ -251,12 +262,12 @@ export function PhotoField({ entries, onChange, onPreparing }) {
       )}
       {room > 0 && (
         <div className="marker-photos-add">
-          <button ref={addRef} type="button" className="map-btn-secondary" disabled={preparing} onClick={() => ask(pickRef.current)}>
+          <button ref={addRef} type="button" className="map-btn-secondary" disabled={off} onClick={() => ask(pickRef.current)}>
             <Icon name="plus" size={18} />
             {t('Agregar foto')}
           </button>
           {camera && (
-            <button type="button" className="map-btn-secondary" disabled={preparing} onClick={() => ask(cameraRef.current)}>
+            <button type="button" className="map-btn-secondary" disabled={off} onClick={() => ask(cameraRef.current)}>
               <Icon name="camera" size={18} />
               {t('Tomar foto')}
             </button>
@@ -275,4 +286,25 @@ export function PhotoField({ entries, onChange, onPreparing }) {
       )}
     </fieldset>
   );
+}
+
+// ---------------------------------------------------------------- en el panel de una estructura
+
+/**
+ * Las fotos de una estructura. No hay diálogo que guardar: cada cambio se guarda al momento.
+ * @param {{ photos: MarkerPhoto[]|null|undefined, disabled: boolean, onSave: (photos: MarkerPhoto[], before: MarkerPhoto[]) => Promise<boolean>,
+ *   onOpen: (index: number) => void }} props
+ */
+export function StructurePhotos({ photos, disabled, onSave, onOpen }) {
+  const saved = photos ?? [];
+  // Varias elegidas juntas se guardan una por una, y cada una parte de la anterior.
+  const now = useRef(saved);
+  now.current = saved;
+  async function change(update) {
+    const before = now.current;
+    const next = await savePhotoEntries(update(photoEntries(before)));
+    now.current = next;
+    await onSave(next, before); // si no se pudo, lo dice el aviso del mapa, que deja reintentar
+  }
+  return <PhotoField entries={photoEntries(saved)} onChange={change} direct disabled={disabled} onOpen={onOpen} />;
 }

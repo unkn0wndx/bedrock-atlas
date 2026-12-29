@@ -88,18 +88,17 @@ export function groupOf(type) {
   return LAYER_GROUPS().find((g) => g.types.includes(type)) ?? LAYER_GROUPS().find((g) => g.id === 'other');
 }
 
-/** Estados de una estructura, en el orden del diseño. */
+/** Estados de una estructura, en el orden del diseño. Que esté movida no es uno: va aparte (ADR 0041). */
 export const STATUS_INFO = perLanguage(() => [
   { key: 'unchecked', label: t('Sin revisar') },
   { key: 'found', label: t('Encontrada') },
   { key: 'completed', label: t('Completada') },
   { key: 'missing', label: t('No existe') },
-  { key: 'moved', label: t('Movida') },
   { key: 'hidden', label: t('Oculto') },
 ]);
 
-/** Los que no tienen sentido en una que agregaste: si no existe se quita, y si cambia de lugar se corrige. */
-const NOT_FOR_ADDED = ['missing', 'moved'];
+/** El que no tiene sentido en una que agregaste: si no existe, se quita. */
+const NOT_FOR_ADDED = ['missing'];
 
 /**
  * Los estados que se le pueden poner a una estructura. El que ya tiene sale siempre.

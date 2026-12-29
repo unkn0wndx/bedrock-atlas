@@ -117,7 +117,7 @@ test('si las fotos no se pueden copiar, el respaldo queda hecho y se dice', asyn
   assert.ok((await a.services.backups.create()).id);
   const status = await a.services.backups.status();
   assert.equal(status.lastResult, 'error');
-  assert.match(status.lastError, /El respaldo se hizo, pero no se pudieron guardar todas las fotos/);
+  assert.match(status.lastError, /El respaldo se hizo, pero no se pudieron guardar todas tus fotos/);
   rmSync(join(a.backupDir, BACKUP_PHOTOS_DIR));
   await a.services.backups.create();
   assert.deepEqual([(await a.services.backups.status()).lastResult, a.saved().length], ['ok', 1]);

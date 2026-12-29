@@ -19,11 +19,11 @@ test('cada tipo que la app conoce se puede agregar en su dimensión, también lo
   assert.deepEqual(labels, [...labels].sort((a, b) => a.localeCompare(b, 'es')));
 });
 
-test('los estados de una que agregaste: no puede "no existir" ni estar "movida"', () => {
+test('los estados de una que agregaste: no puede "no existir"', () => {
   assert.deepEqual(newStatuses().map((s) => s.key), ['unchecked', 'found', 'completed']);
   assert.deepEqual(statusChoices({ added: true, status: 'found' }).map((s) => s.key), ['unchecked', 'found', 'completed', 'hidden']);
   assert.ok(statusChoices({ added: true, status: 'missing' }).some((s) => s.key === 'missing'), 'el que ya tiene se ve');
-  assert.equal(statusChoices({ added: false }).length, 6);
+  assert.equal(statusChoices({ added: false }).length, 5);
 });
 
 test('avisa si el mapa ya tiene una igual cerca, donde está de verdad', () => {
@@ -32,7 +32,7 @@ test('avisa si el mapa ya tiene una igual cerca, donde está de verdad', () => {
   assert.deepEqual([near.item.predX, near.distance, near.item.predicted], [40, 50, true]);
   assert.equal(sameNearby(at(0, 0), known([], [], [{ x: SAME_BLOCKS + 1, z: 0 }])), null, 'más lejos ya es otra');
   // Una que corregiste a otro lado no está donde se predijo.
-  const moved = mark(10, 0, 'moved', { realX: 900, realZ: 0 });
+  const moved = mark(10, 0, 'found', { realX: 900, realZ: 0 });
   assert.equal(sameNearby(at(10, 0), known([moved], [], [{ x: 10, z: 0 }])), null);
   assert.equal(sameNearby(at(890, 0), known([moved])).distance, 10);
   // Las que ya agregaste cuentan; una huérfana no: el mapa ya no marca nada ahí.
@@ -45,7 +45,7 @@ test('avisa si el mapa ya tiene una igual cerca, donde está de verdad', () => {
 test('la llave de la nueva nunca pisa la marca de otra', () => {
   assert.equal(addedItem(at(100, 7), known()).key, 'village|100|7');
   // En ese bloque se predijo una que está en otro lado, y en el de junto ya hay una agregada.
-  const marks = [mark(100, 7, 'moved', { realX: 900, realZ: 7 }), mark(99, 7, 'found', { added: true, realX: 50, realZ: 50 })];
+  const marks = [mark(100, 7, 'found', { realX: 900, realZ: 7 }), mark(99, 7, 'found', { added: true, realX: 50, realZ: 50 })];
   assert.equal(addedItem(at(100, 7), known(marks)).key, 'village|98|7');
   assert.equal(addedItem(at(-100, 7), known([{ ...marks[0], predX: -100 }])).key, 'village|-99|7');
   // Una huérfana en el mismo bloque se aprovecha: no se pierde su nota.
@@ -55,7 +55,7 @@ test('la llave de la nueva nunca pisa la marca de otra', () => {
 
 test('lo que se guarda la deja donde dijiste, aunque su llave sea otra', () => {
   const values = { x: 100, y: 64, z: 7, status: 'found', note: null };
-  const item = addedItem(at(100, 7), known([mark(100, 7, 'moved', { realX: 900, realZ: 7 })]));
+  const item = addedItem(at(100, 7), known([mark(100, 7, 'found', { realX: 900, realZ: 7 })]));
   const payload = markPayload(item, addedPatch(values), { dim: 'overworld', genVersion: '1.21.60' });
   assert.equal(payload.added, true);
   const saved = toItem('village', payload.predX, payload.predZ, payload);
@@ -76,7 +76,7 @@ test('"Es esa": lo escrito pasa a la que ya estaba, sin quitarle nada', () => {
 });
 
 test('al deshacer vuelve con todo lo que tenía', () => {
-  const before = mark(1, 2, 'completed', { note: 'Ya', realX: 1, realY: 60, realZ: 2, added: true, updatedAt: '2026-12-01' });
-  assert.deepEqual(markFields(before), { status: 'completed', note: 'Ya', realX: 1, realY: 60, realZ: 2, genVersion: '1.21.60', added: true });
+  const before = mark(1, 2, 'completed', { note: 'Ya', realX: 1, realY: 60, realZ: 2, added: true, photos: [{ id: 'a' }], updatedAt: '2026-12-01' });
+  assert.deepEqual(markFields(before), { status: 'completed', note: 'Ya', realX: 1, realY: 60, realZ: 2, photos: [{ id: 'a' }], genVersion: '1.21.60', added: true });
   assert.equal('added' in markFields(mark(1, 2, 'found')), false);
 });

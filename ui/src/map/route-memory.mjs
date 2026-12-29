@@ -3,7 +3,7 @@
 // equipo (localStorage), como "Tú" (here-memory.mjs). Con otra generación u otra semilla los lugares ya
 // no son los mismos: la llave lleva las dos. Funciones puras (route-memory.test.mjs).
 
-import { STRUCTURE_STATUS } from '../../../core/api/contract.mjs';
+import { STRUCTURE_STATUS, currentStatus } from '../../../core/api/contract.mjs';
 import { MAX_COORDINATE, MAX_ROUTE_STOPS } from '../../../core/tools/index.mjs';
 
 /** Llave de localStorage. */
@@ -19,7 +19,8 @@ function cleanStop(s) {
   if (!block(s?.x) || !block(s?.z)) return null;
   const markerId = text(s.markerId);
   const type = markerId ? null : text(s.type);
-  return { x: s.x, z: s.z, markerId, type, was: type ? (STRUCTURE_STATUS.includes(s.was) ? s.was : 'unchecked') : null, done: s.done === true };
+  const was = currentStatus(s.was);
+  return { x: s.x, z: s.z, markerId, type, was: type ? (STRUCTURE_STATUS.includes(was) ? was : 'unchecked') : null, done: s.done === true };
 }
 
 /**

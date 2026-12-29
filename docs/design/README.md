@@ -31,9 +31,21 @@ El prototipo vive en un lienzo de diseño (privado del dueño del repo). Aquí e
 | `found` | Encontrada | Filo azul con insignia ■ |
 | `completed` | Completada | Filo verde con insignia ✓ |
 | `missing` | No existe | Filo rojo con insignia ✕; el dibujo queda gris |
-| `moved` | Movida | Filo ámbar con insignia →; se dibuja en la posición real y se guarda la predicha |
+| `hidden` | Oculto | Filo gris con su insignia, translúcido; no se ve si no se prende en Filtros |
 
 El color nunca es la única pista: todo estado revisado lleva su insignia y un filo más ancho, y el texto aparece en el panel y en la leyenda.
+
+**Las esquinas del pin.** Cada seña tiene la suya, así ninguna tapa a otra:
+
+| Esquina | Qué lleva |
+|---|---|
+| Arriba a la derecha | Su estado |
+| Abajo a la derecha | Una sola: cuántas hay en ese punto; si es una, que la agregaste, que tiene barco o que está movida, en ese orden |
+| Abajo a la izquierda | Una cámara, si tiene fotos |
+| Arriba a la izquierda | La palomita de *Marcar varias* |
+
+- **Movida no es un estado** (ADR [0041](../decisions/0041-movida-no-es-un-estado.md)): lleva una flecha ámbar y una línea desde donde se predijo, con el filo y la insignia del estado que tenga. En el panel y las listas se dice al lado: "Completada · Movida".
+- **La cámara** (`photoBadge`, ADR [0042](../decisions/0042-fotos-en-las-estructuras.md)) es la misma en las estructuras y en mis marcadores, donde va en la esquina de abajo de su marco. De cerca mide 9 × 9 pixeles: con cuadritos de 2 px no se reconocía. En un ícono con número sale si alguna de las suyas tiene fotos.
 
 ## Íconos de estructuras
 
@@ -177,7 +189,7 @@ Para anotar de una vez lo que ya visitaste en una zona (herramienta **Marcar var
 - **Un pin elegido va en una casilla**, como lo que tienes en la mano en el juego: orilla color diamante, fondo oscuro y una palomita arriba a la izquierda (`ui/src/map/pick-mark.mjs`). Es cuadrada para no confundirse con el contorno blanco del pin seleccionado ni con el filo del estado, y la insignia del estado sigue a la derecha. De un ícono con número del que solo elegiste algunas, la orilla va a rayas y el signo es una raya.
 - **Elegir.** Un clic o un toque en el pin lo elige o lo suelta; en uno con número, todas las suyas, sin acercar el mapa. **Mayús y arrastrar** encierra varias, y también abre la herramienta. Con el dedo, un botón sobre el mapa cambia entre **Mover** y **Elegir**. Si todo lo de adentro ya estaba elegido, el recuadro lo suelta y se pinta de blanco.
 - **Mientras se arrastra**, los pines ya se ven como van a quedar y la etiqueta dice cuántos son y de qué tipo. Un segundo dedo o Esc lo cancelan.
-- **El panel**: cuántas llevas en grande, una casilla por tipo (tocarla lo suelta), lo que se puede agregar de lo que se ve, y abajo, pegados, los cinco estados con cuántas cambiarían. **Movida** no está: cada una necesita sus coordenadas.
+- **El panel**: cuántas llevas en grande, una casilla por tipo (tocarla lo suelta), lo que se puede agregar de lo que se ve, y abajo, pegados, los cinco estados con cuántas cambiarían. El lugar no se corrige aquí: cada una necesita sus coordenadas.
 - **Lo elegido no se pierde** al mover el mapa, cambiar los filtros o pasar a otra dimensión: el panel dice cuántas no se ven y por qué. Caben 1000.
 - **Al ponerles un estado** se sueltan, para que el siguiente no se les ponga sin querer. El aviso dice cuántas cambiaron y **Deshacer** las regresa y las vuelve a elegir.
 - **Esc** suelta las elegidas y otra vez cierra la herramienta. Con *menos movimiento* en el sistema, ni el recuadro ni el dibujo del panel se mueven.

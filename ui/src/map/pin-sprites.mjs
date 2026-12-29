@@ -9,7 +9,7 @@ import { paintPickSlot, paintPickTick } from './pick-mark.mjs';
 import { LruCache } from './tile-cache.mjs';
 
 /** El filo de cada estado: los mismos de tokens.css (--st-ring); una prueba lo revisa. */
-export const STATUS_RING = Object.freeze({ unchecked: '#DDE5E0', found: '#6EA8FE', completed: '#57D38C', missing: '#F27B6B', moved: '#F4B740', hidden: '#8E9AA6' });
+export const STATUS_RING = Object.freeze({ unchecked: '#DDE5E0', found: '#6EA8FE', completed: '#57D38C', missing: '#F27B6B', hidden: '#8E9AA6' });
 /** El borde oscuro de afuera: separa el filo de los biomas claros (nieve, desierto). */
 const EDGE = '#0B0F0D';
 /** Contorno punteado de una marca huérfana. */
@@ -20,6 +20,10 @@ const CHOSEN = '#FFFFFF';
 const SHIP = Object.freeze({ paper: '#F0E6FF', ink: '#3B2456' });
 /** La marca de una que agregaste tú. */
 const ADDED = Object.freeze({ paper: '#CFF5DF', ink: '#0E3B23' });
+/** La marca de una que está en otro lugar: el ámbar de su línea en el mapa. */
+const MOVED = Object.freeze({ paper: '#F4B740', ink: EDGE });
+/** La marca de lo que tiene fotos, también en los marcadores. */
+const PHOTO = Object.freeze({ paper: '#FFFFFF', ink: '#8A2D6B' });
 /** El número de cuántas hay en el mismo punto. */
 const COUNT = Object.freeze({ paper: '#151B18', ink: '#FFFFFF' });
 
@@ -37,7 +41,10 @@ const SIGNS = {
   hidden: ['.....', '#...#', '.###.', '#.#.#', '.....'],
   ship: ['..#..', '..##.', '..###', '#####', '.###.'],
   added: ['..#..', '..#..', '#####', '..#..', '..#..'],
+  photo: ['.....', '.##..', '#####', '##.##', '#####'],
 };
+/** La cámara de cerca, en 9×9: con cuadritos de 2 px no se reconocía. */
+const CAMERA = ['.........', '...###...', '#########', '###...###', '##.###.##', '##.###.##', '###...###', '#########', '.........'];
 
 /** Números de 5×7. */
 const DIGITS = [
@@ -87,12 +94,19 @@ export const shipBadge = (small = false) => badge(small ? SIGNS.ship : doubled(S
 /** La marca de una que agregaste, también en el panel. */
 export const addedBadge = (small = false) => badge(small ? SIGNS.added : doubled(SIGNS.added).slice(0, 9).map((r) => r.slice(0, 9)), ADDED);
 
+/** La marca de una movida, también en el panel. */
+export const movedBadge = (small = false) => badge(small ? SIGNS.moved : doubled(SIGNS.moved).slice(0, 9).map((r) => r.slice(0, 9)), MOVED);
+
+/** La marca de lo que tiene fotos: una cámara. */
+export const photoBadge = (small = false) => badge(small ? SIGNS.photo : CAMERA, PHOTO);
+
 function countBadge(count) {
   const digits = [...String(Math.min(count, 99))].map((d) => DIGITS[Number(d)]);
   return badge(DIGITS[0].map((_, y) => digits.map((d) => d[y]).join('.')), COUNT);
 }
 
-function paste(out, grid, x0, y0) {
+/** Pinta una cuadrícula encima de otra; lo que se sale no se dibuja. */
+export function paste(out, grid, x0, y0) {
   grid.forEach((row, y) =>
     row.forEach((c, x) => {
       if (c && out[y0 + y]?.[x0 + x] !== undefined) out[y0 + y][x0 + x] = c;
@@ -124,6 +138,8 @@ function grow(solid, out, width, paint) {
  * @property {boolean} [orphan]
  * @property {boolean} [ship]
  * @property {boolean} [added]    la agregaste tú
+ * @property {boolean} [moved]    está en otro lugar
+ * @property {boolean} [hasPhotos]
  * @property {number} [count]     cuántas hay en ese punto
  * @property {boolean} [selected]
  * @property {boolean} [far]
@@ -131,7 +147,7 @@ function grow(solid, out, width, paint) {
  */
 
 /** Dos pines con la misma llave se ven igual y comparten dibujo. */
-export const lookKey = (l) => `${l.type}|${l.status}|${l.orphan ? 1 : 0}|${l.ship ? 1 : 0}|${l.added ? 1 : 0}|${l.count ?? 1}|${l.selected ? 1 : 0}|${l.far ? 1 : 0}|${l.picked ?? ''}`;
+export const lookKey = (l) => `${l.type}|${l.status}|${l.orphan ? 1 : 0}|${l.ship ? 1 : 0}|${l.added ? 1 : 0}|${l.moved ? 1 : 0}|${l.hasPhotos ? 1 : 0}|${l.count ?? 1}|${l.selected ? 1 : 0}|${l.far ? 1 : 0}|${l.picked ?? ''}`;
 const grids = new LruCache(400);
 
 /**
@@ -143,7 +159,7 @@ export function pinGrid(look) {
   const key = lookKey(look);
   let out = grids.get(key);
   if (out) return out;
-  const { type, orphan, ship, added, count = 1, selected, far = false, picked = null } = look;
+  const { type, orphan, ship, added, moved, hasPhotos, count = 1, selected, far = false, picked = null } = look;
   const status = STATUS_RING[look.status] ? look.status : 'unchecked';
   const side = far ? PIN_SIDE_FAR : PIN_SIDE;
   out = Array.from({ length: side }, () => Array(side).fill(null));
@@ -171,10 +187,15 @@ export function pinGrid(look) {
     const number = countBadge(count);
     const right = half + (far ? 14 : 21);
     paste(out, number, Math.min(side, right) - number[0].length, half + (far ? 3 : 9));
-  } else if (added || (ship && status !== 'missing')) {
-    const sign = added ? addedBadge : shipBadge;
+  } else if (added || moved || (ship && status !== 'missing')) {
+    // En la esquina cabe una: que tiene barco dice más que el lugar, que ya se ve con su línea.
+    const sign = added ? addedBadge : ship && status !== 'missing' ? shipBadge : movedBadge;
     if (far) paste(out, sign(true), half + 4, half + 4);
     else paste(out, sign(), half + 8, half + 8);
+  }
+  if (hasPhotos) {
+    if (far) paste(out, photoBadge(true), half - 13, half + 4);
+    else paste(out, photoBadge(), half - 21, half + 8);
   }
   if (picked) paintPickTick(out, picked, far);
   grids.set(key, out);
@@ -184,15 +205,16 @@ export function pinGrid(look) {
 /**
  * Cómo se ve un punto del mapa: una estructura o varias en el mismo lugar. Con varias, el filo es el
  * de su estado si todas tienen el mismo; si no, el de sin revisar: ahí todavía hay algo que ver.
- * @param {{ item: { type: string, status: string, orphan?: boolean, ship?: boolean, added?: boolean }, members: { status: string, orphan?: boolean }[] }} object
+ * @param {{ item: { type: string, status: string, orphan?: boolean, ship?: boolean, added?: boolean, moved?: boolean, hasPhotos?: boolean }, members: { status: string, orphan?: boolean, hasPhotos?: boolean }[] }} object
  * @returns {PinLook}
  */
 export function lookOf({ item, members }) {
-  if (members.length < 2) return { type: item.type, status: item.status, orphan: item.orphan, ship: item.ship, added: item.added };
+  if (members.length < 2) return { type: item.type, status: item.status, orphan: item.orphan, ship: item.ship, added: item.added, moved: item.moved, hasPhotos: item.hasPhotos };
   return {
     type: item.type,
     status: members.every((m) => m.status === item.status) ? item.status : 'unchecked',
     orphan: members.some((m) => m.orphan),
+    hasPhotos: members.some((m) => m.hasPhotos),
     count: members.length,
   };
 }

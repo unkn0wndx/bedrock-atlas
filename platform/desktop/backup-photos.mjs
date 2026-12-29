@@ -1,4 +1,4 @@
-// Las fotos de los marcadores en los respaldos (ADR 0036). Van una sola vez cada una en la carpeta «Fotos», junto a
+// Las fotos de los marcadores y las estructuras en los respaldos (ADR 0036). Van una sola vez cada una en la carpeta «Fotos», junto a
 // los respaldos: como nunca cambian, sirven para todos y cada respaldo sigue pesando lo mismo.
 
 import { readdirSync } from 'node:fs';

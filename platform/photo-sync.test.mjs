@@ -106,6 +106,23 @@ test('de una PC a otra y al teléfono, por la misma carpeta; y de vuelta', async
   for (const services of [a, b, mobile]) await services.close();
 });
 
+test('las de una estructura pasan igual, y no se quitan de la carpeta mientras las use', async () => {
+  const { root, shared, sent } = newRoot();
+  const [a, b] = [await desktop(root, 'PC A'), await desktop(root, 'PC B')];
+  for (const services of [a, b]) await services.settings.set({ syncFolder: shared });
+  const world = await a.worlds.add({ name: 'Mundo de prueba', seed: '4242', platform: 'xbox', gameVersion: '26.60' });
+  const photo = await a.photos.save({ bytes: sampleWebp(1, 5000), width: 640, height: 480 });
+  await a.marks.set(world.id, { dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'found', photos: [photo], genVersion: world.genVersion });
+  await a.sync.now();
+  await until(() => sent() === 1, 'no se mandó');
+  await b.sync.now();
+  assert.deepEqual((await b.marks.list(world.id, 'overworld')).map((m) => [m.status, m.photos]), [['found', [photo]]]);
+  await until(async () => (await b.photos.read(photo.id)) !== null, 'no llegó');
+  await b.sync.now();
+  assert.equal(sent(), 1);
+  for (const services of [a, b]) await services.close();
+});
+
 test('de la PC al teléfono por Google Drive, sin pedir la lista por cada foto', async () => {
   const { root } = newRoot();
   const drive = fakeGoogleDrive();

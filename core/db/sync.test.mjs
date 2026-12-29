@@ -63,7 +63,7 @@ test('aplicar un plan conserva las fechas de origen y repetirlo no cambia nada (
   const pc = open('2026-12-22T12:00:00.000Z');
   const phone = open('2026-12-23T08:00:00.000Z');
   const w = pc.repos.worlds.add({ name: 'Mundo de prueba', seed: '-899768065723880815', platform: 'pc', gameVersion: '1.21.132', genVersion: '1.21.60' });
-  pc.repos.marks.set(w.id, { dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'moved', realX: 120, realY: 70, realZ: -190, note: 'Aldea con herrería', genVersion: '1.21.60' });
+  pc.repos.marks.set(w.id, { dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'found', realX: 120, realY: 70, realZ: -190, note: 'Aldea con herrería', genVersion: '1.21.60' });
   const chest = pc.repos.markers.create(w.id, { dim: 'overworld', category: 'storage', name: 'Bodega', x: 10, z: 20, contents: 'Diamantes y hierro' });
 
   const plan = syncInto(phone, pc);

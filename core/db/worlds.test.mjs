@@ -39,7 +39,7 @@ test('agrega un mundo y lo devuelve con estadísticas vacías', () => {
     createdAt: '2026-12-22T12:00:01.000Z',
     updatedAt: '2026-12-22T12:00:01.000Z',
     lastOpenedAt: null,
-    stats: { marks: { unchecked: 0, found: 0, completed: 0, missing: 0, moved: 0, hidden: 0 }, markers: 0 },
+    stats: { marks: { unchecked: 0, found: 0, completed: 0, missing: 0, hidden: 0 }, markers: 0 },
   });
   assert.deepEqual(repos.worlds.get('id-1'), w);
   assert.equal(repos.worlds.get('no-existe'), null);
@@ -134,12 +134,12 @@ test('las estadísticas cuentan marcas por estado y marcadores', () => {
   mark('village', 0, 'found');
   mark('village', 500, 'completed');
   mark('igloo', 0, 'completed');
-  mark('monument', 0, 'moved', { realX: 10, realZ: 20 });
+  mark('monument', 0, 'found', { realX: 10, realZ: 20 });
   repos.markers.create(w.id, { dim: 'nether', category: 'portal', name: 'Portal', x: 1, z: 2 });
   repos.markers.create(other.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 1, z: 2 });
 
   const stats = repos.worlds.get(w.id).stats;
-  assert.deepEqual(stats, { marks: { unchecked: 0, found: 1, completed: 2, missing: 0, moved: 1, hidden: 0 }, markers: 1 });
+  assert.deepEqual(stats, { marks: { unchecked: 0, found: 2, completed: 2, missing: 0, hidden: 0 }, markers: 1 });
   assert.deepEqual(repos.worlds.list().find((x) => x.id === w.id).stats, stats);
   assert.equal(repos.worlds.get(other.id).stats.markers, 1);
 });

@@ -1,5 +1,5 @@
-// Pasar las fotos de los marcadores entre dispositivos (ADR 0036). Qué fotos tiene cada marcador viaja en el
-// archivo de cada dispositivo; aquí van las imágenes: `atlas-photo-<id>.json`, una por archivo. Nunca cambian: se
+// Pasar las fotos de los marcadores (ADR 0036) y de las estructuras (ADR 0042) entre dispositivos. Qué fotos tiene cada
+// uno viaja en el archivo de cada dispositivo; aquí van las imágenes: `atlas-photo-<id>.json`, una por archivo. Nunca cambian: se
 // mandan una vez y se bajan una vez. Lo mismo que los mapas reales (real-map-sync.mjs), pero cada foto es un solo
 // archivo y su id dice si llegó bien.
 //
@@ -29,7 +29,7 @@ const PHOTO_ANY_RE = /^atlas-photo-([0-9a-f]{32})\b/;
  * @typedef {import('./real-map-sync.mjs').MapPlace} FilePlace
  *
  * @typedef {object} PhotoRound
- * @property {() => Promise<Map<string, number>>} wanted   Las fotos que usa algún marcador de aquí, en este momento: id → lo que pesa.
+ * @property {() => Promise<Map<string, number>>} wanted   Las fotos que usa algo de aquí, en este momento: id → lo que pesa.
  * @property {string} deviceId
  * @property {() => void} [onArrived]                      Llegó una foto: ya se puede ver.
  * @property {Array<{ deviceId: string, state: import('./format.mjs').SyncState }>|null} [remotes]
@@ -194,8 +194,9 @@ export function createPhotoSync({ store, now = () => new Date() }) {
 
   /** Borra de allá las que ya no usa nadie. Si no se puede, se intenta en otra vuelta: al usuario no le estorba. */
   async function clean({ place, deviceId }, remotes, wanted, files, going) {
-    if (!place.remove || !everyoneRead(files, remotes, deviceId, place.mayLag, (state) => state.markers.some((m) => m.photosUnread))) return;
-    const used = new Set([...wanted.keys(), ...remotes.flatMap((r) => r.state.markers.flatMap((m) => m.photos.map((p) => p.id)))]);
+    const owners = (state) => [...state.markers, ...state.marks];
+    if (!place.remove || !everyoneRead(files, remotes, deviceId, place.mayLag, (state) => owners(state).some((m) => m.photosUnread))) return;
+    const used = new Set([...wanted.keys(), ...remotes.flatMap((r) => owners(r.state).flatMap((m) => (m.photos ?? []).map((p) => p.id)))]);
     const before = now().getTime() - KEEP_UNUSED_MS;
     try {
       for (const f of files) {
@@ -261,5 +262,5 @@ export function createPhotoSync({ store, now = () => new Date() }) {
 
 function messageFor(error) {
   if (error?.code === 'FULL') return t('No hay espacio en tu Google Drive para las fotos. Libera espacio y se mandan solas.');
-  return folderErrorMessage(error, t('No se pudieron pasar las fotos de tus marcadores.'));
+  return folderErrorMessage(error, t('No se pudieron pasar tus fotos.'));
 }

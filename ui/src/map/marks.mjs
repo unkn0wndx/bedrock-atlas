@@ -34,10 +34,11 @@ export function indexMarks(marks) {
  * @property {number} x               Donde se dibuja: la posición real, si la corregiste.
  * @property {number} z
  * @property {import('../../../core/api/contract.mjs').StructureStatus} status
- * @property {boolean} moved          Se sabe dónde está de verdad y no es donde se predijo. No depende
- *   del estado: una estructura corregida se puede completar.
+ * @property {boolean} moved          Se sabe dónde está de verdad y no es donde se predijo (isMoved). No es un
+ *   estado: una estructura movida puede estar encontrada o completada (ADR 0041).
  * @property {boolean} added          La agregaste tú: el motor no la encontró. Nunca va como `moved`
  *   ni como huérfana: su lugar es el que tú dijiste.
+ * @property {boolean} hasPhotos      Le pusiste al menos una foto.
  * @property {boolean} orphan
  * @property {boolean} [predicted]   Se comprobó que el mapa la predice ahí. Sin esto puede ser
  *   huérfana aunque `orphan` sea false: el motor tarda en revisar las marcas.
@@ -45,13 +46,16 @@ export function indexMarks(marks) {
  * @property {true} [ship]           Una ciudad del End con barco, según el cálculo.
  */
 
+const hasRealPlace = (mark) => Number.isFinite(mark?.realX) && Number.isFinite(mark?.realZ);
+
+/** ¿La marca dice que está en otro lugar? Una que agregaste no: su lugar es el que tú dijiste. */
+export const isMoved = (mark) => hasRealPlace(mark) && !mark.added && (mark.realX !== mark.predX || mark.realZ !== mark.predZ);
+
 /** @returns {StructureItem} */
 export function toItem(type, predX, predZ, mark, orphan = false) {
-  const status = mark?.status ?? 'unchecked';
   const added = mark?.added === true;
-  const real = Number.isFinite(mark?.realX) && Number.isFinite(mark?.realZ);
-  const moved = !added && real && (status === 'moved' || mark.realX !== predX || mark.realZ !== predZ);
-  const useReal = moved || (added && real);
+  const moved = isMoved(mark);
+  const useReal = moved || (added && hasRealPlace(mark));
   return {
     key: markKey(type, predX, predZ),
     type,
@@ -59,9 +63,10 @@ export function toItem(type, predX, predZ, mark, orphan = false) {
     predZ,
     x: useReal ? mark.realX : predX,
     z: useReal ? mark.realZ : predZ,
-    status,
+    status: mark?.status ?? 'unchecked',
     moved,
     added,
+    hasPhotos: Boolean(mark?.photos?.length),
     orphan: orphan && !added,
     mark: mark ?? null,
   };
@@ -103,7 +108,7 @@ export function buildItems({ predictions, marks, orphanKeys, predictedTypes, mar
  * @param {StructureItem[]} items
  */
 export function progressOf(items, rect) {
-  const counts = { unchecked: 0, found: 0, completed: 0, missing: 0, moved: 0 };
+  const counts = { unchecked: 0, found: 0, completed: 0, missing: 0 };
   let total = 0;
   for (const it of items) {
     if (it.orphan || it.status === 'hidden') continue;
@@ -124,13 +129,13 @@ export function orphanMarks(marks, orphanKeys) {
 }
 
 /**
- * Lo que se manda a window.atlas.marks.set para guardar un cambio.
+ * Lo que se manda a window.atlas.marks.set para guardar un cambio. Las fotos van solo si cambian.
  * La generación es la del mundo, salvo en una huérfana, que conserva la suya
  * (fue la versión con la que se hizo esa predicción). Mientras no se sabe si lo es, también.
  */
 export function markPayload(item, patch, { dim, genVersion }) {
   const prev = item.mark ?? {};
-  const next = {
+  return {
     dim,
     type: item.type,
     predX: item.predX,
@@ -143,12 +148,6 @@ export function markPayload(item, patch, { dim, genVersion }) {
     genVersion: item.predicted ? genVersion : prev.genVersion ?? genVersion,
     ...patch,
   };
-  // Al pasar a "Movida" sin coordenadas, se parte de la posición predicha (como en el diseño).
-  if (next.status === 'moved') {
-    if (next.realX == null) next.realX = item.predX;
-    if (next.realZ == null) next.realZ = item.predZ;
-  }
-  return next;
 }
 
 /** Texto para copiar: "x y z" listo para /tp. Sin Y conocida se usa "~". */

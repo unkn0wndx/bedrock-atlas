@@ -4,6 +4,7 @@
 
 import { planTravel } from '../../../../core/tools/index.mjs';
 import { daysBetween, formatDate } from '../../components/format.js';
+import { isMoved } from '../../map/marks.mjs';
 import { formatBlocks } from '../../map/measure.mjs';
 import { typeInfo } from '../../map/structure-types.mjs';
 import { markerName } from '../../map/tool-text.js';
@@ -79,12 +80,12 @@ function markText(m) {
       return t('Encontraste {what}', { what });
     case 'missing':
       return t('Buscaste {what} y no estaba', { what });
-    case 'moved':
-      return t('Corregiste dónde está {what}', { what });
     case 'hidden':
       return t('Ocultaste {what}', { what });
     default:
       if (m.added) return t('Agregaste {what}', { what });
+      if (isMoved(m)) return t('Corregiste dónde está {what}', { what });
+      if (m.photos?.length) return t('Le pusiste una foto a {what}', { what });
       return m.note?.trim() ? t('Anotaste algo de {what}', { what }) : null;
   }
 }

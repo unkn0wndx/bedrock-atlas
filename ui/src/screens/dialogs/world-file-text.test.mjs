@@ -23,7 +23,7 @@ test('dice lo que trae un archivo', () => {
   assert.equal(countsInWords({ marks: 0, markers: 3, snapshots: 0 }), '3 marcadores');
   assert.equal(countsInWords({ marks: 1, markers: 0 }), '1 estructura anotada');
   assert.equal(countsInWords({ marks: 0, markers: 0, snapshots: 0 }), null);
-  assert.equal(worldFileContents({ marks: 0, markers: 2, snapshots: 1, photos: 3 }), '2 marcadores · 3 fotos de marcadores · 1 foto del mapa');
+  assert.equal(worldFileContents({ marks: 0, markers: 2, snapshots: 1, photos: 3 }), '2 marcadores · 3 fotos de lugares · 1 foto del mapa');
 });
 
 test('las fotos que irían en un archivo: cada una cuenta una vez, y pesa lo que ocupa como texto', () => {

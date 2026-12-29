@@ -1,5 +1,5 @@
 // Exportar un mundo a un archivo .atlas.json: elegir dónde guardarlo, escribirlo y decir dónde quedó.
-// Si sus marcadores tienen fotos, antes se pregunta si van en el archivo: pesan mucho más que lo demás.
+// Si sus marcadores o estructuras tienen fotos, antes se pregunta si van en el archivo: pesan mucho más que lo demás.
 // Lo usan Mis mundos (cada tarjeta) y Respaldos (el mundo actual) con `useWorldExport()`.
 
 import { useId, useState } from 'react';
@@ -13,10 +13,10 @@ import { WORLD_FILE_FILTERS, exportFileName, photosToExport, splitPath, worldFil
 import { DIMENSIONS } from '../../../../core/api/contract.mjs';
 import { t, tn } from '../../../../core/i18n/index.mjs';
 
-/** Lo anotado en un mundo en este momento, para saber después qué cambió desde la copia. */
-async function printOf(worldId) {
+/** Lo anotado en un mundo en este momento. */
+async function notesOf(worldId) {
   const [markers, ...marks] = await Promise.all([atlas.markers.list(worldId), ...DIMENSIONS.map((dim) => atlas.marks.list(worldId, dim))]);
-  return worldPrint({ marks: marks.flat(), markers });
+  return { marks: marks.flat(), markers };
 }
 
 /**
@@ -34,12 +34,13 @@ export function useWorldExport({ onDelivered } = {}) {
   const { fileDialogs } = useCapabilities();
   const [exportingId, setExportingId] = useState(null);
   const [outcome, setOutcome] = useState(null); // { world, result } | { world, error }
-  const [asking, setAsking] = useState(null); // { world, count, sizeBytes }: ¿van las fotos de sus marcadores?
+  const [asking, setAsking] = useState(null); // { world, count, sizeBytes }: ¿van sus fotos?
 
   async function exportWorld(world) {
     if (!world || exportingId) return;
     setOutcome(null);
-    const photos = photosToExport(await atlas.markers.list(world.id).catch(() => [])); // si no se pueden leer, lo dice al exportar
+    const { marks, markers } = await notesOf(world.id).catch(() => ({ marks: [], markers: [] })); // si no se pueden leer, lo dice al exportar
+    const photos = photosToExport([...markers, ...marks]);
     if (photos.count) setAsking({ world, ...photos });
     else await write(world);
   }
@@ -55,7 +56,7 @@ export function useWorldExport({ onDelivered } = {}) {
       });
       if (!path) return; // canceló el diálogo del sistema
       // Antes de armar el archivo: lo que se anote desde aquí cuenta como cambio. Solo le sirve a la web.
-      const copied = fileDialogs ? null : await printOf(world.id);
+      const copied = fileDialogs ? null : worldPrint(await notesOf(world.id));
       const result = await atlas.worlds.export(world.id, path, options);
       setOutcome({ world, result, startedAt, copied });
     } catch (err) {
@@ -118,7 +119,7 @@ export default function ExportWorldDialog({ outcome, onClose, onRetry, onDeliver
   );
 }
 
-/** Antes de exportar un mundo con fotos en sus marcadores. */
+/** Antes de exportar un mundo con fotos en sus marcadores o estructuras. */
 function PhotosDialog({ asking, onExport, onClose }) {
   const [include, setInclude] = useState(true);
   const hintId = useId();
@@ -127,7 +128,7 @@ function PhotosDialog({ asking, onExport, onClose }) {
     <Modal open onClose={onClose} showClose title={t('Exportar mundo')} lead={t('Se guarda {name} con todo lo que anotaste en él.', { name: asking.world.name })} initialFocus=".btn-primary">
       <label className="export-photos">
         <input type="checkbox" checked={include} onChange={(e) => setInclude(e.target.checked)} aria-describedby={hintId} />
-        <span className="strong">{t('Incluir las fotos de los marcadores')}</span>
+        <span className="strong">{t('Incluir las fotos de los marcadores y las estructuras')}</span>
       </label>
       <p id={hintId} className="small muted">
         {include

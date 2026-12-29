@@ -3,6 +3,7 @@
 import { createMarkRepository } from './marks.mjs';
 import { createMarkerRepository } from './markers.mjs';
 import { createMetaRepository } from './meta.mjs';
+import { photosIn } from './photos.mjs';
 import { createSearchRepository } from './search.mjs';
 import { createSettingsRepository } from './settings.mjs';
 import { createSnapshotRepository } from './snapshots.mjs';
@@ -46,6 +47,8 @@ export function createRepositories(db, { now = () => new Date(), newId = () => g
     meta: createMetaRepository(q),
     transfer: createTransferRepository(q, db, ctx, worlds),
     sync: createSyncRepository(q, db, ctx),
+    /** Las fotos que usa algún marcador o estructura, de cualquier mundo: id → lo que pesa. */
+    usedPhotos: () => photosIn({ prepare: q }),
   };
 }
 

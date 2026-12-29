@@ -13,7 +13,7 @@ import { MOBILE_CAPABILITIES, WEB_CAPABILITIES } from '../../../core/api/capabil
 import { STRUCTURE_STATUS } from '../../../core/api/contract.mjs';
 import { backupDeviceTag, backupsToRotate, compareNewestFirst, formatBackupName, isOwnBackup, parseBackupName } from '../../../core/backup/index.mjs';
 import { parseMarker, parseMarkerIds, parseMarkerPatch, parseMarkers } from '../../../core/db/markers.mjs';
-import { markKey, mergeMark, parseMarkBatch } from '../../../core/db/marks.mjs';
+import { markKey, mergeMark, parseMarkBatch, photosChangedAt } from '../../../core/db/marks.mjs';
 import { createPhotos } from '../../../core/db/photos.mjs';
 import { searchTerms, shorten } from '../../../core/db/search.mjs';
 import { DEFAULT_SETTINGS, parseSettings } from '../../../core/db/settings.mjs';
@@ -130,13 +130,13 @@ export function createMockAtlas(options = {}) {
 
   /** Los mapas reales que hay «en este dispositivo»: id → índice. */
   const realMaps = new Map();
-  /** Las fotos de los marcadores (ADR 0036), con lo mismo que las demás. Entre dos API en memoria no viajan. */
+  /** Las fotos de los marcadores (ADR 0036) y de las estructuras (ADR 0042), con lo mismo que las demás. Entre dos API en memoria no viajan. */
   const meta = new Map();
   const photos = createPhotos({
     store: createMemoryPhotoStore(),
     repos: () => /** @type {any} */ ({
       meta: { get: (key) => meta.get(key) ?? null, set: (key, value) => void meta.set(key, value) },
-      markers: { usedPhotos: () => new Map(state.markers.flatMap((m) => (m.photos ?? []).map((p) => [p.id, p.sizeBytes]))) },
+      usedPhotos: () => new Map([...state.markers, ...state.marks].flatMap((m) => (m.photos ?? []).map((p) => [p.id, p.sizeBytes]))),
     }),
     exclusive: (fn) => fn(),
     now,
@@ -172,8 +172,8 @@ export function createMockAtlas(options = {}) {
   }
 
   function publicMark(m) {
-    const { worldId, ...rest } = m;
-    return clone({ ...rest, added: Boolean(m.added) });
+    const { worldId, photosAt, ...rest } = m; // esa fecha es solo de la sincronización
+    return clone({ ...rest, added: Boolean(m.added), photos: m.photos ?? [] });
   }
 
   function publicMarker({ photosAt, ...m }) {
@@ -186,7 +186,9 @@ export function createMockAtlas(options = {}) {
     const i = state.marks.findIndex((m) => sameMark(m, worldId, key));
     const previous = state.marks[i] ?? null;
     const tomb = state.deleted.marks.find((m) => sameMark(m, worldId, key));
-    const mark = { worldId, ...mergeMark(input, previous), updatedAt: nowIso(previous?.updatedAt, tomb?.deletedAt) };
+    const merged = mergeMark(input, previous);
+    const photosAt = photosChangedAt(merged, previous, tomb?.deletedAt, nowIso) ?? previous?.photosAt ?? null;
+    const mark = { worldId, ...merged, photosAt, updatedAt: nowIso(previous?.updatedAt, tomb?.deletedAt) };
     if (previous) state.marks[i] = mark;
     else state.marks.push(mark);
     state.deleted.marks = state.deleted.marks.filter((m) => m !== tomb);
@@ -525,13 +527,14 @@ export function createMockAtlas(options = {}) {
         if (typeof filePath !== 'string' || !filePath.trim()) throw new Error('Falta dónde guardar el archivo.');
         const path = withWorldFileExtension(filePath.trim());
         const markers = state.markers.filter((m) => m.worldId === id);
+        const marks = state.marks.filter((m) => m.worldId === id);
         const file = buildWorldFile({
           appVersion: options.version ?? '0.1.0',
           exportedAt: nowIso(),
           world: w,
-          marks: state.marks.filter((m) => m.worldId === id).map(publicMark),
+          marks,
           markers,
-          photos: withPhotos ? await photos.collect(markers) : null,
+          photos: withPhotos ? await photos.collect([...markers, ...marks]) : null,
           snapshots: state.snapshots.filter((s) => s.worldId === id),
         });
         const text = serializeWorldFile(file);
@@ -607,6 +610,7 @@ export function createMockAtlas(options = {}) {
         };
         for (const m of plan.marks.insert) next.marks.push({ worldId, ...comeBack(next.deleted.marks, sameMarkOf(m), m) });
         for (const m of plan.marks.update) next.marks[next.marks.findIndex(sameMarkOf(m))] = { worldId, ...m };
+        for (const m of plan.marks.photos) next.marks = next.marks.map((x) => (sameMarkOf(m)(x) ? { ...x, photos: m.photos, photosAt: m.photosAt } : x));
         for (const m of plan.markers.insert) next.markers.push({ ...comeBack(next.deleted.markers, (t) => t.id === m.id, m), worldId });
         for (const m of plan.markers.update) {
           const i = next.markers.findIndex((x) => x.id === m.id);
@@ -619,7 +623,7 @@ export function createMockAtlas(options = {}) {
           world: withStats(target),
           mode,
           added: { marks: plan.marks.insert.filter(isAnnotatedMark).length, markers: plan.markers.insert.length, snapshots: plan.snapshots.insert.length },
-          updated: { marks: plan.marks.update.length, markers: plan.markers.update.length + new Set([...plan.markers.photos, ...plan.markers.areas].map((m) => m.id)).size },
+          updated: { marks: plan.marks.update.length + plan.marks.photos.length, markers: plan.markers.update.length + new Set([...plan.markers.photos, ...plan.markers.areas].map((m) => m.id)).size },
           safetyBackupId: safety.id,
         };
       },
@@ -1121,7 +1125,7 @@ function sampleState(base) {
     mark(P, '1.21.60', 'igloo', -296, -280, 'missing'),
     mark(P, '1.21.60', 'ruined_portal', -888, 168, 'completed'),
     mark(P, '1.21.60', 'trial_chambers', -1048, -744, 'found', { realY: -20 }),
-    mark(P, '1.21.60', 'shipwreck', -1112, -344, 'moved', { realX: -1098, realY: 62, realZ: -351, note: 'Está unos bloques más al este.' }),
+    mark(P, '1.21.60', 'shipwreck', -1112, -344, 'found', { realX: -1098, realY: 62, realZ: -351, note: 'Está unos bloques más al este.' }),
     mark(P, '1.21.60', 'village', 232, -1016),
     mark(P, '1.21.60', 'village', -1464, 760),
     mark(P, '1.21.60', 'igloo', -280, -776),

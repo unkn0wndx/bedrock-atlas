@@ -26,7 +26,7 @@ function countParts(counts) {
   const parts = [];
   if (counts?.marks) parts.push(tn(counts.marks, '{n} estructura anotada', '{n} estructuras anotadas'));
   if (counts?.markers) parts.push(tn(counts.markers, '{n} marcador', '{n} marcadores'));
-  if (counts?.photos) parts.push(tn(counts.photos, '{n} foto de marcador', '{n} fotos de marcadores'));
+  if (counts?.photos) parts.push(tn(counts.photos, '{n} foto de un lugar', '{n} fotos de lugares'));
   if (counts?.snapshots) parts.push(tn(counts.snapshots, '{n} foto del mapa', '{n} fotos del mapa'));
   return parts;
 }
@@ -45,11 +45,11 @@ export function countsInWords(counts) {
 }
 
 /**
- * Las fotos distintas de unos marcadores: cuántas son y cuánto pesan dentro de un archivo exportado, donde van
+ * Las fotos distintas de unos marcadores y estructuras: cuántas son y cuánto pesan dentro de un archivo exportado, donde van
  * como texto y ocupan un tercio más.
- * @param {Array<{ photos?: import('../../../../core/api/contract.mjs').MarkerPhoto[] }>} markers
+ * @param {Array<{ photos?: import('../../../../core/api/contract.mjs').MarkerPhoto[] }>} owners
  */
-export function photosToExport(markers) {
-  const sizes = new Map(markers.flatMap((m) => m.photos ?? []).map((p) => [p.id, p.sizeBytes]));
+export function photosToExport(owners) {
+  const sizes = new Map(owners.flatMap((m) => m.photos ?? []).map((p) => [p.id, p.sizeBytes]));
   return { count: sizes.size, sizeBytes: Math.ceil(([...sizes.values()].reduce((sum, n) => sum + n, 0) * 4) / 3) };
 }

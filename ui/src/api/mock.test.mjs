@@ -86,7 +86,7 @@ test('worlds.add valida la seed como entero de 64 bits y la guarda como texto', 
   assert.equal(w.seed, '-9223372036854775808');
   assert.equal(typeof w.seed, 'string');
   assert.equal(w.genVersion, '26.60');
-  assert.deepEqual(w.stats, { marks: { unchecked: 0, found: 0, completed: 0, missing: 0, moved: 0, hidden: 0 }, markers: 0 });
+  assert.deepEqual(w.stats, { marks: { unchecked: 0, found: 0, completed: 0, missing: 0, hidden: 0 }, markers: 0 });
 
   const normalized = await atlas.worlds.add({ name: 'B', seed: '-0012', platform: 'xbox', gameVersion: '1.21.132' });
   assert.equal(normalized.seed, '-12');
@@ -181,15 +181,15 @@ test('marks.set reemplaza por (dim, tipo, x, z) y marks.clear vuelve a sin revis
   const w = await atlas.worlds.add({ name: 'M', seed: '1', platform: 'pc', gameVersion: '26.60' });
   const key = { dim: 'overworld', type: 'village', predX: 100, predZ: -200 };
   await atlas.marks.set(w.id, { ...key, status: 'found', genVersion: '26.60' });
-  const moved = await atlas.marks.set(w.id, { ...key, status: 'moved', realX: 110, realY: 70, realZ: -190, note: 'Aquí', genVersion: '26.60' });
-  assert.equal(moved.status, 'moved');
+  const moved = await atlas.marks.set(w.id, { ...key, status: 'found', realX: 110, realY: 70, realZ: -190, note: 'Aquí', genVersion: '26.60' });
+  assert.equal(moved.status, 'found');
   assert.equal(moved.realX, 110);
   assert.equal(moved.worldId, undefined, 'StructureMark no lleva worldId');
 
   let list = await atlas.marks.list(w.id, 'overworld');
   assert.equal(list.length, 1);
   assert.equal((await atlas.marks.list(w.id, 'nether')).length, 0);
-  assert.equal((await atlas.worlds.get(w.id)).stats.marks.moved, 1);
+  assert.equal((await atlas.worlds.get(w.id)).stats.marks.found, 1);
 
   await assert.rejects(atlas.marks.set(w.id, { ...key, status: 'perdida', genVersion: '26.60' }), /Estado/);
   await assert.rejects(atlas.marks.list(w.id, 'cielo'), /Dimensión/);

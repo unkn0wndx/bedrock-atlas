@@ -39,7 +39,7 @@ async function setup() {
 
 async function fillWorld(services, extra = {}) {
   const w = await services.worlds.add({ name: 'Mundo de prueba', seed: '-899768065723880815', platform: 'pc', gameVersion: '1.21.132', ...extra });
-  await services.marks.set(w.id, { dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'moved', realX: 120, realY: 70, realZ: -190, note: 'Aldea con herrería', genVersion: '1.21.60' });
+  await services.marks.set(w.id, { dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'found', realX: 120, realY: 70, realZ: -190, note: 'Aldea con herrería', genVersion: '1.21.60' });
   await services.marks.set(w.id, { dim: 'nether', type: 'fortress', predX: 0, predZ: 16, status: 'completed', genVersion: '1.21.60' });
   const base = await services.markers.create(w.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 0, y: 64, z: 0 });
   const chest = await services.markers.create(w.id, { dim: 'overworld', category: 'storage', name: 'Bodega', x: 10, z: 20, contents: 'Diamantes y hierro' });
@@ -133,7 +133,7 @@ test('importar como nuevo en otra PC trae todo y antes hace un respaldo pre-impo
   assert.equal(result.world.seed, '-899768065723880815');
   assert.equal(result.world.genVersion, '1.21.60');
   assert.equal(result.world.sourceFolder, null);
-  assert.deepEqual(result.world.stats, { marks: { unchecked: 0, found: 0, completed: 1, missing: 0, moved: 1, hidden: 0 }, markers: 2 });
+  assert.deepEqual(result.world.stats, { marks: { unchecked: 0, found: 1, completed: 1, missing: 0, hidden: 0 }, markers: 2 });
   structuredClone(result);
 
   // El respaldo de antes de importar está en la lista y tiene la base como estaba (vacía).
@@ -143,7 +143,7 @@ test('importar como nuevo en otra PC trae todo y antes hace un respaldo pre-impo
   assert.deepEqual(pre.summary, { worlds: 0, markers: 0, marks: 0, snapshots: 0 });
 
   const [moved] = await other.services.marks.list(result.world.id, 'overworld');
-  assert.deepEqual([moved.status, moved.realX, moved.realY, moved.realZ, moved.note], ['moved', 120, 70, -190, 'Aldea con herrería']);
+  assert.deepEqual([moved.status, moved.realX, moved.realY, moved.realZ, moved.note], ['found', 120, 70, -190, 'Aldea con herrería']);
   assert.ok(await other.services.markers.list(result.world.id).then((l) => l.some((m) => m.id === chest.id)));
   const [snap] = await other.services.snapshots.list(result.world.id);
   assert.deepEqual([...(await other.services.snapshots.read(snap.id))], [...PNG]);
@@ -203,7 +203,7 @@ test('unir se queda con lo más reciente, agrega lo que falta, nunca borra y rep
   const names = (await pc.services.markers.list(world.id)).map((m) => m.name).sort();
   assert.deepEqual(names, ['Bodega', 'Casa grande', 'Portal']);
   const marks = await Promise.all(['overworld', 'nether', 'end'].map((d) => pc.services.marks.list(world.id, d)));
-  assert.deepEqual(marks.flat().map((m) => `${m.type}:${m.status}`).sort(), ['end_city:found', 'fortress:missing', 'igloo:found', 'village:moved']);
+  assert.deepEqual(marks.flat().map((m) => `${m.type}:${m.status}`).sort(), ['end_city:found', 'fortress:missing', 'igloo:found', 'village:found']);
   const kept = await pc.services.worlds.get(world.id);
   assert.deepEqual([kept.name, kept.genVersion], ['Mundo de prueba', '1.21.60']);
 

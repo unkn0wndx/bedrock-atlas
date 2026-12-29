@@ -156,7 +156,7 @@ const FIELDS = {
   world: ['createdAt', 'gameVersion', 'genVersion', 'id', 'isCustomMap', 'lastOpenedAt', 'name', 'platform', 'realMap', 'seed', 'sourceFolder', 'stats', 'updatedAt'],
   worldRealMap: ['id', 'name', 'parts', 'readAt', 'sizeBytes'],
   realMapInfo: ['bounds', 'chunks', 'custom', 'gameVersion', 'id', 'name', 'parts', 'readAt', 'seed', 'sizeBytes'],
-  mark: ['added', 'dim', 'genVersion', 'note', 'predX', 'predZ', 'realX', 'realY', 'realZ', 'status', 'type', 'updatedAt'],
+  mark: ['added', 'dim', 'genVersion', 'note', 'photos', 'predX', 'predZ', 'realX', 'realY', 'realZ', 'status', 'type', 'updatedAt'],
   marker: ['area', 'category', 'color', 'contents', 'createdAt', 'dim', 'hidden', 'icon', 'id', 'name', 'note', 'photos', 'updatedAt', 'worldId', 'x', 'y', 'z'],
   photo: ['height', 'id', 'sizeBytes', 'width'],
   foundMarker: ['area', 'category', 'color', 'dim', 'icon', 'kind', 'markerId', 'snippet', 'title', 'x', 'z'],
@@ -201,7 +201,7 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
           isCustomMap: false,
           realMap: null,
           lastOpenedAt: null,
-          stats: { marks: { unchecked: 0, found: 0, completed: 0, missing: 0, moved: 0, hidden: 0 }, markers: 0 },
+          stats: { marks: { unchecked: 0, found: 0, completed: 0, missing: 0, hidden: 0 }, markers: 0 },
         },
       );
       const newest = (await atlas.app.info()).newestGenVersion;
@@ -297,15 +297,15 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
     test('marks.set conserva la nota y la posición real que no vienen; null las borra', async () => {
       const { atlas, world } = await setup();
       const set = (data) => atlas.marks.set(world.id, { ...VILLAGE, genVersion: GEN, ...data });
-      const first = await set({ status: 'moved', realX: 140, realY: 70, realZ: -260, note: '  Con herrero ' });
+      const first = await set({ status: 'found', realX: 140, realY: 70, realZ: -260, note: '  Con herrero ' });
       assertFields(first, 'mark');
-      assert.deepEqual({ ...first, updatedAt: '' }, { ...VILLAGE, status: 'moved', realX: 140, realY: 70, realZ: -260, note: 'Con herrero', added: false, genVersion: GEN, updatedAt: '' });
+      assert.deepEqual({ ...first, updatedAt: '' }, { ...VILLAGE, status: 'found', realX: 140, realY: 70, realZ: -260, note: 'Con herrero', added: false, photos: [], genVersion: GEN, updatedAt: '' });
 
       const done = await set({ status: 'completed' });
       assert.deepEqual({ ...done, updatedAt: '' }, { ...first, status: 'completed', updatedAt: '' });
       assert.ok(done.updatedAt > first.updatedAt);
       assert.deepEqual(await set({ status: 'completed', note: undefined, realX: undefined }).then((m) => [m.note, m.realX]), ['Con herrero', 140]);
-      assert.equal((await set({ status: 'moved' })).realX, 140, 'movida, con la posición que ya tenía');
+      assert.equal((await set({ status: 'found' })).realX, 140, 'sigue donde dijiste con cualquier estado');
 
       const cleared = await set({ status: 'found', realX: null, realY: null, realZ: null, note: null });
       assert.deepEqual([cleared.realX, cleared.realY, cleared.realZ, cleared.note], [null, null, null, null]);
@@ -334,7 +334,7 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       const place = (predX, data) => ({ ...VILLAGE, predX, genVersion: GEN, ...data });
       const all = () => atlas.marks.list(world.id, 'overworld');
       const plain = (list) => list.map(({ updatedAt, ...m }) => m);
-      await atlas.marks.set(world.id, place(1, { status: 'moved', realX: 5, realZ: 6, note: 'Al norte' }));
+      await atlas.marks.set(world.id, place(1, { status: 'found', realX: 5, realZ: 6, note: 'Al norte' }));
       const before = plain(await all());
 
       const done = await atlas.marks.setMany(world.id, [place(2, { status: 'found' }), place(1, { status: 'completed' })]);
@@ -372,8 +372,9 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       const { atlas, world } = await setup();
       const good = { ...VILLAGE, status: 'found', genVersion: GEN };
       for (const bad of [
-        { status: 'moved' },
-        { status: 'moved', realX: 1 },
+        { status: 'moved', realX: 1, realZ: 2 },
+        { photos: [{ id: 'x' }] },
+        { photos: 'una' },
         { status: 'perdida' },
         { dim: 'cielo' },
         { type: '' },
@@ -485,6 +486,22 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       await assert.rejects(atlas.markers.update(m.id, { photos: [{ ...a, id: 'x' }] }), /no son válidos/);
       assert.deepEqual((await atlas.markers.update(m.id, { photos: [] })).photos, []);
       assert.deepEqual(await atlas.photos.read(c.id), sampleWebp(3), 'quitarla no la borra todavía: «Deshacer»');
+    });
+
+    test('las fotos de una estructura: son opcionales y sobreviven a cambiarle el estado', async () => {
+      const { atlas, world } = await setup();
+      const save = (seed) => atlas.photos.save({ bytes: sampleWebp(seed), width: 2560, height: 1440 });
+      const [a, b, c, d] = [await save(1), await save(2), await save(3), await save(4)];
+      const set = (data) => atlas.marks.set(world.id, { ...VILLAGE, status: 'found', genVersion: GEN, ...data });
+      assert.deepEqual((await set({})).photos, []);
+      const m = await set({ photos: [a, b] });
+      assertFields(m, 'mark');
+      assert.deepEqual([m.photos, (await atlas.marks.list(world.id, 'overworld'))[0].photos], [[a, b], [a, b]]);
+      assert.deepEqual((await set({ status: 'completed' })).photos, [a, b]);
+      assert.deepEqual((await atlas.marks.setMany(world.id, [{ ...VILLAGE, status: 'missing', genVersion: GEN }]))[0].photos, [a, b]);
+      await assert.rejects(set({ photos: [a, b, c, d] }), /hasta 3 fotos/);
+      assert.deepEqual((await set({ photos: [] })).photos, []);
+      assert.deepEqual(await atlas.photos.read(a.id), sampleWebp(1), 'quitarla no la borra todavía: «Deshacer»');
     });
 
     test('markers.createMany, updateMany y removeMany: todos o ninguno', async () => {
@@ -658,14 +675,14 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
       const exportTo = impl.exportTo ?? (async () => join(tmpRoot(), 'mundo'));
       test('exportar un mundo y traerlo de vuelta', async () => {
         const { atlas, world } = await setup();
-        await atlas.marks.set(world.id, { ...VILLAGE, status: 'found', note: 'Con herrero', genVersion: GEN });
-        const photo = await atlas.photos.save({ bytes: sampleWebp(), width: 640, height: 480 });
+        const [photo, ofMark] = [await atlas.photos.save({ bytes: sampleWebp(), width: 640, height: 480 }), await atlas.photos.save({ bytes: sampleWebp(8), width: 640, height: 480 })];
+        await atlas.marks.set(world.id, { ...VILLAGE, status: 'found', note: 'Con herrero', photos: [ofMark], genVersion: GEN });
         await atlas.markers.create(world.id, { dim: 'overworld', category: 'base', name: 'Casa', x: 0, z: 0, photos: [photo], area: { shape: 'circle', r: 40 } });
         const { file: exported, counts } = await atlas.worlds.export(world.id, await exportTo(atlas));
         assert.match(exported, /mundo\.atlas\.json$/);
         const file = impl.carry ? await impl.carry(atlas, exported) : exported;
         const { photos, ...added } = counts;
-        assert.deepEqual([added, photos], [{ marks: 1, markers: 1, snapshots: 0 }, 1]);
+        assert.deepEqual([added, photos], [{ marks: 1, markers: 1, snapshots: 0 }, 2]);
         const preview = await atlas.worlds.previewImport(file);
         assert.deepEqual([preview.world.name, preview.counts, preview.sameSeed], [world.name, counts, [{ id: world.id, name: world.name }]]);
         const made = await atlas.worlds.import(file, { mode: 'new' });
@@ -673,6 +690,7 @@ for (const [name, impl] of Object.entries(IMPLEMENTATIONS)) {
         assert.deepEqual([made.mode, made.added, made.updated], ['new', added, { marks: 0, markers: 0 }]);
         const [copy] = await atlas.markers.list(made.world.id);
         assert.deepEqual([copy.photos, copy.area], [[photo], { shape: 'circle', r: 40 }]);
+        assert.deepEqual((await atlas.marks.list(made.world.id, 'overworld'))[0].photos, [ofMark]);
         const merged = await atlas.worlds.import(file, { mode: 'merge', targetWorldId: world.id });
         assert.deepEqual([merged.added, merged.updated], [{ marks: 0, markers: 0, snapshots: 0 }, { marks: 0, markers: 0 }]);
         if (impl.withUnreadableBackup) assert.deepEqual((await atlas.backups.list()).map((b) => b.kind), ['pre-import', 'pre-import']);

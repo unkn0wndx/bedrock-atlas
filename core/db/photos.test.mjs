@@ -1,4 +1,4 @@
-// Las fotos de los marcadores: la lista en la base, los archivos, el .atlas.json y la limpieza (ADR 0036).
+// Las fotos de los marcadores y de las estructuras: la lista en la base, los archivos, el .atlas.json y la limpieza (ADR 0036 y 0042).
 
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -13,6 +13,7 @@ import { importWorldFile, worldFileText } from './world-files.mjs';
 const DAY = 24 * 3600_000;
 const ABOUT = { appVersion: '0.1.0', exportedAt: '2026-12-27T12:00:00.000Z' };
 const SPOT = { dim: 'overworld', category: 'base', name: 'Casa', x: 1, z: 2 };
+const VILLAGE = { dim: 'overworld', type: 'village', predX: 96, predZ: -208, status: 'found', genVersion: '26.60' };
 
 function setup() {
   const db = new DatabaseSync(':memory:', { enableForeignKeyConstraints: true });
@@ -73,6 +74,30 @@ test('un marcador lleva hasta 3 fotos, con su propia fecha', async () => {
   assert.deepEqual([row(m.id).photos, row(m.id).photos_at > first], [null, true], 'quitarlas también tiene fecha');
 });
 
+test('una estructura también lleva hasta 3 fotos, con su propia fecha', async () => {
+  const { db, repos, world, save } = setup();
+  const [a, b, c, d] = [await save(1), await save(2), await save(3), await save(4)];
+  const set = (data) => repos.marks.set(world.id, { ...VILLAGE, ...data });
+  const at = () => db.prepare('SELECT photos_at FROM structure_mark').get().photos_at;
+  assert.deepEqual([set({}).photos, at()], [[], null], 'no son obligatorias');
+
+  assert.deepEqual(set({ photos: [a, b] }).photos, [a, b]);
+  const first = at();
+  assert.deepEqual(set({ status: 'completed', note: 'Con herrero' }).photos, [a, b], 'cambiar otra cosa las deja');
+  set({ photos: [a, b] });
+  assert.equal(at(), first, 'con las mismas fotos, su fecha no cambia');
+  assert.throws(() => set({ photos: [a, b, c, d] }), /hasta 3 fotos/);
+  assert.throws(() => set({ photos: [{ id: 'x' }] }), /no son válidos/);
+  assert.deepEqual(set({ photos: [] }).photos, []);
+  assert.ok(at() > first, 'quitarlas también tiene fecha');
+
+  // Se quita con sus fotos y se marca otra vez: que no tiene es de ahora, para que otro dispositivo no las regrese.
+  set({ photos: [a] });
+  repos.marks.clear(world.id, VILLAGE);
+  assert.deepEqual(set({}).photos, []);
+  assert.ok(at() > first);
+});
+
 test('las que nadie usa se borran después de 30 días, y mientras tanto se pueden recuperar', async () => {
   const { repos, clock, photos, store, world, save } = setup();
   const [used, removed, loose] = [await save(1), await save(2), await save(3)];
@@ -118,6 +143,50 @@ test('un reloj que se atrasó no borra antes de tiempo, y unas fotos de otra ver
   clock.advance(2 * DAY);
   await photos.cleanUp();
   assert.deepEqual(await store.list(), [a.id]);
+});
+
+test('las de una estructura no se borran, van en los respaldos y viajan en un archivo exportado', async () => {
+  const from = setup();
+  const [a, b, c] = [await from.save(1), await from.save(2), await from.save(3)];
+  from.repos.markers.create(from.world.id, { ...SPOT, photos: [a] });
+  from.repos.marks.set(from.world.id, { ...VILLAGE, photos: [b, a] });
+  from.repos.marks.set(from.world.id, { ...VILLAGE, predX: 500, status: 'unchecked', photos: [c] });
+  await from.photos.cleanUp();
+  from.clock.advance(60 * DAY);
+  await from.photos.cleanUp();
+  assert.equal((await from.store.list()).length, 3);
+  assert.deepEqual([...photosIn(from.db).keys()].sort(), [a.id, b.id, c.id].sort());
+
+  const { text, counts } = await worldFileText(from.repos, from.world.id, ABOUT, from.photos);
+  assert.deepEqual(counts, { marks: 2, markers: 1, snapshots: 0, photos: 3 }, 'una sin revisar, con foto, tiene algo tuyo');
+  const to = setup();
+  const result = await importWorldFile(to.repos, parseWorldFile(text), { mode: 'new' }, to.photos, async () => null);
+  assert.deepEqual(to.repos.marks.list(result.world.id).map((m) => m.photos), [[b, a], [c]]);
+  assert.deepEqual(await to.photos.read(c.id), sampleWebp(3));
+  assert.doesNotMatch((await worldFileText(from.repos, from.world.id, ABOUT, null)).text, /photos/);
+});
+
+test('unir un archivo: también en una estructura quedan las fotos que se cambiaron al último', async () => {
+  const { repos, photos, world, save } = setup();
+  const [a, b] = [await save(1), await save(2)];
+  repos.marks.set(world.id, { ...VILLAGE, photos: [a] });
+  const merge = async (text) => {
+    const result = await importWorldFile(repos, parseWorldFile(text), { mode: 'merge', targetWorldId: world.id }, photos, async () => null);
+    return { updated: result.updated.marks, mark: repos.marks.list(world.id)[0] };
+  };
+  const old = (await worldFileText(repos, world.id, ABOUT, photos)).text;
+  repos.marks.set(world.id, { ...VILLAGE, photos: [b] });
+  assert.deepEqual((await merge(old)).mark.photos, [b], 'el archivo es más viejo');
+
+  // De una versión que no las conoce, y más nueva: cambia lo demás y no las quita.
+  const data = JSON.parse((await worldFileText(repos, world.id, ABOUT, photos)).text);
+  const { photos: _, photosAt, ...bare } = data.marks[0];
+  const newer = await merge(JSON.stringify({ ...data, marks: [{ ...bare, status: 'completed', updatedAt: '2027-01-01T00:00:00.000Z' }] }));
+  assert.deepEqual([newer.updated, newer.mark.status, newer.mark.photos], [1, 'completed', [b]]);
+
+  // Solo cambiaron las fotos: lo demás de aquí es más nuevo y se queda.
+  const only = await merge(JSON.stringify({ ...data, marks: [{ ...data.marks[0], status: 'missing', updatedAt: '2026-01-01T00:00:00.000Z', photos: [a, b], photosAt: '2027-02-01T00:00:00.000Z' }] }));
+  assert.deepEqual([only.updated, only.mark.status, only.mark.photos], [1, 'completed', [a, b]]);
 });
 
 test('un archivo exportado lleva las fotos completas a otro dispositivo, o ninguna', async () => {

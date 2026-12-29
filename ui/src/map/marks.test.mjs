@@ -59,7 +59,7 @@ test('las predicciones toman el estado de su marca', () => {
 });
 
 test('una estructura movida se dibuja en su posición real y guarda la predicha', () => {
-  const marks = indexMarks([mark('village', -200, -856, 'moved', { realX: -168, realZ: -904 })]);
+  const marks = indexMarks([mark('village', -200, -856, 'found', { realX: -168, realZ: -904 })]);
   const [it] = buildItems({
     predictions: [{ type: 'village', x: -200, z: -856 }],
     marks,
@@ -70,8 +70,8 @@ test('una estructura movida se dibuja en su posición real y guarda la predicha'
   });
   assert.equal(it.moved, true);
   assert.deepEqual([it.x, it.z, it.predX, it.predZ], [-168, -904, -200, -856]);
-  // "Movida" sin coordenadas reales todavía se dibuja en la predicha.
-  assert.equal(toItem('village', 1, 2, mark('village', 1, 2, 'moved')).moved, false);
+  assert.equal(it.status, 'found', 'que esté en otro lado no es un estado');
+  assert.equal(toItem('village', 1, 2, mark('village', 1, 2, 'found', { realX: 30 })).moved, false, 'falta una coordenada');
   // Completarla (o cualquier otro estado) no la regresa a donde se predijo.
   for (const status of ['unchecked', 'found', 'completed', 'missing']) {
     const it = toItem('village', 1, 2, mark('village', 1, 2, status, { realX: 30, realZ: 40 }));
@@ -142,12 +142,22 @@ test('mientras no se sabe si una marca es huérfana, conserva su generación', (
   assert.equal(markPayload(toItem('village', 152, -248, null), { status: 'found' }, world).genVersion, '1.21.60', 'una marca nueva es de la generación del mundo');
 });
 
-test('pasar a "Movida" parte de la posición predicha', () => {
-  const it = toItem('igloo', 72, 152, null);
-  const p = markPayload(it, { status: 'moved' }, { dim: 'overworld', genVersion: '1.21.60' });
-  assert.deepEqual([p.realX, p.realY, p.realZ], [72, null, 152]);
-  const q = markPayload(it, { status: 'moved', realX: 80, realZ: 140 }, { dim: 'overworld', genVersion: '1.21.60' });
-  assert.deepEqual([q.realX, q.realZ], [80, 140]);
+test('corregir su lugar no toca el estado, y cambiar el estado no toca su lugar', () => {
+  const world = { dim: 'overworld', genVersion: '1.21.60' };
+  const it = toItem('igloo', 72, 152, mark('igloo', 72, 152, 'completed'));
+  const p = markPayload(it, { realX: 80, realZ: 140 }, world);
+  assert.deepEqual([p.status, p.realX, p.realZ], ['completed', 80, 140]);
+  const q = markPayload(toItem('igloo', 72, 152, p), { status: 'found' }, world);
+  assert.deepEqual([q.status, q.realX, q.realZ], ['found', 80, 140]);
+});
+
+test('se sabe si tiene fotos, y solo se mandan si cambian', () => {
+  const photos = [{ id: 'a'.repeat(32), width: 1, height: 1, sizeBytes: 1 }];
+  const it = toItem('igloo', 72, 152, mark('igloo', 72, 152, 'unchecked', { photos }));
+  assert.deepEqual([it.hasPhotos, toItem('igloo', 72, 152, null).hasPhotos, toItem('igloo', 72, 152, mark('igloo', 72, 152, 'found', { photos: [] })).hasPhotos], [true, false, false]);
+  const world = { dim: 'overworld', genVersion: '1.21.60' };
+  assert.equal('photos' in markPayload(it, { status: 'found' }, world), false);
+  assert.deepEqual(markPayload(it, { photos: [] }, world).photos, []);
 });
 
 test('coordenadas: texto para copiar', () => {
@@ -171,7 +181,7 @@ test('alternar un estado y leer lo guardado', () => {
   const one = toggleStatus(new Set(), 'found');
   assert.deepEqual([...one], ['found']);
   assert.deepEqual([...toggleStatus(one, 'found')], []);
-  assert.deepEqual([...onlyUnchecked()].sort(), ['completed', 'found', 'hidden', 'missing', 'moved']);
+  assert.deepEqual([...onlyUnchecked()].sort(), ['completed', 'found', 'hidden', 'missing']);
   // Lo que ocultaste arranca sin verse, también con la lista que guardaban las versiones de antes.
   assert.deepEqual([...parseHiddenStatuses('["completed","otro",3]')], ['completed', 'hidden']);
   for (const nothing of ['no es json', null, '{}', '7']) assert.deepEqual([...parseHiddenStatuses(nothing)], ['hidden'], String(nothing));

@@ -14,9 +14,6 @@ import { biomeLabel } from '../../map/biomes.mjs';
 import MapMenu from './MapMenu.jsx';
 import { t } from '../../../../core/i18n/index.mjs';
 
-/** "Movida" no está: pide las coordenadas reales, que se escriben en el panel. */
-const quickStatuses = (item) => statusChoices(item).filter((s) => s.key !== 'moved');
-
 function MarkAs({ item, onMark }) {
   const id = useId();
   return (
@@ -24,7 +21,7 @@ function MarkAs({ item, onMark }) {
       <span className="map-label" id={id}>
         {t('Marcar como')}
       </span>
-      {quickStatuses(item).map((s) => (
+      {statusChoices(item).map((s) => (
         <button key={s.key} type="button" role="menuitemradio" aria-checked={item.status === s.key} onClick={() => onMark(s.key)}>
           <StatusBadge status={s.key} size={12} />
           {s.label}
