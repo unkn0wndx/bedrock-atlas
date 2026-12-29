@@ -86,7 +86,7 @@ export function createUpdateStore(api, { setTimer = setTimeout, clearTimer = cle
     clearTimer(timer);
     timer = null;
     if (!listeners.size) return;
-    const delay = pollDelay(status?.state);
+    const delay = pollDelay(status?.searching ? 'checking' : status?.state);
     if (delay != null) timer = setTimer(refresh, delay);
   }
 
@@ -125,9 +125,9 @@ export function createUpdateStore(api, { setTimer = setTimeout, clearTimer = cle
     async wake() {
       if (listeners.size && status && !status.installing) await refresh();
     },
-    /** "Buscar ahora". */
+    /** "Buscar ahora". Si ya hay una versión para descargar, su aviso no se quita mientras busca. */
     async check() {
-      if (status) emit({ ...status, state: 'checking', error: null });
+      if (status) emit({ ...status, ...(status.state === 'published' ? { searching: true } : { state: 'checking' }), error: null });
       try {
         emit(await api.check());
       } catch (err) {

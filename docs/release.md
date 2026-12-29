@@ -214,7 +214,7 @@ Queda en `app/android/app/build/outputs/apk/release/app-release.apk`. Sin esas v
 2. Ábrelo desde la notificación de la descarga o desde la app Archivos. La primera vez, Android pide permiso para instalar apps desde ese navegador o esa app: **Configuración** → activa **Permitir de esta fuente** y vuelve.
 3. **Instalar**. Como no viene de la Play Store, Play Protect puede preguntar: elige instalar de todos modos.
 
-**Actualizar:** la app avisa cuando hay una versión nueva, en Inicio y en Ajustes, con un botón que descarga el APK (desde la 0.14.0, [ADR 0035](decisions/0035-aviso-de-version-nueva-en-android.md)). No se instala sola: abre el archivo igual que la primera vez. Queda encima de la anterior, con tus datos. Si Android dice que la app no se instaló porque entra en conflicto con la que ya tienes, es que la instalada está firmada con otra llave (por ejemplo, una versión de depuración); solo en ese caso hay que desinstalar primero, y eso borra lo que no esté sincronizado.
+**Actualizar:** la app avisa cuando hay una versión nueva, en Inicio y en Ajustes, con un botón que descarga el APK (desde la 0.14.0, [ADR 0035](decisions/0035-aviso-de-version-nueva-en-android.md)). Busca una vez al día, o una por hora si ya encontró una; si publicaste dos seguidas y ofrece la primera, toca «Buscar ahora» en Ajustes. No se instala sola: abre el archivo igual que la primera vez. Queda encima de la anterior, con tus datos. Si Android dice que la app no se instaló porque entra en conflicto con la que ya tienes, es que la instalada está firmada con otra llave (por ejemplo, una versión de depuración); solo en ese caso hay que desinstalar primero, y eso borra lo que no esté sincronizado.
 
 ## Dónde se publican las versiones
 

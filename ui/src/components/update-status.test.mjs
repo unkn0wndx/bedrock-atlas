@@ -109,6 +109,30 @@ test('"Buscar ahora" muestra que está buscando y luego el resultado', async () 
   assert.equal(timers.pending.size, 0);
 });
 
+test('si ya hay una versión para descargar, el aviso sigue mientras se busca otra', async () => {
+  const timers = fakeTimers();
+  const old = { ...base, state: 'published', version: '1.2.0' };
+  let answer = { ...old, searching: true };
+  const seen = [];
+  const store = createUpdateStore({ status: async () => answer, check: async () => answer, install: async () => {} }, timers);
+  store.subscribe(() => seen.push([store.getSnapshot().state, store.getSnapshot().version, !!store.getSnapshot().searching]));
+  await flush();
+  assert.equal([...timers.pending.values()][0].ms, pollDelay('checking'), 'vuelve a preguntar hasta que termine');
+
+  answer = { ...old, version: '1.3.0' };
+  await timers.runAll();
+  assert.equal(timers.pending.size, 0);
+
+  answer = { ...old, version: '1.4.0' };
+  await store.check();
+  assert.deepEqual(seen, [
+    ['published', '1.2.0', true],
+    ['published', '1.3.0', false],
+    ['published', '1.3.0', true],
+    ['published', '1.4.0', false],
+  ]);
+});
+
 test('los errores quedan como estado, sin lanzar', async () => {
   const timers = fakeTimers();
   const store = createUpdateStore(

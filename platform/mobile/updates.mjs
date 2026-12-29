@@ -4,7 +4,8 @@
 // GitHub cuál es la última y se avisa. El APK lo descarga el navegador, cuando la persona lo pide.
 //
 // No hay reloj: la interfaz pregunta el estado al abrir la app y al volver a ella, y si ya toca revisar,
-// ahí empieza. Como mucho una vez al día, y solo con «Buscar al abrir» prendido.
+// ahí empieza. Como mucho una vez al día, o una por hora si ya encontró una que no se ha instalado: puede
+// salir otra después, y «Descargar» bajaría la vieja. Solo con «Buscar al abrir» prendido.
 //
 // Sin Node ni DOM: corre en el Worker de los datos.
 
@@ -16,6 +17,8 @@ import { t } from '../../core/i18n/index.mjs';
 export const UPDATES_KEY = 'updates.last';
 
 const CHECK_EVERY = 24 * 60 * 60_000;
+/** Lo mismo, con una versión nueva ya encontrada y sin instalar. */
+const CHECK_PENDING_EVERY = 60 * 60_000;
 /** Después de una búsqueda que falló, cuánto se espera para otra que nadie pidió. */
 const RETRY_AFTER = 60 * 60_000;
 const ANSWER_LIMIT = 20_000;
@@ -95,6 +98,17 @@ export function createPhoneUpdates({ fetch, currentVersion, autoCheck, load, sav
     return running;
   }
 
+  /** La versión nueva que ya se encontró y no se ha instalado, o null. */
+  const pending = () => (last?.version && compareVersions(last.version, currentVersion) > 0 ? last.version : null);
+
+  /** Por qué no se pudo la última búsqueda, o null. */
+  function failureText() {
+    if (!failure) return null;
+    return failure === 'offline'
+      ? t('No se pudo revisar si hay versiones nuevas: parece que no hay conexión a internet.')
+      : t('No se pudo revisar si hay versiones nuevas. Vuelve a intentarlo más tarde.');
+  }
+
   /** @param {UpdateStatus['state']} state @returns {UpdateStatus} */
   const answer = (state, more = {}) => ({ state, currentVersion, version: null, progress: null, checkedAt: last?.checkedAt ?? null, error: null, ...more });
 
@@ -105,21 +119,15 @@ export function createPhoneUpdates({ fetch, currentVersion, autoCheck, load, sav
       const saved = parseLast(await load());
       last ??= saved; // una búsqueda pudo terminar mientras tanto
     }
-    const old = passed(Date.parse(last?.checkedAt), CHECK_EVERY);
+    const old = passed(Date.parse(last?.checkedAt), pending() ? CHECK_PENDING_EVERY : CHECK_EVERY);
     const auto = await autoCheck();
     if (auto && old && passed(triedAt, RETRY_AFTER)) start();
 
     // Lo que ya se sabe va primero: el aviso no se quita mientras se revisa otra vez, ni sin internet.
-    if (last?.version && compareVersions(last.version, currentVersion) > 0) return answer('published', { version: last.version });
+    const version = pending();
+    if (version) return answer('published', { version, error: failureText(), ...(running && { searching: true }) });
     if (running) return answer('checking');
-    if (failure) {
-      return answer('error', {
-        error:
-          failure === 'offline'
-            ? t('No se pudo revisar si hay versiones nuevas: parece que no hay conexión a internet.')
-            : t('No se pudo revisar si hay versiones nuevas. Vuelve a intentarlo más tarde.'),
-      });
-    }
+    if (failure) return answer('error', { error: failureText() });
     if (!old) return answer('none');
     return answer(auto ? 'idle' : 'disabled');
   }

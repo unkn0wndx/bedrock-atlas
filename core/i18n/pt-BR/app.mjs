@@ -347,7 +347,7 @@ export default {
   "Buscando…": "Procurando…",
   "Buscar ahora": "Procurar agora",
   "Buscar al abrir": "Procurar ao abrir",
-  "Revisa una vez al día si hay una versión nueva y te avisa. No descarga nada sola.": "Verifica uma vez por dia se há uma versão nova e avisa você. Não baixa nada sozinho.",
+  "Revisa una vez al día si hay una versión nueva y te avisa. Si ya encontró una, revisa más seguido. No descarga nada sola.": "Verifica uma vez por dia se há uma versão nova e avisa você. Depois de encontrar uma, verifica com mais frequência. Não baixa nada sozinho.",
   "Revisa una vez al abrir la app y descarga la versión nueva en segundo plano.": "Verifica uma vez ao abrir o app e baixa a versão nova em segundo plano.",
 
   // ui/src/screens/WorldsScreen.jsx

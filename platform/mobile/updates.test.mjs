@@ -35,7 +35,7 @@ async function phone(github, { appVersion = '0.13.0', db = openMemoryDatabase(sq
 async function settled(updates) {
   for (let i = 0; i < 50; i++) {
     const status = await updates.status();
-    if (status.state !== 'checking') return status;
+    if (status.state !== 'checking' && !status.searching) return status;
     await new Promise((done) => setImmediate(done));
   }
   throw new Error('la búsqueda no termina');
@@ -67,6 +67,49 @@ test('pregunta como mucho una vez al día, aunque la app se cierre y se abra', a
   await again.updates.status();
   assert.equal((await settled(again.updates)).version, '0.13.1');
   assert.equal(github.calls.length, 2);
+});
+
+test('encontró la 0.17 y después salió la 0.18: al pasar una hora avisa de la 0.18', async () => {
+  const github = fakeReleases(() => release('0.17.0'));
+  const first = await phone(github, { appVersion: '0.16.0' });
+  await first.updates.status();
+  assert.equal((await settled(first.updates)).version, '0.17.0');
+
+  github.reply = () => release('0.18.0');
+  const again = await phone(github, { db: first.db, appVersion: '0.16.0', at: first.clock.at + HOUR - 1 });
+  assert.equal((await again.updates.status()).searching, undefined);
+  assert.equal(github.calls.length, 1, 'todavía no pasa una hora');
+
+  again.clock.at += 1;
+  const meanwhile = await again.updates.status();
+  assert.deepEqual([meanwhile.state, meanwhile.version, meanwhile.searching], ['published', '0.17.0', true], 'el aviso no se quita mientras busca');
+  const found = await settled(again.updates);
+  assert.deepEqual([found.state, found.version, found.searching, found.error], ['published', '0.18.0', undefined, null]);
+  assert.equal(github.calls.length, 2);
+
+  again.clock.at += HOUR - 1;
+  await again.updates.status();
+  assert.equal(github.calls.length, 2, 'como mucho una vez por hora');
+});
+
+test('con una versión ya encontrada, «Buscar ahora» busca otra vez, y sin internet lo dice sin quitar el aviso', async () => {
+  const github = fakeReleases(() => release('0.17.0'));
+  const { updates, settings, clock } = await phone(github, { appVersion: '0.16.0' });
+  await settings.set({ checkUpdates: false });
+  await updates.check();
+
+  github.reply = () => Promise.reject(new TypeError('Failed to fetch'));
+  const offline = await updates.check();
+  assert.deepEqual([offline.state, offline.version], ['published', '0.17.0']);
+  assert.match(offline.error, OFFLINE);
+
+  clock.at += DAY;
+  await updates.status();
+  assert.equal(github.calls.length, 2, 'con «Buscar al abrir» apagado no busca sola');
+
+  github.reply = () => release('0.18.0');
+  const found = await updates.check();
+  assert.deepEqual([found.state, found.version, found.error], ['published', '0.18.0', null]);
 });
 
 test('el aviso sigue sin internet y se quita al instalar esa versión', async () => {

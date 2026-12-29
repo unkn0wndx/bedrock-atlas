@@ -1964,7 +1964,7 @@ export const FEATURES = perLanguage(() => Object.freeze([
       [t('Instálala'), t('Cuando termine de descargar, toca «Reiniciar e instalar». En la PC, antes guarda un respaldo.')],
       [t('En Android'), t('Toca «Descargar», abre el archivo e instálalo encima. No desinstales la app: así tus datos se quedan.')],
     ],
-    note: t('Con «Buscar al abrir» prendido se busca sola. En la PC también se descarga; en Android sale un aviso en Inicio.'),
+    note: t('Con «Buscar al abrir» prendido se busca sola. En la PC también se descarga; en Android sale un aviso en Inicio, y «Buscar ahora» revisa si después salió otra.'),
     words: t('instalar nueva reiniciar descargar version apk'),
     asks: [t('hay una versión nueva de la app')],
     open: { screen: 'settings', spot: 'updates' },
