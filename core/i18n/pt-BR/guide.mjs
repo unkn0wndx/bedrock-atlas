@@ -1290,7 +1290,7 @@ export default {
   "Cuando termine de descargar, toca «Reiniciar e instalar». En la PC, antes guarda un respaldo.": "Quando terminar de baixar, toque em “Reiniciar e instalar”. No PC, antes ele salva um backup.",
   "En Android": "No Android",
   "Toca «Descargar», abre el archivo e instálalo encima. No desinstales la app: así tus datos se quedan.": "Toque em “Baixar”, abra o arquivo e instale por cima. Não desinstale o app: assim seus dados continuam lá.",
-  "Con «Buscar al abrir» prendido se busca sola. En la PC también se descarga; en Android sale un aviso en Inicio.": "Com “Procurar ao abrir” ligado, ele procura sozinho. No PC também baixa; no Android aparece um aviso no Início.",
+  "Con «Buscar al abrir» prendido se busca sola. En la PC también se descarga; en Android sale un aviso en Inicio, y «Buscar ahora» revisa si después salió otra.": "Com “Procurar ao abrir” ligado, ele procura sozinho. No PC também baixa; no Android aparece um aviso no Início, e “Procurar agora” verifica se depois saiu outra.",
   "instalar nueva reiniciar descargar version apk": "instalar nova reiniciar baixar versao atualizar apk",
   "hay una versión nueva de la app": "tem uma versão nova do app",
 

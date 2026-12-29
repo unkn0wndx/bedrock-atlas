@@ -371,11 +371,9 @@ function WebDataRow({ info, onOpenWorlds }) {
   );
 }
 
-const UPDATE_BUSY = new Set(['checking', 'available', 'downloading']);
-
 /**
  * Actualizaciones: versión, "Buscar ahora" con su resultado e instalar la versión descargada. En Android,
- * los enlaces para descargarla (ADR 0035).
+ * los enlaces para descargarla, con "Buscar ahora" al lado: puede haber salido otra después (ADR 0035).
  * En el navegador y en desarrollo solo avisa que funcionan en la app instalada.
  *
  * @param {{ checkUpdates: boolean, onCheckUpdatesChange: (value: boolean) => void }} props
@@ -391,6 +389,7 @@ function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
   const state = status?.state;
   const summary = describeUpdate(status);
   const downloading = state === 'available' || state === 'downloading';
+  const checking = state === 'checking' || !!status?.searching;
 
   return (
     <section aria-labelledby="s-actualizaciones" className="settings-section">
@@ -419,6 +418,11 @@ function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
           )}
           {state === 'published' && (
             <>
+              {status.error && (
+                <span className="setting-help update-result" data-tone="error" role="status">
+                  {status.error}
+                </span>
+              )}
               <span className="setting-help">{installHelp()}</span>
               <ReleaseLink version={status.version} />
             </>
@@ -431,16 +435,15 @@ function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
             </span>
           )}
         </div>
-        {state === 'published' ? (
-          <DownloadLink version={status.version} />
-        ) : state === 'ready' ? (
+        {state === 'published' && <DownloadLink version={status.version} />}
+        {state === 'ready' ? (
           <button type="button" className="btn btn-primary" onClick={install} disabled={!!status.installing} aria-describedby={resultId}>
             {status.installing ? t('Cerrando…') : t('Reiniciar e instalar')}
           </button>
         ) : (
           state !== 'unsupported' && (
-            <button type="button" className="btn" onClick={check} disabled={!status || UPDATE_BUSY.has(state)} aria-describedby={versionId}>
-              {state === 'checking' ? t('Buscando…') : t('Buscar ahora')}
+            <button type="button" className="btn" onClick={check} disabled={!status || checking || downloading} aria-describedby={versionId}>
+              {checking ? t('Buscando…') : t('Buscar ahora')}
             </button>
           )
         )}
@@ -452,7 +455,7 @@ function UpdatesSection({ checkUpdates, onCheckUpdatesChange }) {
           </span>
           <span className="setting-help" id={autoHelpId}>
             {platform === 'android'
-              ? t('Revisa una vez al día si hay una versión nueva y te avisa. No descarga nada sola.')
+              ? t('Revisa una vez al día si hay una versión nueva y te avisa. Si ya encontró una, revisa más seguido. No descarga nada sola.')
               : t('Revisa una vez al abrir la app y descarga la versión nueva en segundo plano.')}
           </span>
         </div>

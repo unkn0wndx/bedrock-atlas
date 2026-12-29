@@ -347,7 +347,7 @@ export default {
   "Buscando…": "Checking…",
   "Buscar ahora": "Check now",
   "Buscar al abrir": "Check on startup",
-  "Revisa una vez al día si hay una versión nueva y te avisa. No descarga nada sola.": "Checks once a day for a new version and lets you know. It never downloads anything on its own.",
+  "Revisa una vez al día si hay una versión nueva y te avisa. Si ya encontró una, revisa más seguido. No descarga nada sola.": "Checks once a day for a new version and lets you know. Once it finds one, it checks more often. It never downloads anything on its own.",
   "Revisa una vez al abrir la app y descarga la versión nueva en segundo plano.": "Checks once when you open the app and downloads the new version in the background.",
 
   // ui/src/screens/WorldsScreen.jsx

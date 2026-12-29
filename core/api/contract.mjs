@@ -331,11 +331,12 @@ export const SYNC_FILE_FORMAT = 2;
  *   unsupported: la app no está instalada (desarrollo); disabled: el usuario apagó checkUpdates.
  *   published, solo en Android: hay una versión nueva y la descarga la persona, con los enlaces de
  *   core/api/releases.mjs (ADR 0035). Ahí no se usan available, downloading ni ready.
+ * @property {boolean} [searching]        Solo con published: se está buscando si ya salió otra más nueva.
  * @property {string} currentVersion
  * @property {string|null} version        Versión nueva, si hay.
  * @property {number|null} progress       0-100 mientras descarga.
  * @property {string|null} checkedAt
- * @property {string|null} error
+ * @property {string|null} error          Con published: por qué no se pudo revisar si ya salió otra.
  */
 
 /**

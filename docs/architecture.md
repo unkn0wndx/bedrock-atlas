@@ -375,4 +375,4 @@ En el teléfono: al abrir, al volver a la app, cada 3 minutos en pantalla, unos 
 
 electron-builder genera el instalador NSIS y electron-updater revisa GitHub Releases. Sin firma de código, Windows SmartScreen mostrará un aviso al instalar la primera vez. Cada versión nueva corre las migraciones pendientes del esquema antes de abrir la base, y hace un respaldo antes de migrar.
 
-En Android, `platform/mobile/updates.mjs` le pregunta a GitHub por la última versión como mucho una vez al día y la interfaz avisa con los enlaces de `core/api/releases.mjs`. El APK lo descarga el navegador y lo instala la persona ([ADR 0035](decisions/0035-aviso-de-version-nueva-en-android.md)).
+En Android, `platform/mobile/updates.mjs` le pregunta a GitHub por la última versión como mucho una vez al día (una por hora si ya encontró una que no se ha instalado) y la interfaz avisa con los enlaces de `core/api/releases.mjs`. El APK lo descarga el navegador y lo instala la persona ([ADR 0035](decisions/0035-aviso-de-version-nueva-en-android.md)).

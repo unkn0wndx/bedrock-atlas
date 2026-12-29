@@ -1290,7 +1290,7 @@ export default {
   "Cuando termine de descargar, toca «Reiniciar e instalar». En la PC, antes guarda un respaldo.": "When the download finishes, tap “Restart and install”. On PC, it saves a backup first.",
   "En Android": "On Android",
   "Toca «Descargar», abre el archivo e instálalo encima. No desinstales la app: así tus datos se quedan.": "Tap “Download”, open the file and install it over the app. Don’t uninstall the app: that way your data stays.",
-  "Con «Buscar al abrir» prendido se busca sola. En la PC también se descarga; en Android sale un aviso en Inicio.": "With “Check on startup” on, it checks by itself. On PC it also downloads; on Android, a notice shows up on Home.",
+  "Con «Buscar al abrir» prendido se busca sola. En la PC también se descarga; en Android sale un aviso en Inicio, y «Buscar ahora» revisa si después salió otra.": "With “Check on startup” on, it checks by itself. On PC it also downloads; on Android, a notice shows up on Home, and “Check now” looks for an even newer one.",
   "instalar nueva reiniciar descargar version apk": "install new restart download version update apk",
   "hay una versión nueva de la app": "there’s a new version of the app",
 
