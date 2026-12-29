@@ -8,6 +8,7 @@
 #include "generator.h"
 #include "finders.h"
 #include "biomenoise.h"
+#include "cave.h"
 #include "util.h"
 
 #include <emscripten/emscripten.h>
@@ -21,7 +22,8 @@
 //    una cuarta fortaleza de más; eng_structures(Stronghold) incluye las de aldeas.
 // 3: eng_heights.
 // 4: eng_structure_details; se quita eng_str2mc.
-API int eng_bridge_version(void) { return 4; }
+// 5: eng_dungeons.
+API int eng_bridge_version(void) { return 5; }
 
 // --- Versiones y nombres -----------------------------------------------------
 
@@ -51,6 +53,14 @@ API unsigned char *eng_biome_colors(void)
 // versión futura del motor cambia ese número.
 #define VILLAGE_SH_MAX 8
 
+// El terreno con sus cuevas, para las mazmorras. Se arma la primera vez que hace falta.
+typedef struct
+{
+    TerrainNoise tn;
+    TerrainShaper ts;
+    CaveNoise cn; // apunta a su propio buffer: no se puede mover ni copiar
+} Caves;
+
 typedef struct
 {
     Generator g;
@@ -58,6 +68,7 @@ typedef struct
     int sn_ready;
     Pos vsh[VILLAGE_SH_MAX]; // fortalezas junto a aldeas (se calculan una vez por seed)
     int vsh_n;               // cuántas hay; -1 = todavía no se calcularon
+    Caves *caves;            // NULL = todavía no se arma
 } Engine;
 
 API Engine *eng_create(int mc)
@@ -69,7 +80,17 @@ API Engine *eng_create(int mc)
     return e;
 }
 
-API void eng_destroy(Engine *e) { free(e); }
+static void drop_caves(Engine *e)
+{
+    free(e->caves);
+    e->caves = NULL;
+}
+
+API void eng_destroy(Engine *e)
+{
+    drop_caves(e);
+    free(e);
+}
 
 // dim: 0 = Overworld, -1 = Nether, 1 = End.
 API void eng_apply_seed(Engine *e, int dim, uint64_t seed)
@@ -77,6 +98,7 @@ API void eng_apply_seed(Engine *e, int dim, uint64_t seed)
     applySeed(&e->g, dim, seed);
     e->vsh_n = -1;
     e->sn_ready = 0;
+    drop_caves(e);
     if (dim == DIM_END)
     {
         initSurfaceNoise(&e->sn, DIM_END, seed);
@@ -282,6 +304,83 @@ API int eng_village_strongholds(Engine *e, int *out, int max_out)
     {
         out[2*i] = e->vsh[i].x;
         out[2*i+1] = e->vsh[i].z;
+    }
+    return n;
+}
+
+// --- Mazmorras -------------------------------------------------------------------
+//
+// eng_structures no las da: puede haber varias en un chunk. Dependen de la forma
+// de las cuevas, que el motor solo aproxima (ADR 0043).
+
+// Enteros por mazmorra en la salida de eng_dungeons: x, y, z del generador, el
+// monstruo (0 zombi, 1 esqueleto, 2 araña), cuántos cofres y (x, y, z) de cada uno.
+enum { DUNGEON_STRIDE = 11 };
+
+API int eng_dungeon_stride(void) { return DUNGEON_STRIDE; }
+
+static int same_column(const int *out, int from, int to, int x, int z)
+{
+    for (int i = from; i < to; i++)
+        if (out[i*DUNGEON_STRIDE] == x && out[i*DUNGEON_STRIDE + 2] == z) return 1;
+    return 0;
+}
+
+// Mazmorras con el generador dentro del rectángulo de bloques [x0,x1] x [z0,z1].
+// Escribe hasta max_out y devuelve cuántas. Ninguna fuera de la superficie ni
+// antes de la 1.18.
+API int eng_dungeons(Engine *e, int x0, int z0, int x1, int z1, int *out, int max_out)
+{
+    Generator *g = &e->g;
+    if (g->dim != DIM_OVERWORLD || g->mc < MC_1_18) return 0;
+    if (!e->caves)
+    {
+        Caves *c = (Caves *) malloc(sizeof(Caves));
+        if (!c) return 0;
+        initTerrainNoise(&c->tn, g->seed);
+        initTerrainShaper(&c->ts);
+        initCaveNoise(&c->cn, g->seed);
+        e->caves = c;
+    }
+
+    // Lo que adorna un chunk cae 8 bloques más al sureste.
+    int cx0 = bridge_floordiv(x0 - 8, 16), cz0 = bridge_floordiv(z0 - 8, 16);
+    int cx1 = bridge_floordiv(x1 - 8, 16), cz1 = bridge_floordiv(z1 - 8, 16);
+    int n = 0;
+    for (int cz = cz0; cz <= cz1; cz++)
+    {
+        for (int cx = cx0; cx <= cx1; cx++)
+        {
+            // getDungeons solo escribe los cofres que sí puso: los demás se reconocen
+            // porque conservan esta altura, que no existe.
+            DungeonData found[DUNGEON_MAX_PER_CHUNK];
+            for (int i = 0; i < DUNGEON_MAX_PER_CHUNK; i++)
+                for (int k = 0; k < 2; k++) found[i].chests[k].y = INT_MIN;
+            int cnt = getDungeons(&g->bn, &e->caves->tn, &e->caves->ts, &e->caves->cn,
+                                  g->mc, g->seed, cx, cz, found, DUNGEON_MAX_PER_CHUNK);
+            int first = n;
+            for (int i = 0; i < cnt && n < max_out; i++)
+            {
+                const DungeonData *d = &found[i];
+                if (d->pos.x < x0 || d->pos.x > x1 || d->pos.z < z0 || d->pos.z > z1) continue;
+                // Una marca se identifica por su x y z: de dos en la misma columna, una.
+                if (same_column(out, first, n, d->pos.x, d->pos.z)) continue;
+                int *at = out + n++ * DUNGEON_STRIDE;
+                memset(at, 0, sizeof(int) * DUNGEON_STRIDE);
+                at[0] = d->pos.x;
+                at[1] = d->pos.y;
+                at[2] = d->pos.z;
+                at[3] = d->mobType == DUNGEON_SKELETON ? 1 : d->mobType == DUNGEON_SPIDER ? 2 : 0;
+                for (int k = 0; k < 2; k++)
+                {
+                    if (d->chests[k].y == INT_MIN) continue;
+                    int *chest = at + 5 + 3 * at[4]++;
+                    chest[0] = d->chests[k].x;
+                    chest[1] = d->chests[k].y;
+                    chest[2] = d->chests[k].z;
+                }
+            }
+        }
     }
     return n;
 }

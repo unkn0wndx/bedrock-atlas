@@ -127,6 +127,9 @@ export function activeTypesFor(types, enabled, bpp, mine = false) {
     if (fit.has(type) || !isListedType(type)) predicted.add(type);
     else farTypes.add(type);
   }
+  // Las mazmorras que marcaste o agregaste se ven siempre: su tipo empieza apagado porque tarda, y antes
+  // de que el motor las calculara (ADR 0043) no hacía falta prenderlo.
+  marked.add('dungeon');
   // Los que no salen en los filtros no se pueden apagar: si hay una marca suya, se ve.
   for (const type of UNLISTED_TYPES) if (!types.includes(type)) marked.add(type);
   return { predicted, marked, farTypes, tooFar: farTypes.size > 0 };

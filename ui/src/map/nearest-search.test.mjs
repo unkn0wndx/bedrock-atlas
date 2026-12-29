@@ -87,6 +87,18 @@ test('sin resultados: llega al límite y termina', async () => {
   }
 });
 
+test('las mazmorras se buscan en anillos chicos y no tan lejos, porque tardan', async () => {
+  const origin = { x: 0, z: 300 };
+  const ask = { kind: /** @type {const} */ ('structure'), id: 'dungeon', world: { seed: '4242', genVersion: '26.60' }, dim: /** @type {const} */ ('overworld'), origin };
+  const any = await run(startSearch(ask), (r) => r.structures.length > 0);
+  assert.ok(any.reach <= 300 && any.structures.some((p) => p.x === 10 && p.z === 247));
+  const zombie = await run(startSearch({ ...ask, want: 'zombies' }), (r) => r.structures.length > 0);
+  assert.deepEqual(zombie.structures, [{ x: 10, z: 247 }]);
+  const nothing = async () => ({ dungeon: [] });
+  const none = await run(startSearch(ask), () => false, nothing);
+  assert.deepEqual([none.done, none.reach, none.limit], [true, 1000, 1000]);
+});
+
 test('si se cancela a la mitad no queda un anillo a medias', async () => {
   let calls = 0;
   const cancelled = async (op, args) => (++calls > 1 ? null : { [args.types[0]]: [{ x: 1, z: 1 }] });

@@ -9,8 +9,8 @@ import { GridImage, PixelGlyph, PixelImage } from './PixelImage.jsx';
 import { GLYPHS, LOGO, UI_ICONS } from './ui-icons.mjs';
 
 /** El ícono de un tipo de estructura, el mismo que en el mapa. */
-export function StructureIcon({ type, size = 16, className }) {
-  return <PixelImage drawing={structureArt(type)} size={size} className={`structure-icon ${className ?? ''}`.trim()} />;
+export function StructureIcon({ type, mob = undefined, size = 16, className }) {
+  return <PixelImage drawing={structureArt(type, mob)} size={size} className={`structure-icon ${className ?? ''}`.trim()} />;
 }
 
 /** Un dibujo suelto: un `Art` o 16 filas de letras de PALETTE. */

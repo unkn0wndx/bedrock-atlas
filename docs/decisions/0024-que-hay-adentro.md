@@ -29,7 +29,8 @@ Contra las listas de búsqueda de Chunkbase, el 2026-12-24, con la semilla 4242 
 | Tipo de bastión | 49 de 49 | 97 de 97 | Alta |
 | Armero y herrero de herramientas | Chunkbase no los da | | Media: salen de la misma lista de casas |
 | Dónde queda el barco y cada casa | Chunkbase no lo da | | Media: mismas piezas que lo de arriba |
-| Generadores de blazes y verrugas | Chunkbase no los da | | Sin comparar |
+| Generadores de blazes | Chunkbase no los da | | Alta: 7 de 7 contra un mundo guardado de la 1.20 (2026-12-29, [ADR 0043](0043-mazmorras-en-el-mapa.md)) |
+| Verrugas | Chunkbase no las da | | Sin comparar |
 
 - **El de más** es la ciudad de -5384, 1976: el motor da barco y Chunkbase dice que no tiene. No se encontró la causa. En esa semilla fue la única diferencia entre las ciudades a menos de 5,900 bloques.
 - **Bastiones**: se compararon las primeras 50 y 99 de la lista. Tres renglones (uno y dos) caen donde el motor no predice ningún bastión: no es un tipo distinto, es una diferencia de posición.

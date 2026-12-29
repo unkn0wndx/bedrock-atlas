@@ -24,13 +24,13 @@ const engine = await loadEngine();
 const OFF = { showUnreliable: false };
 const ON = { showUnreliable: true };
 
-test('sin nada elegido, cada tipo sale como su capa: minas y tesoros apagados', () => {
+test('sin nada elegido, cada tipo sale como su capa: minas, tesoros y mazmorras apagados', () => {
   for (const t of ['village', 'pillager_outpost', 'monument', 'stronghold', 'fortress', 'end_city']) {
     assert.equal(defaultTypeOn(t, OFF), true, t);
   }
-  for (const t of ['mineshaft', 'buried_treasure']) assert.equal(defaultTypeOn(t, OFF), false, t);
+  for (const t of ['mineshaft', 'buried_treasure', 'dungeon']) assert.equal(defaultTypeOn(t, OFF), false, t);
   // De los que el motor no calcula solo hay los que marcaste o agregaste: se ven sin prenderlos.
-  for (const t of ['dungeon', 'end_gateway']) assert.equal(defaultTypeOn(t, OFF), true, t);
+  assert.equal(defaultTypeOn('end_gateway', OFF), true);
 });
 
 test('geodas, lagos de lava y barrancos siguen el ajuste de poco confiables', () => {
@@ -113,17 +113,24 @@ test('de lejos se ocultan los tipos que más hay y avisa cuáles', () => {
 
 test('tus marcas de un tipo que no sale en los filtros se siguen viendo', () => {
   const { predicted, marked, farTypes } = activeTypesFor(['village'], new Set(), 64);
-  assert.ok(marked.has('dungeon') && marked.has('end_gateway'));
-  assert.equal(predicted.has('dungeon'), false, 'no se le piden al motor');
-  assert.equal(farTypes.has('dungeon'), false, 'no pide acercarse para verlas');
+  assert.ok(marked.has('end_gateway'));
+  assert.equal(predicted.has('end_gateway'), false, 'no se le piden al motor');
+  assert.equal(farTypes.has('end_gateway'), false, 'no pide acercarse para verlas');
 });
 
 test('si ya está en los filtros porque tienes una, se puede apagar y se ve a cualquier distancia', () => {
-  const on = activeTypesFor(['village', 'dungeon'], new Set(['village', 'dungeon']), 64);
-  assert.ok(on.marked.has('dungeon') && !on.farTypes.has('dungeon'));
-  const off = activeTypesFor(['village', 'dungeon'], new Set(['village']), 1);
-  assert.equal(off.marked.has('dungeon'), false);
-  assert.ok(off.marked.has('end_gateway'));
+  const on = activeTypesFor(['village', 'end_gateway'], new Set(['village', 'end_gateway']), 64);
+  assert.ok(on.marked.has('end_gateway') && !on.farTypes.has('end_gateway'));
+  const off = activeTypesFor(['village', 'end_gateway'], new Set(['village']), 1);
+  assert.equal(off.marked.has('end_gateway'), false);
+});
+
+test('las mazmorras se calculan solo de muy cerca, y las que marcaste se ven siempre', () => {
+  const on = new Set(['village', 'dungeon']);
+  assert.ok(activeTypesFor([...on], on, 1).predicted.has('dungeon'));
+  assert.ok(activeTypesFor([...on], on, 1.5).farTypes.has('dungeon'));
+  const off = activeTypesFor([...on], new Set(['village']), 1);
+  assert.deepEqual([off.predicted.has('dungeon'), off.marked.has('dungeon')], [false, true]);
 });
 
 test('con «Mis estructuras», de un tipo apagado se ven solo las que ya marcaste', () => {

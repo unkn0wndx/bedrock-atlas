@@ -61,7 +61,7 @@ test('cada tipo dice qué hay, o por qué no se ve', () => {
   assert.deepEqual(state('bastion'), [['bastion_remnant', 'elsewhere', 'find']]);
   const [bastion] = typeSections('bastion', map);
   assert.deepEqual([bastion.dim, bastion.note], ['nether', 'Está en el Nether.']);
-  assert.deepEqual(state('mazmorra'), [], 'el motor no las calcula');
+  assert.ok(!typeSections('portal del end', map).some((s) => s.type === 'end_gateway'), 'el motor no los calcula');
   assert.deepEqual(typeSections('aldea', { ...map, types: [] }), [], 'mientras carga el motor no dice nada');
 });
 

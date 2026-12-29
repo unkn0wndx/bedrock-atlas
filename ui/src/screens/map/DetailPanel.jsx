@@ -13,7 +13,7 @@ import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { AddedBadge, MovedBadge, StatusBadge } from '../../map/PinImage.jsx';
 import { initialChoice } from '../../map/marker-style.mjs';
 import { markerKindText, markerPlaceText, structurePlaceText } from '../../map/detail-text.mjs';
-import { STATUS_INFO, statusChoices, typeInfo } from '../../map/structure-types.mjs';
+import { STATUS_INFO, itemName, statusChoices } from '../../map/structure-types.mjs';
 import { NOTE_MAX, limitHint } from '../../map/text-limits.mjs';
 import { coordinateProblem } from '../../map/tool-text.js';
 import { distance } from '../../map/view.mjs';
@@ -233,7 +233,6 @@ function StructureFields({ item, unsaved, ready, onSave, onSavePhotos, onOpenPho
  * `ready`: tus marcas ya llegaron; mientras no, `wait` dice por qué no se puede editar.
  */
 function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn, titleRef, onSave, onSavePhotos, onOpenPhoto, onRetry, onUncorrect, onClearMark, onRemove, onCopy, onGo, onShare, onMarkerHere, onClose }) {
-  const info = typeInfo(item.type);
   const mark = item.mark;
   const confirm = useConfirm();
   const askId = useId();
@@ -243,11 +242,11 @@ function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn
     <>
       <div className="map-detail-head">
         <span className="map-detail-icon">
-          <StructureIcon type={item.type} size={32} />
+          <StructureIcon type={item.type} mob={item.mob} size={32} />
         </span>
         <div className="map-detail-title">
           <h2 ref={titleRef} tabIndex={-1}>
-            {info.label}
+            {itemName(item)}
           </h2>
           <p>
             {item.added && <AddedBadge />}
@@ -305,7 +304,7 @@ function StructureDetail({ item, inside, unsaved, ready, wait, genVersion, spawn
         <button type="button" className="map-btn-secondary" onClick={() => onCopy(item.x, copyY, item.z)}>
           {t('Copiar coordenadas')}
         </button>
-        <button type="button" className="map-btn-ghost" onClick={() => onMarkerHere({ x: item.x, y: copyY, z: item.z, name: info.label })}>
+        <button type="button" className="map-btn-ghost" onClick={() => onMarkerHere({ x: item.x, y: copyY, z: item.z, name: itemName(item) })}>
           {t('Marcador aquí')}
         </button>
       </div>

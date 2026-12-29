@@ -67,11 +67,11 @@ function areaBiomes(gen, { scale, x, z, w, h }) {
 /**
  * Estructuras de varios tipos dentro de un rectángulo de bloques (bordes incluidos).
  * @param {{ ships?: boolean }} [opts]  ships: también cuáles ciudades del End tienen barco
- * @returns {Record<string, {x: number, z: number, ship?: true}[]>}
+ * @returns {Record<string, {x: number, z: number, ship?: true, mob?: 'zombie'|'skeleton'|'spider'}[]>}  mob: de qué es una mazmorra
  */
 export function computeStructures(gen, types, rect, { ships = false } = {}) {
   const out = {};
-  for (const type of types) out[type] = gen.structures(type, rect).map(({ x, z }) => ({ x, z }));
+  for (const type of types) out[type] = gen.structures(type, rect).map(({ x, z, mob }) => (mob ? { x, z, mob } : { x, z }));
   if (ships && out.end_city) {
     gen.structureDetails('end_city', out.end_city).forEach((d, i) => {
       if (d?.ship) out.end_city[i].ship = true;

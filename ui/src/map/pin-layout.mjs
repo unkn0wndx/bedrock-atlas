@@ -11,7 +11,7 @@
 
 import { PIN_BOX, pinCenter } from './marker-style.mjs';
 import { PointGrid } from './point-grid.mjs';
-import { statusLabel, typeInfo } from './structure-types.mjs';
+import { itemName, statusLabel, typeInfo } from './structure-types.mjs';
 import { spreadOverlaps } from './view.mjs';
 import { compareText, t, tn } from '../../../core/i18n/index.mjs';
 
@@ -422,7 +422,7 @@ export function groupSummary(members) {
 
 /** Nombre completo de un pin: qué es, dónde está y su estado. */
 export function pinName(item) {
-  const parts = [typeInfo(item.type).label, `X ${item.x}`, `Z ${item.z}`, statusLabel(item.status)];
+  const parts = [itemName(item), `X ${item.x}`, `Z ${item.z}`, statusLabel(item.status)];
   if (item.ship && item.status !== 'missing') parts.push(t('con barco'));
   if (item.added) parts.push(t('agregada por ti'));
   if (item.moved) parts.push(t('movida'));

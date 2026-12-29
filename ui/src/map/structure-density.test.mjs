@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadEngine } from '../../../engine/index.mjs';
-import { ICONS_PER_MILLION_PX, PER_MILLION_BLOCKS, maxBppOf, typesThatFit } from './structure-density.mjs';
+import { ICONS_PER_MILLION_PX, PER_MILLION_BLOCKS, isSlowType, maxBppOf, typesThatFit } from './structure-density.mjs';
 import { groupOf, isListedType } from './structure-types.mjs';
-import { MAX_BPP } from './view.mjs';
+import { MAX_BPP, MAX_SLOW_TILES, SLOW_TILE, structureTilesForRect } from './view.mjs';
 
 const engine = await loadEngine();
 const listed = engine.structureTypes.map((s) => s.name).filter(isListedType);
@@ -51,4 +51,12 @@ test('si solo dejas un tipo prendido, se ve desde más lejos', () => {
 test('los que el motor tarda en calcular no se piden de muy lejos', () => {
   assert.ok(maxBppOf('desert_well') < maxBppOf('jungle_pyramid'));
   assert.equal(typesThatFit(['desert_well'], 32).size, 0);
+});
+
+test('las mazmorras se ven solo de muy cerca, y en una pantalla 4K todavía caben sus cuadros', () => {
+  assert.deepEqual(listed.filter(isSlowType), ['dungeon']);
+  assert.equal(maxBppOf('dungeon'), 1);
+  const margin = 160;
+  const screen = { x0: -1920 - margin, z0: -1080 - margin, x1: 1920 + margin, z1: 1080 + margin };
+  assert.ok(structureTilesForRect(screen, SLOW_TILE).length <= MAX_SLOW_TILES);
 });

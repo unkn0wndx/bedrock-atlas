@@ -793,7 +793,7 @@ export default {
   // core/guides/loot/sources.mjs
   "Ruinas de un océano cálido": "Ruines d’un océan chaud",
   "El mapa no distingue estas ruinas de las demás: busca el bioma y mira las que caen ahí.": "La carte ne distingue pas ces ruines des autres : cherchez le biome et regardez celles qui s’y trouvent.",
-  "La app no sabe dónde hay mazmorras: no están en el mapa.": "L’app ne sait pas où sont les donjons : ils ne sont pas sur la carte.",
+  "El mapa marca las posibles: puede que alguna no exista, y le faltan muchas.": "La carte indique les possibles : certains peuvent ne pas exister, et il en manque beaucoup.",
   "Trueque con piglins": "Troc avec les piglins",
   "Ahogados": "Noyés",
   "Creepers": "Creepers",

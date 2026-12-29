@@ -1,5 +1,5 @@
 import { PinImage } from '../../map/PinImage.jsx';
-import { typeInfo } from '../../map/structure-types.mjs';
+import { itemName } from '../../map/structure-types.mjs';
 import { axis, blocksText, stateText } from '../../map/detail-text.mjs';
 import { distance } from '../../map/view.mjs';
 import { t } from '../../../../core/i18n/index.mjs';
@@ -19,7 +19,7 @@ export { axis, blocksText };
  *   de repetir el nombre pone las coordenadas.
  */
 export default function ItemButton({ item, selected, onPick, from = null, inType = false }) {
-  const label = typeInfo(item.type).label;
+  const label = itemName(item);
   const coords = `${axis('X', item.x)} · ${axis('Z', item.z)}`;
   const status = [stateText(item), item.added && t('Agregada por ti')].filter(Boolean).join(' · ');
   const away = from ? ` · ${blocksText(distance(item.x, item.z, from.x, from.z))}` : '';

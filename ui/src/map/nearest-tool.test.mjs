@@ -219,6 +219,7 @@ test('con una condición: se piden aparte las que corregiste y solo cuentan las 
   assert.deepEqual(coords(nearestResult(tool, { search, marks, orphanKeys })), ['100,0', '900,0']);
   assert.equal(wantNotes(tool.target, search).length, 2);
   assert.deepEqual(wantNotes({ kind: 'structure', id: 'village' }, search), []);
+  for (const want of [undefined, /** @type {const} */ ('spiders')]) assert.match(wantNotes({ kind: 'structure', id: 'dungeon', want }, null).join(' '), /posible, no seguro/);
 });
 
 test('las condiciones se ofrecen junto a su tipo, y no con generaciones viejas', () => {

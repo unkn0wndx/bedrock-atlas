@@ -137,6 +137,7 @@ function grow(solid, out, width, paint) {
  * @property {string} [status]
  * @property {boolean} [orphan]
  * @property {boolean} [ship]
+ * @property {string} [mob]       de qué monstruo es una mazmorra
  * @property {boolean} [added]    la agregaste tú
  * @property {boolean} [moved]    está en otro lugar
  * @property {boolean} [hasPhotos]
@@ -147,7 +148,7 @@ function grow(solid, out, width, paint) {
  */
 
 /** Dos pines con la misma llave se ven igual y comparten dibujo. */
-export const lookKey = (l) => `${l.type}|${l.status}|${l.orphan ? 1 : 0}|${l.ship ? 1 : 0}|${l.added ? 1 : 0}|${l.moved ? 1 : 0}|${l.hasPhotos ? 1 : 0}|${l.count ?? 1}|${l.selected ? 1 : 0}|${l.far ? 1 : 0}|${l.picked ?? ''}`;
+export const lookKey = (l) => `${l.type}|${l.mob ?? ''}|${l.status}|${l.orphan ? 1 : 0}|${l.ship ? 1 : 0}|${l.added ? 1 : 0}|${l.moved ? 1 : 0}|${l.hasPhotos ? 1 : 0}|${l.count ?? 1}|${l.selected ? 1 : 0}|${l.far ? 1 : 0}|${l.picked ?? ''}`;
 const grids = new LruCache(400);
 
 /**
@@ -159,11 +160,11 @@ export function pinGrid(look) {
   const key = lookKey(look);
   let out = grids.get(key);
   if (out) return out;
-  const { type, orphan, ship, added, moved, hasPhotos, count = 1, selected, far = false, picked = null } = look;
+  const { type, orphan, ship, mob, added, moved, hasPhotos, count = 1, selected, far = false, picked = null } = look;
   const status = STATUS_RING[look.status] ? look.status : 'unchecked';
   const side = far ? PIN_SIDE_FAR : PIN_SIDE;
   out = Array.from({ length: side }, () => Array(side).fill(null));
-  const piece = pieceGrid(structureArt(type), far);
+  const piece = pieceGrid(structureArt(type, mob), far);
   paste(out, status === 'missing' ? grayGrid(piece) : piece, Math.floor((side - piece[0].length) / 2), Math.floor((side - piece.length) / 2));
 
   let solid = out.map((row) => row.map(Boolean));
@@ -205,11 +206,11 @@ export function pinGrid(look) {
 /**
  * Cómo se ve un punto del mapa: una estructura o varias en el mismo lugar. Con varias, el filo es el
  * de su estado si todas tienen el mismo; si no, el de sin revisar: ahí todavía hay algo que ver.
- * @param {{ item: { type: string, status: string, orphan?: boolean, ship?: boolean, added?: boolean, moved?: boolean, hasPhotos?: boolean }, members: { status: string, orphan?: boolean, hasPhotos?: boolean }[] }} object
+ * @param {{ item: { type: string, status: string, orphan?: boolean, ship?: boolean, mob?: string, added?: boolean, moved?: boolean, hasPhotos?: boolean }, members: { status: string, orphan?: boolean, hasPhotos?: boolean }[] }} object
  * @returns {PinLook}
  */
 export function lookOf({ item, members }) {
-  if (members.length < 2) return { type: item.type, status: item.status, orphan: item.orphan, ship: item.ship, added: item.added, moved: item.moved, hasPhotos: item.hasPhotos };
+  if (members.length < 2) return { type: item.type, status: item.status, orphan: item.orphan, ship: item.ship, mob: item.mob, added: item.added, moved: item.moved, hasPhotos: item.hasPhotos };
   return {
     type: item.type,
     status: members.every((m) => m.status === item.status) ? item.status : 'unchecked',

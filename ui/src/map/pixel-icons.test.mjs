@@ -3,10 +3,10 @@ import { test } from 'node:test';
 import { loadEngine } from '../../../engine/index.mjs';
 import { STRUCTURE_TYPES } from './structure-types.mjs';
 import { checkDrawing } from './drawing.test-helper.mjs';
-import { GENERIC_PIXEL_ICON, LAYER_PIXEL_ICONS, PALETTE, PIXEL_ICONS, structureArt } from './pixel-icons.mjs';
+import { DUNGEON_PIXEL_ICONS, GENERIC_PIXEL_ICON, LAYER_PIXEL_ICONS, PALETTE, PIXEL_ICONS, structureArt } from './pixel-icons.mjs';
 
 const engine = await loadEngine();
-const allIcons = { ...PIXEL_ICONS, ...LAYER_PIXEL_ICONS, genérico: GENERIC_PIXEL_ICON };
+const allIcons = { ...PIXEL_ICONS, ...DUNGEON_PIXEL_ICONS, ...LAYER_PIXEL_ICONS, genérico: GENERIC_PIXEL_ICON };
 
 test('cada tipo de estructura tiene su propio ícono en pixel art', () => {
   for (const type of Object.keys(STRUCTURE_TYPES())) {

@@ -136,6 +136,7 @@ La carte est calculée avec [cubiomes-bedrock](https://github.com/FragrantResult
 
 - Les temples du désert et de la jungle et les manoirs apparaissent parfois là où ils n'existent pas, car ils dépendent de la hauteur du terrain. L'état **inexistante** sert à cela.
 - Les géodes, les lacs de lave et les ravins sont peu fiables et sont masqués par défaut.
+- Les donjons (générateurs de zombies, de squelettes et d'araignées) sont possibles, pas certains : dans un vrai monde, environ 7 sur 10 existaient, et la carte a trouvé 3 sur 10 de ceux qu'il contenait. Ils sont aussi masqués par défaut.
 - La version la plus récente qu'elle sait calculer est Bedrock 26.70, grottes de glace comprises. Comparée à Chunkbase le 24 décembre 2026, elle donne les mêmes grottes de glace, villages, igloos et salles d'épreuve ; il peut y avoir de temps en temps une ville antique ou un campement abandonné en moins ou en trop.
 
 ## État du projet

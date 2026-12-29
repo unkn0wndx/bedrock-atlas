@@ -85,10 +85,16 @@ test('la que no existe se ve en gris', () => {
   assert.ok(grays.length > 100 && grays.every((c) => /^#(..)\1\1$/.test(c)));
 });
 
+test('una mazmorra lleva la cara de su monstruo; sin saberlo, la jaula', () => {
+  const pins = [undefined, 'zombie', 'skeleton', 'spider'].map((mob) => JSON.stringify(pinGrid({ type: 'dungeon', status: 'unchecked', mob })));
+  assert.equal(new Set(pins).size, 4);
+  assert.deepEqual(pinGrid({ type: 'village', mob: 'zombie' }), pinGrid({ type: 'village' }));
+});
+
 test('varias en el mismo punto: el número, y el color de su estado solo si es el mismo en todas', () => {
   const item = (status, extra) => ({ type: 'village', status, ...extra });
   const one = item('found', { ship: true });
-  assert.deepEqual(lookOf({ item: one, members: [one] }), { type: 'village', status: 'found', orphan: undefined, ship: true, added: undefined, moved: undefined, hasPhotos: undefined });
+  assert.deepEqual(lookOf({ item: one, members: [one] }), { type: 'village', status: 'found', orphan: undefined, ship: true, mob: undefined, added: undefined, moved: undefined, hasPhotos: undefined });
   assert.deepEqual(lookOf({ item: item('found'), members: [item('found'), item('found')] }), { type: 'village', status: 'found', orphan: false, hasPhotos: false, count: 2 });
   assert.equal(lookOf({ item: item('found'), members: [item('found'), item('found', { hasPhotos: true })] }).hasPhotos, true, 'alguna tiene');
   assert.equal(lookOf({ item: item('found'), members: [item('found'), item('unchecked')] }).status, 'unchecked');

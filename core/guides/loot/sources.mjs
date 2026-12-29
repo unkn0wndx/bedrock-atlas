@@ -50,7 +50,7 @@ export const GROUPS = perLanguage(() => Object.freeze({
   monument: { label: t('Monumento oceánico'), icon: 'monument', places: [place('overworld', 'monument')] },
   abandoned_camp: { label: t('Campamento abandonado'), icon: 'abandoned_camp', places: [place('overworld', 'abandoned_camp')] },
   ruined_portal: { label: t('Portal en ruinas'), icon: 'ruined_portal', places: [place('overworld', 'ruined_portal'), place('nether', 'ruined_portal_nether')] },
-  dungeon: { label: t('Mazmorra'), icon: 'dungeon', places: [], note: t('La app no sabe dónde hay mazmorras: no están en el mapa.') },
+  dungeon: { label: t('Mazmorra'), icon: 'dungeon', places: [place('overworld', 'dungeon')], note: t('El mapa marca las posibles: puede que alguna no exista, y le faltan muchas.') },
   bastion_remnant: { label: t('Bastión en ruinas'), icon: 'bastion_remnant', places: [place('nether', 'bastion_remnant')] },
   fortress: { label: t('Fortaleza del Nether'), icon: 'fortress', places: [place('nether', 'fortress')] },
   end_city: { label: t('Ciudad del End'), icon: 'end_city', places: [place('end', 'end_city')] },

@@ -54,7 +54,7 @@ import { portalsOf } from '../map/portals-tool.mjs';
 import { readRealTile } from '../map/real-index.js';
 import { seedDoubt } from '../map/real-text.mjs';
 import { realCorners, realIsAt } from '../map/real-tiles.mjs';
-import { DIM_LABELS, isKnownType, isListedType, statusLabel, typeInfo } from '../map/structure-types.mjs';
+import { DIM_LABELS, isKnownType, isListedType, itemName, statusLabel, typeInfo } from '../map/structure-types.mjs';
 import { forgetOrigin, forgetZone, rememberTool, toolChoice, unsavedZone } from '../map/tool-memory.mjs';
 import { activeTypesFor, emptyViewHint, filterSections } from '../map/type-filter.mjs';
 import { useEngineValue, useStructurePredictions } from '../map/use-structures.mjs';
@@ -439,8 +439,9 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   const selectedItem = useMemo(() => {
     if (selection?.kind !== 'structure') return null;
     const base = selection.item;
-    const predicted = predictions.some((p) => p.type === base.type && p.x === base.predX && p.z === base.predZ);
-    return { ...toItem(base.type, base.predX, base.predZ, marks.get(selection.key), orphanKeys.has(selection.key)), dim: base.dim, predicted };
+    const predicted = predictions.find((p) => p.type === base.type && p.x === base.predX && p.z === base.predZ);
+    const mob = predicted?.mob ?? base.mob; // al alejarse ya no está entre las del mapa
+    return { ...toItem(base.type, base.predX, base.predZ, marks.get(selection.key), orphanKeys.has(selection.key)), ...(mob && { mob }), dim: base.dim, predicted: Boolean(predicted) };
   }, [selection, marks, orphanKeys, predictions]);
   const selectedMarker = selection?.kind === 'marker' ? markers.find((m) => m.id === selection.id) ?? null : null;
 
@@ -792,7 +793,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   const setStatus = async (item, status) => {
     if (status === item.status) return;
     if (!(await data.saveMark(item, { status }))) return;
-    const structure = typeInfo(item.type).label;
+    const structure = itemName(item);
     const gone = status === 'hidden' && statusFilter.hidden.has('hidden');
     setNotice(gone ? t('{structure}: ya no se ve en el mapa. Para verla, prende «Oculto» en Filtros.', { structure }) : t('{structure}: {status}', { structure, status: statusLabel(status) }), () =>
       item.mark ? data.saveMark(item, { status: item.status }) : data.clearMark(item),
@@ -849,7 +850,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     if (!ok) return;
     const status = patch.status ?? item.status;
     showStructure(item, status, Boolean(item.mark) || Object.keys(patch).length > 0);
-    setNotice(t('{structure}: {status}', { structure: typeInfo(item.type).label, status: statusLabel(status) }), Object.keys(patch).length ? () => putBack(item, item.mark) : null);
+    setNotice(t('{structure}: {status}', { structure: itemName(item), status: statusLabel(status) }), Object.keys(patch).length ? () => putBack(item, item.mark) : null);
   };
   const removeStructure = async (item) => {
     const ok = await data.clearMark(item);
@@ -1197,7 +1198,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
 
   /** Una estructura para compartir. Si la corregiste o la agregaste, va tu posición: a los demás el mapa no se la marca ahí. */
   const structurePlace = (item) =>
-    item.moved || item.orphan || item.added ? { dim, x: item.x, z: item.z, name: typeInfo(item.type).label } : { dim, x: item.predX, z: item.predZ, type: item.type };
+    item.moved || item.orphan || item.added ? { dim, x: item.x, z: item.z, name: itemName(item) } : { dim, x: item.predX, z: item.predZ, type: item.type };
 
   function runIntent(asked) {
     switch (asked.type) {
@@ -1720,6 +1721,6 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
 function markFailureText(failures) {
   const [f] = failures;
   if (failures.length > 1) return t('No se guardaron los cambios de {count} estructuras: {error}', { count: failures.length, error: f.error });
-  const place = `${typeInfo(f.item.type).label} (${axis('X', f.item.predX)}, ${axis('Z', f.item.predZ)})`;
+  const place = `${itemName(f.item)} (${axis('X', f.item.predX)}, ${axis('Z', f.item.predZ)})`;
   return f.clear ? t('No se pudo borrar la marca de {place}: {error}', { place, error: f.error }) : t('No se guardó el cambio en {place}: {error}', { place, error: f.error });
 }

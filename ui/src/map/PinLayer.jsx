@@ -34,7 +34,7 @@ import {
 } from './pin-layout.mjs';
 import { PinImage } from './PinImage.jsx';
 import { lookOf } from './pin-sprites.mjs';
-import { typeInfo } from './structure-types.mjs';
+import { itemName } from './structure-types.mjs';
 import { inRect, visibleRect } from './view.mjs';
 import './pins.css';
 import { t } from '../../../core/i18n/index.mjs';
@@ -47,7 +47,7 @@ const structureId = (key) => `s|${key}`;
 const markerId = (id) => `m|${id}`;
 const hitHalf = (bpp) => (isFar(bpp) ? HIT_HALF_FAR_PX : HIT_HALF_PX);
 
-const sameItem = (a, b) => a.key === b.key && a.x === b.x && a.z === b.z && a.status === b.status && a.orphan === b.orphan && a.ship === b.ship && a.added === b.added && a.moved === b.moved && a.hasPhotos === b.hasPhotos;
+const sameItem = (a, b) => a.key === b.key && a.x === b.x && a.z === b.z && a.status === b.status && a.orphan === b.orphan && a.ship === b.ship && a.mob === b.mob && a.added === b.added && a.moved === b.moved && a.hasPhotos === b.hasPhotos;
 const sameObject = (a, b) =>
   a === b || (a.id === b.id && a.kind === b.kind && a.members.length === b.members.length && sameItem(a.item, b.item) && a.members.every((m, i) => sameItem(m, b.members[i])));
 
@@ -391,7 +391,7 @@ export default function PinLayer({ ref, view, anchor, objects, markers, spawn, s
           />
           {selectedPin && (
             <span className="map-pin-label" style={{ left: selectedPin.x - ax, top: selectedPin.y - ay }} aria-hidden="true">
-              {typeInfo(selectedPin.item.type).label} · {stateText(selectedPin.item)}
+              {itemName(selectedPin.item)} · {stateText(selectedPin.item)}
             </span>
           )}
           {children}

@@ -43,12 +43,12 @@ export const STRUCTURE_TYPES = perLanguage(() => ({
 }));
 
 /**
- * Tipos que el motor nombra pero no calcula (sus posiciones siempre salen vacías): las
- * mazmorras y los portales del End. No salen en los filtros ni en la búsqueda, salvo que ya tengas
- * marcas de estos tipos (las agregaste tú, un mundo importado, otra versión).
+ * Tipos que el motor nombra pero no calcula (sus posiciones siempre salen vacías): los portales
+ * del End. No salen en los filtros ni en la búsqueda, salvo que ya tengas marcas de estos tipos
+ * (las agregaste tú, un mundo importado, otra versión).
  * structure-types.test.mjs avisa si una versión nueva del motor ya los calcula.
  */
-export const UNLISTED_TYPES = Object.freeze(['dungeon', 'end_gateway']);
+export const UNLISTED_TYPES = Object.freeze(['end_gateway']);
 
 /** true si el tipo se ofrece siempre en los filtros y en la búsqueda. */
 export function isListedType(type) {
@@ -62,6 +62,16 @@ export const isKnownType = (type) => Object.hasOwn(STRUCTURE_TYPES(), type);
 export function typeInfo(type) {
   return STRUCTURE_TYPES()[type] ?? { label: type, glyph: GENERIC_GLYPH };
 }
+
+/** El nombre de una mazmorra según el monstruo de su generador. */
+export const DUNGEON_NAMES = perLanguage(() => ({
+  zombie: t('Mazmorra de zombis'),
+  skeleton: t('Mazmorra de esqueletos'),
+  spider: t('Mazmorra de arañas'),
+}));
+
+/** Cómo se llama una estructura del mapa: su tipo y, si se sabe, de qué monstruo es. */
+export const itemName = ({ type, mob = undefined }) => (mob && DUNGEON_NAMES()[mob]) || typeInfo(type).label;
 
 /**
  * Capas de tipos de estructura. En el mapa cada tipo se prende o apaga por separado

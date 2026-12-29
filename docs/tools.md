@@ -130,7 +130,7 @@ Cada portal queda en uno de estos estados:
 | `nearestPatches(celdas, { reach, taken, gap })` | Junta en manchas las celdas donde hay un bioma y da la más cercana de cada mancha nueva. Una mancha más lejos que `reach` espera al siguiente anillo. |
 | `compareNear(a, b)` | Por distancia; si empatan, la de más al norte y después la de más al oeste. |
 
-Quién llena los anillos con el motor es [`ui/src/map/nearest-search.mjs`](../ui/src/map/nearest-search.mjs): hasta 20,000 bloques para estructuras y 10,000 para biomas (`SEARCH_LIMIT`). Los biomas se leen por celdas de 64 bloques, con 16 puntos cada una hasta 2,048 bloques y con uno más lejos, y después se afina el punto a cuadros de 4 bloques.
+Quién llena los anillos con el motor es [`ui/src/map/nearest-search.mjs`](../ui/src/map/nearest-search.mjs): hasta 20,000 bloques para estructuras y 10,000 para biomas (`SEARCH_LIMIT`). Las mazmorras, que tardan mucho más, van en anillos chicos y hasta 1,000 bloques (`SLOW_RINGS`). Los biomas se leen por celdas de 64 bloques, con 16 puntos cada una hasta 2,048 bloques y con uno más lejos, y después se afina el punto a cuadros de 4 bloques.
 
 **Con una condición** ("Ciudad del End con barco") se ven por dentro de la más cercana a la más lejana, en tandas de 8 aldeas o de 24 de las demás, y se para en cuanto una cumple. Así la primera es de verdad la más cercana y el mapa no espera más de una tanda. Las que corregiste se ven primero, porque pueden estar más cerca de lo que dice el mapa. Las condiciones están en `WANTS` de [`ui/src/map/inside.mjs`](../ui/src/map/inside.mjs); qué tan confiable es cada una, en el [ADR 0024](decisions/0024-que-hay-adentro.md).
 

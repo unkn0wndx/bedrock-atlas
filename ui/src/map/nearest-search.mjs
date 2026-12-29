@@ -12,14 +12,18 @@
 import { fitsWant, insideBatch } from './inside.mjs';
 import { cellKey, compareNear, distance, nearestPatches, squareRing } from '../../../core/tools/index.mjs';
 import { PATCH_CELL } from './biome-scan.mjs';
+import { isSlowType } from './structure-density.mjs';
 
-/** Hasta dónde se busca, en bloques. Las estructuras son mucho más rápidas de calcular. */
+/** Hasta dónde se busca, en bloques. Las estructuras son mucho más rápidas de calcular, menos los tipos lentos (SLOW_RINGS). */
 export const SEARCH_LIMIT = Object.freeze({ structure: 20_000, biome: 10_000 });
 /** Hasta aquí los biomas se miran de cerca; más lejos se puede pasar una mancha chica. */
 export const FINE_BLOCKS = 2048;
 
 /** Radio de cada anillo: bloques en las estructuras, celdas en los biomas. */
 const STRUCTURE_RINGS = [500, 1000, 2000, 4000, 6000, 8000, 10_000, 13_000, 16_000, SEARCH_LIMIT.structure];
+/** Los de un tipo lento: hasta el último son unos 20 segundos de un worker, y casi siempre basta el primero o el segundo. */
+const SLOW_RINGS = [150, 300, 500, 750, 1000];
+const structureRings = (type) => (isSlowType(type) ? SLOW_RINGS : STRUCTURE_RINGS);
 const BIOME_RINGS = [8, 16, 32, 64, 96, 128, 160];
 
 /** Tandas (insideBatch) por paso. La pantalla se actualiza una vez por paso, no por tanda. */
@@ -55,7 +59,8 @@ const BATCHES_PER_STEP = 4;
 
 /** @param {SearchRequest} request @returns {NearestSearch} */
 export function startSearch(request) {
-  return { request, step: 0, reach: 0, limit: SEARCH_LIMIT[request.kind], done: false, structures: [], patches: [], cells: [], taken: new Set(), pending: [], unknown: 0 };
+  const limit = request.kind === 'structure' ? structureRings(request.id).at(-1) : SEARCH_LIMIT[request.kind];
+  return { request, step: 0, reach: 0, limit, done: false, structures: [], patches: [], cells: [], taken: new Set(), pending: [], unknown: 0 };
 }
 
 /** Llave de una búsqueda: si cambia, se empieza de nuevo. */
@@ -77,9 +82,10 @@ export function advance(search, call) {
 
 /** Las posiciones predichas de un anillo; null si se canceló. */
 async function structureRing({ id, world, dim, origin }, step, call) {
-  const inner = step ? STRUCTURE_RINGS[step - 1] : -1;
+  const rings = structureRings(id);
+  const inner = step ? rings[step - 1] : -1;
   const found = [];
-  for (const rect of squareRing(origin, inner, STRUCTURE_RINGS[step])) {
+  for (const rect of squareRing(origin, inner, rings[step])) {
     const res = await call('structures', { world, dim, types: [id], rect });
     if (!res) return null;
     found.push(...(res[id] ?? []));
@@ -90,8 +96,9 @@ async function structureRing({ id, world, dim, origin }, step, call) {
 async function advanceStructure(search, call) {
   const found = await structureRing(search.request, search.step, call);
   if (!found) return null;
+  const rings = structureRings(search.request.id);
   const step = search.step + 1;
-  return { ...search, step, reach: STRUCTURE_RINGS[search.step], structures: [...search.structures, ...found], done: step >= STRUCTURE_RINGS.length };
+  return { ...search, step, reach: rings[search.step], structures: [...search.structures, ...found], done: step >= rings.length };
 }
 
 /**
@@ -102,7 +109,8 @@ async function advanceStructure(search, call) {
 async function advanceInside(search, call) {
   const { id, world, dim, origin, want, extra = [] } = search.request;
   let { step, pending } = search;
-  const ready = (p) => p.distance <= STRUCTURE_RINGS[step - 1];
+  const rings = structureRings(id);
+  const ready = (p) => p.distance <= rings[step - 1];
   if (!pending.length || !ready(pending[0])) {
     const found = await structureRing(search.request, step, call);
     if (!found) return null;
@@ -128,8 +136,8 @@ async function advanceInside(search, call) {
     pending = pending.slice(batch.length);
   }
   const ringDone = !pending.length || !ready(pending[0]);
-  const seen = ringDone ? STRUCTURE_RINGS[step - 1] : Math.floor(pending[0].distance) - 1;
-  return { ...search, step, pending, structures, unknown, reach: Math.max(search.reach, seen), done: ringDone && step >= STRUCTURE_RINGS.length };
+  const seen = ringDone ? rings[step - 1] : Math.floor(pending[0].distance) - 1;
+  return { ...search, step, pending, structures, unknown, reach: Math.max(search.reach, seen), done: ringDone && step >= rings.length };
 }
 
 async function advanceBiome(search, call) {

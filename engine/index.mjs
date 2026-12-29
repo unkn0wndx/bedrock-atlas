@@ -150,6 +150,9 @@ function blockHeights(gen, { x, z, w, h }) {
 /** Tipos de bastión, por el número que da el motor. */
 const BASTION_KINDS = ['housing', 'hoglin_stable', 'treasure', 'bridge'];
 
+/** Monstruos de las mazmorras, por el número que da el motor. */
+const DUNGEON_MOBS = /** @type {const} */ (['zombie', 'skeleton', 'spider']);
+
 /** Cómo se lee lo que escribe eng_structure_details para cada tipo (ver bridge.c). */
 const DETAIL_READERS = {
   end_city: (d) => ({ ship: d.at(1) ? { x: d.at(2), z: d.at(3) } : null }),
@@ -227,11 +230,13 @@ class WorldGen {
 
   /**
    * Estructuras de un tipo dentro de un rectángulo de bloques (bordes incluidos).
-   * Para 'stronghold' devuelve todas las fortalezas, igual que strongholds().
+   * Para 'stronghold' devuelve todas las fortalezas, igual que strongholds(), y para 'dungeon' lo mismo
+   * que dungeons(): es mucho más lento que los demás tipos.
    * @returns {{type: string, x: number, z: number}[]} o [] si no aplica a esta dimensión/versión.
    */
   structures(typeName, { x0, z0, x1, z1 }, maxOut = 4096) {
     if (typeName === 'stronghold') return this.strongholds({ x0, z0, x1, z1 }, maxOut);
+    if (typeName === 'dungeon') return this.dungeons({ x0, z0, x1, z1 }, maxOut);
     const M = this.engine.M;
     const id = this.engine.structureId(typeName);
     if (id < 0) return [];
@@ -281,6 +286,38 @@ class WorldGen {
   }
 
   /**
+   * Las mazmorras de un rectángulo de bloques (bordes incluidos): dónde está el generador, de qué
+   * monstruo es y sus cofres. Solo en el Overworld y desde la generación 1.18.
+   *
+   * Tarda más de 1 ms por chunk, porque calcula las cuevas bloque por bloque: pide áreas chicas. Y es
+   * poco confiable: comparada con un mundo guardado, existen unas 7 de cada 10 que da y solo da 3 de
+   * cada 10 que hay (ADR 0043).
+   * @returns {{type: 'dungeon', x: number, y: number, z: number, mob: 'zombie'|'skeleton'|'spider', chests: {x: number, y: number, z: number}[]}[]}
+   */
+  dungeons({ x0, z0, x1, z1 }, maxOut = 4096) {
+    const M = this.engine.M;
+    const stride = M._eng_dungeon_stride();
+    const buf = M._malloc(4 * stride * maxOut);
+    if (!buf) throw new Error('No hay memoria para calcular las mazmorras');
+    try {
+      const n = M._eng_dungeons(this.ptr, x0, z0, x1, z1, buf, maxOut);
+      const heap = M.HEAP32; // después de la llamada: la memoria pudo crecer
+      return Array.from({ length: n }, (_, i) => {
+        const k = (buf >> 2) + i * stride;
+        const place = (at) => ({ x: heap[at], y: heap[at + 1], z: heap[at + 2] });
+        return {
+          type: /** @type {const} */ ('dungeon'),
+          ...place(k),
+          mob: DUNGEON_MOBS[heap[k + 3]],
+          chests: Array.from({ length: heap[k + 4] }, (__, c) => place(k + 5 + 3 * c)),
+        };
+      });
+    } finally {
+      M._free(buf);
+    }
+  }
+
+  /**
    * Altura (Y) de una estructura ya predicha en (x, z), solo donde sale del RNG y no
    * del terreno: 'trial_chambers' (pieza inicial) y 'stronghold' (portal del End).
    * `x` y `z` del resultado son el punto al que se refiere la altura: en las fortalezas,
@@ -319,6 +356,7 @@ class WorldGen {
    *                         null si depende del orden en que se generó el terreno
    *  - 'fortress':        { blazeSpawners: {x, y, z}[], wartRooms: {x, z}[] }
    *  - 'bastion_remnant': { kind: 'housing' | 'hoglin_stable' | 'treasure' | 'bridge' }
+   *  - 'dungeon':         { mob: 'zombie' | 'skeleton' | 'spider', x, y, z, chests: {x, y, z}[] }  x, y, z: su generador
    *
    * Son predicciones, no lo que hay en la partida. Qué tan confiable es cada dato:
    * docs/decisions/0024-que-hay-adentro.md.
@@ -329,6 +367,12 @@ class WorldGen {
    *   fortaleza sin cuarto del portal (pasa en generaciones anteriores a la 1.21).
    */
   structureDetails(typeName, positions) {
+    if (typeName === 'dungeon') {
+      return positions.map(({ x, z }) => {
+        const [d] = this.dungeons({ x0: x, z0: z, x1: x, z1: z }, 1);
+        return d ? { mob: d.mob, x: d.x, y: d.y, z: d.z, chests: d.chests } : null;
+      });
+    }
     const M = this.engine.M;
     const read = Object.hasOwn(DETAIL_READERS, typeName) ? DETAIL_READERS[typeName] : null;
     const id = this.engine.structureId(typeName);

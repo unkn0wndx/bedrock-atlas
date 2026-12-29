@@ -136,6 +136,7 @@ O mapa é calculado com o [cubiomes-bedrock](https://github.com/FragrantResult18
 
 - Templos do deserto e da selva e mansões às vezes aparecem onde não existem, porque dependem da altura do terreno. Para isso existe o estado **não existe**.
 - Geodos, lagos de lava e ravinas são pouco confiáveis e vêm desligados.
+- As masmorras (geradores de zumbis, esqueletos e aranhas) são possíveis, não garantidas: em um mundo de verdade existiam umas 7 de cada 10, e o mapa encontrou 3 de cada 10 das que havia. Também vêm desligadas.
 - A versão mais nova que ele calcula é o Bedrock 26.70, com as cavernas de gelo. Na comparação com o Chunkbase em 24 de dezembro de 2026, as cavernas de gelo, as vilas, os iglus e as câmaras da provação coincidem; pode faltar ou sobrar uma ou outra cidade ancestral ou acampamento abandonado.
 
 ## Estado do projeto

@@ -793,7 +793,7 @@ export default {
   // core/guides/loot/sources.mjs
   "Ruinas de un océano cálido": "Warm ocean ruins",
   "El mapa no distingue estas ruinas de las demás: busca el bioma y mira las que caen ahí.": "The map doesn't tell these ruins apart from the rest: find the biome and look at the ones inside it.",
-  "La app no sabe dónde hay mazmorras: no están en el mapa.": "The app doesn't know where dungeons are: they're not on the map.",
+  "El mapa marca las posibles: puede que alguna no exista, y le faltan muchas.": "The map marks the possible ones: some may not exist, and it misses many.",
   "Trueque con piglins": "Bartering with piglins",
   "Ahogados": "Drowned",
   "Creepers": "Creepers",

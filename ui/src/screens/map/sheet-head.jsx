@@ -5,7 +5,7 @@ import { markerPlaceText, stateText, structurePlaceText, toolNoteText } from '..
 import { Icon, StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { toolDef } from '../../map/map-tools.mjs';
-import { typeInfo } from '../../map/structure-types.mjs';
+import { itemName } from '../../map/structure-types.mjs';
 import { zoneProgress, zoneTitle } from '../../map/zone-text.mjs';
 import { t } from '../../../../core/i18n/index.mjs';
 
@@ -21,8 +21,8 @@ import { t } from '../../../../core/i18n/index.mjs';
 
 /** @param {import('../../map/marks.mjs').StructureItem} item @returns {SheetHead} */
 export const structureHead = (item, spawn, onClose) => ({
-  icon: <StructureIcon type={item.type} size={32} />,
-  title: typeInfo(item.type).label,
+  icon: <StructureIcon type={item.type} mob={item.mob} size={32} />,
+  title: itemName(item),
   note: stateText(item),
   detail: structurePlaceText(item, spawn),
   onClose,

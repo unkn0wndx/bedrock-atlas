@@ -9,7 +9,7 @@ import { useId } from 'react';
 import { StructureIcon } from '../../map/icons.jsx';
 import { MarkerChip } from '../../map/MarkerBadge.jsx';
 import { StatusBadge } from '../../map/PinImage.jsx';
-import { statusChoices, typeInfo } from '../../map/structure-types.mjs';
+import { itemName, statusChoices } from '../../map/structure-types.mjs';
 import { biomeLabel } from '../../map/biomes.mjs';
 import MapMenu from './MapMenu.jsx';
 import { t } from '../../../../core/i18n/index.mjs';
@@ -48,7 +48,7 @@ export default function MapContextMenu({ point, item = null, marker = null, item
   const p = point.markerId ? { x: point.x, z: point.z, markerId: point.markerId } : { x: point.x, z: point.z };
   const biome = point.biome ? biomeLabel(point.biome) : null;
   const coords = `X ${point.x} · Z ${point.z}`;
-  const what = item ? typeInfo(item.type).label : marker?.name ?? biome;
+  const what = item ? itemName(item) : marker?.name ?? biome;
   return (
     <MapMenu
       anchor={{ sx: point.sx, sy: point.sy }}
@@ -56,7 +56,7 @@ export default function MapContextMenu({ point, item = null, marker = null, item
         <>
           {what && (
             <span className="map-point-menu-what">
-              {item ? <StructureIcon type={item.type} size={24} /> : marker && <MarkerChip marker={marker} size={24} />}
+              {item ? <StructureIcon type={item.type} mob={item.mob} size={24} /> : marker && <MarkerChip marker={marker} size={24} />}
               {what}
             </span>
           )}

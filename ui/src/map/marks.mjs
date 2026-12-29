@@ -44,6 +44,7 @@ export function indexMarks(marks) {
  *   huérfana aunque `orphan` sea false: el motor tarda en revisar las marcas.
  * @property {import('../../../core/api/contract.mjs').StructureMark|null} mark
  * @property {true} [ship]           Una ciudad del End con barco, según el cálculo.
+ * @property {'zombie'|'skeleton'|'spider'} [mob]  De qué monstruo es una mazmorra, según el cálculo.
  */
 
 const hasRealPlace = (mark) => Number.isFinite(mark?.realX) && Number.isFinite(mark?.realZ);
@@ -77,7 +78,7 @@ export function toItem(type, predX, predZ, mark, orphan = false) {
  * - Las predicciones salen si su tipo está en `predictedTypes`.
  * - Las marcas salen aunque su capa esté muy lejos para predecir (tipo en `markedTypes`),
  *   si están dentro de `rect`; las huérfanas también, marcadas como tales.
- * @param {{ predictions: {type: string, x: number, z: number, ship?: true}[], marks: Map<string, any>,
+ * @param {{ predictions: {type: string, x: number, z: number, ship?: true, mob?: 'zombie'|'skeleton'|'spider'}[], marks: Map<string, any>,
  *   orphanKeys: Set<string>, predictedTypes: Set<string>, markedTypes: Set<string>,
  *   rect: import('./view.mjs').Rect }} args
  * @returns {StructureItem[]}
@@ -90,6 +91,7 @@ export function buildItems({ predictions, marks, orphanKeys, predictedTypes, mar
     if (items.has(key)) continue;
     const item = toItem(p.type, p.x, p.z, marks.get(key), false);
     if (p.ship) item.ship = true;
+    if (p.mob) item.mob = p.mob;
     items.set(key, item);
   }
   for (const [key, m] of marks) {

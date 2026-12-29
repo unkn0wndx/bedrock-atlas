@@ -28,9 +28,9 @@ test('solo las capas de minas y de poco confiables arrancan apagadas', () => {
 });
 
 test('los tipos escondidos son los que el motor nombra pero no calcula', () => {
-  assert.deepEqual([...UNLISTED_TYPES], ['dungeon', 'end_gateway']);
+  assert.deepEqual([...UNLISTED_TYPES], ['end_gateway']);
   const area = { x0: -4096, z0: -4096, x1: 4096, z1: 4096 };
-  for (const [type, dim] of [['dungeon', DIM.overworld], ['end_gateway', DIM.end]]) {
+  for (const [type, dim] of [['end_gateway', DIM.end]]) {
     const w = engine.world({ version: '1.21.60', seed: '4242', dim });
     try {
       assert.ok(w.structureTypesHere().includes(type), `${type} está en la lista del motor`);
@@ -42,5 +42,6 @@ test('los tipos escondidos son los que el motor nombra pero no calcula', () => {
     assert.notEqual(typeInfo(type).label, type, 'conserva su nombre para las marcas que ya existan');
   }
   assert.equal(isListedType('village'), true);
+  assert.equal(isListedType('dungeon'), true, 'las mazmorras las da dungeons()');
   assert.equal(isListedType('cueva_de_hielo'), true, 'un tipo nuevo del motor sí se ofrece');
 });

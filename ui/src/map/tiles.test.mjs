@@ -141,6 +141,14 @@ test('el mapa se calcula con la generación pedida, no con la más nueva', () =>
   assert.throws(() => service.handle('tile', { world: { seed: '4242', genVersion: '0.0.1' }, dim: 'overworld', scale: 4, tx: 0, tz: 0 }), /no conoce la versión/);
 });
 
+test('una mazmorra llega con su monstruo, y su marca se reconoce', () => {
+  const at = { world: { seed: '4242', genVersion: '26.60' }, dim: 'overworld' };
+  const { dungeon } = service.handle('structures', { ...at, types: ['dungeon'], rect: { x0: 0, z0: 192, x1: 63, z1: 255 } }).result;
+  assert.deepEqual(dungeon, [{ x: 10, z: 247, mob: 'zombie' }]);
+  const marks = [{ type: 'dungeon', predX: 10, predZ: 247 }, { type: 'dungeon', predX: 11, predZ: 247 }];
+  assert.deepEqual(service.handle('checkMarks', { ...at, marks }).result, [true, false]);
+});
+
 test('las ciudades con barco solo se calculan si se piden, y son las que dice el motor', () => {
   const world = { seed: '4242', genVersion: '1.21.60' };
   const args = { world, dim: 'end', types: ['end_city'], rect: { x0: -4000, z0: -4000, x1: 4000, z1: 4000 } };

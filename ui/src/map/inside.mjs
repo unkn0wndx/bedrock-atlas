@@ -7,9 +7,10 @@
 
 import { compareVersions } from '../../../core/worlds/game-version.mjs';
 import { perLanguage, t, tn } from '../../../core/i18n/index.mjs';
+import { DUNGEON_NAMES } from './structure-types.mjs';
 
 /** Los tipos de los que se sabe algo. */
-export const INSIDE_TYPES = Object.freeze(['end_city', 'village', 'igloo', 'stronghold', 'fortress', 'bastion_remnant']);
+export const INSIDE_TYPES = Object.freeze(['end_city', 'village', 'igloo', 'stronghold', 'fortress', 'bastion_remnant', 'dungeon']);
 
 /** Antes de esta generación el motor no lo calcula. */
 const SINCE = '1.18';
@@ -22,9 +23,9 @@ const MANY_EYES = 3;
 export const insideKnown = (genVersion) => compareVersions(genVersion, SINCE) >= 0;
 
 /**
- * @typedef {'ship'|'weaponsmith'|'zombie'|'basement'|'treasure'|'housing'|'hoglin_stable'|'bridge'|'eyes'} WantId
- * @typedef {{ type: string, label: string, words: string, matches: (details: any) => boolean }} Want
- *   words: otras palabras con las que se busca, además de las de su tipo
+ * @typedef {'ship'|'weaponsmith'|'zombie'|'basement'|'treasure'|'housing'|'hoglin_stable'|'bridge'|'eyes'|'zombies'|'skeletons'|'spiders'} WantId
+ * @typedef {{ type: string, label: string, words: string, matches: (details: any) => boolean, mob?: 'zombie'|'skeleton'|'spider' }} Want
+ *   words: otras palabras con las que se busca, además de las de su tipo. mob: el monstruo de su ícono
  */
 
 /** Con qué condición se puede buscar una estructura. La llave no se traduce. @type {() => Record<WantId, Want>} */
@@ -43,6 +44,9 @@ export const WANTS = perLanguage(() => ({
     words: t('portal end ojos de ender'),
     matches: (d) => d.eyes !== null && d.eyes >= MANY_EYES,
   },
+  zombies: { type: 'dungeon', mob: 'zombie', label: DUNGEON_NAMES().zombie, words: t('generador zombi granja experiencia'), matches: (d) => d.mob === 'zombie' },
+  skeletons: { type: 'dungeon', mob: 'skeleton', label: DUNGEON_NAMES().skeleton, words: t('generador esqueleto granja huesos flechas'), matches: (d) => d.mob === 'skeleton' },
+  spiders: { type: 'dungeon', mob: 'spider', label: DUNGEON_NAMES().spider, words: t('generador araña granja hilo'), matches: (d) => d.mob === 'spider' },
 }));
 
 /** Las condiciones de un tipo de estructura, en su orden. */
@@ -106,8 +110,18 @@ const READERS = {
       ...wartRooms.map((p) => place('wart', t('Cuarto con verrugas del Nether'), p)),
     ],
   }),
+  dungeon: ({ mob, y, chests, x, z }) => ({
+    facts: chests.length ? [] : [{ id: 'chests', text: t('Según el cálculo, no tiene cofres.') }],
+    places: [place('spawner', SPAWNERS()[mob], { x, y, z }), ...chests.map((c) => place('chest', t('Cofre'), c))],
+  }),
   bastion_remnant: ({ kind }) => ({ facts: [{ id: 'kind', text: BASTIONS()[kind] }], places: [] }),
 };
+
+const SPAWNERS = perLanguage(() => ({
+  zombie: t('Generador de zombis'),
+  skeleton: t('Generador de esqueletos'),
+  spider: t('Generador de arañas'),
+}));
 
 const BASTIONS = perLanguage(() => ({
   treasure: t('Es un bastión del tesoro: el que tiene los mejores cofres.'),
@@ -124,9 +138,13 @@ function eyesText(eyes) {
   return tn(left, '{eyes} de 12 ojos puestos: falta {n}.', '{eyes} de 12 ojos puestos: faltan {n}.', { eyes });
 }
 
+/** Qué tan seguro es que haya una mazmorra donde el mapa la marca (ADR 0043). */
+export const dungeonNote = () => t('Es posible, no seguro: al comparar con un mundo de verdad, existían unas 7 de cada 10. También hay muchas que el mapa no ve.');
+
 /** Qué tan seguro es, en una sola frase para todo el panel. */
 function noteFor(type, hasPlaces) {
-  if (type === 'fortress') return t('Sin comprobar: es solo un cálculo, y nadie lo ha comparado con el juego.');
+  if (type === 'dungeon') return dungeonNote();
+  if (type === 'fortress') return t('Sale del cálculo, no de tu partida. Los generadores de Blazes coincidieron con un mundo de verdad; las verrugas están sin comprobar.');
   return hasPlaces ? t('Sale del cálculo, no de tu partida. Los lugares son aproximados.') : t('Sale del cálculo, no de tu partida.');
 }
 

@@ -38,7 +38,7 @@ import { onlyUnchecked } from './marks.mjs';
 import { STRUCTURE_TYPES } from './structure-types.mjs';
 import { DEFAULT_MAP_LAYERS, hideAllTypes, isTypeOn, setType, showAllTypes, toggleType } from './type-filter.mjs';
 
-const SURFACE = ['village', 'pillager_outpost', 'desert_pyramid', 'monument', 'trial_chambers', 'ruined_portal', 'mineshaft', 'buried_treasure', 'amethyst_geode'];
+const SURFACE = ['village', 'pillager_outpost', 'desert_pyramid', 'monument', 'trial_chambers', 'ruined_portal', 'mineshaft', 'buried_treasure', 'dungeon', 'amethyst_geode'];
 const NETHER = ['fortress', 'bastion_remnant', 'ruined_portal_nether'];
 const END = ['end_city'];
 const HERE = { overworld: SURFACE, nether: NETHER, end: END };

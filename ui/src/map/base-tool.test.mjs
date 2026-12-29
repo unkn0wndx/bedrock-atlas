@@ -40,6 +40,11 @@ const near = (x, z, met = true, key) => ({ x, z, met, distance: 0, ...(key && { 
 const found = (t, spots, extra = {}) => ({ ...startBase(baseRequest(t, { world, dim: 'overworld', ...marksCtx() })), spots, complete: true, done: true, reach: 2000, ...extra });
 const two = found(tool, [spot(0, -300, [near(100, -300, true, 'village'), near(0, -500)]), spot(0, 900, [near(0, 1000, true, 'village'), near(0, 700)])]);
 
+test('no se pide una mazmorra: calcularlas en un área tan grande tardaría minutos', () => {
+  const options = baseOptions({ dim: 'overworld', genVersion: '26.60', types: ['village', 'dungeon'], enabled: new Set(['dungeon']) });
+  assert.ok(options.some((o) => o.id === 'village') && !options.some((o) => o.id === 'dungeon'));
+});
+
 test('se ofrece lo mismo que en "Lo más cercano" y el mar, que se encuentra escribiendo "mar"', () => {
   const options = baseOptions({ dim: 'overworld', genVersion: '1.21.60', types: ['village', 'trial_chambers'], enabled: new Set(['village']) });
   assert.equal(matchOptions(options, 'mar')[0].id, SEA);

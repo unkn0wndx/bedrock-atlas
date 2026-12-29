@@ -4,6 +4,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { StructureIcon } from '../../map/icons.jsx';
+import { WANTS } from '../../map/inside.mjs';
 import { matchOptions } from '../../map/nearest-tool.mjs';
 import { focusToType } from './rescue-focus.js';
 import { perLanguage, t, tn } from '../../../../core/i18n/index.mjs';
@@ -27,7 +28,7 @@ export function TargetIcon({ target, colors }) {
   if (target.kind === 'structure') {
     return (
       <span className="map-search-icon" aria-hidden="true">
-        <StructureIcon type={target.id} size={28} />
+        <StructureIcon type={target.id} mob={target.want && WANTS()[target.want].mob} size={28} />
       </span>
     );
   }

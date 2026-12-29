@@ -47,11 +47,24 @@ test('la aldea: el cofre solo se promete en el herrero de armas que lo tiene', (
   assert.equal(new Set(r.places.map((p) => p.id)).size, 4);
 });
 
-test('la fortaleza del Nether va como sin comprobar, con la altura de los generadores', () => {
+test('la fortaleza del Nether dice qué no se ha comprobado, con la altura de los generadores', () => {
   const r = describeInside('fortress', { blazeSpawners: [{ x: 1, y: 64, z: 2 }], wartRooms: [] });
-  assert.match(r.note, /^Sin comprobar/);
+  assert.match(r.note, /verrugas están sin comprobar/);
   assert.equal(r.places[0].y, 64);
   assert.match(r.facts[0].text, /verrugas/);
+});
+
+test('la mazmorra dice de qué es su generador, a qué altura está y dónde quedan sus cofres', () => {
+  const r = describeInside('dungeon', { mob: 'skeleton', x: 5, y: -30, z: 9, chests: [{ x: 7, y: -30, z: 9 }, { x: 5, y: -30, z: 12 }] });
+  assert.deepEqual(r.places.map((p) => [p.label, p.x, p.y, p.z]), [['Generador de esqueletos', 5, -30, 9], ['Cofre', 7, -30, 9], ['Cofre', 5, -30, 12]]);
+  assert.equal(new Set(r.places.map((p) => p.id)).size, 3);
+  assert.match(r.note, /^Es posible, no seguro/);
+  assert.match(texts('dungeon', { mob: 'zombie', x: 0, y: 0, z: 0, chests: [] })[0], /no tiene cofres/);
+});
+
+test('se puede buscar una mazmorra de cada monstruo', () => {
+  assert.deepEqual(wantsOf('dungeon').map((w) => ['zombie', 'skeleton', 'spider'].filter((mob) => w.matches({ mob }))), [['zombie'], ['skeleton'], ['spider']]);
+  for (const w of wantsOf('dungeon')) assert.ok(w.matches({ mob: w.mob }), 'su ícono es el de lo que busca');
 });
 
 test('cada tipo de bastión tiene su frase y su condición', () => {

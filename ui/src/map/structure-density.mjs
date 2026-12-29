@@ -31,6 +31,7 @@ export const PER_MILLION_BLOCKS = Object.freeze({
   mansion: 0.005,
   mineshaft: 15.7,
   buried_treasure: 7.8,
+  dungeon: 28, // solo en unos 5 km²
   amethyst_geode: 163,
   ravine: 39,
   lavalake: 8.2,
@@ -45,8 +46,15 @@ const UNKNOWN = 1;
 /** Íconos que caben en un millón de pixeles (una pantalla de 1200×800) sin tapar el mapa. */
 export const ICONS_PER_MILLION_PX = 1100;
 
+/**
+ * ¿Es de los que hay que pedir por pedacitos? Las mazmorras salen de calcular las cuevas bloque por
+ * bloque: más de 1 ms por chunk, contra nada en los demás tipos. Solo se ven muy de cerca, en el mapa
+ * se piden aparte (use-structures.mjs) y no se buscan en "Dónde hacer mi base" ni al buscar semillas.
+ */
+export const isSlowType = (type) => type === 'dungeon';
+
 /** Más alejado que esto no se piden aunque quepan: el motor tarda mucho en calcularlas. */
-const SLOW_MAX_BPP = Object.freeze({ desert_well: 8, end_city: 16, mineshaft: 8, buried_treasure: 8, amethyst_geode: 4, ravine: 4, lavalake: 4 });
+const SLOW_MAX_BPP = Object.freeze({ desert_well: 8, end_city: 16, mineshaft: 8, buried_treasure: 8, amethyst_geode: 4, ravine: 4, lavalake: 4, dungeon: 1 });
 
 const perMillion = (type) => PER_MILLION_BLOCKS[type] ?? UNKNOWN;
 

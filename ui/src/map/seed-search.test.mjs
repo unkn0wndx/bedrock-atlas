@@ -169,7 +169,7 @@ test('lo que se pide: sin repetir, con su condición y hasta donde cabe', () => 
   assert.equal(wishes.length, 2);
   for (const id of ['igloo', 'mansion', 'monument', 'stronghold']) wishes = addSeedWish(wishes, { kind: 'structure', id });
   assert.equal(wishes.length, MAX_WISHES);
-  const options = seedOptions({ genVersion: GEN, types: ['village', 'amethyst_geode'] });
+  const options = seedOptions({ genVersion: GEN, types: ['village', 'amethyst_geode', 'dungeon'] });
   assert.ok(options.some((o) => o.id === SEA) && options.some((o) => o.want === 'zombie'));
   assert.ok(!options.some((o) => o.id === 'amethyst_geode'), 'los poco confiables no se ofrecen');
 });

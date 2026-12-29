@@ -605,8 +605,74 @@ export const GENERIC_PIXEL_ICON = art('FFFFFF 969696 8E8E8E 868686 3B3B3B', [
   'cbcddbbcbcbbbbdc',
 ]);
 
-/** El dibujo de un tipo de estructura. */
-export function structureArt(type) {
+/**
+ * Las mazmorras, por el monstruo de su generador: su cara detrás de la reja.
+ * @type {Record<string, import('./pixel-art.mjs').Art>}
+ */
+export const DUNGEON_PIXEL_ICONS = {
+  zombie: art('4A6E86 223645 5FA958 5BA354 488842 579D50 4C8E46 50944A 42803D 3E7A3A 3A7437 0B120B 121A11 2F602C 2C5A2A', [
+    'abbabbabbabbabba',
+    'bcdceecffdfdgedb',
+    'bcggffffghcdfdfb',
+    'adgeffffegcdccda',
+    'bedfcdhhcdfchecb',
+    'bhcddchhdcdfggfb',
+    'aihejihhegjiggka',
+    'bkhhijgeghjkehjb',
+    'bklllmijijmlmmkb',
+    'akmlllikikmmmlia',
+    'bkhhkknooojjhejb',
+    'biggiinnonjkhgkb',
+    'agkiononnonoiiga',
+    'bhkionoonnonjjgb',
+    'bjeenoikijoohhjb',
+    'abbabbabbabbabba',
+  ]),
+  skeleton: art('4A6E86 223645 CDCDCF C6C6C8 BFBFC1 A9A9AB A3A3A5 B0B0B2 252527 1E1E20 929294 414143 3A3A3C 8B8B8D', [
+    'abbabbabbabbabba',
+    'bcdefgdddeceffdb',
+    'bdcdedffdcceecdb',
+    'adeecdggdddddcca',
+    'bgcecdcccegheedb',
+    'bgceeeecdefhdedb',
+    'aggfcdhfhfceggha',
+    'bghhdchfffddfhgb',
+    'bhiiiiceddjiijfb',
+    'agiiijddeejijjfa',
+    'bkgfhhllmmfgfhkb',
+    'bnggghllllhghfnb',
+    'aklllmlmllmllmka',
+    'bnmmllmlllmmmmkb',
+    'bfnnkkgggfknnnhb',
+    'abbabbabbabbabba',
+  ]),
+  spider: art('4A6E86 223645 46392B 33291F 382D23 413527 4B3E2F 2E251C D11F18 E0241C 8E1410 99160F 17110E 1C1512', [
+    'abbabbabbabbabba',
+    'bcdecfgfdeedcgdb',
+    'befgedccccdecgdb',
+    'ahcgdhfcgfddffea',
+    'bfiihhgfcghhjjcb',
+    'bgijhhgffgdhjjcb',
+    'adffeehdheedcgea',
+    'bhfcdeddddhdcgdb',
+    'bgiiijehehijjjgb',
+    'acijiieeddiiiiga',
+    'bekkijehdhiikkeb',
+    'bekkjjhhddjjllhb',
+    'agedeemmnmdeedca',
+    'bgehhemmnmdhehcb',
+    'bdnmnnhdeennnneb',
+    'abbabbabbabbabba',
+  ]),
+};
+
+/**
+ * El dibujo de un tipo de estructura.
+ * @param {string} type
+ * @param {string} [mob]  de qué monstruo es una mazmorra, si se sabe
+ */
+export function structureArt(type, mob) {
+  if (type === 'dungeon' && mob && Object.hasOwn(DUNGEON_PIXEL_ICONS, mob)) return DUNGEON_PIXEL_ICONS[mob];
   return Object.hasOwn(PIXEL_ICONS, type) ? PIXEL_ICONS[type] : GENERIC_PIXEL_ICON;
 }
 

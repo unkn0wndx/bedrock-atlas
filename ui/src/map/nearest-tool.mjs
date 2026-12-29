@@ -11,7 +11,7 @@
 import { compareNear, distance, planTravel } from '../../../core/tools/index.mjs';
 import { markerName, toward } from './tool-text.js';
 import { BIOMES, DEEP_DARK_Y,biomeLabel, biomeSearchY, biomesFor } from './biomes.mjs';
-import { WANTS, insideKnown, wantsOf } from './inside.mjs';
+import { WANTS, dungeonNote, insideKnown, wantsOf } from './inside.mjs';
 import { foldText, matchName, otherTypeNames } from './map-search.mjs';
 import { markKey, toItem } from './marks.mjs';
 import { ME_ID } from './map-tools.mjs';
@@ -237,14 +237,16 @@ export function biomeNotes(target, hit) {
 }
 
 /**
- * Lo que conviene saber al buscar con una condición: que sale del cálculo, y de cuántas no se supo.
+ * Lo que conviene saber al buscar con una condición: que sale del cálculo, y de cuántas no se supo. De
+ * las mazmorras, con condición o sin ella, que son posibles.
  * @param {NearestTarget} target
  * @param {NearestSearch|null} search
  * @returns {string[]}
  */
 export function wantNotes(target, search) {
-  if (!target?.want) return [];
-  const notes = [t('Sale del cálculo, no de tu partida.')];
+  const dungeon = target?.kind === 'structure' && target.id === 'dungeon';
+  if (!target?.want) return dungeon ? [dungeonNote()] : [];
+  const notes = [dungeon ? dungeonNote() : t('Sale del cálculo, no de tu partida.')];
   if (search?.unknown) notes.push(tn(search.unknown, 'De {n} no se sabe qué hay adentro: no se cuenta.', 'De {n} no se sabe qué hay adentro: no se cuentan.'));
   return notes;
 }

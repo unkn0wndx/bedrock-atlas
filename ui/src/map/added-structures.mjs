@@ -14,7 +14,7 @@ export const SAME_BLOCKS = 100;
 
 /**
  * Los tipos que se pueden agregar en una dimensión, por nombre: todos los que la app conoce, también
- * los que el motor nunca calcula (las mazmorras) y los de una versión más nueva que la del mapa.
+ * los que el motor nunca calcula (los portales del End) y los de una versión más nueva que la del mapa.
  * @param {'overworld'|'nether'|'end'} dim
  * @returns {{ type: string, label: string }[]}
  */

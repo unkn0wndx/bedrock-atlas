@@ -30,6 +30,10 @@ Comparado el 2026-12-24 con Chunkbase ("Bedrock 26.70 - 26.71", Overworld), sin 
 
 En la parte ya cubierta por esas listas, el motor marca además 29 que Chunkbase no da (12 ciudades antiguas, 7 aldeas, 4 cámaras, 4 campamentos y 2 iglús). No se averiguó por qué difieren. Los biomas de la superficie no se compararon punto por punto, y el Nether y el End no se compararon.
 
+## Mazmorras
+
+`getStructurePos()` da siempre cero para `Dungeon`: las calcula `getDungeons()` (`cave.h`), que el puente expone como `eng_dungeons`. Comparadas el 2026-12-29 con un mundo guardado de la 1.20 y con Chunkbase; los números están en el [ADR 0043](../docs/decisions/0043-mazmorras-en-el-mapa.md). Al actualizar el motor, revisa si ya calcula los túneles tallados: entonces deberían faltar menos.
+
 ## Por qué está copiado y no como submódulo
 
 Lo mantiene una sola persona. Si el repositorio desaparece o cambia de forma incompatible, la app tiene que seguir compilando. Copiarlo también fija exactamente qué código se usa.

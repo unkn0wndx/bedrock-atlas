@@ -12,7 +12,7 @@ import { MAX_ROUTE_STOPS } from '../../../core/tools/route.mjs';
 import { formatNumber, perLanguage, t, tn } from '../../../core/i18n/index.mjs';
 import { markKey, toItem } from './marks.mjs';
 import { groupSummary } from './pin-layout.mjs';
-import { DIM_LABELS, STATUS_INFO, statusChoices, typeInfo } from './structure-types.mjs';
+import { DIM_LABELS, STATUS_INFO, itemName, statusChoices } from './structure-types.mjs';
 import { countByType } from './type-filter.mjs';
 import { inRect } from './view.mjs';
 
@@ -23,7 +23,7 @@ export const PICK_MAX = 1000;
  * @typedef {'overworld'|'nether'|'end'} Dim
  * @typedef {import('./marks.mjs').StructureItem} StructureItem
  * @typedef {StructureItem & { dim: Dim }} DimItem
- * @typedef {{ key: string, type: string, predX: number, predZ: number, ship?: true, onlyMark?: true }} Pick
+ * @typedef {{ key: string, type: string, predX: number, predZ: number, ship?: true, mob?: 'zombie'|'skeleton'|'spider', onlyMark?: true }} Pick
  *   onlyMark: existe porque la marcaste (la agregaste tú, o es huérfana): si su marca se borra, ya no está
  * @typedef {{ id: 'pick', dim: Dim, picked: Pick[], elsewhere: Partial<Record<Dim, Pick[]>>, drag: 'move'|'box',
  *   past: Pick[]|null, note: { kind: 'full'|'dropped', n: number }|null, waiting: null }} PickTool
@@ -34,7 +34,7 @@ const isPick = (tool) => tool?.id === 'pick';
 const keysOf = (list) => new Set(list.map((p) => p.key));
 
 /** @param {StructureItem} item @returns {Pick} */
-const pickOf = ({ key, type, predX, predZ, ship, added, orphan }) => ({ key, type, predX, predZ, ...(ship ? { ship } : {}), ...(added || orphan ? { onlyMark: true } : {}) });
+const pickOf = ({ key, type, predX, predZ, ship, mob, added, orphan }) => ({ key, type, predX, predZ, ...(ship ? { ship } : {}), ...(mob ? { mob } : {}), ...(added || orphan ? { onlyMark: true } : {}) });
 
 /** @param {Dim} dim @returns {PickTool} */
 export const startPick = (dim) => ({ id: 'pick', dim, picked: [], elsewhere: {}, drag: 'move', past: null, note: null, waiting: null });
@@ -175,7 +175,7 @@ export function pickResult(tool, { marks, orphanKeys }) {
   for (const p of tool.picked) {
     const mark = marks.get(p.key) ?? null;
     if (p.onlyMark && !mark) continue;
-    items.push({ ...toItem(p.type, p.predX, p.predZ, mark, orphanKeys.has(markKey(p.type, p.predX, p.predZ))), ...(p.ship ? { ship: p.ship } : {}), dim: tool.dim });
+    items.push({ ...toItem(p.type, p.predX, p.predZ, mark, orphanKeys.has(markKey(p.type, p.predX, p.predZ))), ...(p.ship ? { ship: p.ship } : {}), ...(p.mob ? { mob: p.mob } : {}), dim: tool.dim });
   }
   return {
     items,
@@ -287,7 +287,7 @@ export function pickRouteStops(items, stops = []) {
 }
 
 /** Un renglón por estructura, como los lee «Pegar una lista». */
-export const pickCopyText = (items) => items.map((it) => `${typeInfo(it.type).label}: ${it.x}, ${it.mark?.realY != null ? `${it.mark.realY}, ` : ''}${it.z}`).join('\n');
+export const pickCopyText = (items) => items.map((it) => `${itemName(it)}: ${it.x}, ${it.mark?.realY != null ? `${it.mark.realY}, ` : ''}${it.z}`).join('\n');
 
 // --- El recuadro -----------------------------------------------------------------------------
 

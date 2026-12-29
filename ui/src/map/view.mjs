@@ -201,6 +201,11 @@ export const tileScreenRect = (view, scale, tx, tz, dpr = 1) => rectOnScreen(vie
  */
 export const MAX_STRUCTURE_TILES = 200;
 
+/** Lado de los cuadros de los tipos lentos (isSlowType): cada uno tarda alrededor de 0.1 s en la PC. */
+export const SLOW_TILE = 128;
+/** Solo se piden de muy cerca: una pantalla 4K completa ocupa unos 660. */
+export const MAX_SLOW_TILES = 1200;
+
 /** Lado de los cuadros según el acercamiento: de lejos, más grandes, para no pedir miles. */
 export function structureTileSize(bpp) {
   if (bpp <= 8) return STRUCTURE_TILE;

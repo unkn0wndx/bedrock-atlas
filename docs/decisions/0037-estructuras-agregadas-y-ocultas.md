@@ -4,7 +4,7 @@ Fecha: 2026-12-27. Estado: aceptada. Desde la [0041](0041-movida-no-es-un-estado
 
 ## Contexto
 
-El motor no encuentra todo: le faltan algunas ciudades antiguas y campamentos, y las mazmorras y los portales del End no los calcula. Quien encontraba una en su mundo solo la podía guardar como marcador, que es otra cosa: no tiene estado, no entra en los filtros por tipo ni en "Lo más cercano", y se mezcla con la base y los cofres.
+El motor no encuentra todo: le faltan algunas ciudades antiguas y campamentos, y las mazmorras y los portales del End no los calcula (las mazmorras, desde la [0043](0043-mazmorras-en-el-mapa.md), sí). Quien encontraba una en su mundo solo la podía guardar como marcador, que es otra cosa: no tiene estado, no entra en los filtros por tipo ni en "Lo más cercano", y se mezcla con la base y los cofres.
 
 También faltaba quitar de la vista algo que estorba sin borrarlo, y poder ver en el mapa solo los estados que uno quiera.
 

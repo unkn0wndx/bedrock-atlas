@@ -12,6 +12,7 @@ import { ME_ID, SPAWN_ID, sameTarget } from './map-tools.mjs';
 import { toItem } from './marks.mjs';
 import { formatBlocks } from './measure.mjs';
 import { nearestOptions, targetLabel, travelText } from './nearest-tool.mjs';
+import { isSlowType } from './structure-density.mjs';
 import { toward } from './tool-text.js';
 import { isUnreliable } from './type-filter.mjs';
 import { listAnd, perLanguage, t, tn } from '../../../core/i18n/index.mjs';
@@ -81,12 +82,12 @@ export function wishLabel(target) {
 export const seasOf = (genVersion) => biomesFor('overworld', genVersion).filter((id) => id.endsWith('ocean'));
 
 /**
- * Lo que se puede pedir: lo mismo que en "Lo más cercano" y "Mar".
+ * Lo que se puede pedir: lo mismo que en "Lo más cercano", menos los tipos lentos, y "Mar".
  * @param {Parameters<typeof nearestOptions>[0]} map
  * @returns {import('./nearest-tool.mjs').NearestOption[]}
  */
 export function baseOptions(map) {
-  const options = nearestOptions(map);
+  const options = nearestOptions({ ...map, types: map.types.filter((type) => !isSlowType(type)) });
   const sea = { ...biome(SEA), label: wishLabel(biome(SEA)), others: `${t('mar')} ${biomeLabel('ocean')}` };
   const firstBiome = options.findIndex((o) => o.kind === 'biome');
   return firstBiome < 0 ? options : [...options.slice(0, firstBiome), sea, ...options.slice(firstBiome)];
