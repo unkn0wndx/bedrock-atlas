@@ -19,7 +19,7 @@ const FINGERPRINTS = {
   6: 'e54d2498382a8b2707f4cfeca2ce70ed2125436ebd77e137fa1db6852f4975d9', // 0.15.0
   7: 'ab70aaabc108f2fb1f57f2107f2f33b88b1fe5e275166185f3bc33382eff53da', // 0.16.0
   8: '04c30ef748a2ccaa72585a42fb0ec943fc7a2e5e16545d9efd8bdf9b7309be24', // 0.17.0
-  9: '7b9a29ab9a478da71140ad21ff312f36d4e3e0e3373b309c4c0dce43d1cbff64', // sin publicar
+  9: '7b9a29ab9a478da71140ad21ff312f36d4e3e0e3373b309c4c0dce43d1cbff64', // 0.18.0
 };
 
 /** Todo el SQL que le manda a la base, en orden. */
