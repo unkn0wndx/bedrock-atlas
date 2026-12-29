@@ -41,6 +41,7 @@ function useQuiet(value, ms) {
  * @param {string[]} opts.typesHere
  * @param {Set<string>} opts.enabled
  * @param {boolean} opts.mine  también las que ya marcaste de los tipos apagados
+ * @param {string[]} opts.kept  los tipos de los que se ven las que marcaste aunque estén apagados (keptTypes)
  * @param {boolean} opts.onlyMarked  un mundo hecho a mano: solo cuentan las que ya marcaste
  * @param {Map<string, object>} opts.marks
  * @param {Set<string>} opts.orphanKeys
@@ -49,12 +50,12 @@ function useQuiet(value, ms) {
  * @returns {{ items: import('../../map/marks.mjs').StructureItem[], markers: object[], farTypes: Set<string> }}
  *   de lo más cercano al centro a lo más lejano. farTypes: los que no se contaron, por ser una zona enorme
  */
-export function useZoneContents({ client, world, dim, zone, zoneId = null, typesHere, enabled, mine, onlyMarked, marks, orphanKeys, hidden, markers }) {
+export function useZoneContents({ client, world, dim, zone, zoneId = null, typesHere, enabled, mine, kept, onlyMarked, marks, orphanKeys, hidden, markers }) {
   const [cache] = useState(() => new LruCache(TILES));
   const quiet = useQuiet(zone, SETTLE_MS);
   const rect = useMemo(() => (quiet ? zoneBounds(quiet) : null), [quiet]);
   const bpp = rect ? Math.max(rect.x1 - rect.x0, rect.z1 - rect.z0) / AS_WIDE_AS : 1;
-  const active = useMemo(() => activeTypesFor(typesHere, enabled, bpp, mine), [typesHere, enabled, bpp, mine]);
+  const active = useMemo(() => activeTypesFor(typesHere, enabled, bpp, mine, kept), [typesHere, enabled, bpp, mine, kept]);
   const predicted = onlyMarked ? NO_TYPES : active.predicted;
   const predictions = useStructurePredictions(client, world, dim, predicted, rect, bpp, cache);
 

@@ -11,6 +11,7 @@ import {
   filterSections,
   hideAllTypes,
   isTypeOn,
+  keptTypes,
   parseMapLayers,
   parseTypeChoices,
   serializeTypeChoices,
@@ -125,12 +126,20 @@ test('si ya está en los filtros porque tienes una, se puede apagar y se ve a cu
   assert.equal(off.marked.has('end_gateway'), false);
 });
 
-test('las mazmorras se calculan solo de muy cerca, y las que marcaste se ven siempre', () => {
+test('las mazmorras se calculan solo de muy cerca, y las que marcaste se ven mientras no apagues su tipo', () => {
   const on = new Set(['village', 'dungeon']);
   assert.ok(activeTypesFor([...on], on, 1).predicted.has('dungeon'));
   assert.ok(activeTypesFor([...on], on, 1.5).farTypes.has('dungeon'));
-  const off = activeTypesFor([...on], new Set(['village']), 1);
-  assert.deepEqual([off.predicted.has('dungeon'), off.marked.has('dungeon')], [false, true]);
+  const seen = (choices) => {
+    const { predicted, marked } = activeTypesFor([...on], new Set([...on].filter((type) => isTypeOn(choices, type, OFF))), 1, false, keptTypes(choices));
+    return [predicted.has('dungeon'), marked.has('dungeon')];
+  };
+  assert.deepEqual(seen({}), [false, true], 'recién actualizada la app: las tuyas siguen ahí');
+  const shown = toggleType({}, 'dungeon', OFF);
+  assert.deepEqual(seen(shown), [true, true]);
+  const hidden = toggleType(shown, 'dungeon', OFF);
+  assert.deepEqual(seen(parseTypeChoices(serializeTypeChoices(hidden))), [false, false], 'apagarlo las esconde, también al volver a abrir');
+  assert.deepEqual(seen(hideAllTypes({}, [...on], OFF)), [false, false]);
 });
 
 test('con «Mis estructuras», de un tipo apagado se ven solo las que ya marcaste', () => {

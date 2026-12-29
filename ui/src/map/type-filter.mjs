@@ -39,10 +39,19 @@ export function isTypeOn(choices, type, settings) {
   return typeof c === 'boolean' ? c : defaultTypeOn(type, settings);
 }
 
-/** Elecciones con un tipo prendido o apagado. Si queda igual que el valor por defecto, se quita. */
+/**
+ * Las mazmorras empiezan apagadas porque calcularlas tarda, pero las que marcaste o agregaste se ven
+ * mientras no apagues su tipo: antes de que el motor las calculara (ADR 0043) no había que prenderlas.
+ */
+const KEEPS_MARKS = 'dungeon';
+
+/** Los tipos que nadie ha apagado y de los que se ven tus marcas aunque empiecen apagados. */
+export const keptTypes = (choices) => (choices?.[KEEPS_MARKS] === false ? [] : [KEEPS_MARKS]);
+
+/** Elecciones con un tipo prendido o apagado. Si queda igual que el valor por defecto, se quita, menos donde apagarlo dice algo más (keptTypes). */
 export function setType(choices, type, on, settings) {
   const next = { ...choices };
-  if (on === defaultTypeOn(type, settings)) delete next[type];
+  if (on === defaultTypeOn(type, settings) && type !== KEEPS_MARKS) delete next[type];
   else next[type] = on;
   return next;
 }
@@ -112,13 +121,14 @@ export function parseMapLayers(text) {
  * @param {Set<string>} enabled los que el usuario quiere ver
  * @param {number} bpp
  * @param {boolean} [mine]  «Mis estructuras»: también las que ya marcaste de los apagados
+ * @param {string[]} [kept]  keptTypes(): de estos se ven las que marcaste aunque estén apagados
  * @returns {{ predicted: Set<string>, marked: Set<string>, farTypes: Set<string>, tooFar: boolean }}
  *   predicted: se piden al motor; marked: se dibujan si ya tienen una marca tuya (a cualquier
  *   acercamiento); farTypes: prendidos pero ocultos por estar muy lejos.
  */
-export function activeTypesFor(types, enabled, bpp, mine = false) {
+export function activeTypesFor(types, enabled, bpp, mine = false, kept = []) {
   const predicted = new Set();
-  const marked = new Set(mine ? types : []);
+  const marked = new Set(mine ? types : kept);
   const farTypes = new Set();
   const on = types.filter((type) => enabled.has(type));
   const fit = typesThatFit(on, bpp);
@@ -127,9 +137,6 @@ export function activeTypesFor(types, enabled, bpp, mine = false) {
     if (fit.has(type) || !isListedType(type)) predicted.add(type);
     else farTypes.add(type);
   }
-  // Las mazmorras que marcaste o agregaste se ven siempre: su tipo empieza apagado porque tarda, y antes
-  // de que el motor las calculara (ADR 0043) no hacía falta prenderlo.
-  marked.add('dungeon');
   // Los que no salen en los filtros no se pueden apagar: si hay una marca suya, se ve.
   for (const type of UNLISTED_TYPES) if (!types.includes(type)) marked.add(type);
   return { predicted, marked, farTypes, tooFar: farTypes.size > 0 };

@@ -18,6 +18,7 @@ import {
   TYPE_CHOICES_KEY,
   hideAllTypes,
   isTypeOn,
+  keptTypes,
   parseMapLayers,
   parseTypeChoices,
   serializeTypeChoices,
@@ -51,6 +52,7 @@ export function useTypeChoices(settings) {
     () => ({
       choices,
       replace: setChoices,
+      kept: keptTypes(choices),
       isOn: (type) => isTypeOn(choices, type, opts),
       toggle: (type) => setChoices((c) => toggleType(c, type, opts)),
       set: (type, on) => setChoices((c) => setType(c, type, on, opts)),

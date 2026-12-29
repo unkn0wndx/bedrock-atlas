@@ -29,7 +29,7 @@ De las que faltan, 196 de 434 se descartan por no tocar ninguna abertura. Creemo
 ## Decisión
 
 - **Se muestran, y se dice que son posibles.** Al tocar una, en «Lo más cercano» y en la Guía: existían unas 7 de cada 10 y faltan muchas.
-- **Empiezan apagadas,** en «Minas y tesoros». Las que marcaste o agregaste se ven siempre, como antes.
+- **Empiezan apagadas,** en «Minas y tesoros». Las que marcaste o agregaste se siguen viendo mientras no apagues su tipo: quien ya tenía una no la pierde de vista al actualizar.
 - **Cada una lleva la cara de su monstruo** y su nombre: «Mazmorra de esqueletos». El monstruo no se guarda: la marca sigue siendo `(dungeon, x, z)`.
 - **El panel dice la altura del generador y dónde están los cofres.** Es lo que hace falta para llegar.
 - **Solo desde la generación 1.18 y en la superficie.** Antes las cuevas eran otras y no se comparó.

@@ -386,9 +386,9 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
 
   const bpp = viewInfo?.bpp ?? DEFAULT_BPP;
   const active = useMemo(() => {
-    const types = activeTypesFor(typesHere, enabled, bpp, layers.mine);
+    const types = activeTypesFor(typesHere, enabled, bpp, layers.mine, typeChoices.kept);
     return onlyMarked ? { ...types, predicted: NO_TYPES, farTypes: NO_TYPES, tooFar: false } : types;
-  }, [typesHere, enabled, bpp, layers.mine, onlyMarked]);
+  }, [typesHere, enabled, bpp, layers.mine, typeChoices.kept, onlyMarked]);
   const onStructuresError = useCallback(
     (err, retry) =>
       fail('structures', t('No se pudieron calcular las estructuras de una parte del mapa'), err, () => {
@@ -1302,7 +1302,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
   const readPlayer = useMemo(() => (canReadPlayer ? () => atlas.worlds.player(world.id) : null), [canReadPlayer, world.id]);
 
   /** Con qué se cuenta lo que hay dentro de una zona (use-zone-contents.js). */
-  const zoneContents = { client, world: worldArg, dim, typesHere, enabled, mine: layers.mine, onlyMarked, marks, orphanKeys, hidden: statusFilter.hidden, markers: visibleMarkers };
+  const zoneContents = { client, world: worldArg, dim, typesHere, enabled, mine: layers.mine, kept: typeChoices.kept, onlyMarked, marks, orphanKeys, hidden: statusFilter.hidden, markers: visibleMarkers };
 
   /** Lo que tapa el panel de abajo. */
   const covered = layout === 'sheet' && sheet !== 'peek' ? SHEET_HALF_SHOWN : 0;
