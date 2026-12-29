@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadEngine } from '../../../engine/index.mjs';
-import { ICONS_PER_MILLION_PX, PER_MILLION_BLOCKS, isSlowType, maxBppOf, typesThatFit } from './structure-density.mjs';
+import { ICONS_PER_MILLION_PX, PER_MILLION_BLOCKS, PLACE_BPP, isSlowType, maxBppOf, placeBpp, typesThatFit } from './structure-density.mjs';
 import { groupOf, isListedType } from './structure-types.mjs';
 import { MAX_BPP, MAX_SLOW_TILES, SLOW_TILE, structureTilesForRect } from './view.mjs';
 
@@ -51,6 +51,14 @@ test('si solo dejas un tipo prendido, se ve desde más lejos', () => {
 test('los que el motor tarda en calcular no se piden de muy lejos', () => {
   assert.ok(maxBppOf('desert_well') < maxBppOf('jungle_pyramid'));
   assert.equal(typesThatFit(['desert_well'], 32).size, 0);
+});
+
+test('al ir a una estructura, por ejemplo desde un enlace, su ícono se ve aunque todo esté prendido', () => {
+  const all = [...new Set([...listed, 'stronghold'])].filter((type) => !OTHER_DIMS.includes(type));
+  for (const type of all) assert.ok(typesThatFit(all, placeBpp(type, MAX_BPP)).has(type), type);
+  assert.equal(placeBpp('village', MAX_BPP), PLACE_BPP);
+  assert.equal(placeBpp('dungeon', MAX_BPP), 1);
+  assert.equal(placeBpp('dungeon', 0.5), 0.5, 'si ya está más cerca, no se aleja');
 });
 
 test('las mazmorras se ven solo de muy cerca, y en una pantalla 4K todavía caben sus cuadros', () => {

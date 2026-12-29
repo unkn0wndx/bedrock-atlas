@@ -33,7 +33,7 @@ De las que faltan, 196 de 434 se descartan por no tocar ninguna abertura. Creemo
 - **Cada una lleva la cara de su monstruo** y su nombre: «Mazmorra de esqueletos». El monstruo no se guarda: la marca sigue siendo `(dungeon, x, z)`.
 - **El panel dice la altura del generador y dónde están los cofres.** Es lo que hace falta para llegar.
 - **Solo desde la generación 1.18 y en la superficie.** Antes las cuevas eran otras y no se comparó.
-- **Se calculan por pedacitos.** Un chunk tarda entre 1.2 y 1.9 ms: una pantalla entera de lejos serían minutos. Van en cuadros de 128 bloques, del centro a las orillas y después de todo lo demás; los que ya no se ven se quitan de la cola. Solo a un bloque por pixel o más cerca.
+- **Se calculan por pedacitos.** Un chunk tarda entre 1.2 y 1.9 ms: una pantalla entera de lejos serían minutos. Van en cuadros de 128 bloques, del centro a las orillas y después de todo lo demás; los que ya no se ven se quitan de la cola. Solo a un bloque por pixel o más cerca; al abrir una desde un enlace, el mapa se acerca hasta ahí (`placeBpp`).
 - **«Lo más cercano» las busca hasta 1,000 bloques.** «Dónde hacer mi base» y «Buscar una semilla» no las ofrecen: revisan áreas que tardarían minutos.
 
 ## Alternativas que descartamos

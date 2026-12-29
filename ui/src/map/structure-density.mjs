@@ -63,6 +63,12 @@ export function maxBppOf(type) {
   return Math.min(SLOW_MAX_BPP[type] ?? Infinity, Math.sqrt(ICONS_PER_MILLION_PX / perMillion(type)));
 }
 
+/** Al ir a un lugar, el mapa se acerca al menos a esto (bloques por pixel). */
+export const PLACE_BPP = 2;
+
+/** Al ir a una estructura: igual, o más cerca si su tipo solo se ve así (las mazmorras). Si ya está más cerca, no cambia. */
+export const placeBpp = (type, bpp) => Math.min(bpp, PLACE_BPP, maxBppOf(type));
+
 /**
  * De estos tipos, los que caben a este acercamiento.
  * @param {Iterable<string>} types  los prendidos en la dimensión que se ve

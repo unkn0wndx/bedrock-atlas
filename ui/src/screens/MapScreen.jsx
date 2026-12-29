@@ -60,6 +60,7 @@ import { activeTypesFor, emptyViewHint, filterSections } from '../map/type-filte
 import { useEngineValue, useStructurePredictions } from '../map/use-structures.mjs';
 import { isInSight } from '../map/zone-shapes.mjs';
 import { ZONE_FIT, afterSave, editZone, lostZone, newZoneMarker, sameZone, suggestedColor, zoneCorners, zoneInDim, zonePatch } from '../map/zone-tool.mjs';
+import { PLACE_BPP, placeBpp } from '../map/structure-density.mjs';
 import { inRect } from '../map/view.mjs';
 import { measureFrom } from '../map/zone-text.mjs';
 import { copyText } from '../components/clipboard.js';
@@ -108,8 +109,6 @@ import './map/pick.css';
 import { t, tn } from '../../../core/i18n/index.mjs';
 
 const DEFAULT_BPP = 2;
-/** Al ir a un lugar, el mapa se acerca al menos a esto (bloques por pixel). */
-const PLACE_BPP = 2;
 /** Lo que dura la animación de una zona recién guardada, y un poco más. */
 const FRESH_ZONE_MS = 900;
 const EMPTY_PROGRESS = { total: 0, checked: 0, counts: {}, pct: 0 };
@@ -464,7 +463,7 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
     (item) => {
       select({ kind: 'structure', key: item.key, item });
       if (viewRect && inRect(viewRect, item.x, item.z)) return;
-      camera.centerOn(item.x, item.z, Math.min(bpp, PLACE_BPP));
+      camera.centerOn(item.x, item.z, placeBpp(item.type, bpp));
     },
     [select, viewRect, bpp, camera],
   );
@@ -1211,7 +1210,6 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
         break;
       case 'place': {
         const { x, z, type, name } = asked.place;
-        const zoom = Math.min(bpp, PLACE_BPP);
         if (type && isKnownType(type)) {
           const mark = marks.get(markKey(type, x, z)) ?? null;
           if (mark) {
@@ -1220,8 +1218,8 @@ function WorldMap({ world: given, settings, onNavigate, onSettingsChanged, onWor
           } else showType(type);
           const item = toItem(type, x, z, mark);
           select({ kind: 'structure', key: item.key, item });
-          camera.centerOn(item.x, item.z, zoom);
-        } else goToPoint(x, z, zoom, name ?? undefined);
+          camera.centerOn(item.x, item.z, placeBpp(type, bpp));
+        } else goToPoint(x, z, Math.min(bpp, PLACE_BPP), name ?? undefined);
         break;
       }
       case 'marker':
