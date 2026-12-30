@@ -5,7 +5,8 @@ import { tripById } from '../../../../core/guides/adventure/plan.mjs';
 import { goalById } from '../../../../core/guides/achievements/goals.mjs';
 import { lootItem } from '../../../../core/guides/loot/items.mjs';
 import { LOOT_VIEWS } from '../../../../core/guides/loot/memory.mjs';
-import { oreById } from '../../../../core/guides/mining/ores.mjs';
+import { isMiningChoice } from '../../../../core/guides/mining/advice.mjs';
+import { blockById, pickById } from '../../../../core/guides/pickaxes/data.mjs';
 import { effectById } from '../../../../core/guides/potions/index.mjs';
 import { GAME_GUIDES } from '../../../../core/guides/registry.mjs';
 import { cleanVillagers, openWith } from '../../../../core/guides/villagers/memory.mjs';
@@ -16,7 +17,8 @@ const OPENS = {
   loot: ({ item, view }) => (view ? LOOT_VIEWS.includes(view) : lootItem(item)),
   achievements: ({ goal }) => goalById(goal),
   potions: ({ effect }) => effectById(effect),
-  mining: ({ ore }) => oreById(ore)?.id === ore,
+  mining: ({ ore }) => isMiningChoice(ore),
+  pickaxes: ({ pick, block }) => (pick ? pickById(pick) : blockById(block)),
   adventure: ({ trip }) => tripById(trip),
   enchanting: ({ item }) => knownItem(item) && cleanChoices({ item }).item === item,
   villagers: ({ want, job, view }) => {
@@ -69,6 +71,10 @@ test('también por lo que hace, por otro nombre o por el que tiene en inglés', 
     ['tridente', { item: 'trident' }],
     ['elytra', { item: 'elytra' }],
     ['curar aldeano zombi', { view: 'how' }],
+    ['pico de hierro', { pick: 'iron' }],
+    ['obsidiana', { block: 'obsidian' }],
+    ['obsidian', { block: 'obsidian' }],
+    ['todos los minerales', { ore: 'all' }],
   ];
   for (const [words, params] of cases) assert.deepEqual(first(words), params, words);
   assert.ok(searchTopics('esponja', 4).some((t) => t.params.trip === 'monument'));

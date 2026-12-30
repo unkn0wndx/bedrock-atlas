@@ -128,6 +128,7 @@ Cada fase termina cuando se cumplen sus criterios y `npm test` pasa. Marca aquí
 - [x] "Marcar varias": elegir estructuras con un recuadro y ponerles el mismo estado de una vez.
 - [x] "Vistas guardadas": combinaciones de filtros con nombre. (ADR 0040)
 - [x] "Ventana compañera" en la PC: tu posición y tu destino en una ventana siempre encima. (ADR 0039)
+- [x] "Qué pico usar": qué saca cada pico y en cuánto tiempo. Y en "A qué altura minar", todos los minerales a la vez.
 - [ ] Publicar la web con una versión que entienda los enlaces.
 - [ ] Probar la cama con un mundo de verdad que tenga una puesta.
 - [ ] Probar la ventana compañera con el juego abierto: que se quede encima y que se pueda leer dónde estás.

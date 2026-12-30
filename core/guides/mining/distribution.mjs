@@ -7,7 +7,7 @@
 
 import { compareVersions } from '../../worlds/game-version.mjs';
 import { guideVersion, inVersion, NEWEST_GUIDE_VERSION } from '../version.mjs';
-import { AVERAGE_BLOCKS, NETHER_GOLD, ORES } from './ores.mjs';
+import { AVERAGE_BLOCKS, NETHER_GOLD, ORES, ORE_BIOMES } from './ores.mjs';
 
 /**
  * @typedef {import('./ores.mjs').Ore} Ore
@@ -174,21 +174,52 @@ export function levelRanges(ore, version, biome = ore.home ?? null) {
 }
 
 /**
- * Cuánto hay en cada renglón del dibujo, contra la altura con más (de 0 a 1), de arriba hacia
- * abajo.
+ * Cuánto hay en cada renglón del dibujo, de arriba hacia abajo.
  * @param {number} step  alturas por renglón
- * @returns {{ y: number, share: number }[]}  y: la más alta del renglón
+ * @returns {{ y: number, amount: number }[]}  y: la más alta del renglón
  */
-export function columnRows(ore, version, biome, step) {
+export function amountRows(ore, version, biome, step) {
   const { top, bottom } = worldShape(ore.dim, version);
   const all = profile(ore, version, biome);
-  const most = Math.max(...all.map((p) => p.amount));
   const rows = [];
   for (let y = top; y >= bottom; y -= step) {
     const inside = all.filter((p) => p.y <= y && p.y > y - step);
-    rows.push({ y, share: most && inside.length ? Math.max(...inside.map((p) => p.amount)) / most : 0 });
+    rows.push({ y, amount: Math.max(0, ...inside.map((p) => p.amount)) });
   }
   return rows;
+}
+
+/** Lo mismo contra la altura con más (de 0 a 1). @returns {{ y: number, share: number }[]} */
+export function columnRows(ore, version, biome, step) {
+  const rows = amountRows(ore, version, biome, step);
+  const most = Math.max(...rows.map((r) => r.amount));
+  return rows.map(({ y, amount }) => ({ y, share: most ? amount / most : 0 }));
+}
+
+/**
+ * Lo que se dibuja de cada mineral cuando se ven todos juntos. `share` es el ancho, de 0 a 1:
+ * - 'where': cada uno contra su mejor altura. Dice a cuál ir.
+ * - 'amount': todos con la misma medida. Dice de cuál hay más.
+ * `onlyIn` es el bioma si ese dibujo solo vale ahí: las esmeraldas, y el oro de las tierras baldías.
+ * @param {'where'|'amount'} scale
+ * @returns {{ ore: Ore, parts: { onlyIn: OreBiome|null, rows: { y: number, share: number }[] }[] }[]}
+ */
+export function allColumns(dim, version, step, scale) {
+  const list = oresIn(dim, version).map((ore) => {
+    const special = ORE_BIOMES[ore.id];
+    const parts = [{ onlyIn: ore.home ?? null, rows: amountRows(ore, version, ore.home ?? null, step) }];
+    if (special?.changesHeights) parts.unshift({ onlyIn: special.biome, rows: amountRows(ore, version, special.biome, step) });
+    return { ore, parts };
+  });
+  const mostOf = (rows) => Math.max(...rows.map((r) => r.amount));
+  const most = Math.max(...list.flatMap((c) => c.parts.map((p) => mostOf(p.rows))));
+  return list.map(({ ore, parts }) => ({
+    ore,
+    parts: parts.map(({ onlyIn, rows }) => {
+      const full = scale === 'amount' ? most : mostOf(rows);
+      return { onlyIn, rows: rows.map(({ y, amount }) => ({ y, share: full ? amount / full : 0 })) };
+    }),
+  }));
 }
 
 /** Entre qué alturas sale. Más de un tramo si en medio no hay nada. */
@@ -203,14 +234,16 @@ export function oreRanges(ore, version, biome = ore.home ?? null) {
   return out;
 }
 
+/** Los minerales que hay en una dimensión con esa versión, con el oro del Nether. @returns {Ore[]} */
+export const oresIn = (dim, version) => [...ORES(), NETHER_GOLD()].filter((ore) => ore.dim === dim && inVersion(ore, version));
+
 /**
  * Todos los minerales de una dimensión a una altura, del que mejor va al que peor.
  * @param {OreBiome|null} biome  el bioma donde estás, si cambia algo
  * @returns {{ ore: Ore, share: number, level: Level }[]}
  */
 export function oresAt(y, dim, version, biome = null) {
-  return [...ORES(), NETHER_GOLD()]
-    .filter((ore) => ore.dim === dim && inVersion(ore, version))
+  return oresIn(dim, version)
     .map((ore) => {
       const share = shareAt(ore, y, version, ore.home ?? biome);
       return { ore, share, level: levelOf(share) };

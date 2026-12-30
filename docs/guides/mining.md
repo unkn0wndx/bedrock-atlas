@@ -2,6 +2,8 @@
 
 Eliges un mineral y la guía dice la mejor altura (Y), entre qué alturas sale, con qué pico, qué biomas ayudan y cómo minar ahí. La columna muestra cuánto hay a cada altura; al mover la línea dice qué otros minerales van bien en ese punto.
 
+Con **Todos** se ven los minerales de cada dimensión lado a lado, sobre un corte del mundo, con la misma línea y una tabla con la mejor altura de cada uno.
+
 ## Dónde está cada cosa
 
 | Archivo | Qué tiene |
@@ -9,9 +11,10 @@ Eliges un mineral y la guía dice la mejor altura (Y), entre qué alturas sale, 
 | `core/guides/mining/ores.mjs` | Las reglas de generación de cada mineral por versión, el pico y los biomas. Son los datos |
 | `core/guides/mining/distribution.mjs` | Las cuentas: cuánto hay a cada altura, la mejor, los tramos y lo que sale en un punto |
 | `core/guides/mining/advice.mjs` | Los textos por versión: por qué, qué suelta, Fortuna, biomas y pasos |
-| `ui/src/screens/guides/mining/` | La pantalla, la columna, los íconos y los textos que dependen de las cuentas |
+| `ui/src/screens/guides/mining/` | La pantalla, la columna, la vista de todos (`AllOres.jsx`) y los textos que dependen de las cuentas |
+| `ui/src/screens/guides/blocks.mjs` | El dibujo de cada mineral: su bloque visto de frente. Los comparte con [Qué pico usar](pickaxes.md) |
 
-`params`: `{ ore }` con `coal`, `copper`, `iron`, `gold`, `redstone`, `lapis`, `diamond`, `emerald`, `quartz` o `ancient_debris`.
+`params`: `{ ore }` con `coal`, `copper`, `iron`, `gold`, `redstone`, `lapis`, `diamond`, `emerald`, `quartz` o `ancient_debris`, o `all` para verlos todos.
 
 ## Cómo se calcula
 
@@ -27,6 +30,17 @@ Decisiones que no salen de la cuenta sola:
 - Los niveles se comparan contra la altura anunciada: "Excelente" desde 90 %, "Va bien" desde 60 %, "Hay algo" desde 25 % y "Casi nada" si hay menos.
 
 La cuenta no toma en cuenta cuevas, agua ni dónde termina el terreno. Tampoco lo que el juego quita cuando una mancha toca el aire; eso va en los consejos.
+
+### Todos juntos
+
+`allColumns` da el ancho de cada silueta, de dos formas:
+
+- **Dónde hay más:** cada mineral contra su propia mejor altura. Sirve para decidir a cuál ir; no compara un mineral con otro.
+- **Cuánto hay:** todos los de esa dimensión con la misma medida. El diamante se ve como una raya junto al carbón, y así es: hay unas diez veces menos en su mejor altura.
+
+Lo que solo vale en un bioma va rayado: la esmeralda, en las montañas, y el oro de las tierras baldías. El carbón de las montañas y el cobre de las cuevas de espeleotemas no se dibujan aparte: ahí hay más, pero a las mismas alturas.
+
+Un mineral lleva dos números si hay más en otra altura que en la anunciada (hierro a Y 232, carbón a Y 136): la principal es la que siempre tiene terreno. En el teléfono la línea se mueve tocando y no arrastrando, para poder deslizar la página.
 
 ## De dónde salen los datos
 
@@ -61,4 +75,4 @@ La amatista no está: sale en geodas, y la app no las muestra porque su posició
 1. En `ores.mjs`, cierra la tanda que cambia con `until` (la última versión con la regla vieja) y agrega la nueva con `since`. Nunca edites la vieja: los mundos de antes la siguen usando.
 2. Si la versión es nueva para la guía, agrégala a `MINING_MILESTONES`.
 3. Corre `node --test "core/guides/mining/*.test.mjs" "ui/src/screens/guides/**/*.test.mjs"`. Si la mejor altura se movió, fallarán los textos que la nombran: corrígelos en `advice.mjs`.
-4. Un mineral nuevo necesita además sus textos en `advice.mjs` y su dibujo en `ORE_ICONS`.
+4. Un mineral nuevo necesita además sus textos en `advice.mjs`, su dibujo en `blocks.mjs` y en `ORE_ICONS`, y su color (`data-ore`) en `mining.css`.

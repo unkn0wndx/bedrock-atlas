@@ -99,7 +99,8 @@ Made for Bedrock Edition and adjusted to the version of your world:
 - **Potions:** choose an effect and see what you need, where to get it and how to brew it. Or tick what you have and see what you can brew.
 - **Adventures:** choose where you are going (ocean monument, Nether fortress, the dragon and more) and get a list of gear and potions.
 - **Enchantments:** which ones go together and in which order to combine them on the anvil to spend fewer levels.
-- **Mining:** the best height for each ore, the pickaxe you need and what else is found there.
+- **Mining:** the best height for each ore, the pickaxe you need and what else is found there. Or see every ore at once on a cross-section of the world.
+- **Pickaxes:** what each one mines, what it breaks without dropping anything, and how long it takes.
 - **Villagers:** which profession gives you what you want and which block it needs.
 - **Where do I get…?:** choose an item and see which chests and mobs have it and how likely it is. It also has a checklist for the armor trims.
 - **Location achievements:** the Bedrock achievements that ask you to find a place, with what you still need and a button to find it on your map.

@@ -99,7 +99,8 @@ Ils sont faits pour Bedrock et s'adaptent à la version de votre monde :
 - **Potions :** choisissez un effet et voyez ce qu'il vous faut, où le trouver et comment la préparer. Ou cochez ce que vous avez et voyez ce que vous pouvez préparer.
 - **Aventures :** choisissez votre destination (monument sous-marin, forteresse du Nether, le dragon et plus encore) et obtenez la liste de l'équipement et des potions.
 - **Enchantements :** lesquels vont ensemble et dans quel ordre les combiner sur l'enclume pour dépenser moins de niveaux.
-- **Minage :** la meilleure hauteur pour chaque minerai, la pioche nécessaire et ce qu'on trouve d'autre à cet endroit.
+- **Minage :** la meilleure hauteur pour chaque minerai, la pioche nécessaire et ce qu'on trouve d'autre à cet endroit. Ou voyez tous les minerais d'un coup, sur une coupe du monde.
+- **Pioches :** ce que chacune récolte, ce qu'elle casse sans rien lâcher et le temps que ça prend.
 - **Villageois :** quel métier propose ce que vous cherchez et de quel bloc il a besoin.
 - **Où trouver… ? :** choisissez un objet et voyez dans quels coffres et sur quelles créatures il se trouve, et avec quelle chance. Il y a aussi une liste à cocher pour les modèles d'armure.
 - **Succès liés aux lieux :** les succès de Bedrock qui demandent de trouver un lieu, avec ce qu'il vous manque et un bouton pour le chercher sur votre carte.

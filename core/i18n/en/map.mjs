@@ -959,6 +959,12 @@ export default {
   // ui/src/screens/guides/mining/MiningGuide.jsx
   "Biomas": "Biomes",
 
+  // ui/src/screens/guides/mining/mining-text.mjs
+  "{from} a {to}": "{from} to {to}",
+
+  // ui/src/screens/guides/pickaxes/PickaxesGuide.jsx
+  "Bloque": "Block",
+
   // ui/src/screens/map/BaseToolPanel.jsx
   "La agregaste tú": "You added it",
   "Ver detalle de {name}": "View details of {name}",
@@ -1384,7 +1390,6 @@ export default {
   "Escribe X y Z o toca el mapa para elegir el punto. También con clic derecho (o manteniendo el dedo): «Chunk de slimes más cercano».": "Enter X and Z or tap the map to choose the point. Also with right-click (or press and hold): “Nearest slime chunk”.",
   "Escribe X y Z o elige un punto en el mapa.": "Enter X and Z or choose a point on the map.",
   "Bloques del chunk": "Chunk blocks",
-  "{from} a {to}": "{from} to {to}",
   "Chunk {cx}, {cz}": "Chunk {cx}, {cz}",
   "Los slimes aparecen debajo de <b>Y {y}</b> (hasta Y {highest}), sin importar la luz.": "Slimes spawn below <b>Y {y}</b> (up to Y {highest}), no matter the light.",
   "Centrar en el chunk": "Center on the chunk",
@@ -1480,7 +1485,6 @@ export default {
   // ui/src/screens/map/ZoneFacts.jsx
   "{n} bloques de lado a lado": "{n} blocks across",
   "este a oeste × norte a sur, en bloques": "east to west × north to south, in blocks",
-  "Bloque": "Block",
   "Bloques": "Blocks",
   "Chunk que toca": "Chunk touched",
   "Chunks que toca": "Chunks touched",

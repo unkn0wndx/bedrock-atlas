@@ -181,6 +181,9 @@ export const NETHER_GOLD = perLanguage(() => Object.freeze({
   batches: [{ since: '1.16', tries: 10, size: 10, min: 10, max: 117, shape: 'even' }],
 }));
 
+/** Lo que se elige para verlos todos juntos, en lugar de un mineral. */
+export const ALL_ORES = 'all';
+
 /** @returns {Ore|null} */
 export function oreById(id) {
   return ORES().find((o) => o.id === id) ?? null;

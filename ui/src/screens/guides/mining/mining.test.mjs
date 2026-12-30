@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { miningSteps } from '../../../../../core/guides/mining/advice.mjs';
 import { bestHeights, oresAt, worldShape } from '../../../../../core/guides/mining/distribution.mjs';
@@ -6,7 +7,7 @@ import { MINING_MILESTONES, NETHER_GOLD, ORES, ORE_BIOMES, oreById } from '../..
 import { inVersion } from '../../../../../core/guides/version.mjs';
 import { BIOMES, biomesFor } from '../../../map/biomes.mjs';
 import { ORE_ICONS, PICKAXE_ICONS } from './icons.mjs';
-import { LEVELS, axisTicks, compareAmount, goodHereText, heightNote, missingText, oldWorldText, otherSpots, rangeRows, rowStep } from './mining-text.mjs';
+import { LEVELS, axisTicks, bestMarks, compareAmount, goodHereText, heightNote, missingText, oldWorldText, onlyInText, otherSpots, rangeRows, rowStep } from './mining-text.mjs';
 
 const plain = (text) => text.replaceAll('\u00a0', ' ');
 
@@ -25,6 +26,23 @@ test('cada mineral y cada pico tienen su dibujo', () => {
     assert.ok(ORE_ICONS[o.id], o.id);
     assert.ok(PICKAXE_ICONS[o.pick], o.pick);
   }
+});
+
+test('cada mineral tiene su color en el dibujo de todos', () => {
+  const css = readFileSync(new URL('./mining.css', import.meta.url), 'utf8');
+  for (const o of [...ORES(), NETHER_GOLD()]) assert.ok(css.includes(`[data-ore='${o.id}']`), `Agrega el color de ${o.id} en mining.css`);
+});
+
+test('los números sobre cada silueta', () => {
+  const marks = (id, version = '26.70') => bestMarks(oreById(id), version).map((m) => m.text);
+  assert.deepEqual(marks('diamond'), ['-59']);
+  assert.deepEqual(marks('iron'), ['16', '232'], 'la de las montañas, aparte');
+  assert.deepEqual(marks('coal'), ['96', '136']);
+  assert.deepEqual(marks('gold'), ['-16'], 'donde hay menos no se escribe');
+  assert.deepEqual(marks('quartz'), ['10 a 117']);
+  assert.deepEqual(marks('copper', '1.16'), []);
+  assert.match(onlyInText(['badlands', 'mountains']), /oro.*esmeralda/);
+  assert.match(onlyInText(['mountains']), /montañas/);
 });
 
 test('las otras alturas: arriba de la lava, en montañas o en terreno plano', () => {

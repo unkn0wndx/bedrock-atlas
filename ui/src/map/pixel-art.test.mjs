@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inflateSync } from 'node:zlib';
-import { art, artOf, grayGrid, gridOf, gridRuns, gridUrl, halfGrid, pngBytes, scaleGrid, shadeHex, tinted } from './pixel-art.mjs';
+import { art, artOf, grayGrid, gridOf, gridRuns, gridUrl, halfGrid, over, pngBytes, scaleGrid, shadeHex, tinted } from './pixel-art.mjs';
 import { PALETTE, PIXEL_ICONS } from './pixel-icons.mjs';
 
 const A = '#FF0000';
@@ -12,6 +12,12 @@ test('art: los colores van en orden o por letra', () => {
   assert.deepEqual(gridOf(art({ x: A }, ['x.'])), [[A, null]]);
   assert.deepEqual(gridOf(artOf([[A, null], [B, A]], 1)), [[A, null], [B, A]], 'una cuadrícula ya hecha también');
   assert.deepEqual(gridOf(tinted(art('FF0000 00FF00', ['ab']), { a: '#0000FF' })), [['#0000FF', B]]);
+});
+
+test('over: un dibujo encima de otro, y donde lleva punto se ve el de abajo', () => {
+  const rock = art('111111 222222', ['ab', 'ba']);
+  assert.deepEqual(gridOf(over(rock, { K: A }, ['K.', '.K'])), [[A, '#222222'], ['#222222', A]]);
+  assert.equal(over(rock, { K: A }, ['K.', '.K']).cell, rock.cell);
 });
 
 test('las filas con letras de PALETTE salen siempre iguales, con su contorno teñido', () => {

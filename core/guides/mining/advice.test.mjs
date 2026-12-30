@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inVersion } from '../version.mjs';
-import { biomeText, cleanMining, dropText, enchantText, flatLand, fortuneWorks, miningSteps, pickText, rangeText, startHeight, whyText, yText } from './advice.mjs';
+import { biomeText, cleanMining, dropText, enchantText, flatLand, fortuneWorks, miningSteps, pickText, rangeText, startForAll, startHeight, whyText, yText } from './advice.mjs';
 import { aboveLava, amountAt, bestHeights, shareAt } from './distribution.mjs';
 import { MINING_MILESTONES, ORES, ORE_BIOMES, oreById } from './ores.mjs';
 
@@ -94,5 +94,12 @@ test('cómo se escriben las alturas', () => {
 
 test('lo guardado dañado o viejo vuelve al diamante', () => {
   assert.deepEqual(cleanMining({ ore: 'iron', extra: 1 }), { ore: 'iron' });
+  assert.deepEqual(cleanMining({ ore: 'all' }), { ore: 'all' }, 'todos juntos');
   for (const bad of [null, undefined, 'iron', 7, [], { ore: 'nether_gold' }, { ore: {} }, { ore: '__proto__' }]) assert.deepEqual(cleanMining(bad), { ore: 'diamond' });
+});
+
+test('con dónde empieza el dibujo de todos: diamantes sin lava, o escombros ancestrales', () => {
+  assert.deepEqual(['26.70', '1.18', '1.17', '1.12'].map((v) => startForAll('overworld', v)), [-54, -54, 11, 11]);
+  assert.deepEqual(['26.70', '1.16'].map((v) => startForAll('nether', v)), [15, 15]);
+  assert.ok(startForAll('nether', '1.12') > 10, 'sin escombros, donde hay cuarzo');
 });

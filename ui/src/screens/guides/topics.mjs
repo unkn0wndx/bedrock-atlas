@@ -8,7 +8,8 @@ import { ENCHANTMENTS, ITEMS } from '../../../../core/guides/enchanting/data.mjs
 import { LOOT_ITEMS } from '../../../../core/guides/loot/items.mjs';
 import { foundSince } from '../../../../core/guides/loot/plan.mjs';
 import { idWords, matchName } from '../../../../core/guides/search-text.mjs';
-import { ORES } from '../../../../core/guides/mining/ores.mjs';
+import { ALL_ORES, ORES } from '../../../../core/guides/mining/ores.mjs';
+import { BLOCKS, PICKS } from '../../../../core/guides/pickaxes/data.mjs';
 import { EFFECTS } from '../../../../core/guides/potions/index.mjs';
 import { gameGuide } from '../../../../core/guides/registry.mjs';
 import { JOBS, WANDERING_TRADER } from '../../../../core/guides/villagers/jobs.mjs';
@@ -43,6 +44,9 @@ const otherWords = (list) => list.map(([, e]) => e.other ?? '').join(' ');
 export const TOPICS = perLanguage(() => Object.freeze([
   ...EFFECTS().map((e) => topic('potions', { effect: e.id }, e.potion, `${e.potion} ${e.label}`, [idWords(e.id), e.other], from(e))),
   ...ORES().map((o) => topic('mining', { ore: o.id }, t('A qué altura hay {noun}', { noun: o.noun }), `${o.label} ${t('minar altura')}`, [idWords(o.id), o.other], from(o))),
+  topic('mining', { ore: ALL_ORES }, t('Todos los minerales por altura'), t('Todos los minerales por altura'), ['all ores distribution chart', t('grafica tabla capas mejor')]),
+  ...PICKS().map((p) => topic('pickaxes', { pick: p.id }, p.label, p.label, [idWords(p.id), 'pickaxe'], from(p))),
+  ...BLOCKS().map((b) => topic('pickaxes', { block: b.id }, t('Con qué pico sale: {block}', { block: b.label }), b.label, [idWords(b.id), b.other, t('pico romper picar')], from(b))),
   ...TRIPS().map((trip) => topic('adventure', { trip: trip.id }, trip.title, trip.title, [trip.gain, idWords(trip.id), trip.other], from(trip))),
   ...Object.entries(ITEMS()).map(([id, item]) => {
     const accepts = item.accepts.map((e) => [e, ENCHANTMENTS()[e]]);
@@ -67,8 +71,8 @@ export const TOPICS = perLanguage(() => Object.freeze([
 const MIN_LETTERS = 3;
 /** Lo que cuenta algo que solo va adentro: menos que cualquier palabra propia (matchName). */
 const INSIDE = 0.5;
-/** Si empatan, primero la guía que lo explica completo y luego dónde encontrarlo. */
-const LOOT_LAST = 0.1;
+/** Si empatan, primero la guía que lo explica completo y luego dónde encontrarlo o con qué pico sale. */
+const LAST = { loot: 0.1, pickaxes: 0.2 };
 
 /**
  * Los temas que coinciden: primero por su nombre y, de esos, los que empiezan así y los más cortos.
@@ -83,7 +87,7 @@ export function searchTopics(words, max, wanted = () => true, version = null) {
   const [first] = words.split(' ');
   const scoreOf = (entry) => {
     const match = matchName(words, entry.name, entry.words) || (matchName(words, entry.name, `${entry.words} ${entry.inside}`) ? INSIDE : 0);
-    return match && match * 2 + (matchName(first, entry.name.split(' ')[0]) ? 1 : 0) - (entry.guide === 'loot' ? LOOT_LAST : 0);
+    return match && match * 2 + (matchName(first, entry.name.split(' ')[0]) ? 1 : 0) - (LAST[entry.guide] ?? 0);
   };
   const rank = { yes: 0, experiment: 1, no: 2 };
   const missing = (entry) => rank[availability(entry, version)];

@@ -99,7 +99,8 @@ São do Bedrock e se ajustam à versão do seu mundo:
 - **Poções:** escolha um efeito e veja o que precisa, onde conseguir e como preparar. Ou marque o que você tem e veja o que dá para preparar.
 - **Aventuras:** escolha para onde vai (monumento oceânico, fortaleza do Nether, o dragão e mais) e receba a lista de equipamentos e poções.
 - **Encantamentos:** quais combinam e em que ordem juntá-los na bigorna para gastar menos níveis.
-- **Mineração:** a melhor altura para cada minério, a picareta necessária e o que mais aparece ali.
+- **Mineração:** a melhor altura para cada minério, a picareta necessária e o que mais aparece ali. Ou veja todos os minérios de uma vez, em um corte do mundo.
+- **Picaretas:** o que cada uma minera, o que ela quebra sem soltar nada e quanto tempo leva.
 - **Aldeões:** qual profissão oferece o que você procura e de qual bloco ela precisa.
 - **Onde consigo…?:** escolha um item e veja em quais baús e criaturas ele sai e com que chance. Traz também uma lista para marcar os moldes de armadura.
 - **Conquistas de lugares:** as conquistas do Bedrock que pedem encontrar um lugar, com o que falta e um botão para procurá-lo no seu mapa.

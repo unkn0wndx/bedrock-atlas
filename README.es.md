@@ -99,7 +99,8 @@ Son de Bedrock y se ajustan a la versión de tu mundo:
 - **Pociones:** eliges un efecto y ves qué necesitas, dónde conseguirlo y cómo prepararlo. O marcas lo que tienes y ves qué puedes preparar.
 - **Aventuras:** eliges a dónde vas (monumento oceánico, fortaleza del Nether, el dragón y más) y te arma la lista de equipo y pociones.
 - **Encantamientos:** cuáles van juntos y en qué orden unirlos en el yunque para gastar menos niveles.
-- **Minar:** la mejor altura para cada mineral, el pico que necesitas y qué más sale ahí.
+- **Minar:** la mejor altura para cada mineral, el pico que necesitas y qué más sale ahí. O ves todos los minerales a la vez, en un corte del mundo.
+- **Picos:** qué saca cada uno, qué rompe sin que suelte nada y cuánto tarda.
 - **Aldeanos:** qué oficio te da lo que buscas y qué bloque necesita.
 - **¿Dónde consigo…?:** eliges un objeto y ves en qué cofres y criaturas sale y con qué probabilidad. Trae también una lista para palomear las plantillas de armadura.
 - **Logros de lugares:** los logros de Bedrock que piden encontrar un lugar, con lo que te falta y un botón para buscarlo en tu mapa.

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { aboveLava, amountAt, bestHeights, chanceAt, columnRows, hasOldHeights, levelOf, levelRanges, oreRanges, oresAt, peaks, shareAt, worldShape } from './distribution.mjs';
+import { aboveLava, allColumns, amountAt, bestHeights, chanceAt, columnRows, hasOldHeights, levelOf, levelRanges, oreRanges, oresAt, oresIn, peaks, shareAt, worldShape } from './distribution.mjs';
 import { MINING_MILESTONES, NETHER_GOLD, ORES, ORE_BIOMES, oreById } from './ores.mjs';
 
 const VERSIONS = ['26.70', ...MINING_MILESTONES, '1.12'];
@@ -163,4 +163,27 @@ test('el dibujo: la altura con más llena el renglón y la roca madre queda vac�
     const most = Math.max(...rows.map((r) => r.share));
     assert.equal(most, bestHeights(ore, version, biome).main ? 1 : 0, where);
   }
+});
+
+test('todos juntos: cada mineral de la dimensión, con su propia medida o con la misma', () => {
+  const widest = (rows) => Math.max(...rows.map((r) => r.share));
+  for (const version of VERSIONS) {
+    for (const dim of ['overworld', 'nether']) {
+      const where = allColumns(dim, version, 4, 'where');
+      assert.deepEqual(where.map((c) => c.ore), oresIn(dim, version));
+      for (const { ore, parts } of where) for (const p of parts) assert.equal(widest(p.rows), 1, `${ore.id} en ${version}`);
+      const amounts = allColumns(dim, version, 4, 'amount').flatMap((c) => c.parts.map((p) => widest(p.rows)));
+      assert.equal(Math.max(...amounts), 1, version);
+      assert.ok(amounts.every((a) => a > 0), version);
+    }
+  }
+  const amount = Object.fromEntries(allColumns('overworld', '26.70', 4, 'amount').map((c) => [c.ore.id, widest(c.parts.at(-1).rows)]));
+  assert.ok(amount.coal === 1 && amount.iron > 0.7 && amount.diamond > 0.05 && amount.diamond < 0.15);
+});
+
+test('todos juntos: lo que solo vale en un bioma va aparte', () => {
+  const only = Object.fromEntries(allColumns('overworld', '26.70', 4, 'where').map((c) => [c.ore.id, c.parts.map((p) => p.onlyIn)]));
+  assert.deepEqual(only.gold, ['badlands', null]);
+  assert.deepEqual(only.emerald, ['mountains']);
+  for (const id of ['coal', 'copper', 'iron', 'diamond']) assert.deepEqual(only[id], [null], id);
 });

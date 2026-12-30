@@ -4,7 +4,7 @@
 
 import { inVersion } from '../version.mjs';
 import { aboveLava, bestHeights, hasOldHeights, shareAt, worldShape } from './distribution.mjs';
-import { ORE_BIOMES, oreById } from './ores.mjs';
+import { ALL_ORES, ORE_BIOMES, oreById } from './ores.mjs';
 import { perLanguage, t } from '../../i18n/index.mjs';
 
 /** @typedef {import('./ores.mjs').Ore} Ore  @typedef {import('./ores.mjs').OreBiome} OreBiome */
@@ -143,6 +143,13 @@ export function startHeight(ore, version, biome = ore.home ?? null) {
   return useful ? shared : main.y;
 }
 
+/** La altura con la que empieza el dibujo de todos: donde hay diamantes sin lava, o escombros ancestrales. */
+export function startForAll(dim, version) {
+  const [first, second] = (dim === 'nether' ? ['ancient_debris', 'quartz'] : ['diamond']).map(oreById);
+  const ore = inVersion(first, version) ? first : second;
+  return aboveLava(ore, version)?.y ?? startHeight(ore, version);
+}
+
 /** Si la mejor altura pide un cerro: cuánto hay donde el terreno es plano. */
 export function flatLand(ore, version, biome = ore.home ?? null) {
   const { sea } = worldShape(ore.dim, version);
@@ -197,11 +204,14 @@ export function miningSteps(ore, version, biome = ore.home ?? null) {
   return steps;
 }
 
+/** ¿Se puede elegir en la guía? Un mineral o todos juntos. */
+export const isMiningChoice = (id) => id === ALL_ORES || oreById(id) !== null;
+
 /**
- * Lo guardado de esta guía: el último mineral que se vio.
+ * Lo guardado de esta guía: lo último que se vio.
  * @param {unknown} saved
- * @returns {{ ore: import('./ores.mjs').OreId }}
+ * @returns {{ ore: import('./ores.mjs').OreId|'all' }}
  */
 export function cleanMining(saved) {
-  return { ore: oreById(saved?.ore)?.id ?? 'diamond' };
+  return { ore: isMiningChoice(saved?.ore) ? saved.ore : 'diamond' };
 }

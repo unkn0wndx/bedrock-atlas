@@ -14,7 +14,7 @@
 
 @media (min-width: 1000px) {
   .mining-ores {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
   .mining-layout {
@@ -29,10 +29,10 @@
   }
 }
 
-/* Los diez en un renglón, cuando cabe el nombre de cada uno. */
+/* Todos en un renglón, cuando cabe el nombre de cada uno. */
 @media (min-width: 1280px) {
   .mining-ores {
-    grid-template-columns: repeat(10, minmax(0, 1fr));
+    grid-template-columns: repeat(11, minmax(0, 1fr));
   }
 }
 
@@ -137,7 +137,7 @@
 
 .mining-pickaxe {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
 }
 
@@ -455,6 +455,439 @@
   color: var(--link);
   font-weight: 500;
   cursor: pointer;
+}
+
+/* ---------- todos juntos (AllOres.jsx) ---------- */
+
+.ores-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+@media (min-width: 1200px) {
+  .ores-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ores-overworld {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Cada dimensión en su columna, a lo ancho de los minerales que tiene, y la tabla al final. */
+@media (min-width: 2200px) {
+  .ores-layout {
+    grid-template-columns: minmax(0, 8fr) minmax(0, 4fr) minmax(0, 5fr);
+  }
+
+  .ores-overworld {
+    grid-column: auto;
+  }
+}
+
+.ores-world {
+  container: ores-world / inline-size;
+}
+
+.ores-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.ores-head h2 {
+  flex: 1 1 auto;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.ores-scale-note {
+  flex-basis: 100%;
+}
+
+.ores-row {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ores-row .mining-here {
+  flex: none;
+}
+
+@container ores-world (min-width: 720px) {
+  .ores-row {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 24px;
+  }
+
+  .ores-row .mining-here {
+    flex: 0 0 clamp(210px, 24%, 300px);
+  }
+}
+
+.ores-chart {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+}
+
+.ores-names {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: end;
+  margin-left: 37px;
+}
+
+.ores-names > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  text-align: center;
+}
+
+.ores-name {
+  display: none;
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+@container ores-world (min-width: 1000px) {
+  .ores-name {
+    font-size: 13px;
+  }
+}
+
+/* En el Nether son tres: el nombre cabe siempre. */
+.ores-nether .ores-name {
+  display: block;
+}
+
+.ores-body {
+  position: relative;
+  display: flex;
+  height: 440px;
+}
+
+.ores-y {
+  z-index: 1;
+  padding: 1px 4px;
+  margin-right: -4px;
+  border-radius: 4px;
+  background: var(--text);
+}
+
+.mining-axis .ores-y {
+  color: var(--bg);
+}
+
+/* Los nombres de las zonas van afuera, a la derecha: adentro taparían las siluetas. */
+.ores-zones {
+  position: relative;
+  display: none;
+  flex: none;
+  width: 112px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ores-zones > span {
+  position: absolute;
+  left: 10px;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+@container ores-world (min-width: 560px) {
+  .ores-name {
+    display: block;
+  }
+
+  .ores-zones {
+    display: block;
+  }
+
+  .ores-names {
+    margin-right: 115px;
+  }
+
+  .ores-body {
+    height: 560px;
+  }
+}
+
+@media (min-width: 2200px) {
+  .ores-body {
+    height: 640px;
+  }
+}
+
+/* Un corte del mundo. Los colores son del dibujo, no de la app: más apagados en el tema oscuro. */
+.ores-plot {
+  --sky: #2b435e;
+  --rock: #565a5f;
+  --deep: #393c42;
+  --lava: #c4561f;
+  --bed-1: #17181b;
+  --bed-2: #2b2d31;
+  --hill: #4a4e53;
+
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border: 3px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--sky);
+  cursor: ns-resize;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+[data-theme='light'] .ores-plot {
+  --sky: #a6c6e6;
+  --rock: #85898e;
+  --deep: #5a5e65;
+  --lava: #e0702f;
+  --hill: #989ca1;
+}
+
+.ores-plot-nether {
+  --rock: #4a2326;
+}
+
+[data-theme='light'] .ores-plot-nether {
+  --rock: #7a3d3c;
+}
+
+.ores-zone,
+.ores-columns,
+.ores-column,
+.ores-shapes,
+.ores-shape {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ores-zone {
+  bottom: auto;
+}
+
+/* Un cerro por escalones, hasta arriba: ahí solo hay roca en las montañas. */
+.ores-hills {
+  background: var(--hill);
+  clip-path: polygon(0 100%, 0 78%, 5% 78%, 5% 66%, 10% 66%, 10% 52%, 16% 52%, 16% 38%, 21% 38%, 21% 24%, 26% 24%, 26% 12%, 31% 12%, 31% 4%, 37% 4%, 37% 14%, 42% 14%, 42% 28%, 46% 28%, 46% 44%, 52% 44%, 52% 58%, 58% 58%, 58% 70%, 64% 70%, 64% 80%, 72% 80%, 72% 72%, 78% 72%, 78% 60%, 84% 60%, 84% 50%, 90% 50%, 90% 62%, 95% 62%, 95% 74%, 100% 74%, 100% 100%);
+}
+
+.ores-stone {
+  background: var(--rock);
+}
+
+.ores-deep {
+  background: var(--deep);
+}
+
+.ores-lava {
+  background: color-mix(in srgb, var(--lava) 55%, transparent);
+}
+
+.ores-bedrock {
+  background: repeating-linear-gradient(135deg, var(--bed-1) 0 4px, var(--bed-2) 4px 8px);
+}
+
+.ores-columns {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.ores-column {
+  position: relative;
+}
+
+.ores-column + .ores-column {
+  border-left: 1px solid rgb(0 0 0 / 0.22);
+}
+
+/* El filo oscuro separa la silueta del fondo: el hierro es claro y el cielo también. */
+.ores-shapes {
+  filter: drop-shadow(1px 0 0 rgb(0 0 0 / 0.6)) drop-shadow(-1px 0 0 rgb(0 0 0 / 0.6)) drop-shadow(0 1px 0 rgb(0 0 0 / 0.6));
+}
+
+.ores-shape {
+  background: var(--ore);
+}
+
+.ores-shape[data-only] {
+  background: repeating-linear-gradient(135deg, var(--ore) 0 5px, color-mix(in srgb, var(--ore) 45%, #000) 5px 9px);
+}
+
+[data-ore='coal'] { --ore: #131316; }
+[data-ore='copper'] { --ore: #f0824f; }
+[data-ore='iron'] { --ore: #ecccb4; }
+[data-ore='gold'] { --ore: #fbcf33; }
+[data-ore='redstone'] { --ore: #ff3a28; }
+[data-ore='lapis'] { --ore: #4f86ff; }
+[data-ore='diamond'] { --ore: #62f0e6; }
+[data-ore='emerald'] { --ore: #2fe075; }
+[data-ore='quartz'] { --ore: #f2e8dd; }
+[data-ore='ancient_debris'] { --ore: #b98468; }
+[data-ore='nether_gold'] { --ore: #fbcf33; }
+
+/* La mejor altura, escrita sobre la silueta. No se sale de su columna: en una angosta, "5 a 127" va en dos renglones. */
+.ores-mark {
+  position: absolute;
+  right: 0;
+  left: 0;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgb(12 16 14 / 0.86);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  text-align: center;
+  transform: translateY(-50%);
+}
+
+/* Donde hay más, pero hace falta una montaña. */
+.ores-mark[data-second] {
+  background: rgb(12 16 14 / 0.6);
+  font-weight: 500;
+}
+
+.ores-plot .mining-cursor {
+  border-top-color: #fff;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.7), 0 -3px 0 rgb(0 0 0 / 0.7);
+}
+
+.ores-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 37px;
+}
+
+.ores-hatch {
+  flex: none;
+  width: 22px;
+  height: 14px;
+  background: repeating-linear-gradient(135deg, var(--muted) 0 3px, transparent 3px 6px);
+}
+
+.ores-table-card {
+  container: ores-table / inline-size;
+}
+
+.ores-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ores-table th,
+.ores-table td {
+  padding: 4px 8px 4px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.ores-table thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ores-table tbody th {
+  font-weight: 500;
+}
+
+.ores-table tbody th > * {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-weight: 500;
+  text-align: left;
+}
+
+.ores-table tbody th > button {
+  color: var(--link);
+}
+
+.ores-table tbody th > button:hover {
+  background: var(--hover);
+}
+
+.ores-table-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.ores-table strong {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ores-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@container ores-table (max-width: 359px) {
+  .ores-table {
+    font-size: 13px;
+  }
+
+  .ores-table th,
+  .ores-table td {
+    padding-right: 5px;
+  }
+
+  .ores-table tbody th > * {
+    gap: 6px;
+    padding-inline: 0;
+  }
+}
+
+/* Donde no cabe, el pico lo dice su dibujo; el lector de pantalla lo sigue leyendo. */
+@container ores-table (max-width: 559px) {
+  .ores-pick-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 @media (max-width: 359px) {

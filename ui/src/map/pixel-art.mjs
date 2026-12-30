@@ -31,6 +31,12 @@ export function art(colors, rows, cell = 2) {
   return Object.freeze({ rows, colors: byLetter, cell });
 }
 
+/**
+ * Un dibujo encima de otro del mismo tamaño: las vetas de un mineral sobre su roca. Donde `rows` lleva
+ * un punto se ve el de abajo. Sus letras no se repiten: van en mayúsculas si las de abajo no lo son.
+ */
+export const over = (base, colors, rows) => art({ ...base.colors, ...colors }, rows.map((row, y) => [...row].map((c, x) => (c === '.' ? base.rows[y][x] : c)).join('')), base.cell);
+
 /** El mismo dibujo con algunos colores cambiados. */
 export const tinted = (base, colors) => art({ ...base.colors, ...colors }, base.rows, base.cell);
 

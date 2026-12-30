@@ -105,6 +105,33 @@ export function oldWorldText(version) {
     : t('¿Tu mundo empezó antes de la 1.18? Lo que ya habías explorado conserva los minerales de antes: estas alturas son para zonas nuevas.');
 }
 
+/** Qué dice el ancho cuando se ven todos juntos (`scale` de allColumns). */
+export const SCALES = perLanguage(() => Object.freeze({
+  where: { label: t('Dónde hay más'), note: t('Cada mineral se ensancha donde más hay. El número es la altura a la que conviene ir.') },
+  amount: { label: t('Cuánto hay'), note: t('Los de cada dimensión, con la misma medida: el carbón y el hierro se ven anchos porque hay muchísimo más.') },
+}));
+
+/**
+ * Las alturas que van escritas sobre la silueta de un mineral: la mejor y, si hay otra con más, como
+ * la del hierro en las montañas, también. Si da igual en todo un tramo, el tramo.
+ * @returns {{ y: number, text: string, second: boolean }[]}
+ */
+export function bestMarks(ore, version) {
+  const { main, others } = bestHeights(ore, version);
+  if (!main) return [];
+  return [main, ...others.filter((p) => p.amount > main.amount)].map((p, i) => ({
+    y: p.wide ? Math.floor((p.from + p.to) / 2) : p.y,
+    text: p.wide && !i ? t('{from} a {to}', { from: p.from, to: p.to }) : String(p.y),
+    second: i > 0,
+  }));
+}
+
+/** Qué es lo rayado del dibujo, según los biomas que salen en él. */
+export function onlyInText(biomes) {
+  if (biomes.includes('badlands') && biomes.includes('mountains')) return t('Rayado: solo en ese bioma. El oro, en las tierras baldías; la esmeralda, en las montañas.');
+  return biomes.includes('badlands') ? t('Rayado: solo en las tierras baldías.') : t('Rayado: solo en las montañas.');
+}
+
 /** Los renglones del dibujo: cada uno junta varias alturas, para que se vean como bloques. */
 export const rowStep = ({ top, bottom }) => (top - bottom > 200 ? 4 : 2);
 

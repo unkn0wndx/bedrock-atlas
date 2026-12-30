@@ -5,6 +5,7 @@ import { GUIDE_ICON as adventure } from './adventure/icons.mjs';
 import { GUIDE_ICON as enchanting } from './enchanting/icons.mjs';
 import { GUIDE_ICON as loot } from './loot/icons.mjs';
 import { GUIDE_ICON as mining } from './mining/icons.mjs';
+import { GUIDE_ICON as pickaxes } from './pickaxes/icons.mjs';
 import { GUIDE_ICON as potions } from './potions/icons.mjs';
 import { GUIDE_ICON as villagers } from './villagers/icons.mjs';
 import { GUIDE_ICON as whatsnew } from './whatsnew/icons.mjs';
@@ -13,6 +14,7 @@ import AdventureGuide from './adventure/AdventureGuide.jsx';
 import EnchantingGuide from './enchanting/EnchantingGuide.jsx';
 import LootGuide from './loot/LootGuide.jsx';
 import MiningGuide from './mining/MiningGuide.jsx';
+import PickaxesGuide from './pickaxes/PickaxesGuide.jsx';
 import PotionsGuide from './potions/PotionsGuide.jsx';
 import VillagersGuide from './villagers/VillagersGuide.jsx';
 import WhatsNewGuide from './whatsnew/WhatsNewGuide.jsx';
@@ -34,6 +36,7 @@ export const GUIDE_SCREENS = {
   adventure: AdventureGuide,
   enchanting: EnchantingGuide,
   mining: MiningGuide,
+  pickaxes: PickaxesGuide,
   villagers: VillagersGuide,
   loot: LootGuide,
   achievements: AchievementsGuide,
@@ -41,4 +44,4 @@ export const GUIDE_SCREENS = {
 };
 
 /** El ícono de cada guía, para Inicio y la lista de la Guía. */
-export const GUIDE_ICONS = { potions, adventure, enchanting, mining, villagers, loot, achievements, whatsnew };
+export const GUIDE_ICONS = { potions, adventure, enchanting, mining, pickaxes, villagers, loot, achievements, whatsnew };

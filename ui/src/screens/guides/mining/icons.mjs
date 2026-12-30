@@ -1,7 +1,8 @@
 // Íconos propios de esta guía, en el formato de ui/src/map/pixel-icons.mjs (16×16, letras de
 // PALETTE). Dibujados aquí: no son texturas del juego.
 
-import { OBJECTS } from '../objects.mjs';
+import { artOf, gridOf } from '../../../map/pixel-art.mjs';
+import { BLOCKS, PICKAXES } from '../blocks.mjs';
 
 /** El ícono de la guía: en su encabezado, en Inicio y en la Guía. Un pico sobre un diamante. */
 export const GUIDE_ICON = [
@@ -23,187 +24,29 @@ export const GUIDE_ICON = [
   '.......kkk......',
 ];
 
-/** Un dibujo por mineral. @type {Record<string, string[]|import('../../../map/pixel-art.mjs').Art>} */
+const { coal_ore, copper_ore, iron_ore, gold_ore, redstone_ore, lapis_ore, diamond_ore, emerald_ore, quartz_ore, ancient_debris, nether_gold_ore } = BLOCKS;
+
+/** El bloque de cada mineral, como se ve al minar. @type {Record<string, import('../../../map/pixel-art.mjs').Art>} */
 export const ORE_ICONS = {
-  // Trozo de carbón con filos claros.
-  coal: [
-    '................',
-    '................',
-    '.....kkkkkk.....',
-    '....kgsggddk....',
-    '...kgsgddddkk...',
-    '..kgsgdddgddkk..',
-    '..kgggddgsgddk..',
-    '.kgsddddggddddk.',
-    '.kggdddddddgdkk.',
-    '.kddddgddddsgdk.',
-    '.kddggsgdddgddk.',
-    '..kdddgddddddk..',
-    '..kkddddddddkk..',
-    '....kkkddkkk....',
-    '.......kk.......',
-    '................',
-  ],
-  // Cobre crudo: naranja con manchas verdes.
-  copper: [
-    '................',
-    '......kkkk......',
-    '....kktOOOkk....',
-    '...ktOOOObPPk...',
-    '...kOOObOOpPbk..',
-    '..ktOPPOOOObbk..',
-    '..kOPPpOOObObbk.',
-    '.ktOOpOOtOOObbk.',
-    '.kOOOOOtOOPOObk.',
-    '.kOObOOOOPPpbbk.',
-    '.kbOOOOOOOpObbk.',
-    '..kbOPPOOOObbk..',
-    '..kbbPpOObbbkk..',
-    '...kkbbbbbkk....',
-    '.....kkkkk......',
-    '................',
-  ],
-  // Hierro crudo: claro, casi rosado.
-  iron: [
-    '................',
-    '................',
-    '....kkkkk.......',
-    '...kwyttkkkk....',
-    '..kwyyttotttk...',
-    '..kyyttoottyok..',
-    '.kwyttottwyytok.',
-    '.kyytottwyyttok.',
-    '.kyttotyyytttok.',
-    '.kttoottyttoobk.',
-    '..kttooottoobk..',
-    '..kottttoottok..',
-    '...kooottoobk...',
-    '....kkkooobk....',
-    '.......kkkk.....',
-    '................',
-  ],
-  // Oro crudo: tres trozos amarillos.
-  gold: [
-    '................',
-    '......kkkk......',
-    '.....kyGGYk.....',
-    '....kyGGGYuk....',
-    '....kGGGYYuk....',
-    '....kGYGGuuk....',
-    '..kkkkGYuukkk...',
-    '.kyGGkkkkkyGYk..',
-    '.kGGGYukkyGGYuk.',
-    'kyGGYYukyGGGYYuk',
-    'kGGGYuukGGYGYuuk',
-    'kGYGYuukGGGYYuuk',
-    'kYGYuuukYGYYuuuk',
-    '.kuuuukkkuuuuuk.',
-    '..kkkk...kkkkk..',
-    '................',
-  ],
-  // Montón de polvo de redstone con chispas.
-  redstone: [
-    '................',
-    '........r.......',
-    '...r............',
-    '.......kk...r...',
-    '......krrk......',
-    '.....krrrRk.....',
-    '..r..krOrRk.....',
-    '....krrrrrRk....',
-    '....krrOrrRk.r..',
-    '...krrrrrOrRk...',
-    '..krrOrrrrrRRk..',
-    '..krrrrRrrrRRk..',
-    '.krOrrrrrOrrRRk.',
-    '.krrrRrrrrrRRRk.',
-    '..kkkkkkkkkkkk..',
-    '................',
-  ],
-  // Piedra de lapislázuli pulida con vetas doradas.
-  lapis: [
-    '................',
-    '................',
-    '......kkkkk.....',
-    '....kkAAAAakk...',
-    '...kiAAAAaaaak..',
-    '..kiAAAAaaGaak..',
-    '..kAAAGAaaaaaak.',
-    '.kAAAAAAaaaaaak.',
-    '.kAAAAaaaaaGaak.',
-    '.kAGAaaaaaaaaak.',
-    '.kaaaaaaGaaaak..',
-    '..kaaaaaaaaaak..',
-    '..kkaaGaaaakk...',
-    '....kkaaakk.....',
-    '......kkk.......',
-    '................',
-  ],
-  // Diamante tallado, ancho arriba y en punta abajo.
-  diamond: [
-    '................',
-    '................',
-    '...kkkkkkkkkk...',
-    '..kwwiccccPPpk..',
-    '.kwiicccccPPPpk.',
-    'kwiiccccccPPPPpk',
-    'kkkkkkkkkkkkkkkk',
-    'kiiiccccccPPPPpk',
-    '.kiiccccccPPPpk.',
-    '..kiiccccPPPpk..',
-    '...kiiccccPpk...',
-    '....kiccPPpk....',
-    '.....kicPpk.....',
-    '......kcpk......',
-    '.......kk.......',
-    '................',
-  ],
-  // Esmeralda: alargada, de seis lados.
-  emerald: [
-    '.......kk.......',
-    '.....kkVVkk.....',
-    '....kwVVvvvk....',
-    '...kwVVVvvvek...',
-    '...kVVwVVvvek...',
-    '...kVwVVVvvek...',
-    '...kVVVVVvvek...',
-    '...kVVVVVvvek...',
-    '...kVVVVVvvek...',
-    '...kVVVVVvvek...',
-    '...kVVVVvvvek...',
-    '...kvVVVvveek...',
-    '...kvvVvvveek...',
-    '....kvvvveek....',
-    '.....kkvekk.....',
-    '.......kk.......',
-  ],
-  // Cristales de cuarzo sobre netherrack.
-  quartz: [
-    '................',
-    '.......kk.......',
-    '......kwwk......',
-    '......kwlk......',
-    '..kk.kwwllk.....',
-    '.kwwkkwwllk.kk..',
-    '.kwlkkwwllkkwlk.',
-    '.kwllkwwllkwwlk.',
-    '..kwlkwwllkwllk.',
-    '..kwllwwllkwlk..',
-    '...kwlwwllwllk..',
-    '..kkwlwwllwlkk..',
-    '.kmrkmwwlkmmRmk.',
-    'kmRmmrmmmrmRmmRk',
-    'kkkkkkkkkkkkkkkk',
-    '................',
-  ],
-  ancient_debris: OBJECTS.ancient_debris,
-  nether_gold: OBJECTS.nether_gold,
+  coal: coal_ore,
+  copper: copper_ore,
+  iron: iron_ore,
+  gold: gold_ore,
+  redstone: redstone_ore,
+  lapis: lapis_ore,
+  diamond: diamond_ore,
+  emerald: emerald_ore,
+  quartz: quartz_ore,
+  ancient_debris,
+  nether_gold: nether_gold_ore,
 };
 
+/** Un pedazo de 8×8 de un bloque. */
+const piece = (block, x, y) => gridOf(block).slice(y, y + 8).map((row) => row.slice(x, x + 8));
+const beside = (a, b) => a.map((row, i) => [...row, ...b[i]]);
+
+/** "Todos": un pedazo de cuatro minerales. */
+export const ALL_ICON = artOf([...beside(piece(diamond_ore, 5, 4), piece(gold_ore, 6, 6)), ...beside(piece(redstone_ore, 5, 6), piece(emerald_ore, 0, 1))], 2);
+
 /** El pico más sencillo que sirve (`pick` de core/guides/mining/ores.mjs). */
-export const PICKAXE_ICONS = {
-  wood: OBJECTS.wooden_pickaxe,
-  stone: OBJECTS.stone_pickaxe,
-  iron: OBJECTS.iron_pickaxe,
-  diamond: OBJECTS.diamond_pickaxe,
-};
+export const PICKAXE_ICONS = PICKAXES;

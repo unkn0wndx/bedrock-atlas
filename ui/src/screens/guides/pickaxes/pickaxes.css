@@ -1,0 +1,286 @@
+/* Qué pico usar. Lo común de las guías está en ../kit/guides.css. */
+
+.pickaxes-picks .slot-item {
+  justify-content: flex-start;
+}
+
+@media (min-width: 1000px) {
+  .pickaxes-picks {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+/* El pico elegido y la tabla lado a lado; lo demás, abajo del pico o en su propia columna. */
+.pickaxes-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+@media (min-width: 1000px) {
+  .pickaxes-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .pickaxes-table-card {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+@media (min-width: 1800px) {
+  .pickaxes-layout {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 3fr);
+    grid-template-rows: auto;
+  }
+
+  .pickaxes-table-card {
+    grid-area: auto;
+  }
+}
+
+.pickaxes-small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ---------- el pico elegido ---------- */
+
+.pickaxes-answer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.pickaxes-answer > div {
+  min-width: 0;
+}
+
+.pickaxes-answer h2 {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.pickaxes-result h3,
+.pickaxes-others h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pickaxes-yes {
+  color: var(--link);
+}
+
+.pickaxes-no {
+  color: var(--danger);
+}
+
+.pickaxes-blocks {
+  align-items: start;
+}
+
+.pickaxes-need {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pickaxes-more summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-h);
+  color: var(--link);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pickaxes-link {
+  align-self: flex-start;
+  height: auto;
+  padding-block: 8px;
+  text-align: left;
+  white-space: normal;
+}
+
+/* ---------- la tabla ---------- */
+
+.pickaxes-asked {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.pickaxes-asked[data-empty] {
+  color: var(--muted);
+}
+
+.pickaxes-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.pickaxes-table th:first-child {
+  width: 38%;
+}
+
+.pickaxes-table th,
+.pickaxes-table td {
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.pickaxes-table button {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+}
+
+/* Los picos se quedan arriba mientras se recorre la tabla. */
+.pickaxes-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  border-top: 0;
+  background: var(--surface);
+}
+
+.pickaxes-table thead th > span[title] {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 48px;
+  border-bottom: 3px solid transparent;
+}
+
+.pickaxes-table thead [data-picked] > span {
+  border-bottom-color: var(--accent);
+}
+
+.pickaxes-table tbody button:hover {
+  background: var(--hover);
+}
+
+.pickaxes-tier th {
+  padding: 14px 0 6px;
+  border-top: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.pickaxes-table tbody button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 5px 6px 5px 0;
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.pickaxes-table tbody button span {
+  min-width: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.pickaxes-table td {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.pickaxes-table td[data-can='true'] {
+  background: var(--ok-bg);
+  color: var(--ok-text);
+  font-weight: 500;
+}
+
+.pickaxes-table td[data-can='false'] {
+  color: var(--muted);
+}
+
+.pickaxes-table td[data-picked] {
+  box-shadow: inset 2px 0 0 var(--accent), inset -2px 0 0 var(--accent);
+}
+
+.pickaxes-table tr[data-asked] th {
+  background: var(--raised);
+}
+
+.pickaxes-table tr[data-asked] button {
+  font-weight: 700;
+}
+
+@media (max-width: 599px) {
+  .pickaxes-table th:first-child {
+    width: 32%;
+  }
+
+  /* En el teléfono el dibujo va arriba del nombre: al lado no cabe. */
+  .pickaxes-table tbody button {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    font-size: 13px;
+  }
+
+  .pickaxes-table td {
+    font-size: 12px;
+  }
+}
+
+/* ---------- lo demás ---------- */
+
+.pickaxes-others ul {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pickaxes-others li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.pickaxes-others li > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pickaxes-others strong {
+  font-weight: 600;
+}
+
+.pickaxes-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}

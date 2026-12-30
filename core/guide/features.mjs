@@ -119,8 +119,13 @@ const GUIDE_SEARCH = perLanguage(() => ({
   },
   mining: {
     short: t('Minar'),
-    words: t('mineral diamante hierro oro cobre carbon redstone lapislazuli esmeralda escombros altura capa'),
+    words: t('mineral diamante hierro oro cobre carbon redstone lapislazuli esmeralda escombros altura capa todos grafica'),
     asks: [t('dónde hay diamantes'), t('necesito hierro'), t('a qué altura mino'), t('no encuentro netherita')],
+  },
+  pickaxes: {
+    short: t('Picos'),
+    words: t('pico herramienta picar romper bloque madera piedra cobre hierro diamante netherita obsidiana'),
+    asks: [t('qué pico necesito'), t('con qué saco obsidiana'), t('mi pico no suelta nada')],
   },
   villagers: {
     short: t('Aldeanos'),
