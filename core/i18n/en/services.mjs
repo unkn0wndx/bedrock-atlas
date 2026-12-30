@@ -163,7 +163,6 @@ export default {
   "No se pudo importar el archivo ({message}). Tus datos quedaron como estaban.": "Couldn’t import the file ({message}). Your data stayed as it was.",
 
   // core/db/worlds.mjs
-  "Plataforma": "Platform",
   "Carpeta del mundo": "World folder",
   "Mapa descargado": "Downloaded map",
   "Fecha de apertura": "Date opened",

@@ -5,8 +5,11 @@
 import { COLLECTIONS, SINGLES } from '../../../../core/guides/achievements/goals.mjs';
 import { TRIPS } from '../../../../core/guides/adventure/trips.mjs';
 import { ENCHANTMENTS, ITEMS } from '../../../../core/guides/enchanting/data.mjs';
+import { FARMS } from '../../../../core/guides/farms/data.mjs';
+import { COLORS as HORSE_COLORS, KIN as HORSE_KIN } from '../../../../core/guides/horses/data.mjs';
 import { LOOT_ITEMS } from '../../../../core/guides/loot/items.mjs';
 import { foundSince } from '../../../../core/guides/loot/plan.mjs';
+import { inSentence } from '../../../../core/guides/names.mjs';
 import { idWords, matchName } from '../../../../core/guides/search-text.mjs';
 import { ALL_ORES, ORES } from '../../../../core/guides/mining/ores.mjs';
 import { BLOCKS, PICKS } from '../../../../core/guides/pickaxes/data.mjs';
@@ -61,6 +64,11 @@ export const TOPICS = perLanguage(() => Object.freeze([
   }),
   ...[...JOBS(), WANDERING_TRADER()].map((j) => topic('villagers', { job: j.id }, t('{name}, el oficio', { name: j.name }), j.name, [idWords(j.id)])),
   topic('villagers', { view: 'how' }, t('Curar a un aldeano zombi'), t('Curar a un aldeano zombi'), ['zombie villager cure', t('precios baratos descuento')]),
+  ...HORSE_COLORS().map((c) => topic('horses', { color: c.id }, t('Cría de caballo de color {color}', { color: inSentence(c.label) }), `${t('Caballo')} ${c.label}`, ['horse breeding', c.other])),
+  ...HORSE_KIN().map((k) => topic('horses', { kin: k.id }, k.label, k.label, [k.other])),
+  topic('horses', { view: 'stats' }, t('Qué tan rápido es un caballo'), t('Caballo rápido'), ['horse speed jump health', t('velocidad salto corazones medir')]),
+  topic('horses', { view: 'care' }, t('Domar y criar caballos'), t('Domar caballo'), ['horse tame breed armor food', t('silla comida armadura criar')]),
+  ...FARMS().map((f) => topic('farms', { farm: f.id }, t('Granja: {name}', { name: inSentence(f.label) }), `${t('Granja')} ${f.label}`, [idWords(f.id), 'farm', f.other, f.gives], { since: f.since })),
   // De un libro cuenta más que es un libro: "velocidad" es primero la poción.
   ...LOOT_ITEMS().map((i) => topic('loot', { item: i.id }, i.name, i.match.enchant ? t('Libro de encantamientos') : i.name, [idWords(i.id), i.words], { meta: t('En qué cofres o criaturas sale'), since: foundSince(i.id), inside: i.name })),
   topic('loot', { view: 'trims' }, t('Plantillas de armadura'), t('Plantillas de armadura'), ['armor trim smithing template', t('acabados coleccion')]),
@@ -71,8 +79,8 @@ export const TOPICS = perLanguage(() => Object.freeze([
 const MIN_LETTERS = 3;
 /** Lo que cuenta algo que solo va adentro: menos que cualquier palabra propia (matchName). */
 const INSIDE = 0.5;
-/** Si empatan, primero la guía que lo explica completo y luego dónde encontrarlo o con qué pico sale. */
-const LAST = { loot: 0.1, pickaxes: 0.2 };
+/** Si empatan, primero la guía que lo explica completo y luego dónde encontrarlo o con qué pico sale. "Velocidad" sola es antes la poción que un caballo. */
+const LAST = { loot: 0.1, pickaxes: 0.2, horses: 0.1 };
 
 /**
  * Los temas que coinciden: primero por su nombre y, de esos, los que empiezan así y los más cortos.

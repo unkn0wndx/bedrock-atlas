@@ -3,21 +3,23 @@
 // altura de cada uno. Las cuentas están en core/guides/mining/distribution.mjs.
 
 import { useMemo, useState } from 'react';
+import Icon from '../../../components/Icon.jsx';
 import { PixelIcon } from '../../../map/icons.jsx';
-import { rangeText, startForAll, yText } from '../../../../../core/guides/mining/advice.mjs';
+import { pickNote, rangeText, startForAll, yText } from '../../../../../core/guides/mining/advice.mjs';
 import { allColumns, bestHeights, oreRanges, oresAt, oresIn, worldShape } from '../../../../../core/guides/mining/distribution.mjs';
 import { oreById } from '../../../../../core/guides/mining/ores.mjs';
 import Here from './Here.jsx';
-import { ORE_ICONS, PICKAXE_ICONS } from './icons.mjs';
+import { ORE_ICONS } from './icons.mjs';
 import { useHeightSlider } from './height-slider.js';
 import { SCALES, axisTicks, bestMarks, goodHereText, oldWorldText, onlyInText, rowStep } from './mining-text.mjs';
-import { t } from '../../../../../core/i18n/index.mjs';
+import Picks from './Picks.jsx';
+import { perLanguage, t } from '../../../../../core/i18n/index.mjs';
 
 /**
- * @param {{ ref: import('react').Ref<HTMLElement>, version: string, onPick: (id: string) => void }} props
+ * @param {{ ref: import('react').Ref<HTMLElement>, version: string, onPick: (id: string) => void, onOpenGuide: import('../registry.js').GuideProps['onOpenGuide'] }} props
  *   onPick: ver un mineral solo
  */
-export default function AllOres({ ref, version, onPick }) {
+export default function AllOres({ ref, version, onPick, onOpenGuide }) {
   const [scale, setScale] = useState('where');
   return (
     <div className="ores-layout" ref={ref}>
@@ -35,6 +37,11 @@ export default function AllOres({ ref, version, onPick }) {
       <section className="guide-card ores-table-card" aria-labelledby="ores-table">
         <h2 id="ores-table">{t('La mejor altura de cada uno')}</h2>
         <BestTable version={version} onPick={onPick} />
+        <p className="mining-small">{pickNote(version)}</p>
+        <button type="button" className="btn btn-sm mining-link" onClick={() => onOpenGuide('pickaxes')}>
+          {t('Qué pico usar')}
+          <Icon name="arrowRight" size={16} />
+        </button>
         <p className="mining-small">{oldWorldText(version)}</p>
       </section>
     </div>
@@ -172,7 +179,10 @@ function Chart({ dim, version, scale, y, onChange }) {
   );
 }
 
-/** Lo mismo sin el dibujo: la mejor altura de cada mineral, entre cuáles sale y con qué pico. */
+/** Desde qué pico sirve, según el más sencillo (`pick` de cada mineral). */
+const PICK_FROM = perLanguage(() => ({ wood: t('Cualquiera'), stone: t('De piedra o mejor'), iron: t('De hierro o mejor'), diamond: t('De diamante o mejor') }));
+
+/** Lo mismo sin el dibujo: la mejor altura de cada mineral, entre cuáles sale y con qué picos. */
 function BestTable({ version, onPick }) {
   const list = ['overworld', 'nether'].flatMap((dim) => oresIn(dim, version));
   return (
@@ -181,13 +191,16 @@ function BestTable({ version, onPick }) {
         <tr>
           <th scope="col">{t('Mineral')}</th>
           <th scope="col">{t('Mejor altura')}</th>
-          <th scope="col">{t('Sale de')}</th>
-          <th scope="col">{t('Pico')}</th>
+          <th scope="col" className="ores-table-range">
+            {t('Sale de')}
+          </th>
+          <th scope="col">{t('Picos que sirven')}</th>
         </tr>
       </thead>
       <tbody>
         {list.map((ore) => {
           const { main } = bestHeights(ore, version);
+          const ranges = oreRanges(ore, version).map(rangeText).join(', ');
           const name = (
             <>
               <PixelIcon rows={ORE_ICONS[ore.id]} size={32} />
@@ -210,25 +223,19 @@ function BestTable({ version, onPick }) {
               </th>
               <td>
                 <strong>{main.wide ? t('Da igual') : yText(main.y)}</strong>
+                <span className="mining-small ores-table-from">{t('Sale de {ranges}', { ranges })}</span>
               </td>
-              <td>{oreRanges(ore, version).map(rangeText).join(', ')}</td>
+              <td className="ores-table-range">{ranges}</td>
               <td>
-                <PickName pick={ore.pick} />
+                <span className="ores-pick">
+                  <Picks ore={ore} version={version} />
+                  <span className="ores-pick-name">{PICK_FROM()[ore.pick]}</span>
+                </span>
               </td>
             </tr>
           );
         })}
       </tbody>
     </table>
-  );
-}
-
-function PickName({ pick }) {
-  const names = { wood: t('De madera'), stone: t('De piedra'), iron: t('De hierro'), diamond: t('De diamante') };
-  return (
-    <span className="ores-pick">
-      <PixelIcon rows={PICKAXE_ICONS[pick]} size={32} />
-      <span className="ores-pick-name">{names[pick]}</span>
-    </span>
   );
 }

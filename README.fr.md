@@ -90,7 +90,7 @@ Les outils sont sur la carte, sous le bouton en forme de clé, et certains aussi
 
 *Accueil* a une recherche qui comprend les situations, comme « je suis mort », ainsi que les coordonnées et les objets. En dessous se trouvent la barre rapide, l'endroit où vous avez laissé la carte et ce qu'il vous reste à terminer. La *Guide* explique pas à pas tout ce que fait l'application, et son bouton *Essayer* ouvre exactement cette fonction.
 
-### Contient huit guides du jeu
+### Contient onze guides du jeu
 
 ![Guide de minage avec la meilleure hauteur pour le diamant](docs/screenshots/fr/mining-guide.png)
 
@@ -102,6 +102,8 @@ Ils sont faits pour Bedrock et s'adaptent à la version de votre monde :
 - **Minage :** la meilleure hauteur pour chaque minerai, la pioche nécessaire et ce qu'on trouve d'autre à cet endroit. Ou voyez tous les minerais d'un coup, sur une coupe du monde.
 - **Pioches :** ce que chacune récolte, ce qu'elle casse sans rien lâcher et le temps que ça prend.
 - **Villageois :** quel métier propose ce que vous cherchez et de quel bloc il a besoin.
+- **Chevaux :** comment se transmettent la couleur et les marques, comment mesurer les cœurs, la vitesse et le saut, et comment les apprivoiser et en prendre soin.
+- **Fermes :** poudre à canon, fer, slimes, générateurs de créatures et canne à sucre, avec des plans couche par couche, la stabilité de chaque modèle d'une version à l'autre et quoi vérifier si ça ne marche pas.
 - **Où trouver… ? :** choisissez un objet et voyez dans quels coffres et sur quelles créatures il se trouve, et avec quelle chance. Il y a aussi une liste à cocher pour les modèles d'armure.
 - **Succès liés aux lieux :** les succès de Bedrock qui demandent de trouver un lieu, avec ce qu'il vous manque et un bouton pour le chercher sur votre carte.
 - **Les nouveautés de votre version :** quels biomes et structures sont arrivés depuis la création de votre monde, et où se trouve le plus proche.

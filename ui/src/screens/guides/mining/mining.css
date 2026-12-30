@@ -135,20 +135,15 @@
   margin: 0;
 }
 
-.mining-pickaxe {
+/* Todos los picos que sacan un mineral, en fila. */
+.ore-picks {
   display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
-/* El pico de piedra casi no se ve sobre la tarjeta oscura. */
-.mining-pickaxe .structure-icon {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  padding: 4px;
-  border-radius: 4px;
-  background: var(--raised);
+.mining-facts .ore-picks {
+  margin-bottom: 6px;
 }
 
 .mining-inline {
@@ -201,7 +196,7 @@
   font-size: 13px;
 }
 
-.mining-how .mining-link {
+.mining-link {
   align-self: flex-start;
   height: auto;
   padding-block: 8px;
@@ -859,8 +854,13 @@
 
 .ores-pick {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ores-pick-name {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 @container ores-table (max-width: 359px) {
@@ -879,14 +879,48 @@
   }
 }
 
-/* Donde no cabe, el pico lo dice su dibujo; el lector de pantalla lo sigue leyendo. */
+/* En angosto, entre qué alturas sale va debajo de la mejor: así los picos caben de a varios por fila. */
+.ores-table-from {
+  display: none;
+}
+
 @container ores-table (max-width: 559px) {
+  .ores-table-range {
+    display: none;
+  }
+
+  .ores-table-from {
+    display: block;
+  }
+
+  /* Tres picos por fila en un teléfono y cinco en una tarjeta de media ventana. */
+  .ores-table td:last-child {
+    width: min(168px, 37cqi);
+    min-width: min(168px, 37cqi);
+    padding-right: 0;
+  }
+
+  .ores-pick .ore-picks {
+    gap: 0;
+  }
+
+  /* Ya lo dicen los dibujos; el lector de pantalla lee los nombres. */
   .ores-pick-name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
+    display: none;
+  }
+}
+
+/* En los teléfonos más angostos, el dibujo del mineral va arriba de su nombre. */
+@container ores-table (max-width: 289px) {
+  .ores-table tbody th > * {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@container ores-table (min-width: 560px) {
+  .ores-pick .ore-picks {
+    flex-wrap: nowrap;
   }
 }
 

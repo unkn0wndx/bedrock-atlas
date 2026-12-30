@@ -1,0 +1,400 @@
+/* Caballos. Lo común de las guías está en ../kit/guides.css. */
+
+.horses-tabs {
+  flex-wrap: wrap;
+}
+
+.horses-tabs button {
+  flex: 1 1 150px;
+}
+
+.horses-cross,
+.horses-stats,
+.horses-care,
+.horses-kin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+@media (min-width: 1000px) {
+  .horses-cross,
+  .horses-stats,
+  .horses-care,
+  .horses-kin {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .horses-java {
+    grid-column: 1 / -1;
+  }
+}
+
+.horses-small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.horses-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.horses-head > div {
+  min-width: 0;
+}
+
+.horses-head h2 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.horses-link {
+  align-self: flex-start;
+}
+
+.horses-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- elegir color y manchas ---------- */
+
+.horses-look {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.horses-look-title {
+  margin-bottom: 4px;
+  color: var(--muted);
+}
+
+.horses-look-title strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.horses-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.horses-swatches button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.horses-swatches button:hover {
+  border-color: var(--field-line);
+}
+
+.horses-swatches button[aria-pressed='true'] {
+  border-color: var(--text);
+  background: var(--raised);
+}
+
+.horses-swatches .horses-any {
+  width: auto;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.horses-any[aria-pressed='true'] {
+  font-weight: 700;
+}
+
+/* ---------- cómo puede salir ---------- */
+
+.horses-odds,
+.horses-armors,
+.horses-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.horses-odds li,
+.horses-armors li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.horses-odds-text {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.horses-odds-text strong {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.horses-bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  background: var(--raised);
+}
+
+.horses-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.horses-surprise {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px dashed var(--field-line);
+  border-radius: 4px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.horses-answer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 80px;
+  padding: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.horses-answer[data-empty] {
+  color: var(--muted);
+}
+
+.horses-answer > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+/* ---------- velocidad, corazones y salto ---------- */
+
+.horses-measure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.horses-measure strong {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.horses-measure-name {
+  color: var(--muted);
+}
+
+.horses-measure .horses-small {
+  grid-column: 1 / -1;
+}
+
+.horses-measure input {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: var(--control-h);
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.horses-foal,
+.horses-facts,
+.horses-numbers {
+  margin: 0;
+}
+
+.horses-foal > div,
+.horses-facts > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.horses-foal dt,
+.horses-facts dt,
+.horses-numbers dt {
+  color: var(--muted);
+}
+
+.horses-foal dd,
+.horses-facts dd,
+.horses-numbers dd {
+  margin: 0;
+}
+
+.horses-foal dd {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.horses-foal strong {
+  font-weight: 600;
+}
+
+/* De lo peor a lo mejor: el tramo donde puede salir y, con la raya, lo normal. */
+.horses-range {
+  position: relative;
+  height: 10px;
+  background: var(--raised);
+}
+
+.horses-range span {
+  position: absolute;
+  inset-block: 0;
+  background: var(--accent);
+  opacity: 0.55;
+}
+
+.horses-range i {
+  position: absolute;
+  inset-block: -3px;
+  width: 4px;
+  margin-left: -2px;
+  background: var(--text);
+}
+
+/* ---------- comida y armaduras ---------- */
+
+.horses-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.horses-table th,
+.horses-table td {
+  padding: 8px 8px 8px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.horses-table thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.horses-table tbody th {
+  font-weight: 500;
+}
+
+.horses-table tbody th > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.horses-table td {
+  white-space: nowrap;
+}
+
+.horses-tag {
+  display: block;
+  color: var(--link);
+  font-size: 13px;
+}
+
+.horses-armors li > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.horses-armors strong {
+  font-weight: 600;
+}
+
+/* ---------- parientes ---------- */
+
+.horses-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.horses-numbers > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+}
+
+.horses-numbers dt {
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.horses-numbers dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.horses-list {
+  gap: 8px;
+}
+
+.horses-list li {
+  padding-left: 16px;
+  text-indent: -16px;
+}
+
+.horses-list li::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 10px;
+  background: var(--muted);
+  vertical-align: middle;
+}
+
+@media (max-width: 419px) {
+  .horses-foal > div,
+  .horses-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+
+  .horses-table td {
+    white-space: normal;
+  }
+}

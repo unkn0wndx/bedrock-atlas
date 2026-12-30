@@ -7,6 +7,7 @@ import { PIXEL_ICONS } from '../../../map/pixel-icons.mjs';
 import { UI_ICONS } from '../../../map/ui-icons.mjs';
 import { perLanguage } from '../../../../../core/i18n/index.mjs';
 import { BOTTLES, OBJECTS } from '../objects.mjs';
+import { PICKAXES } from '../pickaxe-art.mjs';
 
 /** El ícono de la guía: en su encabezado, en Inicio y en la Guía. Un aldeano. */
 export const GUIDE_ICON = PIXEL_ICONS.village;
@@ -886,9 +887,9 @@ export const ITEM_ICONS = perLanguage(() => ({
   ],
   iron_sword: SWORD,
   diamond_sword: MARKER_ICONS().sword.art,
-  stone_pickaxe: OBJECTS.stone_pickaxe,
-  iron_pickaxe: OBJECTS.iron_pickaxe,
-  diamond_pickaxe: OBJECTS.diamond_pickaxe,
+  stone_pickaxe: PICKAXES.stone,
+  iron_pickaxe: PICKAXES.iron,
+  diamond_pickaxe: PICKAXES.diamond,
   ...tools('stone', STONE),
   ...tools('iron', {}),
   ...tools('diamond', DIAMOND),

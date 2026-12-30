@@ -2,6 +2,7 @@
 // cambian algo y cómo minar ahí. Las alturas salen de distribution.mjs; aquí solo va lo que no
 // se puede calcular. Fuentes: docs/guides/mining.md.
 
+import { picksFor } from '../pickaxes/plan.mjs';
 import { inVersion } from '../version.mjs';
 import { aboveLava, bestHeights, hasOldHeights, shareAt, worldShape } from './distribution.mjs';
 import { ALL_ORES, ORE_BIOMES, oreById } from './ores.mjs';
@@ -72,13 +73,23 @@ export function whyText(ore, version, biome = null) {
   return special ?? pick(WHY()[ore.id], version);
 }
 
-/** El pico más sencillo que sirve. El de oro mina rápido, pero solo saca lo que saca el de madera. */
+/** Los picos de esa versión con los que un mineral suelta algo, del más sencillo al mejor. */
+export const picksForOre = (ore, version) => picksFor({ tier: ore.pick }, version);
+
+/** Con qué picos sale. El de oro mina rápido, pero solo saca lo que saca el de madera. */
 export function pickText(ore, version) {
-  const netherite = inVersion({ since: '1.16' }, version);
+  const has = (id) => picksForOre(ore, version).some((p) => p.id === id);
   if (ore.pick === 'wood') return t('Cualquiera, hasta el de madera.');
-  if (ore.pick === 'stone') return t('De piedra o mejor. El de oro no sirve.');
-  if (ore.pick === 'iron') return netherite ? t('De hierro, diamante o Netherita.') : t('De hierro o de diamante.');
+  if (ore.pick === 'stone') return has('copper') ? t('De piedra, de cobre o mejor. El de oro no sirve.') : t('De piedra o mejor. El de oro no sirve.');
+  if (ore.pick === 'iron') return has('netherite') ? t('De hierro, diamante o Netherita.') : t('De hierro o de diamante.');
   return t('De diamante o Netherita.');
+}
+
+/** Lo que confunde de los picos de cobre y de oro: su nivel no es el que parece. */
+export function pickNote(version) {
+  return picksFor({ tier: 'stone' }, version).some((p) => p.id === 'copper')
+    ? t('El pico de cobre saca lo mismo que el de piedra. El de oro, solo lo mismo que el de madera.')
+    : t('El pico de oro solo saca lo mismo que el de madera.');
 }
 
 const DROPS = perLanguage(() => ({

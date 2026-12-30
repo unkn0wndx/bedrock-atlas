@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import { cleanChoices, knownItem } from '../../../../core/guides/enchanting/choices.mjs';
 import { tripById } from '../../../../core/guides/adventure/plan.mjs';
 import { goalById } from '../../../../core/guides/achievements/goals.mjs';
+import { farmById } from '../../../../core/guides/farms/data.mjs';
+import { colorById, kinById } from '../../../../core/guides/horses/data.mjs';
+import { VIEWS as HORSE_VIEWS } from '../../../../core/guides/horses/plan.mjs';
 import { lootItem } from '../../../../core/guides/loot/items.mjs';
 import { LOOT_VIEWS } from '../../../../core/guides/loot/memory.mjs';
 import { isMiningChoice } from '../../../../core/guides/mining/advice.mjs';
@@ -15,6 +18,8 @@ import { TOPICS, searchTopics } from './topics.mjs';
 /** Si la guía entiende esos params. */
 const OPENS = {
   loot: ({ item, view }) => (view ? LOOT_VIEWS.includes(view) : lootItem(item)),
+  horses: ({ color, kin, view }) => (view ? HORSE_VIEWS.includes(view) : color ? colorById(color) : kinById(kin)),
+  farms: ({ farm }) => farmById(farm),
   achievements: ({ goal }) => goalById(goal),
   potions: ({ effect }) => effectById(effect),
   mining: ({ ore }) => isMiningChoice(ore),
@@ -75,6 +80,16 @@ test('también por lo que hace, por otro nombre o por el que tiene en inglés', 
     ['obsidiana', { block: 'obsidian' }],
     ['obsidian', { block: 'obsidian' }],
     ['todos los minerales', { ore: 'all' }],
+    ['caballo negro', { color: 'black' }],
+    ['mula', { kin: 'mule' }],
+    ['caballo rapido', { view: 'stats' }],
+    ['domar', { view: 'care' }],
+    ['granja de hierro', { farm: 'iron' }],
+    ['granja creepers', { farm: 'gunpowder' }],
+    ['iron farm', { farm: 'iron' }],
+    ['granja de arañas', { farm: 'spider' }],
+    ['granja con caída', { farm: 'drop' }],
+    ['granja sin caída', { farm: 'xp' }],
   ];
   for (const [words, params] of cases) assert.deepEqual(first(words), params, words);
   assert.ok(searchTopics('esponja', 4).some((t) => t.params.trip === 'monument'));

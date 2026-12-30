@@ -20,8 +20,9 @@ import { useGuideMemory } from '../kit/use-guide-memory.js';
 import AllOres from './AllOres.jsx';
 import HeightColumn from './HeightColumn.jsx';
 import Here from './Here.jsx';
-import { ALL_ICON, GUIDE_ICON, ORE_ICONS, PICKAXE_ICONS } from './icons.mjs';
+import { ALL_ICON, GUIDE_ICON, ORE_ICONS } from './icons.mjs';
 import { oldWorldText, otherSpots, rangeRows } from './mining-text.mjs';
+import Picks from './Picks.jsx';
 import './mining.css';
 import { t } from '../../../../../core/i18n/index.mjs';
 
@@ -77,7 +78,7 @@ export default function MiningGuide({ world, params, back, onFind, onOpenGuide }
       </section>
 
       {saved.ore === ALL_ORES ? (
-        <AllOres ref={answerRef} version={version} onPick={choose} />
+        <AllOres ref={answerRef} version={version} onPick={choose} onOpenGuide={onOpenGuide} />
       ) : (
         <OneOre key={saved.ore} ref={answerRef} ore={oreById(saved.ore)} version={version} world={world} onFind={onFind} onOpenGuide={onOpenGuide} />
       )}
@@ -200,15 +201,13 @@ function Best({ ref, ore, version, biome, world, inBiome, onBiome, onShow, onFin
           <dd>{oreRanges(ore, version, biome).map(rangeText).join(', ')}</dd>
         </div>
         <div>
-          <dt>{t('Pico')}</dt>
-          <dd className="mining-pickaxe">
-            <PixelIcon rows={PICKAXE_ICONS[ore.pick]} size={32} />
-            <span>
-              {pickText(ore, version)}
-              <button type="button" className="mining-inline" onClick={() => onOpenGuide('pickaxes', { pick: ore.pick })}>
-                {t('Qué más saca ese pico')}
-              </button>
-            </span>
+          <dt>{t('Picos que sirven')}</dt>
+          <dd>
+            <Picks ore={ore} version={version} />
+            {pickText(ore, version)}
+            <button type="button" className="mining-inline" onClick={() => onOpenGuide('pickaxes', { pick: ore.pick })}>
+              {t('Qué saca cada pico')}
+            </button>
           </dd>
         </div>
         <div>

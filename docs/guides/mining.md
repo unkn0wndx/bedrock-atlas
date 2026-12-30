@@ -1,8 +1,10 @@
 # A qué altura minar
 
-Eliges un mineral y la guía dice la mejor altura (Y), entre qué alturas sale, con qué pico, qué biomas ayudan y cómo minar ahí. La columna muestra cuánto hay a cada altura; al mover la línea dice qué otros minerales van bien en ese punto.
+Eliges un mineral y la guía dice la mejor altura (Y), entre qué alturas sale, con qué picos, qué biomas ayudan y cómo minar ahí. La columna muestra cuánto hay a cada altura; al mover la línea dice qué otros minerales van bien en ese punto.
 
-Con **Todos** se ven los minerales de cada dimensión lado a lado, sobre un corte del mundo, con la misma línea y una tabla con la mejor altura de cada uno.
+Con **Todos** se ven los minerales de cada dimensión lado a lado, sobre un corte del mundo, con la misma línea y una tabla con la mejor altura de cada uno y todos los picos que lo sacan.
+
+En los datos cada mineral lleva solo el pico más sencillo que sirve; los demás salen de la cuenta de [Qué pico usar](pickaxes.md), según la versión. Así, un pico nuevo aparece aquí sin tocar nada.
 
 ## Dónde está cada cosa
 
@@ -10,7 +12,7 @@ Con **Todos** se ven los minerales de cada dimensión lado a lado, sobre un cort
 |---|---|
 | `core/guides/mining/ores.mjs` | Las reglas de generación de cada mineral por versión, el pico y los biomas. Son los datos |
 | `core/guides/mining/distribution.mjs` | Las cuentas: cuánto hay a cada altura, la mejor, los tramos y lo que sale en un punto |
-| `core/guides/mining/advice.mjs` | Los textos por versión: por qué, qué suelta, Fortuna, biomas y pasos |
+| `core/guides/mining/advice.mjs` | Los textos por versión: por qué, con qué picos, qué suelta, Fortuna, biomas y pasos |
 | `ui/src/screens/guides/mining/` | La pantalla, la columna, la vista de todos (`AllOres.jsx`) y los textos que dependen de las cuentas |
 | `ui/src/screens/guides/blocks.mjs` | El dibujo de cada mineral: su bloque visto de frente. Los comparte con [Qué pico usar](pickaxes.md) |
 

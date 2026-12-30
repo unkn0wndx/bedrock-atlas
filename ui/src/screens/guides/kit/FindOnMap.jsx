@@ -22,7 +22,7 @@ export default function FindOnMap({ places, world, onFind, short = false }) {
   const names = placeNames(places);
   return places.map((place, i) => (
     <button
-      key={`${place.kind}|${place.id}|${place.dim}`}
+      key={`${place.kind}|${place.id}|${place.dim}|${place.want ?? ''}`}
       type="button"
       className="btn btn-sm find-on-map"
       onClick={() => onFind(place)}

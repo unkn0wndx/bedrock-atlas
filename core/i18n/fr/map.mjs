@@ -84,6 +84,17 @@ export default {
   "hielo": "glace",
   "Herramientas": "Outils",
 
+  // core/guides/farms/data.mjs
+  "Cofre": "Coffre",
+  "Valla": "Barrière",
+
+  // core/guides/farms/plans.mjs
+  "Antorcha": "Torche",
+  "Tú": "Vous",
+
+  // core/guides/horses/data.mjs
+  "Trigo": "Blé",
+
   // core/guides/loot/sources.mjs
   "Fortaleza": "Fort",
   "Templo del desierto": "Temple du désert",
@@ -99,10 +110,6 @@ export default {
   "Campamento abandonado": "Campement abandonné",
   "Portal en ruinas": "Portail en ruines",
   "Mazmorra": "Donjon",
-  "Cofre": "Coffre",
-
-  // core/guides/villagers/items.mjs
-  "Trigo": "Blé",
 
   // core/real-map/format.mjs
   "El mapa real está dañado.": "La carte réelle est endommagée.",
@@ -371,7 +378,6 @@ export default {
   "Mi nexo de reaparición": "Mon ancre de réapparition",
   "Mi cama": "Mon lit",
   "Lo que soltaste desaparece cuando pasan 5 minutos con esa zona cargada. Si te alejas, la cuenta se detiene: al volver sigue donde iba.": "Ce que vous avez lâché disparaît après 5 minutes avec cette zone chargée. Si vous vous éloignez, le compte à rebours s’arrête : à votre retour, il reprend où il en était.",
-  "Tú": "Vous",
   "Destino": "Destination",
   "Estoy aquí: toca a dónde vas": "Je suis ici : touchez votre destination",
   "{name}: ya llegaste": "{name} : vous êtes arrivé",
@@ -506,8 +512,6 @@ export default {
   "Vista": "Vue",
   "Llave": "Clé",
   "Gema": "Gemme",
-  "Antorcha": "Torche",
-  "Valla": "Barrière",
   "Portal en ruinas del Nether": "Portail en ruines du Nether",
   "Spawn": "Spawn",
   "En el mapa": "Sur la carte",
@@ -953,14 +957,14 @@ export default {
   // ui/src/screens/guides/adventure/TripDetail.jsx
   "Cómo llegar": "Comment y aller",
 
+  // ui/src/screens/guides/horses/horses-text.mjs
+  "{from} a {to}": "{from} à {to}",
+
   // ui/src/screens/guides/loot/FindView.jsx
   "Buscar otra cosa": "Chercher autre chose",
 
   // ui/src/screens/guides/mining/MiningGuide.jsx
   "Biomas": "Biomes",
-
-  // ui/src/screens/guides/mining/mining-text.mjs
-  "{from} a {to}": "{from} à {to}",
 
   // ui/src/screens/guides/pickaxes/PickaxesGuide.jsx
   "Bloque": "Bloc",

@@ -1,0 +1,228 @@
+/* Granjas. Lo común de las guías está en ../kit/guides.css. */
+
+.farms-grid {
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+}
+
+/* Datos y materiales; pasos y plano; fallas y las que no están. */
+.farms-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+@media (min-width: 1000px) {
+  .farms-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* El plano sigue a la vista mientras se leen los pasos, sin salirse de su renglón. */
+  .farms-side {
+    align-self: stretch;
+  }
+
+  .farms-sticky {
+    position: sticky;
+    top: 16px;
+  }
+}
+
+.farms-small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.farms-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.farms-head > div {
+  min-width: 0;
+}
+
+.farms-head h2 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.farms-list {
+  margin: 0;
+}
+
+.farms-list > div {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.farms-list dt {
+  font-weight: 600;
+}
+
+.farms-list dd {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+
+.farms-holds {
+  display: block;
+  color: var(--text);
+}
+
+.farms-holds::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  background: var(--accent);
+}
+
+.farms-holds[data-holds='watch']::before {
+  background: var(--warn);
+}
+
+/* El paso que se está viendo en el plano. */
+.step-body .btn[aria-pressed='true'] {
+  border-color: var(--text);
+  background: var(--raised);
+}
+
+.farms-find {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.farms-table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+}
+
+.farms-table th,
+.farms-table td {
+  padding: 6px 12px 6px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.farms-table th {
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---------- plano ---------- */
+
+.farms-plan-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.farms-plan-title {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+.farms-plan-title h2 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.farms-turn {
+  flex: none;
+  width: var(--control-h);
+  padding: 0;
+  justify-content: center;
+}
+
+.farms-drawing {
+  container-type: inline-size;
+}
+
+/* La regla arriba y a la izquierda; el dibujo, a 1, 2, 3 o 4 veces su tamaño, o a lo ancho si no cabe. */
+.farms-board {
+  --ruler: 20px;
+  --room: calc(100cqi - var(--ruler));
+
+  display: grid;
+  grid-template-columns: var(--ruler) auto;
+  justify-content: center;
+}
+
+.farms-board canvas {
+  grid-area: 2 / 2;
+  display: block;
+  width: min(var(--room), calc(var(--native) * 2));
+  width: max(min(var(--room), var(--native)), round(down, min(var(--room), 560px, var(--native) * 4), var(--native)));
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.farms-ruler {
+  display: flex;
+  color: var(--muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.farms-ruler-x {
+  grid-area: 1 / 2;
+  height: var(--ruler);
+}
+
+.farms-ruler-y {
+  grid-area: 2 / 1;
+  flex-direction: column;
+}
+
+.farms-ruler span {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+}
+
+.farms-ruler span[data-main] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* En un teléfono, en los planos anchos no caben todos los números de arriba. */
+@container (max-width: 380px) {
+  .farms-board[data-dense] .farms-ruler-x span:not([data-main]) {
+    visibility: hidden;
+  }
+}
+
+.farms-legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
+  gap: 8px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.farms-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.farms-page {
+  text-align: center;
+}

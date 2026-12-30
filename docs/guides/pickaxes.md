@@ -3,7 +3,7 @@
 Eliges el pico que tienes y ves qué saca, qué rompe sin que suelte nada, cuánto aguanta y cuál sigue. O tocas un bloque en la tabla y te dice con qué picos sale. La tabla cruza cada bloque con cada pico, con los segundos que tarda.
 
 - Datos y cuentas: [`core/guides/pickaxes/`](../../core/guides/pickaxes/) (puro, con pruebas).
-- Pantalla: [`ui/src/screens/guides/pickaxes/`](../../ui/src/screens/guides/pickaxes/). Los dibujos de los bloques están en `ui/src/screens/guides/blocks.mjs` y los comparte con [A qué altura minar](mining.md).
+- Pantalla: [`ui/src/screens/guides/pickaxes/`](../../ui/src/screens/guides/pickaxes/). Los dibujos de los bloques están en `ui/src/screens/guides/blocks.mjs` y los de los picos, en `pickaxe-art.mjs`, al lado. Los comparte con [A qué altura minar](mining.md).
 
 Revisado el 2026-12-30, con Bedrock 26.70.
 
@@ -43,6 +43,6 @@ No están todos los bloques del juego que se sacan con pico (son más de 400): s
 ## Agregar algo
 
 1. El bloque, en `BLOCKS`, con su nivel y su dureza, y su dibujo en `blocks.mjs` con el mismo id.
-2. Un pico nuevo, en `PICKS`, en `PICKAXES` de `blocks.mjs` y con sus textos.
+2. Un pico nuevo, en `PICKS`, en `PICKAXES` de `pickaxe-art.mjs` (la misma forma con sus colores y detalles) y con sus textos.
 3. Si llega en una versión nueva para la guía, agrégala a `PICKAXE_MILESTONES`.
 4. Corre `node --test "core/guides/pickaxes/*.test.mjs" "ui/src/screens/guides/**/*.test.mjs"`.

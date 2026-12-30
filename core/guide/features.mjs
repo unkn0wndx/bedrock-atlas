@@ -132,6 +132,16 @@ const GUIDE_SEARCH = perLanguage(() => ({
     words: t('aldeano oficio comercio intercambio esmeraldas bibliotecario granjero bloque trabajo'),
     asks: [t('quiero comerciar'), t('mi aldeano no trabaja'), t('dónde consigo libros')],
   },
+  horses: {
+    short: t('Caballos'),
+    words: t('caballo burro mula color manchas cria cruzar criar domar silla velocidad salto corazones esqueleto zombi'),
+    asks: [t('cómo combino los colores'), t('quiero un caballo rápido'), t('cómo domo un caballo'), t('qué come un caballo')],
+  },
+  farms: {
+    short: t('Granjas'),
+    words: t('granja automatica polvora creeper hierro golem slime experiencia generador caña azucar tolva plano construir'),
+    asks: [t('cómo hago una granja de creepers'), t('quiero una granja de hierro'), t('dónde hago una granja de slimes'), t('cómo consigo experiencia rápido')],
+  },
   loot: {
     short: t('¿Dónde consigo…?'),
     words: t('botin cofre probabilidad estructura tesoro disco plantilla armadura objeto encontrar'),

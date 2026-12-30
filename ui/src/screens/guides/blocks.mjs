@@ -1,7 +1,8 @@
 // i18n: archivo sin textos
 // Los bloques que se minan, vistos de frente: los minerales sobre su roca y lo demás que se saca con
-// pico. Los comparten "A qué altura minar" y "Qué pico usar". Dibujados aquí, con las formas y los
-// colores del juego: no son sus texturas. Mismo formato que objects.mjs.
+// pico. Los comparten "A qué altura minar" y "Qué pico usar"; los picos están en pickaxe-art.mjs.
+// Dibujados aquí, con las formas y los colores del juego: no son sus texturas. Mismo formato que
+// objects.mjs.
 //
 // Un mineral es su roca (letras minúsculas) con las vetas encima (mayúsculas): over() en pixel-art.mjs.
 // Cada uno tiene su silueta además de su color: manchas largas, astillas, gemas sueltas…
@@ -503,19 +504,4 @@ export const BLOCKS = {
     '................',
   ]),
   mob_spawner: PIXEL_ICONS.dungeon,
-};
-
-// ---------- los picos ----------
-
-const PICK_METAL = OBJECTS.iron_pickaxe;
-
-/** De qué está hecho cada pico → su dibujo. */
-export const PICKAXES = {
-  wood: OBJECTS.wooden_pickaxe,
-  gold: tinted(PICK_METAL, { a: '#FFFBA8', b: '#FACB2E', f: '#C98416', m: '#6A400C' }),
-  stone: OBJECTS.stone_pickaxe,
-  copper: tinted(PICK_METAL, { a: '#FFC3A3', b: '#E07F56', f: '#A64F2E', m: '#56230F' }),
-  iron: PICK_METAL,
-  diamond: OBJECTS.diamond_pickaxe,
-  netherite: tinted(PICK_METAL, { a: '#9A8C94', b: '#5B5057', f: '#3E353B', m: '#1B1518' }),
 };

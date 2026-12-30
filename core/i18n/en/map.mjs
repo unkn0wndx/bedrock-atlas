@@ -84,6 +84,17 @@ export default {
   "hielo": "ice",
   "Herramientas": "Tools",
 
+  // core/guides/farms/data.mjs
+  "Cofre": "Chest",
+  "Valla": "Fence",
+
+  // core/guides/farms/plans.mjs
+  "Antorcha": "Torch",
+  "Tú": "You",
+
+  // core/guides/horses/data.mjs
+  "Trigo": "Wheat",
+
   // core/guides/loot/sources.mjs
   "Fortaleza": "Stronghold",
   "Templo del desierto": "Desert Temple",
@@ -99,10 +110,6 @@ export default {
   "Campamento abandonado": "Abandoned Camp",
   "Portal en ruinas": "Ruined Portal",
   "Mazmorra": "Dungeon",
-  "Cofre": "Chest",
-
-  // core/guides/villagers/items.mjs
-  "Trigo": "Wheat",
 
   // core/real-map/format.mjs
   "El mapa real está dañado.": "The real map is damaged.",
@@ -371,7 +378,6 @@ export default {
   "Mi nexo de reaparición": "My respawn anchor",
   "Mi cama": "My bed",
   "Lo que soltaste desaparece cuando pasan 5 minutos con esa zona cargada. Si te alejas, la cuenta se detiene: al volver sigue donde iba.": "What you dropped disappears after that area has been loaded for 5 minutes. If you move away, the timer stops: when you come back it picks up where it left off.",
-  "Tú": "You",
   "Destino": "Destination",
   "Estoy aquí: toca a dónde vas": "I’m here: tap where you’re going",
   "{name}: ya llegaste": "{name}: you’re there",
@@ -506,8 +512,6 @@ export default {
   "Vista": "Viewpoint",
   "Llave": "Key",
   "Gema": "Gem",
-  "Antorcha": "Torch",
-  "Valla": "Fence",
   "Portal en ruinas del Nether": "Nether Ruined Portal",
   "Spawn": "Spawn",
   "En el mapa": "On the map",
@@ -953,14 +957,14 @@ export default {
   // ui/src/screens/guides/adventure/TripDetail.jsx
   "Cómo llegar": "How to get there",
 
+  // ui/src/screens/guides/horses/horses-text.mjs
+  "{from} a {to}": "{from} to {to}",
+
   // ui/src/screens/guides/loot/FindView.jsx
   "Buscar otra cosa": "Search for something else",
 
   // ui/src/screens/guides/mining/MiningGuide.jsx
   "Biomas": "Biomes",
-
-  // ui/src/screens/guides/mining/mining-text.mjs
-  "{from} a {to}": "{from} to {to}",
 
   // ui/src/screens/guides/pickaxes/PickaxesGuide.jsx
   "Bloque": "Block",

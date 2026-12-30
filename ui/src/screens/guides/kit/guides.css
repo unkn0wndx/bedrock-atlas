@@ -356,3 +356,12 @@ button.slot-item:disabled .slot {
   background: var(--raised);
   font-weight: 600;
 }
+
+.step-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}

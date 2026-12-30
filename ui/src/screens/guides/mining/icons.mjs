@@ -2,7 +2,8 @@
 // PALETTE). Dibujados aquí: no son texturas del juego.
 
 import { artOf, gridOf } from '../../../map/pixel-art.mjs';
-import { BLOCKS, PICKAXES } from '../blocks.mjs';
+import { BLOCKS } from '../blocks.mjs';
+import { PICKAXES } from '../pickaxe-art.mjs';
 
 /** El ícono de la guía: en su encabezado, en Inicio y en la Guía. Un pico sobre un diamante. */
 export const GUIDE_ICON = [
@@ -48,5 +49,5 @@ const beside = (a, b) => a.map((row, i) => [...row, ...b[i]]);
 /** "Todos": un pedazo de cuatro minerales. */
 export const ALL_ICON = artOf([...beside(piece(diamond_ore, 5, 4), piece(gold_ore, 6, 6)), ...beside(piece(redstone_ore, 5, 6), piece(emerald_ore, 0, 1))], 2);
 
-/** El pico más sencillo que sirve (`pick` de core/guides/mining/ores.mjs). */
+/** Cada pico (core/guides/pickaxes/data.mjs). */
 export const PICKAXE_ICONS = PICKAXES;

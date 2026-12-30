@@ -5,6 +5,7 @@ import { MARKER_ICONS } from '../../../map/marker-icons.mjs';
 import { PIXEL_ICONS } from '../../../map/pixel-icons.mjs';
 import { UI_ICONS } from '../../../map/ui-icons.mjs';
 import { BOTTLES, OBJECTS, bottle } from '../objects.mjs';
+import { PICKAXES } from '../pickaxe-art.mjs';
 
 /** El mismo dibujo con otros colores. */
 const recolor = (rows, colors) => rows.map((r) => r.replace(/./g, (c) => colors[c] ?? c));
@@ -47,7 +48,7 @@ const HELMET = [
   '................',
 ];
 
-const { sword, shield, pickaxe, torch, bed, boat, portal } = Object.fromEntries(Object.entries(MARKER_ICONS()).map(([id, m]) => [id, m.art]));
+const { sword, shield, torch, bed, boat, portal } = Object.fromEntries(Object.entries(MARKER_ICONS()).map(([id, m]) => [id, m.art]));
 
 /** Una mochila: la guía, en su encabezado, en Inicio y en la Guía. */
 export const GUIDE_ICON = [
@@ -198,7 +199,7 @@ export const ITEM_ICONS = {
   strength: BOTTLES.drink_strength,
   swiftness: BOTTLES.drink_swiftness,
   water_breathing: BOTTLES.drink_water_breathing,
-  pickaxe,
+  pickaxe: PICKAXES.iron,
   shovel: [
     '................',
     '..........kkkk..',

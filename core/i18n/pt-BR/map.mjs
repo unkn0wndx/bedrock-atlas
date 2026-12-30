@@ -84,6 +84,17 @@ export default {
   "hielo": "gelo",
   "Herramientas": "Ferramentas",
 
+  // core/guides/farms/data.mjs
+  "Cofre": "Baú",
+  "Valla": "Cerca",
+
+  // core/guides/farms/plans.mjs
+  "Antorcha": "Tocha",
+  "Tú": "Você",
+
+  // core/guides/horses/data.mjs
+  "Trigo": "Trigo",
+
   // core/guides/loot/sources.mjs
   "Fortaleza": "Fortaleza",
   "Templo del desierto": "Templo do Deserto",
@@ -99,10 +110,6 @@ export default {
   "Campamento abandonado": "Acampamento Abandonado",
   "Portal en ruinas": "Portal Arruinado",
   "Mazmorra": "Masmorra",
-  "Cofre": "Baú",
-
-  // core/guides/villagers/items.mjs
-  "Trigo": "Trigo",
 
   // core/real-map/format.mjs
   "El mapa real está dañado.": "O mapa real está danificado.",
@@ -371,7 +378,6 @@ export default {
   "Mi nexo de reaparición": "Minha âncora de renascimento",
   "Mi cama": "Minha cama",
   "Lo que soltaste desaparece cuando pasan 5 minutos con esa zona cargada. Si te alejas, la cuenta se detiene: al volver sigue donde iba.": "O que você deixou cair some depois de 5 minutos com essa área carregada. Se você se afastar, a contagem para: quando voltar, continua de onde estava.",
-  "Tú": "Você",
   "Destino": "Destino",
   "Estoy aquí: toca a dónde vas": "Estou aqui: toque em para onde vai",
   "{name}: ya llegaste": "{name}: você chegou",
@@ -506,8 +512,6 @@ export default {
   "Vista": "Mirante",
   "Llave": "Chave",
   "Gema": "Gema",
-  "Antorcha": "Tocha",
-  "Valla": "Cerca",
   "Portal en ruinas del Nether": "Portal Arruinado do Nether",
   "Spawn": "Spawn",
   "En el mapa": "No mapa",
@@ -953,14 +957,14 @@ export default {
   // ui/src/screens/guides/adventure/TripDetail.jsx
   "Cómo llegar": "Como chegar",
 
+  // ui/src/screens/guides/horses/horses-text.mjs
+  "{from} a {to}": "{from} a {to}",
+
   // ui/src/screens/guides/loot/FindView.jsx
   "Buscar otra cosa": "Procurar outra coisa",
 
   // ui/src/screens/guides/mining/MiningGuide.jsx
   "Biomas": "Biomas",
-
-  // ui/src/screens/guides/mining/mining-text.mjs
-  "{from} a {to}": "{from} a {to}",
 
   // ui/src/screens/guides/pickaxes/PickaxesGuide.jsx
   "Bloque": "Bloco",

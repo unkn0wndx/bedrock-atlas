@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inVersion } from '../version.mjs';
-import { biomeText, cleanMining, dropText, enchantText, flatLand, fortuneWorks, miningSteps, pickText, rangeText, startForAll, startHeight, whyText, yText } from './advice.mjs';
+import { biomeText, cleanMining, dropText, enchantText, flatLand, fortuneWorks, miningSteps, pickNote, pickText, picksForOre, rangeText, startForAll, startHeight, whyText, yText } from './advice.mjs';
 import { aboveLava, amountAt, bestHeights, shareAt } from './distribution.mjs';
 import { MINING_MILESTONES, ORES, ORE_BIOMES, oreById } from './ores.mjs';
 
@@ -55,9 +55,23 @@ test('Fortuna, picos y lo que suelta cambian con la versión', () => {
   assert.equal(fortuneWorks(oreById('ancient_debris'), '26.70'), false);
   assert.match(pickText(oreById('diamond'), '1.15'), /hierro o de diamante/);
   assert.match(pickText(oreById('ancient_debris'), '1.16'), /Netherita/);
+  assert.match(pickText(oreById('iron'), '26.70'), /de cobre/);
+  assert.doesNotMatch(pickText(oreById('iron'), '1.21.90'), /cobre/, 'todavía no había pico de cobre');
   assert.match(dropText(oreById('lapis'), '1.20.50'), /4 a 8/);
   assert.match(dropText(oreById('lapis'), '1.20.60'), /4 a 9/);
   assert.match(dropText(oreById('copper'), '1.17'), /2 a 3/);
+});
+
+test('todos los picos que sirven, no solo el más sencillo', () => {
+  const picks = (id, version = '26.70') => picksForOre(oreById(id), version).map((p) => p.id);
+  assert.deepEqual(picks('coal'), ['wood', 'stone', 'copper', 'gold', 'iron', 'diamond', 'netherite']);
+  assert.deepEqual(picks('iron'), ['stone', 'copper', 'iron', 'diamond', 'netherite'], 'el de oro no');
+  assert.deepEqual(picks('diamond'), ['iron', 'diamond', 'netherite']);
+  assert.deepEqual(picks('ancient_debris'), ['diamond', 'netherite']);
+  assert.deepEqual(picks('iron', '1.12'), ['stone', 'iron', 'diamond'], 'antes del cobre y la Netherita');
+  for (const version of VERSIONS) for (const ore of ORES().filter((o) => inVersion(o, version))) assert.equal(picks(ore.id, version)[0], ore.pick, `${ore.id} en ${version}`);
+  assert.match(pickNote('26.70'), /cobre/);
+  assert.doesNotMatch(pickNote('1.21.90'), /cobre/);
 });
 
 test('con dónde empieza el dibujo: si sale parejo, donde además haya otros', () => {
