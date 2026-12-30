@@ -25,6 +25,8 @@ test('las costas: la tierra inundada toma el agua de al lado, y el océano en se
   assert.equal(coast('river', 'forest', 40), 'river');
   assert.equal(coast('forest', 'forest', 40), 'river', 'sin agua cerca');
   assert.equal(coast('frozen_ocean', 'frozen_ocean', 80), 'snowy_beach', 'sin tierra cerca');
+  for (const name of ['mangrove_swamp', 'cherry_grove']) assert.equal(coast(name, name, 40), 'river', `${name} no es frío`);
+  for (const name of ['grove', 'snowy_taiga', 'jagged_peaks', 'ice_spikes']) assert.equal(coast(name, name, 40), 'frozen_river', name);
 });
 
 test('la luz viene del noroeste, y lo plano se queda igual', () => {

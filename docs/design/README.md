@@ -201,6 +201,10 @@ Para anotar de una vez lo que ya visitaste en una zona (herramienta **Marcar var
 - Un clic normal sigue igual: elige estructuras y marcadores, y en un lugar vacío quita la selección. El botón **Agregar marcador** de arriba usa el centro de la vista, y el diálogo lo dice debajo de X y Z.
 - Se cierra con Esc, con Atrás en el teléfono, tocando afuera, moviendo el mapa o con la rueda. El primer clic afuera solo lo cierra. Las flechas de arriba y abajo, Inicio y Fin recorren todas las opciones, de un grupo al otro; las de los lados pasan a la otra columna.
 
+## Colores de los biomas
+
+- Es un mapa de biomas, no una foto: cada bioma lleva un solo color, que recuerda lo que se ve desde arriba en el juego (arena clara, hojas de cerezo, micelio) y se distingue del de sus vecinos. Salen de la tabla del motor, suavizada (`ui/src/map/palette.mjs`), menos los que engañaban, que llevan el suyo por nombre en `ui/src/map/biome-colors.mjs`. En la superficie el mapa lee el bioma de arriba (Y 256): a la altura del mar, las montañas salían del café de las cuevas que tienen adentro. `biome-colors.test.mjs` revisa que los que hacen frontera no se confundan, también con las sombras del relieve.
+
 ## Resaltar un bioma
 
 - En **Filtros** o en el menú del punto. Los demás biomas se apagan casi a gris y ese conserva su color. Los que solo están bajo tierra se leen a su altura y lo dicen en la lista.

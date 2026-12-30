@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { BIOME_COLORS } from './biome-colors.mjs';
 import { MAP_BG, buildPalette, paintIds, softenColor } from './palette.mjs';
 
 function hslSaturation(r, g, b) {
@@ -33,14 +34,23 @@ test('el negro queda cerca del fondo y el blanco se oscurece un poco', () => {
 test('la paleta tiene 256 colores opacos', () => {
   const colors = new Uint8Array(768);
   colors.set([255, 0, 0], 3 * 7);
-  const pal = buildPalette(colors);
+  const pal = buildPalette(colors, () => null);
   assert.equal(pal.length, 1024);
   assert.deepEqual([...pal.slice(28, 32)], [...softenColor(255, 0, 0), 255]);
   for (let i = 3; i < 1024; i += 4) assert.equal(pal[i], 255);
 });
 
+test('un bioma con color propio lo lleva sin suavizar', () => {
+  const colors = new Uint8Array(768).fill(200);
+  const pal = buildPalette(colors, (id) => (id === 7 ? 'cherry_grove' : id === 8 ? 'plains' : null));
+  const hex = (id) => `#${[...pal.slice(id * 4, id * 4 + 3)].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  assert.equal(hex(7), BIOME_COLORS.cherry_grove);
+  assert.equal(pal[7 * 4 + 3], 255);
+  assert.equal(hex(8), hex(9), 'los demás salen del motor');
+});
+
 test('paintIds pinta con la paleta y deja el fondo para ids fuera de rango', () => {
-  const pal = buildPalette(new Uint8Array(768).fill(200));
+  const pal = buildPalette(new Uint8Array(768).fill(200), () => null);
   const out = paintIds(Int32Array.from([1, -1, 300]), pal);
   assert.ok(out instanceof Uint8ClampedArray);
   assert.deepEqual([...out.slice(0, 4)], [...pal.slice(4, 8)]);

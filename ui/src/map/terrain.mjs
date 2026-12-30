@@ -18,7 +18,8 @@ const DARKEST = 0.5;
 const LIGHTEST = 1.3;
 
 const isWaterBiome = (name) => /(^|_)(ocean|river)$/.test(name ?? '');
-const isCold = (name) => /frozen|snowy|ice|grove|jagged/.test(name ?? '');
+/** 'grove' es la arboleda nevada; el manglar y los cerezos también llevan "grove" en el nombre y no son fríos. */
+const isCold = (name) => /(^|_)(frozen|snowy|ice|jagged)_|^grove$/.test(name ?? '');
 
 /** Hasta cuántas celdas se busca de qué color pintar una costa. */
 export const COAST_REACH = 6;

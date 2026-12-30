@@ -185,10 +185,9 @@ test('avisos de los biomas: a qué altura se buscó y con cuánto detalle', () =
   const hit = (distance, onMap) => ({ key: 'k', x: 0, z: 0, distance, onMap });
   assert.deepEqual(biomeNotes({ kind: 'structure', id: 'village' }, hit(1, false)), []);
   assert.deepEqual(biomeNotes(biome('desert'), hit(100, true)), []);
-  assert.match(biomeNotes(biome('stony_peaks'), hit(100, false))[0], /muestra ahí la cueva/);
   assert.match(biomeNotes(biome('deep_dark'), null)[0], /en Y -51, la altura de las ciudades antiguas/);
   assert.match(biomeNotes(biome('lush_caves'), null)[0], /en Y 0, la altura donde más hay/);
-  assert.equal(biomeNotes(biome('lush_caves'), hit(100, false)).length, 2);
+  assert.match(biomeNotes(biome('lush_caves'), hit(100, false))[1], /el mapa muestra la superficie/);
   assert.match(biomeNotes(biome('desert'), hit(5000, true))[0], /menos detalle/);
   assert.ok(biomeNotes(biome('ice_caves'), null).some((n) => n.includes('26.70')));
 });

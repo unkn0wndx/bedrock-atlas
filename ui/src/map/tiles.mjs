@@ -8,23 +8,29 @@ import { DIM, compareVersions } from '../../../engine/index.mjs';
 import { baseCells, baseSpots } from './base-scan.mjs';
 import { packBiomes } from './biome-cells.mjs';
 import { biomeCells, biomeSpot } from './biome-scan.mjs';
+import { SURFACE_Y } from './biomes.mjs';
 import { buildPalette, paintIds } from './palette.mjs';
 import { scanSeeds } from './seed-scan.mjs';
 import { coastBorder, coastKinds, fixCoasts, innerHeights, shade } from './terrain.mjs';
 import { TILE_CELLS, tileCellOrigin } from './view.mjs';
 
-/** Altura a la que se leen los biomas (nivel del mar, como el mapa del diseño). */
-export const BIOME_Y = 64;
+/**
+ * Altura a la que el mapa lee los biomas. En la superficie, por encima de las montañas: a la altura del
+ * mar, dentro de una montaña sale el bioma de la cueva, y casi la mitad de los cerezos y los prados se
+ * pintaba del café de las cuevas de espeleotemas. En el Nether y en el End no cambia con la altura.
+ * @param {{ dim: number }} gen
+ */
+export const mapY = (gen) => (gen.dim === DIM.overworld ? SURFACE_Y : 64);
 
 /**
  * Pinta un cuadro de biomas.
- * @param {{ biomes: Function }} gen  generador de engine.world()
+ * @param {{ biomes: Function, dim: number }} gen  generador de engine.world()
  * @param {Uint8Array} palette        de buildPalette()
  * @returns {{ ids: Int32Array, pixels: Uint8ClampedArray, width: number, height: number }}
  */
 export function renderBiomeTile(gen, palette, { scale, tx, tz, cells = TILE_CELLS }) {
   const o = tileCellOrigin(tx, tz);
-  const ids = gen.biomes({ scale, x: o.x, z: o.z, w: cells, h: cells, y: BIOME_Y });
+  const ids = gen.biomes({ scale, x: o.x, z: o.z, w: cells, h: cells, y: mapY(gen) });
   return { ids, pixels: paintIds(ids, palette), width: cells, height: cells };
 }
 
@@ -41,7 +47,7 @@ export function renderTerrainTile(gen, palette, kinds, { scale, tx, tz, cells = 
   const inner = innerHeights(heights, cells, cells);
   const border = coastBorder(scale);
   const wide = cells + 2 * border;
-  const around = gen.biomes({ scale, x: o.x - border, z: o.z - border, w: wide, h: wide, y: BIOME_Y });
+  const around = gen.biomes({ scale, x: o.x - border, z: o.z - border, w: wide, h: wide, y: mapY(gen) });
   const ids = fixCoasts(around, inner, { w: cells, h: cells, scale }, kinds);
   const pixels = paintIds(ids, palette);
   shade(pixels, heights, { w: cells, h: cells, scale });
@@ -54,10 +60,10 @@ export function renderTerrainTile(gen, palette, kinds, { scale, tx, tz, cells = 
  */
 function areaBiomes(gen, { scale, x, z, w, h }) {
   try {
-    return gen.biomes({ scale, x, z, w, h, y: BIOME_Y });
+    return gen.biomes({ scale, x, z, w, h, y: mapY(gen) });
   } catch (err) {
     if (scale % 2) throw err;
-    const fine = gen.biomes({ scale: scale / 2, x: x * 2, z: z * 2, w: w * 2, h: h * 2, y: BIOME_Y });
+    const fine = gen.biomes({ scale: scale / 2, x: x * 2, z: z * 2, w: w * 2, h: h * 2, y: mapY(gen) });
     const ids = new Int32Array(w * h);
     for (let row = 0; row < h; row++) for (let col = 0; col < w; col++) ids[row * w + col] = fine[row * 2 * (w * 2) + col * 2];
     return ids;
@@ -94,7 +100,9 @@ const DIM_IDS = { overworld: DIM.overworld, nether: DIM.nether, end: DIM.end };
  * ('overworld' | 'nether' | 'end').
  */
 export function createMapService(engine, { maxGenerators = 6 } = {}) {
-  const palette = buildPalette(engine.biomeColors);
+  // Un id es el mismo bioma en todas las versiones, así que una paleta sirve para todas.
+  const newest = engine.versions.at(-1).name;
+  const palette = buildPalette(engine.biomeColors, (id) => engine.biomeName(newest, id));
   const gens = new Map();
 
   function gen(world, dim) {
@@ -207,7 +215,7 @@ export function createMapService(engine, { maxGenerators = 6 } = {}) {
       const g = gen(world, dim);
       const id = biomeId(world.genVersion, biome);
       const spot = biomeSpot(g, { id, y, near, origin });
-      return { ...spot, onMap: g.biomeAt(spot.x, spot.z, BIOME_Y) === id };
+      return { ...spot, onMap: g.biomeAt(spot.x, spot.z, mapY(g)) === id };
     },
     /** Una parte de la cuadrícula de "Dónde hacer mi base" (base-scan.mjs). */
     baseCells({ world, dim, rect, layers }) {

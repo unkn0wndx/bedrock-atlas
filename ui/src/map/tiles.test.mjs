@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { DIM, loadEngine } from '../../../engine/index.mjs';
 import { paintIds } from './palette.mjs';
-import { createMapService, isPredicted } from './tiles.mjs';
+import { createMapService, isPredicted, mapY } from './tiles.mjs';
 import { TILE_CELLS, structureTilesForRect, tileRect } from './view.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('../../../engine/test/fixtures/seed-899768065723880815.json', import.meta.url), 'utf8'));
@@ -20,7 +20,7 @@ test('un mosaico de 2×2 cuadros es idéntico a una sola llamada al motor (sin c
     try {
       const T = TILE_CELLS;
       // Cuadros (-1,-1) a (0,0): cruzan el origen, donde suelen aparecer los errores de redondeo.
-      const direct = paintIds(gen.biomes({ scale, x: -T, z: -T, w: 2 * T, h: 2 * T, y: 64 }), service.palette);
+      const direct = paintIds(gen.biomes({ scale, x: -T, z: -T, w: 2 * T, h: 2 * T, y: mapY(gen) }), service.palette);
       for (const tz of [-1, 0]) {
         for (const tx of [-1, 0]) {
           const { result } = service.handle('tile', { world, dim, scale, tx, tz });
@@ -60,11 +60,24 @@ test('cada cuadro dice qué bioma hay en cada celda, por su nombre', () => {
       assert.equal(biomes.cells.length, TILE_CELLS * TILE_CELLS);
       const name = biomes.names[biomes.cells[40 * TILE_CELLS + 90]];
       const [x, z] = [(TILE_CELLS + 90) * 4 + 2, (-2 * TILE_CELLS + 40) * 4 + 2];
-      if (!terrain) assert.equal(name, engine.biomeName(world.genVersion, gen.biomeAt(x, z, 64)));
+      if (!terrain) assert.equal(name, engine.biomeName(world.genVersion, gen.biomeAt(x, z, mapY(gen))));
       assert.equal(new Set(biomes.names).size, biomes.names.length);
     }
   } finally {
     gen.dispose();
+  }
+});
+
+test('en las montañas se pinta el bioma de arriba, no la cueva de adentro', () => {
+  // Montañas con cerezos: a la altura del mar, la mayor parte de este cuadro es de cuevas de espeleotemas.
+  const at = { world: { seed: '31337', genVersion: '26.60' }, dim: 'overworld', scale: 16, tx: -6, tz: 4 };
+  const deep = service.handle('biomesAt', { ...at, y: 64 }).result;
+  const cave = deep.names.indexOf('dripstone_caves');
+  assert.ok(cave >= 0 && deep.cells.filter((c) => c === cave).length > 500, 'el cuadro de prueba tiene cuevas a la altura del mar');
+  for (const terrain of [false, true]) {
+    const { names } = service.handle('tile', { ...at, terrain }).result.biomes;
+    assert.ok(names.includes('cherry_grove'));
+    assert.deepEqual(names.filter((name) => /caves|deep_dark/.test(name)), []);
   }
 });
 

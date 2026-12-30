@@ -17,7 +17,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { loadEngine } from '../../../engine/index.mjs';
 import { encodePng } from '../../../engine/test/png.mjs';
 import { paintIds } from './palette.mjs';
-import { createMapService } from './tiles.mjs';
+import { createMapService, mapY } from './tiles.mjs';
 import { TILE_CELLS, structureTilesForRect, tileRect, tilesForRect } from './view.mjs';
 
 const args = Object.fromEntries(
@@ -75,7 +75,7 @@ for (const t of tilesForRect(rect, scale)) {
 
 // 2. Lo mismo en una sola llamada al motor: debe ser idéntico.
 const gen = engine.world({ version: world.genVersion, seed: world.seed, dim: { overworld: 0, nether: -1, end: 1 }[dim] });
-const direct = paintIds(gen.biomes({ scale, x: ox / scale, z: oz / scale, w: W, h: H, y: 64 }), service.palette);
+const direct = paintIds(gen.biomes({ scale, x: ox / scale, z: oz / scale, w: W, h: H, y: mapY(gen) }), service.palette);
 gen.dispose();
 let diff = 0;
 for (let i = 0; i < direct.length; i++) if (direct[i] !== rgba[i]) diff++;

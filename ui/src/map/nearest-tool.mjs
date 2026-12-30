@@ -227,9 +227,7 @@ export function biomeNotes(target, hit) {
         ? t('Es un bioma de cueva: se busca en Y {y}, la altura de las ciudades antiguas. A otra altura puede haber uno más cerca.', { y: b.caveY })
         : t('Es un bioma de cueva: se busca en Y {y}, la altura donde más hay. A otra altura puede haber uno más cerca.', { y: b.caveY }),
     );
-    if (hit && !hit.onMap) notes.push(t('En el mapa no se ve su color: el mapa muestra la altura Y 64.'));
-  } else if (hit && !hit.onMap) {
-    notes.push(t('Está en la superficie, pero el mapa muestra ahí la cueva que hay debajo (la altura Y 64).'));
+    if (hit && !hit.onMap) notes.push(t('En el mapa no se ve su color: el mapa muestra la superficie.'));
   }
   if (hit && hit.distance > FINE_BLOCKS) notes.push(t('A más de {distance} se busca con menos detalle: puede faltar uno muy pequeño.', { distance: formatBlocks(FINE_BLOCKS) }));
   if (b?.note) notes.push(b.note);
